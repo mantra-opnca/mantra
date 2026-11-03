@@ -222,6 +222,19 @@ store refuses one that was not compared by name; both are the records the
 CLI writes, through the same functions, and the inspector shows their ids. A decision made here
 carries no exclusions or criteria; `mantra project decide` takes them.
 
+## Project figures (issue #87)
+
+A project's figures (`docs/plotting.md` section 6) open in the plot panel, from the project of the
+selected run or `--project`. `plotset NAME` steps through a plotset's plots in its order, each shown as
+its current figure (`figure next|prev`, the status line naming the plot, its place, the figure's short
+id, its lifecycle state and title); a plot not drawn yet says so. `plotset NAME render` draws the plotset
+first through the same function `mantra project render-plotset` runs, recording the figures that
+changed, and reports how many were written, unchanged and failed. `figure ID` opens one figure by ref,
+id or the short id its footer prints. The panel draws the figure's recorded specification, so the cursor
+and inspector read its own values, and `export PATH` writes the shown figure's export (`.svg` or
+`.png`), its bytes verified against the manifest. The figure view is on the `v` ring once a figure is
+shown.
+
 ## Keys and commands
 
 `Tab`/`Shift+Tab` cycle palette → runs → plot → events → details (in the palette, `Tab` first

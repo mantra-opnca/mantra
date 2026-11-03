@@ -5,7 +5,8 @@
 //! collection may remove is the outputs of runs no root reaches, objects no manifest names,
 //! the temporary files of interrupted writes, the evictable caches, and, on request, the job
 //! directories of attempts already registered as ended. The roots are the refs (names are the
-//! pins), every comparison and decision, the attempts a revision was initialized from, the
+//! pins), every comparison and decision, every plotset's pinned sources and every figure's
+//! sources and objects, the attempts a revision was initialized from, the
 //! attempts the project's own steps name, and the leases: a run no attempt records, or whose
 //! attempt is `unknown`, is in flight or awaiting registration and is kept.
 //!
@@ -14,6 +15,7 @@
 //! leaves a marker for every named payload it removes, so verification reports `collected`,
 //! never `missing`.
 
+use crate::figures::SourceRule;
 use crate::identity::Digest;
 use crate::layout::*;
 use crate::manifests::{RefKind, Selection};
@@ -54,7 +56,8 @@ pub struct GcOptions {
 #[serde(deny_unknown_fields)]
 pub struct RetainedRun {
     pub run_id: String,
-    /// `ref <name>`, `comparison <id>`, `decision <id>`, `revision <id> initialized from it`,
+    /// `ref <name>`, `comparison <id>`, `decision <id>`, `plotset <id>`, `figure <id>`,
+    /// `revision <id> initialized from it`,
     /// `step <name>`, `lease: no attempt records it` or `lease: attempt <id> is unknown`.
     pub because: Vec<String>,
 }
@@ -204,6 +207,31 @@ pub fn plan_collection(store: &Store, options: &GcOptions) -> Result<GcReport> {
         for attempt in &decision.candidates {
             reach_attempt(attempt, format!("decision {id}"));
         }
+    }
+    // A plotset pins the runs it reads, and a figure the runs it was drawn from: a figure is
+    // verified by drawing it again, so its sources stay as long as it does.
+    let mut by_run: Vec<(String, String)> = Vec::new();
+    for id in store.list_ids(PLOTSETS_DIR)? {
+        let plotset = store.plotset(&id)?;
+        for rule in plotset.sources.values() {
+            match rule {
+                SourceRule::Run { run } => by_run.push((run.clone(), format!("plotset {id}"))),
+                SourceRule::Attempt { attempt } => reach_attempt(attempt, format!("plotset {id}")),
+                SourceRule::Ref { .. } | SourceRule::Latest { .. } => {}
+            }
+        }
+    }
+    for id in store.list_ids(FIGURES_DIR)? {
+        let figure = store.figure(&id)?;
+        for digest in figure.payloads() {
+            kept.insert(digest.hex.clone());
+        }
+        for source in &figure.sources {
+            by_run.push((source.run_id.clone(), format!("figure {id}")));
+        }
+    }
+    for (run, why) in by_run {
+        because.entry(run).or_default().push(why);
     }
     for (attempt, revision) in &initialized_from {
         reach_attempt(attempt, format!("revision {revision} initialized from it"));

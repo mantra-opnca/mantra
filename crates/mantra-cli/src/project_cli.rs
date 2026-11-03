@@ -227,8 +227,8 @@ pub enum ProjectCommand {
     Ls {
         #[arg(long)]
         project: PathBuf,
-        /// `revisions`, `data`, `views`, `analyses`, `attempts`, `runs`, `comparisons` or
-        /// `decisions`; all when absent.
+        /// `revisions`, `data`, `views`, `analyses`, `attempts`, `runs`, `comparisons`,
+        /// `decisions`, `corrections`, `themes`, `plotsets` or `figures`; all when absent.
         #[arg(long)]
         kind: Option<String>,
     },
@@ -442,6 +442,149 @@ pub enum ProjectCommand {
         #[arg(long)]
         expect_generation: Option<u64>,
     },
+    /// Records a plot theme (`mantra.theme-record/v1alpha1`, issue #87): a whole theme file, as
+    /// `mantra plot theme` prints one to start from, or `--base` a built-in with `--patch`es
+    /// (JSON merge patches) applied. A plotset names it as its base by id or ref name.
+    AddTheme {
+        #[arg(long)]
+        project: PathBuf,
+        /// A theme file; or `--base`.
+        #[arg(conflicts_with = "base", required_unless_present = "base")]
+        theme: Option<PathBuf>,
+        /// A built-in theme: light, dark or print.
+        #[arg(long)]
+        base: Option<String>,
+        #[arg(long = "patch", requires = "base")]
+        patches: Vec<PathBuf>,
+        #[arg(long)]
+        note: Option<String>,
+        /// A name for the theme in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Checks a plotset document (`mantra.plotset/v1alpha1`) without recording it: the document
+    /// itself, each plot's command lines against this binary's parser, and its theme and pinned
+    /// sources against the project. Prints each problem by name and exits 1 when there is one.
+    ValidatePlotset {
+        #[arg(long)]
+        project: PathBuf,
+        plotset: PathBuf,
+    },
+    /// Records a plotset (`mantra.plotset/v1alpha1`): ordered named plots, each a `mantra plot`
+    /// builder with its arguments, whose inputs are the project's runs by declared source rules
+    /// (a pinned run or attempt, a ref, the latest attempt of an analysis), with the theme, page
+    /// size and formats it is drawn in. A theme named by ref is pinned to its id.
+    AddPlotset {
+        #[arg(long)]
+        project: PathBuf,
+        plotset: PathBuf,
+        /// An earlier plotset (id or ref name) this one replaces; it and its figures stay.
+        #[arg(long)]
+        supersedes: Option<String>,
+        /// A name for the plotset in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Draws a recorded plotset's plots and records a figure (`mantra.figure/v1alpha1`) for each:
+    /// the runs each source rule resolved to are materialized, the plot's check and builder run
+    /// through this binary's own commands, and the specification, resolved theme and every export
+    /// are stored as objects. A plot whose current figure already shows the same thing drawn the
+    /// same way is reported unchanged; a new figure supersedes the plot's earlier one. A plot that
+    /// fails is reported with its reason and the others are drawn; the exit is 1 when one failed.
+    RenderPlotset {
+        #[arg(long)]
+        project: PathBuf,
+        /// A plotset id or ref name.
+        plotset: String,
+        /// Draw only these plots, by name.
+        #[arg(long = "plot")]
+        plots: Vec<String>,
+        /// JSON merge patches applied after the plotset's and the plot's own (export settings).
+        #[arg(long)]
+        theme_patch: Vec<PathBuf>,
+        /// Also write each export here as `<plot>.<svg|png>` (the plotset's destination otherwise).
+        #[arg(long)]
+        export_dir: Option<PathBuf>,
+        /// Record new figures even where nothing changed.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Writes a starter plotset for a fit (an attempt, run or ref name): the diagnostic figures its
+    /// run holds the artifacts for, and with `--simulation` and `--vpc-request` a VPC. Record it
+    /// with `add-plotset`.
+    StarterPlotset {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long)]
+        fit: String,
+        /// A simulation of the fitted model on the fit's events (`simulate --fit`), recorded in
+        /// the project.
+        #[arg(long, requires = "vpc_request")]
+        simulation: Option<String>,
+        /// A VPC request, kept in the plotset as a document.
+        #[arg(long, requires = "simulation")]
+        vpc_request: Option<PathBuf>,
+        #[arg(long, default_value = "diagnostics")]
+        plotset_name: String,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Lists the project's figures (`mantra.figure-list/v1alpha1`): the current ones, or with
+    /// `--all` every one, with its short id, plotset and plot, lifecycle state and what it
+    /// supersedes or is superseded by.
+    Figures {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Moves a figure forward in its lifecycle (draft, reviewed, final): draws it again under the
+    /// new state (its footer and watermark change) and records that as a figure superseding it.
+    /// A move backward, or of a superseded figure, is refused by name.
+    FigureStatus {
+        #[arg(long)]
+        project: PathBuf,
+        /// A figure ref, id or short id.
+        figure: String,
+        #[arg(long, value_enum)]
+        to: LifecycleArg,
+        #[arg(long)]
+        note: Option<String>,
+        /// A name for the new figure in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Holds a figure (every figure where none is named) to its manifest: its id, every object
+    /// present with its bytes, the specification and theme to their digests, each export carrying
+    /// the figure's id, and each export drawn again to the same bytes. With `--file` a copy is
+    /// held to the figure's exports. Exits 1 when anything does not hold.
+    VerifyFigure {
+        #[arg(long)]
+        project: PathBuf,
+        figure: Option<String>,
+        #[arg(long)]
+        file: Option<PathBuf>,
+    },
+    /// Names the figure a ref, id or short id (as a footer prints it) resolves to, or the figure a
+    /// detached file is an export of (by its bytes, else by the id it carries).
+    ResolveFigure {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(conflicts_with = "file", required_unless_present = "file")]
+        figure: Option<String>,
+        #[arg(long)]
+        file: Option<PathBuf>,
+    },
+    /// Writes a figure's export in one format, its bytes verified against the manifest.
+    ExportFigure {
+        #[arg(long)]
+        project: PathBuf,
+        figure: String,
+        #[arg(long, value_enum)]
+        format: FormatArg,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Prints one manifest by id or ref name. With `--payloads` the state of every payload it
     /// names is added.
     Show {
@@ -483,8 +626,32 @@ impl ProjectCommand {
             Self::Gc { .. } => "project-gc",
             Self::SetRef { .. } => "project-set-ref",
             Self::RemoveRef { .. } => "project-remove-ref",
+            Self::AddTheme { .. } => "project-add-theme",
+            Self::ValidatePlotset { .. } => "project-validate-plotset",
+            Self::AddPlotset { .. } => "project-add-plotset",
+            Self::RenderPlotset { .. } => "project-render-plotset",
+            Self::StarterPlotset { .. } => "project-starter-plotset",
+            Self::Figures { .. } => "project-figures",
+            Self::FigureStatus { .. } => "project-figure-status",
+            Self::VerifyFigure { .. } => "project-verify-figure",
+            Self::ResolveFigure { .. } => "project-resolve-figure",
+            Self::ExportFigure { .. } => "project-export-figure",
         }
     }
+}
+
+/// A figure's lifecycle state on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum LifecycleArg {
+    Reviewed,
+    Final,
+}
+
+/// An export format on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum FormatArg {
+    Svg,
+    Png,
 }
 
 /// The subcommands a step may run: those that write a run bundle.
@@ -532,6 +699,28 @@ fn name_revision(store: &Store, name: Option<String>, id: &str) -> Result<()> {
             .map_err(anyhow::Error::msg)?;
     }
     Ok(())
+}
+
+/// Points `name`, where one was given, at a manifest of `kind`.
+fn name_target(store: &Store, name: Option<String>, kind: RefKind, id: &str) -> Result<()> {
+    if let Some(name) = name {
+        store
+            .set_ref(
+                &name,
+                RefTarget {
+                    kind,
+                    id: id.to_string(),
+                },
+            )
+            .map_err(anyhow::Error::msg)?;
+    }
+    Ok(())
+}
+
+fn read_plotset(path: &Path) -> Result<project::Plotset> {
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    serde_json::from_slice(&bytes)
+        .with_context(|| format!("{} is not a plotset document", path.display()))
 }
 
 fn open(project: &Path) -> Result<Store> {
@@ -1007,6 +1196,245 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             let manifest =
                 project::materialize_run(&store, &run_id, &bundle).map_err(anyhow::Error::msg)?;
             print(ctx, &manifest)?;
+        }
+        ProjectCommand::AddTheme {
+            project,
+            theme,
+            base,
+            patches,
+            note,
+            name,
+        } => {
+            use mantra_api::plot::theme::{resolve, Theme};
+            use mantra_api::project::figures::{ThemeDerivation, ThemeRecord};
+            let store = open(&project)?;
+            let (theme, derived_from) = match (theme, base) {
+                (Some(path), None) => {
+                    let bytes =
+                        fs::read(&path).with_context(|| format!("read {}", path.display()))?;
+                    let theme: Theme = serde_json::from_slice(&bytes)
+                        .with_context(|| format!("{} is not a plot theme", path.display()))?;
+                    (theme, None)
+                }
+                (None, Some(base)) => {
+                    let built_in = Theme::built_in(&base).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "--base `{base}` is not a built-in theme ({})",
+                            Theme::BUILT_IN.join(", ")
+                        )
+                    })?;
+                    let values = patches
+                        .iter()
+                        .map(|p| {
+                            let bytes =
+                                fs::read(p).with_context(|| format!("read {}", p.display()))?;
+                            serde_json::from_slice(&bytes)
+                                .with_context(|| format!("{} is not JSON", p.display()))
+                        })
+                        .collect::<Result<Vec<serde_json::Value>>>()?;
+                    let resolved = resolve(&built_in, &values).map_err(|problems| {
+                        anyhow::anyhow!("the theme is invalid: {}", problems.join("; "))
+                    })?;
+                    (
+                        resolved.theme,
+                        Some(ThemeDerivation {
+                            base,
+                            patch_digests: resolved.patch_digests,
+                        }),
+                    )
+                }
+                _ => anyhow::bail!("give a theme file or --base"),
+            };
+            let stamp = recorder(ctx.frontend);
+            let record = ThemeRecord {
+                schema_version: project::THEME_RECORD_SCHEMA.into(),
+                theme_id: String::new(),
+                theme,
+                derived_from,
+                note,
+                recorded_at: stamp.recorded_at,
+                agent: stamp.agent,
+            }
+            .with_id()
+            .map_err(anyhow::Error::msg)?;
+            store.record_theme(&record).map_err(anyhow::Error::msg)?;
+            name_target(&store, name, RefKind::Theme, &record.theme_id)?;
+            print(ctx, &record)?;
+        }
+        ProjectCommand::ValidatePlotset { project, plotset } => {
+            let store = open(&project)?;
+            let document = read_plotset(&plotset)?;
+            let mut checked = crate::figure_cli::check_plotset(&document);
+            if checked.valid {
+                if let Err(error) = project::figures::prepare_plotset(
+                    &store,
+                    document,
+                    None,
+                    &recorder(ctx.frontend),
+                ) {
+                    checked.problems.push(error.to_string());
+                    checked.valid = false;
+                }
+            }
+            print(ctx, &checked)?;
+            if !checked.valid {
+                return Ok(Exit::Failure);
+            }
+        }
+        ProjectCommand::AddPlotset {
+            project,
+            plotset,
+            supersedes,
+            name,
+        } => {
+            let store = open(&project)?;
+            let document = read_plotset(&plotset)?;
+            let checked = crate::figure_cli::check_plotset(&document);
+            anyhow::ensure!(
+                checked.valid,
+                "the plotset is invalid: {}",
+                checked.problems.join("; ")
+            );
+            let recorded = project::figures::prepare_plotset(
+                &store,
+                document,
+                supersedes,
+                &recorder(ctx.frontend),
+            )
+            .map_err(anyhow::Error::msg)?;
+            store
+                .record_plotset(&recorded)
+                .map_err(anyhow::Error::msg)?;
+            name_target(&store, name, RefKind::Plotset, &recorded.plotset_id)?;
+            print(ctx, &recorded)?;
+        }
+        ProjectCommand::RenderPlotset {
+            project,
+            plotset,
+            plots,
+            theme_patch,
+            export_dir,
+            force,
+        } => {
+            let store = open(&project)?;
+            let id = store.resolve(&plotset).map_err(anyhow::Error::msg)?;
+            let theme_patches = theme_patch
+                .iter()
+                .map(|p| {
+                    let bytes = fs::read(p).with_context(|| format!("read {}", p.display()))?;
+                    serde_json::from_slice(&bytes)
+                        .with_context(|| format!("{} is not JSON", p.display()))
+                })
+                .collect::<Result<Vec<serde_json::Value>>>()?;
+            let report = crate::figure_cli::render_plotset(
+                ctx.frontend,
+                &store,
+                &id,
+                &crate::figure_cli::RenderOptions {
+                    plots,
+                    theme_patches,
+                    export_dir,
+                    force,
+                },
+                &recorder(ctx.frontend),
+            )?;
+            print(ctx, &report)?;
+            if report.failed > 0 {
+                return Ok(Exit::Failure);
+            }
+        }
+        ProjectCommand::StarterPlotset {
+            project,
+            fit,
+            simulation,
+            vpc_request,
+            plotset_name,
+            output,
+        } => {
+            let store = open(&project)?;
+            let request = match &vpc_request {
+                Some(path) => Some(super::read_json(path)?),
+                None => None,
+            };
+            let plotset = crate::figure_cli::starter_plotset(
+                &store,
+                &plotset_name,
+                &fit,
+                simulation.as_deref(),
+                request,
+            )?;
+            ctx.write_json(&plotset, output.as_deref())?;
+        }
+        ProjectCommand::Figures { project, all } => {
+            let store = open(&project)?;
+            let list = project::figures::figure_list(&store, all).map_err(anyhow::Error::msg)?;
+            print(ctx, &list)?;
+        }
+        ProjectCommand::FigureStatus {
+            project,
+            figure,
+            to,
+            note,
+            name,
+        } => {
+            let store = open(&project)?;
+            let id =
+                project::figures::resolve_figure(&store, &figure).map_err(anyhow::Error::msg)?;
+            let to = match to {
+                LifecycleArg::Reviewed => project::Lifecycle::Reviewed,
+                LifecycleArg::Final => project::Lifecycle::Final,
+            };
+            let moved =
+                crate::figure_cli::transition(&store, &id, to, note, &recorder(ctx.frontend))?;
+            name_target(&store, name, RefKind::Figure, &moved.figure_id)?;
+            print(ctx, &moved)?;
+        }
+        ProjectCommand::VerifyFigure {
+            project,
+            figure,
+            file,
+        } => {
+            let store = open(&project)?;
+            let report =
+                crate::figure_cli::verify_figures(&store, figure.as_deref(), file.as_deref())?;
+            print(ctx, &report)?;
+            if !report.valid {
+                return Ok(Exit::Failure);
+            }
+        }
+        ProjectCommand::ResolveFigure {
+            project,
+            figure,
+            file,
+        } => {
+            let store = open(&project)?;
+            let resolution =
+                crate::figure_cli::resolve_named(&store, figure.as_deref(), file.as_deref())?;
+            print(ctx, &resolution)?;
+        }
+        ProjectCommand::ExportFigure {
+            project,
+            figure,
+            format,
+            output,
+        } => {
+            let store = open(&project)?;
+            let id =
+                project::figures::resolve_figure(&store, &figure).map_err(anyhow::Error::msg)?;
+            let format = match format {
+                FormatArg::Svg => mantra_api::plot::RenderFormat::Svg,
+                FormatArg::Png => mantra_api::plot::RenderFormat::Png,
+            };
+            let export = crate::figure_cli::export(&store, &id, format, &output)?;
+            print(
+                ctx,
+                &serde_json::json!({
+                    "figure_id": id,
+                    "format": export.format,
+                    "digest": export.digest,
+                    "output": output.display().to_string(),
+                }),
+            )?;
         }
         ProjectCommand::Verify { project, rederive } => {
             let store = open(&project)?;

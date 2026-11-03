@@ -140,6 +140,25 @@
       ],
       "type": "string"
     },
+    "LifecycleMarks": {
+      "additionalProperties": false,
+      "description": "A watermark's text for each lifecycle state of a project figure (`draft`, `reviewed`,\n`final`); an empty text draws none in that state. A field absent from a theme file takes its\ndefault, so a patch names only the states it changes (`{\"draft\": \"\"}` draws no draft mark).",
+      "properties": {
+        "draft": {
+          "default": "DRAFT",
+          "type": "string"
+        },
+        "final": {
+          "default": "",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": "REVIEWED",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Lines": {
       "additionalProperties": false,
       "properties": {
@@ -470,6 +489,10 @@
           "description": "Degrees, counter-clockwise.",
           "format": "double",
           "type": "number"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/LifecycleMarks",
+          "description": "The text each lifecycle state draws where neither the rendering nor `text` gives one.\nAbsent in a theme file is the default (`DRAFT`, `REVIEWED`, none when final), and the\ndefault is not written, so a theme's digest does not move with it."
         },
         "opacity": {
           "description": "In [0, 1].",

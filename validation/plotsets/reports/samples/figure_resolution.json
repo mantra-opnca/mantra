@@ -1,0 +1,16 @@
+{
+  "schema_version": "mantra.figure-resolution/v1alpha1",
+  "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+  "short_id": "fig:000000000000",
+  "by": "bytes",
+  "format": "png",
+  "file_matches": true,
+  "title": "VPC \u00b7 DV",
+  "lifecycle": "final",
+  "plotset": {
+    "plotset_id": "pls:0000000000000000000000000000000000000000000000000000000000000000",
+    "plotset_name": "report",
+    "plot": "vpc"
+  },
+  "superseded_by": []
+}

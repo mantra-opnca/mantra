@@ -1,0 +1,246 @@
+{
+  "schema_version": "mantra.plotset-render/v1alpha1",
+  "plotset_id": "pls:0000000000000000000000000000000000000000000000000000000000000000",
+  "plotset_name": "report",
+  "plots": [
+    {
+      "plot": "observations",
+      "outcome": "written",
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "sources": [
+        {
+          "name": "fit",
+          "rule": {
+            "kind": "ref",
+            "name": "fit"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-20261101170310",
+          "command": "fit",
+          "status": "success"
+        }
+      ],
+      "exports": [
+        {
+          "format": "svg",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        },
+        {
+          "format": "png",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        }
+      ]
+    },
+    {
+      "plot": "cwres",
+      "outcome": "written",
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "sources": [
+        {
+          "name": "latest_fit",
+          "rule": {
+            "kind": "latest",
+            "analysis": "fit-analysis"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-20261101170310",
+          "command": "fit",
+          "status": "success"
+        }
+      ],
+      "exports": [
+        {
+          "format": "svg",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        },
+        {
+          "format": "png",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        }
+      ]
+    },
+    {
+      "plot": "forest",
+      "outcome": "written",
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "sources": [
+        {
+          "name": "fit",
+          "rule": {
+            "kind": "ref",
+            "name": "fit"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-20261101170310",
+          "command": "fit",
+          "status": "success"
+        }
+      ],
+      "exports": [
+        {
+          "format": "svg",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        },
+        {
+          "format": "png",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        }
+      ]
+    },
+    {
+      "plot": "trace",
+      "outcome": "written",
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "sources": [
+        {
+          "name": "fit",
+          "rule": {
+            "kind": "ref",
+            "name": "fit"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-20261101170310",
+          "command": "fit",
+          "status": "success"
+        }
+      ],
+      "exports": [
+        {
+          "format": "svg",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        }
+      ]
+    },
+    {
+      "plot": "vpc",
+      "outcome": "written",
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "sources": [
+        {
+          "name": "fit",
+          "rule": {
+            "kind": "ref",
+            "name": "fit"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-20261101170310",
+          "command": "fit",
+          "status": "success"
+        },
+        {
+          "name": "sim",
+          "rule": {
+            "kind": "ref",
+            "name": "sim"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-00000000000000-0000",
+          "command": "simulate",
+          "status": "success"
+        }
+      ],
+      "exports": [
+        {
+          "format": "svg",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        },
+        {
+          "format": "png",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        }
+      ]
+    },
+    {
+      "plot": "vpc-threads4",
+      "outcome": "written",
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "sources": [
+        {
+          "name": "fit",
+          "rule": {
+            "kind": "ref",
+            "name": "fit"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-20261101170310",
+          "command": "fit",
+          "status": "success"
+        },
+        {
+          "name": "sim_threads4",
+          "rule": {
+            "kind": "ref",
+            "name": "sim-threads4"
+          },
+          "attempt_id": "import-00000000-000000-0000",
+          "run_id": "run-run-00000000000000-0000",
+          "command": "simulate",
+          "status": "success"
+        }
+      ],
+      "exports": [
+        {
+          "format": "svg",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        },
+        {
+          "format": "png",
+          "digest": {
+            "algorithm": "sha256",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0
+          }
+        }
+      ]
+    }
+  ],
+  "written": 6,
+  "unchanged": 0,
+  "failed": 0
+}

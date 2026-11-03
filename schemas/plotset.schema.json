@@ -1,0 +1,400 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "CheckCommand": {
+      "description": "The predictive checks a plot may run before it is drawn, writing the summary it draws.",
+      "enum": [
+        "vpc",
+        "nca-check"
+      ],
+      "type": "string"
+    },
+    "CheckStep": {
+      "additionalProperties": false,
+      "description": "A check a plot runs first: `mantra vpc` or `mantra nca-check` with these arguments, its\nsummary written where the plot's `{\"summary\": true}` argument reads it.",
+      "properties": {
+        "arguments": {
+          "items": {
+            "$ref": "#/$defs/PlotArgument"
+          },
+          "type": "array"
+        },
+        "command": {
+          "$ref": "#/$defs/CheckCommand"
+        }
+      },
+      "required": [
+        "command",
+        "arguments"
+      ],
+      "type": "object"
+    },
+    "InputArgument": {
+      "additionalProperties": false,
+      "description": "An argument that a rendering replaces with a path: a source's run (`{\"source\": \"fit\"}`, with\n`\"part\": \"model\"` for its model file), one of the plotset's documents written to a file\n(`{\"document\": \"vpc_request\"}`), or the summary the plot's check wrote (`{\"summary\": true}`).\nExactly one of the three.",
+      "properties": {
+        "document": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "part": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourcePart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "PlotArgument": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/InputArgument"
+        }
+      ],
+      "description": "One argument of a plot's command line: literal text, or an input."
+    },
+    "PlotEntry": {
+      "additionalProperties": false,
+      "description": "One plot of a plotset.",
+      "properties": {
+        "arguments": {
+          "items": {
+            "$ref": "#/$defs/PlotArgument"
+          },
+          "type": "array"
+        },
+        "builder": {
+          "description": "The `mantra plot` builder: `observations`, `residuals`, `vpc`, `forest`, ...",
+          "type": "string"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formats": {
+          "items": {
+            "$ref": "#/$defs/RenderFormat"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Unique in the plotset; letters, digits, `-`, `_` and `.`.",
+          "type": "string"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlotSize"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "theme_patches": {
+          "description": "JSON merge patches applied after the plotset's own.",
+          "items": true,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "builder"
+      ],
+      "type": "object"
+    },
+    "PlotSize": {
+      "additionalProperties": false,
+      "description": "A page: CSS pixels (96 per inch) and the PNG's pixels per inch.",
+      "properties": {
+        "dpi": {
+          "format": "double",
+          "type": "number"
+        },
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "dpi"
+      ],
+      "type": "object"
+    },
+    "PlotsetTheme": {
+      "additionalProperties": false,
+      "description": "The theme every plot starts from.",
+      "properties": {
+        "base": {
+          "description": "A built-in (`light`, `dark`, `print`) or a theme record (`thm:` id, or a ref name of one,\npinned to its id when the plotset is recorded).",
+          "type": "string"
+        },
+        "patches": {
+          "description": "JSON merge patches (RFC 7396) applied in order.",
+          "items": true,
+          "type": "array"
+        }
+      },
+      "required": [
+        "base"
+      ],
+      "type": "object"
+    },
+    "RenderFormat": {
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "type": "string"
+    },
+    "SourcePart": {
+      "description": "Which file of a source's run an argument is: the bundle directory (which every builder reads),\nor the model or events file it holds (what `mantra vpc` and `mantra nca-check` take first).",
+      "enum": [
+        "bundle",
+        "model",
+        "events"
+      ],
+      "type": "string"
+    },
+    "SourceRule": {
+      "description": "Where a plot's run comes from. A pinned rule names one run for good; a query is resolved when\nthe plotset is rendered, and the figure records the run it gave.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run, by id (`run-...`).",
+          "properties": {
+            "kind": {
+              "const": "run",
+              "type": "string"
+            },
+            "run": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run an attempt recorded, by attempt id.",
+          "properties": {
+            "attempt": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "attempt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run or attempt a ref names when the plotset is rendered.",
+          "properties": {
+            "kind": {
+              "const": "ref",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
+          "properties": {
+            "analysis": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "latest",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "analysis"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.plotset/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/plotsets/<id>.json`, and the document a plotset is written as: the same schema,\nthe id, time and agent filled in when it is recorded.",
+  "properties": {
+    "agent": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Agent"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "aliases": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Display aliases for ids the footer prints (the exact ids stay in the metadata).",
+      "type": "object"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "destination": {
+      "description": "A directory under the project's root where a rendering also writes each export as\n`<plot>.<svg|png>`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "documents": {
+      "additionalProperties": true,
+      "description": "Documents an argument writes to a file (a VPC request), by name, inline.",
+      "type": "object"
+    },
+    "formats": {
+      "default": [
+        "svg",
+        "png"
+      ],
+      "items": {
+        "$ref": "#/$defs/RenderFormat"
+      },
+      "type": "array"
+    },
+    "name": {
+      "description": "Figures of a plot supersede the earlier figures of the plot of that name in a plotset of\nthis name.",
+      "type": "string"
+    },
+    "plots": {
+      "items": {
+        "$ref": "#/$defs/PlotEntry"
+      },
+      "type": "array"
+    },
+    "plotset_id": {
+      "description": "`pls:<64 hex>`, the content id without this field; absent in a document not yet recorded.",
+      "type": "string"
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC; absent in a document not yet recorded.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.plotset/v1alpha1"
+    },
+    "size": {
+      "$ref": "#/$defs/PlotSize",
+      "default": {
+        "dpi": 192.0,
+        "height": 480.0,
+        "width": 720.0
+      }
+    },
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/SourceRule"
+      },
+      "type": "object"
+    },
+    "supersedes": {
+      "description": "An earlier plotset this one replaces; it and its figures stay.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "theme": {
+      "$ref": "#/$defs/PlotsetTheme",
+      "default": {
+        "base": "light"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "sources",
+    "plots"
+  ],
+  "title": "MANTRA plotset",
+  "type": "object"
+}

@@ -699,6 +699,9 @@
   "plateau-rule-study": {
    "class": "heavy"
   },
+  "plotsets-evidence": {
+   "class": "core"
+  },
   "plotting-evidence": {
    "class": "core"
   },

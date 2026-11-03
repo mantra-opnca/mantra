@@ -15,6 +15,7 @@ mantra-fit = { path = "../mantra-fit" }
 mantra-interop = { path = "../mantra-interop" }
 mantra-jobs = { path = "../mantra-jobs" }
 mantra-model = { path = "../mantra-model" }
+mantra-plot-spec = { path = "../mantra-plot-spec" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
 serde.workspace = true

@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "PlotLines": {
+      "properties": {
+        "builder": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "check": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "plot": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "plot",
+        "builder"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.plotset-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What `mantra project validate-plotset` reports.",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "plots": {
+      "description": "Each plot's command lines, inputs as placeholders.",
+      "items": {
+        "$ref": "#/$defs/PlotLines"
+      },
+      "type": "array"
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.plotset-check/v1alpha1"
+    },
+    "valid": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "valid",
+    "problems",
+    "plots"
+  ],
+  "title": "MANTRA plotset check",
+  "type": "object"
+}

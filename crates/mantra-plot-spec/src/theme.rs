@@ -200,6 +200,50 @@ pub struct Watermark {
     /// Degrees, counter-clockwise.
     pub angle: f64,
     pub size: f64,
+    /// The text each lifecycle state draws where neither the rendering nor `text` gives one.
+    /// Absent in a theme file is the default (`DRAFT`, `REVIEWED`, none when final), and the
+    /// default is not written, so a theme's digest does not move with it.
+    #[serde(default, skip_serializing_if = "LifecycleMarks::is_default")]
+    pub lifecycle: LifecycleMarks,
+}
+
+/// A watermark's text for each lifecycle state of a project figure (`draft`, `reviewed`,
+/// `final`); an empty text draws none in that state. A field absent from a theme file takes its
+/// default, so a patch names only the states it changes (`{"draft": ""}` draws no draft mark).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct LifecycleMarks {
+    pub draft: String,
+    pub reviewed: String,
+    #[serde(rename = "final")]
+    pub final_: String,
+}
+
+impl Default for LifecycleMarks {
+    fn default() -> Self {
+        Self {
+            draft: "DRAFT".into(),
+            reviewed: "REVIEWED".into(),
+            final_: String::new(),
+        }
+    }
+}
+
+impl LifecycleMarks {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The mark of a lifecycle state by its word; an unknown word or an empty text draws none.
+    pub fn of(&self, status: &str) -> Option<&str> {
+        let text = match status {
+            "draft" => &self.draft,
+            "reviewed" => &self.reviewed,
+            "final" => &self.final_,
+            _ => return None,
+        };
+        (!text.trim().is_empty()).then_some(text.as_str())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -343,6 +387,7 @@ impl Theme {
                 opacity: 0.12,
                 angle: 30.0,
                 size: 64.0,
+                lifecycle: LifecycleMarks::default(),
             },
         }
     }

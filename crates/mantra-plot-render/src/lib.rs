@@ -15,6 +15,7 @@ pub mod text;
 mod ticks;
 
 pub use layout::{footer_text, ExtensionDrawer, PanelGeometry, SUPPORTED_CAPABILITIES};
+pub use mantra_plot_spec::{short_figure_id, SHORT_FIGURE_ID_HEX};
 
 use mantra_plot_spec::theme::ResolvedTheme;
 use mantra_plot_spec::Figure;
@@ -148,6 +149,38 @@ pub fn render_png_with(
     drawers: &[&dyn ExtensionDrawer],
 ) -> Result<(Vec<u8>, Rendered), RenderError> {
     let rendered = render_svg_with(figure, theme, settings, drawers)?;
-    let png = raster::rasterize(&rendered.svg, settings.dpi)?;
+    // A project figure's id goes into the PNG as text, so a copy detached from its project still
+    // names its manifest; a figure without one is rasterized as it always was.
+    let text: Vec<(&str, &str)> = settings
+        .figure_id
+        .as_deref()
+        .map(|id| vec![(FIGURE_ID_KEYWORD, id)])
+        .unwrap_or_default();
+    let png = raster::rasterize_with_text(&rendered.svg, settings.dpi, &text)?;
     Ok((png, rendered))
+}
+
+/// The PNG text keyword under which a project figure's id is written.
+pub const FIGURE_ID_KEYWORD: &str = "mantra:figure";
+
+/// The project figure id a rendering carries: from an SVG's provenance metadata, or from a PNG's
+/// text. `None` for bytes that are neither, or that carry no id.
+pub fn embedded_figure_id(bytes: &[u8]) -> Option<String> {
+    if bytes.starts_with(b"\x89PNG") {
+        return raster::text_chunks(bytes)
+            .ok()?
+            .into_iter()
+            .find(|(keyword, _)| keyword == FIGURE_ID_KEYWORD)
+            .map(|(_, text)| text);
+    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    let start = text.find("<metadata id=\"mantra-provenance\"><![CDATA[")?;
+    let rest = &text[start + "<metadata id=\"mantra-provenance\"><![CDATA[".len()..];
+    let end = rest.find("]]></metadata>")?;
+    let json = rest[..end].replace("]]]]><![CDATA[>", "]]>");
+    let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+    value
+        .get("figure_id")
+        .and_then(|id| id.as_str())
+        .map(str::to_string)
 }

@@ -65,6 +65,9 @@ pub enum RefKind {
     Comparison,
     Decision,
     Correction,
+    Theme,
+    Plotset,
+    Figure,
 }
 
 /// `refs.json`: the mutable names. Replaced whole, with a compare-and-swap on `generation`.

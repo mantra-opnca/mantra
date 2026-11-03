@@ -119,6 +119,9 @@ pub enum IdKind {
     Comparison,
     Decision,
     Correction,
+    Theme,
+    Plotset,
+    Figure,
 }
 
 impl IdKind {
@@ -131,6 +134,9 @@ impl IdKind {
             Self::Comparison => "cmp",
             Self::Decision => "dec",
             Self::Correction => "cor",
+            Self::Theme => "thm",
+            Self::Plotset => "pls",
+            Self::Figure => "fig",
         }
     }
 
@@ -144,6 +150,9 @@ impl IdKind {
             Self::Comparison => "comparison_id",
             Self::Decision => "decision_id",
             Self::Correction => "correction_id",
+            Self::Theme => "theme_id",
+            Self::Plotset => "plotset_id",
+            Self::Figure => "figure_id",
         }
     }
 

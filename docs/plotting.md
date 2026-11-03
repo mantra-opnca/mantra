@@ -299,4 +299,90 @@ many notes the metadata holds) or `hidden`; a figure meant only to be traced bac
 mark itself.
 Display aliases replace an id on the caption only (`RenderSettings::aliases`); the metadata keeps the
 exact id. A watermark (`--watermark DRAFT`) is a presentation status drawn over the panels, never
-evidence of qualification.
+evidence of qualification. Where no watermark text is given (by the rendering, then the theme's
+`watermark.text`), the rendering's lifecycle status supplies one from the theme's
+`watermark.lifecycle`: `DRAFT` for a draft, `REVIEWED` for a reviewed figure and none for a final one by
+default; a patch names only the states it changes, and an empty text draws none
+(`{"watermark": {"lifecycle": {"draft": ""}}}`). The default marks are not written into a theme, so a
+built-in theme's digest is what it was before they existed.
+
+A project figure's id (`fig:<64 hex>`, section 6) is printed on the caption as `fig:` and its first
+twelve hex characters (`mantra_plot_spec::short_figure_id`); the SVG's metadata keeps the whole id, and
+a PNG carries it as `tEXt` under the keyword `mantra:figure`
+(`mantra_plot_render::embedded_figure_id` reads either). A figure drawn outside a project has no id,
+and its PNG no text chunk: its bytes are what they were.
+
+## 6. Plotsets and figures in a project
+
+A project (`docs/project-contract.md` section 19) holds three records for its figures, each a
+content-addressed manifest:
+
+- **A theme record** (`mantra.theme-record/v1alpha1`, `thm:`): a whole `mantra.plot-theme/v1alpha1`,
+  from a file (`mantra plot theme light` prints one to start from) or a built-in with patches
+  (`mantra project add-theme --base light --patch compact.json --name house`).
+- **A plotset** (`mantra.plotset/v1alpha1`, `pls:`): ordered named plots, each a `mantra plot` builder
+  and its arguments. An argument is literal text or an input: `{"source": "fit"}` (a run's bundle
+  directory, or `"part": "model"` or `"events"` for its files), `{"document": "vpc_request"}` (one of the
+  plotset's inline documents written to a file) or `{"summary": true}` (what the plot's check wrote). A
+  plot may run a check first, `mantra vpc` or `mantra nca-check` with its own arguments, and draw its
+  summary. Sources are rules: `run` and `attempt` pin one run when the plotset is recorded; `ref` and
+  `latest` (the attempt of an analysis that ended last with a run) are resolved when it is rendered and
+  the figure records the run each gave. The plotset names a base theme (a built-in, or a theme record by
+  id or ref name, pinned to its id when recorded) with patches, a page size, the formats, display
+  aliases and a destination directory under the project; a plot may override the page, the formats and
+  add theme patches. A plotset may supersede an earlier one; it and its figures stay.
+- **A figure** (`mantra.figure/v1alpha1`, `fig:`): one rendering of one plot. It names the plotset and
+  plot, every source as the rule and the run it resolved to (with the run's command and status), the
+  builder's arguments with inputs as placeholders (`<source:fit/model>`, `<document:vpc_request>`,
+  `<summary>`, so no path of the rendering machine is recorded), the check and its summary, the
+  documents, the specification and the resolved theme (each an object, with the figure's own digest and
+  the theme's digest, base and patch digests), the page, font, renderer and software line, the aliases,
+  the lifecycle state with its note, the figure it supersedes, how any recorded comparison stands the
+  attempts it reads where it reads two or more, the time and agent, and its exports (each format's
+  bytes, an object). Its id covers everything but the exports, since each export prints the id.
+
+`mantra project validate-plotset` checks a plotset before it is recorded: the document (each input
+names one declared source, document or summary, a summary only after a check, every source and document
+read, names file-safe, the destination inside the project), each plot's command lines against the
+binary's own parser (a builder, never `render`, `validate`, `migrate` or `theme`; no `--output`, which
+the rendering gives), its theme against the project and its pinned sources' presence.
+`mantra project add-plotset` records it.
+
+`mantra project render-plotset` materializes each run a plot reads, runs its check and its builder
+through the binary's own command arms (`mantra-cli`'s `figure_cli.rs`), so a plotset draws exactly what
+the commands draw. The specification is stamped with the attempt and project revision where every run it
+read shares one. The theme resolves through the plotset's patches, the plot's and the rendering's
+`--theme-patch`es, in that order. Each format is drawn with the lifecycle state `draft` and the figure's
+id, and the specification, resolved theme, documents, summary and exports are published as objects. A
+plot whose current figure (the latest of that plot in a plotset of that name that nothing supersedes)
+already shows the same specification under the same theme, page, formats, aliases and sources is
+reported `unchanged` and nothing is recorded (`--force` records it anyway); otherwise the new draft
+supersedes it. A plot that cannot be drawn is reported `failed` with its reason, its inputs named by
+placeholder, and the others are drawn; the exit is 1 when one failed. `--export-dir` (or the plotset's
+destination) also writes each export as `<plot>.<svg|png>`.
+
+A figure moves forward only, draft to reviewed to final (`mantra project figure-status FIGURE --to
+reviewed|final --note ...`): the move draws the figure again under the new state, whose footer and
+watermark change, and records it as a figure superseding the one moved. A move backward, or of a figure
+already superseded, is refused by name; to start again, render the plot for a new draft.
+
+`mantra project verify-figure [FIGURE] [--file F]` holds a figure (every figure where none is named) to
+its manifest: the id, every object present with its bytes, the specification and theme to their recorded
+digests, each export carrying the figure's id, and each export drawn again from the specification, theme
+and settings to the same bytes. With `--file`, a copy is held to the figure's exports and an altered copy
+that still carries the id is named as altered. `mantra project resolve-figure` finds the figure a ref,
+an id, the short id a footer prints or any prefix of six or more hex characters names (an ambiguous
+prefix is refused naming its matches), or the figure a detached file is an export of: by its bytes, else
+by the id it carries. `mantra project export-figure` writes one export's verified bytes; `mantra project
+figures [--all]` lists the current (or every) figure with its short id, plotset, plot, lifecycle and
+supersession. `mantra project starter-plotset --fit F [--simulation S --vpc-request R]` writes a plotset
+of the diagnostic figures the fit's run holds the artifacts for (observations with predictions, CWRES
+against time and the prediction, their QQ plot, shrinkage, the trace; from an uncertainty report the
+forest, correlations and metric spectrum) and, with a simulation and a request, its VPC.
+
+The workspace (`docs/tui.md`) shows a plotset's figures in turn (`plotset NAME [render]`, `figure
+next|prev`), one figure by id or short id (`figure ID`), with the cursor on its values, and writes the
+shown figure's export (`export PATH`).
+
+Evidence: `validation/plotsets/README.md` (every commit), `crates/mantra-cli/tests/figures_cli.rs` and
+`crates/mantra-tui/tests/figures.rs`.

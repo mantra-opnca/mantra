@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "FigureCheckResult": {
+      "properties": {
+        "check": {
+          "type": "string"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "check",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "Lifecycle": {
+      "description": "Where a figure stands: a draft, reviewed, or final. A figure moves forward only, and each\nmove is a new figure superseding the one before (its watermark and footer change).",
+      "enum": [
+        "draft",
+        "reviewed",
+        "final"
+      ],
+      "type": "string"
+    },
+    "VerifiedFigure": {
+      "description": "One figure held to its manifest.",
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/FigureCheckResult"
+          },
+          "type": "array"
+        },
+        "figure_id": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/Lifecycle"
+        },
+        "short_id": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "figure_id",
+        "short_id",
+        "lifecycle",
+        "valid",
+        "checks"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.figure-verification/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`mantra project verify-figure`: each figure named (every figure where none is), and whether all\nof them hold.",
+  "properties": {
+    "figures": {
+      "items": {
+        "$ref": "#/$defs/VerifiedFigure"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.figure-verification/v1alpha1"
+    },
+    "valid": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "valid",
+    "figures"
+  ],
+  "title": "MANTRA figure verification",
+  "type": "object"
+}

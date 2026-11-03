@@ -6,6 +6,16 @@ use crate::{text, RenderError};
 
 /// Rasterizes `svg` at `dpi` (the SVG's user unit is the CSS pixel, 96 per inch).
 pub fn rasterize(svg: &str, dpi: f64) -> Result<Vec<u8>, RenderError> {
+    rasterize_with_text(svg, dpi, &[])
+}
+
+/// [`rasterize`], writing `text` as PNG text chunks (`tEXt`, Latin-1 keywords and values) before
+/// the image data.
+pub fn rasterize_with_text(
+    svg: &str,
+    dpi: f64,
+    text: &[(&str, &str)],
+) -> Result<Vec<u8>, RenderError> {
     if !(dpi.is_finite() && dpi > 0.0) {
         return Err(RenderError::Settings(format!("dpi {dpi} is not positive")));
     }
@@ -55,6 +65,11 @@ pub fn rasterize(svg: &str, dpi: f64) -> Result<Vec<u8>, RenderError> {
             yppu: per_metre,
             unit: png::Unit::Meter,
         }));
+        for (keyword, value) in text {
+            encoder
+                .add_text_chunk(keyword.to_string(), value.to_string())
+                .map_err(|e| RenderError::Raster(e.to_string()))?;
+        }
         let mut writer = encoder
             .write_header()
             .map_err(|e| RenderError::Raster(e.to_string()))?;
@@ -63,4 +78,18 @@ pub fn rasterize(svg: &str, dpi: f64) -> Result<Vec<u8>, RenderError> {
             .map_err(|e| RenderError::Raster(e.to_string()))?;
     }
     Ok(out)
+}
+
+/// The `tEXt` chunks of a PNG, as (keyword, text).
+pub fn text_chunks(bytes: &[u8]) -> Result<Vec<(String, String)>, RenderError> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let reader = decoder
+        .read_info()
+        .map_err(|e| RenderError::Raster(format!("the PNG does not parse: {e}")))?;
+    Ok(reader
+        .info()
+        .uncompressed_latin1_text
+        .iter()
+        .map(|chunk| (chunk.keyword.clone(), chunk.text.clone()))
+        .collect())
 }

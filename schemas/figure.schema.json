@@ -1,0 +1,508 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "BuilderId": {
+      "additionalProperties": false,
+      "description": "The builder that wrote a figure.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ComparisonStanding": {
+      "additionalProperties": false,
+      "description": "How a recorded comparison stands each attempt a figure reads, where it reads two or more.",
+      "properties": {
+        "attempt_id": {
+          "type": "string"
+        },
+        "comparison": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "standing": {
+          "description": "`reference`, `compared`, `failed` or `indeterminate`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "comparison",
+        "attempt_id",
+        "standing"
+      ],
+      "type": "object"
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "FigureCheck": {
+      "additionalProperties": false,
+      "description": "The check a plot ran before it was drawn.",
+      "properties": {
+        "arguments": {
+          "description": "Inputs as placeholders, as [`FigureManifest::arguments`].",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/Digest",
+          "description": "The summary it wrote, an object."
+        }
+      },
+      "required": [
+        "command",
+        "arguments",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "FigureExport": {
+      "additionalProperties": false,
+      "description": "One rendering's bytes.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest",
+          "description": "The bytes, an object."
+        },
+        "format": {
+          "$ref": "#/$defs/RenderFormat"
+        }
+      },
+      "required": [
+        "format",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "FigurePlot": {
+      "additionalProperties": false,
+      "description": "The plotset and plot a figure was drawn for.",
+      "properties": {
+        "plot": {
+          "type": "string"
+        },
+        "plotset_id": {
+          "type": "string"
+        },
+        "plotset_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "plotset_id",
+        "plotset_name",
+        "plot"
+      ],
+      "type": "object"
+    },
+    "FigureRender": {
+      "additionalProperties": false,
+      "description": "How the figure was drawn.",
+      "properties": {
+        "dpi": {
+          "description": "Pixels per inch of the PNG.",
+          "format": "double",
+          "type": "number"
+        },
+        "font": {
+          "type": "string"
+        },
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "renderer": {
+          "$ref": "#/$defs/BuilderId"
+        },
+        "software": {
+          "description": "The software line the footer prints.",
+          "type": "string"
+        },
+        "width": {
+          "description": "CSS pixels.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "dpi",
+        "font",
+        "renderer",
+        "software"
+      ],
+      "type": "object"
+    },
+    "FigureTheme": {
+      "additionalProperties": false,
+      "description": "The theme a figure was drawn under, resolved through its patches.",
+      "properties": {
+        "base": {
+          "description": "A built-in's name or a theme record's id.",
+          "type": "string"
+        },
+        "digest": {
+          "description": "`sha256:<hex>` of the resolved theme's canonical JSON.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The resolved theme's name.",
+          "type": "string"
+        },
+        "object": {
+          "$ref": "#/$defs/Digest",
+          "description": "The resolved theme's JSON, an object."
+        },
+        "patch_digests": {
+          "description": "The plotset's, the plot's and the rendering's patches, in the order applied.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "base",
+        "patch_digests",
+        "digest",
+        "object"
+      ],
+      "type": "object"
+    },
+    "Lifecycle": {
+      "description": "Where a figure stands: a draft, reviewed, or final. A figure moves forward only, and each\nmove is a new figure superseding the one before (its watermark and footer change).",
+      "enum": [
+        "draft",
+        "reviewed",
+        "final"
+      ],
+      "type": "string"
+    },
+    "RenderFormat": {
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "type": "string"
+    },
+    "ResolvedSource": {
+      "additionalProperties": false,
+      "description": "A source rule as a rendering resolved it.",
+      "properties": {
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "description": "The command that wrote the run (`fit`, `simulate`, ...).",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/SourceRule"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunBundleStatus",
+          "description": "The run's own status."
+        }
+      },
+      "required": [
+        "name",
+        "rule",
+        "run_id",
+        "command",
+        "status"
+      ],
+      "type": "object"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "SourceRule": {
+      "description": "Where a plot's run comes from. A pinned rule names one run for good; a query is resolved when\nthe plotset is rendered, and the figure records the run it gave.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run, by id (`run-...`).",
+          "properties": {
+            "kind": {
+              "const": "run",
+              "type": "string"
+            },
+            "run": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run an attempt recorded, by attempt id.",
+          "properties": {
+            "attempt": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "attempt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run or attempt a ref names when the plotset is rendered.",
+          "properties": {
+            "kind": {
+              "const": "ref",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
+          "properties": {
+            "analysis": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "latest",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "analysis"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.figure/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/figures/<id>.json`: one rendering of one plot.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "aliases": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "arguments": {
+      "description": "The builder's arguments, inputs as placeholders (`<source:fit>`, `<document:request>`,\n`<summary>`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "builder": {
+      "description": "The `mantra plot` builder.",
+      "type": "string"
+    },
+    "check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FigureCheck"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "comparisons": {
+      "items": {
+        "$ref": "#/$defs/ComparisonStanding"
+      },
+      "type": "array"
+    },
+    "documents": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Digest"
+      },
+      "description": "The documents the arguments wrote to files, by name, each an object.",
+      "type": "object"
+    },
+    "exports": {
+      "description": "The bytes of each format, objects; not covered by the id.",
+      "items": {
+        "$ref": "#/$defs/FigureExport"
+      },
+      "type": "array"
+    },
+    "figure_digest": {
+      "description": "The figure's own digest (`Figure::digest`): what it shows, apart from any rendering.",
+      "type": "string"
+    },
+    "figure_id": {
+      "description": "`fig:<64 hex>`: the content id of this manifest without this field and without\n`exports`, which print it.",
+      "type": "string"
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/Lifecycle"
+    },
+    "note": {
+      "description": "Why it moved to its lifecycle state, in the words of whoever moved it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "plotset": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FigurePlot"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "render": {
+      "$ref": "#/$defs/FigureRender"
+    },
+    "schema_version": {
+      "const": "mantra.figure/v1alpha1"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/ResolvedSource"
+      },
+      "type": "array"
+    },
+    "spec": {
+      "$ref": "#/$defs/Digest",
+      "description": "The `mantra.plot-spec` figure, an object."
+    },
+    "supersedes": {
+      "description": "The figure this one replaces: an earlier rendering of the plot, or the same figure in an\nearlier lifecycle state. It stays.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "theme": {
+      "$ref": "#/$defs/FigureTheme"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "figure_id",
+    "title",
+    "builder",
+    "sources",
+    "arguments",
+    "spec",
+    "figure_digest",
+    "theme",
+    "render",
+    "lifecycle",
+    "recorded_at",
+    "agent",
+    "exports"
+  ],
+  "title": "MANTRA figure",
+  "type": "object"
+}

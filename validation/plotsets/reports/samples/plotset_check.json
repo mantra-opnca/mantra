@@ -1,0 +1,84 @@
+{
+  "schema_version": "mantra.plotset-check/v1alpha1",
+  "name": "report",
+  "valid": true,
+  "problems": [],
+  "plots": [
+    {
+      "plot": "observations",
+      "builder": [
+        "plot",
+        "observations",
+        "<source:fit>",
+        "--diagnostics",
+        "<source:fit>"
+      ]
+    },
+    {
+      "plot": "cwres",
+      "builder": [
+        "plot",
+        "residuals",
+        "<source:latest_fit>",
+        "--kind",
+        "cwres",
+        "--against",
+        "prediction"
+      ]
+    },
+    {
+      "plot": "forest",
+      "builder": [
+        "plot",
+        "forest",
+        "<source:fit>"
+      ]
+    },
+    {
+      "plot": "trace",
+      "builder": [
+        "plot",
+        "trace",
+        "<source:fit>"
+      ]
+    },
+    {
+      "plot": "vpc",
+      "check": [
+        "vpc",
+        "<source:fit/model>",
+        "<source:fit/events>",
+        "--fit",
+        "<source:fit>",
+        "--simulation",
+        "<source:sim>",
+        "--request",
+        "<document:vpc_request>"
+      ],
+      "builder": [
+        "plot",
+        "vpc",
+        "<summary>"
+      ]
+    },
+    {
+      "plot": "vpc-threads4",
+      "check": [
+        "vpc",
+        "<source:fit/model>",
+        "<source:fit/events>",
+        "--fit",
+        "<source:fit>",
+        "--simulation",
+        "<source:sim_threads4>",
+        "--request",
+        "<document:vpc_request>"
+      ],
+      "builder": [
+        "plot",
+        "vpc",
+        "<summary>"
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@
 use crate::comparison::Comparison;
 use crate::correction::DataCorrection;
 use crate::decision::Decision;
+use crate::figures::{FigureManifest, Plotset, ThemeRecord};
 use crate::identity::{Digest, IdKind};
 use crate::layout::*;
 use crate::manifests::*;
@@ -258,6 +259,9 @@ const MANIFEST_DIRS: &[(&str, &str)] = &[
     ("comparison", COMPARISONS_DIR),
     ("decision", DECISIONS_DIR),
     ("correction", CORRECTIONS_DIR),
+    ("theme", THEMES_DIR),
+    ("plotset", PLOTSETS_DIR),
+    ("figure", FIGURES_DIR),
 ];
 
 /// Every manifest kind with its listing name and directory, for a listing or a verification.
@@ -279,6 +283,9 @@ fn ref_dir(kind: RefKind) -> &'static str {
         RefKind::Comparison => COMPARISONS_DIR,
         RefKind::Decision => DECISIONS_DIR,
         RefKind::Correction => CORRECTIONS_DIR,
+        RefKind::Theme => THEMES_DIR,
+        RefKind::Plotset => PLOTSETS_DIR,
+        RefKind::Figure => FIGURES_DIR,
     }
 }
 
@@ -294,6 +301,9 @@ fn plural(kind: &str) -> &'static str {
         "comparison" => "comparisons",
         "decision" => "decisions",
         "correction" => "corrections",
+        "theme" => "themes",
+        "plotset" => "plotsets",
+        "figure" => "figures",
         other => unreachable!("manifest kind {other}"),
     }
 }
@@ -1041,6 +1051,105 @@ impl Store {
         self.write_manifest(CORRECTIONS_DIR, &correction.correction_id, correction)
     }
 
+    /// Records a theme.
+    pub fn record_theme(&self, theme: &ThemeRecord) -> Result<ManifestWrite> {
+        theme.validate().map_err(StoreError::Invalid)?;
+        self.write_manifest(THEMES_DIR, &theme.theme_id, theme)
+    }
+
+    /// Records a plotset; a theme record it starts from, the runs and attempts it pins and any
+    /// plotset it supersedes must be here.
+    pub fn record_plotset(&self, plotset: &Plotset) -> Result<ManifestWrite> {
+        plotset.validate().map_err(StoreError::Invalid)?;
+        self.plotset_references(plotset)
+            .map_err(StoreError::Invalid)?;
+        self.write_manifest(PLOTSETS_DIR, &plotset.plotset_id, plotset)
+    }
+
+    fn plotset_references(&self, plotset: &Plotset) -> std::result::Result<(), String> {
+        use crate::figures::SourceRule;
+        if plotset.theme.base.starts_with("thm:")
+            && !self.manifest_exists(THEMES_DIR, &plotset.theme.base)
+        {
+            return Err(format!(
+                "theme {} is not in the project",
+                plotset.theme.base
+            ));
+        }
+        for (name, rule) in &plotset.sources {
+            match rule {
+                SourceRule::Run { run } if !self.manifest_exists(RUNS_DIR, run) => {
+                    return Err(format!("sources.{name}: run {run} is not in the project"));
+                }
+                SourceRule::Attempt { attempt } if !self.manifest_exists(ATTEMPTS_DIR, attempt) => {
+                    return Err(format!(
+                        "sources.{name}: attempt {attempt} is not in the project"
+                    ));
+                }
+                _ => {}
+            }
+        }
+        if let Some(earlier) = &plotset.supersedes {
+            if !self.manifest_exists(PLOTSETS_DIR, earlier) {
+                return Err(format!(
+                    "superseded plotset {earlier} is not in the project"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Records a figure; every object it names, the runs it read, its plotset and any figure it
+    /// supersedes must be here.
+    pub fn record_figure(&self, figure: &FigureManifest) -> Result<ManifestWrite> {
+        figure.validate().map_err(StoreError::Invalid)?;
+        self.figure_references(figure)
+            .map_err(StoreError::Invalid)?;
+        for digest in figure.payloads() {
+            if self.payload_state(digest) != PayloadState::Present {
+                return Err(StoreError::Invalid(format!(
+                    "figure {}: object {digest} is not present",
+                    figure.figure_id
+                )));
+            }
+        }
+        self.write_manifest(FIGURES_DIR, &figure.figure_id, figure)
+    }
+
+    fn figure_references(&self, figure: &FigureManifest) -> std::result::Result<(), String> {
+        for source in &figure.sources {
+            if !self.manifest_exists(RUNS_DIR, &source.run_id) {
+                return Err(format!(
+                    "source {}: run {} is not in the project",
+                    source.name, source.run_id
+                ));
+            }
+        }
+        if let Some(plot) = &figure.plotset {
+            if !self.manifest_exists(PLOTSETS_DIR, &plot.plotset_id) {
+                return Err(format!("plotset {} is not in the project", plot.plotset_id));
+            }
+        }
+        if let Some(earlier) = &figure.supersedes {
+            if !self.manifest_exists(FIGURES_DIR, earlier) {
+                return Err(format!("superseded figure {earlier} is not in the project"));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn theme(&self, id: &str) -> Result<ThemeRecord> {
+        self.read_manifest(THEMES_DIR, id)
+    }
+
+    pub fn plotset(&self, id: &str) -> Result<Plotset> {
+        self.read_manifest(PLOTSETS_DIR, id)
+    }
+
+    pub fn figure(&self, id: &str) -> Result<FigureManifest> {
+        self.read_manifest(FIGURES_DIR, id)
+    }
+
     pub fn comparison(&self, id: &str) -> Result<Comparison> {
         self.read_manifest(COMPARISONS_DIR, id)
     }
@@ -1083,6 +1192,9 @@ impl Store {
             Some("cmp") => COMPARISONS_DIR,
             Some("dec") => DECISIONS_DIR,
             Some("cor") => CORRECTIONS_DIR,
+            Some("thm") => THEMES_DIR,
+            Some("pls") => PLOTSETS_DIR,
+            Some("fig") => FIGURES_DIR,
             _ if id.starts_with("run-") => RUNS_DIR,
             _ => ATTEMPTS_DIR,
         };
@@ -1342,6 +1454,24 @@ impl Store {
                             }
                             Ok(())
                         }),
+                    "theme" => read_json::<ThemeRecord>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| m.validate()),
+                    "plotset" => read_json::<Plotset>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            self.plotset_references(&m)
+                        }),
+                    "figure" => read_json::<FigureManifest>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            for digest in m.payloads() {
+                                reference(digest, &id);
+                            }
+                            self.figure_references(&m)
+                        }),
                     other => unreachable!("manifest kind {other}"),
                 };
                 if let Err(error) = outcome {
@@ -1410,6 +1540,9 @@ pub fn id_from_file_stem(dir: &str, stem: &str) -> String {
         COMPARISONS_DIR => Some(IdKind::Comparison.prefix()),
         DECISIONS_DIR => Some(IdKind::Decision.prefix()),
         CORRECTIONS_DIR => Some(IdKind::Correction.prefix()),
+        THEMES_DIR => Some(IdKind::Theme.prefix()),
+        PLOTSETS_DIR => Some(IdKind::Plotset.prefix()),
+        FIGURES_DIR => Some(IdKind::Figure.prefix()),
         _ => None,
     };
     match prefix {

@@ -1,0 +1,301 @@
+{
+  "$defs": {
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "ExportedFile": {
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "format": {
+          "$ref": "#/$defs/RenderFormat"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "format",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "PlotOutcome": {
+      "oneOf": [
+        {
+          "const": "written",
+          "description": "A new figure was recorded.",
+          "type": "string"
+        },
+        {
+          "const": "unchanged",
+          "description": "The current figure already shows this, drawn this way; nothing was recorded.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "Nothing was recorded, for the reason given.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlotRendering": {
+      "properties": {
+        "exports": {
+          "items": {
+            "$ref": "#/$defs/ExportedFile"
+          },
+          "type": "array"
+        },
+        "figure_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/PlotOutcome"
+        },
+        "plot": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "short_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ResolvedSource"
+          },
+          "type": "array"
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "plot",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "RenderFormat": {
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "type": "string"
+    },
+    "ResolvedSource": {
+      "additionalProperties": false,
+      "description": "A source rule as a rendering resolved it.",
+      "properties": {
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "description": "The command that wrote the run (`fit`, `simulate`, ...).",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/SourceRule"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunBundleStatus",
+          "description": "The run's own status."
+        }
+      },
+      "required": [
+        "name",
+        "rule",
+        "run_id",
+        "command",
+        "status"
+      ],
+      "type": "object"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "SourceRule": {
+      "description": "Where a plot's run comes from. A pinned rule names one run for good; a query is resolved when\nthe plotset is rendered, and the figure records the run it gave.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run, by id (`run-...`).",
+          "properties": {
+            "kind": {
+              "const": "run",
+              "type": "string"
+            },
+            "run": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run an attempt recorded, by attempt id.",
+          "properties": {
+            "attempt": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "attempt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run or attempt a ref names when the plotset is rendered.",
+          "properties": {
+            "kind": {
+              "const": "ref",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
+          "properties": {
+            "analysis": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "latest",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "analysis"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.plotset-render/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`mantra project render-plotset`: each plot drawn, unchanged, or failed with its reason.",
+  "properties": {
+    "failed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "plots": {
+      "items": {
+        "$ref": "#/$defs/PlotRendering"
+      },
+      "type": "array"
+    },
+    "plotset_id": {
+      "type": "string"
+    },
+    "plotset_name": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.plotset-render/v1alpha1"
+    },
+    "unchanged": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "written": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "plotset_id",
+    "plotset_name",
+    "plots",
+    "written",
+    "unchanged",
+    "failed"
+  ],
+  "title": "MANTRA plotset rendering",
+  "type": "object"
+}

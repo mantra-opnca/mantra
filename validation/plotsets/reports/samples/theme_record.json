@@ -1,0 +1,263 @@
+{
+  "schema_version": "mantra.theme-record/v1alpha1",
+  "theme_id": "thm:0000000000000000000000000000000000000000000000000000000000000000",
+  "theme": {
+    "schema_version": "mantra.plot-theme/v1alpha1",
+    "name": "light",
+    "typography": {
+      "family": "DejaVu Sans",
+      "fallback": [
+        "Helvetica",
+        "Arial",
+        "sans-serif"
+      ],
+      "title": 12.0,
+      "axis_title": 10.0,
+      "tick": 8.5,
+      "legend": 9.0,
+      "strip": 9.0,
+      "note": 8.0,
+      "footer": 7.5
+    },
+    "colors": {
+      "background": "#FFFFFF",
+      "panel": "#FFFFFF",
+      "text": "#1A1A1A",
+      "muted": "#555555",
+      "axis": "#444444",
+      "grid": "#E3E3E3",
+      "strip_background": "#EFEFEF",
+      "strip_text": "#1A1A1A",
+      "footer": "#555555",
+      "watermark": "#9A9A9A"
+    },
+    "palette": {
+      "qualitative": [
+        "#000000",
+        "#0072B2",
+        "#D55E00",
+        "#009E73",
+        "#CA73A3",
+        "#5A5A5A"
+      ],
+      "sequential": [
+        "#F7FBFF",
+        "#9ECAE1",
+        "#4292C6",
+        "#08519C",
+        "#08306B"
+      ],
+      "diverging": [
+        "#B2182B",
+        "#EF8A62",
+        "#F7F7F7",
+        "#67A9CF",
+        "#2166AC"
+      ]
+    },
+    "lines": {
+      "axis": 0.8,
+      "grid": 0.5,
+      "data": 1.1,
+      "reference": 0.8,
+      "interval": 0.9
+    },
+    "spacing": {
+      "margin": 8.0,
+      "panel_gap": 8.0,
+      "legend_gap": 10.0,
+      "marker_size": 4.5
+    },
+    "major_grid": false,
+    "interval_opacity": 0.22,
+    "legend": "bottom",
+    "roles": [
+      {
+        "role": "observed",
+        "color": 0,
+        "shape": "circle",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "predicted",
+        "color": 1,
+        "shape": "none",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "population_predicted",
+        "color": 2,
+        "shape": "none",
+        "dash": "dashed",
+        "opacity": 1.0
+      },
+      {
+        "role": "censored",
+        "color": 4,
+        "shape": "triangle",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "excluded",
+        "color": 2,
+        "shape": "cross",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "missing",
+        "color": 5,
+        "shape": "square",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "aggregate",
+        "color": 3,
+        "shape": "diamond",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "dose",
+        "color": 0,
+        "shape": "arrow",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "reset",
+        "color": 5,
+        "shape": "ring",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "event",
+        "color": 5,
+        "shape": "plus",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "covariate_measurement",
+        "color": 3,
+        "shape": "ring",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "iteration",
+        "color": 1,
+        "shape": "none",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "rejected_iteration",
+        "color": 2,
+        "shape": "cross",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "eigenvalue",
+        "color": 1,
+        "shape": "disc",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "failed",
+        "color": 2,
+        "shape": "cross",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "estimate",
+        "color": 1,
+        "shape": "filled_diamond",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "simulated",
+        "color": 5,
+        "shape": "disc",
+        "dash": "solid",
+        "opacity": 0.35
+      },
+      {
+        "role": "observed_statistic",
+        "color": 0,
+        "shape": "disc",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "simulated_statistic",
+        "color": 1,
+        "shape": "none",
+        "dash": "dashed",
+        "opacity": 1.0
+      },
+      {
+        "role": "reference",
+        "color": 5,
+        "shape": "none",
+        "dash": "dotted",
+        "opacity": 1.0
+      },
+      {
+        "role": "distribution",
+        "color": 1,
+        "shape": "none",
+        "dash": "solid",
+        "opacity": 1.0
+      },
+      {
+        "role": "other",
+        "color": 3,
+        "shape": "filled_square",
+        "dash": "dash_dot",
+        "opacity": 1.0
+      }
+    ],
+    "footer": {
+      "visible": true,
+      "fields": [
+        "title",
+        "model",
+        "run",
+        "revision",
+        "endpoint",
+        "objective",
+        "status",
+        "figure_id"
+      ],
+      "separator": " \u00b7 "
+    },
+    "notes": "full",
+    "watermark": {
+      "visible": true,
+      "opacity": 0.12,
+      "angle": 30.0,
+      "size": 64.0
+    }
+  },
+  "derived_from": {
+    "base": "light",
+    "patch_digests": [
+      "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    ]
+  },
+  "recorded_at": "1970-01-01T00:00:00Z",
+  "agent": {
+    "frontend": "mantra",
+    "user": "user"
+  }
+}

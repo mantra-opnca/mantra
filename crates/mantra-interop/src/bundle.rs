@@ -436,6 +436,28 @@ pub fn compute_sha256(bytes: &[u8]) -> String {
     format!("{:x}", hasher.finalize())
 }
 
+/// A new run bundle id: `run-<yyyymmddhhmmss UTC>-<4 hex>`. The hex mixes the sub-second time,
+/// the process and a per-process counter, so bundles written within one second, by one process
+/// or several, are told apart when a project ingests them (a fit and its simulation made in one
+/// second shared an id when it was the time alone, issue #87). Uniqueness within a root is still
+/// what an id promises; a project refuses a run id it already holds with other content.
+pub fn new_bundle_id() -> String {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let now = std::time::SystemTime::now();
+    let nanos = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos() as u64)
+        .unwrap_or(0);
+    let count = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mixed = (nanos ^ (u64::from(std::process::id()) << 20) ^ count.rotate_left(40))
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    format!(
+        "run-{}-{:04x}",
+        format_utc_rfc3339(now).replace(['-', ':', 'T', 'Z'], ""),
+        (mixed >> 48) & 0xffff
+    )
+}
+
 /// Formats a `SystemTime` as an ISO 8601 / RFC 3339 UTC timestamp string.
 pub fn format_utc_rfc3339(time: std::time::SystemTime) -> String {
     let duration = time
@@ -724,6 +746,22 @@ what the bundled model compiles to"
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn bundle_ids_made_in_one_second_are_told_apart() {
+        let ids: Vec<String> = (0..64).map(|_| new_bundle_id()).collect();
+        let distinct: std::collections::BTreeSet<&String> = ids.iter().collect();
+        assert_eq!(distinct.len(), ids.len(), "{ids:?}");
+        for id in &ids {
+            let rest = id.strip_prefix("run-").unwrap();
+            let (time, hex) = rest.split_once('-').unwrap();
+            assert_eq!(time.len(), 14);
+            assert!(time.chars().all(|c| c.is_ascii_digit()));
+            assert_eq!(hex.len(), 4);
+            assert!(hex.chars().all(|c| c.is_ascii_hexdigit()));
+        }
+    }
+
     use super::*;
     use std::path::PathBuf;
 

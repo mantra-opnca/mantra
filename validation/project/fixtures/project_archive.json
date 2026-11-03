@@ -31,6 +31,8 @@
     "decisions": [
       "dec:a6519007fd9349fe4f9db543af804ff02e5794647caa7e6c361c0298ea876419"
     ],
+    "figures": [],
+    "plotsets": [],
     "revisions": [
       "rev:1fd4229d113ad22c5955d2f0d3f4187c48c2774f93e0684d21087a498e27a936",
       "rev:620cf2228c57364eb7ac3a48952346fb2bede24941abfdfde91b4c75564c5f9c",
@@ -46,6 +48,7 @@
       "run-run-20261101170311",
       "run-run-20261101171852"
     ],
+    "themes": [],
     "views": [
       "view:95ba4163646bf140501df38ad4437d308473666640c2af0a64de3fd73cc8228d",
       "view:9f9394062bd454f6fa86d743b8edac95aec0224e67ee91b785957c38ccc41791",

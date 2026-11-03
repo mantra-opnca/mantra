@@ -1,0 +1,122 @@
+{
+  "schema_version": "mantra.figure/v1alpha1",
+  "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+  "title": "VPC \u00b7 DV",
+  "builder": "vpc",
+  "plotset": {
+    "plotset_id": "pls:0000000000000000000000000000000000000000000000000000000000000000",
+    "plotset_name": "report",
+    "plot": "vpc"
+  },
+  "sources": [
+    {
+      "name": "fit",
+      "rule": {
+        "kind": "ref",
+        "name": "fit"
+      },
+      "attempt_id": "import-00000000-000000-0000",
+      "run_id": "run-run-20261101170310",
+      "command": "fit",
+      "status": "success"
+    },
+    {
+      "name": "sim",
+      "rule": {
+        "kind": "ref",
+        "name": "sim"
+      },
+      "attempt_id": "import-00000000-000000-0000",
+      "run_id": "run-run-00000000000000-0000",
+      "command": "simulate",
+      "status": "success"
+    }
+  ],
+  "arguments": [
+    "<summary>"
+  ],
+  "check": {
+    "command": "vpc",
+    "arguments": [
+      "vpc",
+      "<source:fit/model>",
+      "<source:fit/events>",
+      "--fit",
+      "<source:fit>",
+      "--simulation",
+      "<source:sim>",
+      "--request",
+      "<document:vpc_request>"
+    ],
+    "summary": {
+      "algorithm": "sha256",
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size_bytes": 0
+    }
+  },
+  "documents": {
+    "vpc_request": {
+      "algorithm": "sha256",
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size_bytes": 0
+    }
+  },
+  "spec": {
+    "algorithm": "sha256",
+    "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+    "size_bytes": 0
+  },
+  "figure_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "theme": {
+    "name": "light",
+    "base": "thm:0000000000000000000000000000000000000000000000000000000000000000",
+    "patch_digests": [
+      "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "object": {
+      "algorithm": "sha256",
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size_bytes": 0
+    }
+  },
+  "render": {
+    "width": 720.0,
+    "height": 480.0,
+    "dpi": 144.0,
+    "font": "DejaVu Sans",
+    "renderer": {
+      "name": "mantra-plot-render",
+      "version": "0.1.0"
+    },
+    "software": "mantra 0.1.0"
+  },
+  "aliases": {
+    "run-20261101170310": "base fit"
+  },
+  "lifecycle": "final",
+  "supersedes": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+  "recorded_at": "1970-01-01T00:00:00Z",
+  "agent": {
+    "frontend": "mantra",
+    "user": "user"
+  },
+  "exports": [
+    {
+      "format": "svg",
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+        "size_bytes": 0
+      }
+    },
+    {
+      "format": "png",
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+        "size_bytes": 0
+      }
+    }
+  ]
+}

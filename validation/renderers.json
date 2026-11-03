@@ -639,6 +639,11 @@
   "write": true
  },
  {
+  "script": "render_plotsets.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_project_example.py",
   "args": [],
   "write": true

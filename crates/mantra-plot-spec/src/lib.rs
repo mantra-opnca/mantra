@@ -88,6 +88,21 @@ pub fn read_figure(bytes: &[u8], supported: &[&str]) -> Result<Figure, ReadError
     }
 }
 
+/// The hex characters of a project figure id (`fig:<64 hex>`) a footer prints: enough to resolve
+/// it among a project's figures (`mantra project resolve-figure`), short enough to read.
+pub const SHORT_FIGURE_ID_HEX: usize = 12;
+
+/// A project figure id as a footer prints it (`fig:` and its first hex characters); any other id
+/// as it is.
+pub fn short_figure_id(id: &str) -> String {
+    match id.strip_prefix("fig:") {
+        Some(hex) if hex.len() > SHORT_FIGURE_ID_HEX => {
+            format!("fig:{}", &hex[..SHORT_FIGURE_ID_HEX])
+        }
+        _ => id.to_string(),
+    }
+}
+
 /// `sha256:<hex>` of a value's canonical JSON (RFC 8785).
 pub fn canonical_digest<T: serde::Serialize>(value: &T) -> String {
     let bytes = serde_json_canonicalizer::to_vec(value).expect("a plot value serializes");

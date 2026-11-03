@@ -2123,6 +2123,7 @@ dependencies = [
  "mantra-interop",
  "mantra-jobs",
  "mantra-model",
+ "mantra-plot-spec",
  "mantra-types",
  "schemars",
  "serde",

@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "FigurePlot": {
+      "additionalProperties": false,
+      "description": "The plotset and plot a figure was drawn for.",
+      "properties": {
+        "plot": {
+          "type": "string"
+        },
+        "plotset_id": {
+          "type": "string"
+        },
+        "plotset_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "plotset_id",
+        "plotset_name",
+        "plot"
+      ],
+      "type": "object"
+    },
+    "Lifecycle": {
+      "description": "Where a figure stands: a draft, reviewed, or final. A figure moves forward only, and each\nmove is a new figure superseding the one before (its watermark and footer change).",
+      "enum": [
+        "draft",
+        "reviewed",
+        "final"
+      ],
+      "type": "string"
+    },
+    "RenderFormat": {
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.figure-resolution/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`mantra project resolve-figure`.",
+  "properties": {
+    "by": {
+      "description": "`ref`, `prefix`, `bytes` (an export's exact bytes) or `embedded id` (the id a file\ncarries, its bytes matching no export).",
+      "type": "string"
+    },
+    "figure_id": {
+      "type": "string"
+    },
+    "file_matches": {
+      "description": "Whether the file's bytes are the figure's export, where a file was given.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "format": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RenderFormat"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/Lifecycle"
+    },
+    "plotset": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FigurePlot"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.figure-resolution/v1alpha1"
+    },
+    "short_id": {
+      "type": "string"
+    },
+    "superseded_by": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "figure_id",
+    "short_id",
+    "by",
+    "title",
+    "lifecycle",
+    "superseded_by"
+  ],
+  "title": "MANTRA figure resolution",
+  "type": "object"
+}

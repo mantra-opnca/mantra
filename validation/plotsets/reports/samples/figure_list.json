@@ -1,0 +1,96 @@
+{
+  "schema_version": "mantra.figure-list/v1alpha1",
+  "all": false,
+  "figures": [
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "title": "CWRES vs population prediction",
+      "builder": "residuals",
+      "plotset": "report",
+      "plot": "cwres",
+      "lifecycle": "draft",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "formats": [
+        "svg",
+        "png"
+      ]
+    },
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "title": "Estimates",
+      "builder": "forest",
+      "plotset": "report",
+      "plot": "forest",
+      "lifecycle": "draft",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "formats": [
+        "svg",
+        "png"
+      ]
+    },
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "title": "Observations",
+      "builder": "observations",
+      "plotset": "report",
+      "plot": "observations",
+      "lifecycle": "draft",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "supersedes": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "formats": [
+        "svg",
+        "png"
+      ]
+    },
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "title": "Fit trace",
+      "builder": "trace",
+      "plotset": "report",
+      "plot": "trace",
+      "lifecycle": "draft",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "formats": [
+        "svg"
+      ]
+    },
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "title": "VPC \u00b7 DV",
+      "builder": "vpc",
+      "plotset": "report",
+      "plot": "vpc",
+      "lifecycle": "final",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "supersedes": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "formats": [
+        "svg",
+        "png"
+      ]
+    },
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "title": "VPC \u00b7 DV",
+      "builder": "vpc",
+      "plotset": "report",
+      "plot": "vpc-threads4",
+      "lifecycle": "draft",
+      "recorded_at": "1970-01-01T00:00:00Z",
+      "formats": [
+        "svg",
+        "png"
+      ]
+    }
+  ],
+  "counts": {
+    "draft": 5,
+    "final": 1
+  },
+  "superseded": 3
+}

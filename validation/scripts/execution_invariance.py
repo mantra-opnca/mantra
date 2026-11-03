@@ -214,7 +214,7 @@ def group_of(name):
 # escaped.
 VOLATILE = [
     (re.compile(rb'(\\?"[a-z_]*wall_seconds\\?": )[-+0-9.eE]+'), rb"\g<1>0"),
-    (re.compile(rb'(\\?"bundle_id\\?": \\?")run-[0-9]+'), rb"\g<1>run-0"),
+    (re.compile(rb'(\\?"bundle_id\\?": \\?")run-[0-9]+(-[0-9a-f]{4})?'), rb"\g<1>run-0"),
     (re.compile(rb'(\\?"created_at\\?": \\?")[-0-9T:Z]+'), rb"\g<1>0"),
 ]
 

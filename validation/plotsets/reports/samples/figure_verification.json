@@ -1,0 +1,46 @@
+{
+  "schema_version": "mantra.figure-verification/v1alpha1",
+  "valid": true,
+  "figures": [
+    {
+      "figure_id": "fig:0000000000000000000000000000000000000000000000000000000000000000",
+      "short_id": "fig:000000000000",
+      "lifecycle": "final",
+      "valid": true,
+      "checks": [
+        {
+          "check": "manifest",
+          "passed": true
+        },
+        {
+          "check": "objects",
+          "passed": true
+        },
+        {
+          "check": "specification",
+          "passed": true
+        },
+        {
+          "check": "theme",
+          "passed": true
+        },
+        {
+          "check": "svg: carries the figure's id",
+          "passed": true
+        },
+        {
+          "check": "svg: drawn again to the same bytes",
+          "passed": true
+        },
+        {
+          "check": "png: carries the figure's id",
+          "passed": true
+        },
+        {
+          "check": "png: drawn again to the same bytes",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

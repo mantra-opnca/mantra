@@ -16,7 +16,9 @@ use mantra_api::project::comparison::{
     CandidateResult, Comparison, RankingVerdict, UncertaintyVerdict,
 };
 use mantra_api::project::decision::{DecisionInput, Outcome};
-use mantra_api::project::{self as project, Agent, Recorder, RefKind, RefTarget, Store};
+use mantra_api::project::{
+    self as project, Agent, FigureManifest, Recorder, RefKind, RefTarget, Store,
+};
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -87,6 +89,8 @@ pub enum MainView {
     Shrinkage,
     /// The comparison workspace (issue #290) over the marked project runs.
     Compare(CompareView),
+    /// A project figure (issue #87): its recorded specification, or a plotset's figures in turn.
+    Figure,
 }
 
 /// The three views of a comparison: the estimates side by side as relative differences with
@@ -101,7 +105,7 @@ pub enum CompareView {
 
 impl MainView {
     /// The order `v` (`plot next`) cycles the views in; the unavailable ones are skipped.
-    pub const RING: [MainView; 10] = [
+    pub const RING: [MainView; 11] = [
         MainView::Observations,
         MainView::Timeline,
         MainView::FitTrace,
@@ -112,6 +116,7 @@ impl MainView {
         MainView::Compare(CompareView::Estimates),
         MainView::Compare(CompareView::Spectrum),
         MainView::Compare(CompareView::Subjects),
+        MainView::Figure,
     ];
 
     pub fn word(self) -> &'static str {
@@ -126,7 +131,38 @@ impl MainView {
             MainView::Compare(CompareView::Estimates) => "compare: estimates",
             MainView::Compare(CompareView::Spectrum) => "compare: spectrum",
             MainView::Compare(CompareView::Subjects) => "compare: subjects",
+            MainView::Figure => "figure",
         }
+    }
+}
+
+/// The project figures the main panel steps through (issue #87): a plotset's plots in its order,
+/// each with its current figure where it has been rendered, or one figure opened by id.
+#[derive(Debug, Clone)]
+pub struct FigureState {
+    pub project: PathBuf,
+    /// The plotset's name, where one was opened.
+    pub plotset: Option<String>,
+    /// (the plot's name or the figure's short id, its current figure's id).
+    pub entries: Vec<(String, Option<String>)>,
+    pub index: usize,
+    /// The shown figure's recorded specification and manifest.
+    pub figure: Option<(Figure, FigureManifest)>,
+}
+
+/// The frontend a plotset rendering runs its checks and builders under: their reports go to files,
+/// so stdout is dropped, and their warnings are kept for the status line.
+struct Quiet {
+    warnings: std::cell::RefCell<Vec<String>>,
+}
+
+impl mantra_cli::Frontend for Quiet {
+    fn stdout(&self, _: &str) {}
+    fn warning(&self, message: &str) {
+        self.warnings.borrow_mut().push(message.to_string());
+    }
+    fn environment(&self) -> mantra_api::bundle::BundleEnvironment {
+        mantra_api::bundle::BundleEnvironment::capture(vec!["mantra-ui".into()])
     }
 }
 
@@ -212,6 +248,8 @@ pub struct App {
     /// The project runs marked for a comparison, as (project, attempt id), the reference first.
     pub marks: Vec<(PathBuf, String)>,
     pub comparison: Option<ComparisonState>,
+    /// The project figures shown (issue #87).
+    pub figures: Option<FigureState>,
     /// A recorder to stamp records with instead of the clock and the user: for the tests, so a
     /// record the workspace writes is byte for byte the one the CLI writes.
     pub fixed_recorder: Option<Recorder>,
@@ -250,6 +288,7 @@ impl App {
             runs_filter: String::new(),
             marks: Vec::new(),
             comparison: None,
+            figures: None,
             fixed_recorder: None,
             status: String::new(),
             status_kind: StateKind::Neutral,
@@ -384,6 +423,169 @@ impl App {
             },
             recorded_at: mantra_api::bundle::format_utc_rfc3339(std::time::SystemTime::now()),
         })
+    }
+
+    /// The project the figure commands read: the selected project run's, else `--project`.
+    fn figure_project(&self) -> Result<PathBuf, String> {
+        if let Some(state) = &self.figures {
+            return Ok(state.project.clone());
+        }
+        self.selected_entry()
+            .and_then(|e| e.project_run())
+            .map(|(p, _)| p.to_path_buf())
+            .or_else(|| self.project.clone())
+            .ok_or_else(|| "figures: open a project run or start with --project".into())
+    }
+
+    /// Shows the figure at `state.index`, reading its recorded specification.
+    fn show_figure(&mut self, mut state: FigureState) -> Result<String, String> {
+        let store = Store::open(&state.project).map_err(|e| format!("figure: {e}"))?;
+        let (label, id) = state
+            .entries
+            .get(state.index)
+            .cloned()
+            .ok_or("figure: nothing to show")?;
+        let position = format!("{}/{}", state.index + 1, state.entries.len());
+        let Some(id) = id else {
+            state.figure = None;
+            self.figures = Some(state);
+            return Ok(format!(
+                "{label} ({position}) has no figure yet: `plotset render` draws it"
+            ));
+        };
+        let manifest = store.figure(&id).map_err(|e| format!("figure: {e}"))?;
+        let bytes = store
+            .read_object(&manifest.spec)
+            .map_err(|e| format!("figure: {e}"))?;
+        let figure = plot::read_figure(&bytes, mantra_api::plot_render::SUPPORTED_CAPABILITIES)
+            .map_err(|e| format!("figure: {e}"))?;
+        let status = format!(
+            "{label} ({position}): {} {}, {}",
+            manifest.short_id(),
+            manifest.lifecycle.word(),
+            manifest.title
+        );
+        state.figure = Some((figure, manifest));
+        self.figures = Some(state);
+        self.view = MainView::Figure;
+        self.focus = Focus::Plot;
+        self.plot_cursor = 0;
+        Ok(status)
+    }
+
+    /// `plotset NAME`: a plotset's plots in turn, each as its current figure; `plotset NAME
+    /// render` draws the plotset first, recording the figures that changed.
+    fn plotset_command(&mut self, argument: &str) -> Result<String, String> {
+        let mut words = argument.split_whitespace();
+        let name = words
+            .next()
+            .ok_or("plotset: name a plotset (an id or ref name)")?;
+        let render = match words.next() {
+            None => false,
+            Some("render") => true,
+            Some(other) => return Err(format!("plotset: `{other}` is not `render`")),
+        };
+        let project_dir = self.figure_project()?;
+        let store = Store::open(&project_dir).map_err(|e| format!("plotset: {e}"))?;
+        let id = store.resolve(name).map_err(|e| format!("plotset: {e}"))?;
+        let plotset = store.plotset(&id).map_err(|e| format!("plotset: {e}"))?;
+        let mut rendered = String::new();
+        if render {
+            let quiet = Quiet {
+                warnings: std::cell::RefCell::new(Vec::new()),
+            };
+            let report = mantra_cli::figure_cli::render_plotset(
+                &quiet,
+                &store,
+                &id,
+                &mantra_cli::figure_cli::RenderOptions {
+                    plots: Vec::new(),
+                    theme_patches: Vec::new(),
+                    export_dir: None,
+                    force: false,
+                },
+                &self.recorder(),
+            )
+            .map_err(|e| format!("plotset render: {e:#}"))?;
+            rendered = format!(
+                "; rendered: {} written, {} unchanged, {} failed",
+                report.written, report.unchanged, report.failed
+            );
+        }
+        let mut entries = Vec::new();
+        for plot in &plotset.plots {
+            let current = project::figures::current_figure(&store, &plotset.name, &plot.name)
+                .map_err(|e| format!("plotset: {e}"))?;
+            entries.push((plot.name.clone(), current.map(|f| f.figure_id)));
+        }
+        let status = self.show_figure(FigureState {
+            project: project_dir,
+            plotset: Some(plotset.name.clone()),
+            entries,
+            index: 0,
+            figure: None,
+        })?;
+        Ok(format!("plotset {}{rendered}; {status}", plotset.name))
+    }
+
+    /// `figure ID`: one project figure by ref, id or short id; `figure next|prev` steps through
+    /// an opened plotset.
+    fn figure_command(&mut self, argument: &str) -> Result<String, String> {
+        match argument {
+            "next" | "prev" | "previous" => {
+                let mut state = self
+                    .figures
+                    .clone()
+                    .ok_or("figure next: open a plotset first (`plotset NAME`)")?;
+                let n = state.entries.len().max(1);
+                state.index = if argument == "next" {
+                    (state.index + 1) % n
+                } else {
+                    (state.index + n - 1) % n
+                };
+                self.show_figure(state)
+            }
+            "" => Err("figure: give a figure ref, id or short id, or next|prev".into()),
+            text => {
+                let project_dir = self.figure_project()?;
+                let store = Store::open(&project_dir).map_err(|e| format!("figure: {e}"))?;
+                let id = project::figures::resolve_figure(&store, text)
+                    .map_err(|e| format!("figure: {e}"))?;
+                let short = mantra_api::plot::short_figure_id(&id);
+                self.show_figure(FigureState {
+                    project: project_dir,
+                    plotset: None,
+                    entries: vec![(short, Some(id))],
+                    index: 0,
+                    figure: None,
+                })
+            }
+        }
+    }
+
+    /// `export PATH`: the shown figure's recorded export in the format the extension names.
+    fn export_command(&mut self, argument: &str) -> Result<String, String> {
+        let (_, manifest) = self
+            .figures
+            .as_ref()
+            .and_then(|f| f.figure.as_ref())
+            .ok_or("export: show a project figure first (`figure ID` or `plotset NAME`)")?;
+        let path = PathBuf::from(argument.trim());
+        let format = match path.extension().and_then(|e| e.to_str()) {
+            Some("svg") => plot::RenderFormat::Svg,
+            Some("png") => plot::RenderFormat::Png,
+            _ => return Err("export: give a path ending in .svg or .png".into()),
+        };
+        let project_dir = self.figure_project()?;
+        let store = Store::open(&project_dir).map_err(|e| format!("export: {e}"))?;
+        let export = mantra_cli::figure_cli::export(&store, &manifest.figure_id, format, &path)
+            .map_err(|e| format!("export: {e:#}"))?;
+        Ok(format!(
+            "exported {} to {} ({})",
+            manifest.short_id(),
+            path.display(),
+            export.digest
+        ))
     }
 
     /// The marked runs as one project and its attempt ids, the reference first.
@@ -669,6 +871,13 @@ impl App {
 
     /// The figure the main panel shows now.
     pub fn plot_figure(&self) -> Option<Figure> {
+        if self.view == MainView::Figure {
+            return self
+                .figures
+                .as_ref()
+                .and_then(|f| f.figure.as_ref())
+                .map(|(figure, _)| figure.clone());
+        }
         let entry = self.selected_entry()?;
         match self.view {
             MainView::Observations => {
@@ -745,6 +954,7 @@ impl App {
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
             MainView::Compare(view) => self.comparison_figure(view),
+            MainView::Figure => None,
         }
     }
 
@@ -1256,6 +1466,9 @@ impl App {
                     format!("closed {name}")
                 })
             }
+            "plotset" => self.plotset_command(argument),
+            "figure" => self.figure_command(argument),
+            "export" => self.export_command(argument),
             "mark" => {
                 if argument == "clear" {
                     self.marks.clear();
@@ -1741,6 +1954,18 @@ impl App {
             }
             MainView::Compare(_) if self.comparison.is_none() => {
                 Err("compare: mark two project runs (m) and run `compare` (C)".into())
+            }
+            MainView::Figure
+                if self
+                    .figures
+                    .as_ref()
+                    .and_then(|f| f.figure.as_ref())
+                    .is_none() =>
+            {
+                Err(
+                    "figure: open a project figure (`figure ID`) or a plotset (`plotset NAME`)"
+                        .into(),
+                )
             }
             MainView::Observations
                 if entry.is_none_or(|e| {

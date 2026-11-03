@@ -1,7 +1,7 @@
 //! The renderer's contract: SVG and PNG from one drawing path, the same bytes every time,
 //! provenance and notes on the figure, refusals by name.
 
-use mantra_plot_render::{render_png, render_svg, RenderError, RenderSettings};
+use mantra_plot_render::{embedded_figure_id, render_png, render_svg, RenderError, RenderSettings};
 use mantra_plot_spec::theme::{resolve, ResolvedTheme};
 use mantra_plot_spec::*;
 use std::path::Path;
@@ -386,6 +386,60 @@ fn an_invalid_figure_or_a_size_too_small_is_refused_by_name() {
     let error = render_svg(&showcase(), &theme("light"), &small).unwrap_err();
     assert!(matches!(error, RenderError::TooSmall(_)), "{error}");
     assert!(error.to_string().contains("2 panels"));
+}
+
+#[test]
+fn a_project_figure_id_is_carried_by_both_formats_and_printed_short() {
+    let id = format!("fig:{}", "3f2a9c41d07e".repeat(5) + "abcd");
+    let settings = RenderSettings {
+        figure_id: Some(id.clone()),
+        ..RenderSettings::default()
+    };
+    let (png, rendered) = render_png(&showcase(), &theme("light"), &settings).unwrap();
+    assert_eq!(embedded_figure_id(&png).as_deref(), Some(id.as_str()));
+    assert_eq!(
+        embedded_figure_id(rendered.svg.as_bytes()).as_deref(),
+        Some(id.as_str())
+    );
+    // The caption prints `fig:` and twelve hex characters; the metadata keeps the whole id.
+    assert!(rendered.svg.contains("figure fig:3f2a9c41d07e"));
+    assert!(!rendered.svg.contains(&format!("figure {id}")));
+    // A figure drawn outside a project carries no text chunk: its PNG is what it always was.
+    let (plain, _) = render_png(&showcase(), &theme("light"), &RenderSettings::default()).unwrap();
+    assert_eq!(embedded_figure_id(&plain), None);
+    assert!(mantra_plot_render::raster::text_chunks(&plain)
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn a_lifecycle_state_draws_its_theme_mark_unless_a_watermark_is_given() {
+    let svg_of =
+        |status: Option<&str>, watermark: Option<&str>, patch: Option<serde_json::Value>| {
+            let mut resolved = theme("light");
+            if let Some(patch) = patch {
+                resolved = resolve(&Theme::light(), &[patch]).unwrap();
+            }
+            let settings = RenderSettings {
+                status: status.map(str::to_string),
+                watermark: watermark.map(str::to_string),
+                ..RenderSettings::default()
+            };
+            render_svg(&showcase(), &resolved, &settings).unwrap().svg
+        };
+    assert!(svg_of(Some("draft"), None, None).contains("watermark: DRAFT"));
+    assert!(svg_of(Some("reviewed"), None, None).contains("watermark: REVIEWED"));
+    assert!(!svg_of(Some("final"), None, None).contains("id=\"watermark\""));
+    assert!(!svg_of(None, None, None).contains("id=\"watermark\""));
+    assert!(svg_of(Some("final"), Some("CONFIDENTIAL"), None).contains("watermark: CONFIDENTIAL"));
+    // A patch names only the states it changes; an empty text draws no mark.
+    let patch = serde_json::json!({"watermark": {"lifecycle": {"draft": "", "final": "FINAL"}}});
+    assert!(!svg_of(Some("draft"), None, Some(patch.clone())).contains("id=\"watermark\""));
+    assert!(svg_of(Some("reviewed"), None, Some(patch.clone())).contains("watermark: REVIEWED"));
+    assert!(svg_of(Some("final"), None, Some(patch)).contains("watermark: FINAL"));
+    // The default marks are not written into a theme, so a built-in theme's digest is unchanged.
+    let json = serde_json::to_string(&Theme::light()).unwrap();
+    assert!(!json.contains("lifecycle"));
 }
 
 #[test]

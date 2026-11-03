@@ -1,0 +1,208 @@
+{
+  "schema_version": "mantra.plotset/v1alpha1",
+  "name": "report",
+  "description": "The figures of the oral one-compartment fit: observations and predictions, residuals, estimates, the fit trace and its VPC (validation/plotsets).",
+  "theme": {
+    "base": "house",
+    "patches": [
+      {
+        "footer": {
+          "fields": [
+            "title",
+            "model",
+            "run",
+            "endpoint",
+            "objective",
+            "status",
+            "figure_id"
+          ]
+        }
+      }
+    ]
+  },
+  "size": {
+    "width": 720.0,
+    "height": 480.0,
+    "dpi": 144.0
+  },
+  "formats": [
+    "svg",
+    "png"
+  ],
+  "sources": {
+    "fit": {
+      "kind": "ref",
+      "name": "fit"
+    },
+    "latest_fit": {
+      "kind": "latest",
+      "analysis": "fit-analysis"
+    },
+    "sim": {
+      "kind": "ref",
+      "name": "sim"
+    },
+    "sim_threads4": {
+      "kind": "ref",
+      "name": "sim-threads4"
+    }
+  },
+  "documents": {
+    "vpc_request": {
+      "schema_version": "mantra.vpc-request/v1alpha1",
+      "x": {
+        "kind": "time"
+      },
+      "binning": {
+        "kind": "distinct_x",
+        "maximum": 20
+      },
+      "quantiles": [
+        0.05,
+        0.5,
+        0.95
+      ],
+      "quantile_type": "type7",
+      "interval": 0.9,
+      "correction": {
+        "kind": "none"
+      },
+      "simulated_lloq": 0.05,
+      "minimum_records": 5,
+      "design_assumptions": "dosing and sampling as recorded; no dropout; no adaptive dosing",
+      "failure_policy": "keep_in_denominator"
+    }
+  },
+  "plots": [
+    {
+      "name": "observations",
+      "builder": "observations",
+      "arguments": [
+        {
+          "source": "fit"
+        },
+        "--diagnostics",
+        {
+          "source": "fit"
+        }
+      ]
+    },
+    {
+      "name": "cwres",
+      "builder": "residuals",
+      "arguments": [
+        {
+          "source": "latest_fit"
+        },
+        "--kind",
+        "cwres",
+        "--against",
+        "prediction"
+      ]
+    },
+    {
+      "name": "forest",
+      "builder": "forest",
+      "arguments": [
+        {
+          "source": "fit"
+        }
+      ],
+      "size": {
+        "width": 720.0,
+        "height": 360.0,
+        "dpi": 144.0
+      }
+    },
+    {
+      "name": "trace",
+      "builder": "trace",
+      "arguments": [
+        {
+          "source": "fit"
+        }
+      ],
+      "formats": [
+        "svg"
+      ],
+      "theme_patches": [
+        {
+          "footer": {
+            "visible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "vpc",
+      "builder": "vpc",
+      "check": {
+        "command": "vpc",
+        "arguments": [
+          {
+            "source": "fit",
+            "part": "model"
+          },
+          {
+            "source": "fit",
+            "part": "events"
+          },
+          "--fit",
+          {
+            "source": "fit"
+          },
+          "--simulation",
+          {
+            "source": "sim"
+          },
+          "--request",
+          {
+            "document": "vpc_request"
+          }
+        ]
+      },
+      "arguments": [
+        {
+          "summary": true
+        }
+      ]
+    },
+    {
+      "name": "vpc-threads4",
+      "builder": "vpc",
+      "check": {
+        "command": "vpc",
+        "arguments": [
+          {
+            "source": "fit",
+            "part": "model"
+          },
+          {
+            "source": "fit",
+            "part": "events"
+          },
+          "--fit",
+          {
+            "source": "fit"
+          },
+          "--simulation",
+          {
+            "source": "sim_threads4"
+          },
+          "--request",
+          {
+            "document": "vpc_request"
+          }
+        ]
+      },
+      "arguments": [
+        {
+          "summary": true
+        }
+      ]
+    }
+  ],
+  "aliases": {
+    "run-20261101170310": "base fit"
+  }
+}

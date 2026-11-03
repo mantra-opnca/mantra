@@ -54,6 +54,27 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "plotset",
+        title: "plotset",
+        description: "show a project plotset's figures in turn (figure next/prev); `render` draws it first, recording the figures that changed",
+        argument: Some("NAME [render]"),
+        requires_argument: true,
+    },
+    CommandSpec {
+        id: "figure",
+        title: "figure",
+        description: "show a project figure by ref, id or the short id its footer prints; next/prev steps through an opened plotset",
+        argument: Some("ID|next|prev"),
+        requires_argument: true,
+    },
+    CommandSpec {
+        id: "export",
+        title: "export",
+        description: "write the shown project figure's export (.svg or .png), its bytes verified against the manifest",
+        argument: Some("PATH"),
+        requires_argument: true,
+    },
+    CommandSpec {
         id: "details",
         title: "details",
         description: "focus the details pane",

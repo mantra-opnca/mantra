@@ -139,7 +139,7 @@
       "description": "A run the collection keeps, with every root that reached it.",
       "properties": {
         "because": {
-          "description": "`ref <name>`, `comparison <id>`, `decision <id>`, `revision <id> initialized from it`,\n`step <name>`, `lease: no attempt records it` or `lease: attempt <id> is unknown`.",
+          "description": "`ref <name>`, `comparison <id>`, `decision <id>`, `plotset <id>`, `figure <id>`,\n`revision <id> initialized from it`,\n`step <name>`, `lease: no attempt records it` or `lease: attempt <id> is unknown`.",
           "items": {
             "type": "string"
           },

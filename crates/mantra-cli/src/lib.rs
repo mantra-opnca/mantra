@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod decomposition_cli;
+pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
 pub mod jobs_cli;
@@ -1833,11 +1834,7 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
         } else {
             bundle::RunBundleStatus::Partial
         };
-        let bundle_id = format!(
-            "run-{}",
-            bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                .replace(['-', ':', 'T', 'Z'], "")
-        );
+        let bundle_id = bundle::new_bundle_id();
         let mut builder = bundle::RunBundleBuilder::new(
             bundle_id,
             "fit",
@@ -2942,6 +2939,56 @@ PFIM; issue #49)",
             contract_schema::<plot::RenderRecord>(plot::PLOT_RENDER_SCHEMA, "MANTRA plot rendering record")?,
         ),
         (
+            "theme-record.schema.json",
+            contract_schema::<project::ThemeRecord>(
+                project::THEME_RECORD_SCHEMA,
+                "MANTRA project plot theme",
+            )?,
+        ),
+        (
+            "plotset.schema.json",
+            contract_schema::<project::Plotset>(project::PLOTSET_SCHEMA, "MANTRA plotset")?,
+        ),
+        (
+            "figure.schema.json",
+            contract_schema::<project::FigureManifest>(project::FIGURE_SCHEMA, "MANTRA figure")?,
+        ),
+        (
+            "figure-list.schema.json",
+            contract_schema::<project::figures::FigureList>(
+                project::FIGURE_LIST_SCHEMA,
+                "MANTRA figure list",
+            )?,
+        ),
+        (
+            "plotset-check.schema.json",
+            contract_schema::<figure_cli::PlotsetCheck>(
+                figure_cli::PLOTSET_CHECK_SCHEMA,
+                "MANTRA plotset check",
+            )?,
+        ),
+        (
+            "plotset-render.schema.json",
+            contract_schema::<figure_cli::PlotsetRendering>(
+                figure_cli::PLOTSET_RENDER_SCHEMA,
+                "MANTRA plotset rendering",
+            )?,
+        ),
+        (
+            "figure-verification.schema.json",
+            contract_schema::<figure_cli::FigureVerification>(
+                figure_cli::FIGURE_VERIFICATION_SCHEMA,
+                "MANTRA figure verification",
+            )?,
+        ),
+        (
+            "figure-resolution.schema.json",
+            contract_schema::<figure_cli::FigureResolution>(
+                figure_cli::FIGURE_RESOLUTION_SCHEMA,
+                "MANTRA figure resolution",
+            )?,
+        ),
+        (
             "vpc-request.schema.json",
             contract_schema::<mantra_api::predictive_check::vpc::VpcRequest>(
                 mantra_api::predictive_check::vpc::VPC_REQUEST_SCHEMA,
@@ -3105,7 +3152,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 76] = [
+        let cases: [(&str, &[&str]); 84] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3420,6 +3467,35 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             ("plot-theme.schema.json", &["validation/plotting/fixtures/theme_light.json"]),
             ("plot-render.schema.json", &["validation/plotting/fixtures/render_record.json"]),
+            (
+                "theme-record.schema.json",
+                &["validation/plotsets/reports/samples/theme_record.json"],
+            ),
+            (
+                "plotset.schema.json",
+                &[
+                    "validation/plotsets/fixtures/plotset.json",
+                    "validation/plotsets/reports/samples/plotset.json",
+                ],
+            ),
+            ("figure.schema.json", &["validation/plotsets/reports/samples/figure.json"]),
+            ("figure-list.schema.json", &["validation/plotsets/reports/samples/figure_list.json"]),
+            (
+                "plotset-check.schema.json",
+                &["validation/plotsets/reports/samples/plotset_check.json"],
+            ),
+            (
+                "plotset-render.schema.json",
+                &["validation/plotsets/reports/samples/plotset_render.json"],
+            ),
+            (
+                "figure-verification.schema.json",
+                &["validation/plotsets/reports/samples/figure_verification.json"],
+            ),
+            (
+                "figure-resolution.schema.json",
+                &["validation/plotsets/reports/samples/figure_resolution.json"],
+            ),
             (
                 "vpc-request.schema.json",
                 &[
@@ -4552,11 +4628,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         bundle::RunBundleStatus::Partial
                     };
                     let mut builder = bundle::RunBundleBuilder::new(
-                        format!(
-                            "run-{}",
-                            bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                                .replace(['-', ':', 'T', 'Z'], "")
-                        ),
+                        bundle::new_bundle_id(),
                         outcome.report_kind,
                         status,
                         ctx.frontend.environment(),
@@ -4650,11 +4722,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         bundle::RunBundleStatus::Partial
                     };
                     let builder = bundle::RunBundleBuilder::new(
-                        format!(
-                            "run-{}",
-                            bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                                .replace(['-', ':', 'T', 'Z'], "")
-                        ),
+                        bundle::new_bundle_id(),
                         "simulate",
                         status,
                         ctx.frontend.environment(),
@@ -4879,11 +4947,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     bundle::RunBundleStatus::Partial
                 };
                 let mut builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "metrics",
                     status,
                     ctx.frontend.environment(),
@@ -5136,11 +5200,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     ));
                 }
                 let mut builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "experimental-design-sampling",
                     status,
                     ctx.frontend.environment(),
@@ -5287,11 +5347,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 let points = explore::point_table_ndjson(&exploration.header, &exploration.points)
                     .map_err(anyhow::Error::msg)?;
                 let builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "surface-exploration",
                     status,
                     ctx.frontend.environment(),
@@ -5751,11 +5807,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 let policy_bytes =
                     serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
                 let env = ctx.frontend.environment();
-                let bundle_id = format!(
-                    "run-{}",
-                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                        .replace(['-', ':', 'T', 'Z'], "")
-                );
+                let bundle_id = bundle::new_bundle_id();
                 let mut builder = bundle::RunBundleBuilder::new(
                     bundle_id,
                     "diagnostics",
@@ -5863,11 +5915,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 let policy_bytes =
                     serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
                 let builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "mixture-classification",
                     status,
                     ctx.frontend.environment(),
@@ -6237,11 +6285,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     bundle::RunBundleStatus::Partial
                 };
                 let builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "parameter-uncertainty",
                     status,
                     ctx.frontend.environment(),
@@ -6348,11 +6392,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     bundle::RunBundleStatus::Partial
                 };
                 let builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "sir-uncertainty",
                     status,
                     ctx.frontend.environment(),
@@ -6720,11 +6760,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     } else {
                         bundle::RunBundleStatus::Partial
                     };
-                    let bundle_id = format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    );
+                    let bundle_id = bundle::new_bundle_id();
                     let mut builder = bundle::RunBundleBuilder::new(
                         bundle_id,
                         "fit",
@@ -6905,11 +6941,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 };
 
                 let env = ctx.frontend.environment();
-                let bundle_id = format!(
-                    "run-{}",
-                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                        .replace(['-', ':', 'T', 'Z'], "")
-                );
+                let bundle_id = bundle::new_bundle_id();
 
                 let mut builder = bundle::RunBundleBuilder::new(
                     bundle_id,
@@ -7165,11 +7197,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 } else {
                     bundle::RunBundleStatus::Failed
                 };
-                let bundle_id = format!(
-                    "run-{}",
-                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                        .replace(['-', ':', 'T', 'Z'], "")
-                );
+                let bundle_id = bundle::new_bundle_id();
                 let failures = result.failed + result.not_run;
                 let mut builder = bundle::RunBundleBuilder::new(
                     bundle_id,
@@ -7268,11 +7296,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     bundle::RunBundleStatus::Partial
                 };
                 let mut builder = bundle::RunBundleBuilder::new(
-                    format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    ),
+                    bundle::new_bundle_id(),
                     "screen-covariates",
                     status,
                     ctx.frontend.environment(),
@@ -7413,11 +7437,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         bundle::RunBundleStatus::Partial
                     };
                     let env = ctx.frontend.environment();
-                    let bundle_id = format!(
-                        "run-{}",
-                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
-                            .replace(['-', ':', 'T', 'Z'], "")
-                    );
+                    let bundle_id = bundle::new_bundle_id();
                     let mut builder = bundle::RunBundleBuilder::new(
                         bundle_id,
                         "screen-models",

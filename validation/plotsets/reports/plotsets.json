@@ -1,0 +1,390 @@
+{
+  "schema": "mantra.plotsets-evidence/v1alpha1",
+  "fit": "validation/plotting/fixtures/golden_bundle",
+  "plotset": "validation/plotsets/fixtures/plotset.json",
+  "replicates": 100,
+  "seed": 87,
+  "rendering": {
+    "plots": 6,
+    "written": 6,
+    "failed": 0,
+    "unchanged_on_second_rendering": 6,
+    "written_on_second_rendering": 0,
+    "theme_pinned_to_record": true,
+    "rows": [
+      {
+        "plot": "observations",
+        "builder": "observations",
+        "source_rules": [
+          "ref"
+        ],
+        "sources": 1,
+        "check": null,
+        "documents": [],
+        "formats": [
+          "svg",
+          "png"
+        ],
+        "size": "720 x 480 at 144 dpi",
+        "theme_patches": 1,
+        "base_theme_is_record": true
+      },
+      {
+        "plot": "cwres",
+        "builder": "residuals",
+        "source_rules": [
+          "latest"
+        ],
+        "sources": 1,
+        "check": null,
+        "documents": [],
+        "formats": [
+          "svg",
+          "png"
+        ],
+        "size": "720 x 480 at 144 dpi",
+        "theme_patches": 1,
+        "base_theme_is_record": true
+      },
+      {
+        "plot": "forest",
+        "builder": "forest",
+        "source_rules": [
+          "ref"
+        ],
+        "sources": 1,
+        "check": null,
+        "documents": [],
+        "formats": [
+          "svg",
+          "png"
+        ],
+        "size": "720 x 360 at 144 dpi",
+        "theme_patches": 1,
+        "base_theme_is_record": true
+      },
+      {
+        "plot": "trace",
+        "builder": "trace",
+        "source_rules": [
+          "ref"
+        ],
+        "sources": 1,
+        "check": null,
+        "documents": [],
+        "formats": [
+          "svg"
+        ],
+        "size": "720 x 480 at 144 dpi",
+        "theme_patches": 2,
+        "base_theme_is_record": true
+      },
+      {
+        "plot": "vpc",
+        "builder": "vpc",
+        "source_rules": [
+          "ref"
+        ],
+        "sources": 2,
+        "check": "vpc",
+        "documents": [
+          "vpc_request"
+        ],
+        "formats": [
+          "svg",
+          "png"
+        ],
+        "size": "720 x 480 at 144 dpi",
+        "theme_patches": 1,
+        "base_theme_is_record": true
+      },
+      {
+        "plot": "vpc-threads4",
+        "builder": "vpc",
+        "source_rules": [
+          "ref"
+        ],
+        "sources": 2,
+        "check": "vpc",
+        "documents": [
+          "vpc_request"
+        ],
+        "formats": [
+          "svg",
+          "png"
+        ],
+        "size": "720 x 480 at 144 dpi",
+        "theme_patches": 1,
+        "base_theme_is_record": true
+      }
+    ]
+  },
+  "latest_rule_resolved_to_the_fit": true,
+  "threads": {
+    "simulation_threads_recorded": [
+      1,
+      4
+    ],
+    "simulation_reports_identical_but_their_threads": true,
+    "summaries_identical_but_their_sources": true,
+    "summaries_differ_only_in_sources": true,
+    "figures_identical_but_their_provenance": true
+  },
+  "footer": [
+    {
+      "check": "The footer prints the lifecycle state",
+      "holds": true
+    },
+    {
+      "check": "The footer prints the short figure id",
+      "holds": true
+    },
+    {
+      "check": "The metadata names the whole figure id",
+      "holds": true
+    },
+    {
+      "check": "A draft carries the DRAFT watermark",
+      "holds": true
+    },
+    {
+      "check": "A display alias replaces a run id on the caption",
+      "holds": true
+    },
+    {
+      "check": "The metadata keeps the exact run id",
+      "holds": true
+    },
+    {
+      "check": "A hidden footer is not drawn",
+      "holds": true
+    },
+    {
+      "check": "A hidden footer keeps the provenance metadata",
+      "holds": true
+    },
+    {
+      "check": "A rendering patch replaces the draft mark",
+      "holds": true
+    },
+    {
+      "check": "That rendering is a new figure superseding the last",
+      "holds": true
+    }
+  ],
+  "lifecycle": [
+    {
+      "move": "draft to reviewed",
+      "outcome": "recorded",
+      "supersedes_the_last": true
+    },
+    {
+      "move": "the superseded draft to final",
+      "outcome": "refused",
+      "message": "figure fig:000000000000 is superseded by fig:0000000000000000000000000000000000000000000000000000000000000000; move the current figure"
+    },
+    {
+      "move": "reviewed to final",
+      "outcome": "recorded",
+      "supersedes_the_last": true
+    },
+    {
+      "move": "final to reviewed",
+      "outcome": "refused",
+      "message": "a final figure does not move to reviewed: a figure moves forward only (draft, reviewed, final); render the plot again for a new draft"
+    }
+  ],
+  "marks": {
+    "draft": {
+      "watermark": "DRAFT",
+      "footer_status": true
+    },
+    "reviewed": {
+      "watermark": "REVIEWED",
+      "footer_status": true
+    },
+    "final": {
+      "watermark": null,
+      "footer_status": true
+    }
+  },
+  "resolution": [
+    {
+      "case": "The final PNG, by its bytes",
+      "by": "bytes",
+      "resolved": true
+    },
+    {
+      "case": "The short id its footer prints",
+      "by": "prefix",
+      "resolved": true
+    },
+    {
+      "case": "A six-character prefix",
+      "by": "prefix",
+      "resolved": true
+    },
+    {
+      "case": "An altered SVG, by the id it carries",
+      "by": "embedded id",
+      "resolved": true
+    },
+    {
+      "case": "The altered SVG held to the figure",
+      "by": "verify-figure --file",
+      "resolved": true
+    }
+  ],
+  "reproduction": {
+    "figures": 9,
+    "exports_drawn_again": 17,
+    "identical": 17,
+    "all_checks_pass": true
+  },
+  "collection": {
+    "runs_reached_by_figures": 3,
+    "runs_reached_by_plotsets": 0,
+    "unreached_runs": 0,
+    "figure_objects": 29,
+    "figure_objects_orphaned": 0
+  },
+  "tampering": [
+    {
+      "tamper": "an SVG export's text edited",
+      "figure_valid": false,
+      "failed_checks": [
+        "objects",
+        "svg: carries the figure's id"
+      ],
+      "project_valid": false
+    },
+    {
+      "tamper": "the specification's title edited",
+      "figure_valid": false,
+      "failed_checks": [
+        "objects",
+        "specification",
+        "svg: drawn again to the same bytes",
+        "png: drawn again to the same bytes"
+      ],
+      "project_valid": false
+    },
+    {
+      "tamper": "the manifest's note edited",
+      "figure_valid": false,
+      "failed_checks": [
+        "manifest"
+      ],
+      "project_valid": false
+    },
+    {
+      "tamper": "the resolved theme removed",
+      "figure_valid": false,
+      "failed_checks": [
+        "objects",
+        "theme",
+        "svg: drawn again to the same bytes",
+        "png: drawn again to the same bytes"
+      ],
+      "project_valid": false
+    }
+  ],
+  "relocation": [
+    {
+      "case": "Moved to another directory",
+      "figures": 9,
+      "valid": true
+    },
+    {
+      "case": "Exported and imported as an archive",
+      "figures": 9,
+      "valid": true
+    }
+  ],
+  "starter": {
+    "plots": [
+      "observations",
+      "cwres-time",
+      "cwres-pred",
+      "cwres-qq",
+      "shrinkage",
+      "trace",
+      "forest",
+      "correlation",
+      "spectrum",
+      "vpc"
+    ],
+    "written": 10,
+    "unchanged": 0,
+    "failed": 0
+  },
+  "refusals": [
+    {
+      "case": "a plot naming `render`",
+      "refused": true,
+      "problems": [
+        "plots[0] (observations).builder: `render` draws or checks a figure; a plot names a builder"
+      ]
+    },
+    {
+      "case": "an argument the builder does not take",
+      "refused": true,
+      "problems": [
+        "plots[0] (observations): unexpected argument '--colour' found"
+      ]
+    },
+    {
+      "case": "`--output` among the arguments",
+      "refused": true,
+      "problems": [
+        "plots[0] (observations): `--output` is the rendering's to give, not an argument"
+      ]
+    },
+    {
+      "case": "an input naming no declared source",
+      "refused": true,
+      "problems": [
+        "plots[0].arguments[3]: no source `elsewhere` is declared",
+        "plots[0] (observations): unexpected argument '<source:elsewhere>' found"
+      ]
+    },
+    {
+      "case": "a summary read without a check",
+      "refused": true,
+      "problems": [
+        "plots[0].arguments[3]: a summary is what the plot's check writes; only the plot's own arguments read it, after a check",
+        "plots[0] (observations): unexpected argument '<summary>' found"
+      ]
+    },
+    {
+      "case": "a pinned run not in the project",
+      "refused": true,
+      "problems": [
+        "sources.fit: run run-not-here is not in the project"
+      ]
+    },
+    {
+      "case": "a theme that is neither built in nor recorded",
+      "refused": true,
+      "problems": [
+        "theme.base `sepia` is neither a built-in (light, dark, print) nor a theme record of the project"
+      ]
+    },
+    {
+      "case": "a destination outside the project",
+      "refused": true,
+      "problems": [
+        "destination: `../exports` is not a relative path inside the project"
+      ]
+    },
+    {
+      "case": "a figure id prefix of three characters",
+      "refused": true,
+      "problems": [
+        "`abc` is neither a figure ref nor a figure id or prefix of at least 6 lowercase hex characters"
+      ]
+    }
+  ],
+  "head": "70614f5f7e7fb587b5b87c6d99488ba2c587bb10",
+  "working_tree_dirty": true
+}

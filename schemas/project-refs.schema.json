@@ -10,7 +10,10 @@
         "run",
         "comparison",
         "decision",
-        "correction"
+        "correction",
+        "theme",
+        "plotset",
+        "figure"
       ],
       "type": "string"
     },

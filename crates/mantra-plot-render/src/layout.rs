@@ -1516,7 +1516,10 @@ pub fn footer_text(figure: &Figure, theme: &Theme, settings: &RenderSettings) ->
             },
             FooterField::Objective => p.objective.clone(),
             FooterField::Status => settings.status.clone(),
-            FooterField::FigureId => settings.figure_id.as_ref().map(|f| format!("figure {f}")),
+            FooterField::FigureId => settings
+                .figure_id
+                .as_ref()
+                .map(|f| format!("figure {}", mantra_plot_spec::short_figure_id(f))),
             FooterField::Software => Some(settings.software.clone()),
         };
         if let Some(v) = value {
@@ -2450,7 +2453,14 @@ pub fn layout(
     let watermark = settings
         .watermark
         .clone()
-        .or_else(|| theme.watermark.text.clone());
+        .or_else(|| theme.watermark.text.clone())
+        .or_else(|| {
+            settings
+                .status
+                .as_deref()
+                .and_then(|status| theme.watermark.lifecycle.of(status))
+                .map(str::to_string)
+        });
     if let (true, Some(mark)) = (theme.watermark.visible, watermark) {
         elements.push(Element::Group {
             id: Some("watermark".into()),

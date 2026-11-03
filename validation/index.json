@@ -744,6 +744,12 @@
     "runs": "`just pediatric-ads` (smoke tier, run by `just validation`); on demand `just pediatric-ads-full` (30,000 children, 500 trials) and `just pediatric-ads-combined-error` (issue #233)"
   },
   {
+    "dir": "plotsets",
+    "evidence": "Plotsets and figures in a project (issue #87, slice 4): a plotset of `mantra plot` builders over the project's runs (pinned, by ref, the latest attempt), rendered into figures whose specification, resolved theme and exports are objects; a second rendering unchanged; the same figure from simulations at 1 and 4 threads; lifecycle forward only with its watermark and footer state; footer aliases and overrides; detached copies traced by bytes or embedded id; tampering found by name; the project moved and archived; every export drawn again to its own bytes.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/plotsets_evidence.py`); `just plotsets-evidence`; `cargo test -p mantra-cli --test figures_cli` every commit"
+  },
+  {
     "dir": "plotting",
     "evidence": "The plot specification `mantra.plot-spec/v1alpha2`, its builders and the SVG/PNG renderer (issue #87, slice 1): every `mantra plot` builder from committed artifacts, valid against the specification, rendered under the light, dark and print themes as SVG and PNG, each byte-identical on a second render, the rendering record naming the file's digest; the v1alpha1 migration; the plotters comparison; a gallery.",
     "tier": "every commit",

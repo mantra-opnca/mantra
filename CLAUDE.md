@@ -663,7 +663,12 @@ crates/
                        (`correction.rs`) and the lineage listing (`lineage.rs`); `validation/project_example` runs the
                        issue's nine workflows as one project under `just validation`, R driving the seventh;
                        and garbage collection by reachability (`gc.rs`, `mantra project gc`): run outputs only,
-                       refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`
+                       refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`;
+                       and (#87) theme records, plotsets and figures (`figures.rs`: `thm:`/`pls:`/`fig:`, a
+                       figure's id covering all but its exports, lifecycle forward only by supersession,
+                       plotsets and figures as gc roots); the rendering, verification and resolution are
+                       `mantra-cli`'s `figure_cli.rs` (`mantra project render-plotset`, `verify-figure`, ...,
+                       docs/plotting.md section 6; `validation/plotsets`)
   mantra-plot-spec     `mantra.plot-spec/v1alpha2` (#87, docs/plotting.md): tables with record identity, layers
                        (geometry, mapping, role, recorded stat, interval definition with its qualification),
                        scales, facets, notes, provenance, versioned extensions refused by name; v1alpha1 a
@@ -701,7 +706,9 @@ crates/
                        on demand
   mantra-plot-render   SVG written by MANTRA and the same SVG rasterized to PNG by resvg with the bundled DejaVu
                        Sans (#87): one drawing path, byte-reproducible, provenance in `<metadata>`, footer and
-                       watermark; `mantra plot`; plotters measured, not used (`validation/plotting`)
+                       watermark (a lifecycle state's mark from the theme), a project figure's id in the SVG
+                       metadata and a PNG `tEXt` chunk; `mantra plot`; plotters measured, not used
+                       (`validation/plotting`)
   mantra-screening     population-aware model screening (#50, docs/model-screening.md, maturity
                        `research_fixture`): a typed request over a shipped mechanism catalog (`catalog/v1.json`),
                        canonical candidate enumeration through the authoring operations and composition

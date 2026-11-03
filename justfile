@@ -1752,6 +1752,7 @@ validation-serial:
     python3 validation/scripts/vpc_discrete_evidence.py .
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/nca_check_evidence.py .
+    python3 validation/scripts/plotsets_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation
@@ -1765,6 +1766,14 @@ plotting-evidence:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/plotting_evidence.py .
     python3 validation/scripts/render_plotting.py .
+
+# Plotset and figure evidence (issue #87, validation/plotsets/README.md): a project's plotset rendered
+# from its runs, figures moved through their lifecycle, traced from detached copies, tampered with, moved
+# and archived, each export drawn again to its own bytes. A few seconds; part of `just validation`.
+plotsets-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/plotsets_evidence.py .
+    python3 validation/scripts/render_plotsets.py .
 
 # Visual predictive check evidence (issue #87, validation/vpc/README.md): the continuous checks of a
 # fitted model, the categorical and Kaplan-Meier checks, and the derived-metric and responder checks,

@@ -249,7 +249,8 @@ its records do not show complete.
 - #287: a Nextflow task is a job whose supervisor is Nextflow; the job directory is the hand-off,
   and MANTRA ships no scheduler.
 - #87 and #223: presentation artifacts (plot specs, model maps) carry the run and revision ids
-  they were made from; they are never in a model package or its hash.
+  they were made from; they are never in a model package or its hash. Issue #87 put figures in the
+  project (section 19): theme records, plotsets and figure manifests, each content-addressed.
 
 ## 12. What Stage 1 and Stage 2 build, and the tests they are held to
 
@@ -668,3 +669,49 @@ tests. `crates/mantra-cli/tests/project_gc.rs` runs the same path through the bi
 `bindings/r/tests/testthat/test-project.R` through R.
 `validation/project/fixtures/project_gc.json` is the dry run over the committed store: every run
 retained, each with its roots.
+
+## 19. Themes, plotsets and figures (issue #87)
+
+Three manifest kinds hold a project's figures; `docs/plotting.md` section 6 says what each holds and
+what the commands do.
+
+| Kind | Schema | Id | Directory | Payloads |
+|---|---|---|---|---|
+| theme record | `mantra.theme-record/v1alpha1` | `thm:` | `manifests/themes` | none: the theme is inline |
+| plotset | `mantra.plotset/v1alpha1` | `pls:` | `manifests/plotsets` | none: its documents are inline |
+| figure | `mantra.figure/v1alpha1` | `fig:` | `manifests/figures` | the specification, the resolved theme, the check's summary, the documents, each export |
+
+A theme record's and a plotset's id is the content id of section 3 (the id field removed). A figure's id
+is the content id of its manifest with the id field **and `exports`** removed: each export prints the id
+in its footer and carries it in its metadata, so the bytes cannot be part of what they name. The exports
+are objects like any payload, verified by digest, and a figure is verified as a whole by drawing it
+again from its specification, theme and settings (`mantra project verify-figure`).
+
+Each kind may be named by a ref (`RefKind::Theme`, `Plotset`, `Figure`) and is listed by `project ls`,
+shown by `project show`, verified by `project verify` (a figure's objects resolved to their payload
+states, its runs, plotset and superseded figure present; a plotset's pinned runs and attempts, theme
+record and superseded plotset present) and carried by an archive. A plotset records the theme record it
+names by id, never by name; a source rule that is a query (`ref`, `latest`) is resolved only when the
+plotset is rendered, and the figure records the run it gave.
+
+Nothing in a figure is overwritten. A new rendering of a plot that changed, or a lifecycle move
+(draft, reviewed, final; forward only), is a new figure whose `supersedes` names the one before, which
+stays; `project figures` lists those nothing supersedes.
+
+Garbage collection (section 18) keeps every object a figure names, the run each figure read (a root
+`figure <id>`) and the runs and attempts a plotset pins (`plotset <id>`): a figure is verified by
+drawing it again, and its sources stay as long as it does. A rendering that fails leaves the documents
+it published unnamed, and a collection removes them as orphans.
+
+Two bundles written within one second had one id when the id was the time alone; a project ingesting
+both refused the second as a conflicting run record. A bundle id is now `run-<yyyymmddhhmmss>-<4 hex>`
+(`mantra_interop::bundle::new_bundle_id`, one function for every bundle-writing command), the hex mixing
+the sub-second time, the process and a counter. Earlier ids stay valid; nothing parses one.
+
+**Evidence.** `validation/plotsets/README.md` (every commit): a plotset over a project's runs rendered
+and rendered again unchanged; the same VPC from simulations at 1 and 4 threads; the lifecycle; footer
+and watermark defaults and overrides; detached copies traced; tampering with an export, a
+specification, a manifest and a theme found by name; the project moved and archived with every figure
+verifying; garbage collection keeping what figures read. `crates/mantra-cli/tests/figures_cli.rs` runs
+the flow and its refusals through the binary, `crates/mantra-tui/tests/figures.rs` through the
+workspace.

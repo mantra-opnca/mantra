@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "FigureRow": {
+      "additionalProperties": false,
+      "description": "One row of `mantra project figures`.",
+      "properties": {
+        "builder": {
+          "type": "string"
+        },
+        "figure_id": {
+          "type": "string"
+        },
+        "formats": {
+          "items": {
+            "$ref": "#/$defs/RenderFormat"
+          },
+          "type": "array"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/Lifecycle"
+        },
+        "plot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plotset": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recorded_at": {
+          "type": "string"
+        },
+        "short_id": {
+          "type": "string"
+        },
+        "superseded_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "figure_id",
+        "short_id",
+        "title",
+        "builder",
+        "lifecycle",
+        "recorded_at",
+        "formats"
+      ],
+      "type": "object"
+    },
+    "Lifecycle": {
+      "description": "Where a figure stands: a draft, reviewed, or final. A figure moves forward only, and each\nmove is a new figure superseding the one before (its watermark and footer change).",
+      "enum": [
+        "draft",
+        "reviewed",
+        "final"
+      ],
+      "type": "string"
+    },
+    "RenderFormat": {
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.figure-list/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra project figures`: the current figures (or every one), by plotset, plot and time.",
+  "properties": {
+    "all": {
+      "description": "Whether superseded figures are listed too.",
+      "type": "boolean"
+    },
+    "counts": {
+      "additionalProperties": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Figures in each lifecycle state, of those listed.",
+      "type": "object"
+    },
+    "figures": {
+      "items": {
+        "$ref": "#/$defs/FigureRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.figure-list/v1alpha1"
+    },
+    "superseded": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "all",
+    "figures",
+    "counts",
+    "superseded"
+  ],
+  "title": "MANTRA figure list",
+  "type": "object"
+}

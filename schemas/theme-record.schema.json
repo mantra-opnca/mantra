@@ -1,0 +1,689 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "Colors": {
+      "additionalProperties": false,
+      "description": "Colours as `#rrggbb`.",
+      "properties": {
+        "axis": {
+          "type": "string"
+        },
+        "background": {
+          "type": "string"
+        },
+        "footer": {
+          "type": "string"
+        },
+        "grid": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "string"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "strip_background": {
+          "type": "string"
+        },
+        "strip_text": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "watermark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "background",
+        "panel",
+        "text",
+        "muted",
+        "axis",
+        "grid",
+        "strip_background",
+        "strip_text",
+        "footer",
+        "watermark"
+      ],
+      "type": "object"
+    },
+    "Dash": {
+      "enum": [
+        "solid",
+        "dashed",
+        "dotted",
+        "dash_dot"
+      ],
+      "type": "string"
+    },
+    "Footer": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/FooterField"
+          },
+          "type": "array"
+        },
+        "separator": {
+          "type": "string"
+        },
+        "visible": {
+          "description": "Hiding the caption never removes the machine-readable provenance.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible",
+        "fields",
+        "separator"
+      ],
+      "type": "object"
+    },
+    "FooterField": {
+      "description": "A field of the footer caption, in the order the theme lists them.",
+      "oneOf": [
+        {
+          "const": "title",
+          "description": "The figure's title and analysis.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "The model id and a short semantic-hash prefix.",
+          "type": "string"
+        },
+        {
+          "const": "run",
+          "description": "The run, bundle or attempt id.",
+          "type": "string"
+        },
+        {
+          "const": "revision",
+          "description": "The project revision.",
+          "type": "string"
+        },
+        {
+          "const": "endpoint",
+          "description": "The endpoint, stratum or subject shown.",
+          "type": "string"
+        },
+        {
+          "const": "objective",
+          "description": "The objective or simulation definition.",
+          "type": "string"
+        },
+        {
+          "const": "status",
+          "description": "The figure's lifecycle status.",
+          "type": "string"
+        },
+        {
+          "const": "figure_id",
+          "description": "The short figure id that resolves to its manifest.",
+          "type": "string"
+        },
+        {
+          "const": "software",
+          "description": "The software that drew it.",
+          "type": "string"
+        }
+      ]
+    },
+    "LegendPosition": {
+      "enum": [
+        "right",
+        "bottom",
+        "hidden"
+      ],
+      "type": "string"
+    },
+    "LifecycleMarks": {
+      "additionalProperties": false,
+      "description": "A watermark's text for each lifecycle state of a project figure (`draft`, `reviewed`,\n`final`); an empty text draws none in that state. A field absent from a theme file takes its\ndefault, so a patch names only the states it changes (`{\"draft\": \"\"}` draws no draft mark).",
+      "properties": {
+        "draft": {
+          "default": "DRAFT",
+          "type": "string"
+        },
+        "final": {
+          "default": "",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": "REVIEWED",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Lines": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "format": "double",
+          "type": "number"
+        },
+        "data": {
+          "format": "double",
+          "type": "number"
+        },
+        "grid": {
+          "format": "double",
+          "type": "number"
+        },
+        "interval": {
+          "format": "double",
+          "type": "number"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "grid",
+        "data",
+        "reference",
+        "interval"
+      ],
+      "type": "object"
+    },
+    "MarkerShape": {
+      "oneOf": [
+        {
+          "enum": [
+            "circle",
+            "triangle",
+            "square",
+            "diamond",
+            "cross",
+            "plus",
+            "filled_diamond",
+            "filled_triangle",
+            "filled_square"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "arrow",
+          "description": "An upward arrow (a dose).",
+          "type": "string"
+        },
+        {
+          "const": "disc",
+          "description": "A filled shape of the same outline as `circle`.",
+          "type": "string"
+        },
+        {
+          "const": "ring",
+          "description": "A ring inside a ring (a covariate measurement).",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No mark: a role drawn only as a line.",
+          "type": "string"
+        }
+      ]
+    },
+    "NotesDisplay": {
+      "description": "How much of a figure's notes is printed under its panels. Every note is kept in the SVG's\nmetadata whatever is printed, and an interval the source did not qualify is dashed on the mark\nitself, so hiding the notes never hides a qualification.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every note, wrapped to the figure's width.",
+          "type": "string"
+        },
+        {
+          "const": "count",
+          "description": "One line: how many notes the figure's metadata holds.",
+          "type": "string"
+        },
+        {
+          "const": "hidden",
+          "description": "None.",
+          "type": "string"
+        }
+      ]
+    },
+    "Palettes": {
+      "additionalProperties": false,
+      "properties": {
+        "diverging": {
+          "description": "Low through midpoint to high.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "qualitative": {
+          "description": "Categorical colours; a role names one by index.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sequential": {
+          "description": "Low to high, for a tile's value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "qualitative",
+        "sequential",
+        "diverging"
+      ],
+      "type": "object"
+    },
+    "RoleStyle": {
+      "additionalProperties": false,
+      "description": "How a role is drawn: a palette colour, a marker shape and a line dash, so no role is told\napart by colour alone.",
+      "properties": {
+        "color": {
+          "description": "An index into the qualitative palette.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dash": {
+          "$ref": "#/$defs/Dash"
+        },
+        "opacity": {
+          "description": "In (0, 1].",
+          "format": "double",
+          "type": "number"
+        },
+        "role": {
+          "$ref": "#/$defs/SeriesRole"
+        },
+        "shape": {
+          "$ref": "#/$defs/MarkerShape"
+        }
+      },
+      "required": [
+        "role",
+        "color",
+        "shape",
+        "dash",
+        "opacity"
+      ],
+      "type": "object"
+    },
+    "SeriesRole": {
+      "description": "What a series or layer stands for. A renderer maps the role to one glyph everywhere: `↑`\ndose, `○` observed, `△` censored, `✕` excluded, `□` missing, `◇` aggregate.",
+      "oneOf": [
+        {
+          "enum": [
+            "observed",
+            "censored",
+            "excluded",
+            "missing",
+            "aggregate",
+            "dose",
+            "reset",
+            "iteration",
+            "eigenvalue",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "predicted",
+          "description": "An individual prediction (at the subject's conditional mode).",
+          "type": "string"
+        },
+        {
+          "const": "population_predicted",
+          "description": "A population prediction (random effects at their prior mean).",
+          "type": "string"
+        },
+        {
+          "const": "event",
+          "description": "A series event or covariate value: no state action.",
+          "type": "string"
+        },
+        {
+          "const": "covariate_measurement",
+          "description": "A measurement of a covariate process (issue #212), observed or a named missing one.",
+          "type": "string"
+        },
+        {
+          "const": "rejected_iteration",
+          "description": "An iteration whose step was rejected.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A subject whose evaluation failed: in the denominator, with no value.",
+          "type": "string"
+        },
+        {
+          "const": "estimate",
+          "description": "A parameter estimate (a comparison's candidate beside its reference).",
+          "type": "string"
+        },
+        {
+          "const": "simulated",
+          "description": "A simulated observation or trajectory (a replicate of the design).",
+          "type": "string"
+        },
+        {
+          "const": "observed_statistic",
+          "description": "A statistic of the observed records (a VPC's observed quantile in a bin).",
+          "type": "string"
+        },
+        {
+          "const": "simulated_statistic",
+          "description": "A statistic of simulated replicates (a VPC's simulated quantile, its interval).",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "A reference mark: a zero, identity or declared line, never data.",
+          "type": "string"
+        },
+        {
+          "const": "distribution",
+          "description": "A distribution summary (a histogram, density, box or violin).",
+          "type": "string"
+        }
+      ]
+    },
+    "Spacing": {
+      "additionalProperties": false,
+      "properties": {
+        "legend_gap": {
+          "format": "double",
+          "type": "number"
+        },
+        "margin": {
+          "description": "Around the whole figure, in CSS pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "marker_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "panel_gap": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "margin",
+        "panel_gap",
+        "legend_gap",
+        "marker_size"
+      ],
+      "type": "object"
+    },
+    "Theme": {
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "$ref": "#/$defs/Colors"
+        },
+        "footer": {
+          "$ref": "#/$defs/Footer"
+        },
+        "interval_opacity": {
+          "description": "The ribbon fill's opacity.",
+          "format": "double",
+          "type": "number"
+        },
+        "legend": {
+          "$ref": "#/$defs/LegendPosition"
+        },
+        "lines": {
+          "$ref": "#/$defs/Lines"
+        },
+        "major_grid": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "$ref": "#/$defs/NotesDisplay",
+          "default": "full",
+          "description": "Absent in a theme file is `full`."
+        },
+        "palette": {
+          "$ref": "#/$defs/Palettes"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/RoleStyle"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "description": "Always `mantra.plot-theme/v1alpha1`.",
+          "type": "string"
+        },
+        "spacing": {
+          "$ref": "#/$defs/Spacing"
+        },
+        "typography": {
+          "$ref": "#/$defs/Typography"
+        },
+        "watermark": {
+          "$ref": "#/$defs/Watermark"
+        }
+      },
+      "required": [
+        "schema_version",
+        "name",
+        "typography",
+        "colors",
+        "palette",
+        "lines",
+        "spacing",
+        "major_grid",
+        "interval_opacity",
+        "legend",
+        "roles",
+        "footer",
+        "watermark"
+      ],
+      "title": "mantra plot theme",
+      "type": "object"
+    },
+    "ThemeDerivation": {
+      "additionalProperties": false,
+      "description": "What a theme record was made from, where it was made from a built-in and patches.",
+      "properties": {
+        "base": {
+          "description": "A built-in theme's name.",
+          "type": "string"
+        },
+        "patch_digests": {
+          "description": "`sha256:<hex>` of each patch's canonical JSON, in the order applied.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "base",
+        "patch_digests"
+      ],
+      "type": "object"
+    },
+    "Typography": {
+      "additionalProperties": false,
+      "properties": {
+        "axis_title": {
+          "format": "double",
+          "type": "number"
+        },
+        "fallback": {
+          "description": "Families an SVG viewer may fall back to.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "family": {
+          "description": "The family written into an SVG; the rasterizer uses the bundled font of that name.",
+          "type": "string"
+        },
+        "footer": {
+          "format": "double",
+          "type": "number"
+        },
+        "legend": {
+          "format": "double",
+          "type": "number"
+        },
+        "note": {
+          "format": "double",
+          "type": "number"
+        },
+        "strip": {
+          "format": "double",
+          "type": "number"
+        },
+        "tick": {
+          "format": "double",
+          "type": "number"
+        },
+        "title": {
+          "description": "Sizes in CSS pixels.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "family",
+        "fallback",
+        "title",
+        "axis_title",
+        "tick",
+        "legend",
+        "strip",
+        "note",
+        "footer"
+      ],
+      "type": "object"
+    },
+    "Watermark": {
+      "additionalProperties": false,
+      "properties": {
+        "angle": {
+          "description": "Degrees, counter-clockwise.",
+          "format": "double",
+          "type": "number"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/LifecycleMarks",
+          "description": "The text each lifecycle state draws where neither the rendering nor `text` gives one.\nAbsent in a theme file is the default (`DRAFT`, `REVIEWED`, none when final), and the\ndefault is not written, so a theme's digest does not move with it."
+        },
+        "opacity": {
+          "description": "In [0, 1].",
+          "format": "double",
+          "type": "number"
+        },
+        "size": {
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "description": "The text, where one is drawn; a lifecycle state supplies it otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible",
+        "opacity",
+        "angle",
+        "size"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.theme-record/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/themes/<id>.json`: a whole theme, which a plotset names as its base.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "derived_from": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ThemeDerivation"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.theme-record/v1alpha1"
+    },
+    "theme": {
+      "$ref": "#/$defs/Theme",
+      "description": "The theme, resolved: every token, as `mantra plot theme` prints one."
+    },
+    "theme_id": {
+      "description": "`thm:<64 hex>`, the content id of this manifest without this field.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "theme_id",
+    "theme",
+    "recorded_at",
+    "agent"
+  ],
+  "title": "MANTRA project plot theme",
+  "type": "object"
+}
