@@ -1,5 +1,112 @@
 {
   "$defs": {
+    "CovariateCondition": {
+      "description": "A subject's baseline value of a covariate: one of the listed levels of a categorical\ncovariate, or `[from, to)` of a numeric one. A subject with no baseline value is refused by\nname, never left out unannounced.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "levels",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "from": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseNumber": {
+      "description": "A record's dose number is the number of distinct dose times at or before it (doses at one\ntime are one dose); a record before the first dose has number 0.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
+          "properties": {
+            "from": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "to": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The records after each subject's last dose.",
+          "properties": {
+            "kind": {
+              "const": "last",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "FailurePolicy": {
       "oneOf": [
         {
@@ -29,6 +136,42 @@
       ],
       "type": "string"
     },
+    "RecordSelection": {
+      "additionalProperties": false,
+      "description": "The records a check compares; every part is optional and the parts combine (a record is kept\nwhere it meets each part declared).",
+      "properties": {
+        "covariates": {
+          "description": "Baseline covariate conditions, each met by the subjects kept.",
+          "items": {
+            "$ref": "#/$defs/CovariateCondition"
+          },
+          "type": "array"
+        },
+        "doses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseNumber"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The doses whose records are kept, by the number of the most recent dose."
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A window of time, or of time after the most recent dose."
+        }
+      },
+      "type": "object"
+    },
     "Stratify": {
       "additionalProperties": false,
       "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
@@ -52,6 +195,65 @@
         "covariate"
       ],
       "type": "object"
+    },
+    "TimeWindow": {
+      "additionalProperties": false,
+      "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
+      "properties": {
+        "from": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "on": {
+          "$ref": "#/$defs/XVariable"
+        },
+        "to": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "type": "object"
+    },
+    "XVariable": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's event time.",
+          "properties": {
+            "kind": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time since the most recent dose at or before the record (a record with none is excluded\nby name).",
+          "properties": {
+            "kind": {
+              "const": "time_after_dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "$id": "mantra.survival-vpc-request/v1alpha1",
@@ -88,6 +290,17 @@
     },
     "schema_version": {
       "const": "mantra.survival-vpc-request/v1alpha1"
+    },
+    "select": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordSelection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The subjects compared, by baseline covariate conditions alone (`docs/vpc.md`, \"Selecting\nrecords\"): an event record's time is its outcome, so a time window or dose number is\nrefused; follow-up is bounded by `times` and `administrative_censoring`."
     },
     "stratify": {
       "anyOf": [

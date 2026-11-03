@@ -18,10 +18,14 @@ every subject on 100 mg. It runs `mantra vpc` for ten declared checks (`fixtures
   correction), and additive quantile regression (smoothing chosen by AIC, and a declared one by
   weight stratum).
 
+Three more checks declare a record selection, on a repeated-dose population of their own (see
+"Declared record selection" below).
+
 A NumPy oracle then recomputes every statistic of every bin and compares it within a relative
 `1e-9`. The oracle shares no code with the Rust check. It has its own type 7 quantile written out,
-its own binning, strata, corrections and censoring. It computes population predictions from the
-one-compartment closed form at the fitted estimates, not from the engine.
+its own binning, strata, corrections, censoring and record selection. It computes population
+predictions from the one-compartment closed form at the fitted estimates, summed over the doses given
+by the record's time, not from the engine.
 
 For the binless checks, the oracle has its own weighted quantile and Gaussian weights. It solves
 each quantile regression as the same linear program with scipy's HiGHS, which shares nothing with
@@ -41,9 +45,10 @@ the two are at most, relative to the check's value. The study takes a few second
 | Population | 45 subjects, 473 observations, 22 below 0.05 mg/L |
 | Fit | `validation/basic/fixtures/simple_initial.model.json`: CL 4.115, V 19.54, Ka 1.171 (objective -124.3752, converged) |
 | Simulations | 200 replicates (seed 87; reference seed 88), 0 failed |
-| Statistics compared with the oracle | 6,099 across 10 checks |
+| Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
+| Statistics compared with the oracle | 6,893 across 13 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `ea69139819` |
+| MANTRA revision | a working tree based at `09ba484b19` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -57,6 +62,8 @@ the two are at most, relative to the check's value. The study takes a few second
 | `rcvpc` | `rcvpc` | all | 11 | 495 | 22 | 1 | 239 | 0 | 7.2% |
 | `rcvpc_variability` | `rcvpc` | all | 11 | 495 | 22 | 1 | 239 | 0 | 10.1% |
 | `edges_tad` | `vpc` | all | 5 | 495 | 22 | 1 | 109 | 0 | 2.7% |
+| `selected_last_dose` | `vpc` | all | 5 | 144 | 0 | 0 | 109 | 0 | 12.3% |
+| `selected_first_dose_pcvpc` | `pcvpc` | all | 5 | 210 | 10 | 1 | 109 | 0 | 8.5% |
 <!-- checks:end -->
 
 ## Binless checks against the oracle
@@ -68,6 +75,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | `binless_kernel_pcvpc` | `kernel_quantile` | bandwidth 1 h | 49 | 1128 | 0 | 1e-09 | — |
 | `binless_aqr` | `additive_quantile_regression` | lambda 0.3, 10, 0.3 | 49 | 803 | 0 | 1e-06 | 0.48% (1 defined-or-not) |
 | `binless_aqr_stratified` | `additive_quantile_regression` | lambda 0.3, 0.3, 0.3; lambda 0.3, 0.3, 0.3 | 98 | 1606 | 0 | 1e-06 | 5.00% (5 defined-or-not) |
+| `selected_binless` | `kernel_quantile` | bandwidth 1.95 h | 25 | 576 | 0 | 1e-09 | — |
 <!-- binless:end -->
 
 The kernel checks agree with the oracle within `1e-9`. A percentile that falls exactly on a value's
@@ -133,10 +141,10 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Event times | `validation/tte/fixtures/weibull_ph_right_censored.model.json`: 60 subjects followed for 8 h, 7 right-censored |
 | Counts at scattered times | the same model, 45 subjects, 315 records at times drawn from 0.25 to 24 h |
 | Simulations | 200 replicates (seed 87) per check |
-| Values compared with the oracle | 6,672 across 11 checks |
+| Values compared with the oracle | 7,762 across 14 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
-| Requests refused by name | 6 of 6 |
-| MANTRA revision | `ea69139819` |
+| Requests refused by name | 11 of 11 |
+| MANTRA revision | a working tree based at `09ba484b19` with uncommitted changes to the code |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -150,6 +158,9 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | `categorical_counts_logit` | categorical | Binless: penalized multinomial logit, 8 cubic P-spline coefficients, lambda by AIC | all | 872 | 0 | 15 of 125 |
 | `categorical_counts_logit_stratified` | categorical | The logit per dose group: 0, 1, 2 or more | DOSEGRP = 25 mg, DOSEGRP = 50 mg, DOSEGRP = 100 mg | 1,864 | 0 | 9 of 225 |
 | `categorical_counts_logit_control` | categorical | The logit check on the misspecified model | all | 872 | 0 | 67 of 125 |
+| `categorical_counts_selected` | categorical | Declared selection: the 50 and 100 mg groups, samples to 12 h | all | 188 | 0 | 3 of 30 |
+| `categorical_counts_kernel_selected` | categorical | Declared selection, binless: the 100 mg group from 1 h after the dose | all | 681 | 0 | 13 of 125 |
+| `survival_selected` | Kaplan-Meier | Declared selection: the 2 mg group | all | 221 | 0 | 0 of 17 |
 | `survival` | Kaplan-Meier | Kaplan-Meier, read every half hour to the 8 h follow-up | all | 321 | 0 | 0 of 17 |
 | `survival_stratified` | Kaplan-Meier | The same per dose group | DOSEGRP = 1 mg, DOSEGRP = 2 mg | 429 | 0 | 0 of 34 |
 | `survival_control` | Kaplan-Meier | The first check on a Weibull shape of 1 (exponential) instead of 1.6 | all | 321 | 0 | 12 of 17 |
@@ -168,6 +179,7 @@ replicate:
 | `categorical_counts_logit_stratified` | DOSEGRP = 50 mg | penalized multinomial logit | 105 | 8 coefficients, lambda 0.1 | 0.01: 143.53 (9.3); 0.1: 141.98 (7.4); 1: 142.55 (5.7); 10: 142.90 (4.4); 100: 142.69 (4.1) | 0 |
 | `categorical_counts_logit_stratified` | DOSEGRP = 100 mg | penalized multinomial logit | 105 | 8 coefficients, lambda 100 | 0.01: 141.06 (9.7); 0.1: 142.30 (7.9); 1: 140.90 (5.8); 10: 139.86 (4.4); 100: 139.68 (4.1) | 0 |
 | `categorical_counts_logit_control` | all | penalized multinomial logit | 315 | 8 coefficients, lambda 0.01 | 0.01: 541.55 (18.1); 0.1: 544.81 (14.7); 1: 543.33 (11.4); 10: 544.52 (9.1); 100: 545.43 (8.2) | 0 |
+| `categorical_counts_kernel_selected` | all | kernel proportion | 102 | bandwidth 2.563 h (Silverman) |  | 0 |
 <!-- discrete_smoothing:end -->
 
 <!-- discrete_refusals:start -->
@@ -179,6 +191,11 @@ replicate:
 | a level the request does not declare | yes | Error: subject c02 source row 14: the value 3 is none of the declared levels; declare every level the endpoint takes |
 | a quantile smoother in a categorical check | yes | Error: refusal_binless.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown variant `kernel_quantile`, expected `kernel_proportion` or `penalized_multinomial_logit` |
 | a P-spline of three coefficients | yes | Error: the categorical VPC request is invalid: binning.method.coefficients: a cubic P-spline needs at least four |
+| a selection on a level no subject has | yes | Error: no subject has `DOSEGRP` at `250 mg` (the data hold `100 mg`, `25 mg`, `50 mg`) |
+| a range on a categorical covariate | yes | Error: `DOSEGRP` is a categorical covariate: select it by levels, not by a range |
+| a selection on the observed values | yes | Error: refusal_on_values.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown field `value`, expected one of `time`, `doses`, `covariates` |
+| a selection that leaves no record | yes | Error: the declared selection leaves no record of the 315 it was given: declared selection: 0 of 315 records (0 of 45 subjects) compared; left out 315 by time window |
+| a Kaplan-Meier check selected by time | yes | Error: the Kaplan-Meier VPC request is invalid: select: a Kaplan-Meier check selects subjects by baseline covariates only; an event record's time is its outcome, so a time window or dose number would select on the outcome (bound follow-up with `times` and `administrative_censoring`) |
 <!-- discrete_refusals:end -->
 
 <!-- discrete_gallery:start -->
@@ -214,6 +231,18 @@ replicate:
 
 ![The logit check on the misspecified model](assets/categorical_counts_logit_control.png)
 
+**Declared selection: the 50 and 100 mg groups, samples to 12 h** (`categorical_counts_selected`)
+
+![Declared selection: the 50 and 100 mg groups, samples to 12 h](assets/categorical_counts_selected.png)
+
+**Declared selection, binless: the 100 mg group from 1 h after the dose** (`categorical_counts_kernel_selected`)
+
+![Declared selection, binless: the 100 mg group from 1 h after the dose](assets/categorical_counts_kernel_selected.png)
+
+**Declared selection: the 2 mg group** (`survival_selected`)
+
+![Declared selection: the 2 mg group](assets/survival_selected.png)
+
 **Kaplan-Meier, read every half hour to the 8 h follow-up** (`survival`)
 
 ![Kaplan-Meier, read every half hour to the 8 h follow-up](assets/survival.png)
@@ -226,6 +255,41 @@ replicate:
 
 ![The first check on a Weibull shape of 1 (exponential) instead of 1.6](assets/survival_control.png)
 <!-- discrete_gallery:end -->
+
+## Declared record selection
+
+A check may compare a subset of the design's records, declared in its request's `select`
+(`docs/vpc.md`, "Selecting records"): a window of time or of time after dose, the doses whose records
+are kept (a range of dose numbers, or each subject's last dose), and baseline covariate conditions
+(levels of a categorical covariate, a range of a numeric one). The selection reads only the design, so
+the same records are compared on the observed side and in every replicate. Every record left out is
+counted under its reason, and the count is in the summary and on the figure.
+
+The continuous checks run on a second population: 36 subjects in three studies, 100 mg every 24 h three
+times, seven samples after each dose, simulated once from the truth model and fitted like the first. One
+compares the last dose's first 12 h in two of the studies, on declared time-after-dose edges. One is a
+prediction-corrected check of the first dose in subjects of 60 kg or more. One is a binless kernel check
+from the second dose on. The categorical and Kaplan-Meier checks select on the designs above. Each oracle
+applies the selection from the request on its own and must keep the same records: the table's counts
+are the check's, and agree with the oracle's.
+
+<!-- selection:start -->
+| Check | Kind | Selection | Records kept | Subjects kept | Left out |
+|---|---|---|---:|---:|---|
+| `selected_last_dose` | continuous | STUDY in S1, S2; last dose; time after dose 0 to 12 h | 144 of 756 | 24 of 36 | 252 by covariate, 336 by dose number, 24 by time window |
+| `selected_first_dose_pcvpc` | continuous | WT from 60; dose 1 | 210 of 756 | 30 of 36 | 126 by covariate, 420 by dose number |
+| `selected_binless` | continuous | dose 2 on | 504 of 756 | 36 of 36 | 252 by dose number |
+| `categorical_counts_selected` | categorical | DOSEGRP in 50 mg, 100 mg; time to 12 h | 180 of 315 | 30 of 45 | 105 by covariate, 30 by time window |
+| `categorical_counts_kernel_selected` | categorical | DOSEGRP in 100 mg; time after dose from 1 h | 102 of 315 | 15 of 45 | 210 by covariate, 3 by time window |
+| `survival_selected` | Kaplan-Meier | DOSEGRP in 2 mg | 30 of 60 | 30 of 60 | 30 by covariate |
+<!-- selection:end -->
+
+A Kaplan-Meier check takes covariate conditions only. Its records are event times, so a time window or a
+dose number would select subjects by their outcome; its follow-up is bounded by `times` and
+`administrative_censoring` instead. A selection on the observed values has no field: choosing records by
+what was observed would compare a subset chosen by its outcome with simulations that were not. Those
+requests, a level no subject has, a range on a categorical covariate and a selection that leaves nothing
+are refused by name (the refusals table above).
 
 ## Against mgcv (on demand)
 
@@ -331,6 +395,10 @@ Drawn by `mantra plot vpc` from the summaries above, rendered by `mantra plot re
 **Censored fraction · DV** (`binless_censored_fraction`: `mantra plot vpc` of `binless_kernel` --censored-fraction)
 
 ![Censored fraction · DV](assets/binless_censored_fraction.png)
+
+**VPC · DV** (`selected_last_dose`: `mantra plot vpc` of `selected_last_dose` --points)
+
+![VPC · DV](assets/selected_last_dose.png)
 <!-- gallery:end -->
 
 <!-- evidence-tier: full -->

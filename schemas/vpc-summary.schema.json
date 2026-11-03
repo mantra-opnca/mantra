@@ -276,6 +276,113 @@
         }
       ]
     },
+    "CovariateCondition": {
+      "description": "A subject's baseline value of a covariate: one of the listed levels of a categorical\ncovariate, or `[from, to)` of a numeric one. A subject with no baseline value is refused by\nname, never left out unannounced.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "levels",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "from": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseNumber": {
+      "description": "A record's dose number is the number of distinct dose times at or before it (doses at one\ntime are one dose); a record before the first dose has number 0.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
+          "properties": {
+            "from": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "to": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The records after each subject's last dose.",
+          "properties": {
+            "kind": {
+              "const": "last",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ExcludedRecord": {
       "additionalProperties": false,
       "description": "A record left out of the check, and why.",
@@ -378,6 +485,53 @@
       ],
       "type": "object"
     },
+    "LeftOut": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/LeftOutReason"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "description": "Subjects with no record left.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "records",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "LeftOutReason": {
+      "description": "Why a record was left out. A record failing several parts is counted under the first in this\norder: covariate, dose number, time window.",
+      "oneOf": [
+        {
+          "enum": [
+            "covariate",
+            "dose_number"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "time_window",
+          "description": "Outside the time window.",
+          "type": "string"
+        },
+        {
+          "const": "before_first_dose",
+          "description": "A window on time after dose, and the record precedes every dose.",
+          "type": "string"
+        }
+      ]
+    },
     "ObservedQuantile": {
       "additionalProperties": false,
       "description": "An observed percentile of a bin, or why it has none.",
@@ -463,6 +617,83 @@
         "type9"
       ],
       "type": "string"
+    },
+    "RecordSelection": {
+      "additionalProperties": false,
+      "description": "The records a check compares; every part is optional and the parts combine (a record is kept\nwhere it meets each part declared).",
+      "properties": {
+        "covariates": {
+          "description": "Baseline covariate conditions, each met by the subjects kept.",
+          "items": {
+            "$ref": "#/$defs/CovariateCondition"
+          },
+          "type": "array"
+        },
+        "doses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseNumber"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The doses whose records are kept, by the number of the most recent dose."
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A window of time, or of time after the most recent dose."
+        }
+      },
+      "type": "object"
+    },
+    "SelectionRecord": {
+      "additionalProperties": false,
+      "description": "What a selection kept and left out, recorded on the summary.",
+      "properties": {
+        "kept": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "left_out": {
+          "items": {
+            "$ref": "#/$defs/LeftOut"
+          },
+          "type": "array"
+        },
+        "records": {
+          "description": "The design's records of the endpoint before the selection.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "records",
+        "kept",
+        "subjects",
+        "kept_subjects",
+        "left_out"
+      ],
+      "type": "object"
     },
     "SimulatedQuantile": {
       "additionalProperties": false,
@@ -563,6 +794,33 @@
       },
       "required": [
         "covariate"
+      ],
+      "type": "object"
+    },
+    "TimeWindow": {
+      "additionalProperties": false,
+      "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
+      "properties": {
+        "from": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "on": {
+          "$ref": "#/$defs/XVariable"
+        },
+        "to": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "on"
       ],
       "type": "object"
     },
@@ -741,6 +999,17 @@
           "description": "Always `mantra.vpc-request/v1alpha1`.",
           "type": "string"
         },
+        "select": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The records compared (`docs/vpc.md`, \"Selecting records\"): a time window, dose numbers\nand baseline covariate levels, applied alike to the observed and the simulated side."
+        },
         "simulated_lloq": {
           "description": "A limit simulated values below are censored at; the observed side uses each record's own\nstate and limit.",
           "format": "double",
@@ -904,6 +1173,17 @@
     },
     "schema_version": {
       "const": "mantra.vpc-summary/v1alpha1"
+    },
+    "selection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SelectionRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the declared selection kept and left out, by reason."
     },
     "sources": {
       "additionalProperties": {

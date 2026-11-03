@@ -19,8 +19,10 @@ every proportion, curve, interval and denominator from the event documents and s
 alone, and every value of each summary is compared with it within a relative `1e-12`. The penalized
 logit is checked against an independent fit (scipy's B-spline design matrix, a reference-category
 parametrization with the centred penalty, `trust-exact`): every fit's objective, edf, AIC and
-probabilities, the chosen smoothing parameter and every interval, within `1e-7`. Requests the
-check must refuse are run and their messages kept. The figures are drawn with `mantra plot vpc`.
+probabilities, the chosen smoothing parameter and every interval, within `1e-7`. Three checks
+declare a record selection (`select`); the oracle applies it from the request on its own and must
+keep the same records, counted by the same reasons. Requests the check must refuse are run and
+their messages kept. The figures are drawn with `mantra plot vpc`.
 
     python3 validation/scripts/vpc_discrete_evidence.py [ROOT] [--binary PATH]
 """
@@ -199,6 +201,59 @@ def strata_of(doc, stratify):
     return out
 
 
+def selected(doc, req):
+    """The observation-class records the request's selection keeps, as (subject, source_row), and
+    the records left out by reason; None where it declares none. Written from the request, not
+    the check: baseline covariates, dose number (distinct dose times at or before the record),
+    then the time window."""
+    sel = req.get("select")
+    if not sel:
+        return None, None
+    covariates, doses = {}, {}
+    for r in doc["records"]:
+        if r["kind"] == "covariate_value":
+            covariates.setdefault(r["subject"], {})[r["covariate"]] = r["value"]
+        elif r["kind"] == "dose":
+            doses.setdefault(r["subject"], set()).add(r["time"])
+    keep, left = set(), {}
+    for r in doc["records"]:
+        if r["kind"] not in ("observation", "censored_observation"):
+            continue
+        subject = r["subject"]
+        reason = None
+        for c in sel.get("covariates", []):
+            v = covariates[subject][c["covariate"]]
+            ok = v in c["levels"] if c["kind"] == "levels" else \
+                (c.get("from") is None or v >= c["from"]) and (c.get("to") is None or v < c["to"])
+            if not ok:
+                reason = "covariate"
+                break
+        times = sorted(doses.get(subject, ()))
+        n = sum(1 for t in times if t <= r["time"])
+        if reason is None and "doses" in sel:
+            d = sel["doses"]
+            ok = (n > 0 and n == len(times)) if d["kind"] == "last" else \
+                (n >= d["from"] and (d.get("to") is None or n <= d["to"]))
+            reason = None if ok else "dose_number"
+        if reason is None and "time" in sel:
+            w = sel["time"]
+            x = r["time"] if w["on"]["kind"] == "time" else (None if n == 0 else r["time"] - times[n - 1])
+            if x is None:
+                reason = "before_first_dose"
+            elif (w.get("from") is not None and x < w["from"]) or (w.get("to") is not None and x > w["to"]):
+                reason = "time_window"
+        if reason is None:
+            keep.add((subject, r["source_row"]))
+        else:
+            left[reason] = left.get(reason, 0) + 1
+    return keep, left
+
+
+def kept_by(doc, req):
+    keep, _ = selected(doc, req)
+    return (lambda r: True) if keep is None else (lambda r: (r["subject"], r["source_row"]) in keep)
+
+
 def simulated_map(sim):
     out = {}
     for r in sim["records"]:
@@ -219,7 +274,8 @@ def oracle_categorical(doc, sim, req):
     s_map = simulated_map(sim)
     strata = strata_of(doc, req.get("stratify"))
     k = (req["categories"]["maximum"] + 1) if req["categories"]["kind"] == "counts" else len(req["categories"]["levels"])
-    recs = [r for r in doc["records"] if r["kind"] == "observation"]
+    kept = kept_by(doc, req)
+    recs = [r for r in doc["records"] if r["kind"] == "observation" and kept(r)]
     groups = {}
     for r in recs:
         groups.setdefault(strata.get(r["subject"], "all"), []).append(r)
@@ -388,8 +444,9 @@ def oracle_binless(doc, sim, req):
     strata = strata_of(doc, req.get("stratify"))
     k = (req["categories"]["maximum"] + 1) if req["categories"]["kind"] == "counts" else len(req["categories"]["levels"])
     groups = {}
+    kept = kept_by(doc, req)
     for r in doc["records"]:
-        if r["kind"] == "observation":
+        if r["kind"] == "observation" and kept(r):
             groups.setdefault(strata.get(r["subject"], "all"), []).append(r)
     b = req["binning"]
     method = b["method"]
@@ -513,7 +570,10 @@ def oracle_survival(doc, sim, req):
         return (c, 0) if c is not None and t > c else (t, e)
 
     groups = {}
+    kept = kept_by(doc, req)
     for r in doc["records"]:
+        if not kept(r):
+            continue
         if r["kind"] == "observation":
             groups.setdefault(strata.get(r["subject"], "all"), []).append((r, admin(r["value"], 1)))
         elif r["kind"] == "censored_observation":
@@ -738,6 +798,20 @@ def main():
              "The logit per dose group: 0, 1, 2 or more"),
             ("categorical_counts_logit_control", "categorical", count_control, scattered_path, "scattered_control",
              categorical_request(binning=LOGIT), "The logit check on the misspecified model"),
+            ("categorical_counts_selected", "categorical", COUNT_MODEL, counts_path, "counts",
+             categorical_request(select={"covariates": [{"kind": "levels", "covariate": "DOSEGRP",
+                                                         "levels": ["50 mg", "100 mg"]}],
+                                         "time": {"on": {"kind": "time"}, "to": 12.0}}),
+             "Declared selection: the 50 and 100 mg groups, samples to 12 h"),
+            ("categorical_counts_kernel_selected", "categorical", COUNT_MODEL, scattered_path, "scattered",
+             categorical_request(binning=KERNEL,
+                                 select={"covariates": [{"kind": "levels", "covariate": "DOSEGRP",
+                                                         "levels": ["100 mg"]}],
+                                         "time": {"on": {"kind": "time_after_dose"}, "from": 1.0}}),
+             "Declared selection, binless: the 100 mg group from 1 h after the dose"),
+            ("survival_selected", "survival", EVENT_MODEL, events_path, "events",
+             survival_request(select={"covariates": [{"kind": "levels", "covariate": "DOSEGRP", "levels": ["2 mg"]}]}),
+             "Declared selection: the 2 mg group"),
             ("survival", "survival", EVENT_MODEL, events_path, "events", survival_request(),
              "Kaplan-Meier, read every half hour to the 8 h follow-up"),
             ("survival_stratified", "survival", EVENT_MODEL, events_path, "events",
@@ -761,6 +835,15 @@ def main():
                 cmp = compare_categorical(summary, oracle_categorical(doc, sims[sim_name], req))
             else:
                 cmp = compare_survival(summary, oracle_survival(doc, sims[sim_name], req))
+            keep, left = selected(doc, req)
+            selection = None
+            if keep is not None:
+                mine = summary.get("selection") or {}
+                mine_left = {x["reason"]: x["records"] for x in mine.get("left_out", [])}
+                if mine.get("kept") != len(keep) or mine_left != left:
+                    cmp.mismatches.append(f"selection {mine} against kept {len(keep)}, left {left}")
+                selection = {"records": mine.get("records"), "kept": len(keep), "left_out": left,
+                             "subjects": mine.get("subjects"), "kept_subjects": mine.get("kept_subjects")}
             out_n, total = outside(summary, kind)
             spec = scratch / f"{name}.figure.json"
             run(binary, "plot", "vpc", str(out), "--output", str(spec))
@@ -782,6 +865,7 @@ def main():
                                   "failed_fits": len(sm.get("failed_fits", []))})
             checks.append({
                 "name": name, "kind": kind, "description": description, "smoothing": smoothing,
+                "selection": selection,
                 "control": name.endswith("control"),
                 "strata": [s["name"] for s in summary["strata"]],
                 "compared": cmp.compared, "mismatch_count": len(cmp.mismatches), "mismatches": cmp.mismatches[:20],
@@ -829,6 +913,30 @@ def main():
                      "kind": "penalized_multinomial_logit", "coefficients": 3,
                      "lambda": {"kind": "value", "lambda": 1.0}}}))],
                 "needs at least four")
+        refused("a selection on a level no subject has",
+                ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
+                 request_file("absent_level", categorical_request(select={"covariates": [
+                     {"kind": "levels", "covariate": "DOSEGRP", "levels": ["250 mg"]}]}))],
+                "no subject has `DOSEGRP` at `250 mg`")
+        refused("a range on a categorical covariate",
+                ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
+                 request_file("range_on_levels", categorical_request(select={"covariates": [
+                     {"kind": "range", "covariate": "DOSEGRP", "from": 50.0}]}))],
+                "is a categorical covariate: select it by levels")
+        refused("a selection on the observed values",
+                ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
+                 request_file("on_values", categorical_request(select={"value": {"from": 1}}))],
+                "unknown field `value`")
+        refused("a selection that leaves no record",
+                ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
+                 request_file("empty_selection", categorical_request(select={
+                     "time": {"on": {"kind": "time"}, "from": 100.0}}))],
+                "leaves no record")
+        refused("a Kaplan-Meier check selected by time",
+                ["vpc", EVENT_MODEL, str(events_path), "--simulation", events_sim, "--request",
+                 request_file("survival_window", survival_request(select={
+                     "time": {"on": {"kind": "time"}, "to": 4.0}}))],
+                "an event record's time is its outcome")
     count_doc = json.loads(counts_path.read_text())
     event_doc = json.loads(events_path.read_text())
     report = {

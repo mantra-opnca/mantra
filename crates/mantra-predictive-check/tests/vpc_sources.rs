@@ -42,6 +42,7 @@ fn request() -> VpcRequest {
         quantile_type: QuantileType::Type7,
         interval: 0.9,
         stratify: None,
+        select: None,
         correction: Correction::None,
         simulated_lloq: None,
         minimum_records: 3,

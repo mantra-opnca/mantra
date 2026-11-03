@@ -688,6 +688,7 @@ mod tests {
                 covariate: "WT".into(),
                 breaks: Some(vec![70.0]),
             }),
+            select: None,
             correction: Correction::None,
             simulated_lloq: censor_below,
             minimum_records: 2,

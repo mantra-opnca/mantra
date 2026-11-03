@@ -28,11 +28,69 @@ def summary_block(report):
         ["Population", f"{p['subjects']} subjects, {p['observations']} observations, {p['censored']} below {p['lloq']} mg/L"],
         ["Fit", f"`{f['model']}`: {estimates} (objective {f['objective']:.4f}, {'converged' if f['converged'] else 'not converged'})"],
         ["Simulations", f"{report['simulation']['replicates']} replicates (seed {report['simulation']['seed']}; reference seed {report['simulation']['reference_seed']}), {report['simulation']['failures']} failed"],
+        ["Repeated-dose population (selection checks)", repeated_summary(report["repeated"])],
         ["Statistics compared with the oracle", f"{compared:,} across {len(checks)} checks"],
         ["Disagreements beyond a relative 1e-9", str(mismatches)],
         ["MANTRA revision", describe(report)],
     ]
     return table(["", ""], ["---", "---"], rows)
+
+
+def repeated_summary(r):
+    estimates = ", ".join(f"{k} {v:.4g}" for k, v in r["estimates"].items())
+    return (f"{r['subjects']} subjects in studies {', '.join(r['studies'])}, {r['dose']:g} mg at "
+            f"{', '.join(f'{t:g}' for t in r['dose_times'])} h, {len(r['times_after_dose'])} samples after each dose; "
+            f"{r['observations']} observations, {r['censored']} censored; fit {estimates} "
+            f"({'converged' if r['converged'] else 'not converged'}); simulated with seed {r['seed']}, {r['failures']} failed")
+
+
+REASONS = {"covariate": "covariate", "dose_number": "dose number", "time_window": "time window",
+           "before_first_dose": "before the first dose"}
+
+
+def bounds(lo, hi, unit=""):
+    if lo is None:
+        return f"to {hi:g}{unit}"
+    if hi is None:
+        return f"from {lo:g}{unit}"
+    return f"{lo:g} to {hi:g}{unit}"
+
+
+def describe_selection(req):
+    sel = req["select"]
+    parts = []
+    for c in sel.get("covariates", []):
+        if c["kind"] == "levels":
+            parts.append(f"{c['covariate']} in {', '.join(c['levels'])}")
+        else:
+            parts.append(f"{c['covariate']} {bounds(c.get('from'), c.get('to'))}")
+    d = sel.get("doses")
+    if d:
+        parts.append("last dose" if d["kind"] == "last" else
+                     f"dose {d['from']}" + ("" if d.get("to") == d["from"] else
+                                            f" to {d['to']}" if d.get("to") is not None else " on"))
+    w = sel.get("time")
+    if w:
+        axis = "time" if w["on"]["kind"] == "time" else "time after dose"
+        parts.append(f"{axis} {bounds(w.get('from'), w.get('to'), ' h')}")
+    return "; ".join(parts)
+
+
+def selection_block(root, report):
+    discrete_path = root / "validation" / "vpc" / "reports" / "discrete.json"
+    discrete = json.loads(discrete_path.read_text())["checks"] if discrete_path.exists() else []
+    rows = []
+    for c, kind in [(c, "continuous") for c in report["checks"]] + \
+            [(c, "Kaplan-Meier" if c["kind"] == "survival" else c["kind"]) for c in discrete]:
+        s = c.get("selection")
+        if not s:
+            continue
+        req = json.loads((root / "validation" / "vpc" / "fixtures" / "requests" / f"{c['name']}.json").read_text())
+        left = ", ".join(f"{n} by {REASONS[k]}" for k, n in sorted(s["left_out"].items()))
+        rows.append([f"`{c['name']}`", kind, describe_selection(req), f"{s['kept']} of {s['records']}",
+                     f"{s['kept_subjects']} of {s['subjects']}", left])
+    return table(["Check", "Kind", "Selection", "Records kept", "Subjects kept", "Left out"],
+                 ["---", "---", "---", "---:", "---:", "---"], rows)
 
 
 def checks_block(report):
@@ -208,6 +266,7 @@ def main():
         "checks": checks_block(report),
         "gallery": gallery_block(report),
         "binless": binless_block(report),
+        "selection": selection_block(root, report),
         "r_comparison": r_block(root),
         **discrete_blocks(root),
         **mgcv_blocks(root),

@@ -11,6 +11,10 @@ independent NumPy oracle that shares no code with the Rust check: population pre
 one-compartment closed form at the fitted estimates, Hyndman-Fan type 7 quantiles written out, its
 own binning, stratification, corrections and censoring. A control forms the simulated percentiles by
 pooling every replicate's values instead of per replicate first, which the check must not match.
+Three more checks declare a record selection (`select`: dose numbers, a time window, baseline
+covariates) on a repeated-dose population of their own (36 subjects in three studies, 100 mg every
+24 h three times), fitted and simulated like the first; the oracle applies the selection from the
+request itself and must keep the same records, counted by the same reasons.
 Draws the figures and renders them. Writes `validation/vpc/reports/vpc.json`, the requests and
 events under `validation/vpc/fixtures/`, each summary under `validation/vpc/reports/summaries/`, the figures
 under `validation/vpc/figures/` and their images under `validation/vpc/assets/`, and fails on any
@@ -93,6 +97,69 @@ def events(values, dose_of=None):
     }
 
 
+REPEATED_SUBJECTS = 36
+REPEATED_DOSE = 100.0
+REPEATED_DOSE_TIMES = [0.0, 24.0, 48.0]
+REPEATED_TIMES = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 23.0]
+STUDIES = ["S1", "S2", "S3"]
+
+
+def repeated_subject_of(i):
+    return {"id": f"r{i + 1:02d}", "study": STUDIES[i % 3], "wt": 50.0 + (i * 17) % 60}
+
+
+def repeated_events(values):
+    """The repeated-dose design of the selection checks: per subject a study, a weight, 100 mg
+    every 24 h three times and seven samples after each dose."""
+    records = []
+    row = 0
+    for i in range(REPEATED_SUBJECTS):
+        s = repeated_subject_of(i)
+        for covariate, value in (("STUDY", s["study"]), ("WT", s["wt"])):
+            records.append({"subject": s["id"], "time": 0.0, "order": None, "source_row": row,
+                            "kind": "covariate_value", "covariate": covariate, "value": value})
+            row += 1
+        for td in REPEATED_DOSE_TIMES:
+            records.append({"subject": s["id"], "time": td, "order": 0, "source_row": row, "kind": "dose",
+                            "administration": "extravascular", "amount": REPEATED_DOSE})
+            row += 1
+            for t in REPEATED_TIMES:
+                v = values(s["id"], row)
+                if v is None:
+                    records.append({"subject": s["id"], "time": td + t, "order": None, "source_row": row,
+                                    "kind": "censored_observation", "lloq": LLOQ})
+                else:
+                    records.append({"subject": s["id"], "time": td + t, "order": None, "source_row": row,
+                                    "kind": "observation", "value": v})
+                row += 1
+    return {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "covariates": [{"id": "STUDY", "value": {"type": "categorical", "levels": STUDIES},
+                        "missingness": {"policy": "forbidden"}},
+                       {"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+                        "missingness": {"policy": "forbidden"}}],
+        "records": records,
+    }
+
+
+def repeated_population(binary, root, scratch):
+    design = scratch / "repeated_design.events.json"
+    write_json(design, repeated_events(lambda s, r: 1.0))
+    once = scratch / "repeated_truth_once.json"
+    run(binary, "simulate", TRUTH, str(design), "--replicates", "1", "--seed", "3087", "--output", str(once))
+    drawn = {(r["subject"], r["source_row"]): r["simulated_observation"]
+             for r in json.loads(once.read_text())["records"]}
+
+    def observed(subject, row):
+        v = drawn[(subject, row)]
+        return None if v < LLOQ else float(f"{v:.6g}")
+
+    path = root / "validation" / "vpc" / "fixtures" / "repeated.events.json"
+    write_json(path, repeated_events(observed))
+    return path
+
+
 def population(binary, root, scratch):
     fixtures = root / "validation" / "vpc" / "fixtures"
     design = scratch / "design.events.json"
@@ -166,6 +233,27 @@ CHECKS = [
 ]
 
 
+# The declared record selections, on the repeated-dose design.
+SELECTED_CHECKS = [
+    ("selected_last_dose", request(x={"kind": "time_after_dose"},
+                                   binning={"kind": "edges", "edges": [0.0, 1.0, 2.0, 4.0, 8.0, 12.0],
+                                            "closed": "left"},
+                                   select={"doses": {"kind": "last"},
+                                           "time": {"on": {"kind": "time_after_dose"}, "from": 0.0, "to": 12.0},
+                                           "covariates": [{"kind": "levels", "covariate": "STUDY",
+                                                           "levels": ["S1", "S2"]}]})),
+    ("selected_first_dose_pcvpc", request(binning={"kind": "equal_count", "bins": 5},
+                                          correction={"kind": "prediction", "lower_bound": 0.0},
+                                          select={"doses": {"kind": "range", "from": 1, "to": 1},
+                                                  "covariates": [{"kind": "range", "covariate": "WT",
+                                                                  "from": 60.0}]})),
+    ("selected_binless", request(x={"kind": "time_after_dose"},
+                                 binning={"kind": "binless", "grid_points": 25,
+                                          "method": {"kind": "kernel_quantile", "bandwidth": {"kind": "silverman"}}},
+                                 select={"doses": {"kind": "range", "from": 2}})),
+]
+
+
 # --- The oracle -----------------------------------------------------------------------------
 
 
@@ -199,20 +287,87 @@ def ln_sd(values):
     return float(np.std(np.array(logs), ddof=1))
 
 
-def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
-    cl, v, ka = theta
-    lloq = req.get("simulated_lloq")
-    dose = {}
-    wt = {}
-    obs = []
-    for r in observed_doc["records"]:
+def read_design(doc):
+    """Each subject's doses as (time, amount), its baseline covariates by name, and the
+    observation-class records."""
+    doses, covariates, obs = {}, {}, []
+    for r in doc["records"]:
         if r["kind"] == "dose":
-            dose[r["subject"]] = r["amount"]
+            doses.setdefault(r["subject"], []).append((r["time"], r["amount"]))
         elif r["kind"] == "covariate_value":
-            wt[r["subject"]] = r["value"]
+            covariates.setdefault(r["subject"], {})[r["covariate"]] = r["value"]
         elif r["kind"] in ("observation", "censored_observation"):
             obs.append(r)
-    ref_dose = {r["subject"]: r["amount"] for r in reference_doc["records"] if r["kind"] == "dose"}
+    return doses, covariates, obs
+
+
+def pred_sum(doses, t, theta):
+    """The population prediction at `t` by superposition of every dose given at or before it."""
+    total = 0.0
+    for td, amount in doses:
+        if td <= t:
+            total += pred(amount, t - td, *theta)
+    return total
+
+
+def dose_number(doses, t):
+    """The number of distinct dose times at or before `t`, and those times ascending."""
+    times = sorted(set(td for td, _ in doses))
+    return sum(1 for td in times if td <= t), times
+
+
+def x_of(x_spec, doses, t):
+    if x_spec["kind"] == "time":
+        return t
+    n, times = dose_number(doses, t)
+    return None if n == 0 else t - times[n - 1]
+
+
+def select_records(req, doses, covariates, obs):
+    """The records the request's selection keeps, in order, and the count left out by reason
+    (the first failing part in the order covariate, dose number, time window)."""
+    sel = req.get("select")
+    if not sel:
+        return obs, None
+    kept, left = [], {}
+    for r in obs:
+        s = r["subject"]
+        reason = None
+        for c in sel.get("covariates", []):
+            value = covariates[s][c["covariate"]]
+            if c["kind"] == "levels":
+                ok = value in c["levels"]
+            else:
+                ok = (c.get("from") is None or value >= c["from"]) and (c.get("to") is None or value < c["to"])
+            if not ok:
+                reason = "covariate"
+                break
+        n, times = dose_number(doses[s], r["time"])
+        if reason is None and "doses" in sel:
+            d = sel["doses"]
+            ok = (n > 0 and n == len(times)) if d["kind"] == "last" else \
+                (n >= d["from"] and (d.get("to") is None or n <= d["to"]))
+            if not ok:
+                reason = "dose_number"
+        if reason is None and "time" in sel:
+            w = sel["time"]
+            x = x_of(w["on"], doses[s], r["time"])
+            if x is None:
+                reason = "before_first_dose"
+            elif (w.get("from") is not None and x < w["from"]) or (w.get("to") is not None and x > w["to"]):
+                reason = "time_window"
+        if reason is None:
+            kept.append(r)
+        else:
+            left[reason] = left.get(reason, 0) + 1
+    return kept, left
+
+
+def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
+    lloq = req.get("simulated_lloq")
+    doses, covariates, obs = read_design(observed_doc)
+    obs, _ = select_records(req, doses, covariates, obs)
+    ref_doses = read_design(reference_doc)[0] if reference_doc is not None else {}
     sims = {}
     for r in sim["records"]:
         sims.setdefault((r["subject"], r["source_row"]), {})[r["replicate"]] = r
@@ -226,7 +381,7 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
         if not s:
             return "all"
         b = s["breaks"]
-        w = wt[subject]
+        w = covariates[subject]["WT"]
         i = sum(1 for x in b if x <= w)
         if i == 0:
             return f"WT < {b[0]:g}"
@@ -257,12 +412,14 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
     result = {}
     for name in order:
         records = out[name]
-        xs = [r["time"] for r in records]  # one dose at zero: time after dose is time
+        x_at = {(r["subject"], r["source_row"]): x_of(req["x"], doses[r["subject"]], r["time"]) for r in records}
+        records = [r for r in records if x_at[(r["subject"], r["source_row"])] is not None]
+        xs = [x_at[(r["subject"], r["source_row"])] for r in records]
         binning = req["binning"]
         sx = sorted(xs)
         if binning["kind"] == "distinct_x":
             edges = sorted(set(xs))
-            members = [[r for r in records if r["time"] == e] for e in edges]
+            members = [[r for r, x in zip(records, xs) if x == e] for e in edges]
             bounds = [(e, e) for e in edges]
         else:
             if binning["kind"] == "edges":
@@ -275,8 +432,7 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
                     if not edges or edges[-1] != e:
                         edges.append(e)
             members = [[] for _ in range(len(edges) - 1)]
-            for r in records:
-                x = r["time"]
+            for r, x in zip(records, xs):
                 if x < edges[0] or x > edges[-1]:
                     continue
                 if x == edges[-1]:
@@ -287,9 +443,10 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
             bounds = [(edges[i], edges[i + 1]) for i in range(len(edges) - 1)]
         bins = []
         for (lower, upper), m in zip(bounds, members):
-            preds = {(r["subject"], r["source_row"]): pred(dose[r["subject"]], r["time"], cl, v, ka) for r in m}
+            preds = {(r["subject"], r["source_row"]): pred_sum(doses[r["subject"]], r["time"], theta) for r in m}
             pred_bin = q7(sorted(preds.values()), 0.5)
-            refs = {(r["subject"], r["source_row"]): pred(ref_dose[r["subject"]], r["time"], cl, v, ka) for r in m}
+            refs = {(r["subject"], r["source_row"]): pred_sum(ref_doses[r["subject"]], r["time"], theta)
+                    for r in m} if reference_doc is not None else {}
 
             def corrected(y, key):
                 if correction["kind"] == "none":
@@ -367,7 +524,7 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
             f = sorted(fractions)
             bins.append({
                 "lower": lower, "upper": upper,
-                "x": q7(sorted(r["time"] for r in m), 0.5),
+                "x": q7(sorted(x_at[(r["subject"], r["source_row"])] for r in m), 0.5),
                 "records": len(m), "censored": censored, "observed": observed, "simulated": simulated,
                 "fraction": None if not (censored or any(x > 0 for x in fractions)) else
                 [censored / len(m), q7(f, 0.5), q7(f, lo_p), q7(f, 1 - lo_p)],
@@ -498,19 +655,13 @@ def lp_aic(fit, tau, n):
 
 
 def oracle_binless(req, observed_doc, sim, theta):
-    cl, v, ka = theta
     lloq = req.get("simulated_lloq")
     method = req["binning"]["method"]
     grid_points = req["binning"]["grid_points"]
     correction = req["correction"]
-    dose, wt, obs = {}, {}, []
-    for r in observed_doc["records"]:
-        if r["kind"] == "dose":
-            dose[r["subject"]] = r["amount"]
-        elif r["kind"] == "covariate_value":
-            wt[r["subject"]] = r["value"]
-        elif r["kind"] in ("observation", "censored_observation"):
-            obs.append(r)
+    doses, covariates, obs = read_design(observed_doc)
+    obs, _ = select_records(req, doses, covariates, obs)
+    obs = [r for r in obs if x_of(req["x"], doses[r["subject"]], r["time"]) is not None]
     sims = {}
     for r in sim["records"]:
         sims.setdefault((r["subject"], r["source_row"]), {})[r["replicate"]] = r
@@ -520,7 +671,8 @@ def oracle_binless(req, observed_doc, sim, theta):
     def stratum(subject):
         if not breaks:
             return "all"
-        return f"WT < {breaks[0]:g}" if wt[subject] < breaks[0] else f"WT >= {breaks[0]:g}"
+        w = covariates[subject]["WT"]
+        return f"WT < {breaks[0]:g}" if w < breaks[0] else f"WT >= {breaks[0]:g}"
     strata, order = {}, []
     for r in obs:
         k = stratum(r["subject"])
@@ -532,8 +684,8 @@ def oracle_binless(req, observed_doc, sim, theta):
     lo_p = (1 - req["interval"]) / 2
     for name in order:
         records = strata[name]
-        xs = [r["time"] for r in records]
-        preds = [pred(dose[r["subject"]], r["time"], cl, v, ka) for r in records]
+        xs = [x_of(req["x"], doses[r["subject"]], r["time"]) for r in records]
+        preds = [pred_sum(doses[r["subject"]], r["time"], theta) for r in records]
         h = None
         if method["kind"] == "kernel_quantile":
             h = silverman(xs) if method["bandwidth"]["kind"] == "silverman" else method["bandwidth"]["h"]
@@ -808,6 +960,7 @@ FIGURES = [
     ("binless_aqr", "binless_aqr", ["--points"]),
     ("binless_aqr_stratified", "binless_aqr_stratified", ["--overlay"]),
     ("binless_censored_fraction", "binless_kernel", ["--censored-fraction"]),
+    ("selected_last_dose", "selected_last_dose", ["--points"]),
 ]
 
 
@@ -837,13 +990,30 @@ def main():
         reference_report = json.loads(reference_sim.read_text())
         observed_doc = json.loads(observed_path.read_text())
         reference_doc = json.loads(reference_path.read_text())
+        # The repeated-dose design of the selection checks: its own fit and simulation.
+        repeated_path = repeated_population(binary, root, scratch)
+        repeated_fit = scratch / "repeated_fit.json"
+        run(binary, "fit", INITIAL, str(repeated_path), "--output", str(repeated_fit))
+        repeated_fitted = json.loads(repeated_fit.read_text())
+        repeated_values = {p["id"]: p["value"] for p in repeated_fitted["model"]["parameters"]}
+        repeated_theta = (repeated_values["CL"], repeated_values["V"], repeated_values["Ka"])
+        repeated_sim = scratch / "repeated_simulation.json"
+        run(binary, "simulate", INITIAL, str(repeated_path), "--fit", str(repeated_fit), "--replicates",
+            str(REPLICATES), "--seed", "89", "--output", str(repeated_sim))
+        repeated_report = json.loads(repeated_sim.read_text())
+        repeated_doc = json.loads(repeated_path.read_text())
+        single = (observed_path, fit, sim, sim_report, observed_doc, theta)
+        repeated = (repeated_path, repeated_fit, repeated_sim, repeated_report, repeated_doc, repeated_theta)
         checks = []
-        for name, req, reference in CHECKS:
+        runs = [(name, req, reference, single) for name, req, reference in CHECKS]
+        runs += [(name, req, False, repeated) for name, req in SELECTED_CHECKS]
+        for name, req, reference, design in runs:
+            design_path, design_fit, design_sim, design_report, design_doc, design_theta = design
             request_path = layer / "fixtures" / "requests" / f"{name}.json"
             write_json(request_path, req)
             summary_path = layer / "reports" / "summaries" / f"{name}.json"
-            command = ["vpc", INITIAL, str(observed_path.relative_to(root)), "--fit", str(fit),
-                       "--simulation", str(sim), "--request", str(request_path.relative_to(root)),
+            command = ["vpc", INITIAL, str(design_path.relative_to(root)), "--fit", str(design_fit),
+                       "--simulation", str(design_sim), "--request", str(request_path.relative_to(root)),
                        "--output", str(summary_path)]
             if reference:
                 command += ["--reference-events", str(reference_path.relative_to(root)),
@@ -855,18 +1025,31 @@ def main():
             if binless:
                 aqr = req["binning"]["method"]["kind"] == "additive_quantile_regression"
                 tolerance = AQR_TOLERANCE if aqr else TOLERANCE
-                expected = oracle_binless(req, observed_doc, sim_report, theta)
+                expected = oracle_binless(req, design_doc, design_report, design_theta)
                 compared, mismatches, curve_gap = compare_binless(summary, expected, tolerance)
                 pooled_gap = None
             else:
                 curve_gap = None
                 tolerance = TOLERANCE
-                expected = oracle(req, observed_doc, reference_doc, sim_report,
-                                  reference_report if reference else None, theta)
+                expected = oracle(req, design_doc, reference_doc if reference else None, design_report,
+                                  reference_report if reference else None, design_theta)
                 compared, mismatches, pooled_gap = compare(summary, expected)
             bins = [b for s in summary["strata"] for b in s["bins"]]
+            selection = None
+            if req.get("select"):
+                d, c, o = read_design(design_doc)
+                kept, left = select_records(req, d, c, o)
+                mine = summary.get("selection") or {}
+                theirs_left = sorted(left.items())
+                mine_left = sorted((x["reason"], x["records"]) for x in mine.get("left_out", []))
+                if mine.get("kept") != len(kept) or mine.get("records") != len(o) or mine_left != theirs_left:
+                    mismatches.append(f"selection {mine} against kept {len(kept)} of {len(o)}, left {theirs_left}")
+                selection = {"records": len(o), "kept": len(kept), "left_out": dict(theirs_left),
+                             "subjects": mine.get("subjects"), "kept_subjects": mine.get("kept_subjects")}
             checks.append({
                 "name": name,
+                "design": "repeated" if design is repeated else "single",
+                "selection": selection,
                 "kind": summary["kind"],
                 "strata": [s["name"] for s in summary["strata"]],
                 "bins": len(bins),
@@ -903,6 +1086,13 @@ def main():
                 "objective": fitted["objective"], "converged": fitted["converged"]},
         "simulation": {"replicates": REPLICATES, "seed": 87, "reference_seed": 88,
                        "failures": len(sim_report.get("failures", []))},
+        "repeated": {"subjects": REPEATED_SUBJECTS, "dose": REPEATED_DOSE, "dose_times": REPEATED_DOSE_TIMES,
+                     "times_after_dose": REPEATED_TIMES, "studies": STUDIES,
+                     "observations": sum(1 for r in repeated_doc["records"] if r["kind"] == "observation"),
+                     "censored": sum(1 for r in repeated_doc["records"] if r["kind"] == "censored_observation"),
+                     "estimates": {k: repeated_values[k] for k in ("CL", "V", "Ka")},
+                     "objective": repeated_fitted["objective"], "converged": repeated_fitted["converged"],
+                     "seed": 89, "failures": len(repeated_report.get("failures", []))},
         "tolerance": TOLERANCE,
         "checks": checks,
         "figures": figures,
@@ -919,8 +1109,12 @@ def main():
             raise SystemExit(f"{c['name']}: the pooled control is indistinguishable from the check")
     if not any(c["censored"] for c in checks):
         raise SystemExit("no check had a censored record")
-    if not fitted["converged"]:
-        raise SystemExit("the fit did not converge")
+    if not fitted["converged"] or not repeated_fitted["converged"]:
+        raise SystemExit("a fit did not converge")
+    selected = [c for c in checks if c["selection"]]
+    if len(selected) != len(SELECTED_CHECKS) or any(c["selection"]["kept"] >= c["selection"]["records"]
+                                                    for c in selected):
+        raise SystemExit("a selection check kept every record: it does not exercise the selection")
 
 
 if __name__ == "__main__":

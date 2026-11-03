@@ -9,6 +9,7 @@ pub mod multinomial_spline;
 pub mod nca;
 pub mod opnca;
 pub mod records;
+pub mod selection;
 pub mod survival;
 pub mod vpc;
 
@@ -254,6 +255,7 @@ pub fn vpc(
                 Some(simulated_values(sim, &reference_records, &endpoints[0])?.values);
         }
     }
+    let (records, selection) = select(request.select.as_ref(), population, &endpoint, records)?;
     let inputs = VpcInputs {
         records: &records,
         x: &x,
@@ -265,6 +267,10 @@ pub fn vpc(
     };
     let mut summary = vpc::summarize(request, &endpoint, &inputs)?;
     summary.time_unit = time_unit;
+    if let Some(s) = &selection {
+        summary.notes.push(s.note());
+    }
+    summary.selection = selection;
     summary.notes.extend(custom_note);
     if read.grid_records > 0 {
         summary.notes.push(format!(
@@ -559,11 +565,36 @@ fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Str
     }
 }
 
+/// The records `selection` keeps of `endpoint`, and the record of it; every record where there is
+/// no selection. Applied after the simulated values are read against the whole design, so a
+/// simulation of the whole design is still checked as one.
+fn select(
+    selection: Option<&selection::RecordSelection>,
+    population: &SegmentedPopulation,
+    endpoint: &str,
+    records: Vec<records::CheckRecord>,
+) -> Result<
+    (
+        Vec<records::CheckRecord>,
+        Option<selection::SelectionRecord>,
+    ),
+    String,
+> {
+    match selection {
+        None => Ok((records, None)),
+        Some(s) => {
+            let (kept, record) = selection::apply(s, population, endpoint, records)?;
+            Ok((kept, Some(record)))
+        }
+    }
+}
+
 /// What a non-continuous check reads, resolved once: the endpoint, its records with their x and
 /// strata, and their simulated values.
 struct Prepared {
     endpoint: String,
     records: Vec<records::CheckRecord>,
+    selection: Option<selection::SelectionRecord>,
     x: BTreeMap<RecordKey, f64>,
     strata: BTreeMap<RecordKey, String>,
     read: records::SimulatedValues,
@@ -574,6 +605,7 @@ fn prepare(
     requested: Option<&String>,
     x_variable: XVariable,
     stratify: Option<&Stratify>,
+    selection: Option<&selection::RecordSelection>,
     policy: &RuntimePolicy,
     family: fn(&ExecutableModelPlan, usize) -> Result<(), String>,
 ) -> Result<Prepared, String> {
@@ -626,9 +658,11 @@ fn prepare(
             read.replicates
         ));
     }
+    let (records, selection) = select(selection, sources.population, &endpoint, records)?;
     Ok(Prepared {
         endpoint,
         records,
+        selection,
         x,
         strata,
         read,
@@ -693,6 +727,7 @@ pub fn categorical_vpc(
         request.endpoint.as_ref(),
         request.x,
         request.stratify.as_ref(),
+        request.select.as_ref(),
         policy,
         discrete_endpoint,
     )?;
@@ -712,6 +747,10 @@ pub fn categorical_vpc(
         sources.simulation,
         prepared.read.grid_records,
     ));
+    if let Some(s) = &prepared.selection {
+        summary.notes.push(s.note());
+    }
+    summary.selection = prepared.selection.clone();
     summary.sources = source_identities(&sources);
     Ok(summary)
 }
@@ -727,6 +766,7 @@ pub fn survival_vpc(
         request.endpoint.as_ref(),
         XVariable::Time,
         request.stratify.as_ref(),
+        request.select.as_ref(),
         policy,
         event_time_endpoint,
     )?;
@@ -745,6 +785,10 @@ pub fn survival_vpc(
         sources.simulation,
         prepared.read.grid_records,
     ));
+    if let Some(s) = &prepared.selection {
+        summary.notes.push(s.note());
+    }
+    summary.selection = prepared.selection.clone();
     summary.sources = source_identities(&sources);
     Ok(summary)
 }

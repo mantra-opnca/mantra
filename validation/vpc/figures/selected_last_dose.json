@@ -1,0 +1,1327 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "VPC · DV",
+  "analysis": "vpc",
+  "tables": [
+    {
+      "id": "p0",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.5513943428570252,
+              2.3067111031746776,
+              2.6156003839893534,
+              1.7774022914602066,
+              0.13553853509973784
+            ]
+          }
+        },
+        {
+          "name": "median",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.787009890596102,
+              2.6022464273699475,
+              2.9167418430890395,
+              2.028130794080732,
+              0.24764109823311423
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0071256023120148,
+              2.8916502538702975,
+              3.199712143362279,
+              2.267756545063281,
+              0.3673955713279465
+            ]
+          }
+        },
+        {
+          "name": "observed",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.812494,
+              2.484196,
+              3.0231195,
+              1.784407,
+              0.32259025
+            ]
+          }
+        },
+        {
+          "name": "stratum_group",
+          "values": {
+            "kind": "text",
+            "data": [
+              "all",
+              "all",
+              "all",
+              "all",
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.281235354106945,
+              3.183504868230239,
+              3.4577125525667314,
+              2.50923359517111,
+              0.7303760131978881
+            ]
+          }
+        },
+        {
+          "name": "median",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.4983447592322503,
+              3.46112182492273,
+              3.7044759767887774,
+              2.707424672384549,
+              0.8746205439994106
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.726595143278638,
+              3.763113787905624,
+              3.9627393752395177,
+              2.9129271873101277,
+              1.0255353822766762
+            ]
+          }
+        },
+        {
+          "name": "observed",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.63042,
+              3.4959949999999997,
+              4.02594,
+              2.916805,
+              0.8934165000000001
+            ]
+          }
+        },
+        {
+          "name": "stratum_group",
+          "values": {
+            "kind": "text",
+            "data": [
+              "all",
+              "all",
+              "all",
+              "all",
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0727481694001155,
+              4.099042818380819,
+              4.268385295778023,
+              3.2216258112609,
+              1.5900230770522215
+            ]
+          }
+        },
+        {
+          "name": "median",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.5246055971252903,
+              4.633220336660282,
+              4.6832035923017585,
+              3.5351612079558477,
+              1.780378599406047
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.149196696381017,
+              5.239231100532393,
+              5.197032238965359,
+              3.905153648637859,
+              2.081170035649541
+            ]
+          }
+        },
+        {
+          "name": "observed",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.7175439999999997,
+              4.549037,
+              4.6731985,
+              3.484124,
+              1.8676285
+            ]
+          }
+        },
+        {
+          "name": "stratum_group",
+          "values": {
+            "kind": "text",
+            "data": [
+              "all",
+              "all",
+              "all",
+              "all",
+              "all"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "records",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0,
+              8.0,
+              12.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.7892,
+              3.45378,
+              3.6388,
+              2.22605,
+              2.50145,
+              2.69723,
+              1.99116,
+              2.74873,
+              2.65296,
+              1.94126,
+              3.32728,
+              3.27054,
+              3.73144,
+              2.1248,
+              1.81109,
+              1.40791,
+              3.74514,
+              2.60788,
+              1.82045,
+              2.752,
+              2.40134,
+              2.03716,
+              2.45799,
+              2.90658,
+              3.8662,
+              4.04276,
+              4.57248,
+              3.03078,
+              3.53754,
+              3.24926,
+              2.85131,
+              3.40682,
+              3.87284,
+              2.7642,
+              4.55192,
+              4.5327,
+              4.28912,
+              2.92873,
+              2.50718,
+              2.14895,
+              4.23233,
+              2.89803,
+              2.48014,
+              3.76424,
+              3.54524,
+              2.84561,
+              3.45445,
+              4.04275,
+              4.06095,
+              4.10629,
+              5.62302,
+              3.45681,
+              3.96277,
+              4.05934,
+              3.13668,
+              3.30144,
+              4.17189,
+              3.21901,
+              4.1647,
+              4.67497,
+              3.5754,
+              3.99254,
+              3.01911,
+              2.31051,
+              4.29929,
+              3.04584,
+              3.4443,
+              3.73029,
+              4.2103,
+              4.15507,
+              4.09942,
+              4.66316,
+              3.23018,
+              2.68981,
+              3.48734,
+              2.6186,
+              2.93144,
+              2.92264,
+              2.66875,
+              2.91097,
+              3.4659,
+              2.02069,
+              2.18568,
+              3.51792,
+              1.53346,
+              2.96945,
+              2.38562,
+              1.74271,
+              3.09115,
+              2.25235,
+              2.89216,
+              2.39837,
+              2.99152,
+              3.12933,
+              3.21138,
+              3.17272,
+              1.11817,
+              0.321766,
+              0.827369,
+              0.330518,
+              1.06388,
+              0.43599,
+              1.18744,
+              0.536355,
+              1.97712,
+              0.933788,
+              1.53228,
+              0.659905,
+              1.43593,
+              0.707026,
+              1.3979,
+              0.851563,
+              1.88047,
+              1.092,
+              1.18164,
+              0.561779,
+              0.596001,
+              0.156502,
+              1.521,
+              0.641949,
+              0.324121,
+              0.0627319,
+              1.31556,
+              0.461214,
+              1.17145,
+              0.537594,
+              0.853045,
+              0.424681,
+              1.42025,
+              0.703006,
+              1.19104,
+              0.607993,
+              2.14429,
+              1.48546,
+              1.51853,
+              0.654352,
+              1.24836,
+              0.553905,
+              1.43686,
+              0.713901,
+              1.84378,
+              1.01084,
+              1.28401,
+              0.504855
+            ]
+          }
+        },
+        {
+          "name": "subject",
+          "role": "subject",
+          "values": {
+            "kind": "text",
+            "data": [
+              "r01",
+              "r02",
+              "r04",
+              "r05",
+              "r07",
+              "r08",
+              "r10",
+              "r11",
+              "r13",
+              "r14",
+              "r16",
+              "r17",
+              "r19",
+              "r20",
+              "r22",
+              "r23",
+              "r25",
+              "r26",
+              "r28",
+              "r29",
+              "r31",
+              "r32",
+              "r34",
+              "r35",
+              "r01",
+              "r02",
+              "r04",
+              "r05",
+              "r07",
+              "r08",
+              "r10",
+              "r11",
+              "r13",
+              "r14",
+              "r16",
+              "r17",
+              "r19",
+              "r20",
+              "r22",
+              "r23",
+              "r25",
+              "r26",
+              "r28",
+              "r29",
+              "r31",
+              "r32",
+              "r34",
+              "r35",
+              "r01",
+              "r02",
+              "r04",
+              "r05",
+              "r07",
+              "r08",
+              "r10",
+              "r11",
+              "r13",
+              "r14",
+              "r16",
+              "r17",
+              "r19",
+              "r20",
+              "r22",
+              "r23",
+              "r25",
+              "r26",
+              "r28",
+              "r29",
+              "r31",
+              "r32",
+              "r34",
+              "r35",
+              "r01",
+              "r02",
+              "r04",
+              "r05",
+              "r07",
+              "r08",
+              "r10",
+              "r11",
+              "r13",
+              "r14",
+              "r16",
+              "r17",
+              "r19",
+              "r20",
+              "r22",
+              "r23",
+              "r25",
+              "r26",
+              "r28",
+              "r29",
+              "r31",
+              "r32",
+              "r34",
+              "r35",
+              "r01",
+              "r01",
+              "r02",
+              "r02",
+              "r04",
+              "r04",
+              "r05",
+              "r05",
+              "r07",
+              "r07",
+              "r08",
+              "r08",
+              "r10",
+              "r10",
+              "r11",
+              "r11",
+              "r13",
+              "r13",
+              "r14",
+              "r14",
+              "r16",
+              "r16",
+              "r17",
+              "r17",
+              "r19",
+              "r19",
+              "r20",
+              "r20",
+              "r22",
+              "r22",
+              "r23",
+              "r23",
+              "r25",
+              "r25",
+              "r26",
+              "r26",
+              "r28",
+              "r28",
+              "r29",
+              "r29",
+              "r31",
+              "r31",
+              "r32",
+              "r32",
+              "r34",
+              "r34",
+              "r35",
+              "r35"
+            ]
+          }
+        },
+        {
+          "name": "source_row",
+          "role": "source_row",
+          "values": {
+            "kind": "number",
+            "data": [
+              19.0,
+              45.0,
+              97.0,
+              123.0,
+              175.0,
+              201.0,
+              253.0,
+              279.0,
+              331.0,
+              357.0,
+              409.0,
+              435.0,
+              487.0,
+              513.0,
+              565.0,
+              591.0,
+              643.0,
+              669.0,
+              721.0,
+              747.0,
+              799.0,
+              825.0,
+              877.0,
+              903.0,
+              20.0,
+              46.0,
+              98.0,
+              124.0,
+              176.0,
+              202.0,
+              254.0,
+              280.0,
+              332.0,
+              358.0,
+              410.0,
+              436.0,
+              488.0,
+              514.0,
+              566.0,
+              592.0,
+              644.0,
+              670.0,
+              722.0,
+              748.0,
+              800.0,
+              826.0,
+              878.0,
+              904.0,
+              21.0,
+              47.0,
+              99.0,
+              125.0,
+              177.0,
+              203.0,
+              255.0,
+              281.0,
+              333.0,
+              359.0,
+              411.0,
+              437.0,
+              489.0,
+              515.0,
+              567.0,
+              593.0,
+              645.0,
+              671.0,
+              723.0,
+              749.0,
+              801.0,
+              827.0,
+              879.0,
+              905.0,
+              22.0,
+              48.0,
+              100.0,
+              126.0,
+              178.0,
+              204.0,
+              256.0,
+              282.0,
+              334.0,
+              360.0,
+              412.0,
+              438.0,
+              490.0,
+              516.0,
+              568.0,
+              594.0,
+              646.0,
+              672.0,
+              724.0,
+              750.0,
+              802.0,
+              828.0,
+              880.0,
+              906.0,
+              23.0,
+              24.0,
+              49.0,
+              50.0,
+              101.0,
+              102.0,
+              127.0,
+              128.0,
+              179.0,
+              180.0,
+              205.0,
+              206.0,
+              257.0,
+              258.0,
+              283.0,
+              284.0,
+              335.0,
+              336.0,
+              361.0,
+              362.0,
+              413.0,
+              414.0,
+              439.0,
+              440.0,
+              491.0,
+              492.0,
+              517.0,
+              518.0,
+              569.0,
+              570.0,
+              595.0,
+              596.0,
+              647.0,
+              648.0,
+              673.0,
+              674.0,
+              725.0,
+              726.0,
+              751.0,
+              752.0,
+              803.0,
+              804.0,
+              829.0,
+              830.0,
+              881.0,
+              882.0,
+              907.0,
+              908.0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "records",
+      "name": "observed records",
+      "role": "observed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "records",
+      "mapping": {
+        "x": "x",
+        "y": "y"
+      },
+      "opacity": 0.35
+    },
+    {
+      "id": "interval0",
+      "name": "simulated 5th and 95th percentiles",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "p0",
+      "mapping": {
+        "x": "x",
+        "ymin": "lower",
+        "ymax": "upper",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "simulated percentile interval: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      },
+      "interval": {
+        "description": "90% interval of each percentile over 200 replicates, their median dashed",
+        "source": "simulation replicates",
+        "level": 0.9,
+        "scale": "vpc",
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "interval1",
+      "name": "simulated median",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "p1",
+      "mapping": {
+        "x": "x",
+        "ymin": "lower",
+        "ymax": "upper",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "simulated percentile interval: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      },
+      "interval": {
+        "description": "90% interval of each percentile over 200 replicates, their median dashed",
+        "source": "simulation replicates",
+        "level": 0.9,
+        "scale": "vpc",
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "interval2",
+      "name": "simulated 5th and 95th percentiles",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "p2",
+      "mapping": {
+        "x": "x",
+        "ymin": "lower",
+        "ymax": "upper",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "simulated percentile interval: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      },
+      "interval": {
+        "description": "90% interval of each percentile over 200 replicates, their median dashed",
+        "source": "simulation replicates",
+        "level": 0.9,
+        "scale": "vpc",
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "median0",
+      "name": "simulated 5th and 95th percentiles",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "p0",
+      "mapping": {
+        "x": "x",
+        "y": "median",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "median of the replicates' percentile: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "median1",
+      "name": "simulated median",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "p1",
+      "mapping": {
+        "x": "x",
+        "y": "median",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "median of the replicates' percentile: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "median2",
+      "name": "simulated 5th and 95th percentiles",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "p2",
+      "mapping": {
+        "x": "x",
+        "y": "median",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "median of the replicates' percentile: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "observed0",
+      "name": "observed percentiles",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "p0",
+      "mapping": {
+        "x": "x",
+        "y": "observed",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "observed percentile: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      }
+    },
+    {
+      "id": "observed_points0",
+      "name": "observed percentiles",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "p0",
+      "mapping": {
+        "x": "x",
+        "y": "observed"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "observed1",
+      "name": "observed percentiles",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "p1",
+      "mapping": {
+        "x": "x",
+        "y": "observed",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "observed percentile: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      }
+    },
+    {
+      "id": "observed_points1",
+      "name": "observed percentiles",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "p1",
+      "mapping": {
+        "x": "x",
+        "y": "observed"
+      },
+      "in_legend": false
+    },
+    {
+      "id": "observed2",
+      "name": "observed percentiles",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "p2",
+      "mapping": {
+        "x": "x",
+        "y": "observed",
+        "group": "stratum_group"
+      },
+      "stat": {
+        "transform": "vpc",
+        "algorithm": "observed percentile: each replicate's percentiles per bin, then their median and 90% interval across replicates (Hyndman-Fan type 7)",
+        "parameters": {
+          "binning": {
+            "closed": "left",
+            "edges": [
+              0.0,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0
+            ],
+            "kind": "edges"
+          },
+          "correction": {
+            "kind": "none"
+          },
+          "replicates": 200,
+          "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+        }
+      }
+    },
+    {
+      "id": "observed_points2",
+      "name": "observed percentiles",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "p2",
+      "mapping": {
+        "x": "x",
+        "y": "observed"
+      },
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time after dose",
+    "unit": "h"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "DV",
+    "unit": "mg/L"
+  },
+  "notes": [
+    "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+    "declared selection: 144 of 756 records (24 of 36 subjects) compared; left out 252 by covariate, 336 by dose number, 24 by time window",
+    "fixed-estimate check: every replicate simulates the fitted estimates"
+  ],
+  "provenance": {
+    "model_semantic_hash": "d5e95d38b70f585c5a16bd4e8b7081449552719d0d1e2905f3c65b29961441ca",
+    "events_fingerprint": "b4df815637d5f96baa5d4c2edad5b3b04df38ba2fc7997d173fb5b5b017698cd",
+    "objective": "200 replicates, seed 89",
+    "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7",
+    "builder": {
+      "name": "mantra-plot::vpc",
+      "version": "0.1.0"
+    },
+    "endpoint": "DV",
+    "sources": [
+      {
+        "kind": "vpc_summary",
+        "digest": "sha256:44a651e94ff29a6d25d693e5efa3facbaea1dae03304c07336c6a34f03466220"
+      }
+    ]
+  }
+}

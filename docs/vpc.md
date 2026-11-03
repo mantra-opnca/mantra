@@ -59,11 +59,50 @@ a run of its own; `mantra vpc` reads it and runs nothing.
 | `quantile_type` | Hyndman-Fan 1 to 9, used for every quantile the check forms (`mantra_types::quantile`, the one implementation the plot catalog shares). |
 | `interval` | The level of each simulated percentile's interval across replicates. |
 | `stratify` | A baseline covariate: its declared level, or for a numeric covariate the interval between declared `breaks`. A subject with no value is refused: a stratum is read, never inferred. |
+| `select` | Optional: the records compared, by a time window, dose numbers and baseline covariates ("Selecting records" below). |
 | `correction` | `none`, `prediction {lower_bound}` or `reference {reference_description, variability}`. |
 | `simulated_lloq` | The limit simulated values are censored below. Required when an observed record is censored below a limit. |
 | `minimum_records` | A bin with fewer records has undefined percentiles. |
 | `design_assumptions` | What the simulations assume of dosing, sampling and dropout, printed on the figure (an adaptive design or informative dropout can make a correct model look wrong). Required. |
 | `failure_policy` | `keep_in_denominator` or `refuse` (any absent simulated value refuses the check). |
+
+## Selecting records
+
+A check compares every record of its endpoint unless its request declares `select`, which the
+continuous, categorical and Kaplan-Meier requests share (`mantra-predictive-check`'s `selection.rs`):
+
+```json
+"select": {
+  "time": {"on": {"kind": "time_after_dose"}, "from": 0, "to": 12},
+  "doses": {"kind": "last"},
+  "covariates": [{"kind": "levels", "covariate": "STUDY", "levels": ["S1", "S2"]},
+                 {"kind": "range", "covariate": "WT", "from": 60}]
+}
+```
+
+- **`time`:** `[from, to]` on `time` or `time_after_dose`, both ends included, either one open. On
+  time after dose a record before every dose is left out.
+- **`doses`:** a record's dose number is the number of distinct dose times at or before it (doses
+  at one time are one dose; a record at a dose time follows that dose; 0 before the first).
+  `range {from, to}` keeps numbers `from` to `to` (`to` left open keeps every later dose); `last`
+  keeps the records after each subject's last dose.
+- **`covariates`:** each condition reads a subject's baseline value: `levels` of a categorical
+  covariate, or `range {from, to}` (`[from, to)`) of a numeric one. A subject with no value, a
+  `levels` on a numeric covariate (or a range on a categorical one), and a level no subject has are
+  refused by name, never left to empty the check unremarked.
+
+A record is kept where it meets every part declared. The selection reads only the design (record
+times, dose times, covariates), so the same records are compared on the observed side and in every
+replicate; it is applied after the simulated values are read against the whole design, so a simulation
+of the whole design is still checked as one. There is no selection on the observed values: choosing
+records by what was observed compares a subset chosen by its outcome with simulations that were not.
+The summary's `selection` gives the records and subjects of the endpoint before and after it and the
+records left out by reason (a record failing several parts counts under the first of covariate, dose
+number, time window); the same line is a note on the figure, and the request digest covers it. A
+selection that leaves no record is refused. A Kaplan-Meier request takes `covariates` only: its records
+are event times, so a window or a dose number would select on the outcome, and its follow-up is bounded
+by `times` and `administrative_censoring`. The bins, strata and smoothing are then formed from the
+records kept, exactly as for a design that held only them.
 
 ## The computation
 
@@ -179,6 +218,7 @@ checked by the proportion of each bin's records in each category.
   `counts {maximum}` (`0, 1, ..., maximum - 1` each a category and `>= maximum` the last).
 - **Bins:** x, bins (edges, equal count or distinct x) or binless (below), strata, `quantile_type`
   and `interval` as for a continuous check. There is no correction.
+- **Selection:** `select` as for a continuous check ("Selecting records").
 - **Proportions:** in each bin, the observed proportion is over its observed records. Each replicate's
   proportion is over the values it has (an absent value is left out of that replicate's denominator
   and counted), and the summary gives the replicates' median and interval.
@@ -230,6 +270,7 @@ An event-time endpoint (`exponential_tte`, or the `exponential`, `weibull`, `wei
 
 - **Records:** a record's value is its event time. A record censored above its limit is right-censored
   there; a left- or interval-censored one is refused by name.
+- **Selection:** `select` takes baseline covariate conditions only ("Selecting records").
 - **Administrative censoring:** `administrative_censoring` censors event times beyond it, observed and
   simulated alike. The simulator draws an event time at an observed event record with no limit, so
   without it the replicates would follow every subject for ever.

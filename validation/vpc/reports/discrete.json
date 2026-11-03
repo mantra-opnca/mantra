@@ -27,6 +27,7 @@
       "kind": "categorical",
       "description": "Counts per sample time: 0, 1, 2, 3, 4 or more",
       "smoothing": [],
+      "selection": null,
       "control": false,
       "strata": [
         "all"
@@ -43,6 +44,7 @@
       "kind": "categorical",
       "description": "Declared time edges per dose group: 0, 1, 2 or more",
       "smoothing": [],
+      "selection": null,
       "control": false,
       "strata": [
         "DOSEGRP = 25 mg",
@@ -61,6 +63,7 @@
       "kind": "categorical",
       "description": "The first check on a model with twice the truth's volume",
       "smoothing": [],
+      "selection": null,
       "control": true,
       "strata": [
         "all"
@@ -88,6 +91,7 @@
           "failed_fits": 0
         }
       ],
+      "selection": null,
       "control": false,
       "strata": [
         "all"
@@ -115,6 +119,7 @@
           "failed_fits": 0
         }
       ],
+      "selection": null,
       "control": true,
       "strata": [
         "all"
@@ -168,6 +173,7 @@
           "failed_fits": 0
         }
       ],
+      "selection": null,
       "control": false,
       "strata": [
         "all"
@@ -293,6 +299,7 @@
           "failed_fits": 0
         }
       ],
+      "selection": null,
       "control": false,
       "strata": [
         "DOSEGRP = 25 mg",
@@ -348,6 +355,7 @@
           "failed_fits": 0
         }
       ],
+      "selection": null,
       "control": true,
       "strata": [
         "all"
@@ -360,10 +368,99 @@
       "figure": "assets/categorical_counts_logit_control.png"
     },
     {
+      "name": "categorical_counts_selected",
+      "kind": "categorical",
+      "description": "Declared selection: the 50 and 100 mg groups, samples to 12 h",
+      "smoothing": [],
+      "selection": {
+        "records": 315,
+        "kept": 180,
+        "left_out": {
+          "covariate": 105,
+          "time_window": 30
+        },
+        "subjects": 45,
+        "kept_subjects": 30
+      },
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 188,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 3,
+      "statistics": 30,
+      "figure": "assets/categorical_counts_selected.png"
+    },
+    {
+      "name": "categorical_counts_kernel_selected",
+      "kind": "categorical",
+      "description": "Declared selection, binless: the 100 mg group from 1 h after the dose",
+      "smoothing": [
+        {
+          "stratum": "all",
+          "method": "kernel_proportion",
+          "records": 102,
+          "bandwidth": 2.562637176154329,
+          "lambda": null,
+          "coefficients": null,
+          "criterion": [],
+          "failed_fits": 0
+        }
+      ],
+      "selection": {
+        "records": 315,
+        "kept": 102,
+        "left_out": {
+          "covariate": 210,
+          "time_window": 3
+        },
+        "subjects": 45,
+        "kept_subjects": 15
+      },
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 681,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 13,
+      "statistics": 125,
+      "figure": "assets/categorical_counts_kernel_selected.png"
+    },
+    {
+      "name": "survival_selected",
+      "kind": "survival",
+      "description": "Declared selection: the 2 mg group",
+      "smoothing": [],
+      "selection": {
+        "records": 60,
+        "kept": 30,
+        "left_out": {
+          "covariate": 30
+        },
+        "subjects": 60,
+        "kept_subjects": 30
+      },
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 221,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 0,
+      "statistics": 17,
+      "figure": "assets/survival_selected.png"
+    },
+    {
       "name": "survival",
       "kind": "survival",
       "description": "Kaplan-Meier, read every half hour to the 8 h follow-up",
       "smoothing": [],
+      "selection": null,
       "control": false,
       "strata": [
         "all"
@@ -380,6 +477,7 @@
       "kind": "survival",
       "description": "The same per dose group",
       "smoothing": [],
+      "selection": null,
       "control": false,
       "strata": [
         "DOSEGRP = 1 mg",
@@ -397,6 +495,7 @@
       "kind": "survival",
       "description": "The first check on a Weibull shape of 1 (exponential) instead of 1.6",
       "smoothing": [],
+      "selection": null,
       "control": true,
       "strata": [
         "all"
@@ -451,8 +550,43 @@
       "message": "Error: the categorical VPC request is invalid: binning.method.coefficients: a cubic P-spline needs at least four",
       "expected_phrase": "needs at least four",
       "phrase_found": true
+    },
+    {
+      "case": "a selection on a level no subject has",
+      "refused": true,
+      "message": "Error: no subject has `DOSEGRP` at `250 mg` (the data hold `100 mg`, `25 mg`, `50 mg`)",
+      "expected_phrase": "no subject has `DOSEGRP` at `250 mg`",
+      "phrase_found": true
+    },
+    {
+      "case": "a range on a categorical covariate",
+      "refused": true,
+      "message": "Error: `DOSEGRP` is a categorical covariate: select it by levels, not by a range",
+      "expected_phrase": "is a categorical covariate: select it by levels",
+      "phrase_found": true
+    },
+    {
+      "case": "a selection on the observed values",
+      "refused": true,
+      "message": "Error: refusal_on_values.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown field `value`, expected one of `time`, `doses`, `covariates`",
+      "expected_phrase": "unknown field `value`",
+      "phrase_found": true
+    },
+    {
+      "case": "a selection that leaves no record",
+      "refused": true,
+      "message": "Error: the declared selection leaves no record of the 315 it was given: declared selection: 0 of 315 records (0 of 45 subjects) compared; left out 315 by time window",
+      "expected_phrase": "leaves no record",
+      "phrase_found": true
+    },
+    {
+      "case": "a Kaplan-Meier check selected by time",
+      "refused": true,
+      "message": "Error: the Kaplan-Meier VPC request is invalid: select: a Kaplan-Meier check selects subjects by baseline covariates only; an event record's time is its outcome, so a time window or dose number would select on the outcome (bound follow-up with `times` and `administrative_censoring`)",
+      "expected_phrase": "an event record's time is its outcome",
+      "phrase_found": true
     }
   ],
-  "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
-  "working_tree_dirty": false
+  "head": "09ba484b1945822a86c220e8a5ac9ab70becb669",
+  "working_tree_dirty": true
 }

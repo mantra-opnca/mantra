@@ -39,6 +39,11 @@ pub struct SurvivalVpcRequest {
     pub interval: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
+    /// The subjects compared, by baseline covariate conditions alone (`docs/vpc.md`, "Selecting
+    /// records"): an event record's time is its outcome, so a time window or dose number is
+    /// refused; follow-up is bounded by `times` and `administrative_censoring`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<crate::selection::RecordSelection>,
     pub design_assumptions: String,
     pub failure_policy: FailurePolicy,
 }
@@ -76,6 +81,17 @@ impl SurvivalVpcRequest {
                 "design_assumptions: say what the simulations assume of follow-up and dropout"
                     .into(),
             );
+        }
+        if let Some(select) = &self.select {
+            if select.reads_record_times() {
+                out.push(
+                    "select: a Kaplan-Meier check selects subjects by baseline covariates only; an event \
+                     record's time is its outcome, so a time window or dose number would select on the \
+                     outcome (bound follow-up with `times` and `administrative_censoring`)"
+                        .into(),
+                );
+            }
+            out.extend(select.problems("select"));
         }
         out
     }
@@ -202,6 +218,9 @@ pub struct SurvivalVpcSummary {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded: Vec<ExcludedRecord>,
     pub other_states: BTreeMap<String, usize>,
+    /// What the declared selection kept and left out, by reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::selection::SelectionRecord>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     #[serde(default)]
@@ -396,6 +415,7 @@ pub fn summarize(
         strata,
         excluded: Vec::new(),
         other_states,
+        selection: None,
         notes,
         sources: BTreeMap::new(),
     })

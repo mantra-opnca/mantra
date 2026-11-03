@@ -40,10 +40,46 @@
     "reference_seed": 88,
     "failures": 0
   },
+  "repeated": {
+    "subjects": 36,
+    "dose": 100.0,
+    "dose_times": [
+      0.0,
+      24.0,
+      48.0
+    ],
+    "times_after_dose": [
+      0.5,
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0,
+      23.0
+    ],
+    "studies": [
+      "S1",
+      "S2",
+      "S3"
+    ],
+    "observations": 714,
+    "censored": 42,
+    "estimates": {
+      "CL": 3.8056792268633863,
+      "V": 19.00094605779049,
+      "Ka": 1.3455203534636708
+    },
+    "objective": -308.7607327704831,
+    "converged": true,
+    "seed": 89,
+    "failures": 0
+  },
   "tolerance": 1e-09,
   "checks": [
     {
       "name": "vpc",
+      "design": "single",
+      "selection": null,
       "kind": "vpc",
       "strata": [
         "all"
@@ -64,6 +100,8 @@
     },
     {
       "name": "stratified",
+      "design": "single",
+      "selection": null,
       "kind": "vpc",
       "strata": [
         "WT < 70",
@@ -85,6 +123,8 @@
     },
     {
       "name": "pcvpc",
+      "design": "single",
+      "selection": null,
       "kind": "pcvpc",
       "strata": [
         "all"
@@ -105,6 +145,8 @@
     },
     {
       "name": "rcvpc",
+      "design": "single",
+      "selection": null,
       "kind": "rcvpc",
       "strata": [
         "all"
@@ -125,6 +167,8 @@
     },
     {
       "name": "rcvpc_variability",
+      "design": "single",
+      "selection": null,
       "kind": "rcvpc",
       "strata": [
         "all"
@@ -145,6 +189,8 @@
     },
     {
       "name": "edges_tad",
+      "design": "single",
+      "selection": null,
       "kind": "vpc",
       "strata": [
         "all"
@@ -165,6 +211,8 @@
     },
     {
       "name": "binless_kernel",
+      "design": "single",
+      "selection": null,
       "kind": "vpc",
       "strata": [
         "all"
@@ -190,6 +238,8 @@
     },
     {
       "name": "binless_kernel_pcvpc",
+      "design": "single",
+      "selection": null,
       "kind": "pcvpc",
       "strata": [
         "all"
@@ -215,6 +265,8 @@
     },
     {
       "name": "binless_aqr",
+      "design": "single",
+      "selection": null,
       "kind": "vpc",
       "strata": [
         "all"
@@ -952,6 +1004,8 @@
     },
     {
       "name": "binless_aqr_stratified",
+      "design": "single",
+      "selection": null,
       "kind": "vpc",
       "strata": [
         "WT < 70",
@@ -2223,6 +2277,104 @@
         }
       ],
       "request_digest": "sha256:300aa80be309684b615f70769c0e9bdacd26fef20c700aae370cce28818142ec"
+    },
+    {
+      "name": "selected_last_dose",
+      "design": "repeated",
+      "selection": {
+        "records": 756,
+        "kept": 144,
+        "left_out": {
+          "covariate": 252,
+          "dose_number": 336,
+          "time_window": 24
+        },
+        "subjects": 36,
+        "kept_subjects": 24
+      },
+      "kind": "vpc",
+      "strata": [
+        "all"
+      ],
+      "bins": 5,
+      "records": 144,
+      "censored": 0,
+      "undefined_observed": 0,
+      "excluded": 0,
+      "compared": 109,
+      "mismatches": [],
+      "pooled_control_largest_gap": 0.12268604327079523,
+      "tolerance": 1e-09,
+      "largest_curve_gap": null,
+      "curve_definition_differences": null,
+      "smoothing": null,
+      "request_digest": "sha256:a317ca15367edfcb186ea2d3e0e68e8ef9338584fe8dbc481a8c236e6dceedf7"
+    },
+    {
+      "name": "selected_first_dose_pcvpc",
+      "design": "repeated",
+      "selection": {
+        "records": 756,
+        "kept": 210,
+        "left_out": {
+          "covariate": 126,
+          "dose_number": 420
+        },
+        "subjects": 36,
+        "kept_subjects": 30
+      },
+      "kind": "pcvpc",
+      "strata": [
+        "all"
+      ],
+      "bins": 5,
+      "records": 210,
+      "censored": 10,
+      "undefined_observed": 1,
+      "excluded": 0,
+      "compared": 109,
+      "mismatches": [],
+      "pooled_control_largest_gap": 0.08522045437197219,
+      "tolerance": 1e-09,
+      "largest_curve_gap": null,
+      "curve_definition_differences": null,
+      "smoothing": null,
+      "request_digest": "sha256:2400bd175590deb574c8941d94425ee38d25c800c43ffa8d849827744f651210"
+    },
+    {
+      "name": "selected_binless",
+      "design": "repeated",
+      "selection": {
+        "records": 756,
+        "kept": 504,
+        "left_out": {
+          "dose_number": 252
+        },
+        "subjects": 36,
+        "kept_subjects": 36
+      },
+      "kind": "vpc",
+      "strata": [
+        "all"
+      ],
+      "bins": 25,
+      "records": 12600,
+      "censored": 700,
+      "undefined_observed": 7,
+      "excluded": 0,
+      "compared": 576,
+      "mismatches": [],
+      "pooled_control_largest_gap": null,
+      "tolerance": 1e-09,
+      "largest_curve_gap": null,
+      "curve_definition_differences": null,
+      "smoothing": [
+        {
+          "method": "kernel_quantile",
+          "bandwidth": 1.9469168256098566
+        }
+      ],
+      "request_digest": "sha256:b94af69566536c24a391793d4f824c24c44c13a21f4011ec531544b41f8065ab"
     }
   ],
   "figures": [
@@ -2325,8 +2477,18 @@
       "title": "Censored fraction \u00b7 DV",
       "layers": 2,
       "notes": 0
+    },
+    {
+      "name": "selected_last_dose",
+      "source": "selected_last_dose",
+      "flags": [
+        "--points"
+      ],
+      "title": "VPC \u00b7 DV",
+      "layers": 13,
+      "notes": 3
     }
   ],
-  "head": "ea69139819d67ea3859c051a2986f71646a7b36f",
-  "working_tree_dirty": false
+  "head": "09ba484b1945822a86c220e8a5ac9ab70becb669",
+  "working_tree_dirty": true
 }

@@ -682,7 +682,9 @@ crates/
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,
                        distinct x) or binless (kernel-weighted quantiles; additive quantile regression by `microlp`
                        with quantreg's penalty), prediction and reference correction, censoring alike on both sides,
-                       every denominator kept; a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
+                       every denominator kept, an optional declared record selection (`selection.rs`: time window,
+                       dose number, baseline covariates; read from the design only, left-out records counted by
+                       reason; never on observed values); a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
                        event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name.
                        `validation/vpc`: NumPy/HiGHS and pure-Python oracles every commit, R `vpc` and

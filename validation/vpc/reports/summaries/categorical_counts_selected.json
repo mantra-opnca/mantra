@@ -1,0 +1,428 @@
+{
+  "schema_version": "mantra.categorical-vpc-summary/v1alpha1",
+  "request": {
+    "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+    "x": {
+      "kind": "time"
+    },
+    "binning": {
+      "kind": "distinct_x",
+      "maximum": 20
+    },
+    "categories": {
+      "kind": "counts",
+      "maximum": 4
+    },
+    "quantile_type": "type7",
+    "interval": 0.9,
+    "select": {
+      "time": {
+        "on": {
+          "kind": "time"
+        },
+        "to": 12.0
+      },
+      "covariates": [
+        {
+          "kind": "levels",
+          "covariate": "DOSEGRP",
+          "levels": [
+            "50 mg",
+            "100 mg"
+          ]
+        }
+      ]
+    },
+    "minimum_records": 5,
+    "design_assumptions": "doses and sampling as recorded; no dropout",
+    "failure_policy": "keep_in_denominator"
+  },
+  "request_digest": "sha256:7fcf03eb711bdf8ea87f7c4819241f7f2c5f08d09c52a6d91d7f07a77665c511",
+  "endpoint": "DV",
+  "time_unit": "h",
+  "replicates": 200,
+  "categories": [
+    "0",
+    "1",
+    "2",
+    "3",
+    ">= 4"
+  ],
+  "strata": [
+    {
+      "name": "all",
+      "bins": [
+        {
+          "lower": 0.5,
+          "upper": 0.5,
+          "x": 0.5,
+          "records": 30,
+          "observed_counts": [
+            11,
+            6,
+            6,
+            5,
+            2
+          ],
+          "proportions": [
+            {
+              "category": "0",
+              "observed": 0.36666666666666664,
+              "median": 0.26666666666666666,
+              "lower": 0.1316666666666666,
+              "upper": 0.36666666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": "1",
+              "observed": 0.2,
+              "median": 0.3,
+              "lower": 0.16666666666666666,
+              "upper": 0.43333333333333335,
+              "defined_replicates": 200
+            },
+            {
+              "category": "2",
+              "observed": 0.2,
+              "median": 0.2,
+              "lower": 0.09833333333333326,
+              "upper": 0.3333333333333333,
+              "defined_replicates": 200
+            },
+            {
+              "category": "3",
+              "observed": 0.16666666666666666,
+              "median": 0.11666666666666667,
+              "lower": 0.03333333333333333,
+              "upper": 0.23333333333333334,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.06666666666666667,
+              "median": 0.13333333333333333,
+              "lower": 0.03333333333333333,
+              "upper": 0.2,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 6000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 1.0,
+          "upper": 1.0,
+          "x": 1.0,
+          "records": 30,
+          "observed_counts": [
+            8,
+            8,
+            1,
+            6,
+            7
+          ],
+          "proportions": [
+            {
+              "category": "0",
+              "observed": 0.26666666666666666,
+              "median": 0.13333333333333333,
+              "lower": 0.03333333333333333,
+              "upper": 0.23333333333333334,
+              "defined_replicates": 200
+            },
+            {
+              "category": "1",
+              "observed": 0.26666666666666666,
+              "median": 0.23333333333333334,
+              "lower": 0.13333333333333333,
+              "upper": 0.36666666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": "2",
+              "observed": 0.03333333333333333,
+              "median": 0.2,
+              "lower": 0.1,
+              "upper": 0.3,
+              "defined_replicates": 200
+            },
+            {
+              "category": "3",
+              "observed": 0.2,
+              "median": 0.16666666666666666,
+              "lower": 0.06666666666666667,
+              "upper": 0.3,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.23333333333333334,
+              "median": 0.23333333333333334,
+              "lower": 0.13333333333333333,
+              "upper": 0.36666666666666664,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 6000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 2.0,
+          "upper": 2.0,
+          "x": 2.0,
+          "records": 30,
+          "observed_counts": [
+            1,
+            7,
+            9,
+            5,
+            8
+          ],
+          "proportions": [
+            {
+              "category": "0",
+              "observed": 0.03333333333333333,
+              "median": 0.13333333333333333,
+              "lower": 0.03333333333333333,
+              "upper": 0.23333333333333334,
+              "defined_replicates": 200
+            },
+            {
+              "category": "1",
+              "observed": 0.23333333333333334,
+              "median": 0.2,
+              "lower": 0.1,
+              "upper": 0.3333333333333333,
+              "defined_replicates": 200
+            },
+            {
+              "category": "2",
+              "observed": 0.3,
+              "median": 0.2,
+              "lower": 0.1,
+              "upper": 0.36666666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": "3",
+              "observed": 0.16666666666666666,
+              "median": 0.16666666666666666,
+              "lower": 0.06666666666666667,
+              "upper": 0.3,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.26666666666666666,
+              "median": 0.26666666666666666,
+              "lower": 0.13333333333333333,
+              "upper": 0.4,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 6000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 4.0,
+          "upper": 4.0,
+          "x": 4.0,
+          "records": 30,
+          "observed_counts": [
+            5,
+            5,
+            7,
+            6,
+            7
+          ],
+          "proportions": [
+            {
+              "category": "0",
+              "observed": 0.16666666666666666,
+              "median": 0.16666666666666666,
+              "lower": 0.06666666666666667,
+              "upper": 0.3,
+              "defined_replicates": 200
+            },
+            {
+              "category": "1",
+              "observed": 0.16666666666666666,
+              "median": 0.26666666666666666,
+              "lower": 0.13333333333333333,
+              "upper": 0.4,
+              "defined_replicates": 200
+            },
+            {
+              "category": "2",
+              "observed": 0.23333333333333334,
+              "median": 0.23333333333333334,
+              "lower": 0.1,
+              "upper": 0.36666666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": "3",
+              "observed": 0.2,
+              "median": 0.16666666666666666,
+              "lower": 0.06666666666666667,
+              "upper": 0.23499999999999943,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.23333333333333334,
+              "median": 0.16666666666666666,
+              "lower": 0.06666666666666667,
+              "upper": 0.26666666666666666,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 6000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 8.0,
+          "upper": 8.0,
+          "x": 8.0,
+          "records": 30,
+          "observed_counts": [
+            16,
+            9,
+            2,
+            0,
+            3
+          ],
+          "proportions": [
+            {
+              "category": "0",
+              "observed": 0.5333333333333333,
+              "median": 0.4666666666666667,
+              "lower": 0.3333333333333333,
+              "upper": 0.6,
+              "defined_replicates": 200
+            },
+            {
+              "category": "1",
+              "observed": 0.3,
+              "median": 0.3,
+              "lower": 0.16666666666666666,
+              "upper": 0.4666666666666667,
+              "defined_replicates": 200
+            },
+            {
+              "category": "2",
+              "observed": 0.06666666666666667,
+              "median": 0.13333333333333333,
+              "lower": 0.03333333333333333,
+              "upper": 0.26666666666666666,
+              "defined_replicates": 200
+            },
+            {
+              "category": "3",
+              "observed": 0.0,
+              "median": 0.03333333333333333,
+              "lower": 0.0,
+              "upper": 0.13333333333333333,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.1,
+              "median": 0.03333333333333333,
+              "lower": 0.0,
+              "upper": 0.06666666666666667,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 6000,
+          "simulated_absent": 0
+        },
+        {
+          "lower": 12.0,
+          "upper": 12.0,
+          "x": 12.0,
+          "records": 30,
+          "observed_counts": [
+            20,
+            9,
+            0,
+            1,
+            0
+          ],
+          "proportions": [
+            {
+              "category": "0",
+              "observed": 0.6666666666666666,
+              "median": 0.6666666666666666,
+              "lower": 0.5,
+              "upper": 0.8,
+              "defined_replicates": 200
+            },
+            {
+              "category": "1",
+              "observed": 0.3,
+              "median": 0.26666666666666666,
+              "lower": 0.13333333333333333,
+              "upper": 0.36666666666666664,
+              "defined_replicates": 200
+            },
+            {
+              "category": "2",
+              "observed": 0.0,
+              "median": 0.06666666666666667,
+              "lower": 0.0,
+              "upper": 0.16666666666666666,
+              "defined_replicates": 200
+            },
+            {
+              "category": "3",
+              "observed": 0.03333333333333333,
+              "median": 0.0,
+              "lower": 0.0,
+              "upper": 0.06666666666666667,
+              "defined_replicates": 200
+            },
+            {
+              "category": ">= 4",
+              "observed": 0.0,
+              "median": 0.0,
+              "lower": 0.0,
+              "upper": 0.03333333333333333,
+              "defined_replicates": 200
+            }
+          ],
+          "simulated_expected": 6000,
+          "simulated_absent": 0
+        }
+      ]
+    }
+  ],
+  "other_states": {},
+  "selection": {
+    "records": 315,
+    "kept": 180,
+    "subjects": 45,
+    "kept_subjects": 30,
+    "left_out": [
+      {
+        "reason": "covariate",
+        "records": 105,
+        "subjects": 15
+      },
+      {
+        "reason": "time_window",
+        "records": 30,
+        "subjects": 0
+      }
+    ]
+  },
+  "notes": [
+    "declared selection: 180 of 315 records (30 of 45 subjects) compared; left out 105 by covariate, 30 by time window",
+    "fixed-estimate check: every replicate simulates the package's own values"
+  ],
+  "sources": {
+    "events_fingerprint": "43db943404e14c2a1f5da3a187c278b410290602f1f46a6ac3ce3c42ef99fe10",
+    "model_hash": "904536059429abf805f9e06cca1f300d4bf4a57fbdd818a1150eb2a3cd289c94",
+    "simulation_seed": "87"
+  }
+}

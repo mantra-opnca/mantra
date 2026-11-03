@@ -207,6 +207,10 @@ pub struct VpcRequest {
     pub interval: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
+    /// The records compared (`docs/vpc.md`, "Selecting records"): a time window, dose numbers
+    /// and baseline covariate levels, applied alike to the observed and the simulated side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<crate::selection::RecordSelection>,
     pub correction: Correction,
     /// A limit simulated values below are censored at; the observed side uses each record's own
     /// state and limit.
@@ -298,6 +302,9 @@ impl VpcRequest {
             {
                 out.push("stratify.breaks: strictly increasing".into());
             }
+        }
+        if let Some(select) = &self.select {
+            out.extend(select.problems("select"));
         }
         out
     }
@@ -423,6 +430,9 @@ pub struct VpcSummary {
     pub excluded: Vec<ExcludedRecord>,
     /// Records of other states (missing, excluded, aggregate) in the endpoint, not compared.
     pub other_states: BTreeMap<String, usize>,
+    /// What the declared selection kept and left out, by reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::selection::SelectionRecord>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     /// Model, events, simulation and reference identities, filled by the caller.
@@ -1027,6 +1037,7 @@ pub fn summarize(
         strata,
         excluded,
         other_states,
+        selection: None,
         notes,
         sources: BTreeMap::new(),
     })
@@ -1074,6 +1085,7 @@ mod tests {
             quantile_type: QuantileType::Type7,
             interval: 0.5,
             stratify: None,
+            select: None,
             correction,
             simulated_lloq: None,
             minimum_records: 1,

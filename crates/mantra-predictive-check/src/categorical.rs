@@ -145,6 +145,10 @@ pub struct CategoricalVpcRequest {
     pub interval: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
+    /// The records compared (`docs/vpc.md`, "Selecting records"): a time window, dose numbers
+    /// and baseline covariate levels, applied alike to the observed and the simulated side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<crate::selection::RecordSelection>,
     pub minimum_records: usize,
     pub design_assumptions: String,
     pub failure_policy: FailurePolicy,
@@ -239,6 +243,9 @@ impl CategoricalVpcRequest {
                 "design_assumptions: say what the simulations assume of dosing, sampling and dropout"
                     .into(),
             );
+        }
+        if let Some(select) = &self.select {
+            out.extend(select.problems("select"));
         }
         out
     }
@@ -389,6 +396,9 @@ pub struct CategoricalVpcSummary {
     pub excluded: Vec<ExcludedRecord>,
     /// Records of other states (censored, missing, excluded, aggregate) in the endpoint.
     pub other_states: BTreeMap<String, usize>,
+    /// What the declared selection kept and left out, by reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::selection::SelectionRecord>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     #[serde(default)]
@@ -643,6 +653,7 @@ pub fn summarize(
         strata,
         excluded,
         other_states,
+        selection: None,
         notes,
         sources: BTreeMap::new(),
     })
