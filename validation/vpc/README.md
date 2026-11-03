@@ -145,7 +145,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,762 across 14 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 11 of 11 |
-| MANTRA revision | a working tree based at `aa468e48b9` with uncommitted changes to the code |
+| MANTRA revision | `ba41553b8c` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -300,7 +300,7 @@ independent. Two responder checks report the share of grades at or above each le
 | Values compared with the oracle | 5,117 across 8 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | a working tree based at `aa468e48b9` with uncommitted changes to the code |
+| MANTRA revision | `ba41553b8c` |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->
