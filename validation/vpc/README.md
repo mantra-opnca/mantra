@@ -43,7 +43,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Simulations | 200 replicates (seed 87; reference seed 88), 0 failed |
 | Statistics compared with the oracle | 6,099 across 10 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `c5c66a7036` |
+| MANTRA revision | `eae70baead` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -116,7 +116,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 1,702 across 6 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
 | Requests refused by name | 5 of 5 |
-| MANTRA revision | a working tree based at `07fdc65387` with uncommitted changes to the code |
+| MANTRA revision | `eae70baead` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
