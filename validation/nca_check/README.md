@@ -41,7 +41,7 @@ their messages kept. The study takes a few seconds and runs in `just validation`
 | Values compared with the oracle | 39,796 across 4 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
 | Requests refused by name | 5 of 5 |
-| MANTRA revision | a working tree based at `54cc0a3b17` with uncommitted changes to the code |
+| MANTRA revision | `46faebb52d` |
 <!-- summary:end -->
 
 ## Each recipe against the oracle
@@ -167,7 +167,7 @@ Two definitional differences are accounted for, not counted:
 | AUCinf,obs | opnca – PKNCA | 264 | 4.4e-15 | 0 | 0 |
 | CL/F | opnca – PKNCA | 132 | 1.9e-15 | 0 | 0, and 132 first-dose clearances PKNCA does not give |
 
-opnca: `opnca 0.1.4`; PKNCA 0.12.1.9000; run at a working tree based at `54cc0a3b17` with uncommitted changes to the code.
+opnca: `opnca 0.1.4`; PKNCA 0.12.1.9000; run at `46faebb52d`.
 <!-- comparison:end -->
 
 <!-- evidence-tier: full -->

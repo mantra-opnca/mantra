@@ -1187,6 +1187,13 @@
    ],
    "seconds": 122.6
   },
+  "nca-check-comparison": {
+   "head": "46faebb52d0d73ae23481e2bf0341e98e7591146",
+   "reports": [
+    "validation/nca_check/reports/comparison.json"
+   ],
+   "seconds": 23.7
+  },
   "nested-group-hub-joint-map-spike": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
    "reports": [
