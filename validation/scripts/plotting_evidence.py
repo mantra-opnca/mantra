@@ -58,7 +58,7 @@ def ridgelines(single, q12h):
     return [
         ("ridgeline", ["ridgeline", "--source", f"single dose={single}", *common]),
         ("ridgeline_first_vs_steady", ["ridgeline", *pair, *common]),
-        ("ridgeline_panels", ["ridgeline", *pair, *common, "--panels"]),
+        ("ridgeline_panels", ["ridgeline", *pair, *common, "--layout", "panels"]),
     ]
 
 

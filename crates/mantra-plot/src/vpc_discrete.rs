@@ -8,7 +8,7 @@
 //!   interval at the declared times as a ribbon and their median dashed. Strata are panels, or
 //!   overlaid in colours.
 
-use crate::vpc::StrataLayout;
+use crate::GroupLayout;
 use crate::{
     builder, ColorScale, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales,
     FacetVariable, Figure, Geom, IntervalDefinition, Layer, Mapping, Qualification, Scale,
@@ -83,7 +83,7 @@ pub(crate) fn category_column(name: &str, levels: &[String], codes: Vec<Option<u
 }
 
 /// The figure of a categorical VPC summary.
-pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout) -> Figure {
+pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: GroupLayout) -> Figure {
     let x_label = match summary.request.x {
         mantra_predictive_check::vpc::XVariable::Time => "Time",
         mantra_predictive_check::vpc::XVariable::TimeAfterDose => "Time after dose",
@@ -100,7 +100,7 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
     figure.analysis = Some("categorical_vpc".into());
     let strata: Vec<String> = summary.strata.iter().map(|s| s.name.clone()).collect();
     let stratified = summary.request.stratify.is_some() && strata.len() > 1;
-    let overlaid = stratified && layout == StrataLayout::Overlay;
+    let overlaid = stratified && layout == GroupLayout::Overlay;
     let categories = &summary.categories;
     let (mut x, mut lo, mut med, mut hi, mut obs, mut cat, mut st, mut group) = (
         Vec::new(),
@@ -371,7 +371,7 @@ fn short(v: f64) -> String {
 }
 
 /// The figure of a Kaplan–Meier VPC summary.
-pub fn survival_figure(summary: &SurvivalVpcSummary, layout: StrataLayout) -> Figure {
+pub fn survival_figure(summary: &SurvivalVpcSummary, layout: GroupLayout) -> Figure {
     let mut figure = Figure::new(
         format!("Kaplan-Meier VPC · {}", summary.endpoint),
         Scale::continuous("Time").with_unit(summary.time_unit.clone()),
@@ -381,7 +381,7 @@ pub fn survival_figure(summary: &SurvivalVpcSummary, layout: StrataLayout) -> Fi
     figure.analysis = Some("survival_vpc".into());
     let strata: Vec<String> = summary.strata.iter().map(|s| s.name.clone()).collect();
     let stratified = summary.request.stratify.is_some() && strata.len() > 1;
-    let overlaid = stratified && layout == StrataLayout::Overlay;
+    let overlaid = stratified && layout == GroupLayout::Overlay;
     let fill = overlaid.then(|| "stratum".to_string());
     let (mut t, mut lo, mut med, mut hi, mut st) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());

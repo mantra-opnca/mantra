@@ -58,6 +58,38 @@
       ],
       "type": "string"
     },
+    "DisplayLabels": {
+      "additionalProperties": false,
+      "description": "The display-label settings of a theme. The default substitutes nothing.",
+      "properties": {
+        "abbreviations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Exact substitutions of a whole word (or of a value a rule captures), tried first.",
+          "type": "object"
+        },
+        "ascii": {
+          "description": "Each rule's ASCII form.",
+          "type": "boolean"
+        },
+        "rule_sets": {
+          "description": "Built-in rule sets applied after `rules`, in order: `greek` (the covariance, residual and\nrandom-effect ids MANTRA writes, as Greek symbols).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "description": "Declared rules, tried before the built-in sets, in order.",
+          "items": {
+            "$ref": "#/$defs/LabelRule"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Footer": {
       "additionalProperties": false,
       "properties": {
@@ -131,6 +163,27 @@
           "type": "string"
         }
       ]
+    },
+    "LabelRule": {
+      "additionalProperties": false,
+      "description": "One declared rule.",
+      "properties": {
+        "ascii": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "unicode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pattern",
+        "unicode",
+        "ascii"
+      ],
+      "type": "object"
     },
     "LegendPosition": {
       "enum": [
@@ -537,6 +590,10 @@
       "description": "The ribbon fill's opacity.",
       "format": "double",
       "type": "number"
+    },
+    "labels": {
+      "$ref": "#/$defs/DisplayLabels",
+      "description": "How ids are written on the figure (`crate::labels`); absent substitutes nothing."
     },
     "legend": {
       "$ref": "#/$defs/LegendPosition"

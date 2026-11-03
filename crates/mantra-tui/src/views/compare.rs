@@ -148,7 +148,7 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                 rows.push(CompareRow {
                     subject: None,
                     cells: vec![
-                        Cell::from(clip(&parameter.id, 30)),
+                        Cell::from(clip(&app.shown(&parameter.id), 30)),
                         Cell::from(Span::styled(parameter.kind.clone(), theme.dim())),
                         Cell::from(fmt_num(parameter.estimate)),
                         Cell::from(opt(parameter.standard_deviation)),
@@ -172,7 +172,7 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                     rows.push(CompareRow {
                         subject: None,
                         cells: vec![
-                            Cell::from(clip(&parameter.id, 30)),
+                            Cell::from(clip(&app.shown(&parameter.id), 30)),
                             Cell::from(Span::styled(parameter.kind.clone(), theme.dim())),
                             Cell::from("—"),
                             Cell::from("—"),

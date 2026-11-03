@@ -8,6 +8,7 @@
 
 use crate::distribution::{layer, texts};
 use crate::stat::{self, DensityRequest, StatError};
+use crate::GroupLayout;
 use crate::{
     builder, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales, FacetVariable, Figure,
     Geom, IntervalDefinition, Mapping, ReferenceLine, Scale, SeriesRole, StatRecord, Transform,
@@ -39,15 +40,6 @@ pub struct ForestRow {
     pub density: Option<RowDensity>,
 }
 
-/// How the series of a row are told apart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ForestLayout {
-    /// Side by side in each row, each in its own colour and marker.
-    Overlay,
-    /// One panel per series.
-    Panels,
-}
-
 /// Whether the items share a value axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemAxes {
@@ -70,7 +62,7 @@ pub struct Band {
 pub struct ForestRequest {
     pub value: Scale,
     pub items: ItemAxes,
-    pub layout: ForestLayout,
+    pub layout: GroupLayout,
     pub reference: Option<f64>,
     pub band: Option<Band>,
     pub half_eye: bool,
@@ -82,7 +74,7 @@ impl ForestRequest {
         Self {
             value,
             items: ItemAxes::Shared,
-            layout: ForestLayout::Overlay,
+            layout: GroupLayout::Overlay,
             reference: None,
             band: None,
             half_eye: false,
@@ -181,12 +173,12 @@ pub fn forest(
         return Err(StatError("a forest needs at least one estimate".into()));
     }
     let panelled = rows.iter().any(|r| r.panel.is_some());
-    if panelled && (request.items == ItemAxes::PerItem || request.layout == ForestLayout::Panels) {
+    if panelled && (request.items == ItemAxes::PerItem || request.layout == GroupLayout::Panels) {
         return Err(StatError(
             "rows split into panels of their own take neither a panel per item nor a panel per series".into(),
         ));
     }
-    if request.items == ItemAxes::PerItem && request.layout == ForestLayout::Panels {
+    if request.items == ItemAxes::PerItem && request.layout == GroupLayout::Panels {
         return Err(StatError(
             "a panel per item puts the series on the rows: it takes no panel per series".into(),
         ));
@@ -199,14 +191,14 @@ pub fn forest(
     // The rows of the y axis, the facet and its column.
     let (rows_axis, facet): (Vec<String>, Option<(&str, Vec<String>)>) = if per_item {
         (series.clone(), Some(("item", items.clone())))
-    } else if request.layout == ForestLayout::Panels && series.len() > 1 {
+    } else if request.layout == GroupLayout::Panels && series.len() > 1 {
         (items.clone(), Some(("series", series.clone())))
     } else if panelled {
         (items.clone(), Some(("panel", panels.clone())))
     } else {
         (items.clone(), None)
     };
-    let dodged = !per_item && request.layout == ForestLayout::Overlay && series.len() > 1;
+    let dodged = !per_item && request.layout == GroupLayout::Overlay && series.len() > 1;
     let step = if dodged {
         0.8 / series.len() as f64
     } else {
@@ -807,14 +799,14 @@ mod tests {
             row("V", "base", 30.0, None),
         ];
         let mut request = ForestRequest::new(Scale::continuous("estimate"));
-        request.layout = ForestLayout::Panels;
+        request.layout = GroupLayout::Panels;
         let by_series = forest("f", &rows, &request).unwrap();
         assert_eq!(by_series.panels().len(), 2);
         assert!(by_series
             .notes
             .iter()
             .any(|n| n == "not estimated by final: V"));
-        request.layout = ForestLayout::Overlay;
+        request.layout = GroupLayout::Overlay;
         request.items = ItemAxes::PerItem;
         let by_item = forest("f", &rows, &request).unwrap();
         assert!(
@@ -830,7 +822,7 @@ mod tests {
             })
         ));
         assert_eq!(by_item.panels().len(), 2);
-        request.layout = ForestLayout::Panels;
+        request.layout = GroupLayout::Panels;
         assert!(forest("f", &rows, &request).is_err());
     }
 

@@ -226,6 +226,14 @@
             "null"
           ]
         },
+        "shash_location": {
+          "description": "The fitted SHASH location and scale, where the SHASH fit ran (see\n`ShashEbeDiagnostic::shash_location`): with epsilon and delta, the fitted density.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "shash_optimization_status": {
           "anyOf": [
             {
@@ -253,6 +261,13 @@
           ]
         },
         "shash_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_scale": {
           "format": "double",
           "type": [
             "number",
@@ -1966,9 +1981,24 @@
           "format": "double",
           "type": "number"
         },
+        "shash_location": {
+          "description": "The fitted SHASH location `mu` and scale `sigma` (`r = (eta - mu) / sigma`), where the\nSHASH fit ran (the score gate rejected the Gaussian null); absent where it was screened.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "shash_nll": {
           "format": "double",
           "type": "number"
+        },
+        "shash_scale": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "subject_count": {
           "format": "uint",

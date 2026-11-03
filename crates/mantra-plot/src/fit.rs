@@ -32,6 +32,8 @@ pub struct PredictedPoint {
     /// `observed`, `censored`, `aggregate`, `missing` or `excluded`: the record's own state.
     pub record_state: String,
     pub source_row: Option<u64>,
+    /// The record's endpoint, where the model has several: lines are never joined across them.
+    pub endpoint: Option<String>,
 }
 
 /// The outer iterations a fit result (`estimates.json`) stores, read from its JSON: each one's
@@ -145,6 +147,7 @@ pub fn observations_with_predictions(
                         RecordIdentity {
                             subject: Some(s.subject.clone()),
                             source_row: p.source_row,
+                            endpoint: p.endpoint.clone(),
                             ..RecordIdentity::default()
                         },
                     ),
@@ -181,13 +184,32 @@ pub fn observations_with_predictions(
         SeriesRole::PopulationPredicted,
         Geom::Line,
     );
+    let (mut predicted_lines, mut population_lines) = (Vec::new(), Vec::new());
     for s in &chosen {
         for p in &s.points {
-            predicted.push(p.time, p.prediction);
+            let identity = RecordIdentity {
+                subject: Some(s.subject.clone()),
+                source_row: p.source_row,
+                endpoint: p.endpoint.clone(),
+                ..RecordIdentity::default()
+            };
+            let line = p.endpoint.clone().unwrap_or_default();
+            let label = format!("{} row {}", s.subject, p.source_row.unwrap_or(0));
+            predicted.push_record(p.time, p.prediction, label.clone(), identity.clone());
+            predicted_lines.push(line.clone());
             if let Some(y) = p.population_prediction {
-                population.push(p.time, y);
+                population.push_record(p.time, y, label, identity);
+                population_lines.push(line);
             }
         }
+    }
+    // Several endpoints are each their own line (one subject's predictions are drawn).
+    if chosen
+        .iter()
+        .any(|s| s.points.iter().any(|p| p.endpoint.is_some()))
+    {
+        predicted.group = Some(predicted_lines);
+        population.group = Some(population_lines);
     }
     if !predicted.is_empty() {
         if subject.is_some() {
@@ -270,6 +292,7 @@ mod tests {
                     population_prediction: Some(2.5),
                     record_state: "observed".into(),
                     source_row: Some(1),
+                    endpoint: None,
                 },
                 PredictedPoint {
                     time: 2.0,
@@ -278,6 +301,7 @@ mod tests {
                     population_prediction: Some(1.5),
                     record_state: "censored".into(),
                     source_row: Some(2),
+                    endpoint: None,
                 },
                 PredictedPoint {
                     time: 3.0,
@@ -286,6 +310,7 @@ mod tests {
                     population_prediction: None,
                     record_state: "missing".into(),
                     source_row: Some(3),
+                    endpoint: None,
                 },
             ],
         }];
@@ -337,6 +362,7 @@ mod tests {
                     population_prediction: None,
                     record_state: "excluded".into(),
                     source_row: None,
+                    endpoint: None,
                 },
                 PredictedPoint {
                     time: 2.0,
@@ -345,6 +371,7 @@ mod tests {
                     population_prediction: None,
                     record_state: "aggregate".into(),
                     source_row: Some(4),
+                    endpoint: None,
                 },
             ],
         }];

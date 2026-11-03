@@ -1042,4 +1042,7 @@ pub struct RenderRecord {
     /// What the rendering could not draw, as printed on the figure.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rendered_notes: Vec<String>,
+    /// Each id the theme's display labels wrote otherwise, and the rule that did.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub display_labels: Vec<crate::labels::AppliedLabel>,
 }

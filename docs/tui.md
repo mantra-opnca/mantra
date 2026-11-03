@@ -107,7 +107,10 @@ has them), and moves the strip's row to the record and back (a row selected in t
 the cursor to its point). A **time window** (`window FROM TO|all`; in the plot `+`/`-` zoom
 about the cursor, `<`/`>` pan by a quarter, `0` the whole range) applies to every plot against
 time: markers outside are counted in a note, never drawn, the axis ends read `(window)`, and the
-window is dropped when another artifact is selected. The renderer names what it could not show:
+window is dropped when another artifact is selected. `labels` toggles display labels
+(`docs/plotting.md` section 4): ids on the plot and in the inspector's parameter and shrinkage tables
+are shown as their symbols (`ω²(CL)`, `η_CL`, `σ_add`), spelled in ASCII where glyphs are off; the
+figures, exports and every record keep them exact. The renderer names what it could not show:
 points off a log axis, markers thinned to the columns available (extrema kept), markers outside
 the window, the last N iterations of a long feed. Views in Stage 0:
 

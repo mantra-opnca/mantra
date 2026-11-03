@@ -107,6 +107,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `timeline::observations_vs_time`, `fit::overlay_predictions` | an event document; a diagnostics report's predictions | `observations EVENTS [--diagnostics D]` |
 | `diagnostics::residuals` | a diagnostics report | `residuals D [--kind K] [--against time\|prediction]` |
 | `diagnostics::eta_shrinkage` | a diagnostics report | `shrinkage D` |
+| `random_effects::*` | a diagnostics report (and its events) | `random-effects D [--view distribution\|qq\|covariate] [--level subject\|occasion]` |
 | `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate]` |
 | `fit::fit_trace`, `fit::trace_of_result` | a fit result's iterations | `trace FIT` |
 | `diagnostics::residual_histogram`, `residual_qq` | a diagnostics report | `residual-histogram D`, `residual-qq D` |
@@ -114,6 +115,32 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `forest::exposure_rows` + `forest::forest` | derived metric reports, one per scenario | `exposure-forest --source L=M... --reference L` |
 | `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S` |
 | `comparison::*` | a project comparison | (the comparison workspace of `mantra ui`) |
+
+A builder that splits by a group (endpoints, strata, sources, effects, scenarios) draws the groups in a
+panel each or overlaid in one panel in their own colours, the caller's choice (`mantra_plot::GroupLayout`,
+`--layout panels|overlay` on every such command; each command keeps its own default). `split_by`
+does it for any figure whose tables carry the group's column; an overlay needs the figure's colour
+scale, so a figure whose colours already show something else refuses it by name. Records of several
+endpoints are never pooled or joined: observations, residuals, simulated values, trajectories and the
+simulated envelope keep each record's endpoint, each endpoint's prediction is its own line, the
+envelope's quantiles are formed per endpoint, and the figure is split by endpoint (panels on their own
+y scale by default, since endpoints keep their own units).
+
+### Random effects
+
+`random_effects.rs` (`mantra plot random-effects`) reads a diagnostics report's empirical Bayes
+estimates: each subject-level effect (`--level subject`, the etas) or each occasion-level effect pooled
+across occasions (`--level occasion`, the kappas; estimated coordinates only, a pinned or marginalized
+one counted). `--view distribution` draws each effect's density histogram with the prior `N(0, omega)`
+density over it and, where the report's SHASH diagnostic (issue #80, `validation/random_effect_transforms/README.md`)
+fitted one, the fitted SHASH density, read from the report's location, scale, epsilon and delta;
+`qq` the estimates over their prior SD against standard-normal quantiles with the identity line; and
+`covariate --covariate ID` the estimates against a declared time-invariant covariate of the events
+(points and a zero line for a numeric one, a box per declared level for a categorical one), a subject
+without a value counted. Each effect's panel states its `n`, SD shrinkage (which pulls the estimates
+towards zero and narrows them below the prior) and the SHASH test's p-values; the diagnostic's
+classification is a note. Effects are panels or overlaid (`--layout`), at most `--max-panels`, the rest
+counted; `--standardized` divides each estimate by its prior SD.
 
 Every builder's argument may be a run bundle directory, verified before anything is read; the figure
 then names the bundle, and a report built at its own model (a fit's diagnostics, at the fitted model)
@@ -191,7 +218,7 @@ where a near-degenerate ridge flattens the rest); the overlap is a multiple of t
 axis the densities are formed on log10 of the positive values and the rest counted. Groups are labelled
 sources (`--source LABEL=PATH`), each optionally in a window re-based to its start (`--window
 LABEL=START:END`: a first dosing interval against a steady-state one, or scenarios such as a DDI or an
-age band), drawn in one panel or each in a panel of its own (`--panels`). Its fill is a choice (`--fill`):
+age band), drawn in one panel or each in a panel of its own (`--layout panels`). Its fill is a choice (`--fill`):
 `occlude` (the default for one group or panels), `transparent` (outlines alone in each group's colour,
 the default for overlaid groups, which stay distinct where they cross) or `translucent`.
 
@@ -201,7 +228,7 @@ the default for overlaid groups, which stay distinct where they cross) or `trans
 nothing. The outer percentiles' intervals share one colour and the median's another; each simulated
 median is dashed in its interval's colour, and the observed percentiles are ink. A layer's `opacity`
 on a mark that is not a filled region (points, lines) is the marks' own, so `--points` draws the
-compared records faint beneath. Strata are panels, or with `--overlay` one panel told apart by colour
+compared records faint beneath. Strata are panels, or with `--layout overlay` one panel told apart by colour
 (a line or ribbon whose layer maps `fill` takes its group's level colour). A binless check's curves
 carry no point marks and its smoothing is one note. `--censored-fraction` draws the fraction below the
 limit, observed against the replicates' interval.
@@ -285,6 +312,22 @@ concern so that patches combine: `validation/plotting/fixtures/themes/` has four
 `bare_footer`, `large_type`, `warm_palette`), and `validation/plotting/README.md` ("Theme variants")
 draws four kinds of figure under the built-ins and under two combinations of them. A patch replaces
 an array whole (RFC 7396), so a patch to `roles` lists every role.
+
+**Display labels** (`labels`, `mantra_plot_spec::labels`) write an id as it is read: `rule_sets`
+(`greek`: `omega_variance[ETA_CL]` as `ω²(CL)`, `omega_covariance[ETA_V,ETA_CL]` as `ω(V, CL)`,
+`pi_variance[...]` as `π²(...)`, `ETA_CL` as `η_CL`, `KAPPA_CL` as `κ_CL`, `SIGMA_ADD` as `σ_add`),
+declared `rules` (a pattern of literal text and `{name}` placeholders, each matching identifier
+characters, with a Unicode and an ASCII output that may write `{name:lower}`), tried first, and
+`abbreviations`, exact substitutions of a whole word or of a value a rule captured, tried before
+either; `ascii: true` writes each rule's ASCII form. A label matched whole is rewritten whole,
+otherwise word by word. The renderer draws a display copy of the figure (scale and facet labels and
+levels, table text, layer names, panel keys, title and notes rewritten alike, so every mapping still
+matches) and never changes the figure itself: its digest, provenance and the notes in the SVG metadata
+stay exact, and the rendering record and the metadata list every substitution (`display_labels`: the
+exact id, what was shown, the rule). Two ids a rule would show alike both keep their exact names, so a
+substitution never merges two levels. Absent, a theme substitutes nothing and its digest is what it was;
+an unknown rule set or a rule that cannot match is refused by name when the theme is resolved. The
+terminal shows the `greek` set with `labels` (`docs/tui.md`).
 
 ## 5. Footer and watermark
 

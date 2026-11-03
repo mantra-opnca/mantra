@@ -117,6 +117,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "labels",
+        title: "labels",
+        description: "toggle display labels: ids written as their symbols (omega_variance[ETA_CL] as ω²(CL)), on plots and parameter tables",
+        argument: None,
+        requires_argument: false,
+    },
+    CommandSpec {
         id: "window",
         title: "window",
         description: "show only this time window on the plot, or the whole range",

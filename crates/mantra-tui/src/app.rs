@@ -242,6 +242,8 @@ pub struct App {
     pub events_cursor: usize,
     pub plot_cursor: usize,
     pub log_y: bool,
+    /// Display labels on (`labels`): ids shown as their symbols on plots and tables.
+    pub labels: bool,
     /// The time window the plots show, where their x axis is time; `None` is the whole range.
     pub x_window: Option<(f64, f64)>,
     pub runs_filter: String,
@@ -284,6 +286,7 @@ impl App {
             events_cursor: 0,
             plot_cursor: 0,
             log_y: false,
+            labels: false,
             x_window: None,
             runs_filter: String::new(),
             marks: Vec::new(),
@@ -817,6 +820,11 @@ impl App {
             return Vec::new();
         };
         let pred = self.population_predictions();
+        // Endpoints are named by their index where the fit has several: a line never joins them.
+        let several = population
+            .subjects
+            .iter()
+            .any(|s| s.predictions.iter().any(|p| p.endpoint > 0));
         population
             .subjects
             .iter()
@@ -834,6 +842,7 @@ impl App {
                             .and_then(|row| pred.get(&(s.subject.clone(), row)).copied()),
                         record_state: p.record_state.clone(),
                         source_row: p.source_row,
+                        endpoint: several.then(|| format!("endpoint {}", p.endpoint + 1)),
                     })
                     .collect(),
             })
@@ -866,7 +875,30 @@ impl App {
 
     /// The plot the main panel shows now, as the terminal draws it: the flat view of the figure.
     pub fn plot_spec(&self) -> Option<PlotSpec> {
-        self.plot_figure().map(|f| plot::flat(&f))
+        self.plot_figure().map(|f| match self.labeller() {
+            Some(labeller) => plot::flat(&labeller.display(&f).0),
+            None => plot::flat(&f),
+        })
+    }
+
+    /// The display labels in force (`labels`): the `greek` rules, spelled in ASCII where the
+    /// terminal has no glyphs. `None` while they are off: ids are shown exactly.
+    pub fn labeller(&self) -> Option<plot::Labeller> {
+        self.labels
+            .then(|| {
+                plot::DisplayLabels::greek(!self.theme.glyphs)
+                    .labeller()
+                    .ok()
+            })
+            .flatten()
+    }
+
+    /// `id` as the view shows it.
+    pub fn shown(&self, id: &str) -> String {
+        match self.labeller() {
+            Some(labeller) => labeller.show(id).0,
+            None => id.to_string(),
+        }
     }
 
     /// The figure the main panel shows now.
@@ -941,11 +973,13 @@ impl App {
             MainView::Monitor => entry
                 .progress()
                 .map(|p| views::monitor::trace_spec(&p.tail)),
-            MainView::Simulation => Some(plot::simulation::simulated_observations(
+            MainView::Simulation => plot::simulation::simulated_observations(
                 entry.simulation()?,
                 self.subject.as_deref(),
                 self.replicate,
-            )),
+                plot::GroupLayout::Panels,
+            )
+            .ok(),
             MainView::Residuals => Some(plot::diagnostics::residuals(
                 entry.diagnostics()?,
                 self.residual,
@@ -1298,6 +1332,14 @@ impl App {
                 Ok(match &self.subject {
                     Some(s) => format!("subject {s}"),
                     None => "all subjects".into(),
+                })
+            }
+            "labels" => {
+                self.labels = !self.labels;
+                Ok(if self.labels {
+                    "display labels on: ids are shown as their symbols".into()
+                } else {
+                    "display labels off: ids are shown exactly".into()
                 })
             }
             "log" => {

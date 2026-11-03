@@ -11,6 +11,7 @@
 
 mod figure;
 mod flat;
+pub mod labels;
 pub mod migrate;
 mod role;
 mod series;
@@ -19,6 +20,7 @@ pub mod v1alpha1;
 mod validate;
 
 pub use figure::*;
+pub use labels::{AppliedLabel, DisplayLabels, LabelRule, Labeller};
 pub use role::SeriesRole;
 pub use series::{Positions, RecordIdentity, SeriesData, SeriesInterval};
 pub use theme::{Theme, PLOT_THEME_SCHEMA};

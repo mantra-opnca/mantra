@@ -51,6 +51,43 @@ pub enum NcaView {
     Percentiles,
 }
 
+/// How a figure shows the groups it splits by (endpoints, strata, sources, effects).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum LayoutArg {
+    /// One panel per group.
+    Panels,
+    /// Every group in one panel, each in its own colour.
+    Overlay,
+}
+
+impl From<LayoutArg> for plot::GroupLayout {
+    fn from(layout: LayoutArg) -> Self {
+        match layout {
+            LayoutArg::Panels => Self::Panels,
+            LayoutArg::Overlay => Self::Overlay,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum EffectView {
+    /// Each effect's estimates as a density histogram with the prior N(0, omega) over it (and
+    /// the SHASH density the diagnostic fitted, where it fitted one).
+    Distribution,
+    /// The omega-standardized estimates against standard-normal quantiles.
+    Qq,
+    /// The estimates against a declared baseline covariate (`--covariate`).
+    Covariate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum EffectLevel {
+    /// Subject-level effects (etas).
+    Subject,
+    /// Occasion-level effects (kappas), pooled per effect across occasions.
+    Occasion,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Format {
     Svg,
@@ -79,6 +116,9 @@ pub enum PlotCommand {
         /// A diagnostics report, or a run bundle holding one.
         #[arg(long)]
         diagnostics: Option<PathBuf>,
+        /// Several endpoints in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -94,6 +134,37 @@ pub enum PlotCommand {
         against: Against,
         #[arg(long)]
         subject: Option<String>,
+        /// Several endpoints in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The random effects' empirical Bayes estimates against their prior: each effect's
+    /// distribution with N(0, omega), the QQ of the standardized estimates, or the estimates
+    /// against a declared baseline covariate; each panel states its effect's shrinkage.
+    RandomEffects {
+        /// A diagnostics report, or a run bundle holding one.
+        source: PathBuf,
+        #[arg(long, value_enum, default_value_t = EffectView::Distribution)]
+        view: EffectView,
+        #[arg(long, value_enum, default_value_t = EffectLevel::Subject)]
+        level: EffectLevel,
+        /// The declared covariate of `--view covariate`.
+        #[arg(long)]
+        covariate: Option<String>,
+        /// The event document the covariate is read from (default: the bundle's events).
+        #[arg(long)]
+        events: Option<PathBuf>,
+        /// Each estimate over its prior SD (the QQ view always is).
+        #[arg(long)]
+        standardized: bool,
+        /// The effects in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
+        /// At most this many effects, in the report's order; the rest are counted.
+        #[arg(long, default_value_t = 12)]
+        max_panels: usize,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -112,6 +183,9 @@ pub enum PlotCommand {
         subject: Option<String>,
         #[arg(long)]
         replicate: Option<usize>,
+        /// Several endpoints in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -165,9 +239,9 @@ pub enum PlotCommand {
         /// its interval implies (labelled as such).
         #[arg(long)]
         half_eye: bool,
-        /// With `--relative-to`: one panel per run instead of the runs side by side in a row.
-        #[arg(long)]
-        panels: bool,
+        /// With `--relative-to`: the runs side by side in each row (`overlay`), or a panel each.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -197,9 +271,9 @@ pub enum PlotCommand {
         paired: bool,
         #[arg(long)]
         half_eye: bool,
-        /// One panel per metric instead of the metrics side by side in a row.
-        #[arg(long)]
-        panels: bool,
+        /// The metrics side by side in each row (`overlay`), or a panel each.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -229,6 +303,9 @@ pub enum PlotCommand {
         subject: Option<String>,
         #[arg(long, default_value_t = 200)]
         limit: usize,
+        /// Several endpoints in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -244,6 +321,9 @@ pub enum PlotCommand {
         /// Times with fewer simulated values have no envelope point and are named.
         #[arg(long, default_value_t = 10)]
         minimum: usize,
+        /// Several endpoints in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -272,9 +352,9 @@ pub enum PlotCommand {
         /// Grid points of each ridge's density.
         #[arg(long, default_value_t = 256)]
         points: usize,
-        /// One panel per source instead of one panel told apart by fill.
-        #[arg(long)]
-        panels: bool,
+        /// The sources in one panel told apart by colour (`overlay`), or a panel each.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
+        layout: LayoutArg,
         /// Every ridge on one density scale (heights compare) instead of each scaled to its own
         /// peak (shapes compare).
         #[arg(long)]
@@ -303,9 +383,9 @@ pub enum PlotCommand {
         /// The compared records themselves, beneath the statistics.
         #[arg(long)]
         points: bool,
-        /// Strata in one panel told apart by colour instead of one panel each.
-        #[arg(long)]
-        overlay: bool,
+        /// Strata in a panel each, or in one panel told apart by colour (`overlay`).
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        layout: LayoutArg,
         /// The fraction of records below the limit per bin, observed against simulated.
         #[arg(long)]
         censored_fraction: bool,
@@ -386,6 +466,7 @@ impl PlotCommand {
             Self::Timeline { .. } => "plot-timeline",
             Self::Observations { .. } => "plot-observations",
             Self::Residuals { .. } => "plot-residuals",
+            Self::RandomEffects { .. } => "plot-random-effects",
             Self::Shrinkage { .. } => "plot-shrinkage",
             Self::Simulation { .. } => "plot-simulation",
             Self::Trace { .. } => "plot-trace",
@@ -616,6 +697,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             events,
             subject,
             diagnostics,
+            layout,
             output,
         } => {
             let source = read_source(&events, &["events"], "event document")?;
@@ -637,6 +719,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
                 stamp_source(&mut figure, &diagnostics_source);
             }
+            plot::split_by_endpoint(&mut figure, layout.into()).map_err(anyhow::Error::msg)?;
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Residuals {
@@ -644,6 +727,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             kind,
             against,
             subject,
+            layout,
             output,
         } => {
             let kind = ResidualKind::parse(&kind).ok_or_else(|| {
@@ -663,9 +747,78 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             };
             let mut figure =
                 plot::diagnostics::residuals(&report, kind, against, subject.as_deref());
+            plot::split_by_endpoint(&mut figure, layout.into()).map_err(anyhow::Error::msg)?;
             figure.provenance.model_id = Some(report.model_id.clone());
             figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
             stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::RandomEffects {
+            source,
+            view,
+            level,
+            covariate,
+            events,
+            standardized,
+            layout,
+            max_panels,
+            output,
+        } => {
+            use plot::random_effects as effects;
+            if max_panels == 0 {
+                bail!("--max-panels: at least one");
+            }
+            if covariate.is_some() != (view == EffectView::Covariate) {
+                bail!("--covariate names the covariate of `--view covariate`, and that view needs one");
+            }
+            if events.is_some() && view != EffectView::Covariate {
+                bail!("--events is read by `--view covariate` only");
+            }
+            let (report, read) = diagnostics_of(&source)?;
+            let level = match level {
+                EffectLevel::Subject => effects::Level::Subject,
+                EffectLevel::Occasion => effects::Level::Occasion,
+            };
+            let samples = match level {
+                effects::Level::Subject => effects::eta_samples(&report),
+                effects::Level::Occasion => effects::kappa_samples(&report),
+            }
+            .map_err(|e| anyhow!("{}: {e}", source.display()))?;
+            let views = effects::EffectViews {
+                level,
+                layout: layout.into(),
+                max_panels,
+                standardized,
+            };
+            let mut event_source = None;
+            let mut figure = match view {
+                EffectView::Distribution => effects::distribution_figure(&samples, &views),
+                EffectView::Qq => effects::qq_figure(&samples, &views),
+                EffectView::Covariate => {
+                    let path = events.as_deref().unwrap_or(&source);
+                    let events_read = read_source(path, &["events"], "event document")
+                        .with_context(|| "--view covariate reads the covariate from an event document: pass --events, or a run bundle")?;
+                    let document = events_of(&events_read)?;
+                    let declared = effects::baseline_covariate(
+                        &document,
+                        covariate.as_deref().unwrap_or_default(),
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let figure = effects::covariate_figure(&samples, &views, &declared);
+                    event_source = Some((events_read, events_fingerprint(&document)?));
+                    figure
+                }
+            }
+            .map_err(anyhow::Error::msg)?;
+            figure.provenance.model_id = Some(report.model_id.clone());
+            figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+            stamp_source(&mut figure, &read);
+            if let Some((events_read, fingerprint)) = event_source {
+                figure.provenance.events_fingerprint = Some(fingerprint);
+                if events_read.reference != read.reference {
+                    stamp_source(&mut figure, &events_read);
+                }
+            }
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Shrinkage { source, output } => {
@@ -680,13 +833,19 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             source,
             subject,
             replicate,
+            layout,
             output,
         } => {
             let read = read_source(&source, &["simulation_report"], "simulation report")?;
             let report: SimulationReport = serde_json::from_slice(&read.bytes)
                 .with_context(|| format!("{} is not a simulation report", source.display()))?;
-            let mut figure =
-                plot::simulation::simulated_observations(&report, subject.as_deref(), replicate);
+            let mut figure = plot::simulation::simulated_observations(
+                &report,
+                subject.as_deref(),
+                replicate,
+                layout.into(),
+            )
+            .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -749,7 +908,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             scale,
             relative_to,
             half_eye,
-            panels,
+            layout,
             output,
         } => {
             if sources.is_empty() {
@@ -782,11 +941,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                     scale,
                     relative_to,
                     half_eye,
-                    layout: if panels {
-                        plot::forest::ForestLayout::Panels
-                    } else {
-                        plot::forest::ForestLayout::Overlay
-                    },
+                    layout: layout.into(),
                 },
             )
             .map_err(|e| anyhow!("{e}"))?;
@@ -805,7 +960,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             band_label,
             paired,
             half_eye,
-            panels,
+            layout,
             output,
         } => {
             let mut read = Vec::new();
@@ -848,9 +1003,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             );
             request.reference = Some(1.0);
             request.half_eye = half_eye;
-            if panels {
-                request.layout = plot::forest::ForestLayout::Panels;
-            }
+            request.layout = layout.into();
             if let Some(band) = band {
                 let (a, b) = band
                     .split_once(':')
@@ -896,10 +1049,13 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             source,
             subject,
             limit,
+            layout,
             output,
         } => {
             let (report, read) = simulation_of(&source)?;
-            let mut figure = plot::simulation::trajectories(&report, subject.as_deref(), limit);
+            let mut figure =
+                plot::simulation::trajectories(&report, subject.as_deref(), limit, layout.into())
+                    .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -908,6 +1064,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             lower,
             upper,
             minimum,
+            layout,
             output,
         } => {
             if !(0.0..1.0).contains(&lower) || !(lower < upper && upper <= 1.0) {
@@ -916,7 +1073,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 );
             }
             let (report, read) = simulation_of(&source)?;
-            let mut figure = plot::simulation::envelope(&report, lower, upper, minimum);
+            let mut figure =
+                plot::simulation::envelope(&report, lower, upper, minimum, layout.into())
+                    .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -928,7 +1087,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             log,
             overlap,
             points,
-            panels,
+            layout,
             shared_heights,
             fill,
             label,
@@ -1005,11 +1164,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                         plot::distribution::RidgeHeights::PerRidge
                     },
                     overlap,
-                    layout: if panels {
-                        plot::distribution::RidgeLayout::Panels
-                    } else {
-                        plot::distribution::RidgeLayout::Overlay
-                    },
+                    layout: layout.into(),
                 },
             )
             .map_err(|e| anyhow!("{e}"))?;
@@ -1022,7 +1177,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
         PlotCommand::Vpc {
             source,
             points,
-            overlay,
+            layout,
             censored_fraction,
             unit,
             view,
@@ -1037,11 +1192,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                         .map(str::to_string)
                 })
                 .unwrap_or_default();
-            let layout = if overlay {
-                plot::vpc::StrataLayout::Overlay
-            } else {
-                plot::vpc::StrataLayout::Panels
-            };
+            let layout: plot::GroupLayout = layout.into();
             use mantra_api::predictive_check::{categorical, derived, survival};
             if schema != derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA && view.is_some() {
                 bail!("--view names a view of a derived-metric check; this summary is {schema}");
@@ -1092,11 +1243,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 x_unit: summary.time_unit.clone(),
                 y_unit: unit,
                 points,
-                layout: if overlay {
-                    plot::vpc::StrataLayout::Overlay
-                } else {
-                    plot::vpc::StrataLayout::Panels
-                },
+                layout,
             };
             let mut figure = if censored_fraction {
                 plot::vpc::censored_fraction_figure(&summary, &options).ok_or_else(|| {
@@ -1201,6 +1348,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 },
                 font: plot_render::text::FAMILY.into(),
                 rendered_notes: rendered.rendered_notes,
+                display_labels: rendered.display_labels,
             };
             ctx.write_json(&record, None)?;
         }

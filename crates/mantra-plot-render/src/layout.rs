@@ -1613,20 +1613,37 @@ fn text_el(x: f64, y: f64, text: &str, size: f64, anchor: Anchor, color: &str) -
     }
 }
 
+/// What a layout made: the scene, the facts it printed about the drawing, and the display
+/// labels it wrote.
+pub type Laid = (Scene, Vec<String>, Vec<mantra_plot_spec::AppliedLabel>);
+
 pub fn layout(
-    figure: &Figure,
+    exact: &Figure,
     resolved: &ResolvedTheme,
     settings: &RenderSettings,
     drawers: &[&dyn ExtensionDrawer],
-) -> Result<(Scene, Vec<String>), RenderError> {
+) -> Result<Laid, RenderError> {
     let mut supported: Vec<&str> = SUPPORTED_CAPABILITIES.to_vec();
     supported.extend(drawers.iter().map(|d| d.capability()));
-    let problems = figure.problems(&supported);
+    let problems = exact.problems(&supported);
     if !problems.is_empty() {
         return Err(RenderError::Invalid(
             problems.iter().map(ToString::to_string).collect(),
         ));
     }
+    // The figure is drawn as its display labels show it; its metadata keeps it exact.
+    let (shown, applied) = if resolved.theme.labels.is_default() {
+        (None, Vec::new())
+    } else {
+        let labeller = resolved
+            .theme
+            .labels
+            .labeller()
+            .map_err(RenderError::Invalid)?;
+        let (shown, applied) = labeller.display(exact);
+        (Some(shown), applied)
+    };
+    let figure = shown.as_ref().unwrap_or(exact);
     let theme = &resolved.theme;
     let ty = &theme.typography;
     let colors = &theme.colors;
@@ -2482,19 +2499,22 @@ pub fn layout(
         });
     }
     let description = describe(figure, &notes);
-    let metadata = serde_json::json!({
+    let mut metadata = serde_json::json!({
         "schema": crate::RENDERED_METADATA_SCHEMA,
         "renderer": {"name": "mantra-plot-render", "version": crate::VERSION},
-        "figure_digest": figure.digest(),
+        "figure_digest": exact.digest(),
         "theme": {"name": theme.name, "digest": resolved.digest, "base": resolved.base, "patches": resolved.patch_digests},
         "settings": {"width": width, "height": height, "dpi": settings.dpi, "font": text::FAMILY},
-        "provenance": figure.provenance,
+        "provenance": exact.provenance,
         "figure_id": settings.figure_id,
         "status": settings.status,
         "footer": footer,
-        "notes": notes,
+        "notes": if shown.is_some() { figure_notes(exact, &rendered) } else { notes },
         "rendered_notes": rendered,
     });
+    if !applied.is_empty() {
+        metadata["display_labels"] = serde_json::json!(applied);
+    }
     let mut family = vec![theme.typography.family.clone()];
     family.extend(theme.typography.fallback.iter().cloned());
     Ok((
@@ -2509,6 +2529,7 @@ pub fn layout(
             elements,
         },
         rendered,
+        applied,
     ))
 }
 

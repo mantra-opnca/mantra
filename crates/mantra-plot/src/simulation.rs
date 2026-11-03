@@ -27,15 +27,20 @@ pub fn subjects(report: &SimulationReport) -> Vec<String> {
     out
 }
 
+fn endpoint_of(record: &mantra_engine::SimulatedRecord) -> Option<String> {
+    record.endpoint.as_ref().map(|e| e.0.clone())
+}
+
 /// Simulated observations against time for `subject` (or every subject) in `replicate` (or
 /// every replicate), by record state, with the template prediction of one subject and
 /// replicate as a line. A record without a simulated value (a missing template record, a
-/// censored draw reported at its limit) is counted.
+/// censored draw reported at its limit) is counted. Several endpoints are split by `layout`.
 pub fn simulated_observations(
     report: &SimulationReport,
     subject: Option<&str>,
     replicate: Option<usize>,
-) -> Figure {
+    layout: crate::GroupLayout,
+) -> Result<Figure, String> {
     let title = match (subject, replicate) {
         (Some(s), Some(r)) => format!("Simulated observations (subject {s}, replicate {r})"),
         (Some(s), None) => format!("Simulated observations (subject {s}, every replicate)"),
@@ -79,7 +84,7 @@ pub fn simulated_observations(
                         subject: Some(record.subject.0.clone()),
                         source_row: Some(record.source_row as u64),
                         replicate: Some(record.replicate as u64),
-                        endpoint: record.endpoint.as_ref().map(|e| e.0.clone()),
+                        endpoint: endpoint_of(record),
                     },
                 ),
                 None => without_value += 1,
@@ -90,9 +95,28 @@ pub fn simulated_observations(
         }
     }
     if let (Some(_), Some(k)) = (subject, replicate) {
+        // One line per endpoint: a prediction is never joined across endpoints.
         let mut predicted = SeriesData::new("prediction", SeriesRole::Predicted, Geom::Line);
+        let mut lines = Vec::new();
         for record in chosen.clone().filter(|r| r.replicate == k) {
-            predicted.push(record.time, record.prediction);
+            predicted.push_record(
+                record.time,
+                record.prediction,
+                format!(
+                    "{} replicate {k} row {}",
+                    record.subject.0, record.source_row
+                ),
+                RecordIdentity {
+                    subject: Some(record.subject.0.clone()),
+                    source_row: Some(record.source_row as u64),
+                    replicate: Some(k as u64),
+                    endpoint: endpoint_of(record),
+                },
+            );
+            lines.push(endpoint_of(record).unwrap_or_default());
+        }
+        if lines.iter().any(|e| !e.is_empty()) {
+            predicted.group = Some(lines);
         }
         if !predicted.is_empty() {
             figure.push_series(predicted);
@@ -122,13 +146,20 @@ pub fn simulated_observations(
     if let Some(reason) = &report.simulation_failure {
         figure.notes.push(format!("simulation failed: {reason}"));
     }
-    figure
+    crate::split_by_endpoint(&mut figure, layout)?;
+    Ok(figure)
 }
 
 /// Every subject-replicate's prediction (the template prediction at its sampled random effects)
-/// against time as its own line: the simulated trajectories behind a check. `limit` keeps the
-/// first trajectories in (replicate, subject) order and the notes say how many were left out.
-pub fn trajectories(report: &SimulationReport, subject: Option<&str>, limit: usize) -> Figure {
+/// against time as its own line, one per endpoint: the simulated trajectories behind a check.
+/// `limit` keeps the first trajectories in (replicate, subject) order and the notes say how many
+/// were left out. Several endpoints are split by `layout`.
+pub fn trajectories(
+    report: &SimulationReport,
+    subject: Option<&str>,
+    limit: usize,
+    layout: crate::GroupLayout,
+) -> Result<Figure, String> {
     let mut figure = Figure::new(
         "Simulated trajectories",
         Scale::continuous("Time"),
@@ -157,8 +188,24 @@ pub fn trajectories(report: &SimulationReport, subject: Option<&str>, limit: usi
             .iter()
             .any(|(k, s)| *k == r.replicate && *s == r.subject.0)
         {
-            lines.push(r.time, r.prediction);
-            groups.push(format!("{} replicate {}", r.subject.0, r.replicate));
+            lines.push_record(
+                r.time,
+                r.prediction,
+                format!(
+                    "{} replicate {} row {}",
+                    r.subject.0, r.replicate, r.source_row
+                ),
+                RecordIdentity {
+                    subject: Some(r.subject.0.clone()),
+                    source_row: Some(r.source_row as u64),
+                    replicate: Some(r.replicate as u64),
+                    endpoint: endpoint_of(r),
+                },
+            );
+            groups.push(match &r.endpoint {
+                Some(e) => format!("{} replicate {} {}", r.subject.0, r.replicate, e.0),
+                None => format!("{} replicate {}", r.subject.0, r.replicate),
+            });
         }
     }
     lines.group = Some(groups);
@@ -182,14 +229,22 @@ pub fn trajectories(report: &SimulationReport, subject: Option<&str>, limit: usi
             "{failures} subject-replicate simulations failed and are in the denominator"
         ));
     }
-    figure
+    crate::split_by_endpoint(&mut figure, layout)?;
+    Ok(figure)
 }
 
-/// At each distinct time, the `levels` quantiles (type 7) of the simulated observations of
-/// every subject and replicate, the outer pair a ribbon and the middle a line: a pooled
-/// envelope by time point, not a VPC (no binning, no observed statistic). A time with fewer
-/// than `minimum` simulated values has no envelope point and is named.
-pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usize) -> Figure {
+/// At each distinct time of each endpoint, the `lower`, median and `upper` quantiles (type 7) of
+/// the simulated observations of every subject and replicate, the outer pair a ribbon and the
+/// middle a line: a pooled envelope by time point, not a VPC (no binning, no observed statistic).
+/// Endpoints are never pooled together (each keeps its own unit); several are split by `layout`.
+/// A time with fewer than `minimum` simulated values has no envelope point and is named.
+pub fn envelope(
+    report: &SimulationReport,
+    lower: f64,
+    upper: f64,
+    minimum: usize,
+    layout: crate::GroupLayout,
+) -> Result<Figure, String> {
     use mantra_types::quantile::{quantile, QuantileType};
     let mut figure = Figure::new(
         "Simulated envelope by time",
@@ -198,30 +253,58 @@ pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usiz
     );
     builder::stamp(&mut figure, "simulated_envelope");
     figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
-    let mut times: Vec<f64> = report.records.iter().map(|r| r.time).collect();
-    times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    times.dedup();
-    let (mut t, mut lo, mut mid, mut hi) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut endpoints: Vec<Option<String>> = Vec::new();
+    for r in &report.records {
+        let e = endpoint_of(r);
+        if !endpoints.contains(&e) {
+            endpoints.push(e);
+        }
+    }
+    let (mut t, mut lo, mut mid, mut hi, mut of) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut sparse = Vec::new();
-    for time in &times {
-        let values: Vec<f64> = report
+    for endpoint in &endpoints {
+        let records: Vec<_> = report
             .records
             .iter()
-            .filter(|r| r.time == *time)
-            .filter_map(|r| r.simulated_observation)
+            .filter(|r| endpoint_of(r) == *endpoint)
             .collect();
-        if values.len() < minimum {
-            sparse.push(format!("{time} ({} values)", values.len()));
-            continue;
+        let mut times: Vec<f64> = records.iter().map(|r| r.time).collect();
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        times.dedup();
+        for time in &times {
+            let values: Vec<f64> = records
+                .iter()
+                .filter(|r| r.time == *time)
+                .filter_map(|r| r.simulated_observation)
+                .collect();
+            if values.len() < minimum {
+                sparse.push(match endpoint {
+                    Some(e) => format!("{e} at {time} ({} values)", values.len()),
+                    None => format!("{time} ({} values)", values.len()),
+                });
+                continue;
+            }
+            t.push(*time);
+            lo.push(quantile(&values, lower, QuantileType::Type7).0);
+            mid.push(quantile(&values, 0.5, QuantileType::Type7).0);
+            hi.push(quantile(&values, upper, QuantileType::Type7).0);
+            of.push(endpoint.clone());
         }
-        t.push(*time);
-        lo.push(quantile(&values, lower, QuantileType::Type7).0);
-        mid.push(quantile(&values, 0.5, QuantileType::Type7).0);
-        hi.push(quantile(&values, upper, QuantileType::Type7).0);
     }
+    let identity: Vec<RecordIdentity> = of
+        .iter()
+        .map(|e| RecordIdentity {
+            endpoint: e.clone(),
+            ..RecordIdentity::default()
+        })
+        .collect();
+    // Several endpoints are each their own ribbon and line.
+    let lines: Option<Vec<String>> =
+        (endpoints.len() > 1).then(|| of.iter().map(|e| e.clone().unwrap_or_default()).collect());
     let stat = crate::StatRecord {
         transform: "quantiles_by_time".into(),
-        algorithm: Some("Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time".into()),
+        algorithm: Some("Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects and replicates at each distinct time of each endpoint".into()),
         parameters: std::collections::BTreeMap::from([
             ("lower".to_string(), serde_json::json!(lower)),
             ("upper".to_string(), serde_json::json!(upper)),
@@ -257,6 +340,8 @@ pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usiz
         ymax: Some(hi),
     });
     band.stat = stat.clone();
+    band.identity = identity.clone();
+    band.group = lines.clone();
     let band_id = figure.push_series(band);
     if let Some(l) = figure.layers.iter_mut().find(|l| l.id == band_id) {
         l.mapping.y = None;
@@ -269,6 +354,8 @@ pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usiz
     median.x = crate::Positions::finite(t);
     median.y = crate::Positions::Numbers(mid);
     median.stat = stat;
+    median.identity = identity;
+    median.group = lines;
     figure.push_series(median);
     if !sparse.is_empty() {
         figure.notes.push(format!(
@@ -282,7 +369,8 @@ pub fn envelope(report: &SimulationReport, lower: f64, upper: f64, minimum: usiz
             "{failures} subject-replicate simulations failed and are in the denominator"
         ));
     }
-    figure
+    crate::split_by_endpoint(&mut figure, layout)?;
+    Ok(figure)
 }
 
 /// Which simulated value a sample takes.
@@ -377,7 +465,9 @@ mod tests {
         let report = report();
         let names = subjects(&report);
         assert!(!names.is_empty());
-        let all = crate::flat(&simulated_observations(&report, None, None));
+        let all = crate::flat(
+            &simulated_observations(&report, None, None, crate::GroupLayout::Panels).unwrap(),
+        );
         let with_value = report
             .records
             .iter()
@@ -397,7 +487,15 @@ mod tests {
             all.notes
         );
         assert!(all.series.iter().all(|s| s.role != SeriesRole::Predicted));
-        let one = crate::flat(&simulated_observations(&report, Some(&names[0]), Some(0)));
+        let one = crate::flat(
+            &simulated_observations(
+                &report,
+                Some(&names[0]),
+                Some(0),
+                crate::GroupLayout::Panels,
+            )
+            .unwrap(),
+        );
         let per_replicate: Vec<_> = report
             .records
             .iter()
@@ -410,7 +508,9 @@ mod tests {
         assert_eq!(one.point_count(), drawn + per_replicate.len());
         assert!(one.series.iter().any(|s| s.role == SeriesRole::Predicted));
         assert!(!one.notes.iter().any(|n| n.contains("select a subject")));
-        let replicate_only = crate::flat(&simulated_observations(&report, None, Some(1)));
+        let replicate_only = crate::flat(
+            &simulated_observations(&report, None, Some(1), crate::GroupLayout::Panels).unwrap(),
+        );
         assert_eq!(
             replicate_only.point_count(),
             report
@@ -430,7 +530,9 @@ mod tests {
         .unwrap();
         let report: SimulationReport = serde_json::from_slice(&bytes).unwrap();
         assert!(!report.failures.is_empty());
-        let spec = crate::flat(&simulated_observations(&report, None, None));
+        let spec = crate::flat(
+            &simulated_observations(&report, None, None, crate::GroupLayout::Panels).unwrap(),
+        );
         assert!(
             spec.notes
                 .iter()
@@ -444,14 +546,17 @@ mod tests {
     fn titles_name_the_selection_every_state_keeps_its_series_and_a_total_failure_is_a_note() {
         let mut report = report();
         let names = subjects(&report);
-        assert!(
-            crate::flat(&simulated_observations(&report, Some(&names[0]), None))
-                .title
-                .contains("every replicate")
-        );
-        assert!(crate::flat(&simulated_observations(&report, None, Some(2)))
-            .title
-            .ends_with("(replicate 2)"));
+        assert!(crate::flat(
+            &simulated_observations(&report, Some(&names[0]), None, crate::GroupLayout::Panels)
+                .unwrap()
+        )
+        .title
+        .contains("every replicate"));
+        assert!(crate::flat(
+            &simulated_observations(&report, None, Some(2), crate::GroupLayout::Panels).unwrap()
+        )
+        .title
+        .ends_with("(replicate 2)"));
         for (i, state) in [
             PredictionRecordState::Aggregate,
             PredictionRecordState::Missing,
@@ -462,7 +567,9 @@ mod tests {
         {
             report.records[i].record_state = *state;
         }
-        let spec = crate::flat(&simulated_observations(&report, None, None));
+        let spec = crate::flat(
+            &simulated_observations(&report, None, None, crate::GroupLayout::Panels).unwrap(),
+        );
         let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
         for role in [
             SeriesRole::Aggregate,
@@ -477,7 +584,9 @@ mod tests {
         ))
         .unwrap();
         let total: SimulationReport = serde_json::from_slice(&bytes).unwrap();
-        let spec = crate::flat(&simulated_observations(&total, None, None));
+        let spec = crate::flat(
+            &simulated_observations(&total, None, None, crate::GroupLayout::Panels).unwrap(),
+        );
         assert!(
             spec.notes
                 .iter()
@@ -485,6 +594,104 @@ mod tests {
             "{:?}",
             spec.notes
         );
+    }
+}
+
+#[cfg(test)]
+mod endpoint_tests {
+    use super::*;
+    use crate::{FacetScales, GroupLayout};
+
+    /// The oral replicates with each record given one of two endpoints by its row's parity.
+    fn two_endpoints() -> SimulationReport {
+        let bytes = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/simulation/reports/oral_simulation_replicates.json"
+        ))
+        .unwrap();
+        let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        for record in value["records"].as_array_mut().unwrap() {
+            let row = record["source_row"].as_u64().unwrap();
+            record["endpoint"] =
+                serde_json::json!(if row % 2 == 0 { "parent" } else { "metabolite" });
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn an_envelope_is_formed_per_endpoint_and_never_pools_two() {
+        use mantra_types::quantile::{quantile, QuantileType};
+        let report = two_endpoints();
+        let figure = envelope(&report, 0.05, 0.95, 1, GroupLayout::Panels).unwrap();
+        assert!(matches!(
+            &figure.facet,
+            Some(crate::Facet::Wrap { scales: FacetScales::FreeY, variables, .. })
+                if variables[0].column == "endpoint" && variables[0].levels.len() == 2
+        ));
+        let median = figure
+            .layers
+            .iter()
+            .find(|l| l.name == "median of the simulations")
+            .unwrap();
+        let table = figure.table(median.table.as_deref().unwrap()).unwrap();
+        let (x, y, e) = (
+            table.column("x").unwrap(),
+            table.column("y").unwrap(),
+            table.column("endpoint").unwrap(),
+        );
+        for row in 0..table.rows() {
+            let (time, endpoint) = (
+                x.values.number_at(row).unwrap(),
+                e.values.text_at(row).unwrap(),
+            );
+            let values: Vec<f64> = report
+                .records
+                .iter()
+                .filter(|r| r.time == time && r.endpoint.as_ref().is_some_and(|x| x.0 == endpoint))
+                .filter_map(|r| r.simulated_observation)
+                .collect();
+            assert_eq!(
+                y.values.number_at(row),
+                quantile(&values, 0.5, QuantileType::Type7).0,
+                "{endpoint} at {time}"
+            );
+        }
+        // Overlaid, the endpoints share one panel in their own colours, each line its own.
+        let overlay = envelope(&report, 0.05, 0.95, 1, GroupLayout::Overlay).unwrap();
+        assert!(overlay.facet.is_none() && overlay.fill.is_some());
+        assert!(
+            overlay.problems(&[]).is_empty(),
+            "{:?}",
+            overlay.problems(&[])
+        );
+    }
+
+    #[test]
+    fn a_trajectory_or_prediction_line_never_joins_two_endpoints() {
+        let report = two_endpoints();
+        let figure = trajectories(&report, None, 3, GroupLayout::Panels).unwrap();
+        let layer = &figure.layers[0];
+        let table = figure.table(layer.table.as_deref().unwrap()).unwrap();
+        let group = table
+            .column(layer.mapping.group.as_deref().unwrap())
+            .unwrap();
+        let endpoint = table.column("endpoint").unwrap();
+        let mut seen = std::collections::BTreeMap::new();
+        for row in 0..table.rows() {
+            let e = endpoint.values.text_at(row).unwrap();
+            let g = group.values.text_at(row).unwrap().to_string();
+            assert_eq!(seen.entry(g).or_insert(e.to_string()), e);
+        }
+        let subject = subjects(&report)[0].clone();
+        let one =
+            simulated_observations(&report, Some(&subject), Some(0), GroupLayout::Overlay).unwrap();
+        let line = one
+            .layers
+            .iter()
+            .find(|l| l.role == SeriesRole::Predicted)
+            .unwrap();
+        assert!(line.mapping.group.is_some());
+        assert!(one.problems(&[]).is_empty(), "{:?}", one.problems(&[]));
     }
 }
 

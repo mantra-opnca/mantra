@@ -6,6 +6,7 @@
 //! such, and every interval says which percentile, how many replicates and whether every
 //! simulated value was there.
 
+use crate::GroupLayout;
 use crate::{
     builder, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales, FacetVariable, Figure,
     Geom, IntervalDefinition, Layer, Mapping, Qualification, Scale, SeriesRole, StatRecord,
@@ -128,16 +129,6 @@ fn qualification(summary: &VpcSummary) -> Qualification {
     }
 }
 
-/// How a stratified check's strata are laid out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum StrataLayout {
-    /// One panel per stratum.
-    #[default]
-    Panels,
-    /// Every stratum in one panel, each in its own colour.
-    Overlay,
-}
-
 /// What a VPC figure draws besides its statistics.
 #[derive(Debug, Clone, Default)]
 pub struct VpcFigure {
@@ -146,7 +137,7 @@ pub struct VpcFigure {
     pub y_unit: Option<String>,
     /// The compared records themselves, beneath the statistics.
     pub points: bool,
-    pub layout: StrataLayout,
+    pub layout: GroupLayout,
 }
 
 /// The figure of a VPC summary.
@@ -179,7 +170,7 @@ pub fn vpc_figure(summary: &VpcSummary, options: &VpcFigure) -> Figure {
     if binless {
         figure.notes.push(binless_note(summary));
     }
-    let overlaid = stratified && options.layout == StrataLayout::Overlay && strata.len() > 1;
+    let overlaid = stratified && options.layout == GroupLayout::Overlay && strata.len() > 1;
     // Overlaid strata take their colour from the stratum column.
     let colour = |mapping: Mapping| Mapping {
         fill: overlaid.then(|| "stratum".to_string()),
@@ -510,7 +501,7 @@ pub fn censored_fraction_figure(summary: &VpcSummary, options: &VpcFigure) -> Op
     figure.analysis = Some(summary.kind.clone());
     let strata: Vec<String> = summary.strata.iter().map(|s| s.name.clone()).collect();
     let stratified = summary.request.stratify.is_some() && strata.len() > 1;
-    let overlaid = stratified && options.layout == StrataLayout::Overlay;
+    let overlaid = stratified && options.layout == GroupLayout::Overlay;
     let covariate = summary
         .request
         .stratify
@@ -760,7 +751,7 @@ mod tests {
         let overlaid = vpc_figure(
             &s,
             &VpcFigure {
-                layout: StrataLayout::Overlay,
+                layout: GroupLayout::Overlay,
                 points: true,
                 ..VpcFigure::default()
             },

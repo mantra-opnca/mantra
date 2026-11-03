@@ -952,13 +952,13 @@ def compare(summary, expected):
 FIGURES = [
     ("vpc", "vpc", ["--points"]),
     ("stratified_panels", "stratified", ["--points"]),
-    ("stratified_overlay", "stratified", ["--overlay"]),
+    ("stratified_overlay", "stratified", ["--layout", "overlay"]),
     ("pcvpc", "pcvpc", ["--points"]),
     ("rcvpc", "rcvpc_variability", ["--points"]),
     ("censored_fraction", "vpc", ["--censored-fraction"]),
     ("binless_kernel", "binless_kernel", ["--points"]),
     ("binless_aqr", "binless_aqr", ["--points"]),
-    ("binless_aqr_stratified", "binless_aqr_stratified", ["--overlay"]),
+    ("binless_aqr_stratified", "binless_aqr_stratified", ["--layout", "overlay"]),
     ("binless_censored_fraction", "binless_kernel", ["--censored-fraction"]),
     ("selected_last_dose", "selected_last_dose", ["--points"]),
 ]

@@ -268,6 +268,12 @@ pub struct Theme {
     #[serde(default)]
     pub notes: NotesDisplay,
     pub watermark: Watermark,
+    /// How ids are written on the figure (`crate::labels`); absent substitutes nothing.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::labels::DisplayLabels::is_default"
+    )]
+    pub labels: crate::labels::DisplayLabels,
 }
 
 fn role_styles(dark: bool) -> Vec<RoleStyle> {
@@ -389,6 +395,7 @@ impl Theme {
                 size: 64.0,
                 lifecycle: LifecycleMarks::default(),
             },
+            labels: crate::labels::DisplayLabels::default(),
         }
     }
 
@@ -453,7 +460,7 @@ impl Theme {
 
     /// Every problem with the theme; empty when a renderer can use it.
     pub fn problems(&self) -> Vec<String> {
-        let mut out = Vec::new();
+        let mut out = self.labels.problems();
         if self.schema_version != PLOT_THEME_SCHEMA {
             out.push(format!(
                 "schema_version: expected {PLOT_THEME_SCHEMA}, found {}",

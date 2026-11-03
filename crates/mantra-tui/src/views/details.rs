@@ -397,7 +397,7 @@ fn fit_lines(
             .unwrap_or_else(|| "—".into());
         out.push(Line::from(format!(
             "{:<12} {:>12} {:>8}  {}",
-            parameter.id,
+            app.shown(&parameter.id),
             fmt_num(parameter.value),
             rse,
             parameter.unit_symbol().unwrap_or_default()
@@ -583,7 +583,7 @@ fn diagnostics_lines(
     for effect in &report.eta_shrinkage {
         out.push(Line::from(format!(
             "{:<12} {:>8.1} {:>10} {:>10}",
-            effect.name,
+            app.shown(&effect.name),
             effect.sd_shrinkage_percent,
             fmt_num(effect.empirical_sd),
             fmt_num(effect.population_sd)

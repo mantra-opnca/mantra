@@ -622,6 +622,13 @@ parity_cases <- function() {
     case("plot shrinkage", "plot shrinkage",
       function(out) mantra::mantra_plot_shrinkage(plot_bundle),
       function(out) c("plot", "shrinkage", plot_bundle)),
+    case("plot random-effects", "plot random-effects",
+      function(out) mantra::mantra_plot_random_effects(
+        "validation/random_effect_transforms/reports/shash_skew_only.identity.diagnostics.json",
+        view = "qq", layout = "overlay"),
+      function(out) c("plot", "random-effects",
+        "validation/random_effect_transforms/reports/shash_skew_only.identity.diagnostics.json",
+        "--view", "qq", "--layout", "overlay")),
     case("plot simulation", "plot simulation",
       function(out) mantra::mantra_plot_simulation(
         "validation/simulation/reports/oral_simulation_replicates.json", replicate = 0),
@@ -673,8 +680,8 @@ parity_cases <- function() {
         "--reference", "a", "--metric", "cmax", "--half-eye", "--band", "0.8:1.25")),
     case("plot vpc", "plot vpc",
       function(out) mantra::mantra_plot_vpc("validation/vpc/reports/summaries/stratified.json",
-        overlay = TRUE, unit = "mg/L"),
-      function(out) c("plot", "vpc", "validation/vpc/reports/summaries/stratified.json", "--overlay",
+        layout = "overlay", unit = "mg/L"),
+      function(out) c("plot", "vpc", "validation/vpc/reports/summaries/stratified.json", "--layout", "overlay",
         "--unit", "mg/L")),
     # Issue #87, slice 3: a VPC of the golden fit, from a simulation of the fitted model each side
     # makes with the same seed.

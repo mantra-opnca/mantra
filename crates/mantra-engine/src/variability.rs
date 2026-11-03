@@ -463,6 +463,12 @@ pub struct ShashEbeDiagnostic {
     pub sample_excess_kurtosis: f64,
     pub shash_epsilon: f64,
     pub shash_delta: f64,
+    /// The fitted SHASH location `mu` and scale `sigma` (`r = (eta - mu) / sigma`), where the
+    /// SHASH fit ran (the score gate rejected the Gaussian null); absent where it was screened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_location: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_scale: Option<f64>,
     pub gaussian_nll: f64,
     pub shash_nll: f64,
     /// Rao score statistic in the nuisance-adjusted $(\epsilon, \tau=\log\delta)$ block.
@@ -723,6 +729,7 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
     let score_p_value = math::exp(-0.5 * score_statistic).clamp(0.0, 1.0);
     let score_rejects_gaussian = score_statistic > SHASH_SCORE_THRESHOLD_95;
 
+    let mut location_scale = None;
     let (best_eps, best_del, shash_nll, iterations, evaluations, gradient_norms, eps_se, del_se) =
         if score_rejects_gaussian {
             let fitted = optimize_shash_trust_region([mean, math::ln(mle_sd), 0.0, 0.0], etas)?;
@@ -743,6 +750,7 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
                 ));
             }
             let delta = math::exp(fitted.xi[3]);
+            location_scale = Some((fitted.xi[0], math::exp(fitted.xi[1])));
             (
                 fitted.xi[2],
                 delta,
@@ -795,6 +803,8 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
         sample_excess_kurtosis,
         shash_epsilon: best_eps,
         shash_delta: best_del,
+        shash_location: location_scale.map(|(mu, _)| mu),
+        shash_scale: location_scale.map(|(_, sigma)| sigma),
         gaussian_nll,
         shash_nll,
         score_statistic,

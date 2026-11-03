@@ -6,8 +6,9 @@
 
 use crate::comparison::{information_spectrum, SpectrumRun};
 use crate::distribution::correlation_scale;
-use crate::forest::{ForestLayout, ForestRequest, ForestRow, ItemAxes, RowDensity};
+use crate::forest::{ForestRequest, ForestRow, ItemAxes, RowDensity};
 use crate::source::{QualifiedEstimate, QualifiedEstimateSource};
+use crate::GroupLayout;
 use crate::{
     builder, Column, ColumnRole, DataTable, Figure, Geom, IntervalDefinition, Layer, Mapping,
     Qualification, ReferenceLine, Scale, SeriesRole, SourceRef, StatRecord, Transform,
@@ -159,7 +160,7 @@ pub struct ModelForest {
     /// The distribution behind each estimate above it: the report's successful parameter draws
     /// (natural scale), else the normal its Wald interval implies.
     pub half_eye: bool,
-    pub layout: ForestLayout,
+    pub layout: GroupLayout,
 }
 
 /// The estimates of every run with a `level` Wald interval (see [`crate::forest`]): a panel per
@@ -536,7 +537,7 @@ mod tests {
                 scale: IntervalScale::Natural,
                 relative_to: None,
                 half_eye: false,
-                layout: ForestLayout::Overlay,
+                layout: GroupLayout::Overlay,
             },
         )
         .unwrap();
@@ -577,7 +578,7 @@ mod tests {
                 scale: IntervalScale::Chart,
                 relative_to: None,
                 half_eye: false,
-                layout: ForestLayout::Overlay,
+                layout: GroupLayout::Overlay,
             },
         )
         .unwrap();
@@ -614,7 +615,7 @@ mod tests {
             scale: IntervalScale::Natural,
             relative_to: Some("base".into()),
             half_eye: true,
-            layout: ForestLayout::Overlay,
+            layout: GroupLayout::Overlay,
         };
         let figure = forest("estimates", &runs, &request).unwrap();
         assert!(

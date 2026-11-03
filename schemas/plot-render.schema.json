@@ -1,5 +1,28 @@
 {
   "$defs": {
+    "AppliedLabel": {
+      "additionalProperties": false,
+      "description": "One substitution a rendering made.",
+      "properties": {
+        "exact": {
+          "description": "The id as the figure holds it.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "`abbreviation`, or the rule set and pattern that wrote it.",
+          "type": "string"
+        },
+        "shown": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exact",
+        "shown",
+        "rule"
+      ],
+      "type": "object"
+    },
     "BuilderId": {
       "additionalProperties": false,
       "description": "The builder that wrote a figure.",
@@ -38,6 +61,13 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "display_labels": {
+      "description": "Each id the theme's display labels wrote otherwise, and the rule that did.",
+      "items": {
+        "$ref": "#/$defs/AppliedLabel"
+      },
+      "type": "array"
     },
     "dpi": {
       "description": "Pixels per inch of a raster; recorded for an SVG too, as the size it was laid out for.",

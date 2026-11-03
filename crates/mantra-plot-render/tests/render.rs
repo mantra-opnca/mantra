@@ -443,6 +443,74 @@ fn a_lifecycle_state_draws_its_theme_mark_unless_a_watermark_is_given() {
 }
 
 #[test]
+fn display_labels_write_ids_on_the_drawing_and_keep_them_exact_in_the_metadata() {
+    let mut figure = estimates();
+    let ids = [
+        "omega_variance[ETA_CL]",
+        "omega_covariance[ETA_V,ETA_CL]",
+        "SIGMA_ADD",
+    ];
+    figure.y = Scale::Discrete {
+        label: "parameter".into(),
+        levels: ids.iter().map(|s| s.to_string()).collect(),
+    };
+    for table in &mut figure.tables {
+        for column in &mut table.columns {
+            if let ColumnValues::Category { levels, .. } = &mut column.values {
+                *levels = ids.iter().map(|s| s.to_string()).collect();
+            }
+        }
+    }
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    let plain = render_svg(&figure, &theme("light"), &RenderSettings::default()).unwrap();
+    let mut labelled = Theme::light();
+    labelled.labels = DisplayLabels::greek(false);
+    let labelled = resolve(&labelled, &[]).unwrap();
+    // The built-in themes are unchanged by the setting's existence; a theme that sets it differs.
+    assert_ne!(labelled.digest, theme("light").digest);
+    let shown = render_svg(&figure, &labelled, &RenderSettings::default()).unwrap();
+    for (exact, symbol) in [
+        ("omega_variance[ETA_CL]", "ω²(CL)"),
+        ("omega_covariance[ETA_V,ETA_CL]", "ω(V, CL)"),
+        ("SIGMA_ADD", "σ_add"),
+    ] {
+        assert!(plain.svg.contains(&format!(">{exact}<")), "{exact}");
+        assert!(shown.svg.contains(&format!(">{symbol}<")), "{symbol}");
+        assert!(!shown.svg.contains(&format!(">{exact}<")), "{exact}");
+        assert!(shown
+            .display_labels
+            .iter()
+            .any(|a| a.exact == exact && a.shown == symbol));
+    }
+    // The figure drawn is the exact one: its digest and its metadata name the ids.
+    assert_eq!(shown.figure_digest, plain.figure_digest);
+    let start = shown.svg.find("<![CDATA[").unwrap() + 9;
+    let end = shown.svg.find("]]></metadata>").unwrap();
+    let metadata: serde_json::Value = serde_json::from_str(&shown.svg[start..end]).unwrap();
+    assert_eq!(metadata["figure_digest"], plain.figure_digest.as_str());
+    assert_eq!(metadata["display_labels"].as_array().unwrap().len(), 3);
+    assert!(plain.display_labels.is_empty());
+    // The ASCII form, and a theme whose rules cannot be compiled, refused by name.
+    let mut ascii = Theme::light();
+    ascii.labels = DisplayLabels::greek(true);
+    let ascii = render_svg(
+        &figure,
+        &resolve(&ascii, &[]).unwrap(),
+        &RenderSettings::default(),
+    )
+    .unwrap();
+    assert!(ascii.svg.contains(">omega^2(CL)<"));
+    let mut runic = Theme::light();
+    runic.labels.rule_sets = vec!["runic".into()];
+    let error = resolve(&runic, &[]).unwrap_err().join("; ");
+    assert!(error.contains("`runic`"), "{error}");
+}
+
+#[test]
 fn the_png_has_the_requested_pixels_and_dpi() {
     let settings = RenderSettings {
         width: 600.0,

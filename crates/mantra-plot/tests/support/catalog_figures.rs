@@ -5,7 +5,7 @@ use mantra_plot::distribution::{self, Group, Spread};
 use mantra_plot::stat::{
     Bins, BoxRequest, Closed, DensityRequest, HistogramRequest, Normalization,
 };
-use mantra_plot::{uncertainty, Figure, Scale};
+use mantra_plot::{uncertainty, Figure, GroupLayout, Scale};
 
 pub fn catalog() -> Vec<(&'static str, Figure)> {
     let groups = vec![
@@ -130,7 +130,7 @@ pub fn catalog() -> Vec<(&'static str, Figure)> {
             scale: uncertainty::IntervalScale::Natural,
             relative_to: Some("base".into()),
             half_eye: true,
-            layout: mantra_plot::forest::ForestLayout::Overlay,
+            layout: mantra_plot::GroupLayout::Overlay,
         },
     )
     .unwrap();
@@ -193,16 +193,16 @@ pub fn catalog() -> Vec<(&'static str, Figure)> {
     vec![
         ("residual_histogram", residual_histogram(&diagnostics, ResidualKind::Cwres, None).unwrap()),
         ("residual_qq", residual_qq(&diagnostics, ResidualKind::Cwres, None).unwrap()),
-        ("trajectories", mantra_plot::simulation::trajectories(&simulation, None, 50)),
-        ("envelope", mantra_plot::simulation::envelope(&simulation, 0.05, 0.95, 5)),
-        ("forest", uncertainty::forest("Estimates with 95% intervals", &runs, &uncertainty::ModelForest { level: 0.95, scale: uncertainty::IntervalScale::Natural, relative_to: None, half_eye: false, layout: mantra_plot::forest::ForestLayout::Overlay }).unwrap()),
+        ("trajectories", mantra_plot::simulation::trajectories(&simulation, None, 50, GroupLayout::Panels).unwrap()),
+        ("envelope", mantra_plot::simulation::envelope(&simulation, 0.05, 0.95, 5, GroupLayout::Panels).unwrap()),
+        ("forest", uncertainty::forest("Estimates with 95% intervals", &runs, &uncertainty::ModelForest { level: 0.95, scale: uncertainty::IntervalScale::Natural, relative_to: None, half_eye: false, layout: mantra_plot::GroupLayout::Overlay }).unwrap()),
         ("forest_relative", relative),
         ("forest_exposure", exposure),
         ("correlation", uncertainty::correlation("Correlation of the estimates", &report, 0.05).unwrap()),
         ("spectrum", uncertainty::spectrum("fit", &report).unwrap()),
-        ("histogram", distribution::histogram("Cmax by dose", value.clone(), &groups, &hist).unwrap()),
-        ("density", distribution::density("Cmax density by dose", value.clone(), &groups, &density).unwrap()),
-        ("ecdf", distribution::ecdf("Cmax empirical CDF", value.clone(), &groups).unwrap()),
+        ("histogram", distribution::histogram("Cmax by dose", value.clone(), &groups, &hist, GroupLayout::Panels).unwrap()),
+        ("density", distribution::density("Cmax density by dose", value.clone(), &groups, &density, GroupLayout::Panels).unwrap()),
+        ("ecdf", distribution::ecdf("Cmax empirical CDF", value.clone(), &groups, GroupLayout::Panels).unwrap()),
         ("qq", distribution::normal_qq("Normal QQ of CWRES", "CWRES", &groups[0].values.iter().map(|v| v - 4.0).collect::<Vec<_>>()).unwrap()),
         ("box", distribution::boxes("Cmax by dose", value.clone(), &groups, &BoxRequest::default()).unwrap()),
         ("violin", distribution::violins("Cmax by dose", value.clone(), &groups, &density).unwrap()),

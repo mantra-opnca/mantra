@@ -168,6 +168,12 @@ pub struct EtaShrinkage {
     pub shash_epsilon: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shash_delta: Option<f64>,
+    /// The fitted SHASH location and scale, where the SHASH fit ran (see
+    /// `ShashEbeDiagnostic::shash_location`): with epsilon and delta, the fitted density.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_location: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_scale: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shash_deviance: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1467,6 +1473,8 @@ pub fn compute_population_diagnostics(
             sample_excess_kurtosis: shash.as_ref().map(|value| value.sample_excess_kurtosis),
             shash_epsilon: shash.as_ref().map(|value| value.shash_epsilon),
             shash_delta: shash.as_ref().map(|value| value.shash_delta),
+            shash_location: shash.as_ref().and_then(|value| value.shash_location),
+            shash_scale: shash.as_ref().and_then(|value| value.shash_scale),
             shash_deviance: shash.as_ref().map(|value| value.deviance),
             shash_p_value: shash.as_ref().map(|value| value.p_value),
             shash_score_statistic: shash.as_ref().map(|value| value.score_statistic),

@@ -64,8 +64,8 @@ fn figures() -> Vec<Figure> {
             None,
         ),
         eta_shrinkage(&diagnostics),
-        simulated_observations(&simulation, None, None),
-        simulated_observations(&partial, None, None),
+        simulated_observations(&simulation, None, None, mantra_plot::GroupLayout::Panels).unwrap(),
+        simulated_observations(&partial, None, None, mantra_plot::GroupLayout::Panels).unwrap(),
         estimate_differences("a", &["b"], &rows, Some("90% draw interval"), None),
         information_spectrum(
             &[SpectrumRun {

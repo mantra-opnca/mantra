@@ -6,6 +6,7 @@
 //! field to the specification.
 
 use crate::stat::{self, BoxRequest, DensityRequest, HistogramRequest, StatError};
+use crate::GroupLayout;
 use crate::{
     builder, ColorScale, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales,
     FacetVariable, Figure, Geom, Layer, Mapping, PaletteKind, PositionRecord, ReferenceLine, Scale,
@@ -96,17 +97,21 @@ fn values_table(id: &str, groups: &[Group]) -> DataTable {
         .with(Column::finite("row", index).with_role(ColumnRole::SourceRow))
 }
 
-fn wrap_by_group(groups: &[Group], label: &str, scales: FacetScales) -> Option<Facet> {
-    (groups.len() > 1).then(|| Facet::Wrap {
-        variables: vec![FacetVariable {
-            column: "group".into(),
-            label: label.into(),
-            levels: names(groups),
-        }],
-        columns: (groups.len() as f64).sqrt().ceil() as u32,
-        scales,
-        empty: EmptyPanels::Show,
-    })
+/// Several groups in a panel each, or overlaid in their own colours.
+fn split_groups(
+    figure: &mut Figure,
+    groups: &[Group],
+    layout: GroupLayout,
+) -> Result<(), StatError> {
+    crate::split_by(
+        figure,
+        "group",
+        "group",
+        names(groups),
+        layout,
+        FacetScales::Fixed,
+    )
+    .map_err(StatError)
 }
 
 fn group_column(name: &str, rows: usize, groups: &[Group]) -> Column {
@@ -115,12 +120,14 @@ fn group_column(name: &str, rows: usize, groups: &[Group]) -> Column {
     Column::category("group", levels, vec![code; rows])
 }
 
-/// A histogram per group (a panel each where there are several).
+/// A histogram per group: a panel each where there are several, or overlaid in their own
+/// colours.
 pub fn histogram(
     title: &str,
     value: Scale,
     groups: &[Group],
     request: &HistogramRequest,
+    layout: GroupLayout,
 ) -> Result<Figure, StatError> {
     let mut figure = Figure::new(
         title,
@@ -158,17 +165,18 @@ pub fn histogram(
             ));
         }
     }
-    figure.facet = wrap_by_group(groups, "group", FacetScales::Fixed);
+    split_groups(&mut figure, groups, layout)?;
     count_notes(&mut figure, groups);
     Ok(figure)
 }
 
-/// A kernel density per group, as a filled area.
+/// A kernel density per group, as a filled area: a panel each, or overlaid in their own colours.
 pub fn density(
     title: &str,
     value: Scale,
     groups: &[Group],
     request: &DensityRequest,
+    layout: GroupLayout,
 ) -> Result<Figure, StatError> {
     let mut figure = Figure::new(
         title,
@@ -193,13 +201,18 @@ pub fn density(
         l.stat = d.stat(request);
         figure.layers.push(l);
     }
-    figure.facet = wrap_by_group(groups, "group", FacetScales::Fixed);
+    split_groups(&mut figure, groups, layout)?;
     count_notes(&mut figure, groups);
     Ok(figure)
 }
 
-/// The empirical CDF of each group, as steps, groups told apart by panel.
-pub fn ecdf(title: &str, value: Scale, groups: &[Group]) -> Result<Figure, StatError> {
+/// The empirical CDF of each group, as steps, groups in panels or overlaid in their own colours.
+pub fn ecdf(
+    title: &str,
+    value: Scale,
+    groups: &[Group],
+    layout: GroupLayout,
+) -> Result<Figure, StatError> {
     let mut figure = Figure::new(title, value, Scale::continuous("cumulative proportion"));
     builder::stamp(&mut figure, "ecdf");
     for (i, g) in groups.iter().enumerate() {
@@ -223,7 +236,7 @@ pub fn ecdf(title: &str, value: Scale, groups: &[Group]) -> Result<Figure, StatE
         l.stat = stat;
         figure.layers.push(l);
     }
-    figure.facet = wrap_by_group(groups, "group", FacetScales::Fixed);
+    split_groups(&mut figure, groups, layout)?;
     count_notes(&mut figure, groups);
     Ok(figure)
 }
@@ -1063,6 +1076,47 @@ mod tests {
     }
 
     #[test]
+    fn groups_are_panels_or_one_panel_coloured_by_group_and_never_both() {
+        let g = groups();
+        let value = Scale::continuous("value");
+        let panels = ecdf("e", value.clone(), &g, GroupLayout::Panels).unwrap();
+        assert!(panels.facet.is_some() && panels.fill.is_none());
+        let overlay = ecdf("e", value, &g, GroupLayout::Overlay).unwrap();
+        assert!(overlay.facet.is_none());
+        assert!(
+            matches!(&overlay.fill, Some(ColorScale::Discrete { levels, .. }) if levels.len() == g.len())
+        );
+        // Each step reads the group column for its colour and is drawn one line per group.
+        assert!(overlay
+            .layers
+            .iter()
+            .all(|l| l.mapping.fill.as_deref() == Some("group")
+                && l.mapping.group.as_deref() == Some("group")));
+        assert!(
+            overlay.problems(&[]).is_empty(),
+            "{:?}",
+            overlay.problems(&[])
+        );
+        // A figure whose colours already show something is not overlaid over them.
+        let mut coloured = panels.clone();
+        coloured.facet = None;
+        coloured.fill = Some(ColorScale::Discrete {
+            label: "dose".into(),
+            levels: vec!["a".into()],
+        });
+        let error = crate::split_by(
+            &mut coloured,
+            "group",
+            "group",
+            vec!["a".into(), "b".into()],
+            GroupLayout::Overlay,
+            FacetScales::Fixed,
+        )
+        .unwrap_err();
+        assert!(error.contains("already show"), "{error}");
+    }
+
+    #[test]
     fn every_catalog_figure_is_valid_and_records_its_statistic() {
         let g = groups();
         let value = Scale::continuous("value");
@@ -1072,9 +1126,16 @@ mod tests {
             normalization: Normalization::Count,
         };
         let figures = vec![
-            histogram("h", value.clone(), &g, &request).unwrap(),
-            density("d", value.clone(), &g, &DensityRequest::default()).unwrap(),
-            ecdf("e", value.clone(), &g).unwrap(),
+            histogram("h", value.clone(), &g, &request, GroupLayout::Panels).unwrap(),
+            density(
+                "d",
+                value.clone(),
+                &g,
+                &DensityRequest::default(),
+                GroupLayout::Panels,
+            )
+            .unwrap(),
+            ecdf("e", value.clone(), &g, GroupLayout::Panels).unwrap(),
             normal_qq("q", "value", &g[0].values).unwrap(),
             boxes("b", value.clone(), &g, &BoxRequest::default()).unwrap(),
             violins("v", value.clone(), &g, &DensityRequest::default()).unwrap(),
@@ -1135,11 +1196,21 @@ mod tests {
             ),
             paired(
                 "p",
-                value,
+                value.clone(),
                 "day 1",
                 "day 8",
                 &[("s1".into(), 1.0, 2.0), ("s2".into(), 3.0, 2.5)],
             ),
+            histogram("ho", value.clone(), &g, &request, GroupLayout::Overlay).unwrap(),
+            density(
+                "do",
+                value.clone(),
+                &g,
+                &DensityRequest::default(),
+                GroupLayout::Overlay,
+            )
+            .unwrap(),
+            ecdf("eo", value.clone(), &g, GroupLayout::Overlay).unwrap(),
         ];
         for f in &figures {
             assert!(
@@ -1215,13 +1286,6 @@ pub struct TimeSample {
     pub values: Vec<f64>,
 }
 
-/// Whether a time ridgeline's groups share one panel (told apart by fill) or take a panel each.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RidgeLayout {
-    Overlay,
-    Panels,
-}
-
 /// How ridge heights compare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RidgeHeights {
@@ -1252,7 +1316,7 @@ pub struct TimeRidgeRequest {
     /// The tallest ridge's height in multiples of the time step: above 1 ridges run into the
     /// ones before them, nearer ones hiding farther.
     pub overlap: f64,
-    pub layout: RidgeLayout,
+    pub layout: GroupLayout,
 }
 
 /// The distribution of a quantity at each time as a ridge (a density) rising from its time, time
@@ -1385,7 +1449,7 @@ pub fn time_ridgeline(
             groups.clone(),
             group.iter().map(code).collect(),
         ));
-    if request.layout == RidgeLayout::Panels {
+    if request.layout == GroupLayout::Panels {
         let codes = group.iter().map(code).collect();
         table = table.with(Column::category("panel", groups.clone(), codes));
     }
@@ -1408,7 +1472,7 @@ pub fn time_ridgeline(
     layer.in_legend = false;
     // One group per panel: occluding outlines, nearer ridges hiding farther. Overlaid groups:
     // outlines alone by default, so both show at a time.
-    let overlaid = request.layout == RidgeLayout::Overlay && groups.len() > 1;
+    let overlaid = request.layout == GroupLayout::Overlay && groups.len() > 1;
     let fill = request.fill.unwrap_or(if overlaid {
         RidgeFill::Transparent
     } else {
@@ -1462,7 +1526,7 @@ pub fn time_ridgeline(
         label: "".into(),
         levels: groups.clone(),
     });
-    if request.layout == RidgeLayout::Panels && groups.len() > 1 {
+    if request.layout == GroupLayout::Panels && groups.len() > 1 {
         figure.facet = Some(Facet::Wrap {
             variables: vec![FacetVariable {
                 column: "panel".into(),
@@ -1520,7 +1584,7 @@ mod ridge_tests {
             .collect()
     }
 
-    fn request(heights: RidgeHeights, layout: RidgeLayout) -> TimeRidgeRequest {
+    fn request(heights: RidgeHeights, layout: GroupLayout) -> TimeRidgeRequest {
         TimeRidgeRequest {
             density: DensityRequest {
                 cut: 1.0,
@@ -1557,7 +1621,7 @@ mod ridge_tests {
             value.clone(),
             time.clone(),
             &samples("a", 5.0),
-            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay),
+            &request(RidgeHeights::PerRidge, GroupLayout::Overlay),
         )
         .unwrap();
         assert!(per.problems(&[]).is_empty(), "{:?}", per.problems(&[]));
@@ -1572,7 +1636,7 @@ mod ridge_tests {
             value,
             time,
             &samples("a", 5.0),
-            &request(RidgeHeights::Shared, RidgeLayout::Overlay),
+            &request(RidgeHeights::Shared, GroupLayout::Overlay),
         )
         .unwrap();
         let h = heights(&shared);
@@ -1590,7 +1654,7 @@ mod ridge_tests {
             Scale::continuous("c"),
             Scale::continuous("t"),
             &both,
-            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay),
+            &request(RidgeHeights::PerRidge, GroupLayout::Overlay),
         )
         .unwrap();
         assert_eq!(
@@ -1605,7 +1669,7 @@ mod ridge_tests {
             Scale::continuous("c"),
             Scale::continuous("t"),
             &both,
-            &request(RidgeHeights::PerRidge, RidgeLayout::Panels),
+            &request(RidgeHeights::PerRidge, GroupLayout::Panels),
         )
         .unwrap();
         assert!(
@@ -1627,7 +1691,7 @@ mod ridge_tests {
             Scale::continuous("c").with_transform(crate::Transform::Log10),
             Scale::continuous("t"),
             &s,
-            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay),
+            &request(RidgeHeights::PerRidge, GroupLayout::Overlay),
         )
         .unwrap();
         assert!(
@@ -1649,7 +1713,7 @@ mod ridge_tests {
             Scale::continuous("c"),
             Scale::continuous("t"),
             &s[..1],
-            &request(RidgeHeights::PerRidge, RidgeLayout::Overlay)
+            &request(RidgeHeights::PerRidge, GroupLayout::Overlay)
         )
         .is_err());
     }

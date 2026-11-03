@@ -385,7 +385,7 @@ level k" is a `first_attainment` of `>= k` as an incidence. Every interval is th
 `mantra plot vpc SUMMARY` draws, per stratum: each simulated percentile's interval as a ribbon (the
 outer percentiles one colour, the median another), the replicates' median of each percentile dashed in
 its ribbon's colour, and the observed percentiles in ink with their points; `--points` adds the compared
-records beneath, faint. A stratified check is one panel per stratum, or with `--overlay` one panel with
+records beneath, faint. A stratified check is one panel per stratum, or with `--layout overlay` one panel with
 the strata told apart by colour. A corrected check is titled as one. `--censored-fraction` draws the
 fraction below the limit instead. The notes say which percentiles are undefined where, the design
 assumptions, whether the check is fixed-estimate, and each interval's definition; a theme's `notes:
@@ -394,9 +394,9 @@ count|hidden` keeps them in the metadata only.
 For a categorical check `mantra plot vpc` draws a panel per category: the replicates' interval of the
 proportion as a ribbon, their median dashed, the observed proportion with its points (a binless
 check draws curves at its grid points, without points, and states its smoothing in the notes). Strata
-are rows of panels, or overlaid in colours with `--overlay`. For a Kaplan-Meier check it draws the observed
+are rows of panels, or overlaid in colours with `--layout overlay`. For a Kaplan-Meier check it draws the observed
 curve as a step function to its last time over the replicates' interval and median at the declared
-times. Strata are panels, or overlaid with `--overlay`.
+times. Strata are panels, or overlaid with `--layout overlay`.
 
 For a derived-metric check `mantra plot vpc SUMMARY --view NAME` draws one view (the first where none is
 named): a series view as a continuous VPC; an incidence as each cause's observed step function over the

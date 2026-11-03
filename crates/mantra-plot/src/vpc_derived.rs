@@ -9,8 +9,9 @@
 //!   observed share as points.
 //! * `distribution`: per quantile (panels per stratum), the same.
 
-use crate::vpc::{StrataLayout, VpcFigure};
+use crate::vpc::VpcFigure;
 use crate::vpc_discrete::{category_column, percent, qualification, stamp, stat, unit_scale};
+use crate::GroupLayout;
 use crate::{
     builder, ColorScale, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales,
     FacetVariable, Figure, Geom, IntervalDefinition, Layer, Mapping, Scale, SeriesRole, StatRecord,
@@ -72,7 +73,7 @@ fn common_notes(figure: &mut Figure, summary: &DerivedMetricVpcSummary, view: &s
 pub fn derived_figure(
     summary: &DerivedMetricVpcSummary,
     index: usize,
-    layout: StrataLayout,
+    layout: GroupLayout,
 ) -> Result<Figure, String> {
     let view = summary
         .views
@@ -321,7 +322,7 @@ fn incidence_figure(
     causes: &[String],
     strata_summaries: &[EventStratum],
     start: f64,
-    layout: StrataLayout,
+    layout: GroupLayout,
 ) -> Figure {
     let causes = &causes.to_vec();
     let mut figure = Figure::new(
@@ -333,7 +334,7 @@ fn incidence_figure(
     figure.analysis = Some("derived_metric_vpc".into());
     let strata: Vec<String> = strata_summaries.iter().map(|s| s.name.clone()).collect();
     let stratified = summary.request.stratify.is_some() && strata.len() > 1;
-    let overlaid = stratified && layout == StrataLayout::Overlay;
+    let overlaid = stratified && layout == GroupLayout::Overlay;
     let fill = overlaid.then(|| "stratum".to_string());
     let (mut t, mut lo, mut med, mut hi, mut sc, mut st, mut sg) = (
         Vec::new(),

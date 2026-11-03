@@ -236,6 +236,7 @@ pub fn observations_with_predictions(
                     population_prediction: r.pred,
                     record_state: state_word(r.record_state).to_string(),
                     source_row: Some(r.source_row as u64),
+                    endpoint: r.endpoint.as_ref().map(|e| e.0.clone()),
                 })
                 .collect(),
         })
@@ -346,6 +347,7 @@ pub fn residual_histogram(
         Scale::continuous(name.clone()),
         &[crate::distribution::Group::new(name.clone(), values)],
         &request,
+        crate::GroupLayout::Panels,
     )?;
     builder::stamp(&mut figure, "residual_histogram");
     let grid: Vec<f64> = (0..=200).map(|i| -4.0 + 8.0 * i as f64 / 200.0).collect();

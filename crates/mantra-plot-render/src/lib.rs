@@ -93,6 +93,8 @@ pub struct Rendered {
     pub svg: String,
     /// Facts about this rendering (values off a log scale, ...), also printed on the figure.
     pub rendered_notes: Vec<String>,
+    /// Each id the theme's display labels wrote otherwise (`mantra_plot_spec::labels`).
+    pub display_labels: Vec<mantra_plot_spec::AppliedLabel>,
     pub figure_digest: String,
     pub theme_digest: String,
 }
@@ -123,10 +125,11 @@ pub fn render_svg_with(
             settings.width, settings.height
         )));
     }
-    let (scene, rendered_notes) = layout::layout(figure, theme, settings, drawers)?;
+    let (scene, rendered_notes, display_labels) = layout::layout(figure, theme, settings, drawers)?;
     Ok(Rendered {
         svg: scene.to_svg(),
         rendered_notes,
+        display_labels,
         figure_digest: figure.digest(),
         theme_digest: theme.digest.clone(),
     })

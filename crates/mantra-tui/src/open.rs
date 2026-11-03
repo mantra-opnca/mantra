@@ -81,6 +81,9 @@ pub struct PredictionSummary {
     pub record_state: String,
     #[serde(default)]
     pub source_row: Option<u64>,
+    /// The record's endpoint index (absent for the first).
+    #[serde(default)]
+    pub endpoint: usize,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
