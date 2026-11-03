@@ -7984,6 +7984,7 @@ affine in its state ({})",
             self.binding
                 .resolved_covariates
                 .iter()
+                .chain(&self.omega_leaf_values)
                 .map(|(id, value)| (id.clone(), *value)),
         );
         let mut times = Vec::new();
@@ -8215,10 +8216,13 @@ changes within the subject, so the instant would move with it (issue #303)",
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        // An `omega` leaf (issue #97) resolves through this map like a covariate; without it a
+        // model that reads one had no individual parameters, and so no diagnostics.
         fixed.extend(
             self.binding
                 .resolved_covariates
                 .iter()
+                .chain(&self.omega_leaf_values)
                 .map(|(id, value)| (id.clone(), *value)),
         );
         let random: BTreeMap<_, _> = self
