@@ -11,6 +11,7 @@ pub mod diagnostics;
 pub mod distribution;
 pub mod fit;
 pub mod forest;
+pub mod nca;
 pub mod simulation;
 pub mod source;
 pub mod stat;

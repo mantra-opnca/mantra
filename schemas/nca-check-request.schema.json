@@ -1,0 +1,454 @@
+{
+  "$defs": {
+    "BlqRule": {
+      "additionalProperties": false,
+      "description": "The below-limit rule by position, as opnca's conventional policy reads it: `predose` at or\nbefore the dose time, `terminal` after the dose with no quantifiable value later, `postdose`\nany other.",
+      "properties": {
+        "postdose": {
+          "$ref": "#/$defs/BlqTreatment"
+        },
+        "predose": {
+          "$ref": "#/$defs/BlqTreatment"
+        },
+        "terminal": {
+          "$ref": "#/$defs/BlqTreatment"
+        }
+      },
+      "required": [
+        "predose",
+        "postdose",
+        "terminal"
+      ],
+      "type": "object"
+    },
+    "BlqTreatment": {
+      "description": "What a below-limit value becomes.",
+      "enum": [
+        "exclude",
+        "zero",
+        "half_lloq",
+        "lloq_over_sqrt2"
+      ],
+      "type": "string"
+    },
+    "DoseSelection": {
+      "description": "Which doses start a profile.",
+      "oneOf": [
+        {
+          "enum": [
+            "first",
+            "last"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "each",
+          "description": "One profile per dose.",
+          "type": "string"
+        }
+      ]
+    },
+    "FailurePolicy": {
+      "oneOf": [
+        {
+          "const": "keep_in_denominator",
+          "description": "A failed replicate's absent values stay in the denominator, counted; its statistics are\nformed from the values it has.",
+          "type": "string"
+        },
+        {
+          "const": "refuse",
+          "description": "Any absent simulated value refuses the check.",
+          "type": "string"
+        }
+      ]
+    },
+    "IvBolusC0": {
+      "description": "An IV-bolus profile with no sample at the dose time.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "Integrate from the first sample, flagging the profile `leading_area_missing`.",
+          "type": "string"
+        },
+        {
+          "const": "back_extrapolate",
+          "description": "Add the area from the dose time by a log-linear back-extrapolation from the first two\nsamples (opnca only).",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "$ref": "#/$defs/NcaMetric"
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "metric",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "NcaMetric": {
+      "description": "An NCA metric, by the token opnca and this request share.",
+      "enum": [
+        "cmax",
+        "tmax",
+        "cmin",
+        "tmin",
+        "clast",
+        "tlast",
+        "auclast",
+        "lambda_z",
+        "half_life",
+        "aucinf_obs",
+        "aucinf_pred",
+        "pct_auc_extrapolated",
+        "cl",
+        "cl_f",
+        "vz",
+        "vz_f",
+        "mrt_inf",
+        "auctau",
+        "cavgss",
+        "fluctuation_pct",
+        "swing_pct"
+      ],
+      "type": "string"
+    },
+    "NcaTime": {
+      "description": "Which time a profile is read on.",
+      "oneOf": [
+        {
+          "const": "actual",
+          "description": "The records' event times, less the dose's.",
+          "type": "string"
+        },
+        {
+          "const": "nominal",
+          "description": "The records' declared `nominal_time`, less the dose's; a record or dose without one is\nrefused by name, never filled from the actual time.",
+          "type": "string"
+        }
+      ]
+    },
+    "ProfileEnd": {
+      "description": "Where a profile ends.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Before the next dose: `[dose, next dose)`; after the last dose, every later record.",
+          "properties": {
+            "kind": {
+              "const": "next_dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every later record of the subject.",
+          "properties": {
+            "kind": {
+              "const": "last_record",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[dose, dose + length]`, then also before the next dose.",
+          "properties": {
+            "kind": {
+              "const": "duration",
+              "type": "string"
+            },
+            "length": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "length"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProfileRule": {
+      "additionalProperties": false,
+      "properties": {
+        "doses": {
+          "$ref": "#/$defs/DoseSelection"
+        },
+        "end": {
+          "$ref": "#/$defs/ProfileEnd"
+        }
+      },
+      "required": [
+        "doses",
+        "end"
+      ],
+      "type": "object"
+    },
+    "Provider": {
+      "description": "Who computes a metric.",
+      "oneOf": [
+        {
+          "const": "mantra",
+          "description": "MANTRA's sampled reducers (`mantra_engine::derived_metrics::sampled_profile`).",
+          "type": "string"
+        },
+        {
+          "const": "opnca",
+          "description": "The opnca binary, run as a bounded subprocess (`crate::opnca`).",
+          "type": "string"
+        }
+      ]
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "SampleInterpolation": {
+      "oneOf": [
+        {
+          "enum": [
+            "linear_trapezoid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "linear_up_log_down",
+          "description": "Linear trapezoid on rising or flat segments and the log-trapezoid on falling ones (the NCA\nconvention). It applies to `integral` and `time_weighted_average` only; a falling segment\nwith a non-positive endpoint has no logarithm, so the metric takes the typed `non_finite`\nstatus rather than a substituted value. Crossings and durations are defined on the\nlinear interpolant and a request combining them with this rule is rejected; sample extrema\nand `value_at_time` do not depend on the rule.",
+          "type": "string"
+        }
+      ]
+    },
+    "Statistic": {
+      "description": "A population statistic of a metric over the profiles.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "quantile",
+              "type": "string"
+            },
+            "probability": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "probability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Defined where every value is positive.",
+          "properties": {
+            "kind": {
+              "const": "geometric_mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TerminalRule": {
+      "additionalProperties": false,
+      "description": "The terminal-slope selection, passed to the provider of every terminal metric in full (no\nprovider default decides it).",
+      "properties": {
+        "adjusted_r2_tolerance": {
+          "description": "Fits within this of the best adjusted R² prefer more points (1e-4).",
+          "format": "double",
+          "type": "number"
+        },
+        "exclude_tmax": {
+          "description": "Leave the maximum out of the regression.",
+          "type": "boolean"
+        },
+        "maximum_extrapolated_percent": {
+          "description": "An extrapolated AUC above this percentage is not estimable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_adjusted_r2": {
+          "description": "A slope whose fit is below this adjusted R² is not estimable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_points": {
+          "description": "The fewest points a terminal regression uses (3).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "minimum_points",
+        "adjusted_r2_tolerance",
+        "exclude_tmax"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.nca-check-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.nca-check-request/v1alpha1`: one NCA recipe and how it is compared.",
+  "properties": {
+    "blq": {
+      "$ref": "#/$defs/BlqRule"
+    },
+    "design_assumptions": {
+      "description": "What the simulations assume of dosing, sampling and dropout.",
+      "type": "string"
+    },
+    "endpoint": {
+      "description": "The endpoint profiled; required where the model has more than one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failure_policy": {
+      "$ref": "#/$defs/FailurePolicy"
+    },
+    "integration": {
+      "$ref": "#/$defs/SampleInterpolation",
+      "description": "`linear_trapezoid` or `linear_up_log_down` (a fall to a non-positive value linear)."
+    },
+    "interval": {
+      "description": "The level of the interval across replicates (`0.9`).",
+      "format": "double",
+      "type": "number"
+    },
+    "iv_bolus_c0": {
+      "$ref": "#/$defs/IvBolusC0"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricRequest"
+      },
+      "type": "array"
+    },
+    "minimum_profiles": {
+      "description": "Fewer estimable profiles leave a statistic undefined.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "profiles": {
+      "$ref": "#/$defs/ProfileRule"
+    },
+    "quantile_type": {
+      "$ref": "#/$defs/QuantileType"
+    },
+    "schema_version": {
+      "const": "mantra.nca-check-request/v1alpha1"
+    },
+    "simulated_lloq": {
+      "description": "Simulated values below it are below the limit there, with it as their limit; the observed\nside uses each record's own state and limit.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "statistics": {
+      "items": {
+        "$ref": "#/$defs/Statistic"
+      },
+      "type": "array"
+    },
+    "tau": {
+      "description": "The dosing interval; required for the steady-state metrics, each profile one interval.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "terminal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TerminalRule"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Required where a terminal metric is requested."
+    },
+    "time": {
+      "$ref": "#/$defs/NcaTime"
+    }
+  },
+  "required": [
+    "schema_version",
+    "time",
+    "profiles",
+    "metrics",
+    "integration",
+    "blq",
+    "iv_bolus_c0",
+    "statistics",
+    "quantile_type",
+    "interval",
+    "minimum_profiles",
+    "design_assumptions",
+    "failure_policy"
+  ],
+  "title": "MANTRA NCA predictive check request",
+  "type": "object"
+}

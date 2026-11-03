@@ -4,7 +4,8 @@ Issue #87, slice 3. A visual predictive check (VPC) compares percentiles of the 
 with the same percentiles of simulations of the fitted model on the same design. MANTRA computes it
 once, as a typed summary (`mantra.vpc-summary/v1alpha1`, crate `mantra-predictive-check`), from
 artifacts it does not re-run; the figure is drawn from the summary (`mantra-plot`'s `vpc.rs`), and
-nothing is computed while drawing. `validation/vpc/README.md` is the evidence.
+nothing is computed while drawing. `validation/vpc/README.md` is the evidence. The NCA-based check of
+the same simulations is `mantra nca-check` (`docs/nca-check.md`).
 
 ## Workflow
 

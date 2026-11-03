@@ -16,6 +16,7 @@ mod probability;
 pub(crate) mod probe;
 pub mod report;
 pub mod request;
+pub mod sampled_profile;
 mod sensitivity;
 mod series;
 mod summaries;

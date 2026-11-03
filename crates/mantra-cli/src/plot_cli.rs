@@ -44,6 +44,14 @@ pub enum RidgeValues {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum NcaView {
+    /// The replicates' population statistic against the observed one.
+    Statistics,
+    /// Each observed profile's percentile among its own simulations.
+    Percentiles,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Format {
     Svg,
     Png,
@@ -306,6 +314,23 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// An NCA predictive check (`mantra nca-check`), a panel per metric: the replicates' value of a
+    /// population statistic against the observed one, or with `--view percentiles` each observed
+    /// profile's percentile among its own simulations against the uniform.
+    NcaCheck {
+        /// A `mantra.nca-check-summary/v1alpha1`.
+        source: PathBuf,
+        #[arg(long, value_enum, default_value = "statistics")]
+        view: NcaView,
+        /// The statistic drawn (`p50`, `p5`, `mean`, `geometric mean`); the median by default.
+        #[arg(long)]
+        statistic: Option<String>,
+        /// Bins of the percentile histogram on [0, 1].
+        #[arg(long, default_value_t = 10)]
+        bins: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Draw a figure as SVG or PNG under a theme, and print the rendering record.
     Render {
         /// A `mantra.plot-spec` figure (v1alpha2, or v1alpha1 migrated on reading).
@@ -370,6 +395,7 @@ impl PlotCommand {
             Self::Envelope { .. } => "plot-envelope",
             Self::Ridgeline { .. } => "plot-ridgeline",
             Self::Vpc { .. } => "plot-vpc",
+            Self::NcaCheck { .. } => "plot-nca-check",
             Self::Render { .. } => "plot-render",
             Self::Validate { .. } => "plot-validate",
             Self::Migrate { .. } => "plot-migrate",
@@ -1018,6 +1044,37 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             } else {
                 plot::vpc::vpc_figure(&summary, &options)
             };
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::NcaCheck {
+            source,
+            view,
+            statistic,
+            bins,
+            output,
+        } => {
+            let read = read_source(&source, &["nca_check_summary"], "NCA check summary")?;
+            let summary: mantra_api::predictive_check::nca::NcaCheckSummary =
+                serde_json::from_slice(&read.bytes)
+                    .with_context(|| format!("{} is not an NCA check summary", source.display()))?;
+            let mut figure = match view {
+                NcaView::Statistics => {
+                    let index = plot::nca::statistic_index(&summary, statistic.as_deref())
+                        .map_err(anyhow::Error::msg)?;
+                    plot::nca::statistics_figure(&summary, index)
+                }
+                NcaView::Percentiles => {
+                    if statistic.is_some() {
+                        bail!("--statistic chooses the statistics view's statistic; the percentiles view has none");
+                    }
+                    if bins == 0 {
+                        bail!("--bins: at least one");
+                    }
+                    plot::nca::percentiles_figure(&summary, bins)
+                }
+            }
+            .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }

@@ -27,11 +27,11 @@ pub(crate) struct VpcArgs {
 }
 
 /// A simulation read for a check, and what it says of parameter uncertainty.
-struct ReadSimulation {
-    report: SimulationReport,
+pub(crate) struct ReadSimulation {
+    pub report: SimulationReport,
     /// `Some(qualified)` where the replicates draw the parameters from an uncertainty report.
-    parameter_uncertainty: Option<bool>,
-    bundle_id: Option<String>,
+    pub parameter_uncertainty: Option<bool>,
+    pub bundle_id: Option<String>,
 }
 
 const SIMULATION_KINDS: [&str; 3] = [
@@ -41,7 +41,7 @@ const SIMULATION_KINDS: [&str; 3] = [
 ];
 
 /// A simulation report, a simulation with parameter uncertainty, or a run bundle of either.
-fn read_simulation(path: &Path) -> Result<ReadSimulation> {
+pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
     let (bytes, bundle_id) = if path.is_dir() {
         let report = bundle::verify_run_bundle(path).map_err(anyhow::Error::msg)?;
         if !report.valid {
@@ -163,8 +163,17 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
     if let Some(id) = simulation.bundle_id {
         summary.sources.insert("simulation_bundle".into(), id);
     }
-    summary.notes.push(match simulation.parameter_uncertainty {
-        None => "fixed-estimate check: every replicate simulates the fitted estimates".into(),
+    summary.notes.push(uncertainty_label(
+        simulation.parameter_uncertainty,
+        "the fitted estimates",
+    ));
+    ctx.write_json(&summary, args.output.as_deref())
+}
+
+/// What a check's simulation says of parameter uncertainty, as the check is labelled.
+pub(crate) fn uncertainty_label(parameter_uncertainty: Option<bool>, estimates: &str) -> String {
+    match parameter_uncertainty {
+        None => format!("fixed-estimate check: every replicate simulates {estimates}"),
         Some(true) => {
             "with parameter uncertainty: each replicate draws the parameters from a qualified uncertainty report"
                 .into()
@@ -173,6 +182,5 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
             "with parameter uncertainty from an unqualified uncertainty report, accepted by the simulation"
                 .into()
         }
-    });
-    ctx.write_json(&summary, args.output.as_deref())
+    }
 }

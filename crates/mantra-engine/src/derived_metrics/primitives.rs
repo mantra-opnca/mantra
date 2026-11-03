@@ -1168,13 +1168,26 @@ pub(crate) mod sampled {
         samples: &[(f64, f64)],
         interpolation: SampleInterpolation,
     ) -> Outcome {
+        integral_rule(samples, interpolation, false)
+    }
+
+    /// [`integral_with`], and where `linear_where_not_positive` a falling segment with a
+    /// non-positive endpoint is integrated linearly (the NCA convention, issue #87) instead of
+    /// making the metric `non_finite`.
+    pub(crate) fn integral_rule(
+        samples: &[(f64, f64)],
+        interpolation: SampleInterpolation,
+        linear_where_not_positive: bool,
+    ) -> Outcome {
         if let Some(outcome) = checked(samples) {
             return outcome;
         }
         let mut value = 0.0;
         for pair in samples.windows(2) {
             let (dt, y1, y2) = (pair[1].0 - pair[0].0, pair[0].1, pair[1].1);
-            let log_down = interpolation == SampleInterpolation::LinearUpLogDown && y1 > y2;
+            let log_down = interpolation == SampleInterpolation::LinearUpLogDown
+                && y1 > y2
+                && !(linear_where_not_positive && y2 <= 0.0);
             value += if log_down {
                 if y2 <= 0.0 {
                     return Outcome::new(

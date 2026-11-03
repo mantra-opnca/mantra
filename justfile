@@ -1749,6 +1749,7 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .
     python3 validation/scripts/plotting_evidence.py .
     python3 validation/scripts/vpc_evidence.py .
+    python3 validation/scripts/nca_check_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation
@@ -1777,6 +1778,22 @@ vpc-r-comparison:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/vpc_r_comparison.py .
     python3 validation/scripts/render_vpc.py .
+
+# NCA predictive check evidence (issue #87, validation/nca_check/README.md): three declared recipes
+# and a misspecified control against an independent NumPy oracle, the refusals, and the figures. A
+# few seconds; part of `just validation`.
+nca-check-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/nca_check_evidence.py .
+    python3 validation/scripts/render_nca_check.py .
+
+# The NCA check's providers against each other and against PKNCA (issue #87,
+# validation/nca_check/README.md): MANTRA's reducers, opnca and PKNCA on 792 profiles under both
+# integration rules. Needs opnca (MANTRA_OPNCA or PATH) and R with PKNCA; on demand.
+nca-check-comparison:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/nca_check_comparison.py .
+    python3 validation/scripts/render_nca_check.py .
 
 # The plotters comparison of issue #87: the same figure through plotters' SVG and bitmap backends
 # (validation/plotting/plotters_spike, outside the workspace), measured for byte reproducibility,

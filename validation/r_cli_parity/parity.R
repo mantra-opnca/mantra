@@ -33,6 +33,8 @@ parity_cases <- function() {
   plot_figure <- "validation/plotting/fixtures/timeline.figure.json"
   vpc_model <- file.path(plot_bundle, "model", "package.json")
   vpc_events <- file.path(plot_bundle, "events.json")
+  nca_model <- file.path(fx, "one_compartment_multi_route.model.json")
+  nca_events <- "validation/nca_check/fixtures/observed.events.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   oral_events <- file.path(fx, "one_compartment_oral.events.json")
   iov_model <- file.path(fx, "one_compartment_oral_iov_formulation.model.json")
@@ -687,6 +689,26 @@ parity_cases <- function() {
         c("vpc", vpc_model, vpc_events, "--fit", plot_bundle, "--simulation", file.path(out, "simulation.json"),
           "--request", "validation/vpc/fixtures/requests/vpc.json")
       }),
+    # Issue #87, slice 3: an NCA check of the study's observed data, from a simulation each side
+    # makes with the same seed, every metric from MANTRA's reducers.
+    case("nca-check", "nca-check",
+      function(out) {
+        mantra::mantra_simulate(nca_model, nca_events, replicates = 20L, seed = 87L,
+          output = file.path(out, "simulation.json"))
+        mantra::mantra_nca_check(nca_model, nca_events, simulation = file.path(out, "simulation.json"),
+          request = "validation/nca_check/fixtures/requests/each_dose_nominal.json")
+      },
+      function(out) {
+        mantra::mantra_simulate(nca_model, nca_events, replicates = 20L, seed = 87L,
+          output = file.path(out, "simulation.json"))
+        c("nca-check", nca_model, nca_events, "--simulation", file.path(out, "simulation.json"),
+          "--request", "validation/nca_check/fixtures/requests/each_dose_nominal.json")
+      }),
+    case("plot nca-check", "plot nca-check",
+      function(out) mantra::mantra_plot_nca_check("validation/nca_check/reports/summaries/first_dose.json",
+        view = "percentiles", bins = 5L),
+      function(out) c("plot", "nca-check", "validation/nca_check/reports/summaries/first_dose.json",
+        "--view", "percentiles", "--bins", "5")),
     case("plot render", "plot render",
       function(out) mantra::mantra_plot_render(plot_figure, format = "svg",
         output = file.path(out, "figure.svg"), theme = "print", status = "draft"),

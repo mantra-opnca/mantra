@@ -121,6 +121,15 @@ pub fn simulated_values(
     records: &[CheckRecord],
     first_endpoint: &str,
 ) -> Result<SimulatedValues, String> {
+    simulated_values_of(report, records.iter().map(CheckRecord::key), first_endpoint)
+}
+
+/// [`simulated_values`] for the design's record keys alone.
+pub fn simulated_values_of(
+    report: &SimulationReport,
+    keys: impl IntoIterator<Item = RecordKey>,
+    first_endpoint: &str,
+) -> Result<SimulatedValues, String> {
     if let Some(failure) = &report.simulation_failure {
         return Err(format!("the simulation failed as a whole: {failure}"));
     }
@@ -137,9 +146,9 @@ pub fn simulated_values(
         ));
     }
     let replicates = p.replicates;
-    let mut values: BTreeMap<RecordKey, Vec<SimulatedValue>> = records
-        .iter()
-        .map(|r| (r.key(), vec![SimulatedValue::Absent; replicates]))
+    let mut values: BTreeMap<RecordKey, Vec<SimulatedValue>> = keys
+        .into_iter()
+        .map(|key| (key, vec![SimulatedValue::Absent; replicates]))
         .collect();
     let mut grid_records = 0usize;
     for r in &report.records {

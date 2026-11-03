@@ -683,7 +683,12 @@ crates/
                        distinct x) or binless (kernel-weighted quantiles; additive quantile regression by `microlp`
                        with quantreg's penalty), prediction and reference correction, censoring alike on both sides,
                        every denominator kept; discrete/TTE/state endpoints refused by name. `validation/vpc`: a
-                       NumPy/HiGHS oracle every commit, R `vpc` and `quantreg::rqss` on demand
+                       NumPy/HiGHS oracle every commit, R `vpc` and `quantreg::rqss` on demand. `mantra nca-check`
+                       (`nca.rs`, docs/nca-check.md): one declared NCA recipe on every observed profile and the same
+                       profile in each replicate, below-limit rule applied once before any provider, each metric from
+                       MANTRA's sampled reducers (`derived_metrics::sampled_profile`) or opnca run as a bounded
+                       subprocess (`opnca.rs`); `validation/nca_check`: a NumPy oracle every commit, opnca and PKNCA
+                       on demand
   mantra-plot-render   SVG written by MANTRA and the same SVG rasterized to PNG by resvg with the bundled DejaVu
                        Sans (#87): one drawing path, byte-reproducible, provenance in `<metadata>`, footer and
                        watermark; `mantra plot`; plotters measured, not used (`validation/plotting`)

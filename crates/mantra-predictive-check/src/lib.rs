@@ -4,13 +4,16 @@
 //! the summaries by `mantra-plot`; nothing here depends on a plot.
 
 pub mod binless;
+pub mod nca;
+pub mod opnca;
 pub mod records;
 pub mod vpc;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::SimulationReport;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use records::{dose_times, observed_records, simulated_values, RecordKey};
+use nca::{NcaCheckRequest, NcaCheckSummary, Provider};
+use records::{dose_times, observed_records, simulated_values, simulated_values_of, RecordKey};
 use std::collections::BTreeMap;
 use vpc::{Stratify, VpcInputs, VpcRequest, VpcSummary, XVariable};
 
@@ -79,6 +82,23 @@ pub struct VpcSources<'a> {
     pub time_unit: Option<String>,
     pub simulation: &'a SimulationReport,
     pub reference: Option<Reference<'a>>,
+}
+
+/// The endpoint a check names, or the model's only one.
+fn resolve_endpoint(requested: Option<&String>, endpoints: &[String]) -> Result<String, String> {
+    match (requested, endpoints) {
+        (Some(e), _) if endpoints.contains(e) => Ok(e.clone()),
+        (Some(e), _) => Err(format!(
+            "the model has no endpoint `{e}` (it has {})",
+            endpoints.join(", ")
+        )),
+        (None, [only]) => Ok(only.clone()),
+        (None, _) => Err(format!(
+            "the model has {} endpoints: name one ({})",
+            endpoints.len(),
+            endpoints.join(", ")
+        )),
+    }
 }
 
 /// Whether endpoint `index` of `plan` has a continuous predictive distribution, which a VPC of
@@ -155,23 +175,7 @@ pub fn vpc(
         ));
     }
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
-    let endpoint = match (&request.endpoint, endpoints.as_slice()) {
-        (Some(e), _) if endpoints.contains(e) => e.clone(),
-        (Some(e), _) => {
-            return Err(format!(
-                "the model has no endpoint `{e}` (it has {})",
-                endpoints.join(", ")
-            ))
-        }
-        (None, [only]) => only.clone(),
-        (None, _) => {
-            return Err(format!(
-                "the model has {} endpoints: name one ({})",
-                endpoints.len(),
-                endpoints.join(", ")
-            ))
-        }
-    };
+    let endpoint = resolve_endpoint(request.endpoint.as_ref(), &endpoints)?;
     let index = plan
         .endpoints
         .iter()
@@ -295,4 +299,199 @@ pub fn vpc(
         ));
     }
     Ok(summary)
+}
+
+/// What an NCA check is computed from: the model's endpoints and semantic hash (the fitted one
+/// where the check is of a fit), the observed events and the simulation of them.
+pub struct NcaSources<'a> {
+    pub endpoints: &'a [String],
+    pub model_hash: &'a str,
+    pub population: &'a SegmentedPopulation,
+    /// The events' time unit, where they declare one.
+    pub time_unit: Option<String>,
+    pub simulation: &'a SimulationReport,
+}
+
+/// Every observation-class record of `population`, keyed as a simulation keys it.
+fn observation_keys(population: &SegmentedPopulation, first_endpoint: &str) -> Vec<RecordKey> {
+    use mantra_data::EventKind as E;
+    let mut keys = Vec::new();
+    for subject in &population.subjects {
+        for r in &subject.events {
+            if matches!(
+                r.event,
+                E::Observation { .. }
+                    | E::CensoredObservation { .. }
+                    | E::MissingObservation
+                    | E::ExcludedObservation { .. }
+                    | E::AggregateObservation { .. }
+            ) {
+                keys.push((
+                    subject.subject.0.clone(),
+                    r.source_row,
+                    r.endpoint
+                        .as_ref()
+                        .map_or_else(|| first_endpoint.to_string(), |e| e.0.clone()),
+                ));
+            }
+        }
+    }
+    keys
+}
+
+/// The NCA check of `sources` under `request`; `opnca` runs the metrics the request gives to
+/// opnca, and is required where it names any.
+pub fn nca_check(
+    sources: NcaSources,
+    request: &NcaCheckRequest,
+    opnca: Option<&opnca::Opnca>,
+) -> Result<NcaCheckSummary, String> {
+    let NcaSources {
+        endpoints,
+        model_hash,
+        population,
+        time_unit,
+        simulation,
+    } = sources;
+    if simulation.model_hash != model_hash {
+        return Err(format!(
+            "the simulation is of the model with semantic hash {}, not the checked model ({model_hash})",
+            simulation.model_hash
+        ));
+    }
+    let problems = request.problems();
+    if !problems.is_empty() {
+        return Err(format!(
+            "the NCA check request is invalid: {}",
+            problems.join("; ")
+        ));
+    }
+    let endpoint = resolve_endpoint(request.endpoint.as_ref(), endpoints)?;
+    let first = &endpoints[0];
+    let profiles = nca::profiles(population, &endpoint, first, request)?;
+    if profiles.is_empty() {
+        return Err(format!(
+            "no subject has a record of `{endpoint}` after a dose: there is no profile to check"
+        ));
+    }
+    let read = simulated_values_of(simulation, observation_keys(population, first), first)?;
+    if read.replicates < 2 {
+        return Err(format!(
+            "an NCA check needs at least two simulated replicates ({} given)",
+            read.replicates
+        ));
+    }
+    let (instances, observed_blq, absent) =
+        nca::instances(&profiles, &read.values, read.replicates, request)?;
+    let mut providers = vec![nca::ProviderRecord {
+        provider: Provider::Mantra,
+        version: format!("mantra {}", env!("CARGO_PKG_VERSION")),
+        arguments: Vec::new(),
+        input_digest: None,
+        reported: BTreeMap::new(),
+    }];
+    let opnca_metrics: Vec<nca::NcaMetric> = request
+        .metrics
+        .iter()
+        .filter(|m| m.provider == Provider::Opnca)
+        .map(|m| m.metric)
+        .collect();
+    let mut opnca_values = BTreeMap::new();
+    if !opnca_metrics.is_empty() {
+        let Some(opnca) = opnca else {
+            return Err(
+                "the request names opnca as a provider and no opnca binary was given".into(),
+            );
+        };
+        let (values, record) = opnca::run(opnca, request, &profiles, &instances, &opnca_metrics)?;
+        for (metric, column) in opnca_metrics.iter().zip(values) {
+            opnca_values.insert(*metric, column);
+        }
+        providers.push(record);
+    }
+    let mut metrics = Vec::new();
+    for m in &request.metrics {
+        let values: Vec<nca::MetricValue> = match m.provider {
+            Provider::Mantra => instances
+                .iter()
+                .map(|instance| match &instance.samples {
+                    Err(reason) => nca::MetricValue::not_estimable(reason.clone()),
+                    Ok(samples) => nca::mantra_metric(
+                        m.metric,
+                        samples,
+                        profiles[instance.profile].route,
+                        request.integration,
+                    ),
+                })
+                .collect(),
+            Provider::Opnca => opnca_values
+                .get(&m.metric)
+                .cloned()
+                .expect("every opnca metric was run"),
+        };
+        metrics.push(nca::metric_check(
+            *m,
+            &profiles,
+            read.replicates,
+            &values,
+            request,
+        ));
+    }
+    let mut notes = Vec::new();
+    if read.grid_records > 0 {
+        notes.push(format!(
+            "{} time-grid records of the simulation are not profiled: the check profiles the design's records",
+            read.grid_records
+        ));
+    }
+    if absent > 0 {
+        notes.push(format!(
+            "{absent} simulated profiles have no value at some record (a failed subject simulation) and stay              in the denominators as `simulation_absent`"
+        ));
+    }
+    let mut sources = BTreeMap::new();
+    sources.insert("model_hash".into(), simulation.model_hash.clone());
+    sources.insert(
+        "events_fingerprint".into(),
+        mantra_data::scenario_fingerprint(population).unwrap_or_default(),
+    );
+    sources.insert(
+        "simulation_seed".into(),
+        simulation.provenance.seed.to_string(),
+    );
+    if let Some(fitted) = &simulation.provenance.fitted_estimates {
+        sources.insert("fitted_estimates".into(), fitted.digest.clone());
+        if let Some(bundle) = &fitted.bundle_id {
+            sources.insert("fit_bundle".into(), bundle.clone());
+        }
+    }
+    Ok(NcaCheckSummary {
+        schema_version: nca::NCA_SUMMARY_SCHEMA.into(),
+        request: request.clone(),
+        request_digest: vpc::digest(request),
+        endpoint,
+        time_unit,
+        replicates: read.replicates,
+        profiles: profiles
+            .iter()
+            .zip(observed_blq)
+            .map(|(p, blq)| nca::ProfileSummary {
+                id: p.id.clone(),
+                subject: p.subject.clone(),
+                dose_index: p.dose_index,
+                dose_time: p.dose_time,
+                dose_amount: p.dose_amount,
+                route: p.route,
+                records: p.records.len(),
+                blq,
+                missing: p.missing,
+                excluded: p.excluded,
+            })
+            .collect(),
+        absent_simulated_profiles: absent,
+        metrics,
+        providers,
+        notes,
+        sources,
+    })
 }

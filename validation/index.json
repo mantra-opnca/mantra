@@ -606,6 +606,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --test multi_route*`, `-p mantra-fit --test multi_route_recovery`); reports, figures and README tables in `just validation`"
   },
   {
+    "dir": "nca_check",
+    "evidence": "NCA predictive checks (issue #87, slice 3): `mantra nca-check` runs one declared NCA recipe on every observed profile and the same profile in every simulated replicate (first, each or last dose; actual or nominal time; below-limit rules by position; missing and excluded records left out on both sides), every profile, treatment, metric, statistic, interval and percentile against an independent NumPy oracle, a misspecified control the check detects, refusals by name; MANTRA's sampled reducers against opnca against PKNCA on demand.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/nca_check_evidence.py`); `just nca-check-evidence`; the provider comparison on demand (`just nca-check-comparison`); unit tests every commit (`cargo test -p mantra-predictive-check`, `-p mantra-engine --lib sampled_profile`)"
+  },
+  {
     "dir": "nested_random_effects",
     "evidence": "Nested random effects (issue #81): axis 2, a `Period` level inside `Occasion`, with 3-tier recovery against a naive 2-tier control, two independent oracles and the `period_lookahead` diagnostics window; axis 1, group hubs above subject (chains of any depth, the group-level `fit` path, exact closed-form and MBMA controls, group information and uncertainty, group plus occasion and period recovery); axis 3, residual-error nesting bound to a random effect at any level, feature-complete with recovery against naive controls.",
     "tier": "every commit",

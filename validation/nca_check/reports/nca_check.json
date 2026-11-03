@@ -1,0 +1,469 @@
+{
+  "schema_version": "mantra.validation.nca-check/v1",
+  "population": {
+    "subjects": 36,
+    "groups": [
+      "IV bolus",
+      "IV infusion (1 h)",
+      "extravascular"
+    ],
+    "doses": 2,
+    "samples": 646,
+    "below_limit": 39,
+    "lloq": 0.1,
+    "model": "fixtures/one_compartment_multi_route.model.json"
+  },
+  "simulation": {
+    "replicates": 200,
+    "seed": 87,
+    "failures": 0
+  },
+  "tolerance": 1e-09,
+  "checks": [
+    {
+      "name": "first_dose",
+      "description": "First dose, actual time, linear-up/log-down; below-limit values excluded after the dose",
+      "control": false,
+      "profiles": 36,
+      "blq": {
+        "predose": 0,
+        "postdose": 0,
+        "terminal": 1,
+        "substituted": 0,
+        "excluded": 1
+      },
+      "missing": 1,
+      "excluded": 0,
+      "not_estimable": {},
+      "leading_area_missing": 12,
+      "compared": 9400,
+      "mismatches": [],
+      "mismatch_count": 0,
+      "calibration": [
+        {
+          "metric": "cmax",
+          "observed_median": 5.492179999999999,
+          "simulated_median_interval": [
+            4.745901266649632,
+            5.850650570770518
+          ],
+          "observed_median_percentile": 0.71,
+          "profiles": 36,
+          "outside_interval": 3
+        },
+        {
+          "metric": "tmax",
+          "observed_median": 1.02,
+          "simulated_median_interval": [
+            0.98,
+            1.02
+          ],
+          "observed_median_percentile": 0.9225,
+          "profiles": 36,
+          "outside_interval": 1
+        },
+        {
+          "metric": "cmin",
+          "observed_median": 0.7184729999999999,
+          "simulated_median_interval": [
+            0.4754150295689096,
+            0.7275082974898911
+          ],
+          "observed_median_percentile": 0.945,
+          "profiles": 36,
+          "outside_interval": 2
+        },
+        {
+          "metric": "tmin",
+          "observed_median": 12.0,
+          "simulated_median_interval": [
+            11.98,
+            12.0
+          ],
+          "observed_median_percentile": 0.8075,
+          "profiles": 36,
+          "outside_interval": 1
+        },
+        {
+          "metric": "clast",
+          "observed_median": 0.7184729999999999,
+          "simulated_median_interval": [
+            0.4760477062450522,
+            0.737984654471853
+          ],
+          "observed_median_percentile": 0.935,
+          "profiles": 36,
+          "outside_interval": 1
+        },
+        {
+          "metric": "tlast",
+          "observed_median": 12.0,
+          "simulated_median_interval": [
+            11.99,
+            12.0
+          ],
+          "observed_median_percentile": 0.585,
+          "profiles": 36,
+          "outside_interval": 1
+        },
+        {
+          "metric": "auclast",
+          "observed_median": 24.66002135619489,
+          "simulated_median_interval": [
+            22.69924786820996,
+            27.67787909979797
+          ],
+          "observed_median_percentile": 0.375,
+          "profiles": 36,
+          "outside_interval": 1
+        }
+      ],
+      "figures": [
+        "assets/first_dose_statistics.png",
+        "assets/first_dose_percentiles.png"
+      ]
+    },
+    {
+      "name": "each_dose_nominal",
+      "description": "Each dose, nominal time, linear trapezoid; trough zero, a below-limit value inside the profile at half the limit, a trailing one zero",
+      "control": false,
+      "profiles": 72,
+      "blq": {
+        "predose": 17,
+        "postdose": 0,
+        "terminal": 22,
+        "substituted": 39,
+        "excluded": 0
+      },
+      "missing": 1,
+      "excluded": 1,
+      "not_estimable": {},
+      "leading_area_missing": 12,
+      "compared": 11596,
+      "mismatches": [],
+      "mismatch_count": 0,
+      "calibration": [
+        {
+          "metric": "cmax",
+          "observed_median": 5.42172,
+          "simulated_median_interval": [
+            4.806361400720156,
+            5.857442197317994
+          ],
+          "observed_median_percentile": 0.585,
+          "profiles": 72,
+          "outside_interval": 5
+        },
+        {
+          "metric": "tmax",
+          "observed_median": 1.0,
+          "simulated_median_interval": [
+            1.0,
+            1.0
+          ],
+          "observed_median_percentile": 0.5,
+          "profiles": 72,
+          "outside_interval": 3
+        },
+        {
+          "metric": "cmin",
+          "observed_median": 0.22016950000000002,
+          "simulated_median_interval": [
+            0.14354924224722856,
+            0.30876423435717004
+          ],
+          "observed_median_percentile": 0.54,
+          "profiles": 72,
+          "outside_interval": 2
+        },
+        {
+          "metric": "tmin",
+          "observed_median": 12.0,
+          "simulated_median_interval": [
+            6.125,
+            12.0
+          ],
+          "observed_median_percentile": 0.54,
+          "profiles": 72,
+          "outside_interval": 0
+        },
+        {
+          "metric": "clast",
+          "observed_median": 0.4759005,
+          "simulated_median_interval": [
+            0.36324650102566886,
+            0.5280372302642208
+          ],
+          "observed_median_percentile": 0.78,
+          "profiles": 72,
+          "outside_interval": 4
+        },
+        {
+          "metric": "tlast",
+          "observed_median": 12.0,
+          "simulated_median_interval": [
+            12.0,
+            12.0
+          ],
+          "observed_median_percentile": 0.5,
+          "profiles": 72,
+          "outside_interval": 1
+        },
+        {
+          "metric": "auclast",
+          "observed_median": 26.711388874999997,
+          "simulated_median_interval": [
+            24.320823171286463,
+            30.331399525905514
+          ],
+          "observed_median_percentile": 0.41,
+          "profiles": 72,
+          "outside_interval": 2
+        }
+      ],
+      "figures": []
+    },
+    {
+      "name": "last_dose_window",
+      "description": "Last dose, a declared 12 h window, linear-up/log-down; below-limit values at the limit over the square root of two",
+      "control": false,
+      "profiles": 36,
+      "blq": {
+        "predose": 17,
+        "postdose": 0,
+        "terminal": 0,
+        "substituted": 17,
+        "excluded": 0
+      },
+      "missing": 0,
+      "excluded": 1,
+      "not_estimable": {},
+      "leading_area_missing": 0,
+      "compared": 9400,
+      "mismatches": [],
+      "mismatch_count": 0,
+      "calibration": [
+        {
+          "metric": "cmax",
+          "observed_median": 5.388465,
+          "simulated_median_interval": [
+            4.821236657800484,
+            5.907943758392668
+          ],
+          "observed_median_percentile": 0.49,
+          "profiles": 36,
+          "outside_interval": 2
+        },
+        {
+          "metric": "tmax",
+          "observed_median": 1.0,
+          "simulated_median_interval": [
+            0.9800000000000004,
+            1.0099999999999998
+          ],
+          "observed_median_percentile": 0.755,
+          "profiles": 36,
+          "outside_interval": 2
+        },
+        {
+          "metric": "cmin",
+          "observed_median": 0.1042035,
+          "simulated_median_interval": [
+            0.07071067811865475,
+            0.10829338858747359
+          ],
+          "observed_median_percentile": 0.94,
+          "profiles": 36,
+          "outside_interval": 0
+        },
+        {
+          "metric": "tmin",
+          "observed_median": 0.0,
+          "simulated_median_interval": [
+            0.0,
+            0.0
+          ],
+          "observed_median_percentile": 0.5,
+          "profiles": 36,
+          "outside_interval": 0
+        },
+        {
+          "metric": "clast",
+          "observed_median": 1.0252785,
+          "simulated_median_interval": [
+            0.7063408579299032,
+            1.0678704877986551
+          ],
+          "observed_median_percentile": 0.905,
+          "profiles": 36,
+          "outside_interval": 0
+        },
+        {
+          "metric": "tlast",
+          "observed_median": 11.96,
+          "simulated_median_interval": [
+            9.990000000000002,
+            11.96
+          ],
+          "observed_median_percentile": 0.5625,
+          "profiles": 36,
+          "outside_interval": 0
+        },
+        {
+          "metric": "auclast",
+          "observed_median": 23.5076260504932,
+          "simulated_median_interval": [
+            22.306682250618934,
+            27.222539451211
+          ],
+          "observed_median_percentile": 0.23,
+          "profiles": 36,
+          "outside_interval": 1
+        }
+      ],
+      "figures": []
+    },
+    {
+      "name": "control_misspecified",
+      "description": "The first-dose recipe on a model whose clearance is 1.6 times the truth's",
+      "control": true,
+      "profiles": 36,
+      "blq": {
+        "predose": 0,
+        "postdose": 0,
+        "terminal": 1,
+        "substituted": 0,
+        "excluded": 1
+      },
+      "missing": 1,
+      "excluded": 0,
+      "not_estimable": {},
+      "leading_area_missing": 12,
+      "compared": 9400,
+      "mismatches": [],
+      "mismatch_count": 0,
+      "calibration": [
+        {
+          "metric": "cmax",
+          "observed_median": 5.492179999999999,
+          "simulated_median_interval": [
+            4.435218319373341,
+            5.4053522663676015
+          ],
+          "observed_median_percentile": 0.995,
+          "profiles": 36,
+          "outside_interval": 3
+        },
+        {
+          "metric": "tmax",
+          "observed_median": 1.02,
+          "simulated_median_interval": [
+            0.98,
+            1.0
+          ],
+          "observed_median_percentile": 1.0,
+          "profiles": 36,
+          "outside_interval": 5
+        },
+        {
+          "metric": "cmin",
+          "observed_median": 0.7184729999999999,
+          "simulated_median_interval": [
+            0.22338882572025787,
+            0.3333239274852486
+          ],
+          "observed_median_percentile": 1.0,
+          "profiles": 36,
+          "outside_interval": 16
+        },
+        {
+          "metric": "tmin",
+          "observed_median": 12.0,
+          "simulated_median_interval": [
+            10.0,
+            11.98
+          ],
+          "observed_median_percentile": 1.0,
+          "profiles": 36,
+          "outside_interval": 4
+        },
+        {
+          "metric": "clast",
+          "observed_median": 0.7184729999999999,
+          "simulated_median_interval": [
+            0.22338882572025787,
+            0.3333239274852486
+          ],
+          "observed_median_percentile": 1.0,
+          "profiles": 36,
+          "outside_interval": 16
+        },
+        {
+          "metric": "tlast",
+          "observed_median": 12.0,
+          "simulated_median_interval": [
+            10.0,
+            11.98
+          ],
+          "observed_median_percentile": 0.9975,
+          "profiles": 36,
+          "outside_interval": 0
+        },
+        {
+          "metric": "auclast",
+          "observed_median": 24.66002135619489,
+          "simulated_median_interval": [
+            14.931750264457975,
+            19.078966307373825
+          ],
+          "observed_median_percentile": 1.0,
+          "profiles": 36,
+          "outside_interval": 16
+        }
+      ],
+      "figures": [
+        "assets/control_misspecified_statistics.png",
+        "assets/control_misspecified_percentiles.png"
+      ]
+    }
+  ],
+  "refusals": [
+    {
+      "case": "a terminal metric from MANTRA",
+      "refused": true,
+      "message": "Error: the NCA check request is invalid: metrics: MANTRA's sampled reducers do not compute lambda_z (no terminal slope, dose or interval metric); name the provider opnca; terminal: lambda_z reads the terminal slope; declare its selection rule",
+      "expected_phrase": "MANTRA's sampled reducers do not compute lambda_z",
+      "phrase_found": true
+    },
+    {
+      "case": "opnca named with no binary",
+      "refused": true,
+      "message": "Error: the request names opnca as a provider and no opnca binary was found (give --opnca, set MANTRA_OPNCA, or put opnca on PATH)",
+      "expected_phrase": "no opnca binary was found",
+      "phrase_found": true
+    },
+    {
+      "case": "nominal time without nominal times",
+      "refused": true,
+      "message": "Error: subject s01 source row 1: the record has no nominal_time and the check reads nominal times",
+      "expected_phrase": "has no nominal_time",
+      "phrase_found": true
+    },
+    {
+      "case": "a simulation of another model",
+      "refused": true,
+      "message": "Error: the simulation is of the model with semantic hash e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec, not the checked model (9f3122f64f7356a4d1c35e2b20432a1f19370d26664cd1508304e5fc90a60c29)",
+      "expected_phrase": "not the checked model",
+      "phrase_found": true
+    },
+    {
+      "case": "no design assumptions",
+      "refused": true,
+      "message": "Error: the NCA check request is invalid: design_assumptions: say what the simulations assume of dosing, sampling and dropout",
+      "expected_phrase": "design_assumptions",
+      "phrase_found": true
+    }
+  ],
+  "head": "54cc0a3b1749a3512692b4e2024ad35ddb812e2f",
+  "working_tree_dirty": true
+}

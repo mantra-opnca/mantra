@@ -16,6 +16,7 @@ mod fitted;
 pub mod frem_cli;
 pub mod jobs_cli;
 pub mod model_cli;
+mod nca_cli;
 pub mod plot_cli;
 pub mod prior_cli;
 pub mod progress;
@@ -164,6 +165,7 @@ impl Command {
             Command::Information { output, .. } => ("information", output.is_none()),
             Command::Decode { output, .. } => ("decode", output.is_none()),
             Command::Vpc { output, .. } => ("vpc", output.is_none()),
+            Command::NcaCheck { output, .. } => ("nca-check", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
@@ -1144,6 +1146,34 @@ enum Command {
         /// A simulation of the fitted model on the reference dataset (the variability correction).
         #[arg(long)]
         reference_simulation: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// An NCA predictive check (issue #87, `docs/nca-check.md`): one NCA recipe, declared by a
+    /// `mantra.nca-check-request/v1alpha1`, run on every observed profile and on the same profile
+    /// in every simulated replicate, each metric from the provider the request names (MANTRA's
+    /// sampled reducers, or opnca run as a bounded subprocess); every profile without a value kept
+    /// in its denominator with the reason. Reads artifacts only. Draw it with `mantra plot nca-check`.
+    NcaCheck {
+        model: PathBuf,
+        events: PathBuf,
+        /// The fit the simulation is of: a fit result (`estimates.json`) or a fit's run bundle.
+        /// Without it the simulation must be of the package as given.
+        #[arg(long)]
+        fit: Option<PathBuf>,
+        /// The simulation of the model on these events: a report or a run bundle, with or
+        /// without parameter uncertainty.
+        #[arg(long)]
+        simulation: PathBuf,
+        /// The `mantra.nca-check-request/v1alpha1`.
+        #[arg(long)]
+        request: PathBuf,
+        /// The opnca binary, where the request names opnca (else `MANTRA_OPNCA`, else `PATH`).
+        #[arg(long)]
+        opnca: Option<PathBuf>,
+        /// opnca is stopped and the check refused after this many seconds.
+        #[arg(long, default_value_t = 600)]
+        opnca_timeout: u64,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -2922,6 +2952,20 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "nca-check-request.schema.json",
+            contract_schema::<mantra_api::predictive_check::nca::NcaCheckRequest>(
+                mantra_api::predictive_check::nca::NCA_REQUEST_SCHEMA,
+                "MANTRA NCA predictive check request",
+            )?,
+        ),
+        (
+            "nca-check-summary.schema.json",
+            contract_schema::<mantra_api::predictive_check::nca::NcaCheckSummary>(
+                mantra_api::predictive_check::nca::NCA_SUMMARY_SCHEMA,
+                "MANTRA NCA predictive check summary",
+            )?,
+        ),
+        (
             "fit-pipeline-request.schema.json",
             contract_schema::<fit::pipeline::PipelineRequest>(
                 fit::pipeline::FIT_PIPELINE_REQUEST_SCHEMA,
@@ -3015,7 +3059,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 68] = [
+        let cases: [(&str, &[&str]); 70] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3342,6 +3386,20 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &[
                     "validation/vpc/reports/summaries/stratified.json",
                     "validation/vpc/reports/summaries/pcvpc.json",
+                ],
+            ),
+            (
+                "nca-check-request.schema.json",
+                &[
+                    "validation/nca_check/fixtures/requests/first_dose.json",
+                    "validation/nca_check/fixtures/requests/each_dose_nominal.json",
+                ],
+            ),
+            (
+                "nca-check-summary.schema.json",
+                &[
+                    "validation/nca_check/reports/summaries/first_dose.json",
+                    "validation/nca_check/reports/summaries/last_dose_window.json",
                 ],
             ),
             (
@@ -7456,6 +7514,28 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 reference_events,
                 reference_simulation,
                 generic_ode_solver,
+                output,
+            },
+        )?,
+        Command::NcaCheck {
+            model,
+            events,
+            fit,
+            simulation,
+            request,
+            opnca,
+            opnca_timeout,
+            output,
+        } => nca_cli::run(
+            ctx,
+            nca_cli::NcaArgs {
+                model,
+                events,
+                fit,
+                simulation,
+                request,
+                opnca,
+                opnca_timeout,
                 output,
             },
         )?,

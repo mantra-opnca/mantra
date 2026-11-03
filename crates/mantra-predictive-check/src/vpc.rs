@@ -1032,7 +1032,7 @@ pub fn summarize(
     })
 }
 
-fn digest<T: Serialize>(value: &T) -> String {
+pub(crate) fn digest<T: Serialize>(value: &T) -> String {
     use sha2::{Digest, Sha256};
     let bytes = serde_json_canonicalizer::to_vec(value).expect("serializes");
     let hex: String = Sha256::digest(bytes)

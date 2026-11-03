@@ -611,6 +611,13 @@
   "model-composition-sequential-full": {
    "class": "heavy"
   },
+  "nca-check-comparison": {
+   "class": "record",
+   "external": "opnca and R with the PKNCA package"
+  },
+  "nca-check-evidence": {
+   "class": "core"
+  },
   "nested-group-hub-joint-map-spike": {
    "class": "record"
   },

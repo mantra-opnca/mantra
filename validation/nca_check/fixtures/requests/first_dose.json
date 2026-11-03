@@ -1,0 +1,73 @@
+{
+  "schema_version": "mantra.nca-check-request/v1alpha1",
+  "time": "actual",
+  "profiles": {
+    "doses": "first",
+    "end": {
+      "kind": "next_dose"
+    }
+  },
+  "metrics": [
+    {
+      "metric": "cmax",
+      "provider": "mantra"
+    },
+    {
+      "metric": "tmax",
+      "provider": "mantra"
+    },
+    {
+      "metric": "cmin",
+      "provider": "mantra"
+    },
+    {
+      "metric": "tmin",
+      "provider": "mantra"
+    },
+    {
+      "metric": "clast",
+      "provider": "mantra"
+    },
+    {
+      "metric": "tlast",
+      "provider": "mantra"
+    },
+    {
+      "metric": "auclast",
+      "provider": "mantra"
+    }
+  ],
+  "integration": "linear_up_log_down",
+  "blq": {
+    "predose": "zero",
+    "postdose": "exclude",
+    "terminal": "exclude"
+  },
+  "simulated_lloq": 0.1,
+  "iv_bolus_c0": "none",
+  "statistics": [
+    {
+      "kind": "quantile",
+      "probability": 0.05
+    },
+    {
+      "kind": "quantile",
+      "probability": 0.5
+    },
+    {
+      "kind": "quantile",
+      "probability": 0.95
+    },
+    {
+      "kind": "mean"
+    },
+    {
+      "kind": "geometric_mean"
+    }
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_profiles": 5,
+  "design_assumptions": "two doses 24 h apart as recorded; samples at the recorded times; no dropout",
+  "failure_policy": "keep_in_denominator"
+}
