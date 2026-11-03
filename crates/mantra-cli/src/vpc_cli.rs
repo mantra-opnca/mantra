@@ -126,23 +126,20 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let parse = |what: &str| {
+    let parse = |what: &str, e: serde_json::Error| {
         anyhow!(
-            "{} is not a {what} (`schema_version` {kind})",
+            "{} is not a {what} (`schema_version` {kind}): {e}",
             args.request.display()
         )
     };
     let request = match kind.as_str() {
         check::categorical::CATEGORICAL_VPC_REQUEST_SCHEMA => VpcKind::Categorical(
-            serde_json::from_value(raw).map_err(|e| parse("categorical VPC request").context(e))?,
+            serde_json::from_value(raw).map_err(|e| parse("categorical VPC request", e))?,
         ),
         check::survival::SURVIVAL_VPC_REQUEST_SCHEMA => VpcKind::Survival(
-            serde_json::from_value(raw)
-                .map_err(|e| parse("Kaplan-Meier VPC request").context(e))?,
+            serde_json::from_value(raw).map_err(|e| parse("Kaplan-Meier VPC request", e))?,
         ),
-        _ => VpcKind::Continuous(
-            serde_json::from_value(raw).map_err(|e| parse("VPC request").context(e))?,
-        ),
+        _ => VpcKind::Continuous(serde_json::from_value(raw).map_err(|e| parse("VPC request", e))?),
     };
     let (package, population) = ctx.load(&args.model, &args.events)?;
     let package = match &args.fit {

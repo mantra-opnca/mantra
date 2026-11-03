@@ -6,11 +6,18 @@
 //! A replicate's proportion in a bin is over its present values (an absent value, a failed subject
 //! simulation, is left out of that replicate's denominator and counted); fewer than
 //! `minimum_records` values leave the bin's proportions undefined on that side.
+//!
+//! A binless check ("Binless categorical checks") forms each category's proportion as a smooth
+//! function of x, by kernel-weighted proportions or by a penalized multinomial logit
+//! (`multinomial_spline`), for the observed records and for each replicate alike, and summarizes
+//! the replicates at grid points.
 
+use crate::binless::silverman;
+use crate::multinomial_spline::{self, CubicBasis};
 use crate::records::{CheckRecord, RecordKey, SimulatedValue};
 use crate::vpc::{
-    bin_of, digest, edges_of, quantile_of, sorted, Binning, ExcludedRecord, FailurePolicy,
-    Stratify, XVariable,
+    bin_of, digest, edges_of, quantile_of, sorted, Bandwidth, Binning, Closed, ExcludedRecord,
+    FailurePolicy, Stratify, XVariable,
 };
 use mantra_engine::PredictionRecordState;
 use mantra_types::quantile::QuantileType;
@@ -58,6 +65,68 @@ impl Categories {
     }
 }
 
+/// How a categorical check groups its records on x, in each stratum.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CategoricalBinning {
+    /// Declared edges, ascending; a record outside them is excluded by name.
+    Edges { edges: Vec<f64>, closed: Closed },
+    /// `bins` bins with edges at the type-7 quantiles of the stratum's x values, left-closed.
+    EqualCount { bins: usize },
+    /// Each distinct x value its own bin, at most `maximum` of them.
+    DistinctX { maximum: usize },
+    /// No bins: each category's proportion a smooth function of x, evaluated at `grid_points`
+    /// evenly spaced x values from the stratum's least to its greatest.
+    Binless {
+        method: CategoricalSmoother,
+        grid_points: usize,
+    },
+}
+
+impl CategoricalBinning {
+    /// The binned forms as a continuous check's binning; `None` for a binless check.
+    pub fn binned(&self) -> Option<Binning> {
+        match self {
+            Self::Edges { edges, closed } => Some(Binning::Edges {
+                edges: edges.clone(),
+                closed: *closed,
+            }),
+            Self::EqualCount { bins } => Some(Binning::EqualCount { bins: *bins }),
+            Self::DistinctX { maximum } => Some(Binning::DistinctX { maximum: *maximum }),
+            Self::Binless { .. } => None,
+        }
+    }
+}
+
+/// How a binless categorical check smooths the proportions over x.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CategoricalSmoother {
+    /// At each x, the share of the stratum's Gaussian kernel weight (in x) on the records of
+    /// each category, over the present values; Kish's effective number of records is the
+    /// denominator `minimum_records` is held to.
+    KernelProportion { bandwidth: Bandwidth },
+    /// A multinomial logit whose every category's log-odds is a cubic P-spline with
+    /// `coefficients` coefficients on equally spaced knots over the stratum's x range, the
+    /// categories' coefficients summing to zero (no reference category), minimizing the negative
+    /// log-likelihood plus `lambda / 2` times every category's sum of squared second differences.
+    /// `lambda` is chosen on the observed records and used for every replicate.
+    PenalizedMultinomialLogit {
+        coefficients: usize,
+        lambda: LogitLambda,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum LogitLambda {
+    /// One declared smoothing parameter.
+    Value { lambda: f64 },
+    /// The candidate with the least AIC on the observed records, `2 NLL + 2 edf` with
+    /// `edf = tr((H + lambda S)^-1 H)`, `H` the likelihood's information at the fit.
+    Aic { candidates: Vec<f64> },
+}
+
 /// `mantra.categorical-vpc-request/v1alpha1`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -68,8 +137,8 @@ pub struct CategoricalVpcRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
     pub x: XVariable,
-    /// Edges, equal-count or distinct-x bins; a categorical check has no binless form.
-    pub binning: Binning,
+    /// Edges, equal-count or distinct-x bins, or a binless smooth.
+    pub binning: CategoricalBinning,
     pub categories: Categories,
     /// The sample quantile definition of the interval across replicates and of each bin's x.
     pub quantile_type: QuantileType,
@@ -90,12 +159,48 @@ impl CategoricalVpcRequest {
                 self.schema_version
             ));
         }
-        if matches!(self.binning, Binning::Binless { .. }) {
-            out.push(
-                "binning: a categorical check is binned (edges, equal count or distinct x)".into(),
-            );
+        if let CategoricalBinning::Binless {
+            method,
+            grid_points,
+        } = &self.binning
+        {
+            if *grid_points < 2 {
+                out.push("binning.grid_points: at least two".into());
+            }
+            match method {
+                CategoricalSmoother::KernelProportion {
+                    bandwidth: Bandwidth::Value { h },
+                } if !(h.is_finite() && *h > 0.0) => {
+                    out.push(format!("binning.method.bandwidth: {h} is not positive"));
+                }
+                CategoricalSmoother::KernelProportion { .. } => {}
+                CategoricalSmoother::PenalizedMultinomialLogit {
+                    coefficients,
+                    lambda,
+                } => {
+                    if *coefficients < 4 {
+                        out.push(
+                            "binning.method.coefficients: a cubic P-spline needs at least four"
+                                .into(),
+                        );
+                    }
+                    let candidates = match lambda {
+                        LogitLambda::Value { lambda } => vec![*lambda],
+                        LogitLambda::Aic { candidates } => candidates.clone(),
+                    };
+                    if candidates.is_empty() {
+                        out.push("binning.method.lambda.candidates: at least one".into());
+                    }
+                    if candidates.iter().any(|l| !(l.is_finite() && *l >= 0.0)) {
+                        out.push(
+                            "binning.method.lambda: every smoothing parameter finite and at least zero"
+                                .into(),
+                        );
+                    }
+                }
+            }
         }
-        if let Binning::Edges { edges, .. } = &self.binning {
+        if let CategoricalBinning::Edges { edges, .. } = &self.binning {
             if edges.len() < 2
                 || edges
                     .windows(2)
@@ -104,7 +209,7 @@ impl CategoricalVpcRequest {
                 out.push("binning.edges: at least two strictly increasing edges".into());
             }
         }
-        if let Binning::EqualCount { bins: 0 } = self.binning {
+        if let CategoricalBinning::EqualCount { bins: 0 } = self.binning {
             out.push("binning.bins: at least one bin".into());
         }
         match &self.categories {
@@ -177,7 +282,93 @@ pub struct CategoricalBin {
 #[serde(deny_unknown_fields)]
 pub struct CategoricalStratum {
     pub name: String,
+    /// A binned check's bins; empty for a binless one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bins: Vec<CategoricalBin>,
+    /// A binless check's curves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binless: Option<BinlessCategorical>,
+}
+
+/// A binless stratum: the proportions at its grid points and what smoothed them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BinlessCategorical {
+    pub records: usize,
+    /// Observed records per category.
+    pub observed_counts: Vec<usize>,
+    pub points: Vec<CategoricalPoint>,
+    pub smoothing: CategoricalSmoothing,
+    pub simulated_expected: usize,
+    pub simulated_absent: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CategoricalPoint {
+    pub x: f64,
+    /// Kish's effective number of observed records at x (kernel proportions).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_records: Option<f64>,
+    pub proportions: Vec<CategoryProportion>,
+    /// Why the observed proportions are undefined here, where they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_undefined: Option<String>,
+}
+
+/// What a binless categorical stratum was smoothed with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CategoricalSmoothing {
+    /// `kernel_proportion` or `penalized_multinomial_logit`.
+    pub method: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bandwidth: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coefficients: Option<usize>,
+    /// The smoothing parameter used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lambda: Option<f64>,
+    /// Each candidate's fit of the observed records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub criterion: Vec<LogitScore>,
+    /// Each replicate's minimized objective, in replicate order; none where it had too few
+    /// records or its fit failed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replicate_objectives: Vec<Option<f64>>,
+    /// Replicates whose fit failed, with the reason; they stay in the requested count and are
+    /// left out of the curves' intervals.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_fits: Vec<FailedFit>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LogitScore {
+    pub lambda: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub negative_log_likelihood: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edf: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aic: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newton_steps: Option<usize>,
+    /// Why the fit failed, where it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    /// Categories with no observed record (probability zero, not fitted).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub absent_categories: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FailedFit {
+    pub replicate: usize,
+    pub reason: String,
 }
 
 /// `mantra.categorical-vpc-summary/v1alpha1`.
@@ -288,7 +479,29 @@ pub fn summarize(
             })
             .collect();
         let xs: Vec<f64> = in_stratum.iter().map(|(r, _)| inputs.x[&r.key()]).collect();
-        let (edges, closed, distinct) = edges_of(&request.binning, &xs, request.quantile_type)?;
+        let binning = match request.binning.binned() {
+            Some(binning) => binning,
+            None => {
+                let CategoricalBinning::Binless {
+                    method,
+                    grid_points,
+                } = &request.binning
+                else {
+                    unreachable!("only a binless check has no binning")
+                };
+                let binless =
+                    binless_stratum(request, method, *grid_points, &in_stratum, inputs, &labels)
+                        .map_err(|e| format!("stratum `{name}`: {e}"))?;
+                absent_total += binless.simulated_absent;
+                strata.push(CategoricalStratum {
+                    name: name.clone(),
+                    bins: Vec::new(),
+                    binless: Some(binless),
+                });
+                continue;
+            }
+        };
+        let (edges, closed, distinct) = edges_of(&binning, &xs, request.quantile_type)?;
         let bin_count = if distinct {
             edges.len()
         } else {
@@ -384,9 +597,36 @@ pub fn summarize(
         strata.push(CategoricalStratum {
             name: name.clone(),
             bins,
+            binless: None,
         });
     }
     let mut notes = Vec::new();
+    for stratum in &strata {
+        let Some(binless) = &stratum.binless else {
+            continue;
+        };
+        let smoothing = &binless.smoothing;
+        if let (Some(used), true) = (smoothing.lambda, smoothing.criterion.len() > 1) {
+            let candidates = smoothing.criterion.iter().map(|c| c.lambda);
+            let least = candidates.clone().fold(f64::INFINITY, f64::min);
+            let most = candidates.fold(f64::NEG_INFINITY, f64::max);
+            if used == least || used == most {
+                notes.push(format!(
+                    "{}: AIC chose lambda {used}, the {} candidate; a wider range may choose another",
+                    stratum.name,
+                    if used == least { "least" } else { "greatest" }
+                ));
+            }
+        }
+        if !smoothing.failed_fits.is_empty() {
+            notes.push(format!(
+                "{}: {} replicate fits failed ({}); they stay in the replicate count and are left out of the intervals",
+                stratum.name,
+                smoothing.failed_fits.len(),
+                smoothing.failed_fits[0].reason
+            ));
+        }
+    }
     if absent_total > 0 {
         notes.push(format!(
             "{absent_total} simulated values absent (failed subject simulations), left out of their replicate's proportions and counted"
@@ -405,6 +645,291 @@ pub fn summarize(
         other_states,
         notes,
         sources: BTreeMap::new(),
+    })
+}
+
+/// Kish's effective number of the weights of the records present.
+fn kish<'a>(weights: impl Iterator<Item = &'a f64>) -> f64 {
+    let (s, s2) = weights.fold((0.0, 0.0), |(s, s2), w| (s + w, s2 + w * w));
+    if s2 > 0.0 {
+        s * s / s2
+    } else {
+        0.0
+    }
+}
+
+/// The kernel-weighted proportions of `values` (a category or absent) at one grid point, and
+/// Kish's effective number of the records present.
+fn kernel_proportions(values: &[Option<usize>], weights: &[f64], k: usize) -> (Vec<f64>, f64) {
+    let mut shares = vec![0.0; k];
+    let mut total = 0.0;
+    for (v, w) in values.iter().zip(weights) {
+        if let Some(c) = v {
+            shares[*c] += w;
+            total += w;
+        }
+    }
+    let n_eff = kish(
+        values
+            .iter()
+            .zip(weights)
+            .filter(|(v, _)| v.is_some())
+            .map(|(_, w)| w),
+    );
+    if total > 0.0 {
+        for share in &mut shares {
+            *share /= total;
+        }
+    }
+    (shares, n_eff)
+}
+
+/// A binless categorical stratum.
+fn binless_stratum(
+    request: &CategoricalVpcRequest,
+    method: &CategoricalSmoother,
+    grid_points: usize,
+    records: &[(&CheckRecord, usize)],
+    inputs: &CategoricalInputs,
+    labels: &[String],
+) -> Result<BinlessCategorical, String> {
+    let k = labels.len();
+    let xs: Vec<f64> = records.iter().map(|(r, _)| inputs.x[&r.key()]).collect();
+    let observed: Vec<Option<usize>> = records.iter().map(|(_, c)| Some(*c)).collect();
+    let mut observed_counts = vec![0usize; k];
+    for (_, c) in records {
+        observed_counts[*c] += 1;
+    }
+    let mut replicates: Vec<Vec<Option<usize>>> = Vec::with_capacity(inputs.replicates);
+    let mut absent = 0usize;
+    for rep in 0..inputs.replicates {
+        let mut values = Vec::with_capacity(records.len());
+        for (r, _) in records {
+            match inputs.simulated[&r.key()][rep] {
+                SimulatedValue::Value(v) => {
+                    values.push(Some(request.categories.of(v).map_err(|e| {
+                        format!(
+                        "the simulated value of subject {} source row {} in replicate {rep}: {e}",
+                        r.subject, r.source_row
+                    )
+                    })?))
+                }
+                _ => {
+                    absent += 1;
+                    values.push(None);
+                }
+            }
+        }
+        replicates.push(values);
+    }
+    if absent > 0 && request.failure_policy == FailurePolicy::Refuse {
+        return Err(format!(
+            "{absent} simulated values are absent and the failure policy refuses the check"
+        ));
+    }
+    let (lo, hi) = xs
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| {
+            (a.min(*x), b.max(*x))
+        });
+    let grid: Vec<f64> = if lo == hi {
+        vec![lo]
+    } else {
+        (0..grid_points)
+            .map(|i| lo + (hi - lo) * i as f64 / (grid_points - 1) as f64)
+            .collect()
+    };
+    let minimum = request.minimum_records;
+    // observed[g] and simulated[replicate][g]: the proportions, where defined.
+    let mut observed_curve: Vec<Option<Vec<f64>>> = vec![None; grid.len()];
+    let mut observed_reason: Vec<Option<String>> = vec![None; grid.len()];
+    let mut simulated: Vec<Vec<Option<Vec<f64>>>> = vec![vec![None; grid.len()]; replicates.len()];
+    let mut effective_records = vec![None; grid.len()];
+    let mut smoothing = CategoricalSmoothing {
+        method: String::new(),
+        bandwidth: None,
+        coefficients: None,
+        lambda: None,
+        criterion: Vec::new(),
+        replicate_objectives: Vec::new(),
+        failed_fits: Vec::new(),
+    };
+    match method {
+        CategoricalSmoother::KernelProportion { bandwidth } => {
+            let h = match bandwidth {
+                Bandwidth::Value { h } => *h,
+                Bandwidth::Silverman => silverman(&xs)?,
+            };
+            smoothing.method = "kernel_proportion".into();
+            smoothing.bandwidth = Some(h);
+            for (g, at) in grid.iter().enumerate() {
+                let weights: Vec<f64> = xs
+                    .iter()
+                    .map(|x| crate::binless::gaussian(*x, *at, h))
+                    .collect();
+                let (shares, n_eff) = kernel_proportions(&observed, &weights, k);
+                effective_records[g] = Some(n_eff);
+                if n_eff < minimum as f64 {
+                    observed_reason[g] = Some(format!("fewer than {minimum} effective records"));
+                } else {
+                    observed_curve[g] = Some(shares);
+                }
+                for (rep, values) in replicates.iter().enumerate() {
+                    let (shares, n_eff) = kernel_proportions(values, &weights, k);
+                    if n_eff >= minimum as f64 {
+                        simulated[rep][g] = Some(shares);
+                    }
+                }
+            }
+        }
+        CategoricalSmoother::PenalizedMultinomialLogit {
+            coefficients,
+            lambda,
+        } => {
+            smoothing.method = "penalized_multinomial_logit".into();
+            smoothing.coefficients = Some(*coefficients);
+            let basis = CubicBasis::new(lo, hi, *coefficients)?;
+            let candidates = match lambda {
+                LogitLambda::Value { lambda } => vec![*lambda],
+                LogitLambda::Aic { candidates } => candidates.clone(),
+            };
+            let categories: Vec<usize> = records.iter().map(|(_, c)| *c).collect();
+            let enough = records.len() >= minimum;
+            let mut fits = Vec::new();
+            for candidate in &candidates {
+                let fit = if enough {
+                    multinomial_spline::fit(&basis, &xs, &categories, k, *candidate, true)
+                } else {
+                    Err(format!("fewer than {minimum} observed records"))
+                };
+                smoothing.criterion.push(match &fit {
+                    Ok(f) => LogitScore {
+                        lambda: *candidate,
+                        objective: Some(f.objective),
+                        negative_log_likelihood: Some(f.negative_log_likelihood),
+                        edf: f.edf,
+                        aic: f.aic(),
+                        newton_steps: Some(f.newton_steps),
+                        failure: None,
+                        absent_categories: (0..k)
+                            .filter(|c| !f.present[*c])
+                            .map(|c| labels[c].clone())
+                            .collect(),
+                    },
+                    Err(e) => LogitScore {
+                        lambda: *candidate,
+                        objective: None,
+                        negative_log_likelihood: None,
+                        edf: None,
+                        aic: None,
+                        newton_steps: None,
+                        failure: Some(e.clone()),
+                        absent_categories: Vec::new(),
+                    },
+                });
+                fits.push(fit);
+            }
+            // The least AIC (the first of equal ones); a declared value is used as it is.
+            let chosen = match lambda {
+                LogitLambda::Value { .. } => 0,
+                LogitLambda::Aic { .. } => fits
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, f)| f.as_ref().ok().and_then(|f| f.aic()).map(|a| (i, a)))
+                    .fold(None, |best: Option<(usize, f64)>, (i, a)| match best {
+                        Some((_, b)) if b <= a => best,
+                        _ => Some((i, a)),
+                    })
+                    .map(|(i, _)| i)
+                    .ok_or_else(|| {
+                        format!(
+                            "no candidate smoothing parameter fits the observed records: {}",
+                            smoothing
+                                .criterion
+                                .iter()
+                                .filter_map(|c| c.failure.clone())
+                                .next()
+                                .unwrap_or_default()
+                        )
+                    })?,
+            };
+            let used = candidates[chosen];
+            smoothing.lambda = Some(used);
+            match &fits[chosen] {
+                Ok(fit) => {
+                    for (g, at) in grid.iter().enumerate() {
+                        observed_curve[g] = fit.probabilities(*at);
+                    }
+                }
+                Err(e) => {
+                    for reason in &mut observed_reason {
+                        *reason = Some(e.clone());
+                    }
+                }
+            }
+            for (rep, values) in replicates.iter().enumerate() {
+                let (x, c): (Vec<f64>, Vec<usize>) = values
+                    .iter()
+                    .zip(&xs)
+                    .filter_map(|(v, x)| v.map(|c| (*x, c)))
+                    .unzip();
+                if x.len() < minimum {
+                    smoothing.replicate_objectives.push(None);
+                    continue;
+                }
+                match multinomial_spline::fit(&basis, &x, &c, k, used, false) {
+                    Ok(fit) => {
+                        smoothing.replicate_objectives.push(Some(fit.objective));
+                        for (g, at) in grid.iter().enumerate() {
+                            simulated[rep][g] = fit.probabilities(*at);
+                        }
+                    }
+                    Err(reason) => {
+                        smoothing.replicate_objectives.push(None);
+                        smoothing.failed_fits.push(FailedFit {
+                            replicate: rep,
+                            reason,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    let lower_p = (1.0 - request.interval) / 2.0;
+    let points = grid
+        .iter()
+        .enumerate()
+        .map(|(g, at)| CategoricalPoint {
+            x: *at,
+            effective_records: effective_records[g],
+            proportions: (0..k)
+                .map(|c| {
+                    let reps = sorted(
+                        simulated
+                            .iter()
+                            .filter_map(|curve| curve[g].as_ref().map(|p| p[c]))
+                            .collect(),
+                    );
+                    CategoryProportion {
+                        category: labels[c].clone(),
+                        observed: observed_curve[g].as_ref().map(|p| p[c]),
+                        median: quantile_of(&reps, 0.5, request.quantile_type),
+                        lower: quantile_of(&reps, lower_p, request.quantile_type),
+                        upper: quantile_of(&reps, 1.0 - lower_p, request.quantile_type),
+                        defined_replicates: reps.len(),
+                    }
+                })
+                .collect(),
+            observed_undefined: observed_reason[g].clone(),
+        })
+        .collect();
+    Ok(BinlessCategorical {
+        records: records.len(),
+        observed_counts,
+        points,
+        smoothing,
+        simulated_expected: records.len() * inputs.replicates,
+        simulated_absent: absent,
     })
 }
 

@@ -87,6 +87,13 @@ replicates:
 - **Counts:** a Poisson count on a one-compartment oral model (`fixtures/counts.events.json`). It is
   checked as the proportion of 0, 1, 2, 3 and 4 or more counts per sample time, and per dose group on
   declared time edges.
+- **Counts at scattered times:** the same subjects and doses, each sampled at seven times drawn
+  uniformly from 0.25 to 24 h (`fixtures/counts_scattered.events.json`). It is checked binless (no
+  bins), by kernel-weighted proportions (Silverman's bandwidth) and by a penalized multinomial logit
+  (8 cubic P-spline coefficients, lambda by AIC), overall and per dose group. A binless check of the
+  first design's seven nominal times would place most grid points between sample times, where one
+  time's chance deviation repeats over several points; scattered times are what a binless check is
+  for.
 - **Event times:** a proportional-hazards Weibull event time (`fixtures/event_times.events.json`), each
   subject followed for 8 h and right-censored there. It is checked as Kaplan-Meier curves read every
   half hour with the follow-up declared as administrative censoring, overall and per dose group.
@@ -97,8 +104,20 @@ truth's volume; for event times, a Weibull shape of 1 instead of 1.6.
 A pure-Python oracle computes every value again from the event documents and simulation reports alone,
 sharing no code with the Rust check. That covers each proportion, the Kaplan-Meier steps (events
 counted before censorings at one time), each curve read at each time (undefined beyond its last time),
-the type 7 intervals across replicates, the at-risk counts and the denominators. Every value is
-compared within a relative `1e-12`.
+the type 7 intervals across replicates, the at-risk counts and the denominators, and the kernel
+proportions with their bandwidth and effective numbers of records. Every such value is compared
+within a relative `1e-12`.
+
+A penalized logit fit is an optimum, reached here by two optimizers, and is compared within `1e-7`.
+The oracle fits it with scipy:
+- its own B-spline design matrix (`BSpline.design_matrix`);
+- a reference category held at zero with the centred penalty `sum_k ||D (c_k - mean c)||^2` (MANTRA
+  eliminates a category from the sum-to-zero constraint instead; both give the same problem, since
+  neither the likelihood nor the centred penalty moves with a shift common to every category);
+- `trust-exact`, judged by the gradient it reaches.
+
+That covers every candidate's objective, edf and AIC, the chosen lambda, each replicate's objective and
+failed fits, and the probabilities and intervals at every grid point.
 
 The study fails if:
 - a true model has more than a quarter of its observed values outside the 90% interval;
@@ -112,11 +131,12 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 |---|---|
 | Counts | `validation/custom_likelihood/fixtures/one_compartment_poisson.model.json`: 45 subjects, 315 records |
 | Event times | `validation/tte/fixtures/weibull_ph_right_censored.model.json`: 60 subjects followed for 8 h, 7 right-censored |
+| Counts at scattered times | the same model, 45 subjects, 315 records at times drawn from 0.25 to 24 h |
 | Simulations | 200 replicates (seed 87) per check |
-| Values compared with the oracle | 1,702 across 6 checks |
-| Disagreements beyond a relative 1e-12 | 0 |
-| Requests refused by name | 5 of 5 |
-| MANTRA revision | `eae70baead` |
+| Values compared with the oracle | 6,672 across 11 checks |
+| Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
+| Requests refused by name | 6 of 6 |
+| MANTRA revision | a working tree based at `5dbbb31502` with uncommitted changes to the code |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -125,10 +145,30 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | `categorical_counts` | categorical | Counts per sample time: 0, 1, 2, 3, 4 or more | all | 219 | 0 | 4 of 35 |
 | `categorical_counts_stratified` | categorical | Declared time edges per dose group: 0, 1, 2 or more | DOSEGRP = 25 mg, DOSEGRP = 50 mg, DOSEGRP = 100 mg | 193 | 0 | 2 of 27 |
 | `categorical_counts_control` | categorical | The first check on a model with twice the truth's volume | all | 219 | 0 | 12 of 35 |
+| `categorical_counts_kernel` | categorical | Binless: kernel proportions, Silverman's bandwidth | all | 681 | 0 | 14 of 125 |
+| `categorical_counts_kernel_control` | categorical | The kernel check on the misspecified model | all | 681 | 0 | 71 of 125 |
+| `categorical_counts_logit` | categorical | Binless: penalized multinomial logit, 8 cubic P-spline coefficients, lambda by AIC | all | 872 | 0 | 15 of 125 |
+| `categorical_counts_logit_stratified` | categorical | The logit per dose group: 0, 1, 2 or more | DOSEGRP = 25 mg, DOSEGRP = 50 mg, DOSEGRP = 100 mg | 1,864 | 0 | 9 of 225 |
+| `categorical_counts_logit_control` | categorical | The logit check on the misspecified model | all | 872 | 0 | 67 of 125 |
 | `survival` | Kaplan-Meier | Kaplan-Meier, read every half hour to the 8 h follow-up | all | 321 | 0 | 0 of 17 |
 | `survival_stratified` | Kaplan-Meier | The same per dose group | DOSEGRP = 1 mg, DOSEGRP = 2 mg | 429 | 0 | 0 of 34 |
 | `survival_control` | Kaplan-Meier | The first check on a Weibull shape of 1 (exponential) instead of 1.6 | all | 321 | 0 | 12 of 17 |
 <!-- discrete_checks:end -->
+
+The binless checks' smoothing, as each chose it on the observed records and used it for every
+replicate:
+
+<!-- discrete_smoothing:start -->
+| Check | Stratum | Method | Records | Setting | AIC (edf) per candidate lambda | Failed replicate fits |
+|---|---|---|---:|---|---|---:|
+| `categorical_counts_kernel` | all | kernel proportion | 315 | bandwidth 1.97 h (Silverman) |  | 0 |
+| `categorical_counts_kernel_control` | all | kernel proportion | 315 | bandwidth 1.97 h (Silverman) |  | 0 |
+| `categorical_counts_logit` | all | penalized multinomial logit | 315 | 8 coefficients, lambda 0.01 | 0.01: 541.55 (18.1); 0.1: 544.81 (14.7); 1: 543.33 (11.4); 10: 544.52 (9.1); 100: 545.43 (8.2) | 0 |
+| `categorical_counts_logit_stratified` | DOSEGRP = 25 mg | penalized multinomial logit | 105 | 8 coefficients, lambda 100 | 0.01: 107.22 (9.0); 0.1: 106.82 (7.3); 1: 107.00 (5.6); 10: 106.64 (4.4); 100: 106.47 (4.0) | 0 |
+| `categorical_counts_logit_stratified` | DOSEGRP = 50 mg | penalized multinomial logit | 105 | 8 coefficients, lambda 0.1 | 0.01: 143.53 (9.3); 0.1: 141.98 (7.4); 1: 142.55 (5.7); 10: 142.90 (4.4); 100: 142.69 (4.1) | 0 |
+| `categorical_counts_logit_stratified` | DOSEGRP = 100 mg | penalized multinomial logit | 105 | 8 coefficients, lambda 100 | 0.01: 141.06 (9.7); 0.1: 142.30 (7.9); 1: 140.90 (5.8); 10: 139.86 (4.4); 100: 139.68 (4.1) | 0 |
+| `categorical_counts_logit_control` | all | penalized multinomial logit | 315 | 8 coefficients, lambda 0.01 | 0.01: 541.55 (18.1); 0.1: 544.81 (14.7); 1: 543.33 (11.4); 10: 544.52 (9.1); 100: 545.43 (8.2) | 0 |
+<!-- discrete_smoothing:end -->
 
 <!-- discrete_refusals:start -->
 | Request | Refused by name | Message |
@@ -137,7 +177,8 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | a categorical check of event times | yes | Error: endpoint `T` has a weibull_ph likelihood, which is not discrete: a categorical check compares the categories of a count, binary or ordinal endpoint |
 | a Kaplan-Meier check of counts | yes | Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal) |
 | a level the request does not declare | yes | Error: subject c02 source row 14: the value 3 is none of the declared levels; declare every level the endpoint takes |
-| a binless categorical check | yes | Error: the categorical VPC request is invalid: binning: a categorical check is binned (edges, equal count or distinct x) |
+| a quantile smoother in a categorical check | yes | Error: refusal_binless.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown variant `kernel_quantile`, expected `kernel_proportion` or `penalized_multinomial_logit` |
+| a P-spline of three coefficients | yes | Error: the categorical VPC request is invalid: binning.method.coefficients: a cubic P-spline needs at least four |
 <!-- discrete_refusals:end -->
 
 <!-- discrete_gallery:start -->
@@ -153,6 +194,26 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 
 ![The first check on a model with twice the truth's volume](assets/categorical_counts_control.png)
 
+**Binless: kernel proportions, Silverman's bandwidth** (`categorical_counts_kernel`)
+
+![Binless: kernel proportions, Silverman's bandwidth](assets/categorical_counts_kernel.png)
+
+**The kernel check on the misspecified model** (`categorical_counts_kernel_control`)
+
+![The kernel check on the misspecified model](assets/categorical_counts_kernel_control.png)
+
+**Binless: penalized multinomial logit, 8 cubic P-spline coefficients, lambda by AIC** (`categorical_counts_logit`)
+
+![Binless: penalized multinomial logit, 8 cubic P-spline coefficients, lambda by AIC](assets/categorical_counts_logit.png)
+
+**The logit per dose group: 0, 1, 2 or more** (`categorical_counts_logit_stratified`)
+
+![The logit per dose group: 0, 1, 2 or more](assets/categorical_counts_logit_stratified.png)
+
+**The logit check on the misspecified model** (`categorical_counts_logit_control`)
+
+![The logit check on the misspecified model](assets/categorical_counts_logit_control.png)
+
 **Kaplan-Meier, read every half hour to the 8 h follow-up** (`survival`)
 
 ![Kaplan-Meier, read every half hour to the 8 h follow-up](assets/survival.png)
@@ -165,6 +226,27 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 
 ![The first check on a Weibull shape of 1 (exponential) instead of 1.6](assets/survival_control.png)
 <!-- discrete_gallery:end -->
+
+## Against mgcv (on demand)
+
+With two categories the binless check's penalized multinomial logit is an ordinary logistic P-spline:
+its log-odds carries the penalty `(lambda / 4) ||D f||^2`, which is `mgcv::gam`'s objective at
+`sp = lambda / 2` with the penalty left unscaled (`gam.control(scalePenalty = FALSE)`).
+`validation/scripts/vpc_mgcv_comparison.py` (`just vpc-mgcv-comparison`) reads the counts at scattered
+times as "no count" against "one or more". For four smoothing parameters it fits the observed records
+and 20 replicates with `mantra vpc` and with `gam(y ~ s(x, bs = "ps", k = 8, m = c(2, 2)),
+family = binomial)` on MANTRA's knots. It compares the observed fit's penalized objective, its edf and
+its probability at every grid point, and every replicate's objective, and fails beyond `1e-6`.
+
+<!-- mgcv_comparison:start -->
+| lambda | mgcv sp | Objective (MANTRA) | Objective difference | edf (MANTRA) | edf difference | Largest probability difference | Largest replicate objective difference |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.1 | 0.05 | 142.1945563735 | -4.0e-13 | 5.298431 | 5.3e-15 | 9.2e-16 | 3.8e-15 |
+| 1 | 0.5 | 142.6550871872 | -5.7e-13 | 3.950246 | 8.1e-09 | 3.1e-09 | 3.0e-15 |
+| 10 | 5 | 142.8775041655 | 0.0e+00 | 2.797953 | 8.4e-10 | 2.7e-10 | 4.2e-15 |
+| 100 | 50 | 143.0414849622 | 4.8e-13 | 2.147314 | 2.0e-11 | 2.5e-11 | 4.3e-15 |
+mgcv 1.9.4; 315 records, 8 coefficients, 25 grid points, 20 replicates (seed 187); MANTRA revision a working tree based at `5dbbb31502` with uncommitted changes to the code.
+<!-- mgcv_comparison:end -->
 
 ## Against R (on demand)
 

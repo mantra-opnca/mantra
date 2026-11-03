@@ -16,11 +16,17 @@
     "seed": 87
   },
   "tolerance": 1e-12,
+  "fit_tolerance": 1e-07,
+  "scattered": {
+    "subjects": 45,
+    "records": 315
+  },
   "checks": [
     {
       "name": "categorical_counts",
       "kind": "categorical",
       "description": "Counts per sample time: 0, 1, 2, 3, 4 or more",
+      "smoothing": [],
       "control": false,
       "strata": [
         "all"
@@ -36,6 +42,7 @@
       "name": "categorical_counts_stratified",
       "kind": "categorical",
       "description": "Declared time edges per dose group: 0, 1, 2 or more",
+      "smoothing": [],
       "control": false,
       "strata": [
         "DOSEGRP = 25 mg",
@@ -53,6 +60,7 @@
       "name": "categorical_counts_control",
       "kind": "categorical",
       "description": "The first check on a model with twice the truth's volume",
+      "smoothing": [],
       "control": true,
       "strata": [
         "all"
@@ -65,9 +73,297 @@
       "figure": "assets/categorical_counts_control.png"
     },
     {
+      "name": "categorical_counts_kernel",
+      "kind": "categorical",
+      "description": "Binless: kernel proportions, Silverman's bandwidth",
+      "smoothing": [
+        {
+          "stratum": "all",
+          "method": "kernel_proportion",
+          "records": 315,
+          "bandwidth": 1.9701513070913292,
+          "lambda": null,
+          "coefficients": null,
+          "criterion": [],
+          "failed_fits": 0
+        }
+      ],
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 681,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 14,
+      "statistics": 125,
+      "figure": "assets/categorical_counts_kernel.png"
+    },
+    {
+      "name": "categorical_counts_kernel_control",
+      "kind": "categorical",
+      "description": "The kernel check on the misspecified model",
+      "smoothing": [
+        {
+          "stratum": "all",
+          "method": "kernel_proportion",
+          "records": 315,
+          "bandwidth": 1.9701513070913292,
+          "lambda": null,
+          "coefficients": null,
+          "criterion": [],
+          "failed_fits": 0
+        }
+      ],
+      "control": true,
+      "strata": [
+        "all"
+      ],
+      "compared": 681,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 71,
+      "statistics": 125,
+      "figure": "assets/categorical_counts_kernel_control.png"
+    },
+    {
+      "name": "categorical_counts_logit",
+      "kind": "categorical",
+      "description": "Binless: penalized multinomial logit, 8 cubic P-spline coefficients, lambda by AIC",
+      "smoothing": [
+        {
+          "stratum": "all",
+          "method": "penalized_multinomial_logit",
+          "records": 315,
+          "bandwidth": null,
+          "lambda": 0.01,
+          "coefficients": 8,
+          "criterion": [
+            {
+              "lambda": 0.01,
+              "aic": 541.5534812960822,
+              "edf": 18.124624122550507
+            },
+            {
+              "lambda": 0.1,
+              "aic": 544.8065671474133,
+              "edf": 14.66928172241397
+            },
+            {
+              "lambda": 1.0,
+              "aic": 543.3258005849832,
+              "edf": 11.430567000578028
+            },
+            {
+              "lambda": 10.0,
+              "aic": 544.518429567118,
+              "edf": 9.142592092365712
+            },
+            {
+              "lambda": 100.0,
+              "aic": 545.4327967673468,
+              "edf": 8.179923855589019
+            }
+          ],
+          "failed_fits": 0
+        }
+      ],
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 872,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 15,
+      "statistics": 125,
+      "figure": "assets/categorical_counts_logit.png"
+    },
+    {
+      "name": "categorical_counts_logit_stratified",
+      "kind": "categorical",
+      "description": "The logit per dose group: 0, 1, 2 or more",
+      "smoothing": [
+        {
+          "stratum": "DOSEGRP = 25 mg",
+          "method": "penalized_multinomial_logit",
+          "records": 105,
+          "bandwidth": null,
+          "lambda": 100.0,
+          "coefficients": 8,
+          "criterion": [
+            {
+              "lambda": 0.01,
+              "aic": 107.21577834352127,
+              "edf": 9.011272819775161
+            },
+            {
+              "lambda": 0.1,
+              "aic": 106.81685227853409,
+              "edf": 7.267855717303263
+            },
+            {
+              "lambda": 1.0,
+              "aic": 107.0028009407001,
+              "edf": 5.589998940444651
+            },
+            {
+              "lambda": 10.0,
+              "aic": 106.6418073809385,
+              "edf": 4.380211873921885
+            },
+            {
+              "lambda": 100.0,
+              "aic": 106.46504081903839,
+              "edf": 4.045116456708202
+            }
+          ],
+          "failed_fits": 0
+        },
+        {
+          "stratum": "DOSEGRP = 50 mg",
+          "method": "penalized_multinomial_logit",
+          "records": 105,
+          "bandwidth": null,
+          "lambda": 0.1,
+          "coefficients": 8,
+          "criterion": [
+            {
+              "lambda": 0.01,
+              "aic": 143.53255840853038,
+              "edf": 9.348388772268544
+            },
+            {
+              "lambda": 0.1,
+              "aic": 141.9793712558917,
+              "edf": 7.428292105771423
+            },
+            {
+              "lambda": 1.0,
+              "aic": 142.5489588640092,
+              "edf": 5.658593344781065
+            },
+            {
+              "lambda": 10.0,
+              "aic": 142.9044526435222,
+              "edf": 4.406633767384046
+            },
+            {
+              "lambda": 100.0,
+              "aic": 142.69202470780556,
+              "edf": 4.050565150759418
+            }
+          ],
+          "failed_fits": 0
+        },
+        {
+          "stratum": "DOSEGRP = 100 mg",
+          "method": "penalized_multinomial_logit",
+          "records": 105,
+          "bandwidth": null,
+          "lambda": 100.0,
+          "coefficients": 8,
+          "criterion": [
+            {
+              "lambda": 0.01,
+              "aic": 141.06289819253283,
+              "edf": 9.749675430373387
+            },
+            {
+              "lambda": 0.1,
+              "aic": 142.3040999838803,
+              "edf": 7.857106974383035
+            },
+            {
+              "lambda": 1.0,
+              "aic": 140.90273222329878,
+              "edf": 5.816351135123905
+            },
+            {
+              "lambda": 10.0,
+              "aic": 139.85951715580046,
+              "edf": 4.441226376089923
+            },
+            {
+              "lambda": 100.0,
+              "aic": 139.67860799140905,
+              "edf": 4.053494793343305
+            }
+          ],
+          "failed_fits": 0
+        }
+      ],
+      "control": false,
+      "strata": [
+        "DOSEGRP = 25 mg",
+        "DOSEGRP = 50 mg",
+        "DOSEGRP = 100 mg"
+      ],
+      "compared": 1864,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 9,
+      "statistics": 225,
+      "figure": "assets/categorical_counts_logit_stratified.png"
+    },
+    {
+      "name": "categorical_counts_logit_control",
+      "kind": "categorical",
+      "description": "The logit check on the misspecified model",
+      "smoothing": [
+        {
+          "stratum": "all",
+          "method": "penalized_multinomial_logit",
+          "records": 315,
+          "bandwidth": null,
+          "lambda": 0.01,
+          "coefficients": 8,
+          "criterion": [
+            {
+              "lambda": 0.01,
+              "aic": 541.5534812960822,
+              "edf": 18.124624122550507
+            },
+            {
+              "lambda": 0.1,
+              "aic": 544.8065671474133,
+              "edf": 14.66928172241397
+            },
+            {
+              "lambda": 1.0,
+              "aic": 543.3258005849832,
+              "edf": 11.430567000578028
+            },
+            {
+              "lambda": 10.0,
+              "aic": 544.518429567118,
+              "edf": 9.142592092365712
+            },
+            {
+              "lambda": 100.0,
+              "aic": 545.4327967673468,
+              "edf": 8.179923855589019
+            }
+          ],
+          "failed_fits": 0
+        }
+      ],
+      "control": true,
+      "strata": [
+        "all"
+      ],
+      "compared": 872,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 67,
+      "statistics": 125,
+      "figure": "assets/categorical_counts_logit_control.png"
+    },
+    {
       "name": "survival",
       "kind": "survival",
       "description": "Kaplan-Meier, read every half hour to the 8 h follow-up",
+      "smoothing": [],
       "control": false,
       "strata": [
         "all"
@@ -83,6 +379,7 @@
       "name": "survival_stratified",
       "kind": "survival",
       "description": "The same per dose group",
+      "smoothing": [],
       "control": false,
       "strata": [
         "DOSEGRP = 1 mg",
@@ -99,6 +396,7 @@
       "name": "survival_control",
       "kind": "survival",
       "description": "The first check on a Weibull shape of 1 (exponential) instead of 1.6",
+      "smoothing": [],
       "control": true,
       "strata": [
         "all"
@@ -141,13 +439,20 @@
       "phrase_found": true
     },
     {
-      "case": "a binless categorical check",
+      "case": "a quantile smoother in a categorical check",
       "refused": true,
-      "message": "Error: the categorical VPC request is invalid: binning: a categorical check is binned (edges, equal count or distinct x)",
-      "expected_phrase": "a categorical check is binned",
+      "message": "Error: refusal_binless.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown variant `kernel_quantile`, expected `kernel_proportion` or `penalized_multinomial_logit`",
+      "expected_phrase": "unknown variant `kernel_quantile`",
+      "phrase_found": true
+    },
+    {
+      "case": "a P-spline of three coefficients",
+      "refused": true,
+      "message": "Error: the categorical VPC request is invalid: binning.method.coefficients: a cubic P-spline needs at least four",
+      "expected_phrase": "needs at least four",
       "phrase_found": true
     }
   ],
-  "head": "eae70baead60c360a644d6f2dd9debe34778a6c0",
-  "working_tree_dirty": false
+  "head": "5dbbb31502e971be59f85f8f3fd70d637ef0b998",
+  "working_tree_dirty": true
 }

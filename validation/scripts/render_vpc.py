@@ -133,9 +133,11 @@ def discrete_blocks(root):
         ["Counts", f"`{r['counts']['model']}`: {r['counts']['subjects']} subjects, {r['counts']['records']} records"],
         ["Event times", f"`{r['events']['model']}`: {r['events']['subjects']} subjects followed for "
                         f"{r['events']['follow_up']:g} h, {r['events']['censored']} right-censored"],
+        ["Counts at scattered times", f"the same model, {r['scattered']['subjects']} subjects, "
+                                      f"{r['scattered']['records']} records at times drawn from 0.25 to 24 h"],
         ["Simulations", f"{r['simulation']['replicates']} replicates (seed {r['simulation']['seed']}) per check"],
         ["Values compared with the oracle", f"{sum(c['compared'] for c in r['checks']):,} across {len(r['checks'])} checks"],
-        [f"Disagreements beyond a relative {r['tolerance']:.0e}",
+        [f"Disagreements beyond a relative {r['tolerance']:.0e} ({r['fit_tolerance']:.0e} for a logit fit)",
          str(sum(c["mismatch_count"] for c in r["checks"]))],
         ["Requests refused by name", f"{sum(x['refused'] and x['phrase_found'] for x in r['refusals'])} of {len(r['refusals'])}"],
         ["MANTRA revision", describe(r)],
@@ -147,6 +149,20 @@ def discrete_blocks(root):
     checks = table(["Check", "Kind", "What", "Strata", "Values compared", "Disagreements",
                     "Observed outside the 90% interval"],
                    ["---", "---", "---", "---", "---:", "---:", "---:"], rows)
+    rows = []
+    for c in r["checks"]:
+        for sm in c.get("smoothing", []):
+            if sm["method"] == "kernel_proportion":
+                setting, criterion = f"bandwidth {sm['bandwidth']:.4g} h (Silverman)", ""
+            else:
+                setting = f"{sm['coefficients']} coefficients, lambda {sm['lambda']:g}"
+                criterion = "; ".join(f"{x['lambda']:g}: {x['aic']:.2f} ({x['edf']:.1f})" if x["aic"] is not None
+                                      else f"{x['lambda']:g}: failed" for x in sm["criterion"])
+            rows.append([f"`{c['name']}`", sm["stratum"], sm["method"].replace("_", " "), str(sm["records"]),
+                         setting, criterion, str(sm["failed_fits"])])
+    smoothing = table(["Check", "Stratum", "Method", "Records", "Setting", "AIC (edf) per candidate lambda",
+                       "Failed replicate fits"],
+                      ["---", "---", "---", "---:", "---", "---", "---:"], rows)
     rows = [[x["case"], "yes" if x["refused"] and x["phrase_found"] else "**no**", x["message"].replace("|", "\\|")]
             for x in r["refusals"]]
     refusals = table(["Request", "Refused by name", "Message"], ["---", "---", "---"], rows)
@@ -156,8 +172,27 @@ def discrete_blocks(root):
         lines.append("")
         lines.append(f"![{c['description']}]({c['figure']})")
         lines.append("")
-    return {"discrete_summary": summary, "discrete_checks": checks, "discrete_refusals": refusals,
+    return {"discrete_summary": summary, "discrete_checks": checks, "discrete_smoothing": smoothing,
+            "discrete_refusals": refusals,
             "discrete_gallery": "\n".join(lines).rstrip() + "\n"}
+
+
+def mgcv_blocks(root):
+    """The penalized logit against mgcv (`vpc_mgcv_comparison.py`, on demand)."""
+    path = root / "validation" / "vpc" / "reports" / "mgcv_comparison.json"
+    if not path.exists():
+        return {}
+    r = json.loads(path.read_text())
+    rows = [[f"{x['lambda']:g}", f"{x['sp']:g}", f"{x['mantra_objective']:.10f}", f"{x['objective_difference']:.1e}",
+             f"{x['mantra_edf']:.6f}", f"{x['edf_difference']:.1e}", f"{x['largest_probability_difference']:.1e}",
+             f"{x['largest_replicate_objective_difference']:.1e}"] for x in r["rows"]]
+    body = table(["lambda", "mgcv sp", "Objective (MANTRA)", "Objective difference", "edf (MANTRA)",
+                  "edf difference", "Largest probability difference", "Largest replicate objective difference"],
+                 ["---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    note = (f"mgcv {r['mgcv_version']}; {r['records']} records, {r['coefficients']} coefficients, "
+            f"{r['grid_points']} grid points, {r['replicates']} replicates (seed {r['seed']}); "
+            f"MANTRA revision {describe(r)}.\n")
+    return {"mgcv_comparison": body + "\n" + note}
 
 
 def main():
@@ -175,6 +210,7 @@ def main():
         "binless": binless_block(report),
         "r_comparison": r_block(root),
         **discrete_blocks(root),
+        **mgcv_blocks(root),
     }
     if args.check:
         check_readme_blocks(layer, "full", blocks, TITLE, "vpc-evidence", "render_vpc.py")

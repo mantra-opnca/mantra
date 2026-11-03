@@ -37,141 +37,53 @@
         }
       ]
     },
-    "BinlessMethod": {
-      "description": "How a binless check smooths a percentile over x.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x.",
-          "properties": {
-            "bandwidth": {
-              "$ref": "#/$defs/Bandwidth"
-            },
-            "kind": {
-              "const": "kernel_quantile",
-              "type": "string"
-            }
+    "BinlessCategorical": {
+      "additionalProperties": false,
+      "description": "A binless stratum: the proportions at its grid points and what smoothed them.",
+      "properties": {
+        "observed_counts": {
+          "description": "Observed records per category.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
           },
-          "required": [
-            "kind",
-            "bandwidth"
-          ],
-          "type": "object"
+          "type": "array"
         },
-        {
-          "additionalProperties": false,
-          "description": "Additive quantile regression (Jamsen et al. 2018; Koenker, Ng & Portnoy 1994): per\npercentile, the piecewise-linear function with knots at the distinct x minimizing the\ncheck loss plus half `lambda` times the total variation of its slope (quantreg's `rqss`\nconvention), `lambda` chosen on the observed records and used for every replicate.",
-          "properties": {
-            "kind": {
-              "const": "additive_quantile_regression",
-              "type": "string"
-            },
-            "lambda": {
-              "$ref": "#/$defs/Lambda"
-            }
+        "points": {
+          "items": {
+            "$ref": "#/$defs/CategoricalPoint"
           },
-          "required": [
-            "kind",
-            "lambda"
-          ],
-          "type": "object"
+          "type": "array"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_absent": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_expected": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "smoothing": {
+          "$ref": "#/$defs/CategoricalSmoothing"
         }
-      ]
-    },
-    "Binning": {
-      "description": "How records are binned on x, in each stratum.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "Declared edges, ascending; a record outside them is excluded by name.",
-          "properties": {
-            "closed": {
-              "$ref": "#/$defs/Closed"
-            },
-            "edges": {
-              "items": {
-                "format": "double",
-                "type": "number"
-              },
-              "type": "array"
-            },
-            "kind": {
-              "const": "edges",
-              "type": "string"
-            }
-          },
-          "required": [
-            "kind",
-            "edges",
-            "closed"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
-          "properties": {
-            "bins": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "kind": {
-              "const": "equal_count",
-              "type": "string"
-            }
-          },
-          "required": [
-            "kind",
-            "bins"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "Each distinct x value its own bin (a nominal-time design), at most `maximum` of them.",
-          "properties": {
-            "kind": {
-              "const": "distinct_x",
-              "type": "string"
-            },
-            "maximum": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "kind",
-            "maximum"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
-          "properties": {
-            "grid_points": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "kind": {
-              "const": "binless",
-              "type": "string"
-            },
-            "method": {
-              "$ref": "#/$defs/BinlessMethod"
-            }
-          },
-          "required": [
-            "kind",
-            "method",
-            "grid_points"
-          ],
-          "type": "object"
-        }
-      ]
+      },
+      "required": [
+        "records",
+        "observed_counts",
+        "points",
+        "smoothing",
+        "simulated_expected",
+        "simulated_absent"
+      ],
+      "type": "object"
     },
     "CategoricalBin": {
       "additionalProperties": false,
@@ -233,10 +145,261 @@
       ],
       "type": "object"
     },
+    "CategoricalBinning": {
+      "description": "How a categorical check groups its records on x, in each stratum.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Declared edges, ascending; a record outside them is excluded by name.",
+          "properties": {
+            "closed": {
+              "$ref": "#/$defs/Closed"
+            },
+            "edges": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "edges",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "edges",
+            "closed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values, left-closed.",
+          "properties": {
+            "bins": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "equal_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each distinct x value its own bin, at most `maximum` of them.",
+          "properties": {
+            "kind": {
+              "const": "distinct_x",
+              "type": "string"
+            },
+            "maximum": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No bins: each category's proportion a smooth function of x, evaluated at `grid_points`\nevenly spaced x values from the stratum's least to its greatest.",
+          "properties": {
+            "grid_points": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "binless",
+              "type": "string"
+            },
+            "method": {
+              "$ref": "#/$defs/CategoricalSmoother"
+            }
+          },
+          "required": [
+            "kind",
+            "method",
+            "grid_points"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CategoricalPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_records": {
+          "description": "Kish's effective number of observed records at x (kernel proportions).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed_undefined": {
+          "description": "Why the observed proportions are undefined here, where they are.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "proportions": {
+          "items": {
+            "$ref": "#/$defs/CategoryProportion"
+          },
+          "type": "array"
+        },
+        "x": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "proportions"
+      ],
+      "type": "object"
+    },
+    "CategoricalSmoother": {
+      "description": "How a binless categorical check smooths the proportions over x.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "At each x, the share of the stratum's Gaussian kernel weight (in x) on the records of\neach category, over the present values; Kish's effective number of records is the\ndenominator `minimum_records` is held to.",
+          "properties": {
+            "bandwidth": {
+              "$ref": "#/$defs/Bandwidth"
+            },
+            "kind": {
+              "const": "kernel_proportion",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bandwidth"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multinomial logit whose every category's log-odds is a cubic P-spline with\n`coefficients` coefficients on equally spaced knots over the stratum's x range, the\ncategories' coefficients summing to zero (no reference category), minimizing the negative\nlog-likelihood plus `lambda / 2` times every category's sum of squared second differences.\n`lambda` is chosen on the observed records and used for every replicate.",
+          "properties": {
+            "coefficients": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "penalized_multinomial_logit",
+              "type": "string"
+            },
+            "lambda": {
+              "$ref": "#/$defs/LogitLambda"
+            }
+          },
+          "required": [
+            "kind",
+            "coefficients",
+            "lambda"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CategoricalSmoothing": {
+      "additionalProperties": false,
+      "description": "What a binless categorical stratum was smoothed with.",
+      "properties": {
+        "bandwidth": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coefficients": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "criterion": {
+          "description": "Each candidate's fit of the observed records.",
+          "items": {
+            "$ref": "#/$defs/LogitScore"
+          },
+          "type": "array"
+        },
+        "failed_fits": {
+          "description": "Replicates whose fit failed, with the reason; they stay in the requested count and are\nleft out of the curves' intervals.",
+          "items": {
+            "$ref": "#/$defs/FailedFit"
+          },
+          "type": "array"
+        },
+        "lambda": {
+          "description": "The smoothing parameter used.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "`kernel_proportion` or `penalized_multinomial_logit`.",
+          "type": "string"
+        },
+        "replicate_objectives": {
+          "description": "Each replicate's minimized objective, in replicate order; none where it had too few\nrecords or its fit failed.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
     "CategoricalStratum": {
       "additionalProperties": false,
       "properties": {
+        "binless": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BinlessCategorical"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A binless check's curves."
+        },
         "bins": {
+          "description": "A binned check's bins; empty for a binless one.",
           "items": {
             "$ref": "#/$defs/CategoricalBin"
           },
@@ -247,8 +410,7 @@
         }
       },
       "required": [
-        "name",
-        "bins"
+        "name"
       ],
       "type": "object"
     },
@@ -257,8 +419,8 @@
       "description": "`mantra.categorical-vpc-request/v1alpha1`.",
       "properties": {
         "binning": {
-          "$ref": "#/$defs/Binning",
-          "description": "Edges, equal-count or distinct-x bins; a categorical check has no binless form."
+          "$ref": "#/$defs/CategoricalBinning",
+          "description": "Edges, equal-count or distinct-x bins, or a binless smooth."
         },
         "categories": {
           "$ref": "#/$defs/Categories"
@@ -452,6 +614,24 @@
       ],
       "type": "object"
     },
+    "FailedFit": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "replicate",
+        "reason"
+      ],
+      "type": "object"
+    },
     "FailurePolicy": {
       "oneOf": [
         {
@@ -466,11 +646,11 @@
         }
       ]
     },
-    "Lambda": {
+    "LogitLambda": {
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "One declared smoothing parameter for every percentile.",
+          "description": "One declared smoothing parameter.",
           "properties": {
             "kind": {
               "const": "value",
@@ -489,7 +669,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Per percentile, the candidate with the least AIC on the observed records (quantreg's\n`AIC.rqss`: `-2 n (ln(tau (1 - tau)) - 1 - ln(mean check loss)) + 2 edf`, `edf` the\nrecords the fit interpolates).",
+          "description": "The candidate with the least AIC on the observed records, `2 NLL + 2 edf` with\n`edf = tr((H + lambda S)^-1 H)`, `H` the likelihood's information at the fit.",
           "properties": {
             "candidates": {
               "items": {
@@ -510,6 +690,69 @@
           "type": "object"
         }
       ]
+    },
+    "LogitScore": {
+      "additionalProperties": false,
+      "properties": {
+        "absent_categories": {
+          "description": "Categories with no observed record (probability zero, not fitted).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "aic": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "edf": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failure": {
+          "description": "Why the fit failed, where it did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lambda": {
+          "format": "double",
+          "type": "number"
+        },
+        "negative_log_likelihood": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "newton_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "lambda"
+      ],
+      "type": "object"
     },
     "QuantileType": {
       "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",

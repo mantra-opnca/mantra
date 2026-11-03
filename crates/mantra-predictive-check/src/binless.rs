@@ -70,7 +70,7 @@ pub fn weighted_quantile(pairs: &[(f64, f64)], p: f64) -> Option<f64> {
     finite(lo + t * (hi - lo))
 }
 
-fn gaussian(x: f64, at: f64, h: f64) -> f64 {
+pub(crate) fn gaussian(x: f64, at: f64, h: f64) -> f64 {
     let z = (x - at) / h;
     math::exp(-0.5 * z * z)
 }

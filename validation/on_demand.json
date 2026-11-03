@@ -844,6 +844,10 @@
   "vpc-evidence": {
    "class": "core"
   },
+  "vpc-mgcv-comparison": {
+   "class": "record",
+   "external": "R with the mgcv package"
+  },
   "vpc-r-comparison": {
    "class": "record",
    "external": "R with the vpc and quantreg packages"

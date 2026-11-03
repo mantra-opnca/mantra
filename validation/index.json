@@ -919,9 +919,9 @@
   },
   {
     "dir": "vpc",
-    "evidence": "Visual predictive checks (issue #87, slice 3): `mantra vpc` on a fitted model's simulation, binned (distinct times, equal count, declared edges, time after dose), stratified, prediction- and reference-corrected (with the variability correction), censored, and binless (kernel-weighted quantiles; additive quantile regression), every statistic against an independent NumPy oracle with scipy's HiGHS for the quantile regressions; categorical (count) and Kaplan-Meier (event time) checks with misspecified controls against a pure-Python oracle; against R's `vpc` and `quantreg::rqss` on demand; a gallery.",
+    "evidence": "Visual predictive checks (issue #87, slice 3): `mantra vpc` on a fitted model's simulation, binned (distinct times, equal count, declared edges, time after dose), stratified, prediction- and reference-corrected (with the variability correction), censored, and binless (kernel-weighted quantiles; additive quantile regression), every statistic against an independent NumPy oracle with scipy's HiGHS for the quantile regressions; categorical (count) checks, binned and binless (kernel proportions; a penalized multinomial logit against an independent scipy fit), and Kaplan-Meier (event time) checks with misspecified controls against a pure-Python oracle; against R's `vpc` and `quantreg::rqss`, and the penalized logit against `mgcv::gam`, on demand; a gallery.",
     "tier": "every commit",
-    "runs": "`just validation` (`validation/scripts/vpc_evidence.py`, `vpc_discrete_evidence.py`); `just vpc-evidence`; the R comparison on demand (`just vpc-r-comparison`); unit and source tests every commit (`cargo test -p mantra-predictive-check`, `-p mantra-plot --lib vpc`)"
+    "runs": "`just validation` (`validation/scripts/vpc_evidence.py`, `vpc_discrete_evidence.py`); `just vpc-evidence`; the R and mgcv comparisons on demand (`just vpc-r-comparison`, `just vpc-mgcv-comparison`); unit and source tests every commit (`cargo test -p mantra-predictive-check`, `-p mantra-plot --lib vpc`)"
   },
   {
     "dir": "weak_direction_probes",

@@ -196,7 +196,7 @@ fn a_discrete_endpoint_is_refused_by_name_with_the_check_it_needs() {
     .unwrap_err();
     assert!(error.contains("poisson likelihood (discrete)"), "{error}");
     assert!(
-        error.contains("the probability of each category or count per bin"),
+        error.contains("mantra.categorical-vpc-request/v1alpha1"),
         "{error}"
     );
 }

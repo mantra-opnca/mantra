@@ -5,6 +5,7 @@
 
 pub mod binless;
 pub mod categorical;
+pub mod multinomial_spline;
 pub mod nca;
 pub mod opnca;
 pub mod records;

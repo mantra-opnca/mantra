@@ -177,7 +177,7 @@ checked by the proportion of each bin's records in each category.
 
 - **Categories:** `levels` (each declared value its own category, any other value refused by name) or
   `counts {maximum}` (`0, 1, ..., maximum - 1` each a category and `>= maximum` the last).
-- **Bins:** x, bins (edges, equal count or distinct x; binless is refused), strata, `quantile_type`
+- **Bins:** x, bins (edges, equal count or distinct x) or binless (below), strata, `quantile_type`
   and `interval` as for a continuous check. There is no correction.
 - **Proportions:** in each bin, the observed proportion is over its observed records. Each replicate's
   proportion is over the values it has (an absent value is left out of that replicate's denominator
@@ -185,6 +185,43 @@ checked by the proportion of each bin's records in each category.
 - **Too few records:** fewer than `minimum_records` values leave a side's proportions undefined.
 - **Not compared:** censored, missing, excluded and aggregate records are counted in `other_states`.
 - **Summary:** `mantra.categorical-vpc-summary/v1alpha1`.
+
+### Binless categorical checks
+
+`binning: {kind: binless, method, grid_points}` gives each category's proportion as a smooth function
+of x, read at `grid_points` evenly spaced x values from the stratum's least to its greatest. The same
+smoother, with the same setting, is applied to the observed records and to each replicate's values,
+and the replicates are summarized at each grid point.
+
+- **`kernel_proportion {bandwidth}`:** at x, the share of the Gaussian kernel weight (in x) on each
+  category's records, over the values present. The bandwidth is declared (`{kind: value, h}`) or
+  Silverman's rule on the stratum's x (`{kind: silverman}`), as for the kernel quantiles. Kish's
+  effective number of records is the denominator `minimum_records` is held to, per side.
+- **`penalized_multinomial_logit {coefficients, lambda}`:** a multinomial logit in which every category's
+  log-odds is a cubic P-spline (Eilers & Marx 1996) with `coefficients` coefficients on equally spaced
+  knots over the stratum's x range. It minimizes
+  `NLL + (lambda / 2) sum_k ||D b_k||^2`, with `D` the second differences and the sum over every
+  category present.
+  - **No reference category:** the categories' coefficient vectors sum to zero, so the fit is the same
+    whatever order the categories are declared in. The probabilities are a softmax, so they sum to
+    one by construction; nothing is renormalized.
+  - **Two categories:** the penalty on the log-odds `f = b_2 - b_1` is `(lambda / 4) ||D f||^2`, an
+    ordinary logistic P-spline with mgcv's `sp = lambda / 2`.
+  - **`lambda`:** declared (`{kind: value, lambda}`) or the candidate with the least AIC on the observed
+    records (`{kind: aic, candidates}`), `2 NLL + 2 edf` with `edf = tr((H + lambda S)^-1 H)`, `H` the
+    likelihood's information at the fit. It is used for every replicate, as the additive quantile
+    regression's is. A choice at the least or greatest candidate is noted.
+  - **Solver:** Newton's method with step halving on the convex objective, stopped when a step's
+    predicted decrease and observed change are both within `1e-12` of the objective (the step is
+    taken).
+  - **A category with no record** among those fitted has probability zero (the limit of the fit), and
+    the other categories are fitted alone.
+  - **A fit with no finite optimum** (records separating the categories along a straight line in x,
+    which the penalty leaves free) fails by name after 200 steps. A replicate's failed fit stays in
+    the replicate count, is named in `failed_fits` and is left out of the intervals.
+- **Summary:** each stratum's `binless` holds its grid points' proportions (with Kish's effective
+  number for kernel proportions), the setting used, every candidate's objective, edf and AIC, each
+  replicate's objective and the failed fits.
 
 ## Time-to-event endpoints: `mantra.survival-vpc-request/v1alpha1`
 
@@ -214,7 +251,8 @@ assumptions, whether the check is fixed-estimate, and each interval's definition
 count|hidden` keeps them in the metadata only.
 
 For a categorical check `mantra plot vpc` draws a panel per category: the replicates' interval of the
-proportion as a ribbon, their median dashed, the observed proportion with its points. Strata are rows
-of panels, or overlaid in colours with `--overlay`. For a Kaplan-Meier check it draws the observed
+proportion as a ribbon, their median dashed, the observed proportion with its points (a binless
+check draws curves at its grid points, without points, and states its smoothing in the notes). Strata
+are rows of panels, or overlaid in colours with `--overlay`. For a Kaplan-Meier check it draws the observed
 curve as a step function to its last time over the replicates' interval and median at the declared
 times. Strata are panels, or overlaid with `--overlay`.

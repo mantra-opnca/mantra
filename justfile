@@ -1781,6 +1781,14 @@ vpc-r-comparison:
     python3 validation/scripts/vpc_r_comparison.py .
     python3 validation/scripts/render_vpc.py .
 
+# The binless categorical check's penalized logit against `mgcv::gam` (issue #87,
+# validation/vpc/README.md): two categories, four smoothing parameters, the observed fit and 20
+# replicates. Needs R with mgcv; on demand.
+vpc-mgcv-comparison:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/vpc_mgcv_comparison.py .
+    python3 validation/scripts/render_vpc.py .
+
 # NCA predictive check evidence (issue #87, validation/nca_check/README.md): three declared recipes
 # and a misspecified control against an independent NumPy oracle, the refusals, and the figures. A
 # few seconds; part of `just validation`.

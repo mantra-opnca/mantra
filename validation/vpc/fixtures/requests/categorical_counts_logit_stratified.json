@@ -1,0 +1,36 @@
+{
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "binless",
+    "grid_points": 25,
+    "method": {
+      "kind": "penalized_multinomial_logit",
+      "coefficients": 8,
+      "lambda": {
+        "kind": "aic",
+        "candidates": [
+          0.01,
+          0.1,
+          1.0,
+          10.0,
+          100.0
+        ]
+      }
+    }
+  },
+  "categories": {
+    "kind": "counts",
+    "maximum": 2
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "doses and sampling as recorded; no dropout",
+  "failure_policy": "keep_in_denominator",
+  "stratify": {
+    "covariate": "DOSEGRP"
+  }
+}

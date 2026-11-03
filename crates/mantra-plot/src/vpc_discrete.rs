@@ -106,11 +106,33 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
     );
     let mut absent = 0usize;
     let mut undefined = 0usize;
+    let mut smoothing_notes = Vec::new();
     for (s, stratum) in summary.strata.iter().enumerate() {
+        // A binned stratum's bins, or a binless one's grid points: (x, proportions).
+        let mut at: Vec<(
+            f64,
+            &[mantra_predictive_check::categorical::CategoryProportion],
+        )> = stratum
+            .bins
+            .iter()
+            .map(|b| (b.x, b.proportions.as_slice()))
+            .collect();
         for bin in &stratum.bins {
             absent += bin.simulated_absent;
-            for (c, p) in bin.proportions.iter().enumerate() {
-                x.push(bin.x);
+        }
+        if let Some(binless) = &stratum.binless {
+            absent += binless.simulated_absent;
+            at.extend(
+                binless
+                    .points
+                    .iter()
+                    .map(|p| (p.x, p.proportions.as_slice())),
+            );
+            smoothing_notes.push(smoothing_note(&stratum.name, &binless.smoothing, binless));
+        }
+        for (bin_x, proportions) in at {
+            for (c, p) in proportions.iter().enumerate() {
+                x.push(bin_x);
                 lo.push(p.lower);
                 med.push(p.median);
                 hi.push(p.upper);
@@ -135,8 +157,14 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
         .with(Column::text("group", ColumnRole::Value, group));
     figure.tables.push(table);
     let fill = overlaid.then(|| "stratum".to_string());
+    let binless = summary.strata.iter().any(|s| s.binless.is_some());
     let algorithm = format!(
-        "each replicate's proportion of the bin's records in the category, then their median and {}% interval (Hyndman-Fan type {})",
+        "each replicate's {}, then their median and {}% interval (Hyndman-Fan type {})",
+        if binless {
+            "smoothed proportion in the category at each grid point"
+        } else {
+            "proportion of the bin's records in the category"
+        },
         percent(summary.request.interval),
         summary.request.quantile_type.number()
     );
@@ -219,7 +247,10 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
         ..Mapping::xy("x", "observed")
     };
     points.in_legend = false;
-    figure.layers.extend([ribbon, median, observed, points]);
+    figure.layers.extend([ribbon, median, observed]);
+    if !binless {
+        figure.layers.push(points);
+    }
     let category_variable = FacetVariable {
         column: "category".into(),
         label: summary.endpoint.clone(),
@@ -261,11 +292,16 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
         });
     }
     if undefined > 0 {
-        figure.notes.push(format!(
-            "observed proportion undefined at {undefined} bin-categories (fewer than {} records)",
-            summary.request.minimum_records
-        ));
+        figure.notes.push(if binless {
+            format!("observed proportion undefined at {undefined} grid-point categories")
+        } else {
+            format!(
+                "observed proportion undefined at {undefined} bin-categories (fewer than {} records)",
+                summary.request.minimum_records
+            )
+        });
     }
+    figure.notes.extend(smoothing_notes);
     figure.notes.push(format!(
         "design assumptions: {}",
         summary.request.design_assumptions
@@ -290,6 +326,40 @@ pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout)
         summary.replicates,
     );
     figure
+}
+
+/// What smoothed a binless categorical stratum, in a sentence.
+fn smoothing_note(
+    stratum: &str,
+    smoothing: &mantra_predictive_check::categorical::CategoricalSmoothing,
+    binless: &mantra_predictive_check::categorical::BinlessCategorical,
+) -> String {
+    let what = match (smoothing.bandwidth, smoothing.lambda) {
+        (Some(h), _) => format!("kernel proportions, Gaussian bandwidth {}", short(h)),
+        (_, Some(lambda)) => {
+            let chosen = if smoothing.criterion.len() > 1 {
+                format!(
+                    ", lambda by AIC of {} candidates",
+                    smoothing.criterion.len()
+                )
+            } else {
+                String::new()
+            };
+            format!(
+                "penalized multinomial logit, {} cubic P-spline coefficients, lambda {}{chosen}",
+                smoothing.coefficients.unwrap_or(0),
+                short(lambda)
+            )
+        }
+        _ => smoothing.method.clone(),
+    };
+    format!("{stratum}: {what} over {} records", binless.records)
+}
+
+fn short(v: f64) -> String {
+    let s = format!("{v:.4}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    s.to_string()
 }
 
 /// The figure of a Kaplan–Meier VPC summary.

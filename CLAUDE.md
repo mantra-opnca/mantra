@@ -682,10 +682,11 @@ crates/
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,
                        distinct x) or binless (kernel-weighted quantiles; additive quantile regression by `microlp`
                        with quantreg's penalty), prediction and reference correction, censoring alike on both sides,
-                       every denominator kept; a discrete endpoint by category proportions (`categorical.rs`), an
+                       every denominator kept; a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
+                       kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
                        event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name.
                        `validation/vpc`: NumPy/HiGHS and pure-Python oracles every commit, R `vpc` and
-                       `quantreg::rqss` on demand. `mantra nca-check`
+                       `quantreg::rqss`, and the logit against `mgcv::gam`, on demand. `mantra nca-check`
                        (`nca.rs`, docs/nca-check.md): one declared NCA recipe on every observed profile and the same
                        profile in each replicate, below-limit rule applied once before any provider, each metric from
                        MANTRA's sampled reducers (`derived_metrics::sampled_profile`) or opnca run as a bounded

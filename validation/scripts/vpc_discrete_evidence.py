@@ -6,6 +6,9 @@ check's replicates:
 - counts: a Poisson endpoint on a one-compartment oral model (45 subjects, 25, 50 or 100 mg, seven
   samples), checked as the proportion of records with 0, 1, 2, 3 and 4 or more counts per sample
   time, and per dose group on declared edges;
+  The same subjects and doses with seven sampling times each drawn uniformly from 0.25 to 24 h are
+  checked binless: kernel-weighted proportions (Silverman's bandwidth) and a penalized multinomial
+  logit (cubic P-splines, the smoothing parameter by AIC), overall and per dose group;
 - event times: a proportional-hazards Weibull endpoint (60 subjects, 1 or 2 mg IV, one event time
   each, followed for 8 h and right-censored there), checked as Kaplan-Meier curves read every
   half hour, overall and per dose group.
@@ -13,7 +16,10 @@ check's replicates:
 Each runs against its true model and a misspecified control (counts: twice the truth's
 volume; event times: Weibull shape 1 instead of 1.6). An independent pure-Python oracle forms
 every proportion, curve, interval and denominator from the event documents and simulation reports
-alone, and every value of each summary is compared with it within a relative `1e-12`. Requests the
+alone, and every value of each summary is compared with it within a relative `1e-12`. The penalized
+logit is checked against an independent fit (scipy's B-spline design matrix, a reference-category
+parametrization with the centred penalty, `trust-exact`): every fit's objective, edf, AIC and
+probabilities, the chosen smoothing parameter and every interval, within `1e-7`. Requests the
 check must refuse are run and their messages kept. The figures are drawn with `mantra plot vpc`.
 
     python3 validation/scripts/vpc_discrete_evidence.py [ROOT] [--binary PATH]
@@ -23,10 +29,16 @@ import argparse
 import json
 import math
 import os
+import random
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import BSpline
+from scipy.optimize import minimize
+from scipy.special import logsumexp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
@@ -36,6 +48,7 @@ EVENT_MODEL = "validation/tte/fixtures/weibull_ph_right_censored.model.json"
 REPLICATES = 200
 SEED = 87
 TOLERANCE = 1e-12
+FIT_TOLERANCE = 1e-7
 COUNT_TIMES = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0]
 COUNT_DOSES = [25.0, 50.0, 100.0]
 COUNT_SUBJECTS = 45
@@ -64,7 +77,13 @@ def covariate_block(name, levels):
 # --- Designs --------------------------------------------------------------------------------
 
 
-def count_events(values):
+def scattered_times(subject_index):
+    """Seven sampling times per subject drawn uniformly from [0.25, 24] h (a binless design)."""
+    rng = random.Random(9087 + subject_index)
+    return sorted(round(rng.uniform(0.25, 24.0), 2) for _ in range(len(COUNT_TIMES)))
+
+
+def count_events(values, scattered=False):
     records, row = [], 0
     for i in range(COUNT_SUBJECTS):
         s = f"c{i + 1:02d}"
@@ -75,7 +94,7 @@ def count_events(values):
         records.append({"subject": s, "time": 0.0, "order": None, "source_row": row, "kind": "covariate_value",
                         "covariate": "DOSEGRP", "value": f"{int(dose)} mg"})
         row += 1
-        for t in COUNT_TIMES:
+        for t in (scattered_times(i) if scattered else COUNT_TIMES):
             records.append({"subject": s, "time": t, "order": None, "source_row": row, "kind": "observation",
                             "value": values(s, row)})
             row += 1
@@ -132,6 +151,12 @@ def control_model(path, source, parameter, factor):
 
 
 # --- Requests -------------------------------------------------------------------------------
+
+KERNEL = {"kind": "binless", "grid_points": 25,
+          "method": {"kind": "kernel_proportion", "bandwidth": {"kind": "silverman"}}}
+LOGIT = {"kind": "binless", "grid_points": 25,
+         "method": {"kind": "penalized_multinomial_logit", "coefficients": 8,
+                    "lambda": {"kind": "aic", "candidates": [0.01, 0.1, 1.0, 10.0, 100.0]}}}
 
 
 def categorical_request(**overrides):
@@ -243,6 +268,209 @@ def oracle_categorical(doc, sim, req):
                     "defined": len(per[j])} for j in range(k)],
             })
         out[name] = rows
+    return out
+
+
+def fold(values):
+    """A left-to-right sum, as Rust's `sum` is (Python's `sum` compensates)."""
+    total = 0.0
+    for v in values:
+        total += v
+    return total
+
+
+def silverman(xs):
+    n = len(xs)
+    mean = fold(xs) / n
+    sd = math.sqrt(fold([(x - mean) * (x - mean) for x in xs]) / (n - 1))
+    iqr = q7(xs, 0.75) - q7(xs, 0.25)
+    spread = min(sd, iqr / 1.34) if iqr > 0 else sd
+    return 0.9 * spread * n ** -0.2
+
+
+def kernel_shares(values, weights, k):
+    shares, total, s, s2 = [0.0] * k, 0.0, 0.0, 0.0
+    for v, w in zip(values, weights):
+        if v is not None:
+            shares[v] += w
+            total += w
+            s += w
+            s2 += w * w
+    return [x / total for x in shares] if total > 0 else shares, (s * s / s2 if s2 > 0 else 0.0)
+
+
+def logit_fit(xs, ys, k, q, lo, hi, lam):
+    """The penalized multinomial logit, independently: the reference category held at zero and the
+    centred penalty sum_k ||D (c_k - mean c)||^2, which is the symmetric one since neither it nor the
+    likelihood moves with a shift common to every category."""
+    counts = [ys.count(c) for c in range(k)]
+    present = [c for c in range(k) if counts[c]]
+    m = len(present)
+    if m == 1:
+        def prob(x):
+            return [1.0 if c == present[0] else 0.0 for c in range(k)]
+        return {"objective": 0.0, "nll": 0.0, "edf": 0.0, "prob": prob, "ok": True}
+    dx = (hi - lo) / (q - 3)
+    knots = np.array([lo + (j - 3) * dx for j in range(q + 4)])
+    knots[3], knots[q] = lo, hi
+
+    def design(x):
+        return BSpline.design_matrix(np.asarray(x, dtype=float), knots, 3).toarray()
+
+    X = design(xs)
+    local = [present.index(c) for c in ys]
+    Y = np.zeros((len(ys), m))
+    Y[np.arange(len(ys)), local] = 1.0
+    D = np.diff(np.eye(q), 2, axis=0)
+    S = D.T @ D
+    M = np.eye(m) - 1.0 / m
+
+    def unpack(theta):
+        C = np.zeros((m, q))
+        C[: m - 1] = theta.reshape(m - 1, q)
+        return C
+
+    def parts(theta):
+        C = unpack(theta)
+        E = X @ C.T
+        nll = float(np.sum(logsumexp(E, axis=1) - np.sum(E * Y, axis=1)))
+        pen = 0.5 * lam * float(np.trace(M @ C @ S @ C.T))
+        return C, E, nll, pen
+
+    def f(theta):
+        _, _, nll, pen = parts(theta)
+        return nll + pen
+
+    def grad(theta):
+        C, E, _, _ = parts(theta)
+        P = np.exp(E - logsumexp(E, axis=1, keepdims=True))
+        return (((P - Y).T @ X) + lam * (M @ C @ S))[: m - 1].ravel()
+
+    def information(theta):
+        C, E, _, _ = parts(theta)
+        P = np.exp(E - logsumexp(E, axis=1, keepdims=True))
+        H = np.zeros(((m - 1) * q, (m - 1) * q))
+        for a in range(m - 1):
+            for b in range(m - 1):
+                w = P[:, a] * ((a == b) - P[:, b])
+                H[a * q:(a + 1) * q, b * q:(b + 1) * q] = X.T @ (X * w[:, None])
+        return H
+
+    def hess(theta):
+        H = information(theta)
+        for a in range(m - 1):
+            for b in range(m - 1):
+                H[a * q:(a + 1) * q, b * q:(b + 1) * q] += lam * M[a, b] * S
+        return H
+
+    res = minimize(f, np.zeros((m - 1) * q), jac=grad, hess=hess, method="trust-exact",
+                   options={"gtol": 1e-10, "maxiter": 500})
+    # trust-exact stops short of its own gtol where a step's predicted decrease is below rounding
+    # ("a bad approximation"); the optimum is judged by the gradient reached, not by that message.
+    if np.max(np.abs(grad(res.x))) > 1e-6 or np.max(np.abs(res.x)) > 1e4:
+        return {"ok": False, "reason": res.message}
+    C, _, nll, pen = parts(res.x)
+    edf = float(np.trace(np.linalg.solve(hess(res.x), information(res.x))))
+
+    def prob(x):
+        e = design([x])[0] @ C.T
+        p = np.exp(e - logsumexp(e))
+        out = [0.0] * k
+        for j, c in enumerate(present):
+            out[c] = float(p[j])
+        return out
+    return {"objective": nll + pen, "nll": nll, "edf": edf, "prob": prob, "ok": True}
+
+
+def oracle_binless(doc, sim, req):
+    reps = sim["provenance"]["replicates"]
+    s_map = simulated_map(sim)
+    strata = strata_of(doc, req.get("stratify"))
+    k = (req["categories"]["maximum"] + 1) if req["categories"]["kind"] == "counts" else len(req["categories"]["levels"])
+    groups = {}
+    for r in doc["records"]:
+        if r["kind"] == "observation":
+            groups.setdefault(strata.get(r["subject"], "all"), []).append(r)
+    b = req["binning"]
+    method = b["method"]
+    lo_p = (1 - req["interval"]) / 2
+    minimum = req["minimum_records"]
+    out = {}
+    for name, rs in groups.items():
+        xs = [r["time"] for r in rs]
+        obs = [category(req, r["value"]) for r in rs]
+        rep_values = []
+        for rep in range(reps):
+            values = []
+            for r in rs:
+                s = s_map.get((r["subject"], r["source_row"], rep))
+                ok = s is not None and s["simulated_observation"] is not None and s["record_state"] == "observed"
+                values.append(category(req, s["simulated_observation"]) if ok else None)
+            rep_values.append(values)
+        lo, hi = min(xs), max(xs)
+        g = b["grid_points"]
+        grid = [lo] if lo == hi else [lo + (hi - lo) * i / (g - 1) for i in range(g)]
+        observed = [None] * len(grid)
+        simulated = [[None] * len(grid) for _ in range(reps)]
+        n_eff = [None] * len(grid)
+        smoothing = {}
+        if method["kind"] == "kernel_proportion":
+            bw = method["bandwidth"]
+            h = bw["h"] if bw["kind"] == "value" else silverman(xs)
+            smoothing["bandwidth"] = h
+            for gi, at in enumerate(grid):
+                weights = [math.exp(-0.5 * ((x - at) / h) ** 2) for x in xs]
+                shares, ne = kernel_shares(obs, weights, k)
+                n_eff[gi] = ne
+                observed[gi] = shares if ne >= minimum else None
+                for rep, values in enumerate(rep_values):
+                    shares, ne = kernel_shares(values, weights, k)
+                    if ne >= minimum:
+                        simulated[rep][gi] = shares
+        else:
+            q = method["coefficients"]
+            lam = method["lambda"]
+            candidates = [lam["lambda"]] if lam["kind"] == "value" else lam["candidates"]
+            fits = [logit_fit(xs, obs, k, q, lo, hi, c) for c in candidates]
+            scores = [2 * f["nll"] + 2 * f["edf"] if f["ok"] else None for f in fits]
+            if lam["kind"] == "value":
+                chosen = 0
+            else:
+                chosen = min((i for i, a in enumerate(scores) if a is not None), key=lambda i: scores[i])
+            smoothing["criterion"] = [{"lambda": c, "objective": f.get("objective"), "edf": f.get("edf"),
+                                       "aic": a} for c, f, a in zip(candidates, fits, scores)]
+            smoothing["lambda"] = candidates[chosen]
+            fit = fits[chosen]
+            for gi, at in enumerate(grid):
+                observed[gi] = fit["prob"](at) if fit["ok"] else None
+            objectives, failed = [], []
+            for rep, values in enumerate(rep_values):
+                pairs = [(x, v) for x, v in zip(xs, values) if v is not None]
+                if len(pairs) < minimum:
+                    objectives.append(None)
+                    continue
+                f = logit_fit([p[0] for p in pairs], [p[1] for p in pairs], k, q, lo, hi, candidates[chosen])
+                if not f["ok"]:
+                    objectives.append(None)
+                    failed.append(rep)
+                    continue
+                objectives.append(f["objective"])
+                for gi, at in enumerate(grid):
+                    simulated[rep][gi] = f["prob"](at)
+            smoothing["replicate_objectives"] = objectives
+            smoothing["failed"] = failed
+        points = []
+        for gi, at in enumerate(grid):
+            props = []
+            for c in range(k):
+                per = [curve[gi][c] for curve in simulated if curve[gi] is not None]
+                props.append({"observed": observed[gi][c] if observed[gi] is not None else None,
+                              "median": q7(per, 0.5), "lower": q7(per, lo_p), "upper": q7(per, 1 - lo_p),
+                              "defined": len(per)})
+            points.append({"x": at, "effective_records": n_eff[gi], "proportions": props})
+        counts = [obs.count(c) for c in range(k)]
+        out[name] = {"records": len(rs), "observed_counts": counts, "points": points, "smoothing": smoothing,
+                     "absent": sum(v is None for values in rep_values for v in values)}
     return out
 
 
@@ -360,6 +588,55 @@ def compare_categorical(summary, expected):
     return c
 
 
+def compare_binless(summary, expected, logit):
+    c = Compare()
+    fit = Compare()
+    c("strata", sorted(s["name"] for s in summary["strata"]), sorted(expected))
+
+    def close(what, a, b, tolerance):
+        fit.compared += 1
+        if a is None or b is None:
+            if a is not b:
+                fit.mismatches.append(f"{what}: MANTRA {a!r}, oracle {b!r}")
+        elif abs(a - b) > tolerance * max(1.0, abs(a), abs(b)):
+            fit.mismatches.append(f"{what}: MANTRA {a!r}, oracle {b!r}")
+
+    # Kernel values are formed by the same arithmetic and compared to 1e-12; a logit fit is an
+    # optimum reached by two optimizers and compared to FIT_TOLERANCE.
+    value = (lambda w, a, b: close(w, a, b, FIT_TOLERANCE)) if logit else c
+    for s in summary["strata"]:
+        e = expected[s["name"]]
+        b = s["binless"]
+        for field, key in (("records", "records"), ("observed_counts", "observed_counts"),
+                           ("simulated_absent", "absent")):
+            c(f"{s['name']} {field}", b[field], e[key])
+        sm, es = b["smoothing"], e["smoothing"]
+        if logit:
+            c(f"{s['name']} lambda", sm["lambda"], es["lambda"])
+            for crit, ec in zip(sm["criterion"], es["criterion"]):
+                for field in ("objective", "edf", "aic"):
+                    close(f"{s['name']} lambda {crit['lambda']} {field}", crit.get(field), ec[field],
+                          FIT_TOLERANCE)
+            c(f"{s['name']} failed fits", [f["replicate"] for f in sm.get("failed_fits", [])], es["failed"])
+            for i, (a, eo) in enumerate(zip(sm["replicate_objectives"], es["replicate_objectives"])):
+                close(f"{s['name']} replicate {i} objective", a, eo, FIT_TOLERANCE)
+        else:
+            c(f"{s['name']} bandwidth", sm["bandwidth"], es["bandwidth"])
+        c(f"{s['name']} points", len(b["points"]), len(e["points"]))
+        for p, ep in zip(b["points"], e["points"]):
+            where = f"{s['name']} x={p['x']:.4g}"
+            c(f"{where} x", p["x"], ep["x"])
+            if not logit:
+                c(f"{where} effective records", p.get("effective_records"), ep["effective_records"])
+            for j, (pp, epp) in enumerate(zip(p["proportions"], ep["proportions"])):
+                for field in ("observed", "median", "lower", "upper"):
+                    value(f"{where} category {j} {field}", pp.get(field), epp[field])
+                c(f"{where} category {j} defined", pp["defined_replicates"], epp["defined"])
+    c.compared += fit.compared
+    c.mismatches += fit.mismatches
+    return c
+
+
 def compare_survival(summary, expected):
     c = Compare()
     c("strata", sorted(s["name"] for s in summary["strata"]), sorted(expected))
@@ -387,8 +664,10 @@ def outside(summary, kind):
     out = total = 0
     for s in summary["strata"]:
         if kind == "categorical":
-            for b in s["bins"]:
-                for p in b["proportions"]:
+            at = [b["proportions"] for b in s.get("bins", [])]
+            at += [p["proportions"] for p in (s.get("binless") or {}).get("points", [])]
+            for proportions in at:
+                for p in proportions:
                     if p.get("observed") is None or p.get("lower") is None:
                         continue
                     total += 1
@@ -423,11 +702,15 @@ def main():
                                lambda v: v)
         events_path = observed(binary, EVENT_MODEL, event_events, 5087, fixtures / "event_times.events.json",
                                scratch, lambda v: None if v > FOLLOW_UP else float(f"{v:.6g}"))
+        scattered_path = observed(binary, COUNT_MODEL, lambda v: count_events(v, scattered=True), 6087,
+                                  fixtures / "counts_scattered.events.json", scratch, lambda v: v)
         count_control = control_model(fixtures / "counts_misspecified.model.json", COUNT_MODEL, "V", 2.0)
         event_control = control_model(fixtures / "event_times_misspecified.model.json", EVENT_MODEL, "K", 1 / 1.6)
         sims = {}
         for name, model, events in (("counts", COUNT_MODEL, counts_path), ("counts_control", count_control, counts_path),
-                                    ("events", EVENT_MODEL, events_path), ("events_control", event_control, events_path)):
+                                    ("events", EVENT_MODEL, events_path), ("events_control", event_control, events_path),
+                                    ("scattered", COUNT_MODEL, scattered_path),
+                                    ("scattered_control", count_control, scattered_path)):
             path = scratch / f"{name}.simulation.json"
             run(binary, "simulate", str(model), str(events), "--replicates", str(REPLICATES), "--seed", str(SEED),
                 "--output", str(path))
@@ -442,6 +725,19 @@ def main():
              "Declared time edges per dose group: 0, 1, 2 or more"),
             ("categorical_counts_control", "categorical", count_control, counts_path, "counts_control",
              categorical_request(), "The first check on a model with twice the truth's volume"),
+            ("categorical_counts_kernel", "categorical", COUNT_MODEL, scattered_path, "scattered",
+             categorical_request(binning=KERNEL), "Binless: kernel proportions, Silverman's bandwidth"),
+            ("categorical_counts_kernel_control", "categorical", count_control, scattered_path, "scattered_control",
+             categorical_request(binning=KERNEL), "The kernel check on the misspecified model"),
+            ("categorical_counts_logit", "categorical", COUNT_MODEL, scattered_path, "scattered",
+             categorical_request(binning=LOGIT),
+             "Binless: penalized multinomial logit, 8 cubic P-spline coefficients, lambda by AIC"),
+            ("categorical_counts_logit_stratified", "categorical", COUNT_MODEL, scattered_path, "scattered",
+             categorical_request(binning=LOGIT, categories={"kind": "counts", "maximum": 2},
+                                 stratify={"covariate": "DOSEGRP"}),
+             "The logit per dose group: 0, 1, 2 or more"),
+            ("categorical_counts_logit_control", "categorical", count_control, scattered_path, "scattered_control",
+             categorical_request(binning=LOGIT), "The logit check on the misspecified model"),
             ("survival", "survival", EVENT_MODEL, events_path, "events", survival_request(),
              "Kaplan-Meier, read every half hour to the 8 h follow-up"),
             ("survival_stratified", "survival", EVENT_MODEL, events_path, "events",
@@ -458,7 +754,10 @@ def main():
                 "--output", str(out))
             summary = json.loads(out.read_text())
             doc = json.loads(Path(events).read_text())
-            if kind == "categorical":
+            if kind == "categorical" and req["binning"]["kind"] == "binless":
+                cmp = compare_binless(summary, oracle_binless(doc, sims[sim_name], req),
+                                      req["binning"]["method"]["kind"] == "penalized_multinomial_logit")
+            elif kind == "categorical":
                 cmp = compare_categorical(summary, oracle_categorical(doc, sims[sim_name], req))
             else:
                 cmp = compare_survival(summary, oracle_survival(doc, sims[sim_name], req))
@@ -469,8 +768,20 @@ def main():
             run(binary, "plot", "render", str(spec), "--format", "png", "--output", str(png),
                 "--width", "1000", "--height", "620")
             figure = png.relative_to(layer).as_posix()
+            smoothing = []
+            for st in summary["strata"]:
+                b = st.get("binless")
+                if not b:
+                    continue
+                sm = b["smoothing"]
+                smoothing.append({"stratum": st["name"], "method": sm["method"], "records": b["records"],
+                                  "bandwidth": sm.get("bandwidth"), "lambda": sm.get("lambda"),
+                                  "coefficients": sm.get("coefficients"),
+                                  "criterion": [{"lambda": c["lambda"], "aic": c.get("aic"), "edf": c.get("edf")}
+                                                for c in sm.get("criterion", [])],
+                                  "failed_fits": len(sm.get("failed_fits", []))})
             checks.append({
-                "name": name, "kind": kind, "description": description,
+                "name": name, "kind": kind, "description": description, "smoothing": smoothing,
                 "control": name.endswith("control"),
                 "strata": [s["name"] for s in summary["strata"]],
                 "compared": cmp.compared, "mismatch_count": len(cmp.mismatches), "mismatches": cmp.mismatches[:20],
@@ -480,6 +791,7 @@ def main():
         def refused(case, args, phrase):
             completed = subprocess.run([binary, *args], capture_output=True, text=True)
             message = completed.stderr.strip().splitlines()[-1] if completed.stderr.strip() else ""
+            message = message.replace(f"{scratch}/", "")
             refusals.append({"case": case, "refused": completed.returncode != 0, "message": message,
                              "expected_phrase": phrase, "phrase_found": phrase in message})
 
@@ -506,11 +818,17 @@ def main():
                 ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
                  request_file("levels", categorical_request(categories={"kind": "levels", "levels": [0, 1, 2]}))],
                 "none of the declared levels")
-        refused("a binless categorical check",
+        refused("a quantile smoother in a categorical check",
                 ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
                  request_file("binless", categorical_request(binning={"kind": "binless", "grid_points": 10, "method": {
                      "kind": "kernel_quantile", "bandwidth": {"kind": "silverman"}}}))],
-                "a categorical check is binned")
+                "unknown variant `kernel_quantile`")
+        refused("a P-spline of three coefficients",
+                ["vpc", COUNT_MODEL, str(counts_path), "--simulation", counts_sim, "--request",
+                 request_file("short_basis", categorical_request(binning={"kind": "binless", "grid_points": 10, "method": {
+                     "kind": "penalized_multinomial_logit", "coefficients": 3,
+                     "lambda": {"kind": "value", "lambda": 1.0}}}))],
+                "needs at least four")
     count_doc = json.loads(counts_path.read_text())
     event_doc = json.loads(events_path.read_text())
     report = {
@@ -521,6 +839,9 @@ def main():
                    "censored": sum(r["kind"] == "censored_observation" for r in event_doc["records"])},
         "simulation": {"replicates": REPLICATES, "seed": SEED},
         "tolerance": TOLERANCE,
+        "fit_tolerance": FIT_TOLERANCE,
+        "scattered": {"subjects": COUNT_SUBJECTS, "records": sum(r["kind"] == "observation" for r in
+                                                                 json.loads(scattered_path.read_text())["records"])},
         "checks": checks,
         "refusals": refusals,
     }
