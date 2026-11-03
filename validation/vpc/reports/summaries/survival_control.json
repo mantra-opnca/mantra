@@ -1,0 +1,529 @@
+{
+  "schema_version": "mantra.survival-vpc-summary/v1alpha1",
+  "request": {
+    "schema_version": "mantra.survival-vpc-request/v1alpha1",
+    "times": [
+      0.0,
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0,
+      5.5,
+      6.0,
+      6.5,
+      7.0,
+      7.5,
+      8.0
+    ],
+    "administrative_censoring": 8.0,
+    "quantile_type": "type7",
+    "interval": 0.9,
+    "design_assumptions": "every subject followed for 8 h; no other dropout",
+    "failure_policy": "keep_in_denominator"
+  },
+  "request_digest": "sha256:bf1589bb74845d0866f00e0fb27ce291e2ab0f8721a4b6533e2a81bb4b01266c",
+  "endpoint": "T",
+  "time_unit": "h",
+  "replicates": 200,
+  "strata": [
+    {
+      "name": "all",
+      "subjects": 60,
+      "events": 53,
+      "censored": 7,
+      "observed_curve": [
+        {
+          "time": 0.14851,
+          "at_risk": 60,
+          "events": 1,
+          "survival": 0.9833333333333333
+        },
+        {
+          "time": 0.308965,
+          "at_risk": 59,
+          "events": 1,
+          "survival": 0.9666666666666667
+        },
+        {
+          "time": 0.53251,
+          "at_risk": 58,
+          "events": 1,
+          "survival": 0.95
+        },
+        {
+          "time": 0.558334,
+          "at_risk": 57,
+          "events": 1,
+          "survival": 0.9333333333333332
+        },
+        {
+          "time": 0.74758,
+          "at_risk": 56,
+          "events": 1,
+          "survival": 0.9166666666666665
+        },
+        {
+          "time": 0.834621,
+          "at_risk": 55,
+          "events": 1,
+          "survival": 0.8999999999999998
+        },
+        {
+          "time": 0.86404,
+          "at_risk": 54,
+          "events": 1,
+          "survival": 0.8833333333333332
+        },
+        {
+          "time": 1.00071,
+          "at_risk": 53,
+          "events": 1,
+          "survival": 0.8666666666666666
+        },
+        {
+          "time": 1.10379,
+          "at_risk": 52,
+          "events": 1,
+          "survival": 0.8499999999999999
+        },
+        {
+          "time": 1.28253,
+          "at_risk": 51,
+          "events": 1,
+          "survival": 0.8333333333333331
+        },
+        {
+          "time": 1.42917,
+          "at_risk": 50,
+          "events": 1,
+          "survival": 0.8166666666666664
+        },
+        {
+          "time": 1.48146,
+          "at_risk": 49,
+          "events": 1,
+          "survival": 0.7999999999999997
+        },
+        {
+          "time": 1.69183,
+          "at_risk": 48,
+          "events": 1,
+          "survival": 0.783333333333333
+        },
+        {
+          "time": 1.74422,
+          "at_risk": 47,
+          "events": 1,
+          "survival": 0.7666666666666663
+        },
+        {
+          "time": 1.91528,
+          "at_risk": 46,
+          "events": 1,
+          "survival": 0.7499999999999997
+        },
+        {
+          "time": 2.06131,
+          "at_risk": 45,
+          "events": 1,
+          "survival": 0.733333333333333
+        },
+        {
+          "time": 2.06896,
+          "at_risk": 44,
+          "events": 1,
+          "survival": 0.7166666666666663
+        },
+        {
+          "time": 2.17485,
+          "at_risk": 43,
+          "events": 1,
+          "survival": 0.6999999999999996
+        },
+        {
+          "time": 2.20001,
+          "at_risk": 42,
+          "events": 1,
+          "survival": 0.6833333333333329
+        },
+        {
+          "time": 2.24911,
+          "at_risk": 41,
+          "events": 1,
+          "survival": 0.6666666666666662
+        },
+        {
+          "time": 2.28389,
+          "at_risk": 40,
+          "events": 1,
+          "survival": 0.6499999999999995
+        },
+        {
+          "time": 2.30887,
+          "at_risk": 39,
+          "events": 1,
+          "survival": 0.6333333333333327
+        },
+        {
+          "time": 2.35477,
+          "at_risk": 38,
+          "events": 1,
+          "survival": 0.6166666666666661
+        },
+        {
+          "time": 2.40039,
+          "at_risk": 37,
+          "events": 1,
+          "survival": 0.5999999999999995
+        },
+        {
+          "time": 2.4661,
+          "at_risk": 36,
+          "events": 1,
+          "survival": 0.5833333333333329
+        },
+        {
+          "time": 2.89168,
+          "at_risk": 35,
+          "events": 1,
+          "survival": 0.5666666666666663
+        },
+        {
+          "time": 3.03085,
+          "at_risk": 34,
+          "events": 1,
+          "survival": 0.5499999999999997
+        },
+        {
+          "time": 3.19089,
+          "at_risk": 33,
+          "events": 1,
+          "survival": 0.5333333333333331
+        },
+        {
+          "time": 3.31682,
+          "at_risk": 32,
+          "events": 1,
+          "survival": 0.5166666666666665
+        },
+        {
+          "time": 3.39932,
+          "at_risk": 31,
+          "events": 1,
+          "survival": 0.49999999999999983
+        },
+        {
+          "time": 3.40162,
+          "at_risk": 30,
+          "events": 1,
+          "survival": 0.48333333333333317
+        },
+        {
+          "time": 3.68699,
+          "at_risk": 29,
+          "events": 1,
+          "survival": 0.4666666666666665
+        },
+        {
+          "time": 3.7116,
+          "at_risk": 28,
+          "events": 1,
+          "survival": 0.44999999999999984
+        },
+        {
+          "time": 3.90324,
+          "at_risk": 27,
+          "events": 1,
+          "survival": 0.43333333333333324
+        },
+        {
+          "time": 4.06494,
+          "at_risk": 26,
+          "events": 1,
+          "survival": 0.4166666666666666
+        },
+        {
+          "time": 4.23673,
+          "at_risk": 25,
+          "events": 1,
+          "survival": 0.3999999999999999
+        },
+        {
+          "time": 4.6959,
+          "at_risk": 24,
+          "events": 1,
+          "survival": 0.38333333333333325
+        },
+        {
+          "time": 4.80373,
+          "at_risk": 23,
+          "events": 1,
+          "survival": 0.3666666666666666
+        },
+        {
+          "time": 4.93808,
+          "at_risk": 22,
+          "events": 1,
+          "survival": 0.3499999999999999
+        },
+        {
+          "time": 4.94096,
+          "at_risk": 21,
+          "events": 1,
+          "survival": 0.33333333333333326
+        },
+        {
+          "time": 5.02622,
+          "at_risk": 20,
+          "events": 1,
+          "survival": 0.3166666666666666
+        },
+        {
+          "time": 5.0314,
+          "at_risk": 19,
+          "events": 1,
+          "survival": 0.29999999999999993
+        },
+        {
+          "time": 5.15202,
+          "at_risk": 18,
+          "events": 1,
+          "survival": 0.28333333333333327
+        },
+        {
+          "time": 5.25638,
+          "at_risk": 17,
+          "events": 1,
+          "survival": 0.2666666666666666
+        },
+        {
+          "time": 5.27789,
+          "at_risk": 16,
+          "events": 1,
+          "survival": 0.24999999999999994
+        },
+        {
+          "time": 5.64682,
+          "at_risk": 15,
+          "events": 1,
+          "survival": 0.23333333333333328
+        },
+        {
+          "time": 5.74136,
+          "at_risk": 14,
+          "events": 1,
+          "survival": 0.21666666666666662
+        },
+        {
+          "time": 5.85204,
+          "at_risk": 13,
+          "events": 1,
+          "survival": 0.19999999999999996
+        },
+        {
+          "time": 6.98053,
+          "at_risk": 12,
+          "events": 1,
+          "survival": 0.1833333333333333
+        },
+        {
+          "time": 7.04878,
+          "at_risk": 11,
+          "events": 1,
+          "survival": 0.16666666666666663
+        },
+        {
+          "time": 7.14181,
+          "at_risk": 10,
+          "events": 1,
+          "survival": 0.14999999999999997
+        },
+        {
+          "time": 7.29366,
+          "at_risk": 9,
+          "events": 1,
+          "survival": 0.1333333333333333
+        },
+        {
+          "time": 7.85917,
+          "at_risk": 8,
+          "events": 1,
+          "survival": 0.11666666666666664
+        }
+      ],
+      "observed_last": 8.0,
+      "points": [
+        {
+          "time": 0.0,
+          "observed": 1.0,
+          "at_risk": 60,
+          "median": 1.0,
+          "lower": 1.0,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 0.5,
+          "observed": 0.9666666666666667,
+          "at_risk": 58,
+          "median": 0.95,
+          "lower": 0.9166666666666665,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 1.0,
+          "observed": 0.8833333333333332,
+          "at_risk": 53,
+          "median": 0.9166666666666665,
+          "lower": 0.8499999999999999,
+          "upper": 0.9666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 1.5,
+          "observed": 0.7999999999999997,
+          "at_risk": 48,
+          "median": 0.8833333333333332,
+          "lower": 0.7999999999999997,
+          "upper": 0.9333333333333332,
+          "defined_replicates": 200
+        },
+        {
+          "time": 2.0,
+          "observed": 0.7499999999999997,
+          "at_risk": 45,
+          "median": 0.8333333333333331,
+          "lower": 0.7499999999999997,
+          "upper": 0.9166666666666665,
+          "defined_replicates": 200
+        },
+        {
+          "time": 2.5,
+          "observed": 0.5833333333333329,
+          "at_risk": 35,
+          "median": 0.7999999999999997,
+          "lower": 0.7166666666666663,
+          "upper": 0.8674999999999996,
+          "defined_replicates": 200
+        },
+        {
+          "time": 3.0,
+          "observed": 0.5666666666666663,
+          "at_risk": 34,
+          "median": 0.7666666666666663,
+          "lower": 0.6666666666666662,
+          "upper": 0.8499999999999999,
+          "defined_replicates": 200
+        },
+        {
+          "time": 3.5,
+          "observed": 0.48333333333333317,
+          "at_risk": 29,
+          "median": 0.733333333333333,
+          "lower": 0.6491666666666661,
+          "upper": 0.7999999999999997,
+          "defined_replicates": 200
+        },
+        {
+          "time": 4.0,
+          "observed": 0.43333333333333324,
+          "at_risk": 26,
+          "median": 0.6999999999999996,
+          "lower": 0.5999999999999995,
+          "upper": 0.783333333333333,
+          "defined_replicates": 200
+        },
+        {
+          "time": 4.5,
+          "observed": 0.3999999999999999,
+          "at_risk": 24,
+          "median": 0.6666666666666662,
+          "lower": 0.5824999999999996,
+          "upper": 0.7666666666666663,
+          "defined_replicates": 200
+        },
+        {
+          "time": 5.0,
+          "observed": 0.33333333333333326,
+          "at_risk": 20,
+          "median": 0.6333333333333327,
+          "lower": 0.5333333333333331,
+          "upper": 0.734166666666666,
+          "defined_replicates": 200
+        },
+        {
+          "time": 5.5,
+          "observed": 0.24999999999999994,
+          "at_risk": 15,
+          "median": 0.6166666666666661,
+          "lower": 0.5166666666666665,
+          "upper": 0.7166666666666663,
+          "defined_replicates": 200
+        },
+        {
+          "time": 6.0,
+          "observed": 0.19999999999999996,
+          "at_risk": 12,
+          "median": 0.5833333333333329,
+          "lower": 0.48333333333333317,
+          "upper": 0.6833333333333329,
+          "defined_replicates": 200
+        },
+        {
+          "time": 6.5,
+          "observed": 0.19999999999999996,
+          "at_risk": 12,
+          "median": 0.5666666666666663,
+          "lower": 0.44999999999999984,
+          "upper": 0.6666666666666662,
+          "defined_replicates": 200
+        },
+        {
+          "time": 7.0,
+          "observed": 0.1833333333333333,
+          "at_risk": 11,
+          "median": 0.5499999999999997,
+          "lower": 0.44999999999999984,
+          "upper": 0.6333333333333327,
+          "defined_replicates": 200
+        },
+        {
+          "time": 7.5,
+          "observed": 0.1333333333333333,
+          "at_risk": 8,
+          "median": 0.5333333333333331,
+          "lower": 0.4166666666666666,
+          "upper": 0.6333333333333327,
+          "defined_replicates": 200
+        },
+        {
+          "time": 8.0,
+          "observed": 0.11666666666666664,
+          "at_risk": 7,
+          "median": 0.49999999999999983,
+          "lower": 0.3999999999999999,
+          "upper": 0.5999999999999995,
+          "defined_replicates": 200
+        }
+      ],
+      "simulated_absent": 0
+    }
+  ],
+  "other_states": {},
+  "notes": [
+    "event times beyond 8 censored at 8, observed and simulated alike",
+    "fixed-estimate check: every replicate simulates the package's own values"
+  ],
+  "sources": {
+    "events_fingerprint": "b4576eb7664de615f1a967130cce86f852fc0f879afb666a4215e45ea03cdac1",
+    "model_hash": "976e5f29e4bf2f6f2bb79b8475299d2492e31b7b2977aee123e63c016b238592",
+    "simulation_seed": "87"
+  }
+}

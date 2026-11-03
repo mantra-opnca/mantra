@@ -455,7 +455,7 @@ pub(crate) fn quantile_of(sorted_values: &[f64], p: f64, kind: QuantileType) -> 
 }
 
 /// The bin edges of one stratum's x values.
-fn edges_of(
+pub(crate) fn edges_of(
     binning: &Binning,
     xs: &[f64],
     kind: QuantileType,
@@ -492,7 +492,7 @@ fn edges_of(
 }
 
 /// The bin index of `x`, or `None` outside the edges.
-fn bin_of(x: f64, edges: &[f64], closed: Closed, distinct: bool) -> Option<usize> {
+pub(crate) fn bin_of(x: f64, edges: &[f64], closed: Closed, distinct: bool) -> Option<usize> {
     if distinct {
         return edges.iter().position(|e| *e == x);
     }

@@ -77,6 +77,95 @@ under 0.5% across the stratum, and by up to 5% at 24 h, where the minimizer is n
 fit can sit exactly on the 0.05 mg/L limit in one solver and just above it in the other, which also
 decides whether the percentile is defined.
 
+## Categorical and Kaplan-Meier checks
+
+A discrete endpoint is checked by the proportion of each bin's records in each declared category, and
+an event-time endpoint by Kaplan-Meier curves (`docs/vpc.md`). `validation/scripts/vpc_discrete_evidence.py`
+simulates two designs once from their models as the observed data, and 200 times as each check's
+replicates:
+
+- **Counts:** a Poisson count on a one-compartment oral model (`fixtures/counts.events.json`). It is
+  checked as the proportion of 0, 1, 2, 3 and 4 or more counts per sample time, and per dose group on
+  declared time edges.
+- **Event times:** a proportional-hazards Weibull event time (`fixtures/event_times.events.json`), each
+  subject followed for 8 h and right-censored there. It is checked as Kaplan-Meier curves read every
+  half hour with the follow-up declared as administrative censoring, overall and per dose group.
+
+Each runs against its true model and a misspecified control. For counts, the control has twice the
+truth's volume; for event times, a Weibull shape of 1 instead of 1.6.
+
+A pure-Python oracle computes every value again from the event documents and simulation reports alone,
+sharing no code with the Rust check. That covers each proportion, the Kaplan-Meier steps (events
+counted before censorings at one time), each curve read at each time (undefined beyond its last time),
+the type 7 intervals across replicates, the at-risk counts and the denominators. Every value is
+compared within a relative `1e-12`.
+
+The study fails if:
+- a true model has more than a quarter of its observed values outside the 90% interval;
+- a control has less than a quarter outside;
+- a request the check must refuse is not refused by name.
+
+It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone).
+
+<!-- discrete_summary:start -->
+|  |  |
+|---|---|
+| Counts | `validation/custom_likelihood/fixtures/one_compartment_poisson.model.json`: 45 subjects, 315 records |
+| Event times | `validation/tte/fixtures/weibull_ph_right_censored.model.json`: 60 subjects followed for 8 h, 7 right-censored |
+| Simulations | 200 replicates (seed 87) per check |
+| Values compared with the oracle | 1,702 across 6 checks |
+| Disagreements beyond a relative 1e-12 | 0 |
+| Requests refused by name | 5 of 5 |
+| MANTRA revision | a working tree based at `07fdc65387` with uncommitted changes to the code |
+<!-- discrete_summary:end -->
+
+<!-- discrete_checks:start -->
+| Check | Kind | What | Strata | Values compared | Disagreements | Observed outside the 90% interval |
+|---|---|---|---|---:|---:|---:|
+| `categorical_counts` | categorical | Counts per sample time: 0, 1, 2, 3, 4 or more | all | 219 | 0 | 4 of 35 |
+| `categorical_counts_stratified` | categorical | Declared time edges per dose group: 0, 1, 2 or more | DOSEGRP = 25 mg, DOSEGRP = 50 mg, DOSEGRP = 100 mg | 193 | 0 | 2 of 27 |
+| `categorical_counts_control` | categorical | The first check on a model with twice the truth's volume | all | 219 | 0 | 12 of 35 |
+| `survival` | Kaplan-Meier | Kaplan-Meier, read every half hour to the 8 h follow-up | all | 321 | 0 | 0 of 17 |
+| `survival_stratified` | Kaplan-Meier | The same per dose group | DOSEGRP = 1 mg, DOSEGRP = 2 mg | 429 | 0 | 0 of 34 |
+| `survival_control` | Kaplan-Meier | The first check on a Weibull shape of 1 (exponential) instead of 1.6 | all | 321 | 0 | 12 of 17 |
+<!-- discrete_checks:end -->
+
+<!-- discrete_refusals:start -->
+| Request | Refused by name | Message |
+|---|---|---|
+| a continuous VPC of a count endpoint | yes | Error: endpoint `DV` has a poisson likelihood (discrete): a VPC of quantiles compares a continuous variable, and this endpoint needs a categorical check, `mantra.categorical-vpc-request/v1alpha1` |
+| a categorical check of event times | yes | Error: endpoint `T` has a weibull_ph likelihood, which is not discrete: a categorical check compares the categories of a count, binary or ordinal endpoint |
+| a Kaplan-Meier check of counts | yes | Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal) |
+| a level the request does not declare | yes | Error: subject c02 source row 14: the value 3 is none of the declared levels; declare every level the endpoint takes |
+| a binless categorical check | yes | Error: the categorical VPC request is invalid: binning: a categorical check is binned (edges, equal count or distinct x) |
+<!-- discrete_refusals:end -->
+
+<!-- discrete_gallery:start -->
+**Counts per sample time: 0, 1, 2, 3, 4 or more** (`categorical_counts`)
+
+![Counts per sample time: 0, 1, 2, 3, 4 or more](assets/categorical_counts.png)
+
+**Declared time edges per dose group: 0, 1, 2 or more** (`categorical_counts_stratified`)
+
+![Declared time edges per dose group: 0, 1, 2 or more](assets/categorical_counts_stratified.png)
+
+**The first check on a model with twice the truth's volume** (`categorical_counts_control`)
+
+![The first check on a model with twice the truth's volume](assets/categorical_counts_control.png)
+
+**Kaplan-Meier, read every half hour to the 8 h follow-up** (`survival`)
+
+![Kaplan-Meier, read every half hour to the 8 h follow-up](assets/survival.png)
+
+**The same per dose group** (`survival_stratified`)
+
+![The same per dose group](assets/survival_stratified.png)
+
+**The first check on a Weibull shape of 1 (exponential) instead of 1.6** (`survival_control`)
+
+![The first check on a Weibull shape of 1 (exponential) instead of 1.6](assets/survival_control.png)
+<!-- discrete_gallery:end -->
+
 ## Against R (on demand)
 
 `just vpc-r-comparison` remakes the same population, fit and simulation and runs:

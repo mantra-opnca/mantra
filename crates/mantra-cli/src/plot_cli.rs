@@ -1024,6 +1024,43 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             output,
         } => {
             let read = read_source(&source, &["vpc_summary"], "VPC summary")?;
+            let schema = serde_json::from_slice::<serde_json::Value>(&read.bytes)
+                .ok()
+                .and_then(|v| {
+                    v.get("schema_version")
+                        .and_then(|s| s.as_str())
+                        .map(str::to_string)
+                })
+                .unwrap_or_default();
+            let layout = if overlay {
+                plot::vpc::StrataLayout::Overlay
+            } else {
+                plot::vpc::StrataLayout::Panels
+            };
+            use mantra_api::predictive_check::{categorical, survival};
+            if schema == categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA
+                || schema == survival::SURVIVAL_VPC_SUMMARY_SCHEMA
+            {
+                if points || censored_fraction || unit.is_some() {
+                    bail!("--points, --censored-fraction and --unit draw a continuous VPC; this summary is {schema}");
+                }
+                let mut figure = if schema == categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA {
+                    let summary: categorical::CategoricalVpcSummary =
+                        serde_json::from_slice(&read.bytes).with_context(|| {
+                            format!("{} is not a categorical VPC summary", source.display())
+                        })?;
+                    plot::vpc_discrete::categorical_figure(&summary, layout)
+                } else {
+                    let summary: survival::SurvivalVpcSummary = serde_json::from_slice(&read.bytes)
+                        .with_context(|| {
+                            format!("{} is not a Kaplan-Meier VPC summary", source.display())
+                        })?;
+                    plot::vpc_discrete::survival_figure(&summary, layout)
+                };
+                stamp_source(&mut figure, &read);
+                write_figure(ctx, &figure, output.as_deref())?;
+                return Ok(Exit::Success);
+            }
             let summary: mantra_api::predictive_check::vpc::VpcSummary =
                 serde_json::from_slice(&read.bytes)
                     .with_context(|| format!("{} is not a VPC summary", source.display()))?;

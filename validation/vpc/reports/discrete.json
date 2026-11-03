@@ -1,0 +1,153 @@
+{
+  "schema_version": "mantra.validation.vpc-discrete/v1",
+  "counts": {
+    "model": "validation/custom_likelihood/fixtures/one_compartment_poisson.model.json",
+    "subjects": 45,
+    "records": 315
+  },
+  "events": {
+    "model": "validation/tte/fixtures/weibull_ph_right_censored.model.json",
+    "subjects": 60,
+    "follow_up": 8.0,
+    "censored": 7
+  },
+  "simulation": {
+    "replicates": 200,
+    "seed": 87
+  },
+  "tolerance": 1e-12,
+  "checks": [
+    {
+      "name": "categorical_counts",
+      "kind": "categorical",
+      "description": "Counts per sample time: 0, 1, 2, 3, 4 or more",
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 219,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 4,
+      "statistics": 35,
+      "figure": "assets/categorical_counts.png"
+    },
+    {
+      "name": "categorical_counts_stratified",
+      "kind": "categorical",
+      "description": "Declared time edges per dose group: 0, 1, 2 or more",
+      "control": false,
+      "strata": [
+        "DOSEGRP = 25 mg",
+        "DOSEGRP = 50 mg",
+        "DOSEGRP = 100 mg"
+      ],
+      "compared": 193,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 2,
+      "statistics": 27,
+      "figure": "assets/categorical_counts_stratified.png"
+    },
+    {
+      "name": "categorical_counts_control",
+      "kind": "categorical",
+      "description": "The first check on a model with twice the truth's volume",
+      "control": true,
+      "strata": [
+        "all"
+      ],
+      "compared": 219,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 12,
+      "statistics": 35,
+      "figure": "assets/categorical_counts_control.png"
+    },
+    {
+      "name": "survival",
+      "kind": "survival",
+      "description": "Kaplan-Meier, read every half hour to the 8 h follow-up",
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 321,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 0,
+      "statistics": 17,
+      "figure": "assets/survival.png"
+    },
+    {
+      "name": "survival_stratified",
+      "kind": "survival",
+      "description": "The same per dose group",
+      "control": false,
+      "strata": [
+        "DOSEGRP = 1 mg",
+        "DOSEGRP = 2 mg"
+      ],
+      "compared": 429,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 0,
+      "statistics": 34,
+      "figure": "assets/survival_stratified.png"
+    },
+    {
+      "name": "survival_control",
+      "kind": "survival",
+      "description": "The first check on a Weibull shape of 1 (exponential) instead of 1.6",
+      "control": true,
+      "strata": [
+        "all"
+      ],
+      "compared": 321,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 12,
+      "statistics": 17,
+      "figure": "assets/survival_control.png"
+    }
+  ],
+  "refusals": [
+    {
+      "case": "a continuous VPC of a count endpoint",
+      "refused": true,
+      "message": "Error: endpoint `DV` has a poisson likelihood (discrete): a VPC of quantiles compares a continuous variable, and this endpoint needs a categorical check, `mantra.categorical-vpc-request/v1alpha1`",
+      "expected_phrase": "a categorical check, `mantra.categorical-vpc-request/v1alpha1`",
+      "phrase_found": true
+    },
+    {
+      "case": "a categorical check of event times",
+      "refused": true,
+      "message": "Error: endpoint `T` has a weibull_ph likelihood, which is not discrete: a categorical check compares the categories of a count, binary or ordinal endpoint",
+      "expected_phrase": "which is not discrete",
+      "phrase_found": true
+    },
+    {
+      "case": "a Kaplan-Meier check of counts",
+      "refused": true,
+      "message": "Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal)",
+      "expected_phrase": "not one of the time-to-event families",
+      "phrase_found": true
+    },
+    {
+      "case": "a level the request does not declare",
+      "refused": true,
+      "message": "Error: subject c02 source row 14: the value 3 is none of the declared levels; declare every level the endpoint takes",
+      "expected_phrase": "none of the declared levels",
+      "phrase_found": true
+    },
+    {
+      "case": "a binless categorical check",
+      "refused": true,
+      "message": "Error: the categorical VPC request is invalid: binning: a categorical check is binned (edges, equal count or distinct x)",
+      "expected_phrase": "a categorical check is binned",
+      "phrase_found": true
+    }
+  ],
+  "head": "07fdc65387e0244e585a08f0075b694a9b433f22",
+  "working_tree_dirty": true
+}

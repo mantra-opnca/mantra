@@ -1123,16 +1123,20 @@ enum Command {
         output: Option<PathBuf>,
     },
     /// A visual predictive check (issue #87, `docs/vpc.md`): the observed records against a
-    /// simulation of the fitted model on the same design, binned, stratified and corrected as a
-    /// `mantra.vpc-request/v1alpha1` declares, every denominator kept. Reads artifacts only: make
-    /// the simulation with `mantra simulate MODEL EVENTS --fit FIT --replicates N --seed S`.
-    /// Draw it with `mantra plot vpc`.
+    /// simulation of the model on the same design, every denominator kept. The request's schema
+    /// says which check: `mantra.vpc-request/v1alpha1` (percentiles of a continuous endpoint,
+    /// binned or binless, stratified, prediction- or reference-corrected),
+    /// `mantra.categorical-vpc-request/v1alpha1` (the proportion in each category of a discrete
+    /// endpoint) or `mantra.survival-vpc-request/v1alpha1` (Kaplan-Meier curves of event times).
+    /// Reads artifacts only: make the simulation with `mantra simulate MODEL EVENTS --fit FIT
+    /// --replicates N --seed S`. Draw it with `mantra plot vpc`.
     Vpc {
         model: PathBuf,
         events: PathBuf,
-        /// The fit: a fit result (`estimates.json`) or a fit's run bundle.
+        /// The fit the simulation is of: a fit result (`estimates.json`) or a fit's run bundle.
+        /// Without it the simulation must be of the package as given.
         #[arg(long)]
-        fit: PathBuf,
+        fit: Option<PathBuf>,
         /// The simulation of the fitted model on these events: a report or a run bundle, with or
         /// without parameter uncertainty.
         #[arg(long)]
@@ -2952,6 +2956,34 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "categorical-vpc-request.schema.json",
+            contract_schema::<mantra_api::predictive_check::categorical::CategoricalVpcRequest>(
+                mantra_api::predictive_check::categorical::CATEGORICAL_VPC_REQUEST_SCHEMA,
+                "MANTRA categorical visual predictive check request",
+            )?,
+        ),
+        (
+            "categorical-vpc-summary.schema.json",
+            contract_schema::<mantra_api::predictive_check::categorical::CategoricalVpcSummary>(
+                mantra_api::predictive_check::categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA,
+                "MANTRA categorical visual predictive check summary",
+            )?,
+        ),
+        (
+            "survival-vpc-request.schema.json",
+            contract_schema::<mantra_api::predictive_check::survival::SurvivalVpcRequest>(
+                mantra_api::predictive_check::survival::SURVIVAL_VPC_REQUEST_SCHEMA,
+                "MANTRA Kaplan-Meier visual predictive check request",
+            )?,
+        ),
+        (
+            "survival-vpc-summary.schema.json",
+            contract_schema::<mantra_api::predictive_check::survival::SurvivalVpcSummary>(
+                mantra_api::predictive_check::survival::SURVIVAL_VPC_SUMMARY_SCHEMA,
+                "MANTRA Kaplan-Meier visual predictive check summary",
+            )?,
+        ),
+        (
             "nca-check-request.schema.json",
             contract_schema::<mantra_api::predictive_check::nca::NcaCheckRequest>(
                 mantra_api::predictive_check::nca::NCA_REQUEST_SCHEMA,
@@ -3059,7 +3091,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 70] = [
+        let cases: [(&str, &[&str]); 74] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3387,6 +3419,22 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/vpc/reports/summaries/stratified.json",
                     "validation/vpc/reports/summaries/pcvpc.json",
                 ],
+            ),
+            (
+                "categorical-vpc-request.schema.json",
+                &["validation/vpc/fixtures/requests/categorical_counts_stratified.json"],
+            ),
+            (
+                "categorical-vpc-summary.schema.json",
+                &["validation/vpc/reports/summaries/categorical_counts_stratified.json"],
+            ),
+            (
+                "survival-vpc-request.schema.json",
+                &["validation/vpc/fixtures/requests/survival_stratified.json"],
+            ),
+            (
+                "survival-vpc-summary.schema.json",
+                &["validation/vpc/reports/summaries/survival_stratified.json"],
             ),
             (
                 "nca-check-request.schema.json",

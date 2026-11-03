@@ -14,10 +14,17 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// The three VPC requests, told apart by their `schema_version`.
+enum VpcKind {
+    Continuous(VpcRequest),
+    Categorical(check::categorical::CategoricalVpcRequest),
+    Survival(check::survival::SurvivalVpcRequest),
+}
+
 pub(crate) struct VpcArgs {
     pub model: PathBuf,
     pub events: PathBuf,
-    pub fit: PathBuf,
+    pub fit: Option<PathBuf>,
     pub simulation: PathBuf,
     pub request: PathBuf,
     pub reference_events: Option<PathBuf>,
@@ -113,9 +120,35 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
 }
 
 pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
-    let request: VpcRequest = read_json(&args.request)?;
+    let raw: Value = read_json(&args.request)?;
+    let kind = raw
+        .get("schema_version")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let parse = |what: &str| {
+        anyhow!(
+            "{} is not a {what} (`schema_version` {kind})",
+            args.request.display()
+        )
+    };
+    let request = match kind.as_str() {
+        check::categorical::CATEGORICAL_VPC_REQUEST_SCHEMA => VpcKind::Categorical(
+            serde_json::from_value(raw).map_err(|e| parse("categorical VPC request").context(e))?,
+        ),
+        check::survival::SURVIVAL_VPC_REQUEST_SCHEMA => VpcKind::Survival(
+            serde_json::from_value(raw)
+                .map_err(|e| parse("Kaplan-Meier VPC request").context(e))?,
+        ),
+        _ => VpcKind::Continuous(
+            serde_json::from_value(raw).map_err(|e| parse("VPC request").context(e))?,
+        ),
+    };
     let (package, population) = ctx.load(&args.model, &args.events)?;
-    let (package, _) = fitted::apply_fit(&package, &args.fit)?;
+    let package = match &args.fit {
+        Some(fit) => fitted::apply_fit(&package, fit)?.0,
+        None => package,
+    };
     let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
     let plan = ctx.compile_checked(&package, &population)?;
     let time_unit = mantra_api::data::load_event_document(&fs::read(&args.events)?)
@@ -142,6 +175,49 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         ..model::RuntimePolicy::default()
     };
     let _phase = ctx.progress.phase("predictive check");
+    let label = uncertainty_label(
+        simulation.parameter_uncertainty,
+        if args.fit.is_some() {
+            "the fitted estimates"
+        } else {
+            "the package's own values"
+        },
+    );
+    let sources = check::VpcSources {
+        plan: &plan,
+        model_hash: &model_hash,
+        population: &population,
+        time_unit: time_unit.clone(),
+        simulation: &simulation.report,
+        reference: None,
+    };
+    let request = match request {
+        VpcKind::Continuous(request) => request,
+        VpcKind::Categorical(request) => {
+            if reference_population.is_some() {
+                bail!("a reference dataset corrects a continuous VPC only");
+            }
+            let mut summary =
+                check::categorical_vpc(sources, &request, &policy).map_err(anyhow::Error::msg)?;
+            if let Some(id) = simulation.bundle_id {
+                summary.sources.insert("simulation_bundle".into(), id);
+            }
+            summary.notes.push(label);
+            return ctx.write_json(&summary, args.output.as_deref());
+        }
+        VpcKind::Survival(request) => {
+            if reference_population.is_some() {
+                bail!("a reference dataset corrects a continuous VPC only");
+            }
+            let mut summary =
+                check::survival_vpc(sources, &request, &policy).map_err(anyhow::Error::msg)?;
+            if let Some(id) = simulation.bundle_id {
+                summary.sources.insert("simulation_bundle".into(), id);
+            }
+            summary.notes.push(label);
+            return ctx.write_json(&summary, args.output.as_deref());
+        }
+    };
     let mut summary = check::vpc(
         check::VpcSources {
             plan: &plan,

@@ -18,6 +18,7 @@ pub mod stat;
 pub mod timeline;
 pub mod uncertainty;
 pub mod vpc;
+pub mod vpc_discrete;
 
 pub use mantra_plot_spec::*;
 

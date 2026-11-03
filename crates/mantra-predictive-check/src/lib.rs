@@ -4,9 +4,11 @@
 //! the summaries by `mantra-plot`; nothing here depends on a plot.
 
 pub mod binless;
+pub mod categorical;
 pub mod nca;
 pub mod opnca;
 pub mod records;
+pub mod survival;
 pub mod vpc;
 
 use mantra_data::SegmentedPopulation;
@@ -113,13 +115,19 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
     let refused = |what: &str| {
         Err(format!(
             "endpoint `{}` has a {} likelihood ({what}): a VPC of quantiles compares a continuous \
-             variable, and the check this endpoint needs ({}) is not built yet",
+             variable, and this endpoint needs {}",
             endpoint.id.0,
             custom.family.name(),
             match custom.family {
-                F::ExponentialTte => "a Kaplan-Meier check of the event times",
-                F::HiddenMarkovLikelihood => "a check of the decoded states",
-                _ => "the probability of each category or count per bin",
+                F::ExponentialTte => "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`",
+                F::HiddenMarkovLikelihood => "a check of the decoded states, not built yet",
+                F::Poisson | F::NegativeBinomial | F::BernoulliLogit => {
+                    "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
+                }
+                F::Distribution(d) if d.is_discrete() => {
+                    "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
+                }
+                _ => "a check of its own, not built yet",
             }
         ))
     };
@@ -494,4 +502,248 @@ pub fn nca_check(
         notes,
         sources,
     })
+}
+
+/// The time-to-event families a Kaplan–Meier check reads event times from.
+fn event_time_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), String> {
+    use mantra_model::{DistributionFamily as D, LikelihoodFamily as F, ResidualError};
+    let endpoint = &plan.endpoints[index];
+    let family = match &endpoint.residual {
+        ResidualError::Custom(custom) => custom.family,
+        _ => {
+            return Err(format!(
+                "endpoint `{}` has a continuous residual error, not an event time: a Kaplan-Meier check \
+                 reads event times (exponential_tte or a time-to-event distribution)",
+                endpoint.id.0
+            ))
+        }
+    };
+    match family {
+        F::ExponentialTte
+        | F::Distribution(
+            D::Exponential | D::Weibull | D::WeibullPh | D::Gompertz | D::LogLogistic | D::Lognormal,
+        ) => Ok(()),
+        other => Err(format!(
+            "endpoint `{}` has a {} likelihood, not one of the time-to-event families a Kaplan-Meier \
+             check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal)",
+            endpoint.id.0,
+            other.name()
+        )),
+    }
+}
+
+/// The discrete families a categorical check reads.
+fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), String> {
+    use mantra_model::{LikelihoodFamily as F, ResidualError};
+    let endpoint = &plan.endpoints[index];
+    let family = match &endpoint.residual {
+        ResidualError::Custom(custom) => custom.family,
+        _ => {
+            return Err(format!(
+                "endpoint `{}` is continuous: a categorical check compares a discrete endpoint's \
+                 categories (an ordinary VPC compares a continuous one)",
+                endpoint.id.0
+            ))
+        }
+    };
+    match family {
+        F::Poisson | F::NegativeBinomial | F::BernoulliLogit => Ok(()),
+        F::Distribution(d) if d.is_discrete() => Ok(()),
+        other => Err(format!(
+            "endpoint `{}` has a {} likelihood, which is not discrete: a categorical check compares \
+             the categories of a count, binary or ordinal endpoint",
+            endpoint.id.0,
+            other.name()
+        )),
+    }
+}
+
+/// What a non-continuous check reads, resolved once: the endpoint, its records with their x and
+/// strata, and their simulated values.
+struct Prepared {
+    endpoint: String,
+    records: Vec<records::CheckRecord>,
+    x: BTreeMap<RecordKey, f64>,
+    strata: BTreeMap<RecordKey, String>,
+    read: records::SimulatedValues,
+}
+
+fn prepare(
+    sources: &VpcSources,
+    requested: Option<&String>,
+    x_variable: XVariable,
+    stratify: Option<&Stratify>,
+    policy: &RuntimePolicy,
+    family: fn(&ExecutableModelPlan, usize) -> Result<(), String>,
+) -> Result<Prepared, String> {
+    if sources.simulation.model_hash != sources.model_hash {
+        return Err(format!(
+            "the simulation is of the model with semantic hash {}, not the fitted model ({}): \
+             simulate the fitted model (`mantra simulate --fit`)",
+            sources.simulation.model_hash, sources.model_hash
+        ));
+    }
+    if sources.reference.is_some() {
+        return Err("a reference dataset corrects a continuous VPC only".into());
+    }
+    let plan = sources.plan;
+    let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    let endpoint = resolve_endpoint(requested, &endpoints)?;
+    let index = plan
+        .endpoints
+        .iter()
+        .position(|e| e.id.0 == endpoint)
+        .expect("resolved above");
+    family(plan, index)?;
+    let records = observed_records(plan, sources.population, policy)?;
+    let mut x = BTreeMap::new();
+    let mut strata = BTreeMap::new();
+    for subject in &sources.population.subjects {
+        let doses = dose_times(subject);
+        let stratum = stratify.map(|s| stratum_of(s, subject)).transpose()?;
+        for r in records.iter().filter(|r| r.subject == subject.subject.0) {
+            let value = match x_variable {
+                XVariable::Time => Some(r.time),
+                XVariable::TimeAfterDose => doses
+                    .iter()
+                    .rev()
+                    .find(|d| **d <= r.time)
+                    .map(|d| r.time - d),
+            };
+            if let Some(v) = value {
+                x.insert(r.key(), v);
+            }
+            if let Some(s) = &stratum {
+                strata.insert(r.key(), s.clone());
+            }
+        }
+    }
+    let read = simulated_values(sources.simulation, &records, &endpoints[0])?;
+    if read.replicates < 2 {
+        return Err(format!(
+            "a VPC needs at least two simulated replicates ({} given)",
+            read.replicates
+        ));
+    }
+    Ok(Prepared {
+        endpoint,
+        records,
+        x,
+        strata,
+        read,
+    })
+}
+
+fn source_identities(sources: &VpcSources) -> BTreeMap<String, String> {
+    let simulation = sources.simulation;
+    let mut out = BTreeMap::new();
+    if let Some(fitted) = &simulation.provenance.fitted_estimates {
+        out.insert("fitted_estimates".into(), fitted.digest.clone());
+        if let Some(bundle) = &fitted.bundle_id {
+            out.insert("fit_bundle".into(), bundle.clone());
+        }
+    }
+    out.insert("model_hash".into(), simulation.model_hash.clone());
+    out.insert(
+        "events_fingerprint".into(),
+        mantra_data::scenario_fingerprint(sources.population).unwrap_or_default(),
+    );
+    out.insert(
+        "simulation_seed".into(),
+        simulation.provenance.seed.to_string(),
+    );
+    out
+}
+
+fn failure_notes(simulation: &SimulationReport, grid_records: usize) -> Vec<String> {
+    let mut notes = Vec::new();
+    if grid_records > 0 {
+        notes.push(format!(
+            "{grid_records} time-grid records of the simulation are not compared: a VPC compares the design's records"
+        ));
+    }
+    if !simulation.failures.is_empty() {
+        notes.push(format!(
+            "{} subject-replicate simulations failed: {}",
+            simulation.failures.len(),
+            simulation
+                .failures
+                .iter()
+                .take(5)
+                .map(|f| format!(
+                    "subject {} replicate {} ({})",
+                    f.subject.0, f.replicate, f.message
+                ))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ));
+    }
+    notes
+}
+
+/// The categorical VPC of `sources` under `request`.
+pub fn categorical_vpc(
+    sources: VpcSources,
+    request: &categorical::CategoricalVpcRequest,
+    policy: &RuntimePolicy,
+) -> Result<categorical::CategoricalVpcSummary, String> {
+    let prepared = prepare(
+        &sources,
+        request.endpoint.as_ref(),
+        request.x,
+        request.stratify.as_ref(),
+        policy,
+        discrete_endpoint,
+    )?;
+    let mut summary = categorical::summarize(
+        request,
+        &prepared.endpoint,
+        &categorical::CategoricalInputs {
+            records: &prepared.records,
+            x: &prepared.x,
+            strata: &prepared.strata,
+            simulated: &prepared.read.values,
+            replicates: prepared.read.replicates,
+        },
+    )?;
+    summary.time_unit = sources.time_unit.clone();
+    summary.notes.extend(failure_notes(
+        sources.simulation,
+        prepared.read.grid_records,
+    ));
+    summary.sources = source_identities(&sources);
+    Ok(summary)
+}
+
+/// The Kaplan–Meier VPC of `sources` under `request`.
+pub fn survival_vpc(
+    sources: VpcSources,
+    request: &survival::SurvivalVpcRequest,
+    policy: &RuntimePolicy,
+) -> Result<survival::SurvivalVpcSummary, String> {
+    let prepared = prepare(
+        &sources,
+        request.endpoint.as_ref(),
+        XVariable::Time,
+        request.stratify.as_ref(),
+        policy,
+        event_time_endpoint,
+    )?;
+    let mut summary = survival::summarize(
+        request,
+        &prepared.endpoint,
+        &survival::SurvivalInputs {
+            records: &prepared.records,
+            strata: &prepared.strata,
+            simulated: &prepared.read.values,
+            replicates: prepared.read.replicates,
+        },
+    )?;
+    summary.time_unit = sources.time_unit.clone();
+    summary.notes.extend(failure_notes(
+        sources.simulation,
+        prepared.read.grid_records,
+    ));
+    summary.sources = source_identities(&sources);
+    Ok(summary)
 }

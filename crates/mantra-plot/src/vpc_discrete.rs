@@ -1,0 +1,474 @@
+//! Categorical and Kaplan–Meier VPC figures (issue #87, slice 3) from their summaries: nothing is
+//! computed, the summaries' proportions and curves are drawn.
+//!
+//! * Categorical: a panel per category, the proportion of each bin's records in it: the
+//!   replicates' interval as a ribbon, their median dashed, the observed proportion as a line with
+//!   points. Strata are rows of panels, or overlaid in colours.
+//! * Kaplan–Meier: the observed curve as a step function to its last time, the replicates'
+//!   interval at the declared times as a ribbon and their median dashed. Strata are panels, or
+//!   overlaid in colours.
+
+use crate::vpc::StrataLayout;
+use crate::{
+    builder, ColorScale, Column, ColumnRole, DataTable, EmptyPanels, Facet, FacetScales,
+    FacetVariable, Figure, Geom, IntervalDefinition, Layer, Mapping, Qualification, Scale,
+    SeriesRole, StatRecord, StepDirection,
+};
+use mantra_predictive_check::categorical::CategoricalVpcSummary;
+use mantra_predictive_check::survival::SurvivalVpcSummary;
+use serde_json::json;
+use std::collections::BTreeMap;
+
+fn percent(p: f64) -> String {
+    let s = format!("{:.1}", p * 100.0);
+    s.trim_end_matches(".0").to_string()
+}
+
+fn unit_scale(label: &str) -> Scale {
+    let mut scale = Scale::continuous(label);
+    if let Scale::Continuous { limits, .. } = &mut scale {
+        *limits = Some([0.0, 1.0]);
+    }
+    scale
+}
+
+fn qualification(absent: usize) -> Qualification {
+    if absent == 0 {
+        Qualification::Qualified
+    } else {
+        Qualification::Unqualified {
+            reason: format!(
+                "{absent} simulated values absent (failed subject simulations), left out of their replicates"
+            ),
+        }
+    }
+}
+
+fn stat(transform: &str, algorithm: String, replicates: usize, digest: &str) -> StatRecord {
+    StatRecord {
+        transform: transform.into(),
+        algorithm: Some(algorithm),
+        parameters: BTreeMap::from([
+            ("replicates".to_string(), json!(replicates)),
+            ("request_digest".to_string(), json!(digest)),
+        ]),
+        source_table: None,
+    }
+}
+
+fn stamp(
+    figure: &mut Figure,
+    sources: &BTreeMap<String, String>,
+    endpoint: &str,
+    digest: &str,
+    replicates: usize,
+) {
+    figure.provenance.model_semantic_hash = sources.get("model_hash").cloned();
+    figure.provenance.events_fingerprint = sources.get("events_fingerprint").cloned();
+    figure.provenance.endpoint = Some(endpoint.into());
+    figure.provenance.request_digest = Some(digest.into());
+    figure.provenance.objective = Some(format!(
+        "{replicates} replicates, seed {}",
+        sources.get("simulation_seed").cloned().unwrap_or_default()
+    ));
+}
+
+fn category_column(name: &str, levels: &[String], codes: Vec<Option<u32>>) -> Column {
+    Column::category(name, levels.to_vec(), codes)
+}
+
+/// The figure of a categorical VPC summary.
+pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: StrataLayout) -> Figure {
+    let x_label = match summary.request.x {
+        mantra_predictive_check::vpc::XVariable::Time => "Time",
+        mantra_predictive_check::vpc::XVariable::TimeAfterDose => "Time after dose",
+    };
+    let mut figure = Figure::new(
+        format!("Categorical VPC · {}", summary.endpoint),
+        Scale::continuous(x_label).with_unit(summary.time_unit.clone()),
+        unit_scale("Proportion of records"),
+    );
+    builder::stamp(&mut figure, "categorical_vpc");
+    figure.analysis = Some("categorical_vpc".into());
+    let strata: Vec<String> = summary.strata.iter().map(|s| s.name.clone()).collect();
+    let stratified = summary.request.stratify.is_some() && strata.len() > 1;
+    let overlaid = stratified && layout == StrataLayout::Overlay;
+    let categories = &summary.categories;
+    let (mut x, mut lo, mut med, mut hi, mut obs, mut cat, mut st, mut group) = (
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
+    let mut absent = 0usize;
+    let mut undefined = 0usize;
+    for (s, stratum) in summary.strata.iter().enumerate() {
+        for bin in &stratum.bins {
+            absent += bin.simulated_absent;
+            for (c, p) in bin.proportions.iter().enumerate() {
+                x.push(bin.x);
+                lo.push(p.lower);
+                med.push(p.median);
+                hi.push(p.upper);
+                obs.push(p.observed);
+                if p.observed.is_none() {
+                    undefined += 1;
+                }
+                cat.push(Some(c as u32));
+                st.push(Some(s as u32));
+                group.push(Some(format!("{}|{}", stratum.name, categories[c])));
+            }
+        }
+    }
+    let table = DataTable::new("proportions")
+        .with(Column::finite("x", x))
+        .with(Column::number("lower", lo))
+        .with(Column::number("median", med))
+        .with(Column::number("upper", hi))
+        .with(Column::number("observed", obs))
+        .with(category_column("category", categories, cat))
+        .with(category_column("stratum", &strata, st))
+        .with(Column::text("group", ColumnRole::Value, group));
+    figure.tables.push(table);
+    let fill = overlaid.then(|| "stratum".to_string());
+    let algorithm = format!(
+        "each replicate's proportion of the bin's records in the category, then their median and {}% interval (Hyndman-Fan type {})",
+        percent(summary.request.interval),
+        summary.request.quantile_type.number()
+    );
+    let mut ribbon = Layer::new(
+        "interval",
+        "simulated proportion",
+        SeriesRole::SimulatedStatistic,
+        Geom::Ribbon,
+    );
+    ribbon.table = Some("proportions".into());
+    ribbon.mapping = Mapping {
+        x: Some("x".into()),
+        ymin: Some("lower".into()),
+        ymax: Some("upper".into()),
+        group: Some("group".into()),
+        fill: fill.clone(),
+        ..Mapping::default()
+    };
+    ribbon.interval = Some(IntervalDefinition {
+        description: format!(
+            "{}% interval of the proportion over {} replicates, their median dashed",
+            percent(summary.request.interval),
+            summary.replicates
+        ),
+        source: Some("simulation replicates".into()),
+        level: Some(summary.request.interval),
+        scale: Some("proportion".into()),
+        qualification: qualification(absent),
+    });
+    ribbon.stat = stat(
+        "categorical_vpc",
+        algorithm.clone(),
+        summary.replicates,
+        &summary.request_digest,
+    );
+    let mut median = Layer::new(
+        "median",
+        "simulated proportion",
+        SeriesRole::SimulatedStatistic,
+        Geom::Line,
+    );
+    median.table = Some("proportions".into());
+    median.mapping = Mapping {
+        x: Some("x".into()),
+        y: Some("median".into()),
+        group: Some("group".into()),
+        fill: fill.clone(),
+        ..Mapping::default()
+    };
+    median.in_legend = false;
+    median.stat = stat(
+        "categorical_vpc",
+        algorithm,
+        summary.replicates,
+        &summary.request_digest,
+    );
+    let mut observed = Layer::new(
+        "observed",
+        "observed proportion",
+        SeriesRole::ObservedStatistic,
+        Geom::Line,
+    );
+    observed.table = Some("proportions".into());
+    observed.mapping = Mapping {
+        x: Some("x".into()),
+        y: Some("observed".into()),
+        group: Some("group".into()),
+        fill: fill.clone(),
+        ..Mapping::default()
+    };
+    let mut points = Layer::new(
+        "observed_points",
+        "observed proportion",
+        SeriesRole::ObservedStatistic,
+        Geom::Point,
+    );
+    points.table = Some("proportions".into());
+    points.mapping = Mapping {
+        fill,
+        ..Mapping::xy("x", "observed")
+    };
+    points.in_legend = false;
+    figure.layers.extend([ribbon, median, observed, points]);
+    let category_variable = FacetVariable {
+        column: "category".into(),
+        label: summary.endpoint.clone(),
+        levels: categories.clone(),
+    };
+    figure.facet = Some(if stratified && !overlaid {
+        Facet::Grid {
+            rows: Some(FacetVariable {
+                column: "stratum".into(),
+                label: summary
+                    .request
+                    .stratify
+                    .as_ref()
+                    .map(|s| s.covariate.clone())
+                    .unwrap_or_default(),
+                levels: strata.clone(),
+            }),
+            cols: Some(category_variable),
+            scales: FacetScales::Fixed,
+            empty: EmptyPanels::Show,
+        }
+    } else {
+        Facet::Wrap {
+            variables: vec![category_variable],
+            columns: categories.len().min(5) as u32,
+            scales: FacetScales::Fixed,
+            empty: EmptyPanels::Show,
+        }
+    });
+    if overlaid {
+        figure.fill = Some(ColorScale::Discrete {
+            label: summary
+                .request
+                .stratify
+                .as_ref()
+                .map(|s| s.covariate.clone())
+                .unwrap_or_default(),
+            levels: strata,
+        });
+    }
+    if undefined > 0 {
+        figure.notes.push(format!(
+            "observed proportion undefined at {undefined} bin-categories (fewer than {} records)",
+            summary.request.minimum_records
+        ));
+    }
+    figure.notes.push(format!(
+        "design assumptions: {}",
+        summary.request.design_assumptions
+    ));
+    figure.notes.extend(summary.notes.iter().cloned());
+    if !summary.other_states.is_empty() {
+        figure.notes.push(format!(
+            "not compared: {}",
+            summary
+                .other_states
+                .iter()
+                .map(|(k, v)| format!("{v} {k}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    stamp(
+        &mut figure,
+        &summary.sources,
+        &summary.endpoint,
+        &summary.request_digest,
+        summary.replicates,
+    );
+    figure
+}
+
+/// The figure of a Kaplan–Meier VPC summary.
+pub fn survival_figure(summary: &SurvivalVpcSummary, layout: StrataLayout) -> Figure {
+    let mut figure = Figure::new(
+        format!("Kaplan-Meier VPC · {}", summary.endpoint),
+        Scale::continuous("Time").with_unit(summary.time_unit.clone()),
+        unit_scale("Survival"),
+    );
+    builder::stamp(&mut figure, "survival_vpc");
+    figure.analysis = Some("survival_vpc".into());
+    let strata: Vec<String> = summary.strata.iter().map(|s| s.name.clone()).collect();
+    let stratified = summary.request.stratify.is_some() && strata.len() > 1;
+    let overlaid = stratified && layout == StrataLayout::Overlay;
+    let fill = overlaid.then(|| "stratum".to_string());
+    let (mut t, mut lo, mut med, mut hi, mut st) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut ct, mut cs, mut cst) = (Vec::new(), Vec::new(), Vec::new());
+    let mut absent = 0usize;
+    for (s, stratum) in summary.strata.iter().enumerate() {
+        absent += stratum.simulated_absent;
+        for p in &stratum.points {
+            t.push(p.time);
+            lo.push(p.lower);
+            med.push(p.median);
+            hi.push(p.upper);
+            st.push(Some(s as u32));
+        }
+        // The observed step function from (0, 1) to its last time.
+        ct.push(0.0);
+        cs.push(Some(1.0));
+        cst.push(Some(s as u32));
+        for step in &stratum.observed_curve {
+            ct.push(step.time);
+            cs.push(Some(step.survival));
+            cst.push(Some(s as u32));
+        }
+        let end = stratum.observed_curve.last().map_or(1.0, |s| s.survival);
+        ct.push(stratum.observed_last);
+        cs.push(Some(end));
+        cst.push(Some(s as u32));
+    }
+    figure.tables.push(
+        DataTable::new("simulated")
+            .with(Column::finite("time", t))
+            .with(Column::number("lower", lo))
+            .with(Column::number("median", med))
+            .with(Column::number("upper", hi))
+            .with(category_column("stratum", &strata, st)),
+    );
+    figure.tables.push(
+        DataTable::new("observed")
+            .with(Column::finite("time", ct))
+            .with(Column::number("survival", cs))
+            .with(category_column("stratum", &strata, cst)),
+    );
+    let algorithm = format!(
+        "each replicate's Kaplan-Meier curve read at the declared times, then their median and {}% interval (Hyndman-Fan type {})",
+        percent(summary.request.interval),
+        summary.request.quantile_type.number()
+    );
+    let mut ribbon = Layer::new(
+        "interval",
+        "simulated survival",
+        SeriesRole::SimulatedStatistic,
+        Geom::Ribbon,
+    );
+    ribbon.table = Some("simulated".into());
+    ribbon.mapping = Mapping {
+        x: Some("time".into()),
+        ymin: Some("lower".into()),
+        ymax: Some("upper".into()),
+        group: Some("stratum".into()),
+        fill: fill.clone(),
+        ..Mapping::default()
+    };
+    ribbon.interval = Some(IntervalDefinition {
+        description: format!(
+            "{}% interval of the Kaplan-Meier survival over {} replicates, their median dashed",
+            percent(summary.request.interval),
+            summary.replicates
+        ),
+        source: Some("simulation replicates".into()),
+        level: Some(summary.request.interval),
+        scale: Some("survival".into()),
+        qualification: qualification(absent),
+    });
+    ribbon.stat = stat(
+        "survival_vpc",
+        algorithm.clone(),
+        summary.replicates,
+        &summary.request_digest,
+    );
+    let mut median = Layer::new(
+        "median",
+        "simulated survival",
+        SeriesRole::SimulatedStatistic,
+        Geom::Line,
+    );
+    median.table = Some("simulated".into());
+    median.mapping = Mapping {
+        x: Some("time".into()),
+        y: Some("median".into()),
+        group: Some("stratum".into()),
+        fill: fill.clone(),
+        ..Mapping::default()
+    };
+    median.in_legend = false;
+    median.stat = stat(
+        "survival_vpc",
+        algorithm,
+        summary.replicates,
+        &summary.request_digest,
+    );
+    let mut observed = Layer::new(
+        "observed",
+        "observed Kaplan-Meier",
+        SeriesRole::ObservedStatistic,
+        Geom::Step {
+            direction: StepDirection::Hv,
+        },
+    );
+    observed.table = Some("observed".into());
+    observed.mapping = Mapping {
+        x: Some("time".into()),
+        y: Some("survival".into()),
+        group: Some("stratum".into()),
+        fill: fill.clone(),
+        ..Mapping::default()
+    };
+    observed.stat = StatRecord {
+        transform: "kaplan_meier".into(),
+        algorithm: Some(
+            "the product-limit estimate, events counted before censorings at one time".into(),
+        ),
+        parameters: BTreeMap::new(),
+        source_table: None,
+    };
+    figure.layers.extend([ribbon, median, observed]);
+    let label = summary
+        .request
+        .stratify
+        .as_ref()
+        .map(|s| s.covariate.clone())
+        .unwrap_or_default();
+    if overlaid {
+        figure.fill = Some(ColorScale::Discrete {
+            label,
+            levels: strata.clone(),
+        });
+    } else if stratified {
+        figure.facet = Some(Facet::Wrap {
+            variables: vec![FacetVariable {
+                column: "stratum".into(),
+                label,
+                levels: strata.clone(),
+            }],
+            columns: strata.len().min(3) as u32,
+            scales: FacetScales::Fixed,
+            empty: EmptyPanels::Show,
+        });
+    }
+    for stratum in &summary.strata {
+        figure.notes.push(format!(
+            "{}: {} subjects, {} events, {} censored",
+            stratum.name, stratum.subjects, stratum.events, stratum.censored
+        ));
+    }
+    figure.notes.push(format!(
+        "design assumptions: {}",
+        summary.request.design_assumptions
+    ));
+    figure.notes.extend(summary.notes.iter().cloned());
+    stamp(
+        &mut figure,
+        &summary.sources,
+        &summary.endpoint,
+        &summary.request_digest,
+        summary.replicates,
+    );
+    figure
+}

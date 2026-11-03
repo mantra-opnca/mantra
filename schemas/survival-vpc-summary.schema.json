@@ -1,0 +1,362 @@
+{
+  "$defs": {
+    "ExcludedRecord": {
+      "additionalProperties": false,
+      "description": "A record left out of the check, and why.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FailurePolicy": {
+      "oneOf": [
+        {
+          "const": "keep_in_denominator",
+          "description": "A failed replicate's absent values stay in the denominator, counted; its statistics are\nformed from the values it has.",
+          "type": "string"
+        },
+        {
+          "const": "refuse",
+          "description": "Any absent simulated value refuses the check.",
+          "type": "string"
+        }
+      ]
+    },
+    "KaplanMeierStep": {
+      "additionalProperties": false,
+      "description": "The Kaplan–Meier estimate: each distinct event time with the number at risk, the events and the\nsurvival after it.",
+      "properties": {
+        "at_risk": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "events": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "survival": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "at_risk",
+        "events",
+        "survival"
+      ],
+      "type": "object"
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "Stratify": {
+      "additionalProperties": false,
+      "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
+      "properties": {
+        "breaks": {
+          "description": "For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate"
+      ],
+      "type": "object"
+    },
+    "SurvivalPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "at_risk": {
+          "description": "Observed subjects at risk at the time.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "defined_replicates": {
+          "description": "Replicates whose curve reaches the time.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "time",
+        "at_risk",
+        "defined_replicates"
+      ],
+      "type": "object"
+    },
+    "SurvivalStratum": {
+      "additionalProperties": false,
+      "properties": {
+        "censored": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "events": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "observed_curve": {
+          "description": "The observed curve's steps.",
+          "items": {
+            "$ref": "#/$defs/KaplanMeierStep"
+          },
+          "type": "array"
+        },
+        "observed_last": {
+          "description": "The observed curve's largest time.",
+          "format": "double",
+          "type": "number"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/SurvivalPoint"
+          },
+          "type": "array"
+        },
+        "simulated_absent": {
+          "description": "Simulated event times absent over every replicate (failed subject simulations).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "subjects",
+        "events",
+        "censored",
+        "observed_curve",
+        "observed_last",
+        "points",
+        "simulated_absent"
+      ],
+      "type": "object"
+    },
+    "SurvivalVpcRequest": {
+      "additionalProperties": false,
+      "description": "`mantra.survival-vpc-request/v1alpha1`.",
+      "properties": {
+        "administrative_censoring": {
+          "description": "Event times beyond it are censored at it, observed and simulated alike.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "design_assumptions": {
+          "type": "string"
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure_policy": {
+          "$ref": "#/$defs/FailurePolicy"
+        },
+        "interval": {
+          "format": "double",
+          "type": "number"
+        },
+        "quantile_type": {
+          "$ref": "#/$defs/QuantileType"
+        },
+        "schema_version": {
+          "description": "Always `mantra.survival-vpc-request/v1alpha1`.",
+          "type": "string"
+        },
+        "stratify": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stratify"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "times": {
+          "description": "The times the curves are read at, ascending, in the event times' unit.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "times",
+        "quantile_type",
+        "interval",
+        "design_assumptions",
+        "failure_policy"
+      ],
+      "title": "mantra Kaplan-Meier VPC request",
+      "type": "object"
+    }
+  },
+  "$id": "mantra.survival-vpc-summary/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.survival-vpc-summary/v1alpha1`.",
+  "properties": {
+    "endpoint": {
+      "type": "string"
+    },
+    "excluded": {
+      "items": {
+        "$ref": "#/$defs/ExcludedRecord"
+      },
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "other_states": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "replicates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "request": {
+      "$ref": "#/$defs/SurvivalVpcRequest"
+    },
+    "request_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.survival-vpc-summary/v1alpha1"
+    },
+    "sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "strata": {
+      "items": {
+        "$ref": "#/$defs/SurvivalStratum"
+      },
+      "type": "array"
+    },
+    "time_unit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "request",
+    "request_digest",
+    "endpoint",
+    "replicates",
+    "strata",
+    "other_states"
+  ],
+  "title": "MANTRA Kaplan-Meier visual predictive check summary",
+  "type": "object"
+}

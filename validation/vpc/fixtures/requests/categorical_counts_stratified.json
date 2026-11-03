@@ -1,0 +1,28 @@
+{
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "edges",
+    "edges": [
+      0,
+      1.5,
+      6,
+      24
+    ],
+    "closed": "left"
+  },
+  "categories": {
+    "kind": "counts",
+    "maximum": 2
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "doses and sampling as recorded; no dropout",
+  "failure_policy": "keep_in_denominator",
+  "stratify": {
+    "covariate": "DOSEGRP"
+  }
+}

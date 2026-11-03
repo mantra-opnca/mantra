@@ -1,0 +1,1592 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "covariates": [
+    {
+      "id": "DOSEGRP",
+      "value": {
+        "type": "categorical",
+        "levels": [
+          "1 mg",
+          "2 mg"
+        ]
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
+  "records": [
+    {
+      "subject": "e01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e01",
+      "time": 0.0,
+      "order": null,
+      "source_row": 1,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e01",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 2.24911
+    },
+    {
+      "subject": "e02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 3,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e02",
+      "time": 0.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e02",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 5.85204
+    },
+    {
+      "subject": "e03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 6,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e03",
+      "time": 0.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e03",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 1.10379
+    },
+    {
+      "subject": "e04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 9,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e04",
+      "time": 0.0,
+      "order": null,
+      "source_row": 10,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e04",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 2.4661
+    },
+    {
+      "subject": "e05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 12,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e05",
+      "time": 0.0,
+      "order": null,
+      "source_row": 13,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e05",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 2.06131
+    },
+    {
+      "subject": "e06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 15,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e06",
+      "time": 0.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e06",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 4.06494
+    },
+    {
+      "subject": "e07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 18,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e07",
+      "time": 0.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e07",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 20,
+      "kind": "observation",
+      "value": 3.40162
+    },
+    {
+      "subject": "e08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 21,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e08",
+      "time": 0.0,
+      "order": null,
+      "source_row": 22,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e08",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 4.23673
+    },
+    {
+      "subject": "e09",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 24,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e09",
+      "time": 0.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e09",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 3.31682
+    },
+    {
+      "subject": "e10",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 27,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e10",
+      "time": 0.0,
+      "order": null,
+      "source_row": 28,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e10",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 2.30887
+    },
+    {
+      "subject": "e11",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 30,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e11",
+      "time": 0.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e11",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 6.98053
+    },
+    {
+      "subject": "e12",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 33,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e12",
+      "time": 0.0,
+      "order": null,
+      "source_row": 34,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e12",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 1.69183
+    },
+    {
+      "subject": "e13",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 36,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e13",
+      "time": 0.0,
+      "order": null,
+      "source_row": 37,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e13",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 5.64682
+    },
+    {
+      "subject": "e14",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 39,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e14",
+      "time": 0.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e14",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 41,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e15",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 42,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e15",
+      "time": 0.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e15",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 2.20001
+    },
+    {
+      "subject": "e16",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 45,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e16",
+      "time": 0.0,
+      "order": null,
+      "source_row": 46,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e16",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 1.42917
+    },
+    {
+      "subject": "e17",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 48,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e17",
+      "time": 0.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e17",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 7.85917
+    },
+    {
+      "subject": "e18",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 51,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e18",
+      "time": 0.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e18",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 1.91528
+    },
+    {
+      "subject": "e19",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 54,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e19",
+      "time": 0.0,
+      "order": null,
+      "source_row": 55,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e19",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 4.94096
+    },
+    {
+      "subject": "e20",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 57,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e20",
+      "time": 0.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e20",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 2.35477
+    },
+    {
+      "subject": "e21",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 60,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e21",
+      "time": 0.0,
+      "order": null,
+      "source_row": 61,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e21",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 3.7116
+    },
+    {
+      "subject": "e22",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 63,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e22",
+      "time": 0.0,
+      "order": null,
+      "source_row": 64,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e22",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 0.74758
+    },
+    {
+      "subject": "e23",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 66,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e23",
+      "time": 0.0,
+      "order": null,
+      "source_row": 67,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e23",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 3.90324
+    },
+    {
+      "subject": "e24",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 69,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e24",
+      "time": 0.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e24",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 2.89168
+    },
+    {
+      "subject": "e25",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 72,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e25",
+      "time": 0.0,
+      "order": null,
+      "source_row": 73,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e25",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 74,
+      "kind": "observation",
+      "value": 0.558334
+    },
+    {
+      "subject": "e26",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 75,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e26",
+      "time": 0.0,
+      "order": null,
+      "source_row": 76,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e26",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 77,
+      "kind": "observation",
+      "value": 0.308965
+    },
+    {
+      "subject": "e27",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 78,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e27",
+      "time": 0.0,
+      "order": null,
+      "source_row": 79,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e27",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 80,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e28",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 81,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e28",
+      "time": 0.0,
+      "order": null,
+      "source_row": 82,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e28",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 2.40039
+    },
+    {
+      "subject": "e29",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 84,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e29",
+      "time": 0.0,
+      "order": null,
+      "source_row": 85,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e29",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 86,
+      "kind": "observation",
+      "value": 3.68699
+    },
+    {
+      "subject": "e30",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 87,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e30",
+      "time": 0.0,
+      "order": null,
+      "source_row": 88,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e30",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 1.00071
+    },
+    {
+      "subject": "e31",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 90,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e31",
+      "time": 0.0,
+      "order": null,
+      "source_row": 91,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e31",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 92,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e32",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 93,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e32",
+      "time": 0.0,
+      "order": null,
+      "source_row": 94,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e32",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 95,
+      "kind": "observation",
+      "value": 5.02622
+    },
+    {
+      "subject": "e33",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 96,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e33",
+      "time": 0.0,
+      "order": null,
+      "source_row": 97,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e33",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 98,
+      "kind": "observation",
+      "value": 3.19089
+    },
+    {
+      "subject": "e34",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 99,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e34",
+      "time": 0.0,
+      "order": null,
+      "source_row": 100,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e34",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 2.17485
+    },
+    {
+      "subject": "e35",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 102,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e35",
+      "time": 0.0,
+      "order": null,
+      "source_row": 103,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e35",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 104,
+      "kind": "observation",
+      "value": 0.14851
+    },
+    {
+      "subject": "e36",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 105,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e36",
+      "time": 0.0,
+      "order": null,
+      "source_row": 106,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e36",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 107,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e37",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 108,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e37",
+      "time": 0.0,
+      "order": null,
+      "source_row": 109,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e37",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 110,
+      "kind": "observation",
+      "value": 5.25638
+    },
+    {
+      "subject": "e38",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 111,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e38",
+      "time": 0.0,
+      "order": null,
+      "source_row": 112,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e38",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 7.14181
+    },
+    {
+      "subject": "e39",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 114,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e39",
+      "time": 0.0,
+      "order": null,
+      "source_row": 115,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e39",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 116,
+      "kind": "observation",
+      "value": 4.93808
+    },
+    {
+      "subject": "e40",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 117,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e40",
+      "time": 0.0,
+      "order": null,
+      "source_row": 118,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e40",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 119,
+      "kind": "observation",
+      "value": 2.06896
+    },
+    {
+      "subject": "e41",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 120,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e41",
+      "time": 0.0,
+      "order": null,
+      "source_row": 121,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e41",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 122,
+      "kind": "observation",
+      "value": 4.80373
+    },
+    {
+      "subject": "e42",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 123,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e42",
+      "time": 0.0,
+      "order": null,
+      "source_row": 124,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e42",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 5.0314
+    },
+    {
+      "subject": "e43",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 126,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e43",
+      "time": 0.0,
+      "order": null,
+      "source_row": 127,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e43",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 128,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e44",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 129,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e44",
+      "time": 0.0,
+      "order": null,
+      "source_row": 130,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e44",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 131,
+      "kind": "observation",
+      "value": 5.27789
+    },
+    {
+      "subject": "e45",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 132,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e45",
+      "time": 0.0,
+      "order": null,
+      "source_row": 133,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e45",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 134,
+      "kind": "observation",
+      "value": 0.834621
+    },
+    {
+      "subject": "e46",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 135,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e46",
+      "time": 0.0,
+      "order": null,
+      "source_row": 136,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e46",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 137,
+      "kind": "observation",
+      "value": 3.39932
+    },
+    {
+      "subject": "e47",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 138,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e47",
+      "time": 0.0,
+      "order": null,
+      "source_row": 139,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e47",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 140,
+      "kind": "observation",
+      "value": 2.28389
+    },
+    {
+      "subject": "e48",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 141,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e48",
+      "time": 0.0,
+      "order": null,
+      "source_row": 142,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e48",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 143,
+      "kind": "observation",
+      "value": 5.15202
+    },
+    {
+      "subject": "e49",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 144,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e49",
+      "time": 0.0,
+      "order": null,
+      "source_row": 145,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e49",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 146,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e50",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 147,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e50",
+      "time": 0.0,
+      "order": null,
+      "source_row": 148,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e50",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 149,
+      "kind": "observation",
+      "value": 0.86404
+    },
+    {
+      "subject": "e51",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 150,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e51",
+      "time": 0.0,
+      "order": null,
+      "source_row": 151,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e51",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 152,
+      "kind": "observation",
+      "value": 7.04878
+    },
+    {
+      "subject": "e52",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 153,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e52",
+      "time": 0.0,
+      "order": null,
+      "source_row": 154,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e52",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 155,
+      "kind": "observation",
+      "value": 7.29366
+    },
+    {
+      "subject": "e53",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 156,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e53",
+      "time": 0.0,
+      "order": null,
+      "source_row": 157,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e53",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 158,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "e54",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 159,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e54",
+      "time": 0.0,
+      "order": null,
+      "source_row": 160,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e54",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 161,
+      "kind": "observation",
+      "value": 0.53251
+    },
+    {
+      "subject": "e55",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 162,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e55",
+      "time": 0.0,
+      "order": null,
+      "source_row": 163,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e55",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 164,
+      "kind": "observation",
+      "value": 1.74422
+    },
+    {
+      "subject": "e56",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 165,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e56",
+      "time": 0.0,
+      "order": null,
+      "source_row": 166,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e56",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 167,
+      "kind": "observation",
+      "value": 1.28253
+    },
+    {
+      "subject": "e57",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 168,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e57",
+      "time": 0.0,
+      "order": null,
+      "source_row": 169,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e57",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 170,
+      "kind": "observation",
+      "value": 5.74136
+    },
+    {
+      "subject": "e58",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 171,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e58",
+      "time": 0.0,
+      "order": null,
+      "source_row": 172,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e58",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 173,
+      "kind": "observation",
+      "value": 1.48146
+    },
+    {
+      "subject": "e59",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 174,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "e59",
+      "time": 0.0,
+      "order": null,
+      "source_row": 175,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "1 mg"
+    },
+    {
+      "subject": "e59",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 176,
+      "kind": "observation",
+      "value": 3.03085
+    },
+    {
+      "subject": "e60",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 177,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 2.0
+    },
+    {
+      "subject": "e60",
+      "time": 0.0,
+      "order": null,
+      "source_row": 178,
+      "kind": "covariate_value",
+      "covariate": "DOSEGRP",
+      "value": "2 mg"
+    },
+    {
+      "subject": "e60",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 179,
+      "kind": "observation",
+      "value": 4.6959
+    }
+  ]
+}

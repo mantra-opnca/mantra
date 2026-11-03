@@ -125,6 +125,41 @@ def gallery_block(report):
     return "\n".join(lines).rstrip() + "\n"
 
 
+def discrete_blocks(root):
+    """The categorical and Kaplan-Meier checks (`vpc_discrete_evidence.py`)."""
+    path = root / "validation" / "vpc" / "reports" / "discrete.json"
+    r = json.loads(path.read_text())
+    rows = [
+        ["Counts", f"`{r['counts']['model']}`: {r['counts']['subjects']} subjects, {r['counts']['records']} records"],
+        ["Event times", f"`{r['events']['model']}`: {r['events']['subjects']} subjects followed for "
+                        f"{r['events']['follow_up']:g} h, {r['events']['censored']} right-censored"],
+        ["Simulations", f"{r['simulation']['replicates']} replicates (seed {r['simulation']['seed']}) per check"],
+        ["Values compared with the oracle", f"{sum(c['compared'] for c in r['checks']):,} across {len(r['checks'])} checks"],
+        [f"Disagreements beyond a relative {r['tolerance']:.0e}",
+         str(sum(c["mismatch_count"] for c in r["checks"]))],
+        ["Requests refused by name", f"{sum(x['refused'] and x['phrase_found'] for x in r['refusals'])} of {len(r['refusals'])}"],
+        ["MANTRA revision", describe(r)],
+    ]
+    summary = table(["", ""], ["---", "---"], rows)
+    rows = [[f"`{c['name']}`", "Kaplan-Meier" if c["kind"] == "survival" else "categorical", c["description"],
+             ", ".join(c["strata"]), f"{c['compared']:,}", str(c["mismatch_count"]),
+             f"{c['outside_interval']} of {c['statistics']}"] for c in r["checks"]]
+    checks = table(["Check", "Kind", "What", "Strata", "Values compared", "Disagreements",
+                    "Observed outside the 90% interval"],
+                   ["---", "---", "---", "---", "---:", "---:", "---:"], rows)
+    rows = [[x["case"], "yes" if x["refused"] and x["phrase_found"] else "**no**", x["message"].replace("|", "\\|")]
+            for x in r["refusals"]]
+    refusals = table(["Request", "Refused by name", "Message"], ["---", "---", "---"], rows)
+    lines = []
+    for c in r["checks"]:
+        lines.append(f"**{c['description']}** (`{c['name']}`)")
+        lines.append("")
+        lines.append(f"![{c['description']}]({c['figure']})")
+        lines.append("")
+    return {"discrete_summary": summary, "discrete_checks": checks, "discrete_refusals": refusals,
+            "discrete_gallery": "\n".join(lines).rstrip() + "\n"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -139,6 +174,7 @@ def main():
         "gallery": gallery_block(report),
         "binless": binless_block(report),
         "r_comparison": r_block(root),
+        **discrete_blocks(root),
     }
     if args.check:
         check_readme_blocks(layer, "full", blocks, TITLE, "vpc-evidence", "render_vpc.py")

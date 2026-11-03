@@ -1749,6 +1749,7 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/objective_decomposition_evidence.py .
     python3 validation/scripts/plotting_evidence.py .
     python3 validation/scripts/vpc_evidence.py .
+    python3 validation/scripts/vpc_discrete_evidence.py .
     python3 validation/scripts/nca_check_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
@@ -1764,12 +1765,13 @@ plotting-evidence:
     python3 validation/scripts/plotting_evidence.py .
     python3 validation/scripts/render_plotting.py .
 
-# Visual predictive check evidence (issue #87, validation/vpc/README.md): six declared checks of a
-# fitted model against an independent NumPy oracle, and their figures. A few seconds; part of
+# Visual predictive check evidence (issue #87, validation/vpc/README.md): ten declared continuous checks
+# of a fitted model, and six categorical and Kaplan-Meier checks, against independent oracles, and their figures. A few seconds; part of
 # `just validation`.
 vpc-evidence:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/vpc_evidence.py .
+    python3 validation/scripts/vpc_discrete_evidence.py .
     python3 validation/scripts/render_vpc.py .
 
 # The R comparison of the VPC (issue #87, validation/vpc/README.md): binned checks against R's

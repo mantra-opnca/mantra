@@ -389,5 +389,7 @@
   "validation/units/fixtures/equivalence/minutes.model.json": "29ed7298d1b15b5ae7ce08302f2d0d9531d1043b7313e29d3493df08d6ac2cef",
   "validation/units/fixtures/equivalence/minutes_model_hours_events.model.json": "29ed7298d1b15b5ae7ce08302f2d0d9531d1043b7313e29d3493df08d6ac2cef",
   "validation/units/fixtures/fit/h_mg_per_L.model.json": "c7f67919509692142b352061bc74c091d88148c754254be77a4a85ba3ab91457",
-  "validation/units/fixtures/fit/min_ng_per_mL.model.json": "dc411fb68bd2f94c8df2cd1e989a0f84b4573fd1a5564d85bf0e44c3ebb27b95"
+  "validation/units/fixtures/fit/min_ng_per_mL.model.json": "dc411fb68bd2f94c8df2cd1e989a0f84b4573fd1a5564d85bf0e44c3ebb27b95",
+  "validation/vpc/fixtures/counts_misspecified.model.json": "0e1f2fda42390d9ce4acb43619c27557764b3c1c822651a5d332267f5955055e",
+  "validation/vpc/fixtures/event_times_misspecified.model.json": "976e5f29e4bf2f6f2bb79b8475299d2492e31b7b2977aee123e63c016b238592"
 }

@@ -26,7 +26,9 @@ a run of its own; `mantra vpc` reads it and runs nothing.
 ## What the check reads, and what it refuses
 
 - **The fitted model.** `--fit` is applied to the package as for `simulate`. The simulation must carry
-  the fitted package's semantic hash, or the check is refused (`simulate the fitted model`).
+  the fitted package's semantic hash, or the check is refused (`simulate the fitted model`). Without
+  `--fit` the simulation must be of the package as given (a check before fitting), and the summary
+  says the replicates simulate the package's own values.
 - **A predictive distribution.** The simulation must draw random effects and residual noise; one
   that draws neither, or only one, is refused by name. A simulation that failed as a whole is refused.
 - **The same design.** Every simulated record must be a record of the observed events (subject, source
@@ -36,9 +38,9 @@ a run of its own; `mantra vpc` reads it and runs nothing.
 - **A continuous endpoint.** A check of quantiles compares a continuous variable. A discrete endpoint
   (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one, a
   mixture with point masses, an observed-lag or hidden-Markov likelihood is refused by name, with the
-  check it would need (the probability of each category or count per bin; a Kaplan-Meier check of the
-  event times; a check of the decoded states). Those checks are open work under issue #87. A
-  user-written `custom` likelihood is compared as continuous, and the summary says so.
+  check it needs: a categorical check (below) for a discrete endpoint, a Kaplan-Meier check (below)
+  for an event time; a check of decoded states, and one for mixtures with point masses, are not built.
+  A user-written `custom` likelihood is compared as continuous, and the summary says so.
 - **Population predictions.** PRED is the model's prediction with every random effect at zero, computed
   per record on the fitted plan. On a plan whose population prediction is not that (occasion, group,
   mixture or FREM structure) the check is refused by name.
@@ -168,6 +170,38 @@ standard deviations are the sample SDs (n - 1) of the logs of the replicates' va
 and not censored by either limit; a record with fewer than two such values on either side is left
 uncorrected by eq. 1. The reference description is printed on the figure.
 
+## Categorical and count endpoints: `mantra.categorical-vpc-request/v1alpha1`
+
+A discrete endpoint (Poisson, negative binomial, Bernoulli-logit, a discrete library distribution) is
+checked by the proportion of each bin's records in each category.
+
+- **Categories:** `levels` (each declared value its own category, any other value refused by name) or
+  `counts {maximum}` (`0, 1, ..., maximum - 1` each a category and `>= maximum` the last).
+- **Bins:** x, bins (edges, equal count or distinct x; binless is refused), strata, `quantile_type`
+  and `interval` as for a continuous check. There is no correction.
+- **Proportions:** in each bin, the observed proportion is over its observed records. Each replicate's
+  proportion is over the values it has (an absent value is left out of that replicate's denominator
+  and counted), and the summary gives the replicates' median and interval.
+- **Too few records:** fewer than `minimum_records` values leave a side's proportions undefined.
+- **Not compared:** censored, missing, excluded and aggregate records are counted in `other_states`.
+- **Summary:** `mantra.categorical-vpc-summary/v1alpha1`.
+
+## Time-to-event endpoints: `mantra.survival-vpc-request/v1alpha1`
+
+An event-time endpoint (`exponential_tte`, or the `exponential`, `weibull`, `weibull_ph`, `gompertz`,
+`log_logistic` or `lognormal` distribution) is checked by Kaplan-Meier curves.
+
+- **Records:** a record's value is its event time. A record censored above its limit is right-censored
+  there; a left- or interval-censored one is refused by name.
+- **Administrative censoring:** `administrative_censoring` censors event times beyond it, observed and
+  simulated alike. The simulator draws an event time at an observed event record with no limit, so
+  without it the replicates would follow every subject for ever.
+- **The estimate:** the product-limit estimate, events counted before censorings at one time.
+- **Reading it:** each curve is read at the declared `times`, and is undefined beyond its own largest
+  time. The summary gives the observed curve's steps, its value and number at risk at each time, and
+  the replicates' median and interval there, overall or per stratum.
+- **Summary:** `mantra.survival-vpc-summary/v1alpha1`.
+
 ## The figure
 
 `mantra plot vpc SUMMARY` draws, per stratum: each simulated percentile's interval as a ribbon (the
@@ -178,3 +212,9 @@ the strata told apart by colour. A corrected check is titled as one. `--censored
 fraction below the limit instead. The notes say which percentiles are undefined where, the design
 assumptions, whether the check is fixed-estimate, and each interval's definition; a theme's `notes:
 count|hidden` keeps them in the metadata only.
+
+For a categorical check `mantra plot vpc` draws a panel per category: the replicates' interval of the
+proportion as a ribbon, their median dashed, the observed proportion with its points. Strata are rows
+of panels, or overlaid in colours with `--overlay`. For a Kaplan-Meier check it draws the observed
+curve as a step function to its last time over the replicates' interval and median at the declared
+times. Strata are panels, or overlaid with `--overlay`.

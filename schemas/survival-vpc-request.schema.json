@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "FailurePolicy": {
+      "oneOf": [
+        {
+          "const": "keep_in_denominator",
+          "description": "A failed replicate's absent values stay in the denominator, counted; its statistics are\nformed from the values it has.",
+          "type": "string"
+        },
+        {
+          "const": "refuse",
+          "description": "Any absent simulated value refuses the check.",
+          "type": "string"
+        }
+      ]
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "Stratify": {
+      "additionalProperties": false,
+      "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
+      "properties": {
+        "breaks": {
+          "description": "For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.survival-vpc-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.survival-vpc-request/v1alpha1`.",
+  "properties": {
+    "administrative_censoring": {
+      "description": "Event times beyond it are censored at it, observed and simulated alike.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "design_assumptions": {
+      "type": "string"
+    },
+    "endpoint": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failure_policy": {
+      "$ref": "#/$defs/FailurePolicy"
+    },
+    "interval": {
+      "format": "double",
+      "type": "number"
+    },
+    "quantile_type": {
+      "$ref": "#/$defs/QuantileType"
+    },
+    "schema_version": {
+      "const": "mantra.survival-vpc-request/v1alpha1"
+    },
+    "stratify": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Stratify"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "times": {
+      "description": "The times the curves are read at, ascending, in the event times' unit.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "times",
+    "quantile_type",
+    "interval",
+    "design_assumptions",
+    "failure_policy"
+  ],
+  "title": "MANTRA Kaplan-Meier visual predictive check request",
+  "type": "object"
+}

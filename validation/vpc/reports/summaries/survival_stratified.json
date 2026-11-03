@@ -1,0 +1,697 @@
+{
+  "schema_version": "mantra.survival-vpc-summary/v1alpha1",
+  "request": {
+    "schema_version": "mantra.survival-vpc-request/v1alpha1",
+    "times": [
+      0.0,
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0,
+      5.5,
+      6.0,
+      6.5,
+      7.0,
+      7.5,
+      8.0
+    ],
+    "administrative_censoring": 8.0,
+    "quantile_type": "type7",
+    "interval": 0.9,
+    "stratify": {
+      "covariate": "DOSEGRP"
+    },
+    "design_assumptions": "every subject followed for 8 h; no other dropout",
+    "failure_policy": "keep_in_denominator"
+  },
+  "request_digest": "sha256:4accf2c75e0fb8bfac9c3d012cc14cb98c414fb773b5310d30ff6e58d56e833c",
+  "endpoint": "T",
+  "time_unit": "h",
+  "replicates": 200,
+  "strata": [
+    {
+      "name": "DOSEGRP = 1 mg",
+      "subjects": 30,
+      "events": 25,
+      "censored": 5,
+      "observed_curve": [
+        {
+          "time": 0.14851,
+          "at_risk": 30,
+          "events": 1,
+          "survival": 0.9666666666666667
+        },
+        {
+          "time": 0.558334,
+          "at_risk": 29,
+          "events": 1,
+          "survival": 0.9333333333333333
+        },
+        {
+          "time": 0.834621,
+          "at_risk": 28,
+          "events": 1,
+          "survival": 0.9
+        },
+        {
+          "time": 1.10379,
+          "at_risk": 27,
+          "events": 1,
+          "survival": 0.8666666666666667
+        },
+        {
+          "time": 1.74422,
+          "at_risk": 26,
+          "events": 1,
+          "survival": 0.8333333333333334
+        },
+        {
+          "time": 2.06131,
+          "at_risk": 25,
+          "events": 1,
+          "survival": 0.8
+        },
+        {
+          "time": 2.20001,
+          "at_risk": 24,
+          "events": 1,
+          "survival": 0.7666666666666667
+        },
+        {
+          "time": 2.24911,
+          "at_risk": 23,
+          "events": 1,
+          "survival": 0.7333333333333334
+        },
+        {
+          "time": 2.28389,
+          "at_risk": 22,
+          "events": 1,
+          "survival": 0.7000000000000001
+        },
+        {
+          "time": 3.03085,
+          "at_risk": 21,
+          "events": 1,
+          "survival": 0.6666666666666667
+        },
+        {
+          "time": 3.19089,
+          "at_risk": 20,
+          "events": 1,
+          "survival": 0.6333333333333334
+        },
+        {
+          "time": 3.31682,
+          "at_risk": 19,
+          "events": 1,
+          "survival": 0.6000000000000001
+        },
+        {
+          "time": 3.40162,
+          "at_risk": 18,
+          "events": 1,
+          "survival": 0.5666666666666668
+        },
+        {
+          "time": 3.68699,
+          "at_risk": 17,
+          "events": 1,
+          "survival": 0.5333333333333334
+        },
+        {
+          "time": 3.7116,
+          "at_risk": 16,
+          "events": 1,
+          "survival": 0.5000000000000001
+        },
+        {
+          "time": 3.90324,
+          "at_risk": 15,
+          "events": 1,
+          "survival": 0.4666666666666668
+        },
+        {
+          "time": 4.80373,
+          "at_risk": 14,
+          "events": 1,
+          "survival": 0.43333333333333346
+        },
+        {
+          "time": 4.93808,
+          "at_risk": 13,
+          "events": 1,
+          "survival": 0.40000000000000013
+        },
+        {
+          "time": 4.94096,
+          "at_risk": 12,
+          "events": 1,
+          "survival": 0.36666666666666675
+        },
+        {
+          "time": 5.25638,
+          "at_risk": 11,
+          "events": 1,
+          "survival": 0.3333333333333334
+        },
+        {
+          "time": 5.64682,
+          "at_risk": 10,
+          "events": 1,
+          "survival": 0.3000000000000001
+        },
+        {
+          "time": 5.74136,
+          "at_risk": 9,
+          "events": 1,
+          "survival": 0.2666666666666667
+        },
+        {
+          "time": 6.98053,
+          "at_risk": 8,
+          "events": 1,
+          "survival": 0.2333333333333334
+        },
+        {
+          "time": 7.04878,
+          "at_risk": 7,
+          "events": 1,
+          "survival": 0.20000000000000007
+        },
+        {
+          "time": 7.85917,
+          "at_risk": 6,
+          "events": 1,
+          "survival": 0.16666666666666674
+        }
+      ],
+      "observed_last": 8.0,
+      "points": [
+        {
+          "time": 0.0,
+          "observed": 1.0,
+          "at_risk": 30,
+          "median": 1.0,
+          "lower": 1.0,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 0.5,
+          "observed": 0.9666666666666667,
+          "at_risk": 29,
+          "median": 1.0,
+          "lower": 0.9333333333333333,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 1.0,
+          "observed": 0.9,
+          "at_risk": 27,
+          "median": 0.9333333333333333,
+          "lower": 0.8666666666666667,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 1.5,
+          "observed": 0.8666666666666667,
+          "at_risk": 26,
+          "median": 0.9,
+          "lower": 0.7666666666666667,
+          "upper": 0.9666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 2.0,
+          "observed": 0.8333333333333334,
+          "at_risk": 25,
+          "median": 0.8333333333333334,
+          "lower": 0.7000000000000001,
+          "upper": 0.9333333333333333,
+          "defined_replicates": 200
+        },
+        {
+          "time": 2.5,
+          "observed": 0.7000000000000001,
+          "at_risk": 21,
+          "median": 0.7666666666666667,
+          "lower": 0.6316666666666667,
+          "upper": 0.8666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 3.0,
+          "observed": 0.7000000000000001,
+          "at_risk": 21,
+          "median": 0.7000000000000001,
+          "lower": 0.5650000000000001,
+          "upper": 0.8333333333333334,
+          "defined_replicates": 200
+        },
+        {
+          "time": 3.5,
+          "observed": 0.5666666666666668,
+          "at_risk": 17,
+          "median": 0.6333333333333334,
+          "lower": 0.5000000000000001,
+          "upper": 0.7666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 4.0,
+          "observed": 0.4666666666666668,
+          "at_risk": 14,
+          "median": 0.5666666666666668,
+          "lower": 0.43333333333333346,
+          "upper": 0.7333333333333334,
+          "defined_replicates": 200
+        },
+        {
+          "time": 4.5,
+          "observed": 0.4666666666666668,
+          "at_risk": 14,
+          "median": 0.5000000000000001,
+          "lower": 0.36666666666666675,
+          "upper": 0.6666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 5.0,
+          "observed": 0.36666666666666675,
+          "at_risk": 11,
+          "median": 0.4666666666666668,
+          "lower": 0.3333333333333334,
+          "upper": 0.6000000000000001,
+          "defined_replicates": 200
+        },
+        {
+          "time": 5.5,
+          "observed": 0.3333333333333334,
+          "at_risk": 10,
+          "median": 0.40000000000000013,
+          "lower": 0.2666666666666667,
+          "upper": 0.5333333333333334,
+          "defined_replicates": 200
+        },
+        {
+          "time": 6.0,
+          "observed": 0.2666666666666667,
+          "at_risk": 8,
+          "median": 0.3333333333333334,
+          "lower": 0.23166666666666663,
+          "upper": 0.5000000000000001,
+          "defined_replicates": 200
+        },
+        {
+          "time": 6.5,
+          "observed": 0.2666666666666667,
+          "at_risk": 8,
+          "median": 0.3000000000000001,
+          "lower": 0.16666666666666674,
+          "upper": 0.43333333333333346,
+          "defined_replicates": 200
+        },
+        {
+          "time": 7.0,
+          "observed": 0.2333333333333334,
+          "at_risk": 7,
+          "median": 0.2666666666666667,
+          "lower": 0.1333333333333334,
+          "upper": 0.40000000000000013,
+          "defined_replicates": 200
+        },
+        {
+          "time": 7.5,
+          "observed": 0.20000000000000007,
+          "at_risk": 6,
+          "median": 0.20000000000000007,
+          "lower": 0.10000000000000003,
+          "upper": 0.3333333333333334,
+          "defined_replicates": 200
+        },
+        {
+          "time": 8.0,
+          "observed": 0.16666666666666674,
+          "at_risk": 5,
+          "median": 0.16666666666666674,
+          "lower": 0.0666666666666667,
+          "upper": 0.3000000000000001,
+          "defined_replicates": 200
+        }
+      ],
+      "simulated_absent": 0
+    },
+    {
+      "name": "DOSEGRP = 2 mg",
+      "subjects": 30,
+      "events": 28,
+      "censored": 2,
+      "observed_curve": [
+        {
+          "time": 0.308965,
+          "at_risk": 30,
+          "events": 1,
+          "survival": 0.9666666666666667
+        },
+        {
+          "time": 0.53251,
+          "at_risk": 29,
+          "events": 1,
+          "survival": 0.9333333333333333
+        },
+        {
+          "time": 0.74758,
+          "at_risk": 28,
+          "events": 1,
+          "survival": 0.9
+        },
+        {
+          "time": 0.86404,
+          "at_risk": 27,
+          "events": 1,
+          "survival": 0.8666666666666667
+        },
+        {
+          "time": 1.00071,
+          "at_risk": 26,
+          "events": 1,
+          "survival": 0.8333333333333334
+        },
+        {
+          "time": 1.28253,
+          "at_risk": 25,
+          "events": 1,
+          "survival": 0.8
+        },
+        {
+          "time": 1.42917,
+          "at_risk": 24,
+          "events": 1,
+          "survival": 0.7666666666666667
+        },
+        {
+          "time": 1.48146,
+          "at_risk": 23,
+          "events": 1,
+          "survival": 0.7333333333333334
+        },
+        {
+          "time": 1.69183,
+          "at_risk": 22,
+          "events": 1,
+          "survival": 0.7000000000000001
+        },
+        {
+          "time": 1.91528,
+          "at_risk": 21,
+          "events": 1,
+          "survival": 0.6666666666666667
+        },
+        {
+          "time": 2.06896,
+          "at_risk": 20,
+          "events": 1,
+          "survival": 0.6333333333333334
+        },
+        {
+          "time": 2.17485,
+          "at_risk": 19,
+          "events": 1,
+          "survival": 0.6000000000000001
+        },
+        {
+          "time": 2.30887,
+          "at_risk": 18,
+          "events": 1,
+          "survival": 0.5666666666666668
+        },
+        {
+          "time": 2.35477,
+          "at_risk": 17,
+          "events": 1,
+          "survival": 0.5333333333333334
+        },
+        {
+          "time": 2.40039,
+          "at_risk": 16,
+          "events": 1,
+          "survival": 0.5000000000000001
+        },
+        {
+          "time": 2.4661,
+          "at_risk": 15,
+          "events": 1,
+          "survival": 0.4666666666666668
+        },
+        {
+          "time": 2.89168,
+          "at_risk": 14,
+          "events": 1,
+          "survival": 0.43333333333333346
+        },
+        {
+          "time": 3.39932,
+          "at_risk": 13,
+          "events": 1,
+          "survival": 0.40000000000000013
+        },
+        {
+          "time": 4.06494,
+          "at_risk": 12,
+          "events": 1,
+          "survival": 0.36666666666666675
+        },
+        {
+          "time": 4.23673,
+          "at_risk": 11,
+          "events": 1,
+          "survival": 0.3333333333333334
+        },
+        {
+          "time": 4.6959,
+          "at_risk": 10,
+          "events": 1,
+          "survival": 0.3000000000000001
+        },
+        {
+          "time": 5.02622,
+          "at_risk": 9,
+          "events": 1,
+          "survival": 0.2666666666666667
+        },
+        {
+          "time": 5.0314,
+          "at_risk": 8,
+          "events": 1,
+          "survival": 0.2333333333333334
+        },
+        {
+          "time": 5.15202,
+          "at_risk": 7,
+          "events": 1,
+          "survival": 0.20000000000000007
+        },
+        {
+          "time": 5.27789,
+          "at_risk": 6,
+          "events": 1,
+          "survival": 0.16666666666666674
+        },
+        {
+          "time": 5.85204,
+          "at_risk": 5,
+          "events": 1,
+          "survival": 0.1333333333333334
+        },
+        {
+          "time": 7.14181,
+          "at_risk": 4,
+          "events": 1,
+          "survival": 0.10000000000000003
+        },
+        {
+          "time": 7.29366,
+          "at_risk": 3,
+          "events": 1,
+          "survival": 0.0666666666666667
+        }
+      ],
+      "observed_last": 8.0,
+      "points": [
+        {
+          "time": 0.0,
+          "observed": 1.0,
+          "at_risk": 30,
+          "median": 1.0,
+          "lower": 1.0,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 0.5,
+          "observed": 0.9666666666666667,
+          "at_risk": 29,
+          "median": 0.9666666666666667,
+          "lower": 0.9,
+          "upper": 1.0,
+          "defined_replicates": 200
+        },
+        {
+          "time": 1.0,
+          "observed": 0.8666666666666667,
+          "at_risk": 26,
+          "median": 0.9,
+          "lower": 0.8,
+          "upper": 0.9666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 1.5,
+          "observed": 0.7333333333333334,
+          "at_risk": 22,
+          "median": 0.8,
+          "lower": 0.6666666666666667,
+          "upper": 0.9016666666666662,
+          "defined_replicates": 200
+        },
+        {
+          "time": 2.0,
+          "observed": 0.6666666666666667,
+          "at_risk": 20,
+          "median": 0.7000000000000001,
+          "lower": 0.5666666666666668,
+          "upper": 0.8333333333333334,
+          "defined_replicates": 200
+        },
+        {
+          "time": 2.5,
+          "observed": 0.4666666666666668,
+          "at_risk": 14,
+          "median": 0.6000000000000001,
+          "lower": 0.4666666666666668,
+          "upper": 0.7349999999999995,
+          "defined_replicates": 200
+        },
+        {
+          "time": 3.0,
+          "observed": 0.43333333333333346,
+          "at_risk": 13,
+          "median": 0.5000000000000001,
+          "lower": 0.36666666666666675,
+          "upper": 0.6666666666666667,
+          "defined_replicates": 200
+        },
+        {
+          "time": 3.5,
+          "observed": 0.40000000000000013,
+          "at_risk": 12,
+          "median": 0.40000000000000013,
+          "lower": 0.2666666666666667,
+          "upper": 0.5666666666666668,
+          "defined_replicates": 200
+        },
+        {
+          "time": 4.0,
+          "observed": 0.40000000000000013,
+          "at_risk": 12,
+          "median": 0.3333333333333334,
+          "lower": 0.20000000000000007,
+          "upper": 0.4666666666666668,
+          "defined_replicates": 200
+        },
+        {
+          "time": 4.5,
+          "observed": 0.3333333333333334,
+          "at_risk": 10,
+          "median": 0.2666666666666667,
+          "lower": 0.1333333333333334,
+          "upper": 0.40000000000000013,
+          "defined_replicates": 200
+        },
+        {
+          "time": 5.0,
+          "observed": 0.3000000000000001,
+          "at_risk": 9,
+          "median": 0.20000000000000007,
+          "lower": 0.10000000000000003,
+          "upper": 0.3349999999999995,
+          "defined_replicates": 200
+        },
+        {
+          "time": 5.5,
+          "observed": 0.16666666666666674,
+          "at_risk": 5,
+          "median": 0.16666666666666674,
+          "lower": 0.0666666666666667,
+          "upper": 0.2666666666666667,
+          "defined_replicates": 199
+        },
+        {
+          "time": 6.0,
+          "observed": 0.1333333333333334,
+          "at_risk": 4,
+          "median": 0.1333333333333334,
+          "lower": 0.03333333333333335,
+          "upper": 0.2333333333333334,
+          "defined_replicates": 198
+        },
+        {
+          "time": 6.5,
+          "observed": 0.1333333333333334,
+          "at_risk": 4,
+          "median": 0.10000000000000003,
+          "lower": 0.03333333333333335,
+          "upper": 0.17999999999999933,
+          "defined_replicates": 193
+        },
+        {
+          "time": 7.0,
+          "observed": 0.1333333333333334,
+          "at_risk": 4,
+          "median": 0.0666666666666667,
+          "lower": 0.03333333333333335,
+          "upper": 0.1333333333333334,
+          "defined_replicates": 177
+        },
+        {
+          "time": 7.5,
+          "observed": 0.0666666666666667,
+          "at_risk": 2,
+          "median": 0.0666666666666667,
+          "lower": 0.03333333333333335,
+          "upper": 0.1333333333333334,
+          "defined_replicates": 153
+        },
+        {
+          "time": 8.0,
+          "observed": 0.0666666666666667,
+          "at_risk": 2,
+          "median": 0.03333333333333335,
+          "lower": 0.03333333333333335,
+          "upper": 0.10000000000000003,
+          "defined_replicates": 132
+        }
+      ],
+      "simulated_absent": 0
+    }
+  ],
+  "other_states": {},
+  "notes": [
+    "event times beyond 8 censored at 8, observed and simulated alike",
+    "fixed-estimate check: every replicate simulates the package's own values"
+  ],
+  "sources": {
+    "events_fingerprint": "b4576eb7664de615f1a967130cce86f852fc0f879afb666a4215e45ea03cdac1",
+    "model_hash": "fdbf8c65ef59aac13005772b0b35d30fbc658c149a6130b2b92c07679e075362",
+    "simulation_seed": "87"
+  }
+}
