@@ -354,18 +354,13 @@
     "49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
   ],
   "provenance": {
-    "model_id": "simple-population-initial",
-    "model_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
-    "bundle_id": "run-20261103175043-8d84",
-    "run_id": "run-20261103175043-8d84",
     "builder": {
       "name": "mantra-plot::exploration_surface",
       "version": "0.1.0"
     },
     "sources": [
       {
-        "kind": "run_bundle:surface_exploration_report",
-        "id": "run-20261103175043-8d84",
+        "kind": "surface_exploration_report",
         "digest": "sha256:f530f4a87fa42659ce2591c2ef80fb80e0d556aaea3aede5dc645bbc0d1e770e"
       }
     ]

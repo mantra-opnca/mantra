@@ -212,18 +212,13 @@
     "13 of 13 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
   ],
   "provenance": {
-    "model_id": "simple-population-initial",
-    "model_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
-    "bundle_id": "run-20261103175043-ff8d",
-    "run_id": "run-20261103175043-ff8d",
     "builder": {
       "name": "mantra-plot::exploration_slice",
       "version": "0.1.0"
     },
     "sources": [
       {
-        "kind": "run_bundle:surface_exploration_report",
-        "id": "run-20261103175043-ff8d",
+        "kind": "surface_exploration_report",
         "digest": "sha256:383a00c8b5880b4e8d7d1d9950aa51663b65d3075c5362a851da7760b48e8957"
       }
     ]

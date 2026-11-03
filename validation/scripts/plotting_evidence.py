@@ -72,14 +72,22 @@ def analysis_inputs(binary, scratch):
     out["shash"] = scratch / "shash_diagnostics.json"
     run(binary, "diagnostics", f"{transforms}/reports/shash_skew_only.identity.fitted.model.json",
         f"{transforms}/fixtures/shash_skew_only.events.json", "--enable-shash", "--output", str(out["shash"]))
+    # Base fits read as files, not bundles: a bundle's id is new every run, and a figure names it.
     for name, model, events in [
         ("weight", "validation/covariates/fixtures/initial_naive.model.json",
          "validation/covariates/fixtures/population.events.json"),
         ("sex", "validation/categorical_covariates/fixtures/initial_sex_naive_ocl.model.json",
          "validation/categorical_covariates/fixtures/population_sex.events.json"),
     ]:
-        out[name] = scratch / f"{name}_fit"
-        run(binary, "fit", model, events, "--bundle", str(out[name]))
+        fit = scratch / f"{name}_fit.json"
+        run(binary, "fit", model, events, "--output", str(fit))
+        package = json.loads(Path(model).read_text())
+        package["scientific_model"] = json.loads(fit.read_text())["model"]
+        fitted = scratch / f"{name}_fitted.model.json"
+        fitted.write_bytes(json.dumps(package).encode())
+        out[name] = scratch / f"{name}_diagnostics.json"
+        run(binary, "diagnostics", str(fitted), events, "--output", str(out[name]))
+        out[f"{name}_events"] = Path(events)
     # Occasion-level kappas at the committed occasion fit (150 subject-occasions), detail kept.
     occasion = json.loads(Path("validation/iov_lumped_eta/fixtures/initial_occasion.model.json").read_text())
     occasion["scientific_model"] = json.loads(
@@ -128,9 +136,12 @@ def analysis_inputs(binary, scratch):
         str(group_detail), "--output", str(out["group"]))
     explore = "validation/explore/fixtures"
     for name, request in [("profile", "cl_profile"), ("two_axis", "two_axis_held")]:
-        out[name] = scratch / name
+        bundle = scratch / name
         run(binary, "explore", f"{explore}/simple.model.json", f"{explore}/simple.events.json",
-            f"{explore}/{request}.request.json", "--bundle", str(out[name]))
+            f"{explore}/{request}.request.json", "--bundle", str(bundle))
+        # The report and its point table as files: the bundle's id is new every run.
+        out[name] = bundle / "report.json"
+        out[f"{name}_points"] = bundle / "points.ndjson"
     fit = scratch / "basic_fit.json"
     run(binary, "fit", "validation/basic/fixtures/simple_initial.model.json",
         "validation/basic/fixtures/simple_population.events.json", "--output", str(fit))
@@ -158,15 +169,17 @@ def analysis_views(inputs):
     return [
         ("random_effects", ["random-effects", i["shash"]]),
         ("random_effects_qq", ["random-effects", i["shash"], "--view", "qq", "--layout", "overlay"]),
-        ("random_effects_weight", ["random-effects", i["weight"], "--view", "covariate", "--covariate", "WT"]),
-        ("random_effects_sex", ["random-effects", i["sex"], "--view", "covariate", "--covariate", "SEX"]),
+        ("random_effects_weight", ["random-effects", i["weight"], "--view", "covariate", "--covariate", "WT",
+                                   "--events", i["weight_events"]]),
+        ("random_effects_sex", ["random-effects", i["sex"], "--view", "covariate", "--covariate", "SEX",
+                                "--events", i["sex_events"]]),
         ("random_effects_kappa", ["random-effects", i["kappa"], "--level", "occasion"]),
         ("random_effects_group", ["random-effects", i["group"], "--level", "group", "--view", "qq"]),
-        ("residuals_by_endpoint", ["residuals", "validation/multi_endpoint/reports/diagnostics.json"]),
+        ("residuals_by_endpoint", ["residuals", "validation/plotting/fixtures/multi_endpoint_diagnostics.json"]),
         ("comparison_estimates", ["comparison", "--project", store, "compared"]),
         ("comparison_subjects", ["comparison", "--project", store, "compared", "--view", "subjects"]),
-        ("profile_slice", ["slice", i["profile"]]),
-        ("surface_slice", ["slice", i["two_axis"]]),
+        ("profile_slice", ["slice", i["profile"], "--points", i["profile_points"]]),
+        ("surface_slice", ["slice", i["two_axis"], "--points", i["two_axis_points"]]),
         ("geometry_spectrum", ["spectrum", i["geometry"]]),
         ("geometry_probes", ["slice", i["geometry"]]),
         ("sensitivity_trajectory", ["sensitivity", i["sensitivity_trajectory"]]),
@@ -193,7 +206,10 @@ def builds(root):
     subject = diagnostics["subjects"][0]["subject"]
     events = "fixtures/one_compartment_oral.events.json"
     first = json.loads((root / events).read_text())["records"][0]["subject"]
-    simulation = "validation/simulation/reports/oral_simulation_replicates.json"
+    # Frozen copies, like the golden bundle: the studies that write the originals run in the same
+    # validation graph, and each run records the threads it was given, which the gate puts back
+    # only after this study has read (and hashed) them.
+    simulation = "validation/plotting/fixtures/oral_simulation_replicates.json"
     return [
         ("timeline", ["timeline", events, "--subject", first]),
         ("observations", ["observations", bundle, "--diagnostics", bundle, "--subject", subject]),

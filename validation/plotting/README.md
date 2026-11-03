@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 192 |
 | Byte-identical on a second render | 192 / 192 |
 | Rendering record names the file's digest | 192 / 192 |
-| MANTRA revision | a working tree based at `24ad02c232` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `1c0f7c8c13` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Figures
@@ -53,29 +53,29 @@ replicates.
 | `cwres_vs_time` | `mantra plot residuals validation/plotting/fixtures/golden_bundle --kind cwres --against time` | 2 | 64 | 0 | 6/6 | 17,015 / 51,554 |
 | `cwres_vs_prediction` | `mantra plot residuals validation/plotting/fixtures/golden_bundle --kind cwres --against prediction` | 2 | 64 | 0 | 6/6 | 17,444 / 57,624 |
 | `shrinkage` | `mantra plot shrinkage validation/plotting/fixtures/golden_bundle` | 1 | 3 | 1 | 6/6 | 6,067 / 41,502 |
-| `simulation` | `mantra plot simulation validation/simulation/reports/oral_simulation_replicates.json --replicate 0` | 2 | 11 | 2 | 6/6 | 7,943 / 47,670 |
+| `simulation` | `mantra plot simulation validation/plotting/fixtures/oral_simulation_replicates.json --replicate 0` | 2 | 11 | 2 | 6/6 | 7,943 / 47,670 |
 | `fit_trace` | `mantra plot trace validation/plotting/fixtures/golden_bundle` | 2 | 14 | 0 | 6/6 | 6,105 / 33,026 |
 | `residual_histogram` | `mantra plot residual-histogram validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 207 | 1 | 6/6 | 10,989 / 58,414 |
 | `residual_qq` | `mantra plot residual-qq validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 64 | 1 | 6/6 | 18,090 / 62,116 |
 | `forest` | `mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95` | 1 | 11 | 0 | 6/6 | 24,005 / 79,582 |
 | `correlation` | `mantra plot correlation validation/plotting/fixtures/golden_bundle` | 4 | 18 | 4 | 6/6 | 21,211 / 140,232 |
 | `spectrum` | `mantra plot spectrum validation/plotting/fixtures/golden_bundle` | 2 | 13 | 2 | 6/6 | 7,768 / 63,802 |
-| `trajectories` | `mantra plot trajectories validation/simulation/reports/oral_simulation_replicates.json --limit 40` | 1 | 120 | 0 | 6/6 | 10,226 / 139,622 |
-| `envelope` | `mantra plot envelope validation/simulation/reports/oral_simulation_replicates.json --minimum 10` | 2 | 12 | 1 | 6/6 | 6,643 / 65,340 |
+| `trajectories` | `mantra plot trajectories validation/plotting/fixtures/oral_simulation_replicates.json --limit 40` | 1 | 120 | 0 | 6/6 | 10,226 / 139,622 |
+| `envelope` | `mantra plot envelope validation/plotting/fixtures/oral_simulation_replicates.json --minimum 10` | 2 | 12 | 1 | 6/6 | 6,643 / 65,340 |
 | `ridgeline` | `mantra plot ridgeline --source single dose=<scratch>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9506 | 1 | 6/6 | 157,163 / 205,242 |
 | `ridgeline_first_vs_steady` | `mantra plot ridgeline --source first dose=<scratch>/q12h_grid.json --source steady state=<scratch>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9604 | 1 | 6/6 | 158,468 / 359,089 |
 | `ridgeline_panels` | `mantra plot ridgeline --source first dose=<scratch>/q12h_grid.json --source steady state=<scratch>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96 --layout panels` | 1 | 9604 | 1 | 6/6 | 160,319 / 273,472 |
 | `random_effects` | `mantra plot random-effects <scratch>/shash_diagnostics.json` | 7 | 837 | 3 | 6/6 | 32,505 / 110,486 |
 | `random_effects_qq` | `mantra plot random-effects <scratch>/shash_diagnostics.json --view qq --layout overlay` | 4 | 450 | 6 | 6/6 | 163,723 / 149,265 |
-| `random_effects_weight` | `mantra plot random-effects <scratch>/weight_fit --view covariate --covariate WT` | 2 | 60 | 2 | 6/6 | 17,860 / 77,691 |
-| `random_effects_sex` | `mantra plot random-effects <scratch>/sex_fit --view covariate --covariate SEX` | 5 | 80 | 2 | 6/6 | 14,773 / 66,953 |
+| `random_effects_weight` | `mantra plot random-effects <scratch>/weight_diagnostics.json --view covariate --covariate WT --events validation/covariates/fixtures/population.events.json` | 2 | 60 | 2 | 6/6 | 17,641 / 75,853 |
+| `random_effects_sex` | `mantra plot random-effects <scratch>/sex_diagnostics.json --view covariate --covariate SEX --events validation/categorical_covariates/fixtures/population_sex.events.json` | 5 | 80 | 2 | 6/6 | 14,554 / 65,208 |
 | `random_effects_kappa` | `mantra plot random-effects <scratch>/kappa_diagnostics.json --level occasion` | 2 | 211 | 2 | 6/6 | 12,231 / 68,687 |
 | `random_effects_group` | `mantra plot random-effects <scratch>/group_diagnostics.json --level group --view qq` | 2 | 24 | 1 | 6/6 | 11,698 / 70,670 |
-| `residuals_by_endpoint` | `mantra plot residuals validation/multi_endpoint/reports/diagnostics.json` | 2 | 213 | 1 | 6/6 | 48,129 / 105,642 |
+| `residuals_by_endpoint` | `mantra plot residuals validation/plotting/fixtures/multi_endpoint_diagnostics.json` | 2 | 213 | 1 | 6/6 | 48,129 / 105,642 |
 | `comparison_estimates` | `mantra plot comparison --project validation/project/fixtures/store compared` | 3 | 33 | 1 | 6/6 | 19,909 / 98,984 |
 | `comparison_subjects` | `mantra plot comparison --project validation/project/fixtures/store compared --view subjects` | 1 | 8 | 1 | 6/6 | 7,694 / 59,705 |
-| `profile_slice` | `mantra plot slice <scratch>/profile` | 4 | 26 | 4 | 6/6 | 10,708 / 101,207 |
-| `surface_slice` | `mantra plot slice <scratch>/two_axis` | 3 | 49 | 3 | 6/6 | 15,754 / 81,374 |
+| `profile_slice` | `mantra plot slice <scratch>/profile/report.json --points <scratch>/profile/points.ndjson` | 4 | 26 | 4 | 6/6 | 10,951 / 103,128 |
+| `surface_slice` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson` | 3 | 49 | 3 | 6/6 | 15,269 / 78,743 |
 | `geometry_spectrum` | `mantra plot spectrum <scratch>/geometry.json` | 2 | 13 | 3 | 6/6 | 11,210 / 152,028 |
 | `geometry_probes` | `mantra plot slice <scratch>/geometry.json` | 12 | 28 | 7 | 6/6 | 34,948 / 234,578 |
 | `sensitivity_trajectory` | `mantra plot sensitivity <scratch>/sensitivity_trajectory.json` | 2 | 114 | 2 | 6/6 | 9,735 / 76,479 |
