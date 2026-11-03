@@ -2646,6 +2646,8 @@
         "sample_excess_kurtosis": 3.6616665499165313,
         "shash_epsilon": -0.16988607125641303,
         "shash_delta": 0.6638116963929326,
+        "shash_location": 0.052631897160800085,
+        "shash_scale": 0.1269436377647207,
         "shash_deviance": 5.409510603157772,
         "shash_p_value": 0.06688668891142957,
         "shash_score_statistic": 16.552795748583463,

@@ -2402,7 +2402,8 @@
       "name": "stratified_overlay",
       "source": "stratified",
       "flags": [
-        "--overlay"
+        "--layout",
+        "overlay"
       ],
       "title": "VPC \u00b7 DV",
       "layers": 12,
@@ -2462,7 +2463,8 @@
       "name": "binless_aqr_stratified",
       "source": "binless_aqr_stratified",
       "flags": [
-        "--overlay"
+        "--layout",
+        "overlay"
       ],
       "title": "VPC \u00b7 DV",
       "layers": 9,
@@ -2489,6 +2491,6 @@
       "notes": 3
     }
   ],
-  "head": "e1d051b0e68029261ef8e3f932353e69f5b24878",
+  "head": "1c0f7c8c13be6ea4dfc634868b142ecf98283aeb",
   "working_tree_dirty": false
 }

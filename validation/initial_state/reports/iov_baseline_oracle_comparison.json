@@ -4,7 +4,7 @@
   "kernels": {
     "analytical": {
       "max_abs_error_vs_oracle": 1.4210854715202004e-14,
-      "max_rel_error_vs_oracle": 1.7247472524654663e-16,
+      "max_rel_error_vs_oracle": 4.687876919166305e-16,
       "max_abs_distance_from_stale_baseline_alternative": 45.1947668017474,
       "tolerance_rel": 1e-12
     },

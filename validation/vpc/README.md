@@ -49,7 +49,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
 | Statistics compared with the oracle | 6,893 across 13 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `e1d051b0e6` |
+| MANTRA revision | `1c0f7c8c13` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -145,7 +145,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,762 across 14 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 11 of 11 |
-| MANTRA revision | `ba41553b8c` |
+| MANTRA revision | `1c0f7c8c13` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -300,7 +300,7 @@ independent. Two responder checks report the share of grades at or above each le
 | Values compared with the oracle | 5,117 across 8 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `ba41553b8c` |
+| MANTRA revision | `1c0f7c8c13` |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->
@@ -530,7 +530,7 @@ Drawn by `mantra plot vpc` from the summaries above, rendered by `mantra plot re
 
 ![VPC · DV](assets/stratified_panels.png)
 
-**VPC · DV** (`stratified_overlay`: `mantra plot vpc` of `stratified` --overlay)
+**VPC · DV** (`stratified_overlay`: `mantra plot vpc` of `stratified` --layout overlay)
 
 ![VPC · DV](assets/stratified_overlay.png)
 
@@ -554,7 +554,7 @@ Drawn by `mantra plot vpc` from the summaries above, rendered by `mantra plot re
 
 ![VPC · DV](assets/binless_aqr.png)
 
-**VPC · DV** (`binless_aqr_stratified`: `mantra plot vpc` of `binless_aqr_stratified` --overlay)
+**VPC · DV** (`binless_aqr_stratified`: `mantra plot vpc` of `binless_aqr_stratified` --layout overlay)
 
 ![VPC · DV](assets/binless_aqr_stratified.png)
 

@@ -12,23 +12,23 @@
       "orders": {
         "gradient": {
           "entries": 45,
-          "max_abs": 1.3322676295501878e-15,
-          "max_scaled": 5.442044191299185e-16
+          "max_abs": 8.881784197001252e-16,
+          "max_scaled": 6.160117263542042e-16
         },
         "hessian": {
           "entries": 225,
-          "max_abs": 9.992007221626409e-16,
-          "max_scaled": 5.361263546591833e-16
+          "max_abs": 1.887379141862766e-15,
+          "max_scaled": 1.0126831143562346e-15
         },
         "third": {
           "entries": 1125,
-          "max_abs": 4.440892098500626e-15,
-          "max_scaled": 1.926547150891311e-15
+          "max_abs": 5.329070518200751e-15,
+          "max_scaled": 2.3118565810695722e-15
         },
         "value": {
           "entries": 9,
-          "max_abs": 8.881784197001252e-16,
-          "max_scaled": 2.1754021531902242e-16
+          "max_abs": 4.440892098500626e-16,
+          "max_scaled": 1.0877010765951116e-16
         }
       },
       "scenario": "baseline + dose + full reset",
@@ -46,23 +46,23 @@
       "orders": {
         "gradient": {
           "entries": 63,
-          "max_abs": 2.4424906541753444e-15,
-          "max_scaled": 1.4509285672773639e-15
+          "max_abs": 2.7200464103316335e-15,
+          "max_scaled": 1.9872346750190925e-15
         },
         "hessian": {
           "entries": 441,
-          "max_abs": 1.887379141862766e-15,
-          "max_scaled": 1.7308960363242942e-15
+          "max_abs": 4.440892098500626e-15,
+          "max_scaled": 3.2566486100288077e-15
         },
         "third": {
           "entries": 3087,
-          "max_abs": 4.9960036108132044e-15,
-          "max_scaled": 4.420145806680704e-15
+          "max_abs": 1.4654943925052066e-14,
+          "max_scaled": 1.3483910305318399e-14
         },
         "value": {
           "entries": 9,
-          "max_abs": 1.3322676295501878e-15,
-          "max_scaled": 2.9814805784972785e-16
+          "max_abs": 3.552713678800501e-15,
+          "max_scaled": 9.463508017367664e-16
         }
       },
       "scenario": "baseline + dose + full and partial reset",
@@ -120,11 +120,11 @@
         "hessian": {
           "entries": 441,
           "max_abs": 5.234490352279408e-7,
-          "max_scaled": 2.8145410869663785e-7
+          "max_scaled": 2.814540705787179e-7
         },
         "third": {
           "entries": 3087,
-          "max_abs": 1.8464932338702056e-6,
+          "max_abs": 1.8464932978190518e-6,
           "max_scaled": 3.798119991751004e-7
         },
         "value": {
@@ -148,23 +148,23 @@
       "orders": {
         "gradient": {
           "entries": 54,
-          "max_abs": 2.220446049250313e-15,
-          "max_scaled": 8.851637807527514e-16
+          "max_abs": 1.9984014443252818e-15,
+          "max_scaled": 9.281406018168342e-16
         },
         "hessian": {
           "entries": 324,
-          "max_abs": 3.552713678800501e-15,
-          "max_scaled": 3.3390662143136582e-15
+          "max_abs": 3.1086244689504383e-15,
+          "max_scaled": 2.7773066423181742e-15
         },
         "third": {
           "entries": 1944,
-          "max_abs": 2.275957200481571e-14,
-          "max_scaled": 1.7841398447265154e-14
+          "max_abs": 2.0317081350640365e-14,
+          "max_scaled": 1.5578586936880216e-14
         },
         "value": {
           "entries": 9,
-          "max_abs": 2.220446049250313e-15,
-          "max_scaled": 6.437531198043095e-16
+          "max_abs": 1.3322676295501878e-15,
+          "max_scaled": 5.687451103566926e-16
         }
       },
       "scenario": "baseline + dose + full reset",
@@ -183,7 +183,7 @@
         "gradient": {
           "entries": 54,
           "max_abs": 4.440892098500626e-16,
-          "max_scaled": 3.4712118552930535e-16
+          "max_scaled": 3.0373103733814213e-16
         },
         "hessian": {
           "entries": 324,
@@ -193,12 +193,12 @@
         "third": {
           "entries": 1944,
           "max_abs": 2.6645352591003757e-15,
-          "max_scaled": 1.6848128267651746e-15
+          "max_scaled": 2.0068239852860037e-15
         },
         "value": {
           "entries": 9,
           "max_abs": 4.440892098500626e-16,
-          "max_scaled": 2.202036951626045e-16
+          "max_scaled": 2.1477384054437803e-16
         }
       },
       "scenario": "exactly-zero parameter baseline + dose + full reset",
@@ -250,23 +250,23 @@
       "orders": {
         "gradient": {
           "entries": 81,
-          "max_abs": 8.881784197001252e-16,
-          "max_scaled": 5.526708443329734e-16
+          "max_abs": 1.3322676295501878e-15,
+          "max_scaled": 5.878805113394804e-16
         },
         "hessian": {
           "entries": 729,
-          "max_abs": 1.3322676295501878e-15,
-          "max_scaled": 5.905250387988242e-16
+          "max_abs": 1.5543122344752192e-15,
+          "max_scaled": 8.764861659663047e-16
         },
         "third": {
           "entries": 6561,
-          "max_abs": 4.9960036108132044e-15,
-          "max_scaled": 4.420145806680704e-15
+          "max_abs": 5.6066262743570405e-15,
+          "max_scaled": 4.960385849719457e-15
         },
         "value": {
           "entries": 9,
-          "max_abs": 8.881784197001252e-16,
-          "max_scaled": 5.225604545239826e-16
+          "max_abs": 1.3322676295501878e-15,
+          "max_scaled": 5.878805113394804e-16
         }
       },
       "scenario": "baseline alone + full reset (no dose history)",
