@@ -87,6 +87,8 @@
   "validation/covariance_replication/fixtures/initial_untied.model.json": "43e18bf641f4a2ee531163d581ed19221558b5f9cd1b3f5bb99189f2810c608e",
   "validation/covariance_replication/fixtures/truth.model.json": "f2d8f8d72443a7e534ed3bcabad368fc1c8f5903bc10d2e50d770c5f7fd092c9",
   "validation/covariate_score_screening/fixtures/null.model.json": "d1918a48e4c9f820b7f6bb2c892bd40863f1d0952c9ba162e2cc3bfe61bf3925",
+  "validation/covariate_trajectories/fixtures/exponential_curve_pk.model.json": "885a9a39f0e46c9b6aa0f157fd3e27c11b55266889ef292ce34e39257a9567e9",
+  "validation/covariate_trajectories/fixtures/linear_curve.model.json": "961f9edc978e15347c95b9c60209dc1844f508644bcd09e7cd456fac0cffb496",
   "validation/covariates/fixtures/initial_covariate.model.json": "05b052d37b181b2aa7c0b1865123375736d129b6c1dbf75f4fbad8125669b95b",
   "validation/covariates/fixtures/initial_naive.model.json": "6ca6b6a509f3066abbfbd7b349385d7da4804798b299d7a44765ac2f65d328db",
   "validation/covariates/fixtures/truth.model.json": "a38fb056856a93e0bff58362d3fe7235e45d670c4628f8e0992d0d173b253b53",

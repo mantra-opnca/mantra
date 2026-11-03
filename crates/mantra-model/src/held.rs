@@ -469,6 +469,30 @@ impl ExecutableModelPlan {
                 }
             }
         }
+        // Issue #216: a trajectory with no random effects is estimated only through its
+        // population parameters, so holding every one of them leaves a known function of time
+        // whose "measurements" would score nothing about the trajectory.
+        for trajectory in &self.frem_trajectories {
+            if trajectory.effects.is_empty()
+                && trajectory
+                    .parameters
+                    .iter()
+                    .all(|id| held.structural.contains(id))
+            {
+                return Err(MantraError::Validation(format!(
+                    "FREM trajectory of {} has no random effects, and the request holds every \
+                     population parameter it reads ({}); a trajectory with nothing to estimate \
+                     is a known function of time",
+                    trajectory.covariate.0,
+                    trajectory
+                        .parameters
+                        .iter()
+                        .map(|id| id.0.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )));
+            }
+        }
         let mut plan = self.clone();
         // Issue #320: a held structural parameter is not a coordinate of the held plan. Seeding
         // makes every parameter outside `fixed_parameter_ids` a constant at its declared value, so

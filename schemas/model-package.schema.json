@@ -3295,33 +3295,43 @@
           "description": "The event document's measured covariate (`measured_covariates`).",
           "type": "string"
         },
+        "curve": {
+          "description": "The individual parameter that is the latent trajectory `q(t)` as an explicit function of a\nclock (issue #216), in the measured covariate's unit. Exactly one of `state` and `curve` is\ndeclared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "domain": {
           "$ref": "#/$defs/FremTrajectoryDomain"
         },
         "effects": {
-          "description": "The trajectory's subject-level random effects `b_i`: exactly the effects its dynamics and\ninitial value read.",
+          "description": "The trajectory's subject-level random effects `b_i`: exactly the effects it reads (a\nstate's dynamics and initial value, or a curve's expression). Empty for a population curve\nwhose fixed effects are estimated (issue #216); a trajectory that reads neither an effect\nnor a fixed effect is a known function of time, and refused.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "endpoint": {
-          "description": "The endpoint the measurements are observations of: its prediction is `state`, and its\nlikelihood is the measurement error on `scale`.",
+          "description": "The endpoint the measurements are observations of: its prediction is the state itself\n(`compartment`), or an output port that is exactly the curve, and its likelihood is the\nmeasurement error on `scale`.",
           "type": "string"
         },
         "scale": {
           "$ref": "#/$defs/FremMeasurementScale"
         },
         "state": {
-          "description": "The `generic_ode` state that is the latent trajectory `q(t)`, in the measured\ncovariate's unit.",
-          "type": "string"
+          "description": "The `generic_ode` state that is the latent trajectory `q(t)`, in the measured\ncovariate's unit. Exactly one of `state` and `curve` is declared.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "structural": {
-          "description": "Whether the response reads the trajectory state.",
+          "description": "Whether the response reads the trajectory (its state, or its curve).",
           "type": "boolean"
         },
         "structural_parameters": {
-          "description": "The population parameters through which the response reads the state (an exponent on\nweight, a slope): the structural coefficients the overlap check tests. Required with\n`structural`, empty without it; each must be a parameter the response reads.",
+          "description": "The population parameters through which the response reads the trajectory (an exponent\non weight, a slope): the structural coefficients the overlap check tests. Required with\n`structural`, empty without it; each must be a parameter the response reads.",
           "items": {
             "type": "string"
           },
@@ -3329,7 +3339,7 @@
         },
         "time_origin": {
           "$ref": "#/$defs/FremTimeOrigin",
-          "description": "Where the trajectory starts (issue #303): the subject's state start, where a `generic_ode`\ntakes its declared `initial_state`. Either that anchor, named, or an event time every\nsubject's state start must equal."
+          "description": "Where the trajectory starts (issue #303): the subject's state start, where a `generic_ode`\ntakes its declared `initial_state`. Either that anchor, named, or an event time every\nsubject's state start must equal. A curve's own clock is whatever its expression reads."
         },
         "window": {
           "$ref": "#/$defs/FremObservationWindow",
@@ -3338,7 +3348,6 @@
       },
       "required": [
         "covariate",
-        "state",
         "endpoint",
         "scale",
         "domain",

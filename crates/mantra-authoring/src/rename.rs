@@ -189,6 +189,10 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "frem", "trajectories", "state"] => {
             return Position::Id(IdClass::State)
         }
+        // A curve trajectory (issue #216) names the individual parameter that is the curve.
+        ["scientific_model", "frem", "trajectories", "curve"] => {
+            return Position::Id(IdClass::Individual)
+        }
         ["scientific_model", "frem", "trajectories", "endpoint"] => {
             return Position::Id(IdClass::Endpoint)
         }

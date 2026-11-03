@@ -1,0 +1,188 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "mg",
+  "concentration": "mg/L"
+ },
+ "measured_covariates": [
+  {
+   "id": "WT",
+   "value": {
+    "type": "numeric",
+    "unit": "kg",
+    "lower": 0.0
+   },
+   "missingness": {
+    "policy": "explicit_states",
+    "states": [
+     "not_weighed"
+    ]
+   }
+  }
+ ],
+ "records": [
+  {
+   "subject": "s1",
+   "time": 0.0,
+   "kind": "covariate_measurement",
+   "covariate": "WT",
+   "value": 3.05,
+   "order": 0,
+   "source_row": 0
+  },
+  {
+   "subject": "s1",
+   "time": 0.0,
+   "kind": "dose",
+   "amount": 100.0,
+   "administration": "iv",
+   "order": 1,
+   "source_row": 1
+  },
+  {
+   "subject": "s1",
+   "time": 0.5,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 23.1,
+   "order": null,
+   "source_row": 2
+  },
+  {
+   "subject": "s1",
+   "time": 2.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 20.4,
+   "order": null,
+   "source_row": 3
+  },
+  {
+   "subject": "s1",
+   "time": 6.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 16.2,
+   "order": null,
+   "source_row": 4
+  },
+  {
+   "subject": "s1",
+   "time": 12.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 11.4,
+   "order": null,
+   "source_row": 5
+  },
+  {
+   "subject": "s1",
+   "time": 24.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 5.6,
+   "order": null,
+   "source_row": 6
+  },
+  {
+   "subject": "s1",
+   "time": 24.0,
+   "kind": "covariate_measurement",
+   "covariate": "WT",
+   "value": 3.75,
+   "order": null,
+   "source_row": 7
+  },
+  {
+   "subject": "s1",
+   "time": 48.0,
+   "kind": "covariate_measurement",
+   "covariate": "WT",
+   "value": 4.1,
+   "order": null,
+   "source_row": 8
+  },
+  {
+   "subject": "s2",
+   "time": 0.0,
+   "kind": "covariate_measurement",
+   "covariate": "WT",
+   "value": 3.35,
+   "order": 0,
+   "source_row": 9
+  },
+  {
+   "subject": "s2",
+   "time": 0.0,
+   "kind": "dose",
+   "amount": 100.0,
+   "administration": "iv",
+   "order": 1,
+   "source_row": 10
+  },
+  {
+   "subject": "s2",
+   "time": 0.5,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 20.79,
+   "order": null,
+   "source_row": 11
+  },
+  {
+   "subject": "s2",
+   "time": 2.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 18.36,
+   "order": null,
+   "source_row": 12
+  },
+  {
+   "subject": "s2",
+   "time": 6.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 14.58,
+   "order": null,
+   "source_row": 13
+  },
+  {
+   "subject": "s2",
+   "time": 12.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 10.26,
+   "order": null,
+   "source_row": 14
+  },
+  {
+   "subject": "s2",
+   "time": 24.0,
+   "kind": "observation",
+   "endpoint": "C",
+   "value": 5.04,
+   "order": null,
+   "source_row": 15
+  },
+  {
+   "subject": "s2",
+   "time": 24.0,
+   "kind": "covariate_measurement",
+   "covariate": "WT",
+   "value": 4.05,
+   "order": null,
+   "source_row": 16
+  },
+  {
+   "subject": "s2",
+   "time": 48.0,
+   "kind": "covariate_measurement",
+   "covariate": "WT",
+   "value": 4.4,
+   "order": null,
+   "source_row": 17
+  }
+ ]
+}

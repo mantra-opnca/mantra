@@ -1839,19 +1839,31 @@ directly is refused. `docs/frem.md` is the contract and the workflow.
 The same section's `trajectories` (Stage 2) declare covariate processes measured with error. Each
 entry gives:
 - `covariate`: a measured covariate of the event document;
-- `state`: the `generic_ode` state that is its latent trajectory;
-- `endpoint`: the endpoint that observes the state with the declared measurement `scale`
-  (`identity`: `additive_normal`, `log`: `log_normal`);
+- exactly one of
+  - `state`: the `generic_ode` state that is its latent trajectory, or
+  - `curve` (issue #216): an individual parameter that is the trajectory as an explicit function
+    of a clock and the trajectory's parameters (`docs/covariate-trajectories.md`);
+- `endpoint`: the endpoint that observes the trajectory with the declared measurement `scale`
+  (`identity`: `additive_normal`, `log`: `log_normal`). For a state it predicts the state
+  (`compartment`); for a curve it predicts an output port whose expression is exactly
+  `{"op": "individual", "id": <curve>}`;
 - `domain`;
-- `effects`: the trajectory's own random effects;
+- `effects`: the trajectory's own random effects, exactly those it reads. It may be empty when the
+  trajectory reads a population parameter: a population curve whose fixed effects are estimated.
+  A held-parameter request that holds every population parameter of such a trajectory is refused;
 - the response effects it is associated with (`associated_effects`, which must be exactly the free
   Omega cells between them);
-- whether the response reads the state (`structural`), and through which population parameters (`structural_parameters`);
+- whether the response reads the trajectory (`structural`), and through which population parameters (`structural_parameters`);
 - the time origin and the observation window.
 
-A covariate measurement names its covariate, and `ExecutableModelPlan::endpoint_index` resolves
-that id to the trajectory's endpoint. Compilation refuses an undeclared pathway, feedback into the
-trajectory, a dose into it, and a model reading the measured covariate as data.
+A response that reads a curve reads the curve, not the curve's own parameters: the double-counting
+rule applies to a direct read of a trajectory effect, or of another individual parameter that reads
+one. A covariate measurement names its covariate, and `ExecutableModelPlan::endpoint_index`
+resolves that id to the trajectory's endpoint. Compilation refuses an undeclared pathway, feedback
+into the trajectory (a state's dynamics reading another state, a curve reading any state or
+processed value), a dose into a state, a trajectory with nothing to estimate, and a model reading
+the measured covariate as data. A curve's domain is not proved at compile time: a non-positive
+value of a `positive` curve fails by name where it is scored.
 
 ## The event time (issue #303)
 

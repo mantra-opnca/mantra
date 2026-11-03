@@ -124,9 +124,10 @@ fn the_declaration_must_match_what_the_trajectory_is() {
         |document| trajectory(document)["effects"] = json!(["ETA_B0"]),
         "must name exactly the effects the trajectory reads",
     );
+    // The derivative still reads both effects, so an empty declaration is a mismatch.
     refused(
         |document| trajectory(document)["effects"] = json!([]),
-        "declares no random effects",
+        "must name exactly the effects the trajectory reads",
     );
     refused(
         |document| trajectory(document)["scale"] = json!("log"),
@@ -191,4 +192,232 @@ fn a_trajectory_may_start_at_the_subjects_state_start() {
         |document| trajectory(document)["time_origin"] = json!({"anchor": "birth"}),
         "time_origin",
     );
+}
+
+// Curve trajectories (issue #216): the trajectory is an individual parameter that is an explicit
+// function of a clock, observed through an output port that is exactly that parameter.
+
+const CURVE: &str =
+    include_str!("../../../validation/covariate_trajectories/fixtures/linear_curve.model.json");
+
+fn curve_base() -> Value {
+    serde_json::from_str(CURVE).unwrap()
+}
+
+fn curve_refused(edit: impl FnOnce(&mut Value), message: &str) {
+    let mut document = curve_base();
+    edit(&mut document);
+    let error = compile(&document).expect_err(message).to_string();
+    assert!(error.contains(message), "expected `{message}` in: {error}");
+}
+
+fn individual<'a>(document: &'a mut Value, id: &str) -> &'a mut Value {
+    document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p["id"] == id)
+        .unwrap()
+}
+
+#[test]
+fn a_curve_trajectory_compiles_with_the_same_pathways_as_its_state_version() {
+    use mantra_model::frem_trajectory::TrajectorySource;
+    let plan = compile(&curve_base()).unwrap();
+    let curve = plan.frem_trajectory("WT").unwrap();
+    assert_eq!(
+        curve.source,
+        TrajectorySource::Curve {
+            parameter: SemanticId("W_i".into()),
+            output: SemanticId("W_OUT".into()),
+        }
+    );
+    assert_eq!(curve.state(), None);
+    assert_eq!(curve.curve(), Some(&SemanticId("W_i".into())));
+    let state_plan = compile(&base()).unwrap();
+    let state = state_plan.frem_trajectory("WT").unwrap();
+    assert_eq!(state.state(), Some(&SemanticId("W".into())));
+    // The response reads the curve, not the curve's own effects: no double counting, the same
+    // effects, association and structural coefficient as the state version.
+    assert!(curve.structural && curve.overlapping());
+    assert_eq!(curve.effects, state.effects);
+    assert_eq!(curve.associated_effects, state.associated_effects);
+    assert_eq!(curve.structural_parameters, state.structural_parameters);
+    assert_eq!(curve.parameters, state.parameters);
+    assert_eq!(
+        curve.parameters,
+        vec![SemanticId("A0".into()), SemanticId("A1".into())]
+    );
+    let endpoint = plan.endpoint_index(Some(&SemanticId("WT".into()))).unwrap();
+    assert_eq!(plan.endpoints[endpoint].id.0, "WT_OBS");
+}
+
+#[test]
+fn a_curve_is_held_to_its_own_rules_by_name() {
+    curve_refused(
+        |document| trajectory(document)["state"] = json!("R"),
+        "both a `state` and a `curve`",
+    );
+    curve_refused(
+        |document| {
+            trajectory(document)
+                .as_object_mut()
+                .unwrap()
+                .remove("curve");
+        },
+        "neither a `state` nor a `curve`",
+    );
+    curve_refused(
+        |document| trajectory(document)["curve"] = json!("NOPE"),
+        "which is not an individual parameter",
+    );
+    // The measurement observes the curve itself, never a function of it.
+    curve_refused(
+        |document| {
+            document["scientific_model"]["interface"]["outputs"][0]["expression"] = json!({
+                "op": "add",
+                "args": [{"op": "individual", "id": "W_i"}, {"op": "constant", "value": 0.0}]
+            });
+        },
+        "must predict an output port that is exactly curve W_i",
+    );
+    // Only the measurement endpoint observes the curve.
+    curve_refused(
+        |document| {
+            document["scientific_model"]["endpoints"][1]["prediction"] =
+                json!({"output": {"id": "W_OUT"}});
+        },
+        "observes trajectory curve W_i as a response",
+    );
+    // Feedback: a curve that reads a state is an event-scoped parameter, refused before the
+    // trajectory's own rule (which also refuses it) is reached.
+    curve_refused(
+        |document| {
+            individual(document, "W_i")["expression"]["args"][0] =
+                json!({"op": "state", "id": "R"});
+        },
+        "read compartment state",
+    );
+    // The response reading one of the curve's own parameters reads its effect directly.
+    curve_refused(
+        |document| {
+            document["scientific_model"]["interface"]["outputs"][1]["expression"]["args"][1]
+                ["args"][1] = json!({"op": "individual", "id": "W0_i"});
+        },
+        "reads trajectory effect ETA_B0 directly",
+    );
+    curve_refused(
+        |document| {
+            trajectory(document)["structural"] = json!(false);
+            trajectory(document)["structural_parameters"] = json!([]);
+        },
+        "reads trajectory curve W_i but the trajectory declares `structural: false`",
+    );
+    curve_refused(
+        |document| trajectory(document)["effects"] = json!(["ETA_B0"]),
+        "but its curve reads",
+    );
+    curve_refused(
+        |document| {
+            individual(document, "MU_i")["expression"]["args"][0] =
+                json!({"op": "covariate", "id": "WT"});
+        },
+        "its values are measurements of the trajectory curve W_i",
+    );
+}
+
+/// A population curve (issue #216): no random effects, its population parameters estimated.
+fn population_curve() -> Value {
+    let mut document = curve_base();
+    for (id, fixed) in [("W0_i", "A0"), ("S_i", "A1")] {
+        individual(&mut document, id)["expression"] = json!({"op": "fixed", "id": fixed});
+    }
+    let block = &mut document["scientific_model"]["random_effects"][0];
+    block["effects"] = json!(["ETA_Y"]);
+    block["covariance"] = json!([[0.09]]);
+    trajectory(&mut document)["effects"] = json!([]);
+    trajectory(&mut document)["associated_effects"] = json!([]);
+    document
+}
+
+#[test]
+fn a_population_curve_compiles_while_something_it_reads_is_estimated() {
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    let document = population_curve();
+    let plan = compile(&document).unwrap();
+    let curve = plan.frem_trajectory("WT").unwrap();
+    assert!(curve.effects.is_empty() && !curve.overlapping());
+    assert_eq!(
+        curve.parameters,
+        vec![SemanticId("A0".into()), SemanticId("A1".into())]
+    );
+    let model = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .scientific_model;
+    let hold = |ids: &[&str]| {
+        let request = HeldParameterRequest::new(
+            ids.iter()
+                .map(|id| HeldTarget::Parameter {
+                    id: SemanticId((*id).into()),
+                })
+                .collect(),
+        );
+        plan.with_held_parameters(&resolve_held_parameters(&model, &request).unwrap())
+    };
+    hold(&["A0"]).unwrap();
+    let error = hold(&["A0", "A1"]).unwrap_err().to_string();
+    assert!(
+        error.contains("holds every population parameter it reads (A0, A1)"),
+        "{error}"
+    );
+    // A state trajectory with no effects is held to the same rule.
+    let mut state = base();
+    document_without_trajectory_effects(&mut state);
+    let state_plan = compile(&state).unwrap();
+    assert_eq!(
+        state_plan.frem_trajectory("WT").unwrap().parameters,
+        vec![SemanticId("A0".into()), SemanticId("A1".into())]
+    );
+}
+
+fn document_without_trajectory_effects(document: &mut Value) {
+    for (id, fixed) in [("W0_i", "A0"), ("S_i", "A1")] {
+        individual(document, id)["expression"] = json!({"op": "fixed", "id": fixed});
+    }
+    let block = &mut document["scientific_model"]["random_effects"][0];
+    block["effects"] = json!(["ETA_Y"]);
+    block["covariance"] = json!([[0.09]]);
+    trajectory(document)["effects"] = json!([]);
+    trajectory(document)["associated_effects"] = json!([]);
+}
+
+#[test]
+fn a_trajectory_with_nothing_to_estimate_is_refused_and_cannot_be_associated() {
+    let mut document = population_curve();
+    individual(&mut document, "W_i")["expression"] = json!({"op": "constant", "value": 3.2});
+    let error = compile(&document).unwrap_err().to_string();
+    assert!(error.contains("is a known function of time"), "{error}");
+    let mut associated = population_curve();
+    trajectory(&mut associated)["associated_effects"] = json!(["ETA_Y"]);
+    let error = compile(&associated).unwrap_err().to_string();
+    assert!(
+        error.contains("has no random effects to be associated with"),
+        "{error}"
+    );
+}
+
+/// A curve that reads no clock is the flat trajectory, the overlap check's null control: it
+/// compiles, and the fit's check is what refuses it.
+#[test]
+fn a_curve_that_reads_no_clock_compiles() {
+    let mut document = curve_base();
+    individual(&mut document, "W_i")["expression"] = json!({"op": "individual", "id": "W0_i"});
+    individual(&mut document, "S_i")["expression"] = json!({"op": "fixed", "id": "A1"});
+    trajectory(&mut document)["effects"] = json!(["ETA_B0"]);
+    let block = &mut document["scientific_model"]["random_effects"][0];
+    block["effects"] = json!(["ETA_Y", "ETA_B0"]);
+    block["covariance"] = json!([[0.09, 0.03], [0.03, 0.16]]);
+    let plan = compile(&document).unwrap();
+    assert!(plan.frem_trajectory("WT").unwrap().overlapping());
 }

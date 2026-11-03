@@ -102,6 +102,12 @@
     "runs": "`just covariate-series-breakpoint-spike`"
   },
   {
+    "dir": "covariate_trajectories",
+    "evidence": "Curve trajectories (issue #216): a FREM trajectory written as an explicit function of a clock and its own fixed and random effects, against the independent linear-Gaussian trajectory oracle and the state trajectory it replaces; closed-form response and measurement derivatives of orders 1-4 through an exponential-approach curve read by clearance; the single-level Laplace closures against central differences; population curves with no random effects and the compile and hold refusals.",
+    "tier": "tests",
+    "runs": "`just check` (`-p mantra-model --test frem_trajectory_compile`, `-p mantra-engine --test frem_trajectory_curve`, `-p mantra-information --test frem_trajectory_curve_closure`)"
+  },
+  {
     "dir": "covariates",
     "evidence": "Time-invariant declared covariates (issue #60, stage 1): the `covariate` expression leaf, `CovariateDeclaration` with exactly one `covariate_value` record per subject, CSV binding with strict-constancy lowering, and binding-time validation. Allometric-CL worked example: the covariate model recovers `THETA_ALLO` within its 95% CI, where a naive model without the term inflates the CL variance by 30% and fits worse; the IFT closure and implicit-adjoint gradient agree on a covariate-reading model.",
     "tier": "on demand",
