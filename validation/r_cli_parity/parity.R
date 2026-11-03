@@ -38,6 +38,7 @@ parity_cases <- function() {
   count_events <- "validation/vpc/fixtures/counts.events.json"
   nca_events <- "validation/nca_check/fixtures/observed.events.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
+  trajectory_pk <- "validation/frem/longitudinal/fixtures/weight_pk/pk_interpolated.model.json"
   oral_events <- file.path(fx, "one_compartment_oral.events.json")
   iov_model <- file.path(fx, "one_compartment_oral_iov_formulation.model.json")
   iov_events <- file.path(fx, "one_compartment_oral_iov.events.json")
@@ -184,6 +185,20 @@ parity_cases <- function() {
       function(out) c("model", "add-endpoint", oral_model, "DV2", "--component", "PK",
         "--prediction", "central_concentration", "--likelihood", "additive_normal",
         "--residual", "sigma_add=SIGMA_NEW", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = "^(model|output)$"),
+    case("model-add-trajectory", "model add-trajectory",
+      function(out) mantra::mantra_model_add_trajectory(trajectory_pk, "BW", "BW_i", unit = "kg",
+        form = "emax", clock = "time(h)",
+        parameters = c("BW0=3.2:kg", "BWMAX=1.2:kg", "T50=300:h", "HILL=1.5:1"),
+        error = "SIGMA_BW=0.1:kg", window = "0,672", random_effects = "BW0=ETA_BW0:0.01",
+        structural = "BWCL,BWV", replace_covariate_reads = TRUE,
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "add-trajectory", trajectory_pk, "BW", "BW_i", "--unit", "kg",
+        "--form", "emax", "--clock", "time(h)", "--parameter", "BW0=3.2:kg",
+        "--parameter", "BWMAX=1.2:kg", "--parameter", "T50=300:h", "--parameter", "HILL=1.5:1",
+        "--error", "SIGMA_BW=0.1:kg", "--window", "0,672", "--random-effect", "BW0=ETA_BW0:0.01",
+        "--structural", "BWCL,BWV", "--replace-covariate-reads",
+        "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = "^(model|output)$"),
     case("model-remove-endpoint", "model remove-endpoint",
       function(out) mantra::mantra_model_remove_endpoint(oral_model, "DV",

@@ -52,6 +52,8 @@ const DOSE_SLOTS: [&str; 5] = ["amount", "rate", "duration", "lag", "bioavailabi
 
 /// The arms of `mantra model`. An editing arm prints the edit's report; `show` prints the model
 /// as text (or JSON with `--format json`); `check`, `kinds` and `templates` print a report.
+// Parsed once per invocation: the size of its largest arm (`add-trajectory`) costs nothing.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 pub enum ModelCommand {
     /// Writes a new model package at MODEL: a complete `--template`, or an empty model to build
@@ -240,6 +242,72 @@ pub enum ModelCommand {
         #[arg(long)]
         source: String,
     },
+    /// Adds a FREM curve trajectory (issue #216): COVARIATE, measured with error over time, is
+    /// described by the individual parameter CURVE, an explicit `--form` in `--clock`. Each
+    /// `--parameter` is one slot of the form, in order (linear: intercept, slope; exponential:
+    /// initial, asymptote, rate; logistic: lower, upper, rate, midpoint; emax: initial, emax, t50,
+    /// hill; rcs: intercept, slope, one per interior knot). The command also writes the random
+    /// effects, an output port that is exactly the curve, the measurement endpoint with its
+    /// `--error`, and the `frem.trajectories` entry. `--structural` names the response's
+    /// coefficients on the curve; `--replace-covariate-reads` turns every read of COVARIATE as
+    /// data into a read of the curve.
+    AddTrajectory {
+        #[command(flatten)]
+        target: Target,
+        covariate: String,
+        curve: String,
+        /// The curve's unit: the measured covariate's.
+        #[arg(long)]
+        unit: String,
+        #[arg(long, value_parser = ["linear", "exponential", "logistic", "emax", "rcs"])]
+        form: String,
+        /// The spline's knots in the clock's unit, `K1,K2,K3,...` (`--form rcs`).
+        #[arg(long)]
+        knots: Option<String>,
+        /// The clock as text: `time(h)`, or an anchored clock such as
+        /// `time_since(state_start, select=first, side=after, unit=h)`.
+        #[arg(long)]
+        clock: String,
+        #[arg(
+            long = "parameter",
+            value_name = "ID=VALUE:UNIT[:DOMAIN]",
+            required = true
+        )]
+        parameters: Vec<String>,
+        /// A random effect on one of the trajectory's parameters; multiplicative by default.
+        #[arg(
+            long = "random-effect",
+            value_name = "PARAMETER=EFFECT:VARIANCE[:multiplicative|additive]"
+        )]
+        random_effects: Vec<String>,
+        #[arg(long, default_value = "identity", value_parser = ["identity", "log"])]
+        scale: String,
+        /// The measurement error's standard deviation, a new residual parameter.
+        #[arg(long, value_name = "ID=VALUE:UNIT")]
+        error: String,
+        /// The output port that is exactly the curve; `CURVE_OUT` when absent.
+        #[arg(long)]
+        output_port: Option<String>,
+        /// The measurement endpoint; `COVARIATE_OBS` when absent.
+        #[arg(long)]
+        endpoint: Option<String>,
+        #[arg(long, default_value = "positive", value_parser = ["positive", "real"])]
+        domain: String,
+        /// The interval the measurements lie in, `START,END`.
+        #[arg(long, value_name = "START,END")]
+        window: String,
+        /// An event time every subject's state starts at, or `state_start`.
+        #[arg(long, default_value = "0")]
+        time_origin: String,
+        /// Response effects associated with the trajectory's effects, `ETA_A,ETA_B`.
+        #[arg(long)]
+        associated: Option<String>,
+        /// The response's coefficients on the curve, `BWCL,BWV`: makes the trajectory structural.
+        #[arg(long)]
+        structural: Option<String>,
+        #[arg(long)]
+        replace_covariate_reads: bool,
+    },
     /// Renames an id of one class everywhere the package reads it.
     Rename {
         #[command(flatten)]
@@ -274,6 +342,7 @@ impl ModelCommand {
             Self::AddEndpoint { .. } => "model-add-endpoint",
             Self::RemoveEndpoint { .. } => "model-remove-endpoint",
             Self::SetDoseValue { .. } => "model-set-dose-value",
+            Self::AddTrajectory { .. } => "model-add-trajectory",
             Self::Rename { .. } => "model-rename",
         }
     }
@@ -1007,6 +1076,114 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                 source: parse_source(&source)?,
             }],
         ),
+        ModelCommand::AddTrajectory {
+            target,
+            covariate,
+            curve,
+            unit,
+            form,
+            knots,
+            clock,
+            parameters,
+            random_effects,
+            scale,
+            error,
+            output_port,
+            endpoint,
+            domain,
+            window,
+            time_origin,
+            associated,
+            structural,
+            replace_covariate_reads,
+        } => {
+            let clock = parse_expression(&clock, &declarations(&read(&target.model)?)?)?;
+            let numbers = |text: &str, what: &str| -> Result<Vec<f64>> {
+                text.split(',')
+                    .map(|v| {
+                        v.trim().parse::<f64>().map_err(|_| {
+                            anyhow!("{what} `{text}` is a comma-separated list of numbers")
+                        })
+                    })
+                    .collect()
+            };
+            let names = |text: Option<String>| -> Vec<String> {
+                text.map(|t| t.split(',').map(|v| v.trim().to_string()).collect())
+                    .unwrap_or_default()
+            };
+            let form = match (form.as_str(), knots) {
+                ("rcs", Some(knots)) => {
+                    json!({"kind": "restricted_cubic_spline", "knots": numbers(&knots, "--knots")?})
+                }
+                ("rcs", None) => bail!("`--form rcs` needs `--knots`"),
+                (_, Some(_)) => bail!("`--knots` belongs to `--form rcs`"),
+                (word, None) => json!({ "kind": word }),
+            };
+            let new_parameter = |text: &str| -> Result<Value> {
+                let (id, value, unit, domain) = parse_scaffold(text)?;
+                Ok(json!({"id": id, "value": value, "unit": unit, "domain": domain}))
+            };
+            let parameters = parameters
+                .iter()
+                .map(|p| new_parameter(p))
+                .collect::<Result<Vec<_>>>()?;
+            let random_effects = random_effects
+                .iter()
+                .map(|text| {
+                    let form = "PARAMETER=EFFECT:VARIANCE[:multiplicative|additive]";
+                    let (parameter, rest) = text
+                        .split_once('=')
+                        .ok_or_else(|| anyhow!("`{text}` is not {form}"))?;
+                    let mut parts = rest.splitn(3, ':');
+                    let effect = parts.next().filter(|e| !e.is_empty());
+                    let variance = parts.next().and_then(|v| v.parse::<f64>().ok());
+                    let entry = parts.next().unwrap_or("multiplicative");
+                    let (Some(effect), Some(variance)) = (effect, variance) else {
+                        bail!("`{text}` is not {form}");
+                    };
+                    if !["multiplicative", "additive"].contains(&entry) {
+                        bail!("`{text}`: the entry is `multiplicative` or `additive`");
+                    }
+                    Ok(
+                        json!({"parameter": parameter, "effect": effect, "variance": variance,
+                              "entry": entry}),
+                    )
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let window = numbers(&window, "--window")?;
+            let [start, end] = window[..] else {
+                bail!("`--window` is START,END");
+            };
+            let time_origin = if time_origin == "state_start" {
+                json!({"anchor": "state_start"})
+            } else {
+                json!(time_origin
+                    .parse::<f64>()
+                    .map_err(|_| anyhow!("`--time-origin` is a time or `state_start`"))?)
+            };
+            let operation = json!({
+                "kind": "add_trajectory",
+                "covariate": covariate,
+                "curve": curve,
+                "unit": unit,
+                "clock": clock,
+                "form": form,
+                "parameters": parameters,
+                "random_effects": random_effects,
+                "measurement": {"scale": scale, "error": new_parameter(&error)?},
+                "output": output_port.unwrap_or_else(|| format!("{curve}_OUT")),
+                "endpoint": endpoint.unwrap_or_else(|| format!("{covariate}_OBS")),
+                "domain": domain,
+                "window": {"start": start, "end": end},
+                "time_origin": time_origin,
+                "associated_effects": names(associated),
+                "structural_parameters": names(structural),
+                "replace_covariate_reads": replace_covariate_reads,
+            });
+            let operation: TransformOperation = serde_json::from_value(operation)
+                .context("the trajectory is not a valid `add_trajectory` operation")?;
+            edit(ctx, &target, vec![operation])
+        }
         ModelCommand::Rename {
             target,
             class,

@@ -2,6 +2,9 @@
 //! into a complete package; `json_patch` takes any RFC 6902 patch and is recorded under its own
 //! name: an edit MANTRA applied, not a scientific operation it understood.
 
+use mantra_model::frem_trajectory::{
+    FremMeasurementScale, FremObservationWindow, FremTimeOrigin, FremTrajectoryDomain,
+};
 use mantra_model::{
     DoseValueSource, Endpoint, Expression, OccasionRule, ParameterDomain, ParameterRole,
     StructuralComponent,
@@ -121,6 +124,52 @@ pub enum EffectEntry {
     /// `chart^-1(chart(P) + sum theta_k f_k + sum eta)`. Refused for any other parameter, and the
     /// only entry such a parameter accepts.
     Chart,
+}
+
+/// The explicit form of a curve trajectory in its clock `tau` (issue #216). Each form is written
+/// from the grammar's ordinary operations; its slots are the parameters `add_trajectory` takes, in
+/// order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TrajectoryForm {
+    /// `intercept + slope tau`.
+    Linear,
+    /// `asymptote + (initial - asymptote) exp(-rate tau)`.
+    Exponential,
+    /// `lower + (upper - lower) / (1 + exp(-rate (tau - midpoint)))`.
+    Logistic,
+    /// `initial + emax x^hill / (1 + x^hill)`, `x = tau / t50`: the sigmoid Emax curve
+    /// `tau^hill / (t50^hill + tau^hill)`, defined for `tau >= 0`.
+    Emax,
+    /// `intercept + slope tau + sum_j spline_j g_j(tau)`: a restricted (natural) cubic spline in
+    /// the clock with `knots` (at least three, increasing, in the clock's unit), one coefficient
+    /// per interior knot, linear beyond the boundary knots. A coefficient's unit is the curve's
+    /// per clock unit cubed. Each knot is a point where the curve's third derivative jumps, so a
+    /// solve that reads the curve stops there.
+    RestrictedCubicSpline { knots: Vec<f64> },
+}
+
+/// A subject-level random effect on one of a trajectory's parameters.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TrajectoryEffect {
+    /// The trajectory parameter (one of `parameters`) the effect enters.
+    pub parameter: String,
+    /// The new random effect's id.
+    pub effect: String,
+    pub variance: f64,
+    /// `multiplicative` (`P exp(eta)`) or `additive` (`P + eta`).
+    pub entry: EffectEntry,
+}
+
+/// How a trajectory's measurements are scored: Gaussian error on the declared scale, with a new
+/// residual parameter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TrajectoryMeasurement {
+    pub scale: FremMeasurementScale,
+    /// The error's standard deviation: `sigma_add` on the identity scale, `sigma_log` on the log.
+    pub error: NewParameter,
 }
 
 /// One transformation of a model package.
@@ -260,6 +309,40 @@ pub enum TransformOperation {
         rule: OccasionRule,
         variance: f64,
     },
+    /// Adds a FREM curve trajectory (issue #216): a covariate measured with error over time,
+    /// described by `form` in `clock`, with new population parameters and optional subject-level
+    /// random effects. Writes the parameters, the effects (their own group of the subject block,
+    /// merged with the groups of any `associated_effects`), the curve `curve`, an output port
+    /// `output` that is exactly the curve, the measurement endpoint, and the `frem.trajectories`
+    /// entry. With `replace_covariate_reads`, every read of the covariate as known data becomes a
+    /// read of the curve, and its data declaration is removed.
+    AddTrajectory {
+        covariate: String,
+        curve: String,
+        /// The curve's unit symbol: the measured covariate's unit.
+        unit: String,
+        /// A clock leaf (`{"op": "time", "unit": ...}`, `time_since`, ...).
+        clock: Expression,
+        form: TrajectoryForm,
+        /// One per slot of `form`, in its order.
+        parameters: Vec<NewParameter>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        random_effects: Vec<TrajectoryEffect>,
+        measurement: TrajectoryMeasurement,
+        output: String,
+        endpoint: String,
+        domain: FremTrajectoryDomain,
+        window: FremObservationWindow,
+        time_origin: FremTimeOrigin,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        associated_effects: Vec<String>,
+        /// The population parameters through which the response reads the curve; non-empty
+        /// makes the trajectory structural.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        structural_parameters: Vec<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        replace_covariate_reads: bool,
+    },
 }
 
 impl TransformOperation {
@@ -287,6 +370,7 @@ impl TransformOperation {
             Self::SetDoseValue { .. } => "set_dose_value",
             Self::AddIovLumped { .. } => "add_iov_lumped",
             Self::AddOccasionEffect { .. } => "add_occasion_effect",
+            Self::AddTrajectory { .. } => "add_trajectory",
         }
     }
 }

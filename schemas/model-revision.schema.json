@@ -3014,6 +3014,77 @@
         }
       ]
     },
+    "FremMeasurementScale": {
+      "description": "The scale the measurement error is Gaussian on.",
+      "oneOf": [
+        {
+          "const": "identity",
+          "description": "`c = q(t) + delta`: an `additive_normal` endpoint.",
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "`ln c = ln q(t) + delta`: a `log_normal` endpoint, for a positive trajectory.",
+          "type": "string"
+        }
+      ]
+    },
+    "FremObservationWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "FremTimeAnchor": {
+      "description": "The anchors a trajectory's time origin may name.",
+      "oneOf": [
+        {
+          "const": "state_start",
+          "description": "The subject's `state_start` record, or event time zero where it declares none.",
+          "type": "string"
+        }
+      ]
+    },
+    "FremTimeOrigin": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/FremTimeAnchor"
+            }
+          },
+          "required": [
+            "anchor"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Where a trajectory starts (issue #303): a declared event time, or the subject's own state start.\nA number is checked against each subject's state start when the subject is evaluated; it never\nmoves the start."
+    },
+    "FremTrajectoryDomain": {
+      "description": "The values the trajectory may take.",
+      "enum": [
+        "real",
+        "positive"
+      ],
+      "type": "string"
+    },
     "GapTerm": {
       "additionalProperties": false,
       "description": "A term `coefficient * g(dt)` added to a transition logit, where `dt` is the time from the previous\nscored record of the chain to this one and `g` is `identity`, `log` or `log1p`.",
@@ -6269,6 +6340,136 @@
         }
       ]
     },
+    "TrajectoryEffect": {
+      "additionalProperties": false,
+      "description": "A subject-level random effect on one of a trajectory's parameters.",
+      "properties": {
+        "effect": {
+          "description": "The new random effect's id.",
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry",
+          "description": "`multiplicative` (`P exp(eta)`) or `additive` (`P + eta`)."
+        },
+        "parameter": {
+          "description": "The trajectory parameter (one of `parameters`) the effect enters.",
+          "type": "string"
+        },
+        "variance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "effect",
+        "variance",
+        "entry"
+      ],
+      "type": "object"
+    },
+    "TrajectoryForm": {
+      "description": "The explicit form of a curve trajectory in its clock `tau` (issue #216). Each form is written\nfrom the grammar's ordinary operations; its slots are the parameters `add_trajectory` takes, in\norder.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`intercept + slope tau`.",
+          "properties": {
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`asymptote + (initial - asymptote) exp(-rate tau)`.",
+          "properties": {
+            "kind": {
+              "const": "exponential",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`lower + (upper - lower) / (1 + exp(-rate (tau - midpoint)))`.",
+          "properties": {
+            "kind": {
+              "const": "logistic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`initial + emax x^hill / (1 + x^hill)`, `x = tau / t50`: the sigmoid Emax curve\n`tau^hill / (t50^hill + tau^hill)`, defined for `tau >= 0`.",
+          "properties": {
+            "kind": {
+              "const": "emax",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`intercept + slope tau + sum_j spline_j g_j(tau)`: a restricted (natural) cubic spline in\nthe clock with `knots` (at least three, increasing, in the clock's unit), one coefficient\nper interior knot, linear beyond the boundary knots. A coefficient's unit is the curve's\nper clock unit cubed. Each knot is a point where the curve's third derivative jumps, so a\nsolve that reads the curve stops there.",
+          "properties": {
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "knots"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TrajectoryMeasurement": {
+      "additionalProperties": false,
+      "description": "How a trajectory's measurements are scored: Gaussian error on the declared scale, with a new\nresidual parameter.",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/NewParameter",
+          "description": "The error's standard deviation: `sigma_add` on the identity scale, `sigma_log` on the log."
+        },
+        "scale": {
+          "$ref": "#/$defs/FremMeasurementScale"
+        }
+      },
+      "required": [
+        "scale",
+        "error"
+      ],
+      "type": "object"
+    },
     "TransferSourceStatus": {
       "additionalProperties": false,
       "description": "The source of a transfer as it stood: its execution, its result's status, whether the fit\nconverged, the conditional-Hessian audit's flagged blocks, and whether an unconverged\nsource was accepted by the caller's declared policy.",
@@ -6896,6 +7097,96 @@
             "individual_parameter",
             "rule",
             "variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds a FREM curve trajectory (issue #216): a covariate measured with error over time,\ndescribed by `form` in `clock`, with new population parameters and optional subject-level\nrandom effects. Writes the parameters, the effects (their own group of the subject block,\nmerged with the groups of any `associated_effects`), the curve `curve`, an output port\n`output` that is exactly the curve, the measurement endpoint, and the `frem.trajectories`\nentry. With `replace_covariate_reads`, every read of the covariate as known data becomes a\nread of the curve, and its data declaration is removed.",
+          "properties": {
+            "associated_effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "clock": {
+              "$ref": "#/$defs/Expression",
+              "description": "A clock leaf (`{\"op\": \"time\", \"unit\": ...}`, `time_since`, ...)."
+            },
+            "covariate": {
+              "type": "string"
+            },
+            "curve": {
+              "type": "string"
+            },
+            "domain": {
+              "$ref": "#/$defs/FremTrajectoryDomain"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/TrajectoryForm"
+            },
+            "kind": {
+              "const": "add_trajectory",
+              "type": "string"
+            },
+            "measurement": {
+              "$ref": "#/$defs/TrajectoryMeasurement"
+            },
+            "output": {
+              "type": "string"
+            },
+            "parameters": {
+              "description": "One per slot of `form`, in its order.",
+              "items": {
+                "$ref": "#/$defs/NewParameter"
+              },
+              "type": "array"
+            },
+            "random_effects": {
+              "items": {
+                "$ref": "#/$defs/TrajectoryEffect"
+              },
+              "type": "array"
+            },
+            "replace_covariate_reads": {
+              "type": "boolean"
+            },
+            "structural_parameters": {
+              "description": "The population parameters through which the response reads the curve; non-empty\nmakes the trajectory structural.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "time_origin": {
+              "$ref": "#/$defs/FremTimeOrigin"
+            },
+            "unit": {
+              "description": "The curve's unit symbol: the measured covariate's unit.",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/FremObservationWindow"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "curve",
+            "unit",
+            "clock",
+            "form",
+            "parameters",
+            "measurement",
+            "output",
+            "endpoint",
+            "domain",
+            "window",
+            "time_origin"
           ],
           "type": "object"
         }

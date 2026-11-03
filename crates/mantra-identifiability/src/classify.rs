@@ -97,9 +97,52 @@ pub fn eigenvalue_standard_errors(scores: &[Vec<f64>], vectors: &[Vec<f64>]) -> 
         .collect()
 }
 
-/// Replicate scores of a Monte Carlo operator, and how many standard errors make its interval.
+/// The delta-method standard error of each eigenvalue `lambda = v^T I v` of an operator that is a
+/// sum over groups of per-group means, `I = sum_g (1/R_g) sum_r s_gr s_gr^T` (issue #216): the
+/// groups are independent and fixed, so `Var(lambda) = sum_g Var_r[(v . s_gr)^2] / R_g`. Pooling
+/// the groups' scores instead would count their differences as Monte Carlo error.
+pub fn grouped_eigenvalue_standard_errors(
+    groups: &[Vec<Vec<f64>>],
+    vectors: &[Vec<f64>],
+) -> Vec<f64> {
+    vectors
+        .iter()
+        .map(|v| {
+            groups
+                .iter()
+                .filter(|group| !group.is_empty())
+                .map(|group| {
+                    let r = group.len() as f64;
+                    let squares: Vec<f64> = group
+                        .iter()
+                        .map(|score| {
+                            let projected: f64 = score.iter().zip(v).map(|(a, b)| a * b).sum();
+                            projected * projected
+                        })
+                        .collect();
+                    let mean = squares.iter().sum::<f64>() / r;
+                    let variance = squares.iter().map(|q| (q - mean).powi(2)).sum::<f64>()
+                        / (r - 1.0).max(1.0);
+                    variance / r
+                })
+                .sum::<f64>()
+                .sqrt()
+        })
+        .collect()
+}
+
+/// The scores behind a Monte Carlo operator's eigenvalue uncertainty.
+pub enum StochasticScores<'a> {
+    /// Replicates of the whole population: the operator is their mean outer product.
+    Replicates(&'a [Vec<f64>]),
+    /// Virtual subjects grouped by template subject: the operator is the sum of each group's mean
+    /// outer product.
+    Grouped(&'a [Vec<Vec<f64>>]),
+}
+
+/// Scores of a Monte Carlo operator, and how many standard errors make its interval.
 pub struct StochasticInput<'a> {
-    pub scores: &'a [Vec<f64>],
+    pub scores: StochasticScores<'a>,
     pub half_width_se: f64,
 }
 
@@ -124,10 +167,17 @@ pub fn analyze_matrix(
     let lambda_max = eigensystem.values.iter().copied().fold(0.0_f64, f64::max);
     let thresholds = resolve_thresholds(spec, lambda_max);
     let uncertainties = stochastic.as_ref().map(|input| {
-        eigenvalue_standard_errors(input.scores, &eigensystem.vectors)
-            .into_iter()
-            .map(|se| input.half_width_se * se)
-            .collect::<Vec<f64>>()
+        match input.scores {
+            StochasticScores::Replicates(scores) => {
+                eigenvalue_standard_errors(scores, &eigensystem.vectors)
+            }
+            StochasticScores::Grouped(groups) => {
+                grouped_eigenvalue_standard_errors(groups, &eigensystem.vectors)
+            }
+        }
+        .into_iter()
+        .map(|se| input.half_width_se * se)
+        .collect::<Vec<f64>>()
     });
     let smallest = eigensystem.values.last().copied().unwrap_or(0.0);
     let psd_tolerance = thresholds.null_cutoff.max(1e-12 * lambda_max);

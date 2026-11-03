@@ -44,6 +44,7 @@ revision.
 | `rename {class, from, to}` | one id of one class, everywhere the package reads it (below) |
 | `set_dose_value {slot, source}` | one slot of `dose_values`; `event` clears it |
 | `add_iov_lumped {id, individual_parameter, block, rule, max_groups, variance}` | lumped inter-occasion variability (issue #183): `<id>_OCC1` .. `<id>_OCC<max_groups>` added to the subject block with `variance` and tied by `same`, the parameter multiplied by `exp` of their sum, and the `iov_lumped` declaration under the occasion `rule`; issue #50's catalog v2 screens it |
+| `add_trajectory {covariate, curve, unit, clock, form, parameters, random_effects?, measurement, output, endpoint, domain, window, time_origin, associated_effects?, structural_parameters?, replace_covariate_reads?}` | a FREM curve trajectory (issue #216, `docs/covariate-trajectories.md`): the covariate measured with error over time as an explicit curve in `clock` (a clock leaf). `form` is `linear` (intercept, slope), `exponential` (initial, asymptote, rate), `logistic` (lower, upper, rate, midpoint), `emax` (initial, emax, t50, hill; `x^h / (1 + x^h)`, `x = tau / t50`, defined from time zero) or `restricted_cubic_spline {knots}` (intercept, slope, one coefficient per interior knot, in the clock's unit; each knot is a solver stop where the curve is read by the dynamics); `parameters` gives the slots in that order (rates, t50 and hill `positive`); each of `random_effects` (`{parameter, effect, variance, entry}`, `multiplicative` or `additive`) goes in the subject block as its own block-diagonal group, merged with the groups of `associated_effects`; the curve, an output port that is exactly it, the measurement endpoint with `measurement {scale, error}` (`additive_normal` or `log_normal`) and the `frem.trajectories` entry are written; `structural_parameters` makes it structural, and `replace_covariate_reads` turns every `covariate` read of it into a read of the curve and removes its data declaration and input port |
 
 The typed operations read the document as a `ModelPackage`, change it through the grammar's own
 types and write it back, so they can only produce what the grammar holds; `capability_requirements`
@@ -82,6 +83,9 @@ mantra model add-component MODEL KIND ID [--set KEY=VALUE]... [--state S]... [--
                                          [--dosing SPEC] [--json JSON|@FILE] [--scaffold ID=VALUE:UNIT[:DOMAIN]]...
 mantra model add-endpoint MODEL ID --component C --prediction P --likelihood KIND [--residual KEY=ID]...
                                          [--likelihood-json JSON|@FILE] [--unit U]
+mantra model add-trajectory MODEL COVARIATE CURVE --unit U --form linear|exponential|logistic|emax|rcs [--knots K,...]
+    --clock TEXT --parameter ID=VALUE:UNIT[:DOMAIN]... [--random-effect P=ETA:VARIANCE[:additive]]...
+    --error ID=VALUE:UNIT --window START,END [--structural B1,B2] [--associated ETA,...] [--replace-covariate-reads]
 mantra model remove-endpoint MODEL ID
 mantra model set-dose-value MODEL SLOT --source event|individual:ID|literal:X
 mantra model rename MODEL --class C FROM TO

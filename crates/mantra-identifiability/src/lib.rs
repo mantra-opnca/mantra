@@ -19,7 +19,7 @@ mod subspace;
 pub use assess::assess;
 pub use classify::{
     analyze_matrix, classify_eigenvalue, eigenvalue_standard_errors, resolve_thresholds,
-    MatrixAnalysis, StochasticInput,
+    MatrixAnalysis, StochasticInput, StochasticScores,
 };
 pub use linalg::{projected_trace, reduced_row_echelon};
 pub use post_fit::assess_post_fit;

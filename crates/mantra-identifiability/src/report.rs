@@ -537,6 +537,12 @@ pub struct IdentifiabilityReport {
     /// Absent when the bounded alternative-solution probe was not requested.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambiguity_probe: Option<AmbiguityProbeReport>,
+    /// The pathway-overlap check of every FREM trajectory that declares both a structural and a
+    /// covariance pathway (issue #216), at the anchor point, as a fit runs it before it starts
+    /// (`mantra_information::pathway_overlap`); absent when the model has none. A null makes the
+    /// report `locally_unidentifiable_under_design`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pathway_overlap: Option<mantra_information::PathwayOverlapCheck>,
     #[serde(default)]
     pub diagnostics: Vec<Diagnostic>,
     /// Generated from the selected operator and the paths actually exercised.

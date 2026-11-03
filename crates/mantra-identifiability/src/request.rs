@@ -61,6 +61,10 @@ pub struct IdentifiabilityRequest {
     pub marginal_approximation: MarginalApproximation,
 }
 
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}
+
 fn default_entanglement_threshold() -> f64 {
     0.5
 }
@@ -97,6 +101,25 @@ pub enum OperatorSpec {
         samples: usize,
         seed: u64,
         interval_half_width_se: f64,
+    },
+    /// The Laplace expected score information over every free coordinate (issue #216):
+    /// `sum_s (1/R) sum_r s s^T`, `s` the exact `laplace_nll` score of each of `virtual_subjects`
+    /// virtual subjects simulated per template subject under `seed`, over the fixed effects, the
+    /// residual parameters and Omega's log-Cholesky coordinates together. A null that mixes a
+    /// variance component with a residual parameter or a fixed effect, which the separate
+    /// fixed-effect, Omega and residual blocks cannot show, is seen here before a fit. Scaled to
+    /// unit diagonal before it is classified, so its eigenvalues are efficiencies in `[0, n]`
+    /// whatever the coordinates' units, and a coordinate with no information at all is a null.
+    /// A direction is classified only when its eigenvalue `+/- interval_half_width_se` standard
+    /// errors lies on one side of every cutoff. A virtual subject whose conditional Hessian's
+    /// smallest prior-whitened eigenvalue is below `conditional_hessian_flag_below` (default `0`:
+    /// none) fails, as one whose evaluation failed does, and makes the point indeterminate.
+    LaplaceExpectedScoreInformation {
+        virtual_subjects: usize,
+        seed: u64,
+        interval_half_width_se: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        conditional_hessian_flag_below: f64,
     },
     /// Omega expected information in the log-Cholesky chart, a separately named block.
     OmegaExpectedInformation,
@@ -438,6 +461,32 @@ impl IdentifiabilityRequest {
             if !interval_half_width_se.is_finite() || *interval_half_width_se < 0.0 {
                 return Err(MantraError::Validation(
                     "interval_half_width_se must be finite and non-negative".into(),
+                ));
+            }
+        }
+        if let OperatorSpec::LaplaceExpectedScoreInformation {
+            virtual_subjects,
+            interval_half_width_se,
+            conditional_hessian_flag_below,
+            ..
+        } = &self.operator
+        {
+            if *virtual_subjects < 2 {
+                return Err(MantraError::Validation(
+                    "laplace_expected_score_information needs at least two virtual subjects per \
+                     template subject to have a standard error"
+                        .into(),
+                ));
+            }
+            if !interval_half_width_se.is_finite() || *interval_half_width_se < 0.0 {
+                return Err(MantraError::Validation(
+                    "interval_half_width_se must be finite and non-negative".into(),
+                ));
+            }
+            if !conditional_hessian_flag_below.is_finite() || *conditional_hessian_flag_below < 0.0
+            {
+                return Err(MantraError::Validation(
+                    "conditional_hessian_flag_below must be finite and non-negative".into(),
                 ));
             }
         }

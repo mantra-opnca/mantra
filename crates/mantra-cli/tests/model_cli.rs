@@ -875,3 +875,89 @@ fn every_flag_form_is_parsed_or_refused_by_name() {
     let report = json(&["model", "new", n.to_str().unwrap()]);
     assert_eq!(report["scientific_model"], "named");
 }
+
+/// Issue #216: `add-trajectory` writes a curve trajectory that compiles, and its operation is
+/// what `apply` replays.
+#[test]
+fn add_trajectory_writes_a_compiling_curve_trajectory_from_flags() {
+    let dir = scratch("trajectory");
+    let m = dir.join("m.json");
+    fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/frem/longitudinal/fixtures/weight_pk/pk_interpolated.model.json"
+        ),
+        &m,
+    )
+    .unwrap();
+    let m = m.to_str().unwrap();
+    let report = edit(&[
+        "model",
+        "add-trajectory",
+        m,
+        "BW",
+        "BW_i",
+        "--unit",
+        "kg",
+        "--form",
+        "rcs",
+        "--knots",
+        "0,168,336,672",
+        "--clock",
+        "time(h)",
+        "--parameter",
+        "BW0=3.2:kg",
+        "--parameter",
+        "BWSLOPE=0.001:kg/h:real",
+        "--parameter",
+        "BWS1=0:kg/h3:real",
+        "--parameter",
+        "BWS2=0:kg/h3:real",
+        "--random-effect",
+        "BW0=ETA_BW0:0.01",
+        "--random-effect",
+        "BWSLOPE=ETA_BWS:0.0001:additive",
+        "--error",
+        "SIGMA_BW=0.1:kg",
+        "--window",
+        "0,672",
+        "--structural",
+        "BWCL,BWV",
+        "--replace-covariate-reads",
+    ]);
+    assert_eq!(report["compiles"], true, "{report}");
+    let operation = &report["operations"][0];
+    assert_eq!(operation["kind"], "add_trajectory");
+    assert_eq!(operation["endpoint"], "BW_OBS");
+    assert_eq!(operation["random_effects"][1]["entry"], "additive");
+    let written: Value = serde_json::from_slice(&fs::read(m).unwrap()).unwrap();
+    let trajectory = &written["scientific_model"]["frem"]["trajectories"][0];
+    assert_eq!(trajectory["curve"], "BW_i");
+    assert_eq!(
+        trajectory["effects"],
+        serde_json::json!(["ETA_BW0", "ETA_BWS"])
+    );
+    let refused = failure(&[
+        "model",
+        "add-trajectory",
+        m,
+        "BW",
+        "BW2_i",
+        "--unit",
+        "kg",
+        "--form",
+        "rcs",
+        "--clock",
+        "time(h)",
+        "--parameter",
+        "B0=3.2:kg",
+        "--error",
+        "SIGMA_B2=0.1:kg",
+        "--window",
+        "0,672",
+    ]);
+    assert!(
+        refused.contains("`--form rcs` needs `--knots`"),
+        "{refused}"
+    );
+}

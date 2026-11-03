@@ -545,6 +545,11 @@
           "type": "string"
         },
         {
+          "const": "laplace_expected_score_information",
+          "description": "The Laplace expected score information (issue #216): `sum_s (1/R) sum_r s s^T`, `s` the\nexact `laplace_nll` score of each of `R` virtual subjects simulated per template subject,\nover every coordinate (`[fixed; residual; omega_log_cholesky]`), so a null that mixes a\nvariance component with a residual or a fixed effect is seen before a fit\n(`laplace_expected_score_information`). It needs a declared draws request, so the generic\ndispatcher refuses it; `mantra identifiability`'s `laplace_expected_score_information`\noperator evaluates it.",
+          "type": "string"
+        },
+        {
           "const": "population_mixture_laplace_nll_observed_hessian",
           "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
           "type": "string"

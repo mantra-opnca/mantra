@@ -163,7 +163,7 @@ pub use config::{
 pub(crate) use derivatives::*;
 pub(crate) use descent::*;
 pub use descent::{fit_euclidean, fit_fisher, fit_natural_gradient};
-pub use dispatch::{fit_with_optimizer, resolve_gradient_backend};
+pub use dispatch::{fit_with_optimizer, resolve_gradient_backend, PATHWAY_OVERLAP_DRAWS};
 pub use episode::EpisodeStop;
 pub(crate) use finalize::*;
 pub(crate) use metric_blocks::*;

@@ -177,8 +177,9 @@ pub use first_order_marginal::{
     RecordTimeDerivative,
 };
 pub use laplace_expected::{
-    laplace_expected_information, laplace_expected_score_information, LaplaceDrawFailure,
-    LaplaceDraws, LaplaceExpectedInformation, LaplaceInformationForm, LaplaceSubjectInformation,
+    laplace_expected_information, laplace_expected_score_information,
+    laplace_expected_score_information_with_scores, LaplaceDrawFailure, LaplaceDraws,
+    LaplaceExpectedInformation, LaplaceInformationForm, LaplaceSubjectInformation,
 };
 pub mod pathway_overlap;
 pub use monte_carlo::{
@@ -266,6 +267,14 @@ pub enum InformationKind {
     /// evaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population
     /// replicates drawn with deterministic keyed RNG streams.
     MonteCarloExpectedFim,
+    /// The Laplace expected score information (issue #216): `sum_s (1/R) sum_r s s^T`, `s` the
+    /// exact `laplace_nll` score of each of `R` virtual subjects simulated per template subject,
+    /// over every coordinate (`[fixed; residual; omega_log_cholesky]`), so a null that mixes a
+    /// variance component with a residual or a fixed effect is seen before a fit
+    /// (`laplace_expected_score_information`). It needs a declared draws request, so the generic
+    /// dispatcher refuses it; `mantra identifiability`'s `laplace_expected_score_information`
+    /// operator evaluates it.
+    LaplaceExpectedScoreInformation,
     /// Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan
     /// (issue #175): each class's own exact implicit-function-theorem closure combined via the
     /// posterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only
@@ -2766,6 +2775,13 @@ fn information_decomposition_in_region(
             "the first-order Fisher-Rao information at the conditional mode is the metric of the \
              FirstOrderConditionalGaussianContinuous objective and is reported by its evaluation \
              (`first_order_gaussian_evaluation`), not by this dispatcher (issue #222)"
+                .into(),
+        )),
+        InformationKind::LaplaceExpectedScoreInformation => Err(MantraError::Unsupported(
+            "the Laplace expected score information is a Monte Carlo average over declared \
+             virtual subjects (`laplace_expected_score_information`); `mantra identifiability`'s \
+             `laplace_expected_score_information` operator declares them and evaluates it, not \
+             this dispatcher (issue #216)"
                 .into(),
         )),
         InformationKind::PriorMomentGaussianFisherRao { .. } => Err(MantraError::Unsupported(

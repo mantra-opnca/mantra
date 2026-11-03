@@ -7,16 +7,17 @@ use std::collections::BTreeMap;
 
 use mantra_data::SegmentedPopulation;
 use mantra_information::{
-    classify_record_state, information_decomposition, monte_carlo_expected_fim_with_scores,
-    InformationDecomposition, InformationKind, InformationMatrix, MonteCarloInformationConfig,
-    RecordInformationContribution,
+    classify_record_state, information_decomposition,
+    laplace_expected_score_information_with_scores, monte_carlo_expected_fim_with_scores,
+    InformationDecomposition, InformationKind, InformationMatrix, LaplaceDraws,
+    MonteCarloInformationConfig, RecordInformationContribution,
 };
 use mantra_model::{
     ExecutableModelPlan, ExpectedInformationSupport, MarginalApproximation, RuntimePolicy,
 };
 use mantra_types::{Diagnostic, MantraError, Result, Status, SubjectId};
 
-use crate::classify::{analyze_matrix, MatrixAnalysis, StochasticInput};
+use crate::classify::{analyze_matrix, MatrixAnalysis, StochasticInput, StochasticScores};
 use crate::linalg::projected_trace;
 use crate::probe::run_probe;
 use crate::report::*;
@@ -35,10 +36,16 @@ const SINGLE_ENDPOINT: &str = "(the single declared endpoint)";
 const NO_ENDPOINT: &str = "(non-observation record)";
 const OUTSIDE_WINDOWS: &str = "(outside declared windows)";
 
+/// The scores behind a Monte Carlo operator, owned (see [`StochasticScores`]).
+enum OwnedScores {
+    Replicates(Vec<Vec<f64>>),
+    Grouped(Vec<Vec<Vec<f64>>>),
+}
+
 /// An operator evaluated at one point, before classification.
 struct Evaluated {
     information: InformationMatrix,
-    replicate_scores: Option<(Vec<Vec<f64>>, f64)>,
+    replicate_scores: Option<(OwnedScores, f64)>,
     records: Vec<RecordInformationContribution>,
     failed_subjects: Vec<SubjectId>,
     stochastic: Option<StochasticDeclaration>,
@@ -156,7 +163,40 @@ pub fn assess(
             .iter()
             .any(|c| c.kind == CandidateKind::SeparatedAlternative)
     });
-    let state = overall_state(&points, robustness.as_ref(), separated, probe_failed);
+    let mut state = overall_state(&points, robustness.as_ref(), separated, probe_failed);
+    // Issue #216: a trajectory whose structural and covariance pathways are not identifiable apart
+    // is a null of the design, whatever the operator's own spectrum says; the same check a fit of
+    // the model runs before it starts.
+    let pathway_overlap = point_plans_ok
+        .first()
+        .and_then(|plan| plan.as_ref())
+        .and_then(|anchor| {
+            mantra_information::pathway_overlap(
+                anchor,
+                population,
+                &mantra_fit::PATHWAY_OVERLAP_DRAWS,
+                "the anchor point",
+                policy,
+            )
+        });
+    if let Some(check) = &pathway_overlap {
+        let nulls: Vec<&str> = check.nulls().map(|t| t.covariate.0.as_str()).collect();
+        if !nulls.is_empty() {
+            state = IdentifiabilityState::LocallyUnidentifiableUnderDesign;
+            report_diagnostics.push(Diagnostic {
+                code: "trajectory_pathways_not_separable".into(),
+                status: Status::NotIdentifiable,
+                message: format!(
+                    "the structural and covariance pathways of the FREM trajectory of {} are a \
+                     null of the design (relative eigenvalue below {:.0e}): a fit of this model \
+                     is refused",
+                    nulls.join(", "),
+                    check.null_below
+                ),
+                context: Default::default(),
+            });
+        }
+    }
     let status = match state {
         IdentifiabilityState::LocallyIdentifiedAtTestedPoints => Status::Ok,
         IdentifiabilityState::LocallyUnidentifiableUnderDesign => Status::NotIdentifiable,
@@ -197,6 +237,7 @@ pub fn assess(
         post_fit: None,
         random_effect_flags,
         ambiguity_probe,
+        pathway_overlap,
         diagnostics: report_diagnostics,
         limitations,
     })
@@ -414,7 +455,11 @@ fn assess_point(
                 .join(", ")
         ));
     }
-    let closed_form = !matches!(request.operator, OperatorSpec::MonteCarloExpectedFim { .. });
+    let closed_form = !matches!(
+        request.operator,
+        OperatorSpec::MonteCarloExpectedFim { .. }
+            | OperatorSpec::LaplaceExpectedScoreInformation { .. }
+    );
     if closed_form {
         for support in &endpoint_support {
             if support.expected_information_support == "unit_weight_default" {
@@ -447,6 +492,16 @@ fn assess_point(
             }
         }
     }
+    if let OperatorSpec::LaplaceExpectedScoreInformation { .. } = &request.operator {
+        let dimension = evaluated.information.parameters.len();
+        let samples = evaluated.stochastic.as_ref().map_or(0, |s| s.samples);
+        if samples < dimension {
+            incomplete.push(format!(
+                "{samples} virtual subject(s) cannot resolve {dimension} coordinates: the score \
+                 outer product has rank at most the number of virtual subjects"
+            ));
+        }
+    }
     if let OperatorSpec::MonteCarloExpectedFim { samples, .. } = &request.operator {
         let dimension = evaluated.information.parameters.len();
         if *samples < dimension {
@@ -464,7 +519,10 @@ fn assess_point(
             .replicate_scores
             .as_ref()
             .map(|(scores, half_width_se)| StochasticInput {
-                scores,
+                scores: match scores {
+                    OwnedScores::Replicates(scores) => StochasticScores::Replicates(scores),
+                    OwnedScores::Grouped(groups) => StochasticScores::Grouped(groups),
+                },
                 half_width_se: *half_width_se,
             }),
         &request.thresholds,
@@ -578,7 +636,7 @@ fn evaluate_operator(
             )?;
             Ok(Evaluated {
                 information: result.information,
-                replicate_scores: Some((scores, *interval_half_width_se)),
+                replicate_scores: Some((OwnedScores::Replicates(scores), *interval_half_width_se)),
                 records: Vec::new(),
                 failed_subjects: Vec::new(),
                 stochastic: Some(StochasticDeclaration {
@@ -595,6 +653,23 @@ fn evaluate_operator(
                 }),
             })
         }
+        OperatorSpec::LaplaceExpectedScoreInformation {
+            virtual_subjects,
+            seed,
+            interval_half_width_se,
+            conditional_hessian_flag_below,
+        } => laplace_expected_score_operator(
+            plan,
+            population,
+            policy,
+            &LaplaceDraws {
+                virtual_subjects: *virtual_subjects,
+                seed: *seed,
+                run_id: None,
+            },
+            *interval_half_width_se,
+            *conditional_hessian_flag_below,
+        ),
         OperatorSpec::ConditionalGaussNewton => dispatch(InformationKind::ConditionalGaussNewton),
         OperatorSpec::ScoreOuterProduct => dispatch(InformationKind::SubjectScoreOuterProduct),
         OperatorSpec::LaplaceObservedHessian { block } => restrict_hessian_block(
@@ -627,6 +702,133 @@ fn evaluate_operator(
             )
         }
     }
+}
+
+/// The Laplace expected score information over every coordinate, scaled to unit diagonal (issue
+/// #216). Each template subject's draws are a group: the total is the sum of the groups' mean
+/// outer products, and a direction's error is grouped the same way. A failed virtual subject is
+/// named, and its template subject's group is left out of the matrix, which makes the point
+/// indeterminate.
+fn laplace_expected_score_operator(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    draws: &LaplaceDraws,
+    interval_half_width_se: f64,
+    conditional_hessian_flag_below: f64,
+) -> Result<Evaluated> {
+    let (result, groups) = laplace_expected_score_information_with_scores(
+        plan,
+        population,
+        draws,
+        conditional_hessian_flag_below,
+        policy,
+    )?;
+    if groups.is_empty() {
+        return Err(MantraError::Numerical(format!(
+            "every template subject had a failed virtual subject ({} failure(s)), so the Laplace \
+             expected score information has no group to average",
+            result.failures.len()
+        )));
+    }
+    let d = result.parameters.len();
+    let mut raw = vec![vec![0.0; d]; d];
+    for group in &groups {
+        let r = group.len() as f64;
+        for score in group {
+            for a in 0..d {
+                for b in 0..d {
+                    raw[a][b] += score[a] * score[b] / r;
+                }
+            }
+        }
+    }
+    // Unit diagonal: each coordinate in its own information's units, so the eigenvalues compare
+    // across coordinates written in any units. A coordinate with no information stays a zero row.
+    let scale: Vec<f64> = (0..d)
+        .map(|i| {
+            if raw[i][i] > 0.0 && raw[i][i].is_finite() {
+                1.0 / raw[i][i].sqrt()
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let values: Vec<Vec<f64>> = (0..d)
+        .map(|a| (0..d).map(|b| scale[a] * raw[a][b] * scale[b]).collect())
+        .collect();
+    let groups: Vec<Vec<Vec<f64>>> = groups
+        .into_iter()
+        .map(|group| {
+            group
+                .into_iter()
+                .map(|score| score.iter().zip(&scale).map(|(s, c)| s * c).collect())
+                .collect()
+        })
+        .collect();
+    let uninformed: Vec<String> = (0..d)
+        .filter(|&i| scale[i] == 0.0)
+        .map(|i| result.parameters[i].clone())
+        .collect();
+    let failed_subjects = result
+        .failures
+        .iter()
+        .map(|failure| {
+            SubjectId(format!(
+                "{}#v{} ({})",
+                failure.subject.0, failure.draw, failure.status
+            ))
+        })
+        .collect();
+    let samples = groups.iter().map(Vec::len).sum::<usize>();
+    Ok(Evaluated {
+        information: InformationMatrix {
+            kind: InformationKind::LaplaceExpectedScoreInformation,
+            parameters: result.parameters,
+            chart: "theta = [fixed effects on their charts; residual parameters on the log; Omega \
+                    log-Cholesky], scaled to unit diagonal"
+                .into(),
+            expectation: format!(
+                "{}; scaled to unit diagonal (D^-1/2 I D^-1/2, D its diagonal), so each \
+                 eigenvalue is an efficiency of its direction{}",
+                result.expectation,
+                if uninformed.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "; coordinate(s) with no information at all are zero rows: {}",
+                        uninformed.join(", ")
+                    )
+                }
+            ),
+            random_effect_treatment: result.random_effect_treatment,
+            observation_model: "each endpoint's declared likelihood, simulated and scored".into(),
+            censoring_treatment: "censored records simulated and scored by their censored \
+                                  likelihood"
+                .into(),
+            missing_treatment: "missing and excluded records are not simulated and contribute \
+                                nothing"
+                .into(),
+            regularization: 0.0,
+            factorization_status: "not factored (an outer-product average)".into(),
+            values,
+        },
+        replicate_scores: Some((OwnedScores::Grouped(groups), interval_half_width_se)),
+        records: Vec::new(),
+        failed_subjects,
+        stochastic: Some(StochasticDeclaration {
+            samples,
+            seed: draws.seed,
+            uncertainty_rule: format!(
+                "per-direction half-width = {interval_half_width_se} x the first-order \
+                 delta-method standard error of the eigenvalue, sqrt(sum_s var_r[(v . score_sr)^2] \
+                 / R) over each template subject's {} virtual subjects (each subject's own Monte \
+                 Carlo error; their differences are not noise); a class is assigned only when the \
+                 whole interval lies on one side of every cutoff, otherwise indeterminate",
+                draws.virtual_subjects
+            ),
+        }),
+    })
 }
 
 /// `FixedEffectBlock` keeps the principal submatrix on the free fixed effects; `FullTheta` is the
@@ -982,6 +1184,9 @@ fn placeholder_declaration(
         OperatorSpec::EtaZeroExpectedFim => InformationKind::IndividualExpectedFimAtEtaZero,
         OperatorSpec::LatentZeroExpectedFim => InformationKind::FixedEffectExpectedFimAtLatentZero,
         OperatorSpec::MonteCarloExpectedFim { .. } => InformationKind::MonteCarloExpectedFim,
+        OperatorSpec::LaplaceExpectedScoreInformation { .. } => {
+            InformationKind::LaplaceExpectedScoreInformation
+        }
         OperatorSpec::OmegaExpectedInformation => {
             InformationKind::OmegaExpectedInformationLogCholesky
         }

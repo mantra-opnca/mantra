@@ -253,6 +253,7 @@ pub fn laplace_expected_information(
         policy,
         true,
     )
+    .map(|(information, _)| information)
 }
 
 /// The score outer product `E[s s^T]` alone (issue #85): each virtual subject's exact score from
@@ -274,6 +275,29 @@ pub fn laplace_expected_score_information(
         policy,
         false,
     )
+    .map(|(information, _)| information)
+}
+
+/// [`laplace_expected_score_information`] with each virtual subject's score, grouped by template
+/// subject (issue #216): `scores[s][r]` is the `r`-th virtual subject of the `s`-th template
+/// subject whose draws all succeeded, in template order. The total is `sum_s mean_r s s^T`, so a
+/// direction's Monte Carlo error is the sum over template subjects of each one's own, never a
+/// pooled variance across them (which would count their differences as noise).
+pub fn laplace_expected_score_information_with_scores(
+    model: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+    draws: &LaplaceDraws,
+    conditional_hessian_flag_below: f64,
+    policy: &RuntimePolicy,
+) -> Result<(LaplaceExpectedInformation, Vec<Vec<Vec<f64>>>)> {
+    expected_information(
+        model,
+        template,
+        draws,
+        conditional_hessian_flag_below,
+        policy,
+        false,
+    )
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -284,7 +308,7 @@ fn expected_information(
     conditional_hessian_flag_below: f64,
     policy: &RuntimePolicy,
     with_hessian: bool,
-) -> Result<LaplaceExpectedInformation> {
+) -> Result<(LaplaceExpectedInformation, Vec<Vec<Vec<f64>>>)> {
     crate::population_conditional_nll_closure::require_single_level_laplace_closure(
         model,
         "laplace_expected_information",
@@ -486,6 +510,7 @@ fn expected_information(
     let mut hessian_variance = zero_matrix(d);
     let mut mean_score = Some(vec![0.0; d]);
     let mut mean_score_variance = vec![0.0; d];
+    let mut grouped_scores = Vec::new();
     for (index, subject) in template.subjects.iter().enumerate() {
         let complete = (0..draws.virtual_subjects)
             .all(|draw| !failed.contains(&(subject.subject.clone(), draw)));
@@ -510,6 +535,11 @@ fn expected_information(
             .iter()
             .map(|&r| outer(scores[r].as_ref().expect("complete")))
             .collect();
+        grouped_scores.push(
+            rows.iter()
+                .map(|&r| scores[r].clone().expect("complete"))
+                .collect::<Vec<_>>(),
+        );
         let hessian_samples: Vec<Vec<Vec<f64>>> = rows
             .iter()
             .map(|&r| hessians[r].clone().unwrap_or_else(|| zero_matrix(d)))
@@ -551,37 +581,41 @@ fn expected_information(
             .collect()
     };
     let complete = score_total.is_some();
-    Ok(LaplaceExpectedInformation {
-        parameters,
-        draws: draws.clone(),
-        score_standard_error: complete.then(|| sqrt(score_variance)),
-        hessian_standard_error: (complete && with_hessian).then(|| sqrt(hessian_variance)),
-        mean_score_standard_error: complete
-            .then(|| mean_score_variance.into_iter().map(f64::sqrt).collect()),
-        score: score_total,
-        hessian: hessian_total.filter(|_| with_hessian),
-        mean_score,
-        subjects,
-        failures,
-        conditional_hessian_flag_below,
-        smallest_prior_whitened_eigenvalue,
-        expectation: if with_hessian {
-            format!(
+    Ok((
+        LaplaceExpectedInformation {
+            parameters,
+            draws: draws.clone(),
+            score_standard_error: complete.then(|| sqrt(score_variance)),
+            hessian_standard_error: (complete && with_hessian).then(|| sqrt(hessian_variance)),
+            mean_score_standard_error: complete
+                .then(|| mean_score_variance.into_iter().map(f64::sqrt).collect()),
+            score: score_total,
+            hessian: hessian_total.filter(|_| with_hessian),
+            mean_score,
+            subjects,
+            failures,
+            conditional_hessian_flag_below,
+            smallest_prior_whitened_eigenvalue,
+            expectation: if with_hessian {
+                format!(
                 "Monte Carlo expectation over {} virtual subjects per template subject simulated \
                  from the model with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact \
                  laplace_nll score and observed Hessian",
                 draws.virtual_subjects, draws.seed
             )
-        } else {
-            format!(
+            } else {
+                format!(
                 "Monte Carlo expectation over {} virtual subjects per template subject simulated \
                  from the model with record-keyed draws (seed {}): E[s s^T] of the exact \
                  laplace_nll score, each from one implicit adjoint solve (no observed Hessian)",
                 draws.virtual_subjects, draws.seed
             )
-        },
-        random_effect_treatment: "marginalized via the Laplace approximation per virtual subject; \
+            },
+            random_effect_treatment:
+                "marginalized via the Laplace approximation per virtual subject; \
              conditional mode differentiated exactly through the implicit function theorem"
-            .into(),
-    })
+                    .into(),
+        },
+        grouped_scores,
+    ))
 }

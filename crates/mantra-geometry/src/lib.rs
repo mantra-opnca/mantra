@@ -504,6 +504,7 @@ fn information_kind_label(kind: InformationKind) -> String {
             "population_laplace_nll_observed_hessian"
         }
         InformationKind::MonteCarloExpectedFim => "monte_carlo_expected_fim",
+        InformationKind::LaplaceExpectedScoreInformation => "laplace_expected_score_information",
         InformationKind::PopulationMixtureLaplaceNllObservedHessian => {
             "population_mixture_laplace_nll_observed_hessian"
         }
@@ -784,6 +785,12 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
             "analyze_geometry does not consume PopulationExpectedCurvatureNllObservedHessian: its \
              probes, curvature and geodesics are validated for the Laplace and adaptive \
              Gauss-Hermite objectives only (issue #222)"
+                .into(),
+        )),
+        LaplaceExpectedScoreInformation => Err(MantraError::Unsupported(
+            "analyze_geometry does not consume LaplaceExpectedScoreInformation: it is a Monte \
+             Carlo average over declared virtual subjects, evaluated by `mantra identifiability` \
+             (issue #216)"
                 .into(),
         )),
         PriorMomentGaussianFisherRao { .. } => Err(MantraError::Unsupported(

@@ -139,7 +139,7 @@ fn cube_plus_expression(z: &Value, knot: f64) -> Value {
     multiply(vec![u.clone(), u.clone(), u])
 }
 
-fn spline_expression(knots: &[f64], j: usize, z: &Value) -> Value {
+pub(crate) fn spline_expression(knots: &[f64], j: usize, z: &Value) -> Value {
     let last = knots.len() - 1;
     let (a, b, scale) = spline_weights(knots, j);
     json!({

@@ -5141,6 +5141,11 @@
           "type": "string"
         },
         {
+          "const": "laplace_expected_score_information",
+          "description": "The Laplace expected score information (issue #216): `sum_s (1/R) sum_r s s^T`, `s` the\nexact `laplace_nll` score of each of `R` virtual subjects simulated per template subject,\nover every coordinate (`[fixed; residual; omega_log_cholesky]`), so a null that mixes a\nvariance component with a residual or a fixed effect is seen before a fit\n(`laplace_expected_score_information`). It needs a declared draws request, so the generic\ndispatcher refuses it; `mantra identifiability`'s `laplace_expected_score_information`\noperator evaluates it.",
+          "type": "string"
+        },
+        {
           "const": "population_mixture_laplace_nll_observed_hessian",
           "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
           "type": "string"
@@ -8500,6 +8505,41 @@
           "required": [
             "kind",
             "samples",
+            "seed",
+            "interval_half_width_se"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Laplace expected score information over every free coordinate (issue #216):\n`sum_s (1/R) sum_r s s^T`, `s` the exact `laplace_nll` score of each of `virtual_subjects`\nvirtual subjects simulated per template subject under `seed`, over the fixed effects, the\nresidual parameters and Omega's log-Cholesky coordinates together. A null that mixes a\nvariance component with a residual parameter or a fixed effect, which the separate\nfixed-effect, Omega and residual blocks cannot show, is seen here before a fit. Scaled to\nunit diagonal before it is classified, so its eigenvalues are efficiencies in `[0, n]`\nwhatever the coordinates' units, and a coordinate with no information at all is a null.\nA direction is classified only when its eigenvalue `+/- interval_half_width_se` standard\nerrors lies on one side of every cutoff. A virtual subject whose conditional Hessian's\nsmallest prior-whitened eigenvalue is below `conditional_hessian_flag_below` (default `0`:\nnone) fails, as one whose evaluation failed does, and makes the point indeterminate.",
+          "properties": {
+            "conditional_hessian_flag_below": {
+              "format": "double",
+              "type": "number"
+            },
+            "interval_half_width_se": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "laplace_expected_score_information",
+              "type": "string"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "virtual_subjects": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "virtual_subjects",
             "seed",
             "interval_half_width_se"
           ],
@@ -12151,6 +12191,136 @@
       ],
       "type": "object"
     },
+    "TrajectoryEffect": {
+      "additionalProperties": false,
+      "description": "A subject-level random effect on one of a trajectory's parameters.",
+      "properties": {
+        "effect": {
+          "description": "The new random effect's id.",
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry",
+          "description": "`multiplicative` (`P exp(eta)`) or `additive` (`P + eta`)."
+        },
+        "parameter": {
+          "description": "The trajectory parameter (one of `parameters`) the effect enters.",
+          "type": "string"
+        },
+        "variance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "effect",
+        "variance",
+        "entry"
+      ],
+      "type": "object"
+    },
+    "TrajectoryForm": {
+      "description": "The explicit form of a curve trajectory in its clock `tau` (issue #216). Each form is written\nfrom the grammar's ordinary operations; its slots are the parameters `add_trajectory` takes, in\norder.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`intercept + slope tau`.",
+          "properties": {
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`asymptote + (initial - asymptote) exp(-rate tau)`.",
+          "properties": {
+            "kind": {
+              "const": "exponential",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`lower + (upper - lower) / (1 + exp(-rate (tau - midpoint)))`.",
+          "properties": {
+            "kind": {
+              "const": "logistic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`initial + emax x^hill / (1 + x^hill)`, `x = tau / t50`: the sigmoid Emax curve\n`tau^hill / (t50^hill + tau^hill)`, defined for `tau >= 0`.",
+          "properties": {
+            "kind": {
+              "const": "emax",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`intercept + slope tau + sum_j spline_j g_j(tau)`: a restricted (natural) cubic spline in\nthe clock with `knots` (at least three, increasing, in the clock's unit), one coefficient\nper interior knot, linear beyond the boundary knots. A coefficient's unit is the curve's\nper clock unit cubed. Each knot is a point where the curve's third derivative jumps, so a\nsolve that reads the curve stops there.",
+          "properties": {
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "knots"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TrajectoryMeasurement": {
+      "additionalProperties": false,
+      "description": "How a trajectory's measurements are scored: Gaussian error on the declared scale, with a new\nresidual parameter.",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/NewParameter",
+          "description": "The error's standard deviation: `sigma_add` on the identity scale, `sigma_log` on the log."
+        },
+        "scale": {
+          "$ref": "#/$defs/FremMeasurementScale"
+        }
+      },
+      "required": [
+        "scale",
+        "error"
+      ],
+      "type": "object"
+    },
     "TransformOperation": {
       "description": "One transformation of a model package.",
       "oneOf": [
@@ -12726,6 +12896,96 @@
             "individual_parameter",
             "rule",
             "variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds a FREM curve trajectory (issue #216): a covariate measured with error over time,\ndescribed by `form` in `clock`, with new population parameters and optional subject-level\nrandom effects. Writes the parameters, the effects (their own group of the subject block,\nmerged with the groups of any `associated_effects`), the curve `curve`, an output port\n`output` that is exactly the curve, the measurement endpoint, and the `frem.trajectories`\nentry. With `replace_covariate_reads`, every read of the covariate as known data becomes a\nread of the curve, and its data declaration is removed.",
+          "properties": {
+            "associated_effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "clock": {
+              "$ref": "#/$defs/Expression",
+              "description": "A clock leaf (`{\"op\": \"time\", \"unit\": ...}`, `time_since`, ...)."
+            },
+            "covariate": {
+              "type": "string"
+            },
+            "curve": {
+              "type": "string"
+            },
+            "domain": {
+              "$ref": "#/$defs/FremTrajectoryDomain"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/TrajectoryForm"
+            },
+            "kind": {
+              "const": "add_trajectory",
+              "type": "string"
+            },
+            "measurement": {
+              "$ref": "#/$defs/TrajectoryMeasurement"
+            },
+            "output": {
+              "type": "string"
+            },
+            "parameters": {
+              "description": "One per slot of `form`, in its order.",
+              "items": {
+                "$ref": "#/$defs/NewParameter"
+              },
+              "type": "array"
+            },
+            "random_effects": {
+              "items": {
+                "$ref": "#/$defs/TrajectoryEffect"
+              },
+              "type": "array"
+            },
+            "replace_covariate_reads": {
+              "type": "boolean"
+            },
+            "structural_parameters": {
+              "description": "The population parameters through which the response reads the curve; non-empty\nmakes the trajectory structural.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "time_origin": {
+              "$ref": "#/$defs/FremTimeOrigin"
+            },
+            "unit": {
+              "description": "The curve's unit symbol: the measured covariate's unit.",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/FremObservationWindow"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "curve",
+            "unit",
+            "clock",
+            "form",
+            "parameters",
+            "measurement",
+            "output",
+            "endpoint",
+            "domain",
+            "window",
+            "time_origin"
           ],
           "type": "object"
         }

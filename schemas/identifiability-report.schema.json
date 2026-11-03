@@ -685,6 +685,11 @@
           "type": "string"
         },
         {
+          "const": "laplace_expected_score_information",
+          "description": "The Laplace expected score information (issue #216): `sum_s (1/R) sum_r s s^T`, `s` the\nexact `laplace_nll` score of each of `R` virtual subjects simulated per template subject,\nover every coordinate (`[fixed; residual; omega_log_cholesky]`), so a null that mixes a\nvariance component with a residual or a fixed effect is seen before a fit\n(`laplace_expected_score_information`). It needs a declared draws request, so the generic\ndispatcher refuses it; `mantra identifiability`'s `laplace_expected_score_information`\noperator evaluates it.",
+          "type": "string"
+        },
+        {
           "const": "population_mixture_laplace_nll_observed_hessian",
           "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
           "type": "string"
@@ -983,6 +988,74 @@
         "isolated_null_coordinate"
       ],
       "type": "object"
+    },
+    "PathwayOverlapCheck": {
+      "properties": {
+        "failed_virtual_subjects": {
+          "description": "Virtual subjects that failed and are not in the average.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "null_below": {
+          "format": "double",
+          "type": "number"
+        },
+        "operator": {
+          "description": "Always `laplace_expected_score_information`.",
+          "type": "string"
+        },
+        "point": {
+          "description": "Where the operator was evaluated (`the fit's starting point`).",
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "trajectories": {
+          "items": {
+            "$ref": "#/$defs/TrajectoryPathwayOverlap"
+          },
+          "type": "array"
+        },
+        "virtual_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operator",
+        "point",
+        "virtual_subjects",
+        "seed",
+        "failed_virtual_subjects",
+        "null_below",
+        "trajectories"
+      ],
+      "type": "object"
+    },
+    "PathwayOverlapOutcome": {
+      "description": "What the check found for one trajectory.",
+      "oneOf": [
+        {
+          "const": "separable",
+          "description": "The efficient information over the pathways' coordinates has full numerical rank.",
+          "type": "string"
+        },
+        {
+          "const": "null",
+          "description": "It has a null: the structural and covariance pathways are not identifiable apart.",
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The operator or the profiling could not be formed; `reason` says why.",
+          "type": "string"
+        }
+      ]
     },
     "PointAssessment": {
       "additionalProperties": false,
@@ -1700,6 +1773,59 @@
         "weak"
       ],
       "type": "object"
+    },
+    "TrajectoryPathwayOverlap": {
+      "properties": {
+        "association_coordinates": {
+          "description": "The Omega log-Cholesky coordinates between the trajectory's effects and its associated\neffects tested.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "least_informed_direction": {
+          "description": "Its eigenvector in the scaled coordinates, in `structural_coordinates` then\n`association_coordinates` order: the combination least informed.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/$defs/PathwayOverlapOutcome"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relative_eigenvalue": {
+          "description": "The smallest eigenvalue of the efficient information scaled to unit diagonal.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "structural_coordinates": {
+          "description": "The structural parameters' chart coordinates tested.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "structural_coordinates",
+        "association_coordinates",
+        "outcome"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.identifiability-report/v1alpha1",
@@ -1742,6 +1868,17 @@
     },
     "operator": {
       "$ref": "#/$defs/OperatorDeclaration"
+    },
+    "pathway_overlap": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PathwayOverlapCheck"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The pathway-overlap check of every FREM trajectory that declares both a structural and a\ncovariance pathway (issue #216), at the anchor point, as a fit runs it before it starts\n(`mantra_information::pathway_overlap`); absent when the model has none. A null makes the\nreport `locally_unidentifiable_under_design`."
     },
     "points": {
       "items": {

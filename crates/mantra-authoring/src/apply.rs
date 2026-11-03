@@ -7,7 +7,7 @@ use std::fmt;
 use crate::diff::{diff, ModelDiff};
 use crate::operations::{CovariateForm, NewParameter, TransformOperation};
 use crate::patch::json_patch;
-use crate::{covariate_term, rename, typed};
+use crate::{covariate_term, rename, trajectory, typed};
 
 /// Why a transformation was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,6 +269,44 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             individual_parameter,
             rule,
             *variance,
+        ),
+        TransformOperation::AddTrajectory {
+            covariate,
+            curve,
+            unit,
+            clock,
+            form,
+            parameters,
+            random_effects,
+            measurement,
+            output,
+            endpoint,
+            domain,
+            window,
+            time_origin,
+            associated_effects,
+            structural_parameters,
+            replace_covariate_reads,
+        } => trajectory::add_trajectory(
+            document,
+            &trajectory::TrajectoryRequest {
+                covariate,
+                curve,
+                unit,
+                clock,
+                form,
+                parameters,
+                random_effects,
+                measurement,
+                output,
+                endpoint,
+                domain: *domain,
+                window: *window,
+                time_origin: *time_origin,
+                associated_effects,
+                structural_parameters,
+                replace_covariate_reads: *replace_covariate_reads,
+            },
         ),
     }
 }

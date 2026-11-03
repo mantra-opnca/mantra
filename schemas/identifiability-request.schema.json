@@ -356,6 +356,41 @@
         },
         {
           "additionalProperties": false,
+          "description": "The Laplace expected score information over every free coordinate (issue #216):\n`sum_s (1/R) sum_r s s^T`, `s` the exact `laplace_nll` score of each of `virtual_subjects`\nvirtual subjects simulated per template subject under `seed`, over the fixed effects, the\nresidual parameters and Omega's log-Cholesky coordinates together. A null that mixes a\nvariance component with a residual parameter or a fixed effect, which the separate\nfixed-effect, Omega and residual blocks cannot show, is seen here before a fit. Scaled to\nunit diagonal before it is classified, so its eigenvalues are efficiencies in `[0, n]`\nwhatever the coordinates' units, and a coordinate with no information at all is a null.\nA direction is classified only when its eigenvalue `+/- interval_half_width_se` standard\nerrors lies on one side of every cutoff. A virtual subject whose conditional Hessian's\nsmallest prior-whitened eigenvalue is below `conditional_hessian_flag_below` (default `0`:\nnone) fails, as one whose evaluation failed does, and makes the point indeterminate.",
+          "properties": {
+            "conditional_hessian_flag_below": {
+              "format": "double",
+              "type": "number"
+            },
+            "interval_half_width_se": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "laplace_expected_score_information",
+              "type": "string"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "virtual_subjects": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "virtual_subjects",
+            "seed",
+            "interval_half_width_se"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Omega expected information in the log-Cholesky chart, a separately named block.",
           "properties": {
             "kind": {

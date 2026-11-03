@@ -20,6 +20,7 @@ mod patch;
 mod rename;
 pub mod render;
 pub mod templates;
+mod trajectory;
 mod typed;
 
 pub use apply::{
@@ -29,7 +30,7 @@ pub use covariate_term::{chart_coordinate, chart_factor, chart_value, term_funct
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
 pub use operations::{
     CovariateChart, CovariateForm, CovariateTerm, DoseSlot, EffectEntry, IdClass, NewParameter,
-    TransformOperation,
+    TrajectoryEffect, TrajectoryForm, TrajectoryMeasurement, TransformOperation,
 };
 
 #[cfg(test)]

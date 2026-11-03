@@ -42,7 +42,8 @@ Every request names its operator; nothing is defaulted.
 | `eta_zero_expected_fim` | `IndividualExpectedFimAtEtaZero` | Fixed-effect expected FIM at eta = 0 (eta-only plans). Additive per record, so endpoint/record-state/subject/time-window attribution is exact. |
 | `latent_zero_expected_fim` | `FixedEffectExpectedFimAtLatentZero` | The occasion/group-aware analogue. |
 | `monte_carlo_expected_fim` | `MonteCarloExpectedFim` | Stochastic; `samples`, `seed` and the interval rule are declared and reported. |
-| `omega_expected_information`, `residual_expected_information` | the log-Cholesky / log-positive blocks | Separately named blocks, never one unlabeled matrix. |
+| `laplace_expected_score_information` | `LaplaceExpectedScoreInformation` | Pre-fit, over every free coordinate together (issue #216): `sum_s (1/R) sum_r s s^T`, `s` the exact `laplace_nll` score of `virtual_subjects` virtual subjects simulated per template subject under `seed`, scaled to unit diagonal (a coordinate with no information is a zero row, so a null). It sees a null that mixes a variance component with a residual parameter or a fixed effect, which the separately named blocks cannot (a random intercept and slope measured at two times: `validation/covariate_trajectories`). Each direction's interval is `interval_half_width_se` delta-method standard errors, grouped by template subject; a virtual subject that fails, or whose conditional Hessian is below `conditional_hessian_flag_below` (default `0`, none), makes the point `indeterminate`, and fewer virtual subjects than coordinates is incomplete. Not additive per record, so no attribution. |
+| `omega_expected_information`, `residual_expected_information` | the log-Cholesky / log-positive blocks | Separately named blocks, never one unlabeled matrix. Neither sees a null that mixes its block with another. |
 | `laplace_observed_hessian` | `PopulationLaplaceNllObservedHessian` | Post-fit. `block` is `full_theta` (every free coordinate) or `fixed_effect_block` (a principal submatrix, **not** the Schur-complement marginal information). |
 | `adaptive_gauss_hermite_observed_hessian` | `PopulationAgqNllObservedHessian` | Post-fit (issue #252). The exact observed Hessian of the adaptive Gauss-Hermite objective the request's `marginal_approximation` declares; `block` as for `laplace_observed_hessian`. The directional probes then slice that objective, and an adaptive fit result may anchor only a request that declares its node count. Not positive semidefinite by construction. |
 | `conditional_gauss_newton`, `score_outer_product` | the corresponding kinds | Post-fit alternatives keep their own names. `score_outer_product` sums the subjects' Laplace scores and is rejected under an adaptive declaration. |
@@ -54,6 +55,11 @@ negative eigenvalue is a numerical failure; for an observed Hessian it means the
 local minimum along that direction, and the direction is left unclassified, never rounded into the
 null. A Monte Carlo eigenvalue is classified only when its delta-method interval lies wholly on one
 side of every cutoff.
+
+Whatever the operator, a model with a FREM trajectory that declares both a structural and a
+covariance pathway gets the check a fit runs before it starts (`docs/frem.md`, "The overlap
+check") at the anchor point, in the report's `pathway_overlap`; a null there makes the report
+`locally_unidentifiable_under_design` with the diagnostic `trajectory_pathways_not_separable`.
 
 ## Events and treatments
 
