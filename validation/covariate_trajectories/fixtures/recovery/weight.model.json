@@ -1,0 +1,255 @@
+{
+ "capability_requirements": [
+  "clock.event_time",
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "data_bindings": [],
+ "extensions": {},
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "components": [
+   {
+    "compartments": [
+     "Z"
+    ],
+    "derivatives": [
+     {
+      "op": "constant",
+      "value": 0.0
+     }
+    ],
+    "dosing": {
+     "iv": {
+      "compartment": "Z"
+     },
+     "mode": "routes"
+    },
+    "id": "W",
+    "kind": "generic_ode"
+   }
+  ],
+  "endpoints": [
+   {
+    "component": "W",
+    "id": "WT_OBS",
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_W"
+    },
+    "prediction": {
+     "output": {
+      "id": "WT_OUT"
+     }
+    },
+    "unit": {
+     "symbol": "kg"
+    }
+   }
+  ],
+  "frem": {
+   "trajectories": [
+    {
+     "covariate": "WT",
+     "curve": "WT_i",
+     "domain": "positive",
+     "effects": [
+      "ETA_W0",
+      "ETA_WMAX"
+     ],
+     "endpoint": "WT_OBS",
+     "scale": "identity",
+     "structural": false,
+     "time_origin": 0.0,
+     "window": {
+      "end": 168.0,
+      "start": 0.0
+     }
+    }
+   ]
+  },
+  "id": "weight-curve",
+  "individual_parameters": [
+   {
+    "expression": {
+     "args": [
+      {
+       "args": [
+        {
+         "id": "W0",
+         "op": "fixed"
+        },
+        {
+         "arg": {
+          "id": "ETA_W0",
+          "op": "random_effect"
+         },
+         "op": "exp"
+        }
+       ],
+       "op": "multiply"
+      },
+      {
+       "denominator": {
+        "args": [
+         {
+          "op": "constant",
+          "value": 1.0
+         },
+         {
+          "base": {
+           "denominator": {
+            "id": "T50",
+            "op": "fixed"
+           },
+           "numerator": {
+            "op": "time",
+            "unit": {
+             "symbol": "h"
+            }
+           },
+           "op": "divide"
+          },
+          "exponent": {
+           "id": "HILL",
+           "op": "fixed"
+          },
+          "op": "pow"
+         }
+        ],
+        "op": "add"
+       },
+       "numerator": {
+        "args": [
+         {
+          "args": [
+           {
+            "id": "WMAX",
+            "op": "fixed"
+           },
+           {
+            "arg": {
+             "id": "ETA_WMAX",
+             "op": "random_effect"
+            },
+            "op": "exp"
+           }
+          ],
+          "op": "multiply"
+         },
+         {
+          "base": {
+           "denominator": {
+            "id": "T50",
+            "op": "fixed"
+           },
+           "numerator": {
+            "op": "time",
+            "unit": {
+             "symbol": "h"
+            }
+           },
+           "op": "divide"
+          },
+          "exponent": {
+           "id": "HILL",
+           "op": "fixed"
+          },
+          "op": "pow"
+         }
+        ],
+        "op": "multiply"
+       },
+       "op": "divide"
+      }
+     ],
+     "op": "add"
+    },
+    "id": "WT_i",
+    "unit": {
+     "symbol": "kg"
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "expression": {
+      "id": "WT_i",
+      "op": "individual"
+     },
+     "id": "WT_OUT",
+     "unit": {
+      "symbol": "kg"
+     }
+    }
+   ]
+  },
+  "parameters": [
+   {
+    "domain": "positive",
+    "id": "W0",
+    "role": "structural",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 3.2
+   },
+   {
+    "domain": "positive",
+    "id": "WMAX",
+    "role": "structural",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 1.5
+   },
+   {
+    "domain": "positive",
+    "id": "T50",
+    "role": "structural",
+    "unit": {
+     "symbol": "h"
+    },
+    "value": 120.0
+   },
+   {
+    "domain": "positive",
+    "id": "HILL",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 2.0
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_W",
+    "role": "residual",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 0.06
+   }
+  ],
+  "random_effects": [
+   {
+    "covariance": [
+     [
+      0.01,
+      0.0
+     ],
+     [
+      0.0,
+      0.09
+     ]
+    ],
+    "effects": [
+     "ETA_W0",
+     "ETA_WMAX"
+    ],
+    "id": "WT_i_IIV"
+   }
+  ]
+ }
+}

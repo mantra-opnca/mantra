@@ -820,5 +820,23 @@
   "needs": [
    "validation/clocks/replicates/reports/switch_replicates.json"
   ]
+ },
+ {
+  "script": "render_covariate_trajectories.py",
+  "args": [
+   "--page",
+   "exactness"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_covariate_trajectories.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

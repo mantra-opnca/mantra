@@ -103,9 +103,9 @@
   },
   {
     "dir": "covariate_trajectories",
-    "evidence": "Curve trajectories (issue #216): a FREM trajectory written as an explicit function of a clock and its own fixed and random effects, against the independent linear-Gaussian trajectory oracle and the state trajectory it replaces; closed-form response and measurement derivatives of orders 1-4 through an exponential-approach curve read by clearance; the single-level Laplace closures against central differences; population curves with no random effects and the compile and hold refusals.",
-    "tier": "tests",
-    "runs": "`just check` (`-p mantra-model --test frem_trajectory_compile`, `-p mantra-engine --test frem_trajectory_curve`, `-p mantra-information --test frem_trajectory_curve_closure`)"
+    "evidence": "Curve trajectories (issue #216): a FREM trajectory written as an explicit function of a clock and its own fixed and random effects. `exactness/`: the linear curve against an independent NumPy oracle and the state trajectory it replaces, every form `mantra model add-trajectory` writes, the refusals, the pre-fit identification of a sparse random intercept and slope by the full-coordinate Laplace expected score information beside the separate Omega and residual blocks, and the pathway-overlap check in the identifiability report; the recovery study: a sigmoid Emax weight curve driving clearance at one to five weights per subject, with frozen plug-in and interpolation controls, an associated scenario with both pathways and a population curve with no random effects, each with its pre-fit verdict.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`-p mantra-model --test frem_trajectory_compile`, `-p mantra-engine --test frem_trajectory_curve`, `-p mantra-information --test frem_trajectory_curve_closure`, `-p mantra-identifiability --test laplace_expected_score`); `exactness/` and the smoke tier (`README.smoke.md`) in `just validation` (`just covariate-trajectories-exactness`, `just covariate-trajectories-recovery-smoke`); the full study (`README.md`) on demand (`just covariate-trajectories-recovery`, revision-stamped)"
   },
   {
     "dir": "covariates",

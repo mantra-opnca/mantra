@@ -1,0 +1,421 @@
+{
+ "schema_version": "mantra.covariate-trajectories-exactness/v1alpha1",
+ "linear": {
+  "subjects": [
+   {
+    "subject": "s1",
+    "oracle": -3.588824885301684,
+    "curve": -3.5888248853016864,
+    "state": -3.5888248853016864,
+    "curve_vs_oracle": 2.220446049250313e-15,
+    "curve_vs_state": 0.0
+   },
+   {
+    "subject": "s2",
+    "oracle": 0.08206060359300252,
+    "curve": 0.08206060359300205,
+    "state": 0.08206060359300205,
+    "curve_vs_oracle": 4.718447854656915e-16,
+    "curve_vs_state": 0.0
+   },
+   {
+    "subject": "s3",
+    "oracle": -0.25055782317329883,
+    "curve": -0.25055782317329856,
+    "state": -0.25055782317329856,
+    "curve_vs_oracle": 2.7755575615628914e-16,
+    "curve_vs_state": 0.0
+   },
+   {
+    "subject": "s4",
+    "oracle": 0.0,
+    "curve": 0.0,
+    "state": 0.0,
+    "curve_vs_oracle": 0.0,
+    "curve_vs_state": 0.0
+   }
+  ],
+  "objective_curve": -3.757322104881983,
+  "objective_state": -3.757322104881983
+ },
+ "forms": [
+  {
+   "form": "linear",
+   "compiles": true,
+   "curve": "WT_i = W0 * exp(ETA_W0) + WSLOPE * time(h)  [kg]",
+   "objective": 58.54302090230891,
+   "error": null
+  },
+  {
+   "form": "exponential",
+   "compiles": true,
+   "curve": "WT_i = WINF + (W0 * exp(ETA_W0) - WINF) * exp(-(KW * time(h)))  [kg]",
+   "objective": 148.12390773041147,
+   "error": null
+  },
+  {
+   "form": "logistic",
+   "compiles": true,
+   "curve": "WT_i = WLO * exp(ETA_W0) + (WHI - WLO * exp(ETA_W0)) / (1.0 + exp(-(KW * (time(h) - TW))))  [kg]",
+   "objective": 57.01889248970062,
+   "error": null
+  },
+  {
+   "form": "emax",
+   "compiles": true,
+   "curve": "WT_i = W0 * exp(ETA_W0) + WMAX * (time(h) / T50) ^ HILL / (1.0 + (time(h) / T50) ^ HILL)  [kg]",
+   "objective": 47.0837295247815,
+   "error": null
+  },
+  {
+   "form": "rcs",
+   "compiles": true,
+   "curve": "WT_i = W0 * exp(ETA_W0) + WSLOPE * time(h) + WS1 * ((max(time(h) - 0.0, 0.0) * max(time(h) - 0.0, 0.0) * max(time(h) - 0.0, 0.0) + -2.3333333333333335 * (max(time(h) - 96.0, 0.0) * max(time(h) - 96.0, 0.0) * max(time(h) - 96.0, 0.0)) + 1.3333333333333333 * (max(time(h) - 168.0, 0.0) * max(time(h) - 168.0, 0.0) * max(time(h) - 168.0, 0.0))) / 28224.0) + WS2 * ((max(time(h) - 48.0, 0.0) * max(time(h) - 48.0, 0.0) * max(time(h) - 48.0, 0.0) + -1.6666666666666667 * (max(time(h) - 96.0, 0.0) * max(time(h) - 96.0, 0.0) * max(time(h) - 96.0, 0.0)) + 0.6666666666666666 * (max(time(h) - 168.0, 0.0) * max(time(h) - 168.0, 0.0) * max(time(h) - 168.0, 0.0))) / 28224.0)  [kg]",
+   "objective": 58.54302090230891,
+   "error": null
+  }
+ ],
+ "refusals": [
+  {
+   "case": "a trajectory that is both a state and a curve",
+   "stage": "compile",
+   "refused": true,
+   "needle": "exactly one of a `state` and a `curve`",
+   "message": "validation error: FREM trajectory of WT declares both a `state` and a `curve`; a trajectory is exactly one of a `state` and a `curve`"
+  },
+  {
+   "case": "a measurement of a function of the curve",
+   "stage": "compile",
+   "refused": true,
+   "needle": "must predict an output port that is exactly curve W_i",
+   "message": "validation error: FREM trajectory of WT: endpoint WT_OBS must predict an output port that is exactly curve W_i (`{\"op\": \"individual\", \"id\": \"W_i\"}`); a measurement observes the trajectory, not a function of it"
+  },
+  {
+   "case": "a curve with nothing to estimate",
+   "stage": "compile",
+   "refused": true,
+   "needle": "is a known function of time",
+   "message": "validation error: FREM trajectory of WT reads no random effect and no population parameter; a trajectory with nothing to estimate is a known function of time"
+  },
+  {
+   "case": "a population curve whose every parameter is held",
+   "stage": "fit",
+   "refused": true,
+   "needle": "holds every population parameter it reads",
+   "message": "Error: validation error: FREM trajectory of WT has no random effects, and the request holds every population parameter it reads (HILL, T50, W0, WMAX); a trajectory with nothing to estimate is a known function of time"
+  },
+  {
+   "case": "an emax curve read before time zero",
+   "stage": "authoring",
+   "refused": true,
+   "needle": "not defined before time zero",
+   "message": "Error: operation 0: add_trajectory: an emax trajectory in the event time is not defined before time zero, but its window starts at -24"
+  },
+  {
+   "case": "a spline without knots",
+   "stage": "authoring",
+   "refused": true,
+   "needle": "`--form rcs` needs `--knots`",
+   "message": "Error: `--form rcs` needs `--knots`"
+  }
+ ],
+ "identification": [
+  {
+   "design": "one baseline measurement",
+   "times": [
+    0.0
+   ],
+   "laplace_expected_score_information": {
+    "state": "locally_unidentifiable_under_design",
+    "null_dimension": 4,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     2.0381904019349117,
+     0.9618095980650878,
+     0.0,
+     0.0,
+     0.0,
+     -1.1102230246251565e-16
+    ],
+    "null_combinations": [
+     [
+      {
+       "coordinate": "A1",
+       "loading": 1.0
+      }
+     ],
+     [
+      {
+       "coordinate": "log_SIGMA_W",
+       "loading": 1.0
+      },
+      {
+       "coordinate": "omega_log_cholesky_0_0",
+       "loading": -1.0000000000000002
+      }
+     ],
+     [
+      {
+       "coordinate": "omega_log_cholesky_1_0",
+       "loading": 1.0
+      }
+     ],
+     [
+      {
+       "coordinate": "omega_log_cholesky_1_1",
+       "loading": 1.0
+      }
+     ]
+    ],
+    "seconds": 0.024487707996740937
+   },
+   "omega_expected_information": {
+    "state": "locally_unidentifiable_under_design",
+    "null_dimension": 2,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     35.43252595155708,
+     0.0,
+     0.0
+    ],
+    "null_combinations": [
+     [
+      {
+       "coordinate": "omega_cholesky_offdiag[ETA_B1,ETA_B0]",
+       "loading": 1.0
+      }
+     ],
+     [
+      {
+       "coordinate": "omega_cholesky_log_diag[ETA_B1]",
+       "loading": 1.0
+      }
+     ]
+    ],
+    "seconds": 0.007796125020831823
+   },
+   "residual_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     0.13840830454464598
+    ],
+    "null_combinations": [],
+    "seconds": 0.006857374915853143
+   }
+  },
+  {
+   "design": "two times",
+   "times": [
+    0.0,
+    10.0
+   ],
+   "laplace_expected_score_information": {
+    "state": "locally_unidentifiable_under_design",
+    "null_dimension": 1,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     2.032170950851802,
+     1.738755859858999,
+     0.9475164590219065,
+     0.7369815463850505,
+     0.5445751838822402,
+     -2.894032508339255e-16
+    ],
+    "null_combinations": [
+     [
+      {
+       "coordinate": "log_SIGMA_W",
+       "loading": 1.0
+      },
+      {
+       "coordinate": "omega_log_cholesky_0_0",
+       "loading": -0.31602419597599984
+      },
+      {
+       "coordinate": "omega_log_cholesky_1_0",
+       "loading": 0.4795799107915001
+      },
+      {
+       "coordinate": "omega_log_cholesky_1_1",
+       "loading": -0.8531418296680761
+      }
+     ]
+    ],
+    "seconds": 0.018872207961976528
+   },
+   "omega_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     19894.096064862366,
+     35.4281077614372,
+     27.994498310500187
+    ],
+    "null_combinations": [],
+    "seconds": 0.010604958981275558
+   },
+   "residual_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     1.3732662708457475
+    ],
+    "null_combinations": [],
+    "seconds": 0.009358166949823499
+   }
+  },
+  {
+   "design": "two times, one repeated",
+   "times": [
+    0.0,
+    0.0,
+    10.0
+   ],
+   "laplace_expected_score_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     1.826511406776921,
+     1.3253126697175737,
+     0.9377099899227533,
+     0.7556139127621001,
+     0.7138300727515727,
+     0.44102194806908124
+    ],
+    "null_combinations": [],
+    "seconds": 0.019555750070139766
+   },
+   "omega_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     20956.46513186222,
+     37.607384814297816,
+     29.718332996685575
+    ],
+    "null_combinations": [],
+    "seconds": 0.011414249893277884
+   },
+   "residual_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     40.849673216301746
+    ],
+    "null_combinations": [],
+    "seconds": 0.009964791126549244
+   }
+  },
+  {
+   "design": "three times",
+   "times": [
+    0.0,
+    5.0,
+    10.0
+   ],
+   "laplace_expected_score_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     1.8045039227698754,
+     1.4270581411867211,
+     0.90961052122463,
+     0.7308889467498741,
+     0.5906700512280263,
+     0.5372684168408725
+    ],
+    "null_combinations": [],
+    "seconds": 0.019740124931558967
+   },
+   "omega_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     20139.578814794462,
+     36.13329935945084,
+     28.055336721590685
+    ],
+    "null_combinations": [],
+    "seconds": 0.0130107079166919
+   },
+   "residual_expected_information": {
+    "state": "locally_identified_at_tested_points",
+    "null_dimension": 0,
+    "weak_dimension": 0,
+    "indeterminate_dimension": 0,
+    "eigenvalues": [
+     41.34792821472915
+    ],
+    "null_combinations": [],
+    "seconds": 0.01200345903635025
+   }
+  }
+ ],
+ "overlap": [
+  {
+   "model": "flat_trajectory",
+   "state": "locally_unidentifiable_under_design",
+   "null_dimension": 0,
+   "weak_dimension": 0,
+   "indeterminate_dimension": 0,
+   "eigenvalues": [
+    8.427545974044609,
+    3.0768389396230957,
+    2.2580700721968845
+   ],
+   "null_combinations": [],
+   "seconds": 0.015493999933823943,
+   "pathway_overlap": [
+    {
+     "covariate": "WT",
+     "outcome": "null",
+     "relative_eigenvalue": 5.334621633323877e-14
+    }
+   ]
+  },
+  {
+   "model": "linear_trajectory",
+   "state": "locally_identified_at_tested_points",
+   "null_dimension": 0,
+   "weak_dimension": 0,
+   "indeterminate_dimension": 0,
+   "eigenvalues": [
+    2128.9106292343613,
+    1221.5944115166412,
+    8.001938158103224,
+    2.997782219650851,
+    2.3555148015369762,
+    2.1192397031480645
+   ],
+   "null_combinations": [],
+   "seconds": 0.013664291938766837,
+   "pathway_overlap": [
+    {
+     "covariate": "WT",
+     "outcome": "separable",
+     "relative_eigenvalue": 0.5545246594574147
+    }
+   ]
+  }
+ ]
+}

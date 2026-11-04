@@ -2250,6 +2250,18 @@
     336,
     339
    ]
+  },
+  {
+   "command": "just covariate-trajectories-exactness",
+   "seconds": 2.0,
+   "after": []
+  },
+  {
+   "command": "just covariate-trajectories-recovery-smoke",
+   "seconds": 30.0,
+   "after": [
+    342
+   ]
   }
  ],
  "epilogue": [

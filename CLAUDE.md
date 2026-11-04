@@ -530,7 +530,16 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   predicted, never read) or on all of them (retrospective), by the Laplace posterior with
   optional parameter draws. `validation/frem/longitudinal/` is the evidence (the weight/paracetamol
   example after Krzyzanski et al. 2019, built as a composition, with baseline, interpolation and
-  frozen plug-in controls). Categorical baseline covariates (#302, `frem.categorical`) take the
+  frozen plug-in controls). A trajectory may instead be a **curve** (#216,
+  `docs/covariate-trajectories.md`): `frem.trajectories[].curve` names an individual parameter that
+  is an explicit function of a clock, observed through an output port that is exactly it (the
+  response reading the curve does not inherit its effects; `TrajectorySource`), and `effects` may
+  be empty while a parameter it reads is estimated (all held is refused in `with_held_parameters`);
+  `mantra model add-trajectory` writes the named forms (linear, exponential, logistic, emax, rcs in
+  time) from ordinary ops. `mantra identifiability`'s `laplace_expected_score_information` operator
+  covers every coordinate pre-fit (unit diagonal, Monte Carlo error grouped by template subject;
+  `--held-request` holds what the fit holds), and every report carries the pathway-overlap check.
+  `validation/covariate_trajectories/` is the evidence. Categorical baseline covariates (#302, `frem.categorical`) take the
   **general location model**: relative-logit cell probabilities (a saturated cell table over several
   categoricals, additive level shifts plus declared `interactions`), and a shared within-cell Omega
   whose mean the level shifts. The cells compile to a synthetic `population_mixture` (reference cell

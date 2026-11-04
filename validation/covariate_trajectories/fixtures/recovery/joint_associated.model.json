@@ -1,0 +1,451 @@
+{
+ "capability_requirements": [
+  "clock.event_time",
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "data_bindings": [],
+ "extensions": {},
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "components": [
+   {
+    "compartments": [
+     "A"
+    ],
+    "derivatives": [
+     {
+      "arg": {
+       "args": [
+        {
+         "denominator": {
+          "id": "V_i",
+          "op": "individual"
+         },
+         "numerator": {
+          "id": "CL_i",
+          "op": "individual"
+         },
+         "op": "divide"
+        },
+        {
+         "id": "A",
+         "op": "state"
+        }
+       ],
+       "op": "multiply"
+      },
+      "op": "negate"
+     }
+    ],
+    "dosing": {
+     "iv": {
+      "compartment": "A"
+     },
+     "mode": "routes"
+    },
+    "id": "PK",
+    "kind": "generic_ode"
+   }
+  ],
+  "endpoints": [
+   {
+    "component": "PK",
+    "id": "CONC",
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    },
+    "prediction": {
+     "output": {
+      "id": "CP"
+     }
+    },
+    "unit": {
+     "symbol": "mg/L"
+    }
+   },
+   {
+    "component": "PK",
+    "id": "WT_OBS",
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_W"
+    },
+    "prediction": {
+     "output": {
+      "id": "WT_OUT"
+     }
+    },
+    "unit": {
+     "symbol": "kg"
+    }
+   }
+  ],
+  "frem": {
+   "trajectories": [
+    {
+     "associated_effects": [
+      "ETA_CL"
+     ],
+     "covariate": "WT",
+     "curve": "WT_i",
+     "domain": "positive",
+     "effects": [
+      "ETA_W0",
+      "ETA_WMAX"
+     ],
+     "endpoint": "WT_OBS",
+     "scale": "identity",
+     "structural": true,
+     "structural_parameters": [
+      "BWCL"
+     ],
+     "time_origin": 0.0,
+     "window": {
+      "end": 168.0,
+      "start": 0.0
+     }
+    }
+   ]
+  },
+  "id": "weight-pk",
+  "individual_parameters": [
+   {
+    "expression": {
+     "args": [
+      {
+       "id": "CL0",
+       "op": "fixed"
+      },
+      {
+       "base": {
+        "denominator": {
+         "id": "WREF",
+         "op": "fixed"
+        },
+        "numerator": {
+         "id": "WT_i",
+         "op": "individual"
+        },
+        "op": "divide"
+       },
+       "exponent": {
+        "id": "BWCL",
+        "op": "fixed"
+       },
+       "op": "pow"
+      },
+      {
+       "arg": {
+        "id": "ETA_CL",
+        "op": "random_effect"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    }
+   },
+   {
+    "expression": {
+     "args": [
+      {
+       "id": "V0",
+       "op": "fixed"
+      },
+      {
+       "arg": {
+        "id": "ETA_V",
+        "op": "random_effect"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    }
+   },
+   {
+    "expression": {
+     "args": [
+      {
+       "args": [
+        {
+         "id": "W0",
+         "op": "fixed"
+        },
+        {
+         "arg": {
+          "id": "ETA_W0",
+          "op": "random_effect"
+         },
+         "op": "exp"
+        }
+       ],
+       "op": "multiply"
+      },
+      {
+       "denominator": {
+        "args": [
+         {
+          "op": "constant",
+          "value": 1.0
+         },
+         {
+          "base": {
+           "denominator": {
+            "id": "T50",
+            "op": "fixed"
+           },
+           "numerator": {
+            "op": "time",
+            "unit": {
+             "symbol": "h"
+            }
+           },
+           "op": "divide"
+          },
+          "exponent": {
+           "id": "HILL",
+           "op": "fixed"
+          },
+          "op": "pow"
+         }
+        ],
+        "op": "add"
+       },
+       "numerator": {
+        "args": [
+         {
+          "args": [
+           {
+            "id": "WMAX",
+            "op": "fixed"
+           },
+           {
+            "arg": {
+             "id": "ETA_WMAX",
+             "op": "random_effect"
+            },
+            "op": "exp"
+           }
+          ],
+          "op": "multiply"
+         },
+         {
+          "base": {
+           "denominator": {
+            "id": "T50",
+            "op": "fixed"
+           },
+           "numerator": {
+            "op": "time",
+            "unit": {
+             "symbol": "h"
+            }
+           },
+           "op": "divide"
+          },
+          "exponent": {
+           "id": "HILL",
+           "op": "fixed"
+          },
+          "op": "pow"
+         }
+        ],
+        "op": "multiply"
+       },
+       "op": "divide"
+      }
+     ],
+     "op": "add"
+    },
+    "id": "WT_i",
+    "unit": {
+     "symbol": "kg"
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "expression": {
+      "denominator": {
+       "id": "V_i",
+       "op": "individual"
+      },
+      "numerator": {
+       "id": "A",
+       "op": "state"
+      },
+      "op": "divide"
+     },
+     "id": "CP",
+     "unit": {
+      "symbol": "mg/L"
+     }
+    },
+    {
+     "expression": {
+      "id": "WT_i",
+      "op": "individual"
+     },
+     "id": "WT_OUT",
+     "unit": {
+      "symbol": "kg"
+     }
+    }
+   ]
+  },
+  "parameters": [
+   {
+    "domain": "positive",
+    "id": "CL0",
+    "role": "structural",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "value": 0.3
+   },
+   {
+    "domain": "positive",
+    "id": "V0",
+    "role": "structural",
+    "unit": {
+     "symbol": "L"
+    },
+    "value": 3.0
+   },
+   {
+    "domain": "real",
+    "id": "BWCL",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.75
+   },
+   {
+    "domain": "positive",
+    "id": "WREF",
+    "role": "structural",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 3.2
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_PROP",
+    "role": "residual",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.15
+   },
+   {
+    "domain": "positive",
+    "id": "W0",
+    "role": "structural",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 3.2
+   },
+   {
+    "domain": "positive",
+    "id": "WMAX",
+    "role": "structural",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 1.5
+   },
+   {
+    "domain": "positive",
+    "id": "T50",
+    "role": "structural",
+    "unit": {
+     "symbol": "h"
+    },
+    "value": 120.0
+   },
+   {
+    "domain": "positive",
+    "id": "HILL",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 2.0
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_W",
+    "role": "residual",
+    "unit": {
+     "symbol": "kg"
+    },
+    "value": 0.06
+   }
+  ],
+  "random_effects": [
+   {
+    "covariance": [
+     [
+      0.09,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.04,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.01,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.09
+     ]
+    ],
+    "effects": [
+     "ETA_CL",
+     "ETA_V",
+     "ETA_W0",
+     "ETA_WMAX"
+    ],
+    "id": "IIV",
+    "structure": {
+     "blocks": [
+      [
+       "ETA_V"
+      ],
+      [
+       "ETA_CL",
+       "ETA_W0",
+       "ETA_WMAX"
+      ]
+     ],
+     "kind": "block_diagonal"
+    }
+   }
+  ]
+ }
+}

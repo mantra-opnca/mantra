@@ -1260,6 +1260,11 @@ enum Command {
         request: PathBuf,
         #[arg(long)]
         fit_report: Option<PathBuf>,
+        /// The parameters a fit holds (`mantra.held-parameter-request/v1alpha1`), held in the
+        /// assessed plan too, so the operator's coordinates are the ones the fit estimates (issue
+        /// #216): a held reference weight is no null of the design.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -6168,6 +6173,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             events,
             request,
             fit_report,
+            held_request,
             threads,
             output,
             zero_variance: _,
@@ -6185,6 +6191,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let source_model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let start_plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&start_plan, population, generic_ode_solver)?;
+            let (start_plan, _) =
+                apply_held_request(start_plan, &package, held_request.as_deref())?;
             let _phase = ctx.progress.phase("identifiability");
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
@@ -6197,6 +6205,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     let (_, fitted_hash, plan) =
                         fit::compile_fitted_plan(&package, &fitted, &population)
                             .map_err(anyhow::Error::msg)?;
+                    let (plan, _) = apply_held_request(plan, &package, held_request.as_deref())?;
                     (plan, Some(fitted_hash))
                 }
                 (identifiability::AssessmentMode::PostFit, None) => {

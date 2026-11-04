@@ -402,8 +402,19 @@ the tutorials' binary case against Pharmpy's post-processing of their surrogate.
 ## Longitudinal FREM: trajectories measured with error
 
 A covariate that changes over time and is measured with error, such as a neonate's weight, is a
-**trajectory**. It is a `generic_ode` state `q(t) = g(t; alpha, b_i)` whose dynamics and initial
-value carry the trajectory's own subject-level random effects `b_i`. Its measurements are the
+**trajectory** `q(t) = g(t; alpha, b_i)`, with population parameters `alpha` and subject-level
+random effects `b_i`. It is one of two things:
+
+- a `generic_ode` **state** whose dynamics and initial value carry them;
+- a **curve** (issue #216): an individual parameter that is an explicit function of a clock,
+  declared as `curve` in place of `state` and observed through an output port that is exactly that
+  parameter. `mantra model add-trajectory` writes the named forms (linear, exponential approach,
+  logistic, sigmoid Emax, a restricted cubic spline in time) from ordinary operations.
+  [`docs/covariate-trajectories.md`](covariate-trajectories.md) is the contract and the resolution
+  of issue #216's questions.
+
+`b_i` may be empty when `alpha` is estimated: a population curve. Holding every parameter of such
+a trajectory is refused, since a trajectory with nothing to estimate is a known function of time. Its measurements are the
 event document's `covariate_measurement` records (`docs/data-binding.md`). Each one is scored by
 the endpoint the trajectory names, with additive Gaussian error on a fixed identity
 (`additive_normal`) or log (`log_normal`) scale. That error is distinct from the
@@ -430,8 +441,9 @@ effects together, under the joint Omega:
 
 `L_i = ∫ p(y_i | eta_i, q_i(.)) Π_{k in O_i} p(c_ik | q_i(t_ik)) phi((eta_i, b_i); 0, Omega)`.
 
-- **One solve.** The trajectory is a state of the same solve as the response, so it is evaluated
-  at every time the response solver needs it, with its derivatives through `alpha` and `b_i`. No
+- **One solve.** The trajectory is a state of the same solve as the response, or a curve the
+  response's dynamics read at the solver's own time, so it is evaluated at every time the response
+  solver needs it, with its derivatives through `alpha` and `b_i`. No
   trajectory is fitted alone, frozen at its empirical Bayes prediction and plugged in.
 - **Exact only where proven.** Laplace is exact only where the model is linear-Gaussian in
   `(eta, b)`, as the linear oracle is. For nonlinear trajectories it is the declared
@@ -492,6 +504,10 @@ recorded.
 - A missing `initial_state`.
 - A time origin other than the subject's time zero.
 - A trajectory that is also a baseline FREM covariate.
+- A curve observed through anything but an output port that is exactly the curve, a curve that
+  reads a state or a processed value, and a trajectory declared as both or neither of a state and
+  a curve.
+- A trajectory that reads no random effect and no population parameter.
 
 **What binding refuses.** The event document must declare the trajectory's covariate under
 `measured_covariates`, in the endpoint's unit, and every measured covariate it declares must
@@ -515,7 +531,13 @@ covariates in the same section bring the baseline stage's rules.
   covariance and the error are four unknowns against three moments. A repeat or a third time
   identifies them. The identification section of
   [`validation/frem/longitudinal/exactness/`](../validation/frem/longitudinal/exactness/README.md)
-  shows each null, and `mantra identifiability` assesses a design before it is fitted.
+  shows each null. Before a fit, `mantra identifiability` sees them with its
+  `laplace_expected_score_information` operator, which covers every coordinate together (issue
+  #216). Hold what the fit holds (`--held-request`). The separately named fixed-effect, Omega and
+  residual operators cannot see a null that mixes their blocks, such as the two-times one
+  ([`validation/covariate_trajectories/exactness/`](../validation/covariate_trajectories/exactness/README.md)).
+  The identifiability report also carries the pathway-overlap check of any trajectory that declares
+  both pathways.
 - **The worked example.**
   [`validation/frem/longitudinal/`](../validation/frem/longitudinal/README.md) is a neonatal
   weight/paracetamol model after Krzyzanski et al. (2019), built as a composition (issue #34)

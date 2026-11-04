@@ -1,6 +1,6 @@
 # Identifiability assessment (issue #61)
 
-`mantra identifiability MODEL EVENTS --request REQUEST [--fit-report FIT] [--threads N] [--output F]`
+`mantra identifiability MODEL EVENTS --request REQUEST [--fit-report FIT] [--held-request HELD] [--threads N] [--output F]`
 asks what a declared, **named** local information operator can say about a model and an event
 design. It is a G1 research deliverable: it classifies, attributes and probes; it does not own an
 information algorithm, and it never emits an unqualified "identifiable".
@@ -14,7 +14,9 @@ The library entry points are `mantra_identifiability::assess` (pre-fit, or a fit
 start) and `assess_post_fit` (fitted plan plus the package's own starting plan). Both consume a
 compiled `ExecutableModelPlan`; the CLI compiles it (`compile_checked`, or
 `mantra_fit::compile_fitted_plan` for `--fit-report`). The request is separate from the model, the
-event document and `RuntimePolicy`. In R it is `mantra_identifiability(model, events, request =,
+event document and `RuntimePolicy`. `--held-request` takes the same held-parameter request a fit
+does and holds it in the assessed plan (issue #216), so the operator's coordinates are the ones the
+fit estimates: a reference value held by convention is not reported as a null of the design. In R it is `mantra_identifiability(model, events, request =,
 fit_report =)`, which runs this command in process (issue #43); a fit result from `mantra_fit()`
 can be passed as `fit_report` directly.
 

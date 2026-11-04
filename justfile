@@ -1214,6 +1214,35 @@ frem-longitudinal-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode full
     python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode full
 
+# Curve trajectories (issue #216): the linear curve against a NumPy oracle and the state trajectory
+# it replaces, every form `mantra model add-trajectory` writes, the refusals, the pre-fit
+# identification of a sparse trajectory over every coordinate, and the overlap check in the
+# identifiability report. About 2 s. validation/covariate_trajectories/exactness/README.md.
+covariate-trajectories-exactness:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/covariate_trajectories_evidence.py . --page exactness
+    python3 validation/scripts/render_covariate_trajectories.py . --page exactness
+
+# Curve-trajectory recovery (issue #216), the every-commit slice: the fixtures are what
+# `covariate_trajectories_data.py` writes through `mantra model add-trajectory`, then two replicates
+# of 12 subjects of the three-weight and the population scenarios. About 30 s.
+# validation/covariate_trajectories/README.smoke.md. The full study is
+# `just covariate-trajectories-recovery` (on demand).
+covariate-trajectories-recovery-smoke:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/covariate_trajectories_data.py . --check
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_trajectories_evidence.py . --page recovery --mode smoke
+    python3 validation/scripts/render_covariate_trajectories.py . --page recovery --mode smoke
+
+# On demand (issue #216): curve-trajectory recovery, the full tier (50 replicates of 40 subjects of
+# the design-density grid, the associated and the population scenarios). About 2.6 h with two
+# workers. Run it on a clean tree (`just on-demand covariate-trajectories-recovery`) and commit the
+# reports.
+covariate-trajectories-recovery:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_trajectories_evidence.py . --page recovery --mode full
+    python3 validation/scripts/render_covariate_trajectories.py . --page recovery --mode full
+
 # Replicated recovery of a switch instant that moves with the parameters (issue #303, Stage 7),
 # the smoke tier: one replicate per arm, validation/clocks/replicates/README.smoke.md. About 70 s.
 clocks-replicates-smoke:
@@ -1721,6 +1750,9 @@ validation-serial:
     # Longitudinal FREM (issue #212, Stage 2): validation/frem/longitudinal/.
     just frem-longitudinal-exactness
     just frem-longitudinal-recovery-smoke
+    # Issue #216: curve trajectories, validation/covariate_trajectories/.
+    just covariate-trajectories-exactness
+    just covariate-trajectories-recovery-smoke
     # Categorical FREM (issue #302): validation/frem/categorical/.
     just frem-categorical-exactness
     just frem-categorical-recovery-smoke

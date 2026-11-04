@@ -137,6 +137,15 @@
   "covariate-series-breakpoint-spike": {
    "class": "record"
   },
+  "covariate-trajectories-exactness": {
+   "class": "core"
+  },
+  "covariate-trajectories-recovery": {
+   "class": "heavy"
+  },
+  "covariate-trajectories-recovery-smoke": {
+   "class": "core"
+  },
   "covariates": {
    "class": "core"
   },

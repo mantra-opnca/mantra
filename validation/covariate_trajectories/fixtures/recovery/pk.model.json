@@ -1,0 +1,239 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "weight-pk",
+  "parameters": [
+   {
+    "id": "CL0",
+    "value": 0.3,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "V0",
+    "value": 3.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "BWCL",
+    "value": 0.75,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "WREF",
+    "value": 3.2,
+    "unit": {
+     "symbol": "kg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.15,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_CL",
+     "ETA_V"
+    ],
+    "structure": {
+     "kind": "block_diagonal",
+     "blocks": [
+      [
+       "ETA_CL"
+      ],
+      [
+       "ETA_V"
+      ]
+     ]
+    },
+    "covariance": [
+     [
+      0.09,
+      0.0
+     ],
+     [
+      0.0,
+      0.04
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL0"
+      },
+      {
+       "op": "pow",
+       "base": {
+        "op": "divide",
+        "numerator": {
+         "op": "covariate",
+         "id": "WT"
+        },
+        "denominator": {
+         "op": "fixed",
+         "id": "WREF"
+        }
+       },
+       "exponent": {
+        "op": "fixed",
+        "id": "BWCL"
+       }
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "V0"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_V"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "covariates": [
+   {
+    "id": "WT",
+    "imputation": {
+     "smooth": {
+      "curve": "linear"
+     }
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PK",
+    "compartments": [
+     "A"
+    ],
+    "derivatives": [
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "individual",
+          "id": "CL_i"
+         },
+         "denominator": {
+          "op": "individual",
+          "id": "V_i"
+         }
+        },
+        {
+         "op": "state",
+         "id": "A"
+        }
+       ]
+      }
+     }
+    ],
+    "dosing": {
+     "mode": "routes",
+     "iv": {
+      "compartment": "A"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "CONC",
+    "component": "PK",
+    "prediction": {
+     "output": {
+      "id": "CP"
+     }
+    },
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    },
+    "unit": {
+     "symbol": "mg/L"
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "id": "CP",
+     "unit": {
+      "symbol": "mg/L"
+     },
+     "expression": {
+      "op": "divide",
+      "numerator": {
+       "op": "state",
+       "id": "A"
+      },
+      "denominator": {
+       "op": "individual",
+       "id": "V_i"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "data_bindings": [],
+ "capability_requirements": [],
+ "extensions": {}
+}
