@@ -889,7 +889,7 @@
         -0.0358760658997529
       ],
       "eta_standard_errors": [
-        0.13487626612849699
+        0.134876266128497
       ],
       "individual_parameters": [
         {
@@ -982,7 +982,7 @@
         }
       ],
       "individual_shrinkage_percent": [
-        54.52098208808715
+        54.52098208808712
       ],
       "information_distance": 0.19415272399457909,
       "mean_leverage": 0.029971444448796465

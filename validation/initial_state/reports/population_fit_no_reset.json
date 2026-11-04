@@ -3479,7 +3479,7 @@
           "near-boundary IIV correlation -1.000 between ETA_CL and ETA_A0",
           "near-boundary IIV correlation -1.000 between ETA_V and ETA_A0",
           "4 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
-          "the Omega expected-information metric block had a coordinate with negligible information in 62 of 70 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
+          "the Omega expected-information metric block had a coordinate with negligible information in 62 of 70 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
         ]
       },
       "metric": "regularized_rank_deficient",
@@ -3493,7 +3493,7 @@
     "near-boundary IIV correlation -1.000 between ETA_CL and ETA_A0",
     "near-boundary IIV correlation -1.000 between ETA_V and ETA_A0",
     "4 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
-    "the Omega expected-information metric block had a coordinate with negligible information in 62 of 70 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
+    "the Omega expected-information metric block had a coordinate with negligible information in 62 of 70 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
   ],
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",

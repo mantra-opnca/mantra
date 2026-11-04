@@ -11,47 +11,47 @@
   "rows": [
     {
       "oracle_state": 0.4157903414946807,
-      "production_state": 0.4157903414946821,
-      "sensitivity_max_abs_error": 1.0547118733938987e-15,
-      "state_abs_error": 1.3877787807814457e-15,
+      "production_state": 0.41579034149468175,
+      "sensitivity_max_abs_error": 7.216449660063518e-16,
+      "state_abs_error": 1.0547118733938987e-15,
       "time": 2.0
     },
     {
       "oracle_state": 1.1160305077646062,
-      "production_state": 1.1160305077646113,
+      "production_state": 1.11603050776461,
       "sensitivity_max_abs_error": null,
-      "state_abs_error": 5.10702591327572e-15,
+      "state_abs_error": 3.774758283725532e-15,
       "time": 5.0
     },
     {
       "oracle_state": 0.9260953113847188,
-      "production_state": 0.926095311384722,
+      "production_state": 0.9260953113847211,
       "sensitivity_max_abs_error": null,
-      "state_abs_error": 3.219646771412954e-15,
+      "state_abs_error": 2.3314683517128287e-15,
       "time": 8.0
     },
     {
       "oracle_state": 0.9376716022227246,
-      "production_state": 0.9376716022227247,
+      "production_state": 0.9376716022227237,
       "sensitivity_max_abs_error": null,
-      "state_abs_error": 1.1102230246251565e-16,
+      "state_abs_error": 8.881784197001252e-16,
       "time": 12.0
     },
     {
       "oracle_state": 1.0237189553726107,
-      "production_state": 1.0237189553726092,
+      "production_state": 1.0237189553726078,
       "sensitivity_max_abs_error": null,
-      "state_abs_error": 1.5543122344752192e-15,
+      "state_abs_error": 2.886579864025407e-15,
       "time": 18.0
     },
     {
       "oracle_state": 0.4679358585193582,
-      "production_state": 0.46793585851935704,
+      "production_state": 0.46793585851935615,
       "sensitivity_max_abs_error": null,
-      "state_abs_error": 1.1657341758564144e-15,
+      "state_abs_error": 2.0539125955565396e-15,
       "time": 30.0
     }
   ],
-  "sensitivity_max_abs_error": 1.0547118733938987e-15,
-  "state_max_abs_error": 5.10702591327572e-15
+  "sensitivity_max_abs_error": 7.216449660063518e-16,
+  "state_max_abs_error": 3.774758283725532e-15
 }

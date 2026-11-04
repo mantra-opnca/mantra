@@ -318,15 +318,15 @@
     "eigenvalues": [
       341309.5684410869,
       168300.93450047454,
-      53566.312527060516,
+      53566.31252706052,
       19851.614153270144,
-      2699.1668566923518,
-      2316.7317377537534,
-      20.07377280169206,
-      17.61795176129898,
-      0.4989195769160713,
-      0.07066775412911327,
-      9.509777375075347e-12,
+      2699.1668566923527,
+      2316.7317377537543,
+      20.073772801691625,
+      17.617951761298322,
+      0.4989195769156166,
+      0.07066775412912593,
+      9.93270615393331e-12,
       0.0
     ],
     "directions": [
@@ -336,13 +336,13 @@
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 0.024095156860225297,
-            "squared_loading": 0.0005805765841188622
+            "loading": 0.0240951568602253,
+            "squared_loading": 0.0005805765841188624
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": -0.026070294177604387,
-            "squared_loading": 0.0006796602385068332
+            "loading": -0.02607029417760439,
+            "squared_loading": 0.0006796602385068333
           },
           {
             "parameter": "log_V_PARENT",
@@ -351,8 +351,8 @@
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": -0.029399546667434023,
-            "squared_loading": 0.0008643333442506309
+            "loading": -0.029399546667434027,
+            "squared_loading": 0.0008643333442506312
           },
           {
             "parameter": "log_V_TISSUE",
@@ -361,8 +361,8 @@
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": 0.203952821981216,
-            "squared_loading": 0.04159675359410159
+            "loading": 0.20395282198121595,
+            "squared_loading": 0.04159675359410156
           },
           {
             "parameter": "log_K_BILIARY",
@@ -371,8 +371,8 @@
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 0.0878449397959885,
-            "squared_loading": 0.007716733447760843
+            "loading": 0.08784493979598848,
+            "squared_loading": 0.0077167334477608405
           },
           {
             "parameter": "log_K_EHC",
@@ -407,13 +407,13 @@
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": -0.026338682712225583,
-            "squared_loading": 0.0006937262070152907
+            "loading": -0.02633868271222558,
+            "squared_loading": 0.0006937262070152906
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": 0.7134131893408477,
-            "squared_loading": 0.5089583787254802
+            "loading": 0.7134131893408479,
+            "squared_loading": 0.5089583787254804
           },
           {
             "parameter": "log_Q_TISSUE",
@@ -422,33 +422,33 @@
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": -0.010650927367059448,
-            "squared_loading": 0.00011344225377837591
+            "loading": -0.01065092736705945,
+            "squared_loading": 0.00011344225377837595
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": -0.6357681498551778,
-            "squared_loading": 0.4042011403702758
+            "loading": -0.6357681498551777,
+            "squared_loading": 0.4042011403702757
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": -0.01026205425589007,
-            "squared_loading": 0.00010530975755083148
+            "loading": -0.010262054255890043,
+            "squared_loading": 0.00010530975755083095
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 0.05079808439038406,
-            "squared_loading": 0.0025804453777325807
+            "loading": 0.050798084390384066,
+            "squared_loading": 0.002580445377732581
           },
           {
             "parameter": "log_K_EHC",
-            "loading": 0.03661977337018971,
-            "squared_loading": 0.0013410078016840553
+            "loading": 0.0366197733701897,
+            "squared_loading": 0.0013410078016840546
           },
           {
             "parameter": "log_K_MET",
-            "loading": -0.03649812957999199,
-            "squared_loading": 0.0013321134628378863
+            "loading": -0.036498129579992,
+            "squared_loading": 0.0013321134628378872
           },
           {
             "parameter": "log_CL_MET",
@@ -457,19 +457,19 @@
           },
           {
             "parameter": "log_V_MET",
-            "loading": 0.19713608273943042,
-            "squared_loading": 0.03886263511784756
+            "loading": 0.19713608273943045,
+            "squared_loading": 0.03886263511784757
           }
         ]
       },
       {
         "index": 2,
-        "eigenvalue": 53566.312527060516,
+        "eigenvalue": 53566.31252706052,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 0.26486002408173553,
-            "squared_loading": 0.07015083235657753
+            "loading": 0.2648600240817355,
+            "squared_loading": 0.0701508323565775
           },
           {
             "parameter": "log_CL_RENAL",
@@ -478,13 +478,13 @@
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": 0.12027948163039219,
-            "squared_loading": 0.014467153701275852
+            "loading": 0.12027948163039222,
+            "squared_loading": 0.014467153701275859
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": -0.05774183540961959,
-            "squared_loading": 0.0033341195564715984
+            "loading": -0.05774183540961958,
+            "squared_loading": 0.0033341195564715975
           },
           {
             "parameter": "log_V_TISSUE",
@@ -493,8 +493,8 @@
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": -0.0935096800280056,
-            "squared_loading": 0.008744060258939989
+            "loading": -0.09350968002800558,
+            "squared_loading": 0.008744060258939985
           },
           {
             "parameter": "log_K_BILIARY",
@@ -503,13 +503,13 @@
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": -0.025731885985268373,
-            "squared_loading": 0.000662129956358851
+            "loading": -0.02573188598526837,
+            "squared_loading": 0.0006621299563588507
           },
           {
             "parameter": "log_K_EHC",
-            "loading": -0.003004853374458602,
-            "squared_loading": 9.029143801995249e-6
+            "loading": -0.003004853374458608,
+            "squared_loading": 9.029143801995283e-6
           },
           {
             "parameter": "log_K_MET",
@@ -523,8 +523,8 @@
           },
           {
             "parameter": "log_V_MET",
-            "loading": -0.3353478190344422,
-            "squared_loading": 0.11245815973115701
+            "loading": -0.3353478190344423,
+            "squared_loading": 0.11245815973115704
           }
         ]
       },
@@ -539,18 +539,18 @@
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": -0.00605262383943637,
-            "squared_loading": 0.00003663425534171347
+            "loading": -0.006052623839436371,
+            "squared_loading": 0.00003663425534171348
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": -0.04807574909927822,
-            "squared_loading": 0.0023112776514567506
+            "loading": -0.04807574909927826,
+            "squared_loading": 0.0023112776514567545
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": 0.012560998902424882,
-            "squared_loading": 0.0001577786934267191
+            "loading": 0.012560998902424875,
+            "squared_loading": 0.0001577786934267189
           },
           {
             "parameter": "log_V_TISSUE",
@@ -559,8 +559,8 @@
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": 0.0508373935033393,
-            "squared_loading": 0.002584440578213365
+            "loading": 0.05083739350333924,
+            "squared_loading": 0.0025844405782133586
           },
           {
             "parameter": "log_K_BILIARY",
@@ -569,23 +569,23 @@
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": -0.02789519229886052,
-            "squared_loading": 0.0007781417533904072
+            "loading": -0.027895192298860522,
+            "squared_loading": 0.0007781417533904073
           },
           {
             "parameter": "log_K_EHC",
-            "loading": -0.03291514828915122,
-            "squared_loading": 0.0010834069868968146
+            "loading": -0.03291514828915123,
+            "squared_loading": 0.001083406986896815
           },
           {
             "parameter": "log_K_MET",
-            "loading": -0.15803816641919877,
-            "squared_loading": 0.024976062045142366
+            "loading": -0.15803816641919868,
+            "squared_loading": 0.024976062045142338
           },
           {
             "parameter": "log_CL_MET",
-            "loading": -0.07942194183650308,
-            "squared_loading": 0.006307844845080879
+            "loading": -0.07942194183650307,
+            "squared_loading": 0.006307844845080877
           },
           {
             "parameter": "log_V_MET",
@@ -596,463 +596,463 @@
       },
       {
         "index": 4,
-        "eigenvalue": 2699.1668566923518,
+        "eigenvalue": 2699.1668566923527,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": -0.09137908671645201,
-            "squared_loading": 0.008350137489132856
+            "loading": -0.09137908671645202,
+            "squared_loading": 0.008350137489132858
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": -0.06539932856982114,
-            "squared_loading": 0.004277072177383424
+            "loading": -0.06539932856982111,
+            "squared_loading": 0.00427707217738342
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": 0.0672469537628188,
-            "squared_loading": 0.00452215279037869
+            "loading": 0.06724695376281876,
+            "squared_loading": 0.004522152790378685
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": -0.014638026799500773,
-            "squared_loading": 0.00021427182858290285
+            "loading": -0.014638026799500757,
+            "squared_loading": 0.00021427182858290239
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": -0.05904862083187823,
-            "squared_loading": 0.0034867396221469234
+            "loading": -0.05904862083187824,
+            "squared_loading": 0.003486739622146925
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": 0.07183902243838297,
-            "squared_loading": 0.005160845144902492
+            "loading": 0.07183902243838293,
+            "squared_loading": 0.005160845144902486
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": 0.8352369462371607,
-            "squared_loading": 0.6976207563595777
+            "loading": 0.8352369462371608,
+            "squared_loading": 0.6976207563595779
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 0.17734252967170178,
-            "squared_loading": 0.031450372830358425
+            "loading": 0.17734252967170164,
+            "squared_loading": 0.03145037283035838
           },
           {
             "parameter": "log_K_EHC",
-            "loading": 0.10448817990742054,
-            "squared_loading": 0.010917779740365481
+            "loading": 0.10448817990742036,
+            "squared_loading": 0.010917779740365445
           },
           {
             "parameter": "log_K_MET",
-            "loading": 0.48201297225863615,
-            "squared_loading": 0.23233650542560474
+            "loading": 0.48201297225863626,
+            "squared_loading": 0.23233650542560486
           },
           {
             "parameter": "log_CL_MET",
-            "loading": -0.0288389198095778,
-            "squared_loading": 0.0008316832957832589
+            "loading": -0.02883891980957782,
+            "squared_loading": 0.0008316832957832599
           },
           {
             "parameter": "log_V_MET",
-            "loading": 0.028838919809577812,
-            "squared_loading": 0.0008316832957832596
+            "loading": 0.028838919809577816,
+            "squared_loading": 0.0008316832957832597
           }
         ]
       },
       {
         "index": 5,
-        "eigenvalue": 2316.7317377537534,
+        "eigenvalue": 2316.7317377537543,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 0.06161994318128812,
-            "squared_loading": 0.003797017397665176
+            "loading": 0.061619943181288106,
+            "squared_loading": 0.0037970173976651744
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": 0.03300955417563116,
-            "squared_loading": 0.0010896306668739285
+            "loading": 0.03300955417563105,
+            "squared_loading": 0.0010896306668739212
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": -0.03925328445447072,
-            "squared_loading": 0.0015408203404635925
+            "loading": -0.03925328445447095,
+            "squared_loading": 0.001540820340463611
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": -0.03569680772481223,
-            "squared_loading": 0.0012742620817422139
+            "loading": -0.035696807724812235,
+            "squared_loading": 0.0012742620817422145
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": 0.030671852507536217,
-            "squared_loading": 0.0009407625362440557
+            "loading": 0.030671852507536186,
+            "squared_loading": 0.0009407625362440539
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": 0.011268685496115715,
-            "squared_loading": 0.00012698327281036867
+            "loading": 0.011268685496115467,
+            "squared_loading": 0.00012698327281036309
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": -0.13825679630838963,
-            "squared_loading": 0.019114941725459543
+            "loading": -0.1382567963083894,
+            "squared_loading": 0.01911494172545948
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 0.7654874443492884,
-            "squared_loading": 0.585971027456405
+            "loading": 0.7654874443492886,
+            "squared_loading": 0.5859710274564053
           },
           {
             "parameter": "log_K_EHC",
-            "loading": 0.5933091773741537,
-            "squared_loading": 0.35201577995639494
+            "loading": 0.5933091773741536,
+            "squared_loading": 0.3520157799563948
           },
           {
             "parameter": "log_K_MET",
-            "loading": -0.13762150096124556,
-            "squared_loading": 0.018939677526826112
+            "loading": -0.13762150096124542,
+            "squared_loading": 0.018939677526826074
           },
           {
             "parameter": "log_CL_MET",
-            "loading": 0.08714670687729711,
-            "squared_loading": 0.007594548519557544
+            "loading": 0.08714670687729707,
+            "squared_loading": 0.007594548519557537
           },
           {
             "parameter": "log_V_MET",
-            "loading": -0.08714670687729713,
-            "squared_loading": 0.007594548519557547
+            "loading": -0.08714670687729709,
+            "squared_loading": 0.007594548519557539
           }
         ]
       },
       {
         "index": 6,
-        "eigenvalue": 20.07377280169206,
+        "eigenvalue": 20.073772801691625,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": -0.00513529728820089,
-            "squared_loading": 0.000026371278238203414
+            "loading": -0.005135297288202263,
+            "squared_loading": 0.000026371278238217516
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": 0.52282127328898,
-            "squared_loading": 0.27334208380351027
+            "loading": 0.5228212732889711,
+            "squared_loading": 0.273342083803501
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": -0.4083999822869612,
-            "squared_loading": 0.16679054553199024
+            "loading": -0.4083999822869089,
+            "squared_loading": 0.1667905455319475
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": -0.1916666907778669,
-            "squared_loading": 0.03673612035373845
+            "loading": -0.19166669077800114,
+            "squared_loading": 0.036736120353789904
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": 0.5301502032820087,
-            "squared_loading": 0.28105923803995514
+            "loading": 0.5301502032820341,
+            "squared_loading": 0.28105923803998206
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": -0.452904803507115,
-            "squared_loading": 0.20512276103981844
+            "loading": -0.4529048035070502,
+            "squared_loading": 0.20512276103975977
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": 0.10191490975247701,
-            "squared_loading": 0.010386648829855533
+            "loading": 0.10191490975247222,
+            "squared_loading": 0.010386648829854557
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 0.062485753192731724,
-            "squared_loading": 0.0039044693520629828
+            "loading": 0.06248575319281342,
+            "squared_loading": 0.003904469352073193
           },
           {
             "parameter": "log_K_EHC",
-            "loading": -0.11130288151017886,
-            "squared_loading": 0.012388331432468916
+            "loading": -0.11130288151029694,
+            "squared_loading": 0.0123883314324952
           },
           {
             "parameter": "log_K_MET",
-            "loading": 0.07209361148585748,
-            "squared_loading": 0.005197488817073762
+            "loading": 0.0720936114858424,
+            "squared_loading": 0.005197488817071587
           },
           {
             "parameter": "log_CL_MET",
-            "loading": -0.05022918236089103,
-            "squared_loading": 0.0025229707606436464
+            "loading": -0.0502291823608867,
+            "squared_loading": 0.0025229707606432114
           },
           {
             "parameter": "log_V_MET",
-            "loading": 0.05022918236089104,
-            "squared_loading": 0.002522970760643648
+            "loading": 0.05022918236088671,
+            "squared_loading": 0.0025229707606432123
           }
         ]
       },
       {
         "index": 7,
-        "eigenvalue": 17.61795176129898,
+        "eigenvalue": 17.617951761298322,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 0.005741469721283861,
-            "squared_loading": 0.000032964474560419375
+            "loading": 0.005741469721282674,
+            "squared_loading": 0.00003296447456040575
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": 0.040975271640003766,
-            "squared_loading": 0.0016789728859720968
+            "loading": 0.040975271640125925,
+            "squared_loading": 0.001678972885982108
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": -0.2191547865172572,
-            "squared_loading": 0.048028820453424576
+            "loading": -0.21915478651733206,
+            "squared_loading": 0.04802882045345739
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": 0.532346462252837,
-            "squared_loading": 0.2833927558731112
+            "loading": 0.5323464622527906,
+            "squared_loading": 0.2833927558730618
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": -0.0832198905088932,
-            "squared_loading": 0.006925550176312172
+            "loading": -0.08321989050876835,
+            "squared_loading": 0.006925550176291393
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": -0.2709470568673455,
-            "squared_loading": 0.07341230762507656
+            "loading": -0.27094705686742887,
+            "squared_loading": 0.07341230762512173
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": 0.026804933781704843,
-            "squared_loading": 0.0007185044750415815
+            "loading": 0.026804933781727238,
+            "squared_loading": 0.000718504475042782
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": -0.44196837501677955,
-            "squared_loading": 0.1953360445149727
+            "loading": -0.44196837501677483,
+            "squared_loading": 0.1953360445149685
           },
           {
             "parameter": "log_K_EHC",
-            "loading": 0.6210669015999152,
-            "squared_loading": 0.3857240962629187
+            "loading": 0.6210669015999011,
+            "squared_loading": 0.3857240962629012
           },
           {
             "parameter": "log_K_MET",
-            "loading": 0.06268204764830722,
-            "squared_loading": 0.003929039097384656
+            "loading": 0.06268204764832148,
+            "squared_loading": 0.003929039097386445
           },
           {
             "parameter": "log_CL_MET",
-            "loading": -0.020260110577505434,
-            "squared_loading": 0.00041047208061274754
+            "loading": -0.020260110577516147,
+            "squared_loading": 0.00041047208061318165
           },
           {
             "parameter": "log_V_MET",
-            "loading": 0.020260110577505444,
-            "squared_loading": 0.00041047208061274797
+            "loading": 0.020260110577516158,
+            "squared_loading": 0.0004104720806131821
           }
         ]
       },
       {
         "index": 8,
-        "eigenvalue": 0.4989195769160713,
+        "eigenvalue": 0.4989195769156166,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 0.0035554377372456923,
-            "squared_loading": 0.000012641137503430769
+            "loading": 0.003555437737245544,
+            "squared_loading": 0.000012641137503429714
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": -0.034120119867508784,
-            "squared_loading": 0.0011641825797731676
+            "loading": -0.034120119867356004,
+            "squared_loading": 0.0011641825797627419
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": -0.18177375707992344,
-            "squared_loading": 0.033041698762951016
+            "loading": -0.18177375707973922,
+            "squared_loading": 0.03304169876288404
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": 0.6731045754632293,
-            "squared_loading": 0.4530697695095342
+            "loading": 0.6731045754634541,
+            "squared_loading": 0.45306976950983685
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": -0.21869027369814434,
-            "squared_loading": 0.04782543581016928
+            "loading": -0.21869027369785754,
+            "squared_loading": 0.047825435810043844
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": -0.2385204299473417,
-            "squared_loading": 0.056891995502264744
+            "loading": -0.23852042994715952,
+            "squared_loading": 0.056891995502177835
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": -0.031238647272145748,
-            "squared_loading": 0.000975853083393539
+            "loading": -0.03123864727214187,
+            "squared_loading": 0.0009758530833932967
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 0.4139885736420759,
-            "squared_loading": 0.17138653910620053
+            "loading": 0.41398857364207015,
+            "squared_loading": 0.17138653910619572
           },
           {
             "parameter": "log_K_EHC",
-            "loading": -0.4820828880470218,
-            "squared_loading": 0.23240391094775736
+            "loading": -0.48208288804701366,
+            "squared_loading": 0.2324039109477495
           },
           {
             "parameter": "log_K_MET",
-            "loading": 0.05679511038779601,
-            "squared_loading": 0.003225684563961935
+            "loading": 0.05679511038779909,
+            "squared_loading": 0.003225684563962284
           },
           {
             "parameter": "log_CL_MET",
-            "loading": -0.0010698122476354528,
-            "squared_loading": 1.1444982451908193e-6
+            "loading": -0.001069812247637417,
+            "squared_loading": 1.1444982451950218e-6
           },
           {
             "parameter": "log_V_MET",
-            "loading": 0.001069812247635447,
-            "squared_loading": 1.1444982451908068e-6
+            "loading": 0.0010698122476374065,
+            "squared_loading": 1.1444982451949996e-6
           }
         ]
       },
       {
         "index": 9,
-        "eigenvalue": 0.07066775412911327,
+        "eigenvalue": 0.07066775412912593,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 0.0009101710828117653,
-            "squared_loading": 8.284113999867414e-7
+            "loading": 0.0009101710828121054,
+            "squared_loading": 8.284113999873603e-7
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": 0.719037461685486,
-            "squared_loading": 0.5170148713071068
+            "loading": 0.7190374616861753,
+            "squared_loading": 0.5170148713080981
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": 0.05067424625581658,
-            "squared_loading": 0.002567879233595141
+            "loading": 0.050674246256490585,
+            "squared_loading": 0.00256787923366345
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": -0.1389378402100538,
-            "squared_loading": 0.01930372344223444
+            "loading": -0.1389378402092973,
+            "squared_loading": 0.01930372344202423
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": -0.6772358210831926,
-            "squared_loading": 0.458648357358226
+            "loading": -0.6772358210825208,
+            "squared_loading": 0.4586483573573161
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": 0.04646195327090708,
-            "squared_loading": 0.0021587131017479534
+            "loading": 0.04646195327157563,
+            "squared_loading": 0.0021587131018100773
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": -0.002303682684078716,
-            "squared_loading": 5.3069539089241175e-6
+            "loading": -0.002303682684081677,
+            "squared_loading": 5.306953908937761e-6
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": -0.014632026679761663,
-            "squared_loading": 0.00021409620475725712
+            "loading": -0.014632026679720293,
+            "squared_loading": 0.00021409620475604647
           },
           {
             "parameter": "log_K_EHC",
-            "loading": 0.00831852127012254,
-            "squared_loading": 0.00006919779612148111
+            "loading": 0.008318521270074167,
+            "squared_loading": 0.00006919779612067632
           },
           {
             "parameter": "log_K_MET",
-            "loading": 0.004126265860938575,
-            "squared_loading": 0.000017026069955147163
+            "loading": 0.004126265860944099,
+            "squared_loading": 0.000017026069955192744
           },
           {
             "parameter": "log_CL_MET",
-            "loading": 7.776470343057157e-6,
-            "squared_loading": 6.04734909964475e-11
+            "loading": 7.776470342920017e-6,
+            "squared_loading": 6.047349099431456e-11
           },
           {
             "parameter": "log_V_MET",
-            "loading": -7.776470343054746e-6,
-            "squared_loading": 6.047349099641e-11
+            "loading": -7.776470342913647e-6,
+            "squared_loading": 6.047349099421549e-11
           }
         ]
       },
       {
         "index": 10,
-        "eigenvalue": 9.509777375075347e-12,
+        "eigenvalue": 9.93270615393331e-12,
         "loadings": [
           {
             "parameter": "log_KA",
-            "loading": 8.188826237003489e-12,
-            "squared_loading": 6.705687513983672e-23
+            "loading": 8.185719973710146e-12,
+            "squared_loading": 6.700601148799723e-23
           },
           {
             "parameter": "log_CL_RENAL",
-            "loading": 0.4472135954479781,
-            "squared_loading": 0.19999999995350784
+            "loading": 0.4472135954468802,
+            "squared_loading": 0.19999999995252585
           },
           {
             "parameter": "log_V_PARENT",
-            "loading": 0.44721359508455494,
-            "squared_loading": 0.19999999962845227
+            "loading": 0.4472135950845643,
+            "squared_loading": 0.19999999962846066
           },
           {
             "parameter": "log_Q_TISSUE",
-            "loading": 0.4472135970391435,
-            "squared_loading": 0.2000000013766894
+            "loading": 0.4472135970390382,
+            "squared_loading": 0.2000000013765952
           },
           {
             "parameter": "log_V_TISSUE",
-            "loading": 0.44721359497392627,
-            "squared_loading": 0.19999999952950298
+            "loading": 0.44721359497507696,
+            "squared_loading": 0.19999999953053219
           },
           {
             "parameter": "log_CL_HEPATIC",
-            "loading": 0.4472135949541877,
-            "squared_loading": 0.19999999951184827
+            "loading": 0.4472135949542308,
+            "squared_loading": 0.1999999995118868
           },
           {
             "parameter": "log_K_BILIARY",
-            "loading": -7.16963099331738e-11,
-            "squared_loading": 5.1403608580337154e-21
+            "loading": -7.167880547644342e-11,
+            "squared_loading": 5.137851154529816e-21
           },
           {
             "parameter": "log_K_GALLBLADDER",
-            "loading": 9.490841397812676e-10,
-            "squared_loading": 9.007607043843488e-19
+            "loading": 9.489245059413706e-10,
+            "squared_loading": 9.004577179760742e-19
           },
           {
             "parameter": "log_K_EHC",
-            "loading": -1.1054945793661402e-9,
-            "squared_loading": 1.2221182650079192e-18
+            "loading": -1.1052968371309258e-9,
+            "squared_loading": 1.2216810981716283e-18
           },
           {
             "parameter": "log_K_MET",
-            "loading": 1.3049004038062877e-10,
-            "squared_loading": 1.7027650638538126e-20
+            "loading": 1.304562570146342e-10,
+            "squared_loading": 1.7018834994268298e-20
           },
           {
             "parameter": "log_CL_MET",
-            "loading": -2.481213895506962e-12,
-            "squared_loading": 6.156422395256834e-24
+            "loading": -2.480356812516522e-12,
+            "squared_loading": 6.1521699173971216e-24
           },
           {
             "parameter": "log_V_MET",
-            "loading": 2.481215902075068e-12,
-            "squared_loading": 6.1564323527101935e-24
+            "loading": 2.480350742602315e-12,
+            "squared_loading": 6.152139806327856e-24
           }
         ]
       },
@@ -1124,8 +1124,8 @@
       }
     ],
     "numerical_rank": 10,
-    "entropy_effective_rank": 2.8680877763655883,
-    "resolved_condition_number": 4829778.05998332,
+    "entropy_effective_rank": 2.868087776365588,
+    "resolved_condition_number": 4829778.059982454,
     "full_condition_number": null,
     "relative_eigenvalue_tolerance": 1e-10,
     "absolute_eigenvalue_tolerance": 0.00003413095684410869
@@ -46476,7 +46476,7 @@
             },
             {
               "parameter": "K_MET",
-              "value": 0.3
+              "value": 0.29999999999999993
             },
             {
               "parameter": "CL_MET",
@@ -46487,8 +46487,8 @@
               "value": 18.63462846846789
             }
           ],
-          "population_objective": 113.54083413008175,
-          "objective_change": -8.526512829121202e-14,
+          "population_objective": 113.54083413008195,
+          "objective_change": 1.1368683772161603e-13,
           "predictions": [
             {
               "subject": "subject-01",
@@ -46595,8 +46595,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-01",
@@ -46604,8 +46604,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-01",
@@ -46613,8 +46613,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-01",
@@ -46622,8 +46622,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-01",
@@ -46631,8 +46631,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-01",
@@ -46640,8 +46640,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-01",
@@ -46649,8 +46649,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-02",
@@ -46757,8 +46757,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-02",
@@ -46766,8 +46766,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-02",
@@ -46775,8 +46775,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-02",
@@ -46784,8 +46784,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-02",
@@ -46793,8 +46793,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-02",
@@ -46802,8 +46802,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-02",
@@ -46811,8 +46811,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-03",
@@ -46919,8 +46919,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-03",
@@ -46928,8 +46928,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-03",
@@ -46937,8 +46937,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-03",
@@ -46946,8 +46946,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-03",
@@ -46955,8 +46955,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-03",
@@ -46964,8 +46964,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-03",
@@ -46973,8 +46973,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-04",
@@ -47081,8 +47081,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-04",
@@ -47090,8 +47090,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-04",
@@ -47099,8 +47099,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-04",
@@ -47108,8 +47108,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-04",
@@ -47117,8 +47117,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-04",
@@ -47126,8 +47126,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-04",
@@ -47135,8 +47135,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-05",
@@ -47243,8 +47243,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-05",
@@ -47252,8 +47252,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-05",
@@ -47261,8 +47261,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-05",
@@ -47270,8 +47270,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-05",
@@ -47279,8 +47279,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-05",
@@ -47288,8 +47288,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-05",
@@ -47297,8 +47297,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-06",
@@ -47405,8 +47405,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-06",
@@ -47414,8 +47414,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-06",
@@ -47423,8 +47423,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-06",
@@ -47432,8 +47432,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-06",
@@ -47441,8 +47441,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-06",
@@ -47450,8 +47450,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-06",
@@ -47459,8 +47459,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-07",
@@ -47567,8 +47567,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-07",
@@ -47576,8 +47576,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-07",
@@ -47585,8 +47585,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-07",
@@ -47594,8 +47594,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-07",
@@ -47603,8 +47603,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-07",
@@ -47612,8 +47612,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-07",
@@ -47621,8 +47621,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-08",
@@ -47729,8 +47729,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-08",
@@ -47738,8 +47738,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-08",
@@ -47747,8 +47747,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-08",
@@ -47756,8 +47756,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-08",
@@ -47765,8 +47765,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-08",
@@ -47774,8 +47774,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-08",
@@ -47783,8 +47783,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-09",
@@ -47891,8 +47891,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-09",
@@ -47900,8 +47900,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-09",
@@ -47909,8 +47909,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-09",
@@ -47918,8 +47918,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-09",
@@ -47927,8 +47927,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-09",
@@ -47936,8 +47936,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-09",
@@ -47945,8 +47945,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-10",
@@ -48053,8 +48053,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-10",
@@ -48062,8 +48062,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-10",
@@ -48071,8 +48071,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-10",
@@ -48080,8 +48080,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-10",
@@ -48089,8 +48089,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-10",
@@ -48098,8 +48098,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-10",
@@ -48107,8 +48107,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-11",
@@ -48215,8 +48215,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-11",
@@ -48224,8 +48224,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-11",
@@ -48233,8 +48233,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-11",
@@ -48242,8 +48242,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-11",
@@ -48251,8 +48251,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-11",
@@ -48260,8 +48260,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-11",
@@ -48269,8 +48269,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-12",
@@ -48377,8 +48377,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-12",
@@ -48386,8 +48386,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-12",
@@ -48395,8 +48395,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-12",
@@ -48404,8 +48404,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-12",
@@ -48413,8 +48413,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-12",
@@ -48422,8 +48422,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-12",
@@ -48431,8 +48431,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             }
           ],
           "error": null
@@ -48493,7 +48493,7 @@
             },
             {
               "parameter": "K_MET",
-              "value": 0.3
+              "value": 0.29999999999999993
             },
             {
               "parameter": "CL_MET",
@@ -48504,8 +48504,8 @@
               "value": 21.465413205143836
             }
           ],
-          "population_objective": 113.54083413008175,
-          "objective_change": -8.526512829121202e-14,
+          "population_objective": 113.54083413008195,
+          "objective_change": 1.1368683772161603e-13,
           "predictions": [
             {
               "subject": "subject-01",
@@ -48612,8 +48612,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-01",
@@ -48621,8 +48621,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-01",
@@ -48630,8 +48630,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-01",
@@ -48639,8 +48639,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-01",
@@ -48648,8 +48648,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-01",
@@ -48657,8 +48657,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-01",
@@ -48666,8 +48666,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-02",
@@ -48774,8 +48774,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-02",
@@ -48783,8 +48783,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-02",
@@ -48792,8 +48792,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-02",
@@ -48801,8 +48801,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-02",
@@ -48810,8 +48810,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-02",
@@ -48819,8 +48819,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-02",
@@ -48828,8 +48828,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-03",
@@ -48936,8 +48936,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-03",
@@ -48945,8 +48945,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-03",
@@ -48954,8 +48954,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-03",
@@ -48963,8 +48963,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-03",
@@ -48972,8 +48972,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-03",
@@ -48981,8 +48981,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-03",
@@ -48990,8 +48990,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-04",
@@ -49098,8 +49098,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-04",
@@ -49107,8 +49107,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-04",
@@ -49116,8 +49116,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-04",
@@ -49125,8 +49125,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-04",
@@ -49134,8 +49134,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-04",
@@ -49143,8 +49143,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-04",
@@ -49152,8 +49152,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-05",
@@ -49260,8 +49260,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-05",
@@ -49269,8 +49269,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-05",
@@ -49278,8 +49278,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-05",
@@ -49287,8 +49287,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-05",
@@ -49296,8 +49296,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-05",
@@ -49305,8 +49305,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-05",
@@ -49314,8 +49314,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-06",
@@ -49422,8 +49422,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-06",
@@ -49431,8 +49431,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-06",
@@ -49440,8 +49440,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-06",
@@ -49449,8 +49449,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-06",
@@ -49458,8 +49458,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-06",
@@ -49467,8 +49467,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-06",
@@ -49476,8 +49476,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-07",
@@ -49584,8 +49584,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-07",
@@ -49593,8 +49593,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-07",
@@ -49602,8 +49602,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-07",
@@ -49611,8 +49611,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-07",
@@ -49620,8 +49620,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-07",
@@ -49629,8 +49629,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-07",
@@ -49638,8 +49638,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-08",
@@ -49746,8 +49746,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-08",
@@ -49755,8 +49755,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-08",
@@ -49764,8 +49764,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-08",
@@ -49773,8 +49773,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-08",
@@ -49782,8 +49782,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-08",
@@ -49791,8 +49791,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-08",
@@ -49800,8 +49800,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-09",
@@ -49908,8 +49908,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-09",
@@ -49917,8 +49917,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-09",
@@ -49926,8 +49926,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-09",
@@ -49935,8 +49935,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-09",
@@ -49944,8 +49944,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-09",
@@ -49953,8 +49953,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-09",
@@ -49962,8 +49962,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-10",
@@ -50070,8 +50070,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-10",
@@ -50079,8 +50079,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-10",
@@ -50088,8 +50088,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-10",
@@ -50097,8 +50097,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-10",
@@ -50106,8 +50106,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-10",
@@ -50115,8 +50115,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-10",
@@ -50124,8 +50124,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-11",
@@ -50232,8 +50232,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-11",
@@ -50241,8 +50241,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-11",
@@ -50250,8 +50250,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-11",
@@ -50259,8 +50259,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-11",
@@ -50268,8 +50268,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-11",
@@ -50277,8 +50277,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-11",
@@ -50286,8 +50286,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-12",
@@ -50394,8 +50394,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-12",
@@ -50403,8 +50403,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-12",
@@ -50412,8 +50412,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-12",
@@ -50421,8 +50421,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-12",
@@ -50430,8 +50430,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-12",
@@ -50439,8 +50439,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-12",
@@ -50448,8 +50448,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             }
           ],
           "error": null
@@ -50457,7 +50457,7 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.0,
-        "symmetric_mean_objective_change": -8.526512829121202e-14,
+        "symmetric_mean_objective_change": 1.1368683772161603e-13,
         "antisymmetric_objective_change": 0.0,
         "ratio": null,
         "metric_is_objective_curvature": false
@@ -50528,7 +50528,7 @@
             },
             {
               "parameter": "K_MET",
-              "value": 0.3
+              "value": 0.29999999999999993
             },
             {
               "parameter": "CL_MET",
@@ -50539,8 +50539,8 @@
               "value": 14.043770026531194
             }
           ],
-          "population_objective": 113.54083413008175,
-          "objective_change": -8.526512829121202e-14,
+          "population_objective": 113.54083413008195,
+          "objective_change": 1.1368683772161603e-13,
           "predictions": [
             {
               "subject": "subject-01",
@@ -50647,8 +50647,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-01",
@@ -50656,8 +50656,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-01",
@@ -50665,8 +50665,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-01",
@@ -50674,8 +50674,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-01",
@@ -50683,8 +50683,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-01",
@@ -50692,8 +50692,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-01",
@@ -50701,8 +50701,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-02",
@@ -50809,8 +50809,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-02",
@@ -50818,8 +50818,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-02",
@@ -50827,8 +50827,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-02",
@@ -50836,8 +50836,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-02",
@@ -50845,8 +50845,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-02",
@@ -50854,8 +50854,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-02",
@@ -50863,8 +50863,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-03",
@@ -50971,8 +50971,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-03",
@@ -50980,8 +50980,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-03",
@@ -50989,8 +50989,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-03",
@@ -50998,8 +50998,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-03",
@@ -51007,8 +51007,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-03",
@@ -51016,8 +51016,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-03",
@@ -51025,8 +51025,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-04",
@@ -51133,8 +51133,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-04",
@@ -51142,8 +51142,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-04",
@@ -51151,8 +51151,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-04",
@@ -51160,8 +51160,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-04",
@@ -51169,8 +51169,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-04",
@@ -51178,8 +51178,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-04",
@@ -51187,8 +51187,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-05",
@@ -51295,8 +51295,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-05",
@@ -51304,8 +51304,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-05",
@@ -51313,8 +51313,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-05",
@@ -51322,8 +51322,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-05",
@@ -51331,8 +51331,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-05",
@@ -51340,8 +51340,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-05",
@@ -51349,8 +51349,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-06",
@@ -51457,8 +51457,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-06",
@@ -51466,8 +51466,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-06",
@@ -51475,8 +51475,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-06",
@@ -51484,8 +51484,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-06",
@@ -51493,8 +51493,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-06",
@@ -51502,8 +51502,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-06",
@@ -51511,8 +51511,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-07",
@@ -51619,8 +51619,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-07",
@@ -51628,8 +51628,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-07",
@@ -51637,8 +51637,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-07",
@@ -51646,8 +51646,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-07",
@@ -51655,8 +51655,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-07",
@@ -51664,8 +51664,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-07",
@@ -51673,8 +51673,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-08",
@@ -51781,8 +51781,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-08",
@@ -51790,8 +51790,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-08",
@@ -51799,8 +51799,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-08",
@@ -51808,8 +51808,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-08",
@@ -51817,8 +51817,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-08",
@@ -51826,8 +51826,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-08",
@@ -51835,8 +51835,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-09",
@@ -51943,8 +51943,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-09",
@@ -51952,8 +51952,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-09",
@@ -51961,8 +51961,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-09",
@@ -51970,8 +51970,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-09",
@@ -51979,8 +51979,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-09",
@@ -51988,8 +51988,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-09",
@@ -51997,8 +51997,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-10",
@@ -52105,8 +52105,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-10",
@@ -52114,8 +52114,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-10",
@@ -52123,8 +52123,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-10",
@@ -52132,8 +52132,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-10",
@@ -52141,8 +52141,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-10",
@@ -52150,8 +52150,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-10",
@@ -52159,8 +52159,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-11",
@@ -52267,8 +52267,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-11",
@@ -52276,8 +52276,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-11",
@@ -52285,8 +52285,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-11",
@@ -52294,8 +52294,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-11",
@@ -52303,8 +52303,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-11",
@@ -52312,8 +52312,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-11",
@@ -52321,8 +52321,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-12",
@@ -52429,8 +52429,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-12",
@@ -52438,8 +52438,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-12",
@@ -52447,8 +52447,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-12",
@@ -52456,8 +52456,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-12",
@@ -52465,8 +52465,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-12",
@@ -52474,8 +52474,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-12",
@@ -52483,8 +52483,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             }
           ],
           "error": null
@@ -52545,7 +52545,7 @@
             },
             {
               "parameter": "K_MET",
-              "value": 0.3
+              "value": 0.29999999999999993
             },
             {
               "parameter": "CL_MET",
@@ -52556,8 +52556,8 @@
               "value": 28.48238038961962
             }
           ],
-          "population_objective": 113.54083413008175,
-          "objective_change": -8.526512829121202e-14,
+          "population_objective": 113.54083413008195,
+          "objective_change": 1.1368683772161603e-13,
           "predictions": [
             {
               "subject": "subject-01",
@@ -52664,8 +52664,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-01",
@@ -52673,8 +52673,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-01",
@@ -52682,8 +52682,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-01",
@@ -52691,8 +52691,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-01",
@@ -52700,8 +52700,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-01",
@@ -52709,8 +52709,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-01",
@@ -52718,8 +52718,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-02",
@@ -52826,8 +52826,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-02",
@@ -52835,8 +52835,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-02",
@@ -52844,8 +52844,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-02",
@@ -52853,8 +52853,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-02",
@@ -52862,8 +52862,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-02",
@@ -52871,8 +52871,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-02",
@@ -52880,8 +52880,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-03",
@@ -52988,8 +52988,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-03",
@@ -52997,8 +52997,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-03",
@@ -53006,8 +53006,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-03",
@@ -53015,8 +53015,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-03",
@@ -53024,8 +53024,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-03",
@@ -53033,8 +53033,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-03",
@@ -53042,8 +53042,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-04",
@@ -53150,8 +53150,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-04",
@@ -53159,8 +53159,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-04",
@@ -53168,8 +53168,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-04",
@@ -53177,8 +53177,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-04",
@@ -53186,8 +53186,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-04",
@@ -53195,8 +53195,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-04",
@@ -53204,8 +53204,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-05",
@@ -53312,8 +53312,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-05",
@@ -53321,8 +53321,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-05",
@@ -53330,8 +53330,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-05",
@@ -53339,8 +53339,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-05",
@@ -53348,8 +53348,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-05",
@@ -53357,8 +53357,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-05",
@@ -53366,8 +53366,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-06",
@@ -53474,8 +53474,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-06",
@@ -53483,8 +53483,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-06",
@@ -53492,8 +53492,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-06",
@@ -53501,8 +53501,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-06",
@@ -53510,8 +53510,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-06",
@@ -53519,8 +53519,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-06",
@@ -53528,8 +53528,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-07",
@@ -53636,8 +53636,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-07",
@@ -53645,8 +53645,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-07",
@@ -53654,8 +53654,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-07",
@@ -53663,8 +53663,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-07",
@@ -53672,8 +53672,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-07",
@@ -53681,8 +53681,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-07",
@@ -53690,8 +53690,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-08",
@@ -53798,8 +53798,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-08",
@@ -53807,8 +53807,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-08",
@@ -53816,8 +53816,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-08",
@@ -53825,8 +53825,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-08",
@@ -53834,8 +53834,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-08",
@@ -53843,8 +53843,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-08",
@@ -53852,8 +53852,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-09",
@@ -53960,8 +53960,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-09",
@@ -53969,8 +53969,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-09",
@@ -53978,8 +53978,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-09",
@@ -53987,8 +53987,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-09",
@@ -53996,8 +53996,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-09",
@@ -54005,8 +54005,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-09",
@@ -54014,8 +54014,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-10",
@@ -54122,8 +54122,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-10",
@@ -54131,8 +54131,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-10",
@@ -54140,8 +54140,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-10",
@@ -54149,8 +54149,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-10",
@@ -54158,8 +54158,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-10",
@@ -54167,8 +54167,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-10",
@@ -54176,8 +54176,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-11",
@@ -54284,8 +54284,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-11",
@@ -54293,8 +54293,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-11",
@@ -54302,8 +54302,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-11",
@@ -54311,8 +54311,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-11",
@@ -54320,8 +54320,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-11",
@@ -54329,8 +54329,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-11",
@@ -54338,8 +54338,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             },
             {
               "subject": "subject-12",
@@ -54446,8 +54446,8 @@
               "time": 8.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 18.41422311218353,
-              "perturbed_prediction": 18.414223112183496,
-              "prediction_change": -3.552713678800501e-14
+              "perturbed_prediction": 18.4142231121835,
+              "prediction_change": -3.197442310920451e-14
             },
             {
               "subject": "subject-12",
@@ -54455,8 +54455,8 @@
               "time": 10.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 4.2635319870460044,
-              "perturbed_prediction": 4.263531987045987,
-              "prediction_change": -1.7763568394002505e-14
+              "perturbed_prediction": 4.2635319870459885,
+              "prediction_change": -1.5987211554602254e-14
             },
             {
               "subject": "subject-12",
@@ -54464,8 +54464,8 @@
               "time": 12.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 15.360300596425814,
-              "perturbed_prediction": 15.360300596425773,
-              "prediction_change": -4.085620730620576e-14
+              "perturbed_prediction": 15.36030059642578,
+              "prediction_change": -3.375077994860476e-14
             },
             {
               "subject": "subject-12",
@@ -54473,8 +54473,8 @@
               "time": 14.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 3.202221341557677,
-              "perturbed_prediction": 3.202221341557661,
-              "prediction_change": -1.5987211554602254e-14
+              "perturbed_prediction": 3.202221341557663,
+              "prediction_change": -1.4210854715202004e-14
             },
             {
               "subject": "subject-12",
@@ -54482,8 +54482,8 @@
               "time": 18.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 10.855664727828216,
-              "perturbed_prediction": 10.855664727828174,
-              "prediction_change": -4.263256414560601e-14
+              "perturbed_prediction": 10.85566472782818,
+              "prediction_change": -3.552713678800501e-14
             },
             {
               "subject": "subject-12",
@@ -54491,8 +54491,8 @@
               "time": 24.0,
               "endpoint": "DV_Metabolite",
               "baseline_prediction": 7.450180113109143,
-              "perturbed_prediction": 7.450180113109113,
-              "prediction_change": -3.019806626980426e-14
+              "perturbed_prediction": 7.450180113109123,
+              "prediction_change": -1.9539925233402755e-14
             },
             {
               "subject": "subject-12",
@@ -54500,8 +54500,8 @@
               "time": 24.0,
               "endpoint": "DV_Parent",
               "baseline_prediction": 1.6709821632795503,
-              "perturbed_prediction": 1.670982163279543,
-              "prediction_change": -7.327471962526033e-15
+              "perturbed_prediction": 1.6709821632795452,
+              "prediction_change": -5.10702591327572e-15
             }
           ],
           "error": null
@@ -54509,7 +54509,7 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.0,
-        "symmetric_mean_objective_change": -8.526512829121202e-14,
+        "symmetric_mean_objective_change": 1.1368683772161603e-13,
         "antisymmetric_objective_change": 0.0,
         "ratio": null,
         "metric_is_objective_curvature": false

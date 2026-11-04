@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
 <!-- provenance:start -->
-The study was computed at `f7cf95559e` (`smoke` tier).
+The study was computed at a working tree based at `d747a0139c` with uncommitted changes to the code (`smoke` tier).
 <!-- provenance:end -->
 
 <!-- figure:start -->
@@ -11,7 +11,7 @@ The study was computed at `f7cf95559e` (`smoke` tier).
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at `f7cf95559e`.
+The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at a working tree based at `d747a0139c` with uncommitted changes to the code.
 
 | Check | Count |
 |---|---:|
@@ -90,7 +90,7 @@ The same searches with no polish: the result is the search's best candidate, and
 |---|---|---|---|
 | `cma-es` | 1 vs 4 | yes | `f35ae5c6890fece1` |
 | `gage` | 1 vs 4 | yes | `ecf034ccc3f34770` |
-| `multistart` | 1 vs 4 | yes | `83cc5f44a2ee63e2` |
+| `multistart` | 1 vs 4 | yes | `da96e8f4a6fc9aa4` |
 <!-- threads:end -->
 
 <!-- evidence-tier: smoke -->

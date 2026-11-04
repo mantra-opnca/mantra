@@ -26,16 +26,16 @@
     },
     {
       "metabolite": 25.158224659261194,
-      "multi_data": 25.846312129398775,
+      "multi_data": 25.84631212939877,
       "parent": 0.6880874701368995,
       "parent_share": 0.026622268844082232,
       "subject": "subject-02"
     },
     {
-      "metabolite": 26.862061850380755,
-      "multi_data": 36.586330462712525,
+      "metabolite": 26.86206185038074,
+      "multi_data": 36.58633046271252,
       "parent": 9.724268612331102,
-      "parent_share": 0.2657896675984465,
+      "parent_share": 0.2657896675984466,
       "subject": "subject-03"
     },
     {

@@ -5,10 +5,10 @@
       "backend": "matrix exponential",
       "case": "bolus, infusion, bolus",
       "error": {
-        "first": 1.5178846904115718e-14,
-        "second": 2.2335645648006526e-14,
-        "third": 3.242600275456783e-14,
-        "value": 1.4016117720915292e-14
+        "first": 1.590036624156836e-14,
+        "second": 2.4666321715624596e-14,
+        "third": 3.726042498343067e-14,
+        "value": 1.4805758155896436e-14
       },
       "peripherals": 2,
       "tolerance": 1e-11
@@ -17,10 +17,10 @@
       "backend": "analytical",
       "case": "bolus, infusion, bolus",
       "error": {
-        "first": 1.0176234394603802e-14,
-        "second": 2.0004969580388553e-14,
-        "third": 8.054929780136987e-14,
-        "value": 9.693853628715583e-15
+        "first": 1.0939451974199086e-14,
+        "second": 2.6238159318514657e-14,
+        "third": 9.481552220760642e-14,
+        "value": 8.268286918610366e-15
       },
       "peripherals": 2,
       "tolerance": 1e-11
@@ -29,10 +29,10 @@
       "backend": "matrix exponential",
       "case": "bolus, infusion, bolus",
       "error": {
-        "first": 2.3479652670532332e-14,
-        "second": 7.044482331881056e-14,
-        "third": 7.425951350105291e-14,
-        "value": 2.4597422791643032e-14
+        "first": 2.434129130064361e-14,
+        "second": 6.937747751094979e-14,
+        "third": 7.64840631815198e-14,
+        "value": 2.5387248294126984e-14
       },
       "peripherals": 4,
       "tolerance": 1e-11
@@ -41,10 +41,10 @@
       "backend": "matrix exponential",
       "case": "bolus, infusion, bolus",
       "error": {
-        "first": 2.9388187300017446e-14,
-        "second": 3.415617443292161e-14,
-        "third": 5.0025483165208036e-14,
-        "value": 2.8822550391891506e-14
+        "first": 2.9229332233530866e-14,
+        "second": 3.447539101640686e-14,
+        "third": 4.9372408972450785e-14,
+        "value": 2.7833541309816825e-14
       },
       "peripherals": 7,
       "tolerance": 1e-11

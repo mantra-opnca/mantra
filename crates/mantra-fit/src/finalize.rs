@@ -398,7 +398,7 @@ fn uninformed_block_diagnostic(
         "the {block} expected-information metric block had a coordinate with negligible \
          information in {} of {} metric assemblies and was kept, because the empirical \
          outer-product-of-scores information had none there either: the data do not inform that \
-         coordinate ({usual_cause} is the usual cause, and the boundary diagnostics name it); \
+         coordinate ({usual_cause} is the usual cause); \
          {what_scales_it}",
         assemblies.expected_uninformed,
         assemblies.total()

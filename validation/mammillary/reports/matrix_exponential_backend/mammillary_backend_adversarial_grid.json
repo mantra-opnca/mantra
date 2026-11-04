@@ -19,7 +19,7 @@
   "reference_mass_conservation_error": 9.401968597973355e-16,
   "relative_to": "max(1, |K t|_1)",
   "table": "adversarial_grid",
-  "worst_column_sum_excess": 8.6416878803718215e-16,
+  "worst_column_sum_excess": 8.641685953016928e-16,
   "worst_mass_conservation_error": 1.2972590360014622e-15,
   "worst_negative_entry": 0.0
 }

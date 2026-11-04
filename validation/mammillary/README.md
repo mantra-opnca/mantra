@@ -99,12 +99,12 @@ sensitivity on the first segment (t < 6):
 <!-- state-two-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 1 | 0.0 | 8.9e-16 |
-| 2 | 0.0 | 1.3e-15 |
-| 4 | 1.8e-15 | 2.2e-15 |
-| 8 | 4.4e-15 | — (2nd segment) |
-| 12 | 8.9e-15 | — |
-| 24 | 1.3e-15 | — |
+| 1 | 2.7e-15 | 3.3e-15 |
+| 2 | 5.3e-15 | 5.8e-15 |
+| 4 | 6.2e-15 | 5.0e-15 |
+| 8 | 1.2e-14 | — (2nd segment) |
+| 12 | 1.5e-14 | — |
+| 24 | 2.7e-15 | — |
 <!-- state-two-compartment:end -->
 
 **Three-compartment (2 peripherals, infusion, cubic root solver)** — state across both infusion
@@ -113,12 +113,12 @@ episodes; sensitivity on the first infusion (t < 4):
 <!-- state-three-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 2 | 2.1e-15 | 1.2e-15 |
+| 2 | 2.0e-15 | 1.0e-15 |
 | 5 | 4.0e-15 | — (infusion stopped) |
-| 8 | 2.5e-15 | — |
+| 8 | 2.6e-15 | — |
 | 12 | 7.8e-16 | — |
-| 18 | 3.3e-16 | — |
-| 30 | 2.8e-17 | — |
+| 18 | 2.8e-16 | — |
+| 30 | 8.3e-17 | — |
 <!-- state-three-compartment:end -->
 
 **Four-compartment (3 peripherals, first-order extravascular absorption, Ferrari quartic root
@@ -128,16 +128,16 @@ solver + Ka-factored gut root)** — state across both doses; sensitivity on the
 <!-- state-four-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 1 | 1.7e-14 | 2.6e-14 |
-| 2 | 2.0e-14 | 4.4e-14 |
-| 4 | 9.3e-15 | 3.8e-14 |
-| 9 | 1.2e-14 | — (2nd segment) |
-| 16 | 2.3e-14 | — |
-| 36 | 2.7e-14 | — |
+| 1 | 1.8e-15 | 1.3e-15 |
+| 2 | 4.9e-15 | 2.0e-15 |
+| 4 | 7.5e-15 | 3.8e-15 |
+| 9 | 9.8e-15 | — (2nd segment) |
+| 16 | 3.1e-15 | — |
+| 36 | 1.0e-14 | — |
 <!-- state-four-compartment:end -->
 
 <!-- first-order-range:start -->
-Errors land at machine precision (between 2.8e-17 and 4.4e-14, zero aside) across all three fixtures, every observation, both
+Errors land at machine precision (between 8.3e-17 and 1.5e-14, zero aside) across all three fixtures, every observation, both
 in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities, tighter
 than [`validation/ode/`](../ode/README.md)'s diffsol-backed comparison, since this
 kernel is a closed-form evaluation with no adaptive-solver tolerance in the loop at all.
@@ -156,7 +156,7 @@ call). First infusion segment (t < 4):
 <!-- second-order:start -->
 | t | gradient max abs error | Hessian max abs error |
 |---:|---:|---:|
-| 2 | 3.3e-16 | 3.1e-16 |
+| 2 | 3.0e-16 | 2.3e-16 |
 <!-- second-order:end -->
 
 ## Joint third-/fourth-order comparison
@@ -215,8 +215,8 @@ compares values):
 <!-- dual-absorption:start -->
 |  | max abs error |
 |---|---:|
-| state (full trajectory) | 5.1e-15 |
-| sensitivity (first segment) | 1.1e-15 |
+| state (full trajectory) | 3.8e-15 |
+| sensitivity (first segment) | 7.2e-16 |
 <!-- dual-absorption:end -->
 
 **Multiple/parallel depot absorption** (`mammillary_multi_depot_absorption`: 0 peripherals, two
@@ -226,7 +226,7 @@ Sensitivities are not compared for this fixture; see "Capability boundary" below
 <!-- multi-depot:start -->
 |  | max abs error |
 |---|---:|
-| state (full trajectory) | 1.1e-14 |
+| state (full trajectory) | 1.2e-14 |
 <!-- multi-depot:end -->
 
 Both land at machine precision, consistent with the three peripheral-only fixtures above.

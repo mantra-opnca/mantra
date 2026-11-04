@@ -172,7 +172,7 @@
       "fit": {
         "boundary_diagnostics": [
           "Omega is near-singular: eigenvalue ratio 4.076e9 exceeds 1e4 (min 1.176e-10, max 4.793e-1)",
-          "the Omega expected-information metric block had a coordinate with negligible information in 9 of 21 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause, and the boundary diagnostics name it); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
+          "the Omega expected-information metric block had a coordinate with negligible information in 9 of 21 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
         ],
         "converged": true,
         "final_gradient_norm": 1.253138636867457e-6,
