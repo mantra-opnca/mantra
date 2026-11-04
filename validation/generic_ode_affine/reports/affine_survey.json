@@ -334,6 +334,104 @@
       ]
     },
     {
+      "path": "validation/covariate_trajectories/fixtures/exponential_curve_pk.model.json",
+      "model": "exponential-curve-pk",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariate_trajectories/fixtures/linear_curve.model.json",
+      "model": "linear-curve-frem",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/covariate_trajectories/fixtures/recovery/joint.model.json",
+      "model": "weight-pk",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariate_trajectories/fixtures/recovery/joint_associated.model.json",
+      "model": "weight-pk",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariate_trajectories/fixtures/recovery/joint_population.model.json",
+      "model": "weight-pk",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariate_trajectories/fixtures/recovery/pk.model.json",
+      "model": "weight-pk",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "smooth_covariate_coefficient",
+            "through": "CL_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/covariate_trajectories/fixtures/recovery/weight.model.json",
+      "model": "weight-curve",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/covariates_time_varying/fixtures/initial_covariate_generic_ode_smooth.model.json",
       "model": "tv-initial-generic-ode-smooth",
       "compartments": 1,
