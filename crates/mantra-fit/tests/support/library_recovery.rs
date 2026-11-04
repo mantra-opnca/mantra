@@ -595,6 +595,7 @@ fn compile(scenario: &Scenario, records: &[EventRecord]) -> SegmentedPopulation 
         return compile_events(records).unwrap();
     };
     let document = CanonicalEventDocument {
+        unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),

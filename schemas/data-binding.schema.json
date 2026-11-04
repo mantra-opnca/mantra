@@ -748,6 +748,20 @@
         "name"
       ],
       "type": "object"
+    },
+    "UnitDefinitionsReference": {
+      "additionalProperties": false,
+      "description": "A unit-definitions document named by its digest (issue #240).",
+      "properties": {
+        "digest": {
+          "description": "The canonical SHA-256 of the `mantra.unit-definitions/v1alpha1` document.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.data-binding/v1alpha2",
@@ -893,6 +907,17 @@
         }
       ],
       "description": "What TIME zero means (issue #303), written into the bound document. Without it a negative\nTIME is refused."
+    },
+    "unit_definitions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnitDefinitionsReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The unit definitions (issue #240) this profile's conversions are checked against, by\ndigest: a conversion that crosses a molar mass or a potency equivalence is checked against\nthe declared constant. The document itself is supplied beside the profile (`mantra\nbind-data --unit-definitions`) and written into the bound events."
     },
     "units": {
       "$ref": "#/$defs/BindingUnits"

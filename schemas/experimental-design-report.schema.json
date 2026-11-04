@@ -363,6 +363,17 @@
           ],
           "description": "What event time zero means (issue #303). Without it no record may be at a negative time\nand every subject's state begins at zero unless it declares a `state_start`."
         },
+        "unit_definitions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitDefinitions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unit definitions (issue #240) the document's units are read under: an annotation\nnaming a declared substance (`nmol{morphine}/L`) is part of the unit. Written by a binding\nwhose profile names them; a model's own definitions must agree with them where both\ndeclare a substance."
+        },
         "units": {
           "anyOf": [
             {
@@ -981,6 +992,21 @@
         }
       ],
       "description": "A dose tag's value: a declared level, or an explicit declared missing state."
+    },
+    "EquivalenceBasis": {
+      "description": "What an equivalence factor relates.",
+      "oneOf": [
+        {
+          "const": "mass",
+          "description": "Mass to mass (`mg` to `mg`): opioid conversion tables are written this way.",
+          "type": "string"
+        },
+        {
+          "const": "amount",
+          "description": "Amount of substance to amount of substance (`mol` to `mol`).",
+          "type": "string"
+        }
+      ]
     },
     "EvaluationStatus": {
       "enum": [
@@ -1931,6 +1957,24 @@
         }
       ]
     },
+    "MolarMass": {
+      "additionalProperties": false,
+      "description": "A molar mass: a positive value in a unit of mass per amount of substance.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
     "NamedDesign": {
       "additionalProperties": false,
       "description": "A complete design: every group's sample times (an optional sample left out is absent) and,\nwhere the allocation is part of the design, its size.",
@@ -2116,6 +2160,43 @@
         "converged_only",
         "all_returned",
         "predicted_by_operator"
+      ],
+      "type": "object"
+    },
+    "PotencyEquivalence": {
+      "additionalProperties": false,
+      "description": "`1 [basis] of substance = factor [basis] of reference`.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/EquivalenceBasis",
+          "description": "Whether the factor relates masses or amounts of substance. Never defaulted: the two differ\nby the ratio of the molar masses."
+        },
+        "factor": {
+          "description": "How much of the reference one unit of the substance is worth; positive and finite.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference": {
+          "description": "The reference substance converted to; it must be declared `reference: true`.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the value came from; never interpreted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "substance": {
+          "description": "The substance converted from.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "substance",
+        "reference",
+        "factor",
+        "basis"
       ],
       "type": "object"
     },
@@ -3062,6 +3143,42 @@
       ],
       "type": "object"
     },
+    "SubstanceDefinition": {
+      "additionalProperties": false,
+      "description": "One declared substance.",
+      "properties": {
+        "id": {
+          "description": "The annotation text that names it (`morphine` in `mg{morphine}`): ASCII letters, digits,\n`_`, `-` and `.`, case-sensitive.",
+          "type": "string"
+        },
+        "molar_mass": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MolarMass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its molar mass, a mass per amount of substance (`g/mol`). Without one, no conversion\ncrosses mass and amount of substance for this substance."
+        },
+        "reference": {
+          "description": "Whether equivalences may convert to it (the reference of a potency scale: morphine for\nmorphine milligram equivalents).",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "Where the value came from; never interpreted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "SummaryStatisticDeclaration": {
       "additionalProperties": false,
       "description": "A declared summary statistic reported by aggregate observations (issue #206): the further\nnumbers an MBMA-style record carries about the underlying sample it summarizes — the sample\nsize `n`, a reported SD or SE, a count of underlying observations below a reporting threshold,\nthat threshold, an IQR bound. The model package may only ever *name* one of these; the value\nitself is data and lives here, which is what keeps a dataset-bound quantity out of the model\nartifact.\n\n`value` must be [`DeclaredValueType::Numeric`]: a summary statistic enters likelihood\nexpressions as a number, so a marker or categorical declaration is rejected rather than\nsilently unusable.",
@@ -3361,6 +3478,54 @@
         "schur_complement"
       ],
       "type": "string"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "UnitDefinitions": {
+      "additionalProperties": false,
+      "description": "Substances and potency equivalences a unit code cannot carry.",
+      "properties": {
+        "description": {
+          "description": "Free text for a reader; never interpreted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "equivalences": {
+          "description": "Potency equivalences, each from a substance to a declared reference substance.",
+          "items": {
+            "$ref": "#/$defs/PotencyEquivalence"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "description": "Always [`UNIT_DEFINITIONS_SCHEMA`].",
+          "type": "string"
+        },
+        "substances": {
+          "description": "The declared substances; an annotation naming one of these ids is a substance.",
+          "items": {
+            "$ref": "#/$defs/SubstanceDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "substances"
+      ],
+      "type": "object"
     },
     "WorldDescription": {
       "description": "What a report says about one world.",

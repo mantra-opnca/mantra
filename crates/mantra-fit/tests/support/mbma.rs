@@ -269,6 +269,7 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
         ],
     };
     let document = CanonicalEventDocument {
+        unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),
@@ -487,6 +488,7 @@ pub fn discrete_order_statistic_density(x: f64, mu: f64, sigma: f64, n: u64, r: 
 /// A one-record population reporting a median alone, for probing the order-statistic density.
 pub fn median_record_population(n: f64, median: f64) -> SegmentedPopulation {
     let document = CanonicalEventDocument {
+        unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),
@@ -521,6 +523,7 @@ pub fn truncated_record_population(
     mean: f64,
 ) -> SegmentedPopulation {
     let document = CanonicalEventDocument {
+        unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),

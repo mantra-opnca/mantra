@@ -285,3 +285,30 @@ dosing row was taken before the dose.
 factor is rejected. The canonical rate unit must equal amount/time in dimension **and** scale, and
 the canonical concentration must be amount per volume. See `docs/model-ir.md#units-issue-71` for
 the model side and the model/data boundary check.
+
+### Molar masses and potency equivalents (issue #240)
+
+A unit code cannot carry a molar mass, so `mg` to `nmol` is refused unless the profile names a
+`mantra.unit-definitions/v1alpha1` document (`docs/unit-definitions.md`) by digest:
+
+```json
+"unit_definitions": {"digest": "<sha256 of the document>"},
+"units": {
+  "amount": {"source_unit": "mg{morphine}", "canonical_unit": "nmol{morphine}", "factor": 3504.591},
+  ...
+}
+```
+
+and the document is supplied beside it: `mantra bind-data data.csv --binding molar.binding.json
+--unit-definitions opioids.unit-definitions.json`. An annotation that names a declared substance is
+part of the unit, on the mass or amount it follows (`umol{creatinine}/L`, never `umol/L{creatinine}`).
+The factor is still the author's and is still checked: it must equal the conversion the declared
+molar mass (and, between a substance and its reference, the declared potency equivalence) implies,
+within `1e-9`, so a rounded clinical constant such as `88.4` for creatinine is refused in favour of
+`1e4 / 113.12`. A conversion never adds or removes a substance (`mg` to `nmol{morphine}` is refused).
+
+A profile that names definitions without them being supplied, definitions supplied to a profile that
+names none, and a document whose digest differs are each refused by name. The bound events carry the
+document (`unit_definitions`), so a model reading them later reads their units under the same
+definitions, and the binding report records its digest and, for each conversion that crossed a molar
+mass or an equivalence, the constants it used (`conversions[].declared`).

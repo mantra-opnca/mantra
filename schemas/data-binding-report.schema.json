@@ -37,11 +37,156 @@
       ],
       "type": "string"
     },
+    "Conversion": {
+      "additionalProperties": false,
+      "description": "The factor between two units and the declared constants behind it.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/ConversionBasis"
+        },
+        "factor": {
+          "description": "`x [from] = factor * x [to]`.",
+          "format": "double",
+          "type": "number"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/ConversionStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "factor",
+        "basis"
+      ],
+      "type": "object"
+    },
+    "ConversionBasis": {
+      "description": "How a conversion was obtained.",
+      "oneOf": [
+        {
+          "const": "ucum",
+          "description": "The two units differ by scale only; the unit codes imply the factor.",
+          "type": "string"
+        },
+        {
+          "const": "molar_mass",
+          "description": "A declared molar mass crosses mass and amount of substance.",
+          "type": "string"
+        },
+        {
+          "const": "equivalence",
+          "description": "A declared potency equivalence, in its own basis.",
+          "type": "string"
+        },
+        {
+          "const": "equivalence_and_molar_mass",
+          "description": "An equivalence and at least one molar mass.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConversionStep": {
+      "description": "One declared constant a conversion used.",
+      "oneOf": [
+        {
+          "description": "A mass of the substance to its amount of substance, or the reverse, raised to `exponent`.",
+          "properties": {
+            "exponent": {
+              "format": "int8",
+              "maximum": 127,
+              "minimum": -128,
+              "type": "integer"
+            },
+            "from": {
+              "$ref": "#/$defs/SubstanceState"
+            },
+            "grams_per_mole": {
+              "description": "The molar mass in g/mol.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "molar_mass",
+              "type": "string"
+            },
+            "substance": {
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/SubstanceState"
+            }
+          },
+          "required": [
+            "kind",
+            "substance",
+            "from",
+            "to",
+            "grams_per_mole",
+            "exponent"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The substance to its reference (or the reverse, `inverse`), raised to `exponent`.",
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/EquivalenceBasis"
+            },
+            "exponent": {
+              "format": "int8",
+              "maximum": 127,
+              "minimum": -128,
+              "type": "integer"
+            },
+            "factor": {
+              "format": "double",
+              "type": "number"
+            },
+            "inverse": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "equivalence",
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "substance": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "substance",
+            "reference",
+            "factor",
+            "basis",
+            "inverse",
+            "exponent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ConversionSummary": {
       "additionalProperties": false,
       "properties": {
         "canonical_unit": {
           "type": "string"
+        },
+        "declared": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Conversion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declared molar mass or potency equivalence the factor was checked against (issue\n#240); omitted for a conversion the unit codes alone imply."
         },
         "factor": {
           "format": "double",
@@ -146,6 +291,21 @@
       ],
       "type": "object"
     },
+    "EquivalenceBasis": {
+      "description": "What an equivalence factor relates.",
+      "oneOf": [
+        {
+          "const": "mass",
+          "description": "Mass to mass (`mg` to `mg`): opioid conversion tables are written this way.",
+          "type": "string"
+        },
+        {
+          "const": "amount",
+          "description": "Amount of substance to amount of substance (`mol` to `mol`).",
+          "type": "string"
+        }
+      ]
+    },
     "SeriesLoweringEntry": {
       "additionalProperties": false,
       "description": "One series event emitted by binding, with the source rows whose unchanged values it covers.",
@@ -223,6 +383,14 @@
         "not_identifiable"
       ],
       "type": "string"
+    },
+    "SubstanceState": {
+      "description": "Whether a substance-annotated atom is a mass or an amount of substance.",
+      "enum": [
+        "mass",
+        "amount"
+      ],
+      "type": "string"
     }
   },
   "$id": "mantra.data-binding-report/v1alpha2",
@@ -296,6 +464,13 @@
     },
     "status": {
       "$ref": "#/$defs/BindingReportStatus"
+    },
+    "unit_definitions": {
+      "description": "The digest of the unit definitions the conversions were checked against (issue #240).",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

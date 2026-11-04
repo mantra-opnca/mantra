@@ -1,5 +1,8 @@
 //! Canonical long-form event representation and deterministic compilation.
 
+use mantra_types::unit_definitions::{
+    Conversion, ConversionBasis, ResolvedUnitDefinitions, UnitDefinitions,
+};
 pub use mantra_types::{CensoringDirection, CensoringLimits, DoseAdministration};
 use mantra_types::{Diagnostic, MantraError, Result, SemanticId, Status, SubjectId};
 use schemars::JsonSchema;
@@ -729,6 +732,12 @@ pub struct CanonicalEventDocument {
     /// and every subject's state begins at zero unless it declares a `state_start`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeline: Option<Timeline>,
+    /// The unit definitions (issue #240) the document's units are read under: an annotation
+    /// naming a declared substance (`nmol{morphine}/L`) is part of the unit. Written by a binding
+    /// whose profile names them; a model's own definitions must agree with them where both
+    /// declare a substance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_definitions: Option<UnitDefinitions>,
     pub records: Vec<EventRecord>,
 }
 
@@ -784,6 +793,22 @@ impl CanonicalEventDocument {
             return Err(MantraError::Validation(
                 "canonical event units cannot be empty".into(),
             ));
+        }
+        // Declared unit definitions (issue #240) are read as declared or refused, and the
+        // document's own units must read under them (a substance annotation on a mass or amount).
+        let definitions = ResolvedUnitDefinitions::from_optional(self.unit_definitions.as_ref())?;
+        if let Some(units) = &self.units {
+            if !definitions.is_empty() {
+                for (what, symbol) in [
+                    ("time", &units.time),
+                    ("amount", &units.amount),
+                    ("concentration", &units.concentration),
+                ] {
+                    definitions.read(symbol).map_err(|e| {
+                        MantraError::Validation(format!("canonical {what} unit: {e}"))
+                    })?;
+                }
+            }
         }
         if self.records.iter().any(|record| {
             matches!(
@@ -967,6 +992,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
             reject_declared_values_in_legacy_records(&records, LEGACY_EVENTS_SCHEMA)?;
             let document = CanonicalEventDocument {
+                unit_definitions: None,
                 timeline: None,
                 schema_version: EVENTS_SCHEMA.into(),
                 units: None,
@@ -1772,7 +1798,7 @@ pub struct MultiplicativeUnitConversion {
 }
 
 impl MultiplicativeUnitConversion {
-    fn validate(&self, quantity: &str) -> Result<()> {
+    fn validate(&self, quantity: &str, definitions: &ResolvedUnitDefinitions) -> Result<()> {
         if self.source_unit.trim().is_empty() || self.canonical_unit.trim().is_empty() {
             return Err(MantraError::Validation(format!(
                 "{quantity} conversion units cannot be empty"
@@ -1785,22 +1811,25 @@ impl MultiplicativeUnitConversion {
         }
         // Both codes must be executable UCUM units, commensurable, and the declared factor must
         // agree with the units themselves: a factor the units contradict is a scale error the
-        // raw-scalar kernels would otherwise carry silently (issue #71).
+        // raw-scalar kernels would otherwise carry silently (issue #71). Under declared unit
+        // definitions (issue #240) the implied factor may cross a molar mass or a potency
+        // equivalence; it is still the author's declared factor that is applied, checked here.
         let signature = |symbol: &str, role: &str| {
-            mantra_types::units::engine()
-                .signature(symbol)
-                .map_err(|e| {
-                    MantraError::Validation(format!("{quantity} conversion {role} unit: {e}"))
-                })
+            definitions.signature(symbol).map_err(|e| {
+                MantraError::Validation(format!("{quantity} conversion {role} unit: {e}"))
+            })
         };
-        let source = signature(&self.source_unit, "source")?;
-        let canonical = signature(&self.canonical_unit, "canonical")?;
-        let implied = source.factor_to(&canonical).map_err(|e| {
-            MantraError::Validation(format!(
-                "{quantity} conversion `{}` -> `{}`: {e}",
-                self.source_unit, self.canonical_unit
-            ))
-        })?;
+        signature(&self.source_unit, "source")?;
+        signature(&self.canonical_unit, "canonical")?;
+        let implied = definitions
+            .conversion(&self.source_unit, &self.canonical_unit)
+            .map_err(|e| {
+                MantraError::Validation(format!(
+                    "{quantity} conversion `{}` -> `{}`: {e}",
+                    self.source_unit, self.canonical_unit
+                ))
+            })?
+            .factor;
         if (self.factor / implied - 1.0).abs() > 1e-9 {
             return Err(MantraError::Validation(format!(
                 "{quantity} conversion `{}` -> `{}` declares factor {} but the units imply {implied}",
@@ -1808,6 +1837,15 @@ impl MultiplicativeUnitConversion {
             )));
         }
         Ok(())
+    }
+
+    /// The declared constants behind this conversion, where it crosses a molar mass or an
+    /// equivalence (issue #240); `None` for a conversion the unit codes alone imply.
+    fn declared_conversion(&self, definitions: &ResolvedUnitDefinitions) -> Option<Conversion> {
+        definitions
+            .conversion(&self.source_unit, &self.canonical_unit)
+            .ok()
+            .filter(|c| c.basis != ConversionBasis::Ucum)
     }
 
     fn apply(&self, value: f64, quantity: &str) -> Result<f64> {
@@ -1988,7 +2026,7 @@ fn categorical_cell(
 }
 
 impl SeriesColumnBinding {
-    fn validate(&self) -> Result<()> {
+    fn validate(&self, definitions: &ResolvedUnitDefinitions) -> Result<()> {
         let context = format!("series column '{}'", self.column);
         match &self.declaration.value {
             DeclaredValueType::Marker => {
@@ -2026,7 +2064,7 @@ impl SeriesColumnBinding {
                         "{context} binds a numeric series and requires a unit conversion"
                     ))
                 })?;
-                conversion.validate(&context)?;
+                conversion.validate(&context, definitions)?;
                 if &conversion.canonical_unit != unit {
                     return Err(MantraError::Validation(format!(
                         "{context} conversion canonical unit must equal the declared unit '{unit}'"
@@ -2142,7 +2180,7 @@ pub struct CovariateColumnBinding {
 }
 
 impl CovariateColumnBinding {
-    fn validate(&self) -> Result<()> {
+    fn validate(&self, definitions: &ResolvedUnitDefinitions) -> Result<()> {
         let context = format!("covariate column '{}'", self.column);
         match &self.declaration.value {
             DeclaredValueType::Numeric { unit, .. } => {
@@ -2151,7 +2189,7 @@ impl CovariateColumnBinding {
                         "{context} binds a numeric covariate and requires a unit conversion"
                     ))
                 })?;
-                conversion.validate(&context)?;
+                conversion.validate(&context, definitions)?;
                 if &conversion.canonical_unit != unit {
                     return Err(MantraError::Validation(format!(
                         "{context} conversion canonical unit must equal the declared unit '{unit}'"
@@ -2261,14 +2299,14 @@ pub struct ScheduledMeasurementRows {
 type MeasurementCell = (Option<f64>, Option<String>);
 
 impl MeasurementColumnBinding {
-    fn validate(&self) -> Result<()> {
+    fn validate(&self, definitions: &ResolvedUnitDefinitions) -> Result<()> {
         let context = format!("measurement column '{}'", self.column);
         let DeclaredValueType::Numeric { unit, .. } = &self.declaration.value else {
             return Err(MantraError::Validation(format!(
                 "{context} binds a measured covariate, which must be numeric"
             )));
         };
-        self.unit_conversion.validate(&context)?;
+        self.unit_conversion.validate(&context, definitions)?;
         if &self.unit_conversion.canonical_unit != unit {
             return Err(MantraError::Validation(format!(
                 "{context} conversion canonical unit must equal the declared unit '{unit}'"
@@ -2417,6 +2455,20 @@ pub struct DataBindingProfile {
     /// unit. Each subject gets a `calendar_origin` record at TIME zero.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calendar: Option<CalendarBinding>,
+    /// The unit definitions (issue #240) this profile's conversions are checked against, by
+    /// digest: a conversion that crosses a molar mass or a potency equivalence is checked against
+    /// the declared constant. The document itself is supplied beside the profile (`mantra
+    /// bind-data --unit-definitions`) and written into the bound events.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_definitions: Option<UnitDefinitionsReference>,
+}
+
+/// A unit-definitions document named by its digest (issue #240).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UnitDefinitionsReference {
+    /// The canonical SHA-256 of the `mantra.unit-definitions/v1alpha1` document.
+    pub digest: String,
 }
 
 /// A column holding one subject's anchor time (issue #303).
@@ -2448,9 +2500,12 @@ impl DataBindingProfile {
     /// not merely the same dimension) and concentration is amount per volume. Replaces the
     /// former literal-string comparison, which rejected `mg/min` for `mg` and `min` spelt
     /// differently and accepted nothing about scale (issue #71).
-    fn validate_canonical_unit_relations(&self) -> Result<()> {
+    fn validate_canonical_unit_relations(
+        &self,
+        definitions: &ResolvedUnitDefinitions,
+    ) -> Result<()> {
         let sig = |symbol: &str, what: &str| {
-            mantra_types::units::engine()
+            definitions
                 .signature(symbol)
                 .map_err(|e| MantraError::Validation(format!("canonical {what} unit: {e}")))
         };
@@ -2478,7 +2533,7 @@ impl DataBindingProfile {
         let volume_inverse = sig("L", "volume")?
             .powi(-1)
             .map_err(|e| MantraError::Validation(e.to_string()))?;
-        if per_volume.dimension() != volume_inverse.dimension() {
+        if !per_volume.is_commensurable(&volume_inverse) {
             return Err(MantraError::Validation(format!(
                 "canonical concentration unit `{}` must be canonical amount `{}` per volume",
                 self.units.concentration.canonical_unit, self.units.amount.canonical_unit
@@ -2521,7 +2576,39 @@ impl DataBindingProfile {
         }
     }
 
+    /// Validate a profile that references no unit definitions.
     pub fn validate(&self) -> Result<()> {
+        self.validate_with(&ResolvedUnitDefinitions::none())
+    }
+
+    /// Validate against the unit definitions supplied beside the profile (issue #240): they must
+    /// be exactly the document the profile names by digest, or both absent.
+    pub fn validate_with(&self, definitions: &ResolvedUnitDefinitions) -> Result<()> {
+        match (&self.unit_definitions, definitions.digest()) {
+            (None, None) => {}
+            (None, Some(digest)) => {
+                return Err(MantraError::Validation(format!(
+                    "unit definitions {digest} were supplied but the profile names none; add \
+                     `unit_definitions: {{\"digest\": \"{digest}\"}}` to the profile so its hash \
+                     pins them (issue #240)"
+                )))
+            }
+            (Some(named), None) => {
+                return Err(MantraError::Validation(format!(
+                    "the profile checks its conversions against unit definitions {}, which were \
+                     not supplied (`mantra bind-data --unit-definitions`, issue #240)",
+                    named.digest
+                )))
+            }
+            (Some(named), Some(digest)) if named.digest != digest => {
+                return Err(MantraError::Validation(format!(
+                    "the profile names unit definitions {} but the supplied document is {digest} \
+                     (issue #240)",
+                    named.digest
+                )))
+            }
+            (Some(_), Some(_)) => {}
+        }
         match self.schema_version.as_str() {
             DATA_BINDING_SCHEMA => {}
             PREVIOUS_DATA_BINDING_SCHEMA => {
@@ -2529,6 +2616,7 @@ impl DataBindingProfile {
                     || !self.dose_tag_columns.is_empty()
                     || !self.covariate_columns.is_empty()
                     || !self.measurement_columns.is_empty()
+                    || self.unit_definitions.is_some()
                 {
                     return Err(MantraError::Validation(
                         "series, dose-tag and covariate column bindings require \
@@ -2561,16 +2649,16 @@ mantra.data-binding/v1alpha2"
             }
         }
         for binding in &self.series_columns {
-            binding.validate()?;
+            binding.validate(definitions)?;
         }
         for binding in &self.dose_tag_columns {
             binding.validate()?;
         }
         for binding in &self.covariate_columns {
-            binding.validate()?;
+            binding.validate(definitions)?;
         }
         for binding in &self.measurement_columns {
-            binding.validate()?;
+            binding.validate(definitions)?;
         }
         if self.id.trim().is_empty() || self.event_codes.is_empty() {
             return Err(MantraError::Validation(
@@ -2676,11 +2764,13 @@ mantra.data-binding/v1alpha2"
                 )));
             }
         }
-        self.units.time.validate("time")?;
-        self.units.amount.validate("amount")?;
-        self.units.concentration.validate("concentration")?;
-        self.units.rate.validate("rate")?;
-        self.validate_canonical_unit_relations()?;
+        self.units.time.validate("time", definitions)?;
+        self.units.amount.validate("amount", definitions)?;
+        self.units
+            .concentration
+            .validate("concentration", definitions)?;
+        self.units.rate.validate("rate", definitions)?;
+        self.validate_canonical_unit_relations(definitions)?;
         if self.event_codes.keys().any(|code| code.is_empty()) {
             return Err(MantraError::Validation(
                 "event code mappings cannot contain an empty code".into(),
@@ -2777,6 +2867,10 @@ pub struct ConversionSummary {
     pub canonical_unit: String,
     pub factor: f64,
     pub values_converted: usize,
+    /// The declared molar mass or potency equivalence the factor was checked against (issue
+    /// #240); omitted for a conversion the unit codes alone imply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared: Option<Conversion>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2809,6 +2903,9 @@ pub struct DataBindingReport {
     /// Covariate values emitted from declared covariate columns (issue #60, Stage 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariate_lowering: Vec<CovariateLoweringEntry>,
+    /// The digest of the unit definitions the conversions were checked against (issue #240).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_definitions: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2854,6 +2951,7 @@ fn failed_outcome(
     DataBindingOutcome {
         document: None,
         report: DataBindingReport {
+            unit_definitions: None,
             schema_version: DATA_BINDING_REPORT_SCHEMA.into(),
             status: BindingReportStatus::Failed,
             profile_hash,
@@ -3065,12 +3163,26 @@ type RowTimes = (
 );
 
 pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutcome {
+    bind_csv_with_definitions(profile, source, None)
+}
+
+/// [`bind_csv`] with the unit definitions the profile names (issue #240). The bound document
+/// carries them, so a reader of its units reads them under the same definitions.
+pub fn bind_csv_with_definitions(
+    profile: &DataBindingProfile,
+    source: &[u8],
+    unit_definitions: Option<&UnitDefinitions>,
+) -> DataBindingOutcome {
     let source_hash = sha256(source);
     let profile_hash = match profile_hash(profile) {
         Ok(hash) => hash,
         Err(error) => return failed_outcome(String::new(), source_hash, 0, error),
     };
-    if let Err(error) = profile.validate() {
+    let definitions = match ResolvedUnitDefinitions::from_optional(unit_definitions) {
+        Ok(definitions) => definitions,
+        Err(error) => return failed_outcome(profile_hash, source_hash, 0, error),
+    };
+    if let Err(error) = profile.validate_with(&definitions) {
         return failed_outcome(profile_hash, source_hash, 0, error);
     }
     let mut reader = csv::ReaderBuilder::new()
@@ -3968,6 +4080,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         covariates: population_declarations.covariates,
         measured_covariates: population_declarations.measured_covariates,
         timeline: profile.timeline.clone(),
+        unit_definitions: unit_definitions.cloned(),
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -4007,6 +4120,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             canonical_unit: conversion.canonical_unit.clone(),
             factor: conversion.factor,
             values_converted,
+            declared: conversion.declared_conversion(&definitions),
         },
     )
     .collect();
@@ -4030,6 +4144,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             lineage,
             series_lowering,
             covariate_lowering,
+            unit_definitions: definitions.digest().map(str::to_owned),
         },
     }
 }
@@ -4037,9 +4152,18 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
 /// Parses a strict JSON binding artifact and always returns a report, including when the
 /// profile itself is malformed.
 pub fn bind_csv_profile_bytes(profile: &[u8], source: &[u8]) -> DataBindingOutcome {
+    bind_csv_profile_bytes_with_definitions(profile, source, None)
+}
+
+/// [`bind_csv_profile_bytes`] with the unit definitions the profile names (issue #240).
+pub fn bind_csv_profile_bytes_with_definitions(
+    profile: &[u8],
+    source: &[u8],
+    unit_definitions: Option<&UnitDefinitions>,
+) -> DataBindingOutcome {
     match serde_json::from_slice::<DataBindingProfile>(profile) {
         Ok(parsed) => {
-            let mut outcome = bind_csv(&parsed, source);
+            let mut outcome = bind_csv_with_definitions(&parsed, source, unit_definitions);
             outcome.report.profile_hash = sha256(profile);
             outcome
         }
@@ -5994,6 +6118,126 @@ s1,0,1,100,40,2,,0,0,,0\n";
             .contains("factor must be positive"));
     }
 
+    fn opioid_definitions() -> UnitDefinitions {
+        serde_json::from_slice(include_bytes!(
+            "../../../fixtures/opioids.unit-definitions.json"
+        ))
+        .unwrap()
+    }
+
+    /// The oral profile rebound to molar units of morphine (issue #240): every mass-based
+    /// conversion crosses the declared molar mass, 285.34 g/mol.
+    fn molar_profile() -> DataBindingProfile {
+        let per_mg = 1e6 / 285.34; // 1 mg = 1e-3 g / 285.34 g/mol = 3504.6 nmol
+        let mut profile = oral_profile();
+        profile.units.amount = MultiplicativeUnitConversion {
+            source_unit: "mg{morphine}".into(),
+            canonical_unit: "nmol{morphine}".into(),
+            factor: per_mg,
+        };
+        profile.units.concentration = MultiplicativeUnitConversion {
+            source_unit: "mg{morphine}/L".into(),
+            canonical_unit: "nmol{morphine}/L".into(),
+            factor: per_mg,
+        };
+        profile.units.rate = MultiplicativeUnitConversion {
+            source_unit: "mg{morphine}/h".into(),
+            canonical_unit: "nmol{morphine}/h".into(),
+            factor: per_mg,
+        };
+        profile.unit_definitions = Some(UnitDefinitionsReference {
+            digest: opioid_definitions().digest().unwrap(),
+        });
+        profile
+    }
+
+    #[test]
+    fn a_molar_binding_converts_through_the_declared_molar_mass() {
+        let source = include_bytes!("../../../fixtures/one_compartment_oral.csv");
+        let definitions = opioid_definitions();
+        let mass = bind_csv(&oral_profile(), source);
+        let molar = bind_csv_with_definitions(&molar_profile(), source, Some(&definitions));
+        assert_eq!(
+            molar.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            molar.report.diagnostics
+        );
+        assert_eq!(
+            molar.report.unit_definitions.as_deref(),
+            Some(definitions.digest().unwrap().as_str())
+        );
+        let amount = &molar.report.conversions[1];
+        assert_eq!(amount.quantity, "amount");
+        let declared = amount.declared.as_ref().expect("a molar-mass conversion");
+        assert_eq!(declared.basis, ConversionBasis::MolarMass);
+        // The time conversion is the units' own and records nothing declared.
+        assert!(molar.report.conversions[0].declared.is_none());
+        let (mass, molar) = (mass.document.unwrap(), molar.document.unwrap());
+        assert_eq!(molar.unit_definitions.as_ref(), Some(&definitions));
+        let per_mg = 1e6 / 285.34;
+        for (a, b) in mass.records.iter().zip(&molar.records) {
+            match (&a.event, &b.event) {
+                (EventKind::Dose { amount: x, .. }, EventKind::Dose { amount: y, .. }) => {
+                    let (x, y) = (x.unwrap(), y.unwrap());
+                    assert!((y / (x * per_mg) - 1.0).abs() < 1e-12, "{x} mg vs {y} nmol");
+                }
+                (EventKind::Observation { value: x }, EventKind::Observation { value: y }) => {
+                    assert!((y / (x * per_mg) - 1.0).abs() < 1e-12, "{x} vs {y}");
+                }
+                _ => assert_eq!(event_state(&a.event), event_state(&b.event)),
+            }
+        }
+        // The bound document reloads with its definitions.
+        let bytes = serde_json::to_vec(&molar).unwrap();
+        assert_eq!(load_event_document(&bytes).unwrap().document, molar);
+    }
+
+    #[test]
+    fn a_molar_binding_needs_exactly_the_definitions_it_names() {
+        let source = include_bytes!("../../../fixtures/one_compartment_oral.csv");
+        let definitions = opioid_definitions();
+        let message = |outcome: DataBindingOutcome| {
+            assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+            outcome.report.diagnostics[0].message.clone()
+        };
+        assert!(message(bind_csv(&molar_profile(), source)).contains("were not supplied"));
+        assert!(message(bind_csv_with_definitions(
+            &oral_profile(),
+            source,
+            Some(&definitions)
+        ))
+        .contains("the profile names none"));
+        let mut other = definitions.clone();
+        other.description = Some("another document".into());
+        assert!(message(bind_csv_with_definitions(
+            &molar_profile(),
+            source,
+            Some(&other)
+        ))
+        .contains("but the supplied document is"));
+        // A factor the molar mass contradicts (285 g/mol instead of 285.34).
+        let mut wrong = molar_profile();
+        wrong.units.amount.factor = 1e6 / 285.0;
+        assert!(message(bind_csv_with_definitions(
+            &wrong,
+            source,
+            Some(&definitions)
+        ))
+        .contains("units imply"));
+        // Without definitions, mass and amount of substance still never convert.
+        let mut undeclared = oral_profile();
+        undeclared.units.amount.canonical_unit = "nmol".into();
+        assert!(undeclared.validate().is_err());
+        // A conversion that adds a substance is refused even with definitions in scope.
+        let mut adds = molar_profile();
+        adds.units.amount.source_unit = "mg".into();
+        assert!(
+            message(bind_csv_with_definitions(&adds, source, Some(&definitions)))
+                .contains("neither adds nor removes")
+        );
+    }
+
     #[test]
     fn binding_units_are_checked_dimensionally_not_by_spelling() {
         // Equivalent spelling of the same canonical rate is accepted (the old check compared
@@ -6554,6 +6798,7 @@ s1,1,0,,,0,1,,,1,R\n";
         // The version a document claims is the one the wire format reads: validate_version is the
         // second wall for a document built in memory.
         let document = CanonicalEventDocument {
+            unit_definitions: None,
             timeline: None,
             schema_version: "mantra.events/v1alpha4".into(),
             units: None,
@@ -6697,25 +6942,43 @@ s1,1,0,,,0,1,,,1,R\n";
 
     #[test]
     fn a_unit_conversion_factor_must_be_the_one_its_units_imply() {
-        conversion("mg", "ug", 1000.0).validate("amount").unwrap();
-        conversion("h", "min", 60.0).validate("time").unwrap();
-        assert!(message(conversion(" ", "ug", 1000.0).validate("amount"))
-            .contains("amount conversion units cannot be empty"));
-        assert!(message(conversion("mg", "", 1000.0).validate("amount"))
-            .contains("amount conversion units cannot be empty"));
+        conversion("mg", "ug", 1000.0)
+            .validate("amount", &ResolvedUnitDefinitions::none())
+            .unwrap();
+        conversion("h", "min", 60.0)
+            .validate("time", &ResolvedUnitDefinitions::none())
+            .unwrap();
+        assert!(message(
+            conversion(" ", "ug", 1000.0).validate("amount", &ResolvedUnitDefinitions::none())
+        )
+        .contains("amount conversion units cannot be empty"));
+        assert!(message(
+            conversion("mg", "", 1000.0).validate("amount", &ResolvedUnitDefinitions::none())
+        )
+        .contains("amount conversion units cannot be empty"));
         for factor in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            assert!(message(conversion("mg", "ug", factor).validate("amount"))
-                .contains("amount conversion factor must be positive and finite"));
+            assert!(message(
+                conversion("mg", "ug", factor).validate("amount", &ResolvedUnitDefinitions::none())
+            )
+            .contains("amount conversion factor must be positive and finite"));
         }
-        assert!(message(conversion("flurble", "ug", 1.0).validate("amount"))
-            .contains("amount conversion source unit"));
-        assert!(message(conversion("mg", "flurble", 1.0).validate("amount"))
-            .contains("amount conversion canonical unit"));
+        assert!(message(
+            conversion("flurble", "ug", 1.0).validate("amount", &ResolvedUnitDefinitions::none())
+        )
+        .contains("amount conversion source unit"));
+        assert!(message(
+            conversion("mg", "flurble", 1.0).validate("amount", &ResolvedUnitDefinitions::none())
+        )
+        .contains("amount conversion canonical unit"));
         // mg and L are not commensurable.
-        assert!(message(conversion("mg", "L", 1.0).validate("amount"))
-            .contains("amount conversion `mg` -> `L`"));
+        assert!(message(
+            conversion("mg", "L", 1.0).validate("amount", &ResolvedUnitDefinitions::none())
+        )
+        .contains("amount conversion `mg` -> `L`"));
         // 1 mg is 1000 ug, not 100.
-        let wrong = message(conversion("mg", "ug", 100.0).validate("amount"));
+        let wrong = message(
+            conversion("mg", "ug", 100.0).validate("amount", &ResolvedUnitDefinitions::none()),
+        );
         assert!(
             wrong.contains("declares factor 100 but the units imply 1000"),
             "{wrong}"
@@ -6937,13 +7200,16 @@ s1,1,0,,,0,1,,,1,R\n";
     fn a_marker_series_binding_reads_only_an_occurrence_mapping() {
         let mut marker =
             series_binding(DeclaredValueType::Marker, MissingnessDeclaration::Forbidden);
-        assert!(message(marker.validate()).contains(
-            "series column 'COL' binds a marker series and requires only an occurrence mapping"
-        ));
+        assert!(
+            message(marker.validate(&ResolvedUnitDefinitions::none())).contains(
+                "series column 'COL' binds a marker series and requires only an occurrence mapping"
+            )
+        );
         marker.occurrence = Some(occurrence());
-        marker.validate().unwrap();
+        marker.validate(&ResolvedUnitDefinitions::none()).unwrap();
         marker.level_codes = map(&[("1", "A")]);
-        assert!(message(marker.validate()).contains("requires only an occurrence mapping"));
+        assert!(message(marker.validate(&ResolvedUnitDefinitions::none()))
+            .contains("requires only an occurrence mapping"));
         marker.level_codes = BTreeMap::new();
         // Only an occurrence row is an event.
         assert_eq!(marker.parse(" 1 ").unwrap(), Some((None, None)));
@@ -6962,7 +7228,7 @@ s1,1,0,,,0,1,,,1,R\n";
         let mut binding = series_binding(value, missingness);
         binding.level_codes = map(&[("1", "FED"), ("0", "FASTED")]);
         binding.missing_codes = map(&[("", "UNKNOWN")]);
-        binding.validate().unwrap();
+        binding.validate(&ResolvedUnitDefinitions::none()).unwrap();
         assert_eq!(
             binding.parse("1").unwrap(),
             Some((Some(SeriesValue::Level("FED".into())), None))
@@ -6974,12 +7240,14 @@ s1,1,0,,,0,1,,,1,R\n";
         assert!(message(binding.parse("7")).contains("series column 'COL' has unmapped code '7'"));
         let mut with_occurrence = binding.clone();
         with_occurrence.occurrence = Some(occurrence());
-        assert!(message(with_occurrence.validate())
+        assert!(message(with_occurrence.validate(&ResolvedUnitDefinitions::none()))
             .contains("binds a categorical series and cannot declare an occurrence mapping or unit conversion"));
         let mut with_unit = binding;
         with_unit.unit_conversion = Some(conversion("mg", "ug", 1000.0));
-        assert!(message(with_unit.validate())
-            .contains("cannot declare an occurrence mapping or unit conversion"));
+        assert!(
+            message(with_unit.validate(&ResolvedUnitDefinitions::none()))
+                .contains("cannot declare an occurrence mapping or unit conversion")
+        );
     }
 
     #[test]
@@ -6993,14 +7261,14 @@ s1,1,0,,,0,1,,,1,R\n";
             states: strings(&["NA"]),
         };
         let mut binding = series_binding(value, missingness);
-        assert!(message(binding.validate())
+        assert!(message(binding.validate(&ResolvedUnitDefinitions::none()))
             .contains("binds a numeric series and requires a unit conversion"));
         binding.unit_conversion = Some(conversion("mg", "mg", 1.0));
-        assert!(message(binding.validate())
+        assert!(message(binding.validate(&ResolvedUnitDefinitions::none()))
             .contains("conversion canonical unit must equal the declared unit 'ug'"));
         binding.unit_conversion = Some(conversion("mg", "ug", 1000.0));
         binding.missing_codes = map(&[("-", "NA")]);
-        binding.validate().unwrap();
+        binding.validate(&ResolvedUnitDefinitions::none()).unwrap();
         assert_eq!(
             binding.parse("2.5").unwrap(),
             Some((Some(SeriesValue::Number(2500.0)), None))
@@ -7012,12 +7280,16 @@ s1,1,0,,,0,1,,,1,R\n";
         assert!(binding.parse("not a number").is_err());
         let mut with_levels = binding.clone();
         with_levels.level_codes = map(&[("1", "A")]);
-        assert!(message(with_levels.validate())
-            .contains("cannot declare an occurrence mapping or level codes"));
+        assert!(
+            message(with_levels.validate(&ResolvedUnitDefinitions::none()))
+                .contains("cannot declare an occurrence mapping or level codes")
+        );
         let mut with_occurrence = binding;
         with_occurrence.occurrence = Some(occurrence());
-        assert!(message(with_occurrence.validate())
-            .contains("cannot declare an occurrence mapping or level codes"));
+        assert!(
+            message(with_occurrence.validate(&ResolvedUnitDefinitions::none()))
+                .contains("cannot declare an occurrence mapping or level codes")
+        );
     }
 
     #[test]
@@ -7084,24 +7356,52 @@ s1,1,0,,,0,1,,,1,R\n";
                 states: strings(&["NA"]),
             },
         );
-        assert!(message(binding.validate()).contains(
-            "covariate column 'WT' binds a numeric covariate and requires a unit conversion"
-        ));
+        assert!(
+            message(binding.validate(&ResolvedUnitDefinitions::none())).contains(
+                "covariate column 'WT' binds a numeric covariate and requires a unit conversion"
+            )
+        );
         binding.unit_conversion = Some(conversion("g", "g", 1.0));
-        assert!(message(binding.validate())
+        assert!(message(binding.validate(&ResolvedUnitDefinitions::none()))
             .contains("conversion canonical unit must equal the declared unit 'kg'"));
         binding.unit_conversion = Some(conversion("g", "kg", 0.001));
         binding.level_codes = map(&[("1", "A")]);
-        assert!(message(binding.validate())
+        assert!(message(binding.validate(&ResolvedUnitDefinitions::none()))
             .contains("binds a numeric covariate and cannot declare level codes"));
         binding.level_codes = BTreeMap::new();
         binding.missing_codes = map(&[("", "NA")]);
-        binding.validate().unwrap();
+        binding.validate(&ResolvedUnitDefinitions::none()).unwrap();
         // 70000 g is 70 kg.
         let (value, missing) = binding.parse("70000").unwrap();
         assert!(matches!(value, Some(SeriesValue::Number(x)) if (x - 70.0).abs() < 1e-12));
         assert_eq!(missing, None);
         assert_eq!(binding.parse("").unwrap(), (None, Some("NA".to_string())));
+    }
+
+    #[test]
+    fn a_serum_creatinine_column_converts_through_its_molar_mass() {
+        // mg/dL to umol/L: 1 mg/dL = 0.01 g/L / 113.12 g/mol = 88.40 umol/L, the clinical constant.
+        let value = DeclaredValueType::Numeric {
+            unit: "umol{creatinine}/L".into(),
+            lower: None,
+            upper: None,
+        };
+        let mut binding = covariate_binding(value, MissingnessDeclaration::Forbidden);
+        binding.unit_conversion = Some(conversion(
+            "mg{creatinine}/dL",
+            "umol{creatinine}/L",
+            1e4 / 113.12,
+        ));
+        let definitions = opioid_definitions().resolve().unwrap();
+        binding.validate(&definitions).unwrap();
+        let (value, _) = binding.parse("1.2").unwrap();
+        assert!(matches!(value, Some(SeriesValue::Number(x)) if (x - 106.08).abs() < 0.01));
+        // The same column without the definitions: mass and amount never convert.
+        assert!(message(binding.validate(&ResolvedUnitDefinitions::none()))
+            .contains("no unit definitions are in scope"));
+        // The clinical rounding 88.4 contradicts the declared molar mass at 1e-9.
+        binding.unit_conversion = Some(conversion("mg{creatinine}/dL", "umol{creatinine}/L", 88.4));
+        assert!(message(binding.validate(&definitions)).contains("units imply"));
     }
 
     #[test]
@@ -7111,7 +7411,7 @@ s1,1,0,,,0,1,,,1,R\n";
         };
         let mut binding = covariate_binding(value, MissingnessDeclaration::Forbidden);
         binding.level_codes = map(&[("1", "M"), ("2", "F")]);
-        binding.validate().unwrap();
+        binding.validate(&ResolvedUnitDefinitions::none()).unwrap();
         assert_eq!(
             binding.parse("2").unwrap(),
             (Some(SeriesValue::Level("F".into())), None)
@@ -7122,11 +7422,13 @@ s1,1,0,,,0,1,,,1,R\n";
         ));
         let mut with_unit = binding;
         with_unit.unit_conversion = Some(conversion("g", "kg", 0.001));
-        assert!(message(with_unit.validate())
-            .contains("binds a categorical covariate and cannot declare a unit conversion"));
+        assert!(
+            message(with_unit.validate(&ResolvedUnitDefinitions::none()))
+                .contains("binds a categorical covariate and cannot declare a unit conversion")
+        );
         let marker =
             covariate_binding(DeclaredValueType::Marker, MissingnessDeclaration::Forbidden);
-        assert!(message(marker.validate())
+        assert!(message(marker.validate(&ResolvedUnitDefinitions::none()))
             .contains("declares a marker covariate, which has no legal binding"));
     }
 }

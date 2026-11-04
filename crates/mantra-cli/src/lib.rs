@@ -739,6 +739,11 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         report_output: Option<PathBuf>,
+        /// The `mantra.unit-definitions/v1alpha1` document the profile names by digest (issue
+        /// #240): a conversion crossing a molar mass or a potency equivalence is checked against
+        /// it, and the bound events carry it.
+        #[arg(long)]
+        unit_definitions: Option<PathBuf>,
     },
     ValidateData {
         events: PathBuf,
@@ -4242,12 +4247,21 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             binding,
             output,
             report_output,
+            unit_definitions,
         } => {
             let source_bytes =
                 fs::read(&source).with_context(|| format!("read {}", source.display()))?;
             let binding_bytes =
                 fs::read(&binding).with_context(|| format!("read {}", binding.display()))?;
-            let outcome = data::bind_csv_profile_bytes(&binding_bytes, &source_bytes);
+            let definitions = unit_definitions
+                .as_deref()
+                .map(read_json::<types::unit_definitions::UnitDefinitions>)
+                .transpose()?;
+            let outcome = data::bind_csv_profile_bytes_with_definitions(
+                &binding_bytes,
+                &source_bytes,
+                definitions.as_ref(),
+            );
             if let Some(report_output) = report_output.as_deref() {
                 ctx.write_json(&outcome.report, Some(report_output))?;
             }
