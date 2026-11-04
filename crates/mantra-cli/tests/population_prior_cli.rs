@@ -87,7 +87,8 @@ fn a_fit_with_a_population_prior_records_and_bundles_it() {
         .iter()
         .any(|a| a["kind"] == "population_prior"));
     let _ = std::fs::remove_dir_all(&bundle);
-    // Draws are calibrated for a likelihood and refused under a prior.
+    // Draws are calibrated for a likelihood and refused under a prior, before the fit runs
+    // (issue #323): the refusal is the pre-fit check's.
     let refused = mantra(&[
         "fit",
         MODEL,
@@ -98,7 +99,12 @@ fn a_fit_with_a_population_prior_records_and_bundles_it() {
         "10",
     ]);
     assert!(!refused.status.success());
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("maximum a posteriori"));
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("maximum a posteriori"), "{stderr}");
+    assert!(
+        stderr.contains("the fit's parameter uncertainty"),
+        "{stderr}"
+    );
 }
 
 #[test]

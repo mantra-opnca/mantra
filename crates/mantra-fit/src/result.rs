@@ -124,6 +124,11 @@ pub struct FitResult {
     /// geometric covariance/SE/RSE report; optional draws and dOFV assessment remain explicit.
     #[serde(default)]
     pub uncertainty: Option<uncertainty::ParameterUncertaintyReport>,
+    /// Why the fit has no uncertainty report where one was requested: the named error its
+    /// uncertainty step ended in, the fit kept beside it (issue #323). Absent where the report was
+    /// made or none was requested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_unavailable: Option<String>,
     pub boundary_diagnostics: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<PopulationDiagnostics>,

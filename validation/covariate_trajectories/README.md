@@ -57,9 +57,13 @@ The controls are reported without a verdict. Failed and unconverged fits stay in
 denominator, and a failed fit is a miss in coverage. The plug-in is unconverged where either of its
 two fits is.
 
-**Where a fit went.** Every replicate's point estimates are kept in the report. A fit that fails is
-run again without its uncertainty (`--no-uncertainty`), and where that rerun went is recorded beside
-the failure. The rerun enters no bias or coverage. The counts of a collapsed or inflated weight
+**Where a fit went.** Every replicate's point estimates are kept in the report. A fit whose default
+uncertainty ends in a named error is kept by `mantra fit` with its uncertainty unavailable (issue
+#323): by the rule above it is a failed fit, named `uncertainty_unavailable`, and its own estimates
+are where it went. A fit whose command fails is run again without its uncertainty
+(`--no-uncertainty`), and where that rerun went is recorded beside the failure. Neither enters bias
+or coverage. The full report on this page was made before issue #323, when `mantra fit` failed such
+a fit, so it names no kind and every failure in it was rerun. The counts of a collapsed or inflated weight
 measurement error, and of parameters left at their start values, use bounds set after the first
 full run showed the collapse. They describe the fits and are not verdicts.
 
@@ -160,7 +164,7 @@ full run showed the collapse. They describe the fits and are not verdicts.
 
 <!-- findings:start -->
 - **Three weights per subject recover the curve and the clearance exponent; one or two do not.** Every joint-arm bias is within its tolerance at three and five weights, with the associated covariance and with the population curve, and the verdicts that miss there miss on coverage just outside `[0.85, 0.99]`. The verdicts held: 3 weights: 12 of 12; 5 weights: 11 of 12 (BWCL coverage 1.00); 3 weights, associated: 12 of 13 (SIGMA_PROP coverage 1.00); 3 weights, population curve: 9 of 10 (omega_variance[ETA_V] coverage 0.82).
-- **The sparse designs fail at a boundary: the weight measurement error collapses.** With one weight, 29 of 50 joint fits end with SIGMA_W below a tenth of its truth and 14 above twice it; with two, 25 of 50 below and 6 above. No fit at three or more weights does either. With no more weights per subject than curve effects acting at those times (at time zero only the birth-weight effect acts), a subject's curve can pass through its weights, and the likelihood stays finite as the measurement error goes to zero. Every one of the 29 failed fits in these designs is the default uncertainty step failing after it (a subject's Laplace log-determinant has no factor there; rerun without uncertainty, each ends with SIGMA_W at or below 9.2e-06; issue #323 asks whether `mantra fit` should keep such a fit). 40 of the one-weight joint fits stop at the 30-iteration budget, and the clearance exponent is biased +90.2% (WMAX +106.8%).
+- **The sparse designs fail at a boundary: the weight measurement error collapses.** With one weight, 29 of 50 joint fits end with SIGMA_W below a tenth of its truth and 14 above twice it; with two, 25 of 50 below and 6 above. No fit at three or more weights does either. With no more weights per subject than curve effects acting at those times (at time zero only the birth-weight effect acts), a subject's curve can pass through its weights, and the likelihood stays finite as the measurement error goes to zero. Every one of the 29 failed fits in these designs is the default uncertainty step failing after it (a subject's Laplace log-determinant has no factor there; rerun without uncertainty, each ends with SIGMA_W at or below 9.2e-06; this report predates issue #323, since which `mantra fit` keeps such a fit with its uncertainty named unavailable). 40 of the one-weight joint fits stop at the 30-iteration budget, and the clearance exponent is biased +90.2% (WMAX +106.8%).
 - **The pre-fit operator names the one-weight design's bias, not the collapse.** Every design is locally identified at the truth under the default weak cutoff (`1e-4` of the largest eigenvalue). With one weight the weakest direction, at efficiency 0.007, is WMAX against the clearance exponent: the growth is seen only through clearance, and those are the two estimates that go wrong (+106.8% and +90.2%). With two weights the weakest, at 0.023, is WMAX against T50 (the growth's size against its timing), which the population curve shares at 0.027 and recovers along. In both sparse designs SIGMA_W against a curve variance is only the next direction (0.10 and 0.27; the designs that recover have smallest efficiencies 0.42, 0.43, 0.41). The collapse is a property of the likelihood away from the truth, where the curve passes through the weights, not of the information at it. Counting weights against the curve effects that act at them is the check this study supports.
 - **The controls.** With one weight, the plug-in's measurement-only fit leaves WMAX and T50 at their start values in 50 of 50 replicates (the birth weight does not inform them, and the study starts at the truth), so its clearance exponent (+4.8%, coverage 0.92) reads the true growth curve; it is no evidence for freezing. At three weights the plug-in matches the joint fit (clearance exponent +3.2% against +3.6%, coverage 0.92 against 0.92): where the curve is determined by its own measurements, freezing it costs little here. Interpolation estimates no curve, so nothing collapses, but it biases: +10.9% on the clearance exponent at three weights, and with one weight +10.3% on CL0 with the proportional error's coverage 0.14.
 - **Both pathways at once.** With the birth-weight effect correlated with clearance's, the overlap check passes (separable, relative eigenvalue 0.79) and the covariance is recovered (-2.6%, coverage 0.92) beside the structural exponent.
@@ -174,13 +178,13 @@ full run showed the collapse. They describe the fits and are not verdicts.
 
 ![The weight measurement error by design](assets/sigma_w.svg)
 
-*The weight measurement error each joint fit and each plug-in measurement-only fit ended at, on a log scale; a failed fit is drawn hollow at its rerun without uncertainty.*
+*The weight measurement error each joint fit and each plug-in measurement-only fit ended at, on a log scale; a failed fit is drawn hollow where it went: at its own estimates where it was kept with its uncertainty unavailable (issue #323), else at its rerun without uncertainty.*
 <!-- figures:end -->
 
 ## Where the sparse fits went
 
 <!-- boundary:start -->
-Fits per scenario and arm, a failed fit counted at its rerun without uncertainty. SIGMA_W is collapsed below 0.1 of its truth and inflated above 2 times it; *at start* counts fits that left a parameter at its starting value, which is its truth, to the rounding of its chart.
+Fits per scenario and arm, a failed fit counted where it went: at its own estimates where it was kept with its uncertainty unavailable (issue #323), else at its rerun without uncertainty. SIGMA_W is collapsed below 0.1 of its truth and inflated above 2 times it; *at start* counts fits that left a parameter at its starting value, which is its truth, to the rounding of its chart.
 
 | scenario | arm | fits recorded | SIGMA_W collapsed | SIGMA_W inflated | at start |
 |---|---|---:|---:|---:|---:|

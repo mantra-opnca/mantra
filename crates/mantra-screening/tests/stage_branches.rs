@@ -938,6 +938,13 @@ fn a_refused_uncertainty_request_and_folds_with_no_subjects_are_failures_beside_
     let failure = uncertainty.failure.as_ref().unwrap();
     assert_eq!(failure.class, FailureClass::UncertaintyEstimation);
     assert_eq!(failure.operator_or_objective, "parameter_uncertainty");
+    // The kept fit names the same error, so it is not read as qualified (issue #323).
+    let kept = fitted.as_ref().unwrap();
+    assert_eq!(
+        kept.result.uncertainty_unavailable(),
+        Some(failure.message.as_str())
+    );
+    assert!(!kept.result.uncertainty_qualified());
     assert!(
         failure
             .message
@@ -1291,6 +1298,18 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
             .contains("mantra.occasion-parameter-uncertainty-request/v0"),
         "{:?}",
         output.uncertainty.failure
+    );
+    assert_eq!(
+        fitted.result.uncertainty_unavailable(),
+        Some(
+            output
+                .uncertainty
+                .failure
+                .as_ref()
+                .unwrap()
+                .message
+                .as_str()
+        )
     );
     let npde = &output.predictive.in_sample_npde;
     assert_eq!(npde.status, StageStatus::Unsupported);

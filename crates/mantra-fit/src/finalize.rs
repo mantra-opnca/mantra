@@ -921,6 +921,7 @@ pub(crate) fn finalize_result(
         converged,
         iterations,
         uncertainty: None,
+        uncertainty_unavailable: None,
         boundary_diagnostics,
         diagnostics,
         diagnostics_unavailable,

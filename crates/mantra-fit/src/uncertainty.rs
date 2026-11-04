@@ -1065,6 +1065,48 @@ pub(crate) fn fit_qualification(
     }
 }
 
+/// Refuses, before a fit runs, what its uncertainty step would refuse of the request alone: an
+/// invalid request, and draws or the dOFV check for a fit under a population prior (issue #323).
+/// What is left for the step after the fit is evaluating the uncertainty at the fitted point.
+pub fn check_uncertainty_request_before_fit(
+    request: &ParameterUncertaintyRequest,
+    under_population_prior: bool,
+) -> Result<()> {
+    request.validate()?;
+    crate::population_prior::posterior::refuse_frequentist_calibration(
+        under_population_prior,
+        request.draws.is_some(),
+        request.d_ofv.is_some(),
+        "the fit's parameter uncertainty",
+    )
+}
+
+/// Estimates `fit`'s parameter uncertainty and stores the report on it; where the estimate ends in
+/// a named error, stores that error in `uncertainty_unavailable` instead and keeps the fit (issue
+/// #323: the outcome `validation/uncertainty_failure` calls unavailable). Returns the error where
+/// there was one.
+pub fn record_parameter_uncertainty(
+    package: &ModelPackage,
+    fit: &mut FitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &ParameterUncertaintyRequest,
+) -> Option<String> {
+    match estimate_parameter_uncertainty(package, fit, population, policy, request) {
+        Ok(report) => {
+            fit.uncertainty = Some(report);
+            fit.uncertainty_unavailable = None;
+            None
+        }
+        Err(error) => {
+            let reason = error.to_string();
+            fit.uncertainty = None;
+            fit.uncertainty_unavailable = Some(reason.clone());
+            Some(reason)
+        }
+    }
+}
+
 pub fn estimate_parameter_uncertainty(
     package: &ModelPackage,
     fit: &FitResult,
@@ -1074,7 +1116,7 @@ pub fn estimate_parameter_uncertainty(
 ) -> Result<ParameterUncertaintyReport> {
     request.validate()?;
     crate::population_prior::posterior::refuse_frequentist_calibration(
-        fit.population_prior.as_deref(),
+        fit.population_prior.is_some(),
         request.draws.is_some(),
         request.d_ofv.is_some(),
         "estimate_parameter_uncertainty",
@@ -1461,9 +1503,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn estimate_parameter_uncertainty_round_trips_a_covariance_replicated_model() {
-        let package = replicated_package();
+    /// A fit result at `package`'s start (no iterations), on the oral fixture's events.
+    fn fit_at_start(
+        package: &mantra_model::ModelPackage,
+    ) -> (FitResult, SegmentedPopulation, RuntimePolicy) {
         let model = package.compile().unwrap();
         let events = mantra_data::load_event_document(include_bytes!(
             "../../../fixtures/one_compartment_oral.events.json"
@@ -1486,6 +1529,7 @@ mod tests {
             converged: false,
             iterations: Vec::new(),
             uncertainty: None,
+            uncertainty_unavailable: None,
             boundary_diagnostics: Vec::new(),
             diagnostics: None,
             population_evaluation,
@@ -1499,6 +1543,14 @@ mod tests {
             population_prior: None,
             objective_decomposition: None,
         };
+        (fit, population, policy)
+    }
+
+    #[test]
+    fn estimate_parameter_uncertainty_round_trips_a_covariance_replicated_model() {
+        let package = replicated_package();
+        let model = package.compile().unwrap();
+        let (fit, population, policy) = fit_at_start(&package);
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
             ..ParameterUncertaintyRequest::default()
@@ -1582,6 +1634,7 @@ mod tests {
             converged: false,
             iterations: Vec::new(),
             uncertainty: None,
+            uncertainty_unavailable: None,
             boundary_diagnostics: Vec::new(),
             diagnostics: None,
             population_evaluation,
@@ -1642,6 +1695,111 @@ mod tests {
     /// A tampered held value must be rejected explicitly rather than silently accepted, since a
     /// drifted held parameter would make every reported quantity for the rest of the model
     /// unreliable (its "fixed" quantity secretly moved).
+    /// Issue #323: an uncertainty step that ends in a named error keeps the fit with the error
+    /// named, a report clears it, and a fit without one serializes as it did before.
+    #[test]
+    fn an_uncertainty_error_keeps_the_fit_with_the_error_named() {
+        let package = replicated_package();
+        let (mut fit, population, policy) = fit_at_start(&package);
+        let before = serde_json::to_value(&fit).unwrap();
+        assert!(before.get("uncertainty_unavailable").is_none());
+
+        // A request that fails validation stands in for any error of the step.
+        let invalid = ParameterUncertaintyRequest {
+            draws: Some(UncertaintyDrawRequest {
+                count: 1,
+                ..UncertaintyDrawRequest::default()
+            }),
+            ..ParameterUncertaintyRequest::default()
+        };
+        let reason =
+            record_parameter_uncertainty(&package, &mut fit, &population, &policy, &invalid)
+                .expect("the step failed");
+        assert_eq!(
+            fit.uncertainty_unavailable.as_deref(),
+            Some(reason.as_str())
+        );
+        assert!(fit.uncertainty.is_none());
+        let written = serde_json::to_value(&fit).unwrap();
+        assert_eq!(written["uncertainty_unavailable"], reason.as_str());
+        assert!(written["uncertainty"].is_null());
+        let any = crate::AnyFitResult::SingleLevel(Box::new(fit.clone()));
+        assert!(!any.uncertainty_qualified());
+        assert_eq!(any.uncertainty_unavailable(), Some(reason.as_str()));
+
+        let valid = ParameterUncertaintyRequest {
+            metric_operator: MetricOperator::ExpectedBlockProductInformation,
+            ..ParameterUncertaintyRequest::default()
+        };
+        assert!(
+            record_parameter_uncertainty(&package, &mut fit, &population, &policy, &valid)
+                .is_none()
+        );
+        assert!(fit.uncertainty.is_some());
+        assert!(fit.uncertainty_unavailable.is_none());
+    }
+
+    /// Issue #323: the structured entry point records the error on whichever fit it holds, and a
+    /// later estimate clears it.
+    #[test]
+    fn the_structured_entry_point_records_and_clears_the_error() {
+        let package = replicated_package();
+        let (fit, population, policy) = fit_at_start(&package);
+        let mut any = crate::AnyFitResult::SingleLevel(Box::new(fit));
+        let mismatched = crate::AnyUncertaintyRequest::parse(
+            crate::LatentStructure::Occasion,
+            None,
+            None,
+            false,
+        )
+        .unwrap();
+        let reason =
+            crate::record_uncertainty_for(&package, &mut any, &population, &policy, &mismatched)
+                .expect("a request for another structure fails");
+        assert!(reason.contains("occasion"), "{reason}");
+        assert_eq!(any.uncertainty_unavailable(), Some(reason.as_str()));
+        assert!(!any.has_uncertainty());
+        assert!(!any.uncertainty_qualified());
+
+        let request = crate::AnyUncertaintyRequest::SingleLevel(ParameterUncertaintyRequest {
+            metric_operator: MetricOperator::ExpectedBlockProductInformation,
+            ..ParameterUncertaintyRequest::default()
+        });
+        crate::estimate_uncertainty_for(&package, &mut any, &population, &policy, &request)
+            .unwrap();
+        assert!(any.has_uncertainty());
+        assert!(any.uncertainty_unavailable().is_none());
+    }
+
+    /// Issue #323: what the step would refuse of the request alone is refused before the fit.
+    #[test]
+    fn a_request_is_checked_before_the_fit() {
+        let draws = ParameterUncertaintyRequest {
+            draws: Some(UncertaintyDrawRequest::default()),
+            ..ParameterUncertaintyRequest::default()
+        };
+        assert!(check_uncertainty_request_before_fit(&draws, false).is_ok());
+        let refused = check_uncertainty_request_before_fit(&draws, true).unwrap_err();
+        assert!(
+            refused.to_string().contains("maximum a posteriori"),
+            "{refused}"
+        );
+        assert!(check_uncertainty_request_before_fit(
+            &ParameterUncertaintyRequest::default(),
+            true
+        )
+        .is_ok());
+        let structured = crate::AnyUncertaintyRequest::parse(
+            crate::LatentStructure::Group,
+            None,
+            Some(20),
+            false,
+        )
+        .unwrap();
+        assert!(structured.check_before_fit(false).is_ok());
+        assert!(structured.check_before_fit(true).is_err());
+    }
+
     #[test]
     fn validate_fit_structure_rejects_a_drifted_held_value() {
         use mantra_model::held::{HeldParameterRequest, HeldTarget};

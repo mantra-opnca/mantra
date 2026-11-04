@@ -47,6 +47,17 @@ parity_cases <- function() {
   group_events <- file.path(fx, "one_compartment_iv_bolus_group_iov.events.json")
   simple_model <- file.path(basic, "simple_initial.model.json")
   simple_events <- file.path(basic, "simple_population.events.json")
+  # The basic fixture with both residual scales collapsed to 1e-9, written into a case's own
+  # directory: fitted with no iterations, its default uncertainty ends in a named error and the
+  # fit is kept with it named (issue #323).
+  collapsed_model <- function(out) {
+    path <- file.path(out, "collapsed.model.json")
+    text <- mantra:::read_text(simple_model)
+    text <- sub('"value": 0.04,', '"value": 1e-09,', text, fixed = TRUE)
+    text <- sub('"value": 0.045,', '"value": 1e-09,', text, fixed = TRUE)
+    writeLines(text, path, sep = "", useBytes = TRUE)
+    path
+  }
   fo_model <- file.path("validation", "first_order_gaussian", "fixtures", "oral_combined.model.json")
   fo_events <- file.path("validation", "first_order_gaussian", "fixtures", "oral.events.json")
   fo_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "first_order_then_laplace.pipeline.json")
@@ -519,6 +530,12 @@ parity_cases <- function() {
         bundle = file.path(out, "bundle")),
       function(out) c("fit", simple_model, simple_events, "--max-iterations", "5",
         "--bundle", file.path(out, "bundle")),
+      bundle = TRUE),
+    case("fit (uncertainty unavailable)", "fit",
+      function(out) mantra::mantra_fit(collapsed_model(out), simple_events, max_iterations = 0,
+        capture_failures = TRUE, bundle = file.path(out, "bundle")),
+      function(out) c("fit", collapsed_model(out), simple_events, "--max-iterations", "0",
+        "--capture-failures", "--bundle", file.path(out, "bundle")),
       bundle = TRUE),
     case("fit (held parameters)", "fit",
       function(out) mantra::mantra_fit(simple_model, simple_events, max_iterations = 2, no_uncertainty = TRUE,

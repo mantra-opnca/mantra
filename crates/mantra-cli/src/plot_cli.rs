@@ -672,15 +672,8 @@ fn diagnostics_of(path: &Path) -> Result<(PopulationDiagnostics, Source)> {
         Ok(source) => source,
         Err(error) => {
             // A fit's bundle without a diagnostics report: its estimates say why (issue #87).
-            if let Ok(fit) = read_source(path, &["fit_estimates"], "fit result") {
-                let value: serde_json::Value =
-                    serde_json::from_slice(&fit.bytes).unwrap_or_default();
-                if let Some(reason) = value
-                    .get("diagnostics_unavailable")
-                    .and_then(|r| r.as_str())
-                {
-                    bail!("{} has no diagnostics report: {reason}", path.display());
-                }
+            if let Some(reason) = unavailable_in_estimates(path, "diagnostics_unavailable") {
+                bail!("{} has no diagnostics report: {reason}", path.display());
             }
             return Err(error);
         }
@@ -703,12 +696,31 @@ fn residual_kind(kind: &str) -> Result<ResidualKind> {
     })
 }
 
+/// Why a fit's bundle lacks a report, where its estimates record it in `field`.
+fn unavailable_in_estimates(path: &Path, field: &str) -> Option<String> {
+    let fit = read_source(path, &["fit_estimates"], "fit result").ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&fit.bytes).unwrap_or_default();
+    value.get(field)?.as_str().map(str::to_string)
+}
+
 fn uncertainty_of(path: &Path) -> Result<(UncertaintyReport, Source)> {
-    let source = read_source(
+    let source = match read_source(
         path,
         &["parameter_uncertainty_report"],
         "parameter uncertainty report",
-    )?;
+    ) {
+        Ok(source) => source,
+        Err(error) => {
+            // A fit's bundle whose uncertainty step ended in a named error (issue #323).
+            if let Some(reason) = unavailable_in_estimates(path, "uncertainty_unavailable") {
+                bail!(
+                    "{} has no parameter uncertainty report: {reason}",
+                    path.display()
+                );
+            }
+            return Err(error);
+        }
+    };
     let report: UncertaintyReport = serde_json::from_slice(&source.bytes)
         .with_context(|| format!("{} is not a parameter uncertainty report", path.display()))?;
     Ok((report, source))

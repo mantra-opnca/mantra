@@ -150,7 +150,8 @@ mantra fit-pipeline MODEL EVENTS REQUEST.json [--held-request H.json] [--no-unce
 ```
 
 The default uncertainty is computed for the authoritative stage alone, by its structure's own
-provider. The bundle holds the request, the result and each stage's result (`stage-<id>.json`, kind
+provider. Where it ends in a named error, the stage's fit is kept with `uncertainty_unavailable`
+naming it and the bundle is `partial` with the failure counted (issue #323). The bundle holds the request, the result and each stage's result (`stage-<id>.json`, kind
 `fit_stage_result`). A reader of a marginal fit reads a marginal stage result as its fit (a
 structured one through `mantra uncertainty`, which reads any structure), and refuses a first-order
 one by name.

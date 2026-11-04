@@ -10,7 +10,7 @@
 <!-- identification:end -->
 
 <!-- boundary:start -->
-Fits per scenario and arm, a failed fit counted at its rerun without uncertainty. SIGMA_W is collapsed below 0.1 of its truth and inflated above 2 times it; *at start* counts fits that left a parameter at its starting value, which is its truth, to the rounding of its chart.
+Fits per scenario and arm, a failed fit counted where it went: at its own estimates where it was kept with its uncertainty unavailable (issue #323), else at its rerun without uncertainty. SIGMA_W is collapsed below 0.1 of its truth and inflated above 2 times it; *at start* counts fits that left a parameter at its starting value, which is its truth, to the rounding of its chart.
 
 | scenario | arm | fits recorded | SIGMA_W collapsed | SIGMA_W inflated | at start |
 |---|---|---:|---:|---:|---:|
@@ -91,7 +91,7 @@ The smoke tier states no findings.
 
 ![The weight measurement error by design](assets/sigma_w-smoke.svg)
 
-*The weight measurement error each joint fit and each plug-in measurement-only fit ended at, on a log scale; a failed fit is drawn hollow at its rerun without uncertainty.*
+*The weight measurement error each joint fit and each plug-in measurement-only fit ended at, on a log scale; a failed fit is drawn hollow where it went: at its own estimates where it was kept with its uncertainty unavailable (issue #323), else at its rerun without uncertainty.*
 <!-- figures:end -->
 
 <!-- evidence-tier: smoke -->

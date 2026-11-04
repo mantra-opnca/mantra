@@ -1818,14 +1818,14 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
     }
     if let Some(request) = &run.uncertainty {
         let _phase = ctx.progress.phase("uncertainty");
-        fit::estimate_uncertainty_for(
+        let unavailable = fit::record_uncertainty_for(
             run.package,
             &mut result,
             run.population,
             run.policy,
             request,
-        )
-        .map_err(anyhow::Error::msg)?;
+        );
+        ctx.warn_uncertainty_unavailable(unavailable.as_deref());
     }
     if let Some(bundle_dir) = run.bundle {
         let model_bytes = fs::read(run.source)
@@ -1864,7 +1864,9 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                 .map_err(anyhow::Error::msg)?,
         );
         // Each structure's own evaluation of its latent blocks, and its counts: blocks whose mode
-        // search did not converge, and subjects that failed.
+        // search did not converge, and subjects that failed; an uncertainty step that ended in a
+        // named error is one more of each (issue #323).
+        let unavailable = usize::from(result.uncertainty_unavailable().is_some());
         builder = match &result {
             fit::AnyFitResult::Occasion(r) => builder
                 .with_artifact(
@@ -1875,8 +1877,8 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                         .context("serialize occasion population evaluation")?,
                 )
                 .with_counts(
-                    r.non_converged_subjects,
-                    r.occasion_population_evaluation.failed_subjects,
+                    r.non_converged_subjects + unavailable,
+                    r.occasion_population_evaluation.failed_subjects + unavailable,
                 ),
             fit::AnyFitResult::Group(r) => builder
                 .with_artifact(
@@ -1886,7 +1888,10 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                     serde_json::to_vec_pretty(&r.group_closures)
                         .context("serialize group closures")?,
                 )
-                .with_counts(r.group_closures.iter().filter(|c| !c.converged).count(), 0),
+                .with_counts(
+                    r.group_closures.iter().filter(|c| !c.converged).count() + unavailable,
+                    unavailable,
+                ),
             fit::AnyFitResult::GroupChain(r) => builder
                 .with_artifact(
                     "group-chain-closures",
@@ -1895,7 +1900,10 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                     serde_json::to_vec_pretty(&r.unit_closures)
                         .context("serialize group-chain closures")?,
                 )
-                .with_counts(r.unit_closures.iter().filter(|c| !c.converged).count(), 0),
+                .with_counts(
+                    r.unit_closures.iter().filter(|c| !c.converged).count() + unavailable,
+                    unavailable,
+                ),
             fit::AnyFitResult::GroupOccasion(r) => builder
                 .with_artifact(
                     "group-occasion-closures",
@@ -1904,7 +1912,10 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                     serde_json::to_vec_pretty(&r.group_closures)
                         .context("serialize group-occasion closures")?,
                 )
-                .with_counts(r.group_closures.iter().filter(|c| !c.converged).count(), 0),
+                .with_counts(
+                    r.group_closures.iter().filter(|c| !c.converged).count() + unavailable,
+                    unavailable,
+                ),
             fit::AnyFitResult::SingleLevel(_) => {
                 unreachable!("a single-level plan is fitted by the catalogued optimizer")
             }
@@ -1947,23 +1958,23 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                 );
             }
         }
-        if let (Some(request), Some(report)) = (
-            &run.uncertainty,
-            result.uncertainty_pretty().map_err(anyhow::Error::msg)?,
-        ) {
-            builder = builder
-                .with_artifact(
-                    "uncertainty-request",
-                    "uncertainty-request.json",
-                    request.request_kind(),
-                    request.to_pretty().map_err(anyhow::Error::msg)?,
-                )
-                .with_artifact(
+        // The request is recorded where it was attempted, its report where there is one (an
+        // unavailable one is named in the estimates, issue #323).
+        if let Some(request) = &run.uncertainty {
+            builder = builder.with_artifact(
+                "uncertainty-request",
+                "uncertainty-request.json",
+                request.request_kind(),
+                request.to_pretty().map_err(anyhow::Error::msg)?,
+            );
+            if let Some(report) = result.uncertainty_pretty().map_err(anyhow::Error::msg)? {
+                builder = builder.with_artifact(
                     "parameter-uncertainty",
                     "parameter-uncertainty.json",
                     request.report_kind(),
                     report,
                 );
+            }
         }
         let manifest = ctx.write_bundle(builder, bundle_dir, run.overwrite)?;
         if run.output.is_none() {
@@ -4060,6 +4071,18 @@ impl Ctx<'_> {
     fn warn_conditional_hessian_audit(&self, audit: Option<&fit::ConditionalHessianAudit>) {
         if let Some(audit) = audit {
             self.frontend.warning(&audit.message);
+        }
+    }
+
+    /// A fit kept with its uncertainty unavailable (issue #323): the named error on stderr, and
+    /// one failure in the run's progress, so a job or project attempt reads the run as partial.
+    fn warn_uncertainty_unavailable(&self, reason: Option<&str>) {
+        if let Some(reason) = reason {
+            self.frontend.warning(&format!(
+                "the fit is kept, but its parameter uncertainty is unavailable: {reason} (issue \
+                 #323; `uncertainty_unavailable` in the result)"
+            ));
+            self.progress.failures("uncertainty_unavailable", 1);
         }
     }
 
@@ -6679,6 +6702,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             uncertainty_draws,
                             uncertainty_d_ofv,
                         )
+                        .and_then(|request| {
+                            // Checked before the fit (issue #323).
+                            request.check_before_fit(config.population_prior.is_some())?;
+                            Ok(request)
+                        })
                         .map_err(anyhow::Error::msg)
                     })
                     .transpose()?;
@@ -6839,6 +6867,31 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 }
                 return Ok(Exit::Success);
             }
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            // Read and checked before the fit (issue #323): what is left for the step after it is
+            // evaluating the uncertainty at the fitted point, whose error keeps the fit.
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                fit::check_uncertainty_request_before_fit(
+                    request_document,
+                    config.population_prior.is_some(),
+                )
+                .map_err(anyhow::Error::msg)?;
+            }
             let _phase = ctx.progress.phase_with(
                 "fit",
                 None,
@@ -6873,33 +6926,16 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 result.population_evaluation.failures.len(),
             );
             ctx.warn_conditional_hessian_audit(result.conditional_hessian_audit.as_ref());
-            anyhow::ensure!(
-                !no_uncertainty
-                    || (uncertainty_request.is_none()
-                        && uncertainty_draws.is_none()
-                        && !uncertainty_d_ofv),
-                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
-            );
-            let uncertainty_request_document = (!no_uncertainty)
-                .then(|| {
-                    parameter_uncertainty_request(
-                        uncertainty_request.as_deref(),
-                        uncertainty_draws,
-                        uncertainty_d_ofv,
-                    )
-                })
-                .transpose()?;
             if let Some(ref request_document) = uncertainty_request_document {
                 let _phase = ctx.progress.phase("uncertainty");
-                let uncertainty = fit::estimate_parameter_uncertainty(
+                let unavailable = fit::record_parameter_uncertainty(
                     &package,
-                    &result,
+                    &mut result,
                     &population,
                     &policy,
                     request_document,
-                )
-                .map_err(anyhow::Error::msg)?;
-                result.uncertainty = Some(uncertainty);
+                );
+                ctx.warn_uncertainty_unavailable(unavailable.as_deref());
             }
 
             let _phase = trace_request
@@ -6939,10 +6975,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     serde_json::to_vec_pretty(&result.population_evaluation)
                         .context("serialize subject results")?;
 
-                let uncertainty_qualified = result
-                    .uncertainty
-                    .as_ref()
-                    .is_none_or(|report| report.qualification.qualified);
+                // An uncertainty step that ended in a named error is a counted failure (issue
+                // #323).
+                let uncertainty_unavailable = result.uncertainty_unavailable.is_some();
+                let uncertainty_qualified = !uncertainty_unavailable
+                    && result
+                        .uncertainty
+                        .as_ref()
+                        .is_none_or(|report| report.qualification.qualified);
                 let status = if result.converged && uncertainty_qualified {
                     bundle::RunBundleStatus::Success
                 } else {
@@ -6987,6 +7027,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             .uncertainty
                             .as_ref()
                             .map_or(0, |report| report.counts.failed)
+                        + usize::from(uncertainty_unavailable)
                         + polish_failures(&result),
                 );
 
@@ -7034,22 +7075,23 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     );
                 }
 
-                if let (Some(request_document), Some(uncertainty)) =
-                    (&uncertainty_request_document, &result.uncertainty)
-                {
-                    builder = builder
-                        .with_artifact(
-                            "uncertainty-request",
-                            "uncertainty-request.json",
-                            "parameter_uncertainty_request",
-                            serde_json::to_vec_pretty(request_document)?,
-                        )
-                        .with_artifact(
-                            "parameter-uncertainty",
-                            "parameter-uncertainty.json",
-                            "parameter_uncertainty_report",
-                            serde_json::to_vec_pretty(uncertainty)?,
-                        );
+                // The request is recorded where it was attempted, its report where there is one
+                // (an unavailable one is named in the estimates, issue #323).
+                if let Some(request_document) = &uncertainty_request_document {
+                    builder = builder.with_artifact(
+                        "uncertainty-request",
+                        "uncertainty-request.json",
+                        "parameter_uncertainty_request",
+                        serde_json::to_vec_pretty(request_document)?,
+                    );
+                }
+                if let Some(uncertainty) = &result.uncertainty {
+                    builder = builder.with_artifact(
+                        "parameter-uncertainty",
+                        "parameter-uncertainty.json",
+                        "parameter_uncertainty_report",
+                        serde_json::to_vec_pretty(uncertainty)?,
+                    );
                 }
 
                 if let Some(ref held_document) = held_request_document {
@@ -7143,6 +7185,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 .then(|| parameter_uncertainty_request(None, None, false))
                 .transpose()?;
             let mut uncertainty_qualified = true;
+            // The authoritative stage kept with its uncertainty unavailable (issue #323).
+            let mut unavailable = None;
             if let (Some(request_document), Some(id)) = (
                 &uncertainty_request_document,
                 result.authoritative_stage.clone(),
@@ -7159,16 +7203,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         if let fit::stage::StagePayload::MarginalFit(fit_result) =
                             &mut stage_result.payload
                         {
-                            let uncertainty = fit::estimate_parameter_uncertainty(
+                            unavailable = fit::record_parameter_uncertainty(
                                 &package,
                                 fit_result,
                                 &population,
                                 &policy,
                                 request_document,
-                            )
-                            .map_err(anyhow::Error::msg)?;
-                            uncertainty_qualified = uncertainty.qualification.qualified;
-                            fit_result.uncertainty = Some(uncertainty);
+                            );
+                            uncertainty_qualified = fit_result
+                                .uncertainty
+                                .as_ref()
+                                .is_some_and(|report| report.qualification.qualified);
                         } else if let fit::stage::StagePayload::StructuredFit(fit_result) =
                             &mut stage_result.payload
                         {
@@ -7181,19 +7226,19 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                                 false,
                             )
                             .map_err(anyhow::Error::msg)?;
-                            fit::estimate_uncertainty_for(
+                            unavailable = fit::record_uncertainty_for(
                                 &package,
                                 fit_result,
                                 &population,
                                 &policy,
                                 &request,
-                            )
-                            .map_err(anyhow::Error::msg)?;
+                            );
                             uncertainty_qualified = fit_result.uncertainty_qualified();
                         }
                     }
                 }
             }
+            ctx.warn_uncertainty_unavailable(unavailable.as_deref());
             if let Some(ref bundle_dir) = bundle {
                 let model_bytes = fs::read(&source)
                     .with_context(|| format!("read model package from {}", source.display()))?;
@@ -7207,7 +7252,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     bundle::RunBundleStatus::Failed
                 };
                 let bundle_id = bundle::new_bundle_id();
-                let failures = result.failed + result.not_run;
+                let failures = result.failed + result.not_run + usize::from(unavailable.is_some());
                 let mut builder = bundle::RunBundleBuilder::new(
                     bundle_id,
                     "fit-pipeline",

@@ -141,7 +141,8 @@ What the study found, its numbers on the recovery page:
   measurements. The likelihood then stays finite as the measurement error goes to zero, and fits
   collapse there or inflate it.
   - A fit there can report itself converged at the collapsed point.
-  - Or its default uncertainty fails after the collapse, by name (issue #323).
+  - Or its default uncertainty fails after the collapse, by name. `mantra fit` keeps such a fit with
+    its uncertainty unavailable and the error named (issue #323).
 - **What the operator sees.** It names the confounding a sparse design brings: with only a birth
   weight, the growth's size against the coefficient that reads it. It does not single out the
   collapse, which lies away from the point it is evaluated at.

@@ -83,6 +83,11 @@ pub struct GroupOccasionFitResult {
     #[serde(default)]
     pub uncertainty:
         Option<crate::group_occasion_uncertainty::GroupOccasionParameterUncertaintyReport>,
+    /// Why the fit has no uncertainty report where one was requested: the named error its
+    /// uncertainty step ended in, the fit kept beside it (issue #323). Absent where the report was
+    /// made or none was requested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_unavailable: Option<String>,
     /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -458,6 +463,7 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
         group_count: current_closure.group_closures.len(),
         group_closures: current_closure.group_closures,
         uncertainty: None,
+        uncertainty_unavailable: None,
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
         block_evaluations,

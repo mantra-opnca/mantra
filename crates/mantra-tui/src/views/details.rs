@@ -428,6 +428,16 @@ fn fit_lines(
         if let Some(metric) = &uncertainty.metric_outcome {
             out.push(kv("metric", metric.clone(), KEY, theme));
         }
+    } else if let Some(reason) = &fit.uncertainty_unavailable {
+        // The fit was kept and its uncertainty step ended in a named error (issue #323).
+        out.push(heading("Uncertainty", theme));
+        out.push(kv_styled(
+            "report",
+            theme.state_span(kind_of_status("unavailable"), "unavailable"),
+            KEY,
+            theme,
+        ));
+        out.push(kv("error", reason.clone(), KEY, theme));
     }
     let warnings: Vec<String> = fit
         .boundary_diagnostics

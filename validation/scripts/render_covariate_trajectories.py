@@ -14,7 +14,9 @@ none at two times; and the flat trajectory's pathways a null, the sloped one's s
 
 The recovery page (`README.md`, full; `README.smoke.md`, smoke) renders each scenario's pre-fit
 verdict with its weakest direction, each arm's recovery, where the fits left the weight measurement
-error, each failure with where its rerun without uncertainty went, and in the full tier the joint
+error, each failure with its kind and where it went (a fit kept with its uncertainty unavailable,
+issue #323, at its own estimates; a failed command at its rerun without uncertainty; a report made
+before issue #323 names no kind and reran every failure), and in the full tier the joint
 arm's verdicts against the tolerances declared before the run and the findings, each computed from
 the report.
 """
@@ -160,7 +162,9 @@ def boundary_block(report):
                              str(entry.get("sigma_w_collapsed", "—")),
                              str(entry.get("sigma_w_inflated", "—")),
                              ", ".join(f"{k} {n}" for k, n in entry["at_start"].items()) or "none"])
-    return (f"Fits per scenario and arm, a failed fit counted at its rerun without uncertainty. "
+    return (f"Fits per scenario and arm, a failed fit counted where it went: at its own estimates "
+            f"where it was kept with its uncertainty unavailable (issue #323), else at its rerun "
+            f"without uncertainty. "
             f"SIGMA_W is collapsed below {g(bounds['sigma_w_collapsed_below'])} of its truth and "
             f"inflated above {g(bounds['sigma_w_inflated_above'])} times it; *at start* counts fits "
             "that left a parameter at its starting value, which is its truth, to the rounding of its "
@@ -239,9 +243,18 @@ def findings(report):
                           * report["truth"]["SIGMA_W"]]
     if len(collapsed_failures) != len(failures) or not failures:
         fail("the findings state that every sparse-design failure is a collapsed SIGMA_W")
-    if any(f["without_uncertainty"]["status"] != "ok" for f in failures):
+    # A report made before issue #323 names no kind: there every failure was the command, and the
+    # uncertainty step's is told by its rerun without uncertainty succeeding.
+    kept = all("failure" in f for f in failures)
+    if any(f.get("failure", "uncertainty_unavailable") != "uncertainty_unavailable"
+           or f["without_uncertainty"]["status"] != "ok" for f in failures):
         fail("the findings state that every sparse-design failure is its uncertainty step's")
     largest = max(f["without_uncertainty"]["values"]["SIGMA_W"] for f in failures)
+    where = (f"each is kept with its uncertainty unavailable (issue #323) and ends with SIGMA_W "
+             f"at or below {largest:.1e}" if kept else
+             f"rerun without uncertainty, each ends with SIGMA_W at or below {largest:.1e}; this "
+             "report predates issue #323, since which `mantra fit` keeps such a fit with its "
+             "uncertainty named unavailable")
     b1, w1 = row_of(report, "m1", "joint", "BWCL"), row_of(report, "m1", "joint", "WMAX")
     out.append(
         f"- **The sparse designs fail at a boundary: the weight measurement error collapses.** "
@@ -252,8 +265,7 @@ def findings(report):
         "through its weights, and the likelihood stays finite as the measurement error goes to "
         f"zero. Every one of the {len(failures)} failed fits in these designs is the default "
         "uncertainty step failing after it (a subject's Laplace log-determinant has no factor "
-        "there; rerun without uncertainty, each ends with SIGMA_W at or below "
-        f"{largest:.1e}; issue #323 asks whether `mantra fit` should keep such a fit). "
+        f"there; {where}). "
         f"{row_of(report, 'm1', 'joint', 'CL0')['unconverged']} of the one-weight joint fits stop at the 30-iteration "
         f"budget, and the clearance exponent is biased {pct(b1['relative_bias'])} "
         f"(WMAX {pct(w1['relative_bias'])}).")
@@ -352,12 +364,14 @@ def recovery_blocks(report, mode):
         point = f.get("without_uncertainty")
         if not point:
             return ""
+        # A fit kept with its uncertainty unavailable (issue #323) went to its own estimates.
+        label = ("Kept, uncertainty unavailable" if f.get("failure") == "uncertainty_unavailable"
+                 else "Without uncertainty")
         if point["status"] != "ok":
-            return f" Without uncertainty: {point['error']}"
+            return f" {label}: {point['error']}"
         state = "converged" if point["converged"] else "unconverged"
         sigma = point["values"].get("SIGMA_W")
-        return f" Without uncertainty: {state}" + (f", SIGMA_W {sigma:.2e}." if sigma is not None
-                                                   else ".")
+        return f" {label}: {state}" + (f", SIGMA_W {sigma:.2e}." if sigma is not None else ".")
     failures = [f"- {SCENARIO_LABELS[s['scenario']]} replicate {f['replicate']}, "
                 f"{ARM_LABELS[f['arm']]}: {f['error']}{rerun(f)}"
                 for s in report["scenarios"] for f in s["failures"]]
@@ -390,8 +404,9 @@ def recovery_blocks(report, mode):
     if (assets / name).exists():
         figures.append(f"![The weight measurement error by design](assets/{name})\n\n*The weight "
                        "measurement error each joint fit and each plug-in measurement-only fit ended "
-                       "at, on a log scale; a failed fit is drawn hollow at its rerun without "
-                       "uncertainty.*")
+                       "at, on a log scale; a failed fit is drawn hollow where it went: at its own "
+                       "estimates where it was kept with its uncertainty unavailable (issue #323), "
+                       "else at its rerun without uncertainty.*")
     if not figures:
         fail("the recovery figures are missing")
     blocks["figures"] = "\n\n".join(figures)

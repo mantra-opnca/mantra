@@ -162,6 +162,9 @@ pub struct FitSummary {
     pub population_evaluation: Option<PopulationSummary>,
     #[serde(default)]
     pub execution: Option<serde_json::Value>,
+    /// The named error the fit's uncertainty step ended in, where it did (issue #323).
+    #[serde(default)]
+    pub uncertainty_unavailable: Option<String>,
 }
 
 impl FitSummary {

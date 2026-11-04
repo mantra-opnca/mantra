@@ -1231,8 +1231,12 @@ pub fn audit(fit: &LoadedFit) -> Option<Audit> {
     })
 }
 
-/// The uncertainty definition of a fit's report, whichever fitter wrote it.
+/// The uncertainty definition of a fit's report, whichever fitter wrote it; where its uncertainty
+/// step ended in a named error, that error (issue #323).
 pub fn fit_uncertainty_definition(result: &AnyFitResult) -> String {
+    if let Some(reason) = result.uncertainty_unavailable() {
+        return format!("no uncertainty report: unavailable, {reason}");
+    }
     macro_rules! structured_definition {
         ($name:expr, $r:expr) => {
             match $r.uncertainty.as_ref() {

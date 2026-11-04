@@ -111,14 +111,15 @@ pub(crate) fn posterior_local(inputs: PosteriorInputs<'_>) -> Result<PosteriorLo
 }
 
 /// Refuses what a prior-informed fit's uncertainty does not offer: draws and the dOFV check,
-/// whose calibration is the likelihood ratio's (issue #202).
+/// whose calibration is the likelihood ratio's (issue #202). It reads only whether the fit is under
+/// a prior, so a caller can apply it before the fit (issue #323).
 pub(crate) fn refuse_frequentist_calibration(
-    record: Option<&PopulationPriorRecord>,
+    under_prior: bool,
     draws: bool,
     d_ofv: bool,
     reader: &str,
 ) -> Result<()> {
-    if record.is_some() && (draws || d_ofv) {
+    if under_prior && (draws || d_ofv) {
         return Err(MantraError::Validation(format!(
             "{reader}: the fit is a maximum a posteriori fit under a population prior; parameter \
              draws and the dOFV check are calibrated for a likelihood and are not offered for it \

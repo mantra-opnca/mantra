@@ -96,8 +96,14 @@ No level prints one line per subject, record, ODE solve, likelihood evaluation, 
 `--solver-telemetry PATH` remains the per-solve cost diagnostic.
 
 A run whose result records captured failures ends as **partial**, never "completed", with its
-counts named. The kinds are failed subjects, simulation tasks, draws, candidates and points. The
-result keeps every typed failure record; status only aggregates them.
+counts named. The kinds are failed subjects, simulation tasks, draws, candidates and points, and
+`uncertainty_unavailable`. The result keeps every typed failure record; status only aggregates them.
+
+A partial result is not a failed command: it exits 0. `mantra fit` and `mantra fit-pipeline` keep a
+fit whose default uncertainty step ends in a named error (issue #323). The fit is written with
+`uncertainty` null and `uncertainty_unavailable` naming the error, a warning says so on stderr, the
+bundle is `partial` with the failure counted, and the progress ends `run_partial`. A request the
+step would refuse on its own is refused before the fit runs, as an error.
 
 An information phase names its declared operator (for example `monte_carlo_expected_fim`), never
 "the FIM".

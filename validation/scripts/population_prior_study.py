@@ -166,6 +166,9 @@ def estimates(fit):
                         se = math.sqrt(cov[i][i])
                         intervals[label] = [row[label] - Z * se, row[label] + Z * se]
         row["qualified"] = uncertainty["qualification"]["qualified"]
+    elif fit.get("uncertainty_unavailable"):
+        # The fit is kept and its uncertainty step ended in a named error (issue #323).
+        row["uncertainty_unavailable"] = fit["uncertainty_unavailable"][:300]
     row["intervals"] = intervals
     return row
 

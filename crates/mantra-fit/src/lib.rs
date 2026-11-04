@@ -75,8 +75,8 @@ pub mod uncertainty;
 mod uncertainty_pipeline;
 
 pub use any_fit::{
-    estimate_uncertainty_for, fit_any, fit_resolved, AnyFitConfig, AnyFitResult,
-    AnyUncertaintyRequest, LatentStructure, LatentStructureSettings,
+    estimate_uncertainty_for, fit_any, fit_resolved, record_uncertainty_for, AnyFitConfig,
+    AnyFitResult, AnyUncertaintyRequest, LatentStructure, LatentStructureSettings,
 };
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use catalog::{
@@ -138,9 +138,10 @@ pub use sir::{
     SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{
-    compile_fitted_plan, estimate_parameter_uncertainty, fitted_output_trace, DofvQualification,
-    DofvQualificationPolicy, DrawConstruction, DrawCounts, DrawQualification, FitQualification,
-    MatrixSummary, MetricOperator, MetricRegularizationPolicy, ParameterChart, ParameterSummary,
+    check_uncertainty_request_before_fit, compile_fitted_plan, estimate_parameter_uncertainty,
+    fitted_output_trace, record_parameter_uncertainty, DofvQualification, DofvQualificationPolicy,
+    DrawConstruction, DrawCounts, DrawQualification, FitQualification, MatrixSummary,
+    MetricOperator, MetricRegularizationPolicy, ParameterChart, ParameterSummary,
     ParameterUncertaintyReport, ParameterUncertaintyRequest, QuantileValue, ScaleSummary,
     UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider,
     UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,

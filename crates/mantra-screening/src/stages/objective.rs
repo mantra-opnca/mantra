@@ -462,7 +462,11 @@ pub fn run(
                     fit.uncertainty = Some(report);
                     StageRecord::completed(summary)
                 }
-                Err(error) => uncertainty_failed(error),
+                Err(error) => {
+                    // The fit names it too, so its bundle is partial (issue #323).
+                    fit.uncertainty_unavailable = Some(error.to_string());
+                    uncertainty_failed(error)
+                }
             }
         }
         AnyFitResult::Occasion(fit) => {
@@ -486,7 +490,11 @@ pub fn run(
                     fit.uncertainty = Some(report);
                     StageRecord::completed(summary)
                 }
-                Err(error) => uncertainty_failed(error),
+                Err(error) => {
+                    // The fit names it too, so its bundle is partial (issue #323).
+                    fit.uncertainty_unavailable = Some(error.to_string());
+                    uncertainty_failed(error)
+                }
             }
         }
         _ => unreachable!(

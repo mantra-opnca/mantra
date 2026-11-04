@@ -41,9 +41,12 @@ where recovery fails. Tolerances, declared here before the first run, apply to t
 and unconverged fits stay in every denominator, a failed fit a miss in coverage, and the plug-in is
 unconverged where either of its two fits is.
 
-Every replicate's point estimates are kept in the report. A fit that fails is run again without its
-uncertainty (`--no-uncertainty`), and where that one went is recorded beside the failure; it enters
-no bias or coverage. The weight measurement error's collapse and inflation, and a parameter left at
+Every replicate's point estimates are kept in the report. A fit whose default uncertainty ends in a
+named error is kept by `mantra fit` with its uncertainty unavailable (issue #323); by the rule above
+it is a failed fit (`failure: uncertainty_unavailable`), and its own estimates are where it went. A
+fit whose command fails (`failure: command`) is run again without its uncertainty
+(`--no-uncertainty`), and where that one went is recorded beside the failure. Neither enters bias
+or coverage. The weight measurement error's collapse and inflation, and a parameter left at
 its start value, are counted per arm by the bounds below, which were set after the first full run
 (at d747a013) showed the collapse; they are descriptive, not verdicts.
 """
@@ -447,9 +450,18 @@ def fit(model, events, held_path, out, uncertainty=True):
         command.append("--no-uncertainty")
     result, seconds = run(command)
     if result.returncode != 0:
-        return {"status": "failed", "error": error_line(result), "seconds": seconds}
+        return {"status": "failed", "failure": "command", "error": error_line(result),
+                "seconds": seconds}
     out.write_bytes(result.stdout.encode())
-    return {"status": "ok", "fit": json.loads(result.stdout), "seconds": seconds}
+    fit_json = json.loads(result.stdout)
+    if fit_json.get("uncertainty_unavailable"):
+        # Kept with its uncertainty unavailable (issue #323): a failed fit by the declared rule,
+        # whose own estimates are where it went.
+        return {"status": "failed", "failure": "uncertainty_unavailable",
+                "error": fit_json["uncertainty_unavailable"], "seconds": seconds,
+                "point_only": {"status": "ok", "converged": fit_json["converged"],
+                               "values": point_values(fit_json)}}
+    return {"status": "ok", "fit": fit_json, "seconds": seconds}
 
 
 def point_values(fit_json):
@@ -469,10 +481,11 @@ def point_values(fit_json):
 
 
 def fit_recorded(model, events, held_path, out):
-    """A fit with its default uncertainty; where that fails, the same fit without its
-    uncertainty, to record where it went (it enters no bias or coverage)."""
+    """A fit with its default uncertainty; where its command fails, the same fit without its
+    uncertainty, to record where it went (it enters no bias or coverage). A fit kept with its
+    uncertainty unavailable already says where it went."""
     result = fit(model, events, held_path, out)
-    if result["status"] == "ok":
+    if result["status"] == "ok" or result["failure"] == "uncertainty_unavailable":
         return result
     point = fit(model, events, held_path, out.with_name(out.stem + "_point.json"), uncertainty=False)
     result["point_only"] = (
@@ -569,8 +582,9 @@ def replicate(scenario, index, work_root):
         upstream = fit_recorded(REC / "weight.model.json", work / "weight.events.json",
                                 work / "held_weight.json", work / "fit_weight.json")
         if upstream["status"] != "ok":
-            arms["plug_in"] = {"status": "failed", "error": "measurement-only fit: "
-                               + upstream["error"], "seconds": upstream["seconds"]}
+            arms["plug_in"] = {"status": "failed", "failure": upstream["failure"],
+                               "error": "measurement-only fit: " + upstream["error"],
+                               "seconds": upstream["seconds"]}
         else:
             series = plug_in_series(upstream["fit"], population)
             write_json(work / "plug_in.events.json", data.series_events(population, series))
@@ -578,7 +592,8 @@ def replicate(scenario, index, work_root):
                                            work / "held_pk.json", work / "fit_plug_in.json")
             arms["plug_in"]["seconds"] += upstream["seconds"]
         # The plug-in's first stage, the measurement-only fit, is part of the arm.
-        measurement = {k: v for k, v in upstream.items() if k in ("status", "point_only")}
+        measurement = {k: v for k, v in upstream.items()
+                       if k in ("status", "failure", "point_only")}
         if upstream["status"] == "ok":
             measurement.update(converged=upstream["fit"]["converged"],
                                values=point_values(upstream["fit"]))
@@ -598,7 +613,8 @@ def arm_converged(arm):
 
 
 def where_it_went(arm):
-    """The point estimates of a fit, or of its rerun without uncertainty where it failed."""
+    """The point estimates of a fit, or where a failed one went: its own estimates where it was
+    kept with its uncertainty unavailable (issue #323), else its rerun without uncertainty."""
     if arm["status"] == "ok":
         return arm.get("values")
     point = arm.get("point_only") or {}
@@ -682,12 +698,13 @@ def summarize(scenario, outcomes):
             if record["status"] == "ok":
                 continue
             point = record.get("point_only") or (record.get("measurement") or {}).get("point_only")
-            failures.append({"replicate": o["replicate"], "arm": arm, "error": record["error"],
+            failures.append({"replicate": o["replicate"], "arm": arm,
+                             "failure": record["failure"], "error": record["error"],
                              **({"without_uncertainty": point} if point else {})})
     replicates = [{"replicate": o["replicate"], "seed": o["seed"],
                    "arms": {arm: {k: v for k, v in o["arms"][arm].items()
-                                  if k in ("status", "converged", "values", "point_only",
-                                           "measurement")}
+                                  if k in ("status", "failure", "converged", "values",
+                                           "point_only", "measurement")}
                             for arm in arms}} for o in outcomes]
     return {"scenario": scenario, "design": DESIGN_OF[scenario], "model": MODEL_OF[scenario],
             "weight_times": data.DESIGNS[DESIGN_OF[scenario]], "rows": rows,
@@ -731,8 +748,7 @@ def figures(report, mode):
     fig.savefig(evidence_tier.asset_path(assets, "density", "svg", mode))
     plt.close(fig)
 
-    # Where each fit left the weight measurement error; a failed fit at its rerun without
-    # uncertainty (hollow).
+    # Where each fit left the weight measurement error; a failed fit where it went (hollow).
     short = {"m1": "1 weight", "m2": "2 weights", "m3": "3 weights", "m5": "5 weights",
              "associated": "3, associated", "population": "3, population curve"}
     truth = TRUTH["SIGMA_W"]
@@ -763,7 +779,7 @@ def figures(report, mode):
     ax.scatter([], [], s=10, color=colors["joint"], label="joint")
     ax.scatter([], [], s=10, color=colors["plug_in"], label="plug-in, measurement-only fit")
     ax.scatter([], [], s=10, facecolors="none", edgecolors=style.TEXT_MUTED,
-               label="failed fit, rerun without uncertainty")
+               label="failed fit, where it went")
     ax.legend(fontsize=7, loc="lower right")
     ax.set_title("The weight measurement error each fit ended at (truth solid, bounds dotted)")
     fig.tight_layout()

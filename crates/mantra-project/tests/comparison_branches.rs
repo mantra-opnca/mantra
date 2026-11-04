@@ -226,6 +226,17 @@ fn an_occasion_aware_fit_without_a_report_says_so_and_takes_no_interval() {
     assert!(!estimates.is_empty());
     assert!(estimates.iter().all(|e| e.interval.is_none()));
     assert!(estimates.iter().all(|e| e.standard_deviation.is_none()));
+
+    // One whose uncertainty step ended in a named error says which (issue #323).
+    let fit = occasion_fit(&|value| {
+        value["uncertainty"] = Value::Null;
+        value["uncertainty_unavailable"] = "numerical failure: an indefinite metric".into();
+    });
+    assert_eq!(
+        fit_uncertainty_definition(&fit.result),
+        "no uncertainty report: unavailable, numerical failure: an indefinite metric"
+    );
+    assert!(!fit.result.uncertainty_qualified());
 }
 
 /// Wrong implementation: a result tagged as another structure's fit read as the single-level fit

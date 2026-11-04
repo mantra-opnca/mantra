@@ -401,6 +401,11 @@ pub struct OccasionFitResult {
     /// follow-on (`#[serde(default)]` keeps older bundled `OccasionFitResult` JSON deserializing).
     #[serde(default)]
     pub uncertainty: Option<crate::occasion_uncertainty::OccasionParameterUncertaintyReport>,
+    /// Why the fit has no uncertainty report where one was requested: the named error its
+    /// uncertainty step ended in, the fit kept beside it (issue #323). Absent where the report was
+    /// made or none was requested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_unavailable: Option<String>,
     /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1414,6 +1419,7 @@ default; omega/pi fallback step {fallback_step:e})"
         occasion_population_evaluation: current_eval,
         diagnostics,
         uncertainty: None,
+        uncertainty_unavailable: None,
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
         block_evaluations,

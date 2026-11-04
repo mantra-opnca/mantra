@@ -97,6 +97,14 @@ The comparison table puts each method in one of four categories:
 
 `qualified = false` is never used here to mean "no covariance". The two are separate columns.
 
+`mantra fit` writes the unavailable outcome the same way (issue #323): where the default uncertainty
+step after a fit ends in a named error, the fit is kept with `uncertainty` null and
+`uncertainty_unavailable` holding the error, the command exits 0 with a warning, its bundle is
+`partial` with one more warning and failure counted, and its progress ends `run_partial` with an
+`uncertainty_unavailable` count. A request the step would refuse on its own (an invalid one, or
+draws or dOFV under a population prior) is refused before the fit instead. `mantra uncertainty`,
+whose report is its result, still ends in the error.
+
 ## Scenarios
 
 All but S4 are fitted, with the default `Rtr`, to the same 48-subject oral population as the

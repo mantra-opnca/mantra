@@ -230,7 +230,7 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
 ) -> Result<GroupChainParameterUncertaintyReport> {
     request.validate()?;
     crate::population_prior::posterior::refuse_frequentist_calibration(
-        fit.population_prior.as_deref(),
+        fit.population_prior.is_some(),
         request.draws.is_some(),
         request.d_ofv.is_some(),
         "the structured parameter uncertainty",

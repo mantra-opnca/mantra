@@ -254,6 +254,11 @@ is `indeterminate` and unqualifies the report.
 `validation/uncertainty_failure/README.md` is the evidence: F from oral data only (an exact null; SIR's
 dOFV test passes along it, the metric outcome is what unqualifies it), a converged fit at a symmetry
 saddle (observed Hessian indefinite), an absent variance, a nearly singular conditional Hessian.
+A fit is never lost to its uncertainty (issue #323): where the default uncertainty step of `mantra fit`
+or `fit-pipeline` ends in a named error, the fit is kept with `uncertainty_unavailable` naming it
+(`fit::record_parameter_uncertainty`, `record_uncertainty_for`; never qualified), exit 0, a `partial`
+bundle with the failure counted and an `uncertainty_unavailable` progress count; a request the step
+would refuse alone is refused before the fit (`check_uncertainty_request_before_fit`).
 A line search refuses a step that is too long by its sufficient-decrease test, and the default
 `StoppingPolicy::armijo_c1` is `1e-2` (`DEFAULT_ARMIJO_C1`; `--armijo-c1`), where it was the
 textbook `1e-4`: at `1e-4` the full natural-gradient step from a misspecified start multiplied a

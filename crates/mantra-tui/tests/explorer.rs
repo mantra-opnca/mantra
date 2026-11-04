@@ -246,3 +246,27 @@ fn the_fit_views_of_a_bundle_are_the_plot_builders_output() {
     let shown = draw(&mut app, &mut terminal);
     assert!(shown.contains("- individual prediction ("), "{shown}");
 }
+
+/// Issue #323: a fit kept with its uncertainty unavailable shows the named error where its
+/// uncertainty would be.
+#[test]
+fn a_fit_with_its_uncertainty_unavailable_names_the_error() {
+    let mut fit: serde_json::Value =
+        serde_json::from_slice(&fs::read(golden().join("estimates.json")).unwrap()).unwrap();
+    fit["uncertainty"] = serde_json::Value::Null;
+    fit["uncertainty_unavailable"] = "numerical failure: an indefinite metric".into();
+    let path = std::env::temp_dir().join(format!(
+        "mantra-tui-uncertainty-unavailable-{}.json",
+        std::process::id()
+    ));
+    fs::write(&path, serde_json::to_vec_pretty(&fit).unwrap()).unwrap();
+    let (app, _terminal) = harness(vec![path.clone()]);
+    assert!(matches!(app.selected_entry(), Some(Opened::FitOutput(_))));
+    let text = inspector_text(&app);
+    let _ = fs::remove_file(&path);
+    assert!(text.contains("unavailable"), "{text}");
+    assert!(
+        text.contains("numerical failure: an indefinite metric"),
+        "{text}"
+    );
+}

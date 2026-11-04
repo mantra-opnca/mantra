@@ -707,9 +707,25 @@ impl AnyFitResult {
         each!(self, r => r.uncertainty.is_some())
     }
 
-    /// Whether the uncertainty report, where there is one, is qualified.
+    /// The named error the fit's uncertainty step ended in, where it did (issue #323).
+    pub fn uncertainty_unavailable(&self) -> Option<&str> {
+        each!(self, r => r.uncertainty_unavailable.as_deref())
+    }
+
+    /// Records the named error the fit's uncertainty step ended in (issue #323), dropping any
+    /// report.
+    pub fn set_uncertainty_unavailable(&mut self, reason: String) {
+        each!(self, r => {
+            r.uncertainty = None;
+            r.uncertainty_unavailable = Some(reason);
+        })
+    }
+
+    /// Whether the uncertainty report, where there is one, is qualified; never where the
+    /// uncertainty step ended in a named error (issue #323).
     pub fn uncertainty_qualified(&self) -> bool {
-        each!(self, r => r.uncertainty.as_ref().is_none_or(|u| u.qualification.qualified))
+        self.uncertainty_unavailable().is_none()
+            && each!(self, r => r.uncertainty.as_ref().is_none_or(|u| u.qualification.qualified))
     }
 
     /// The uncertainty report's diagnostics and failed draws, where there is one.
@@ -860,6 +876,21 @@ impl AnyUncertaintyRequest {
         }
     }
 
+    /// Refuses, before a fit runs, what its uncertainty step would refuse of the request alone:
+    /// an invalid request, and draws or the dOFV check for a fit under a population prior (issue
+    /// #323).
+    pub fn check_before_fit(&self, under_population_prior: bool) -> Result<()> {
+        each_request!(self, r => {
+            r.validate()?;
+            crate::population_prior::posterior::refuse_frequentist_calibration(
+                under_population_prior,
+                r.draws.is_some(),
+                r.d_ofv.is_some(),
+                "the fit's parameter uncertainty",
+            )
+        })
+    }
+
     /// The request as a run bundle records it, pretty-printed in its own field order.
     pub fn to_pretty(&self) -> Result<Vec<u8>> {
         each_request!(self, r => serde_json::to_vec_pretty(r))
@@ -867,8 +898,28 @@ impl AnyUncertaintyRequest {
     }
 }
 
+/// Estimates `fit`'s parameter uncertainty by its structure's own provider and stores it on the
+/// fit; where the estimate ends in a named error, stores that error in `uncertainty_unavailable`
+/// instead and keeps the fit (issue #323). Returns the error where there was one.
+pub fn record_uncertainty_for(
+    package: &ModelPackage,
+    fit: &mut AnyFitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &AnyUncertaintyRequest,
+) -> Option<String> {
+    match estimate_uncertainty_for(package, fit, population, policy, request) {
+        Ok(()) => None,
+        Err(error) => {
+            let reason = error.to_string();
+            fit.set_uncertainty_unavailable(reason.clone());
+            Some(reason)
+        }
+    }
+}
+
 /// Estimates `fit`'s parameter uncertainty by its structure's own provider and stores the
-/// report on it.
+/// report on it, clearing a reason an earlier step recorded for its absence.
 pub fn estimate_uncertainty_for(
     package: &ModelPackage,
     fit: &mut AnyFitResult,
@@ -876,7 +927,7 @@ pub fn estimate_uncertainty_for(
     policy: &RuntimePolicy,
     request: &AnyUncertaintyRequest,
 ) -> Result<()> {
-    match (fit, request) {
+    match (&mut *fit, request) {
         (AnyFitResult::SingleLevel(r), AnyUncertaintyRequest::SingleLevel(q)) => {
             r.uncertainty = Some(estimate_parameter_uncertainty(
                 package, r, population, policy, q,
@@ -910,6 +961,7 @@ pub fn estimate_uncertainty_for(
             )))
         }
     }
+    each!(fit, r => r.uncertainty_unavailable = None);
     Ok(())
 }
 
