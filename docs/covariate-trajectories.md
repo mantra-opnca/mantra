@@ -133,7 +133,20 @@ things together.
 
 A converged fit, or an overlap check passed, is neither.
 
-The recovery page states what the full study found, rendered from its stamped report.
+What the study found, its numbers on the recovery page:
+
+- **The counting check.** A design recovers where each subject has more measurements than the curve
+  effects that act at those times.
+- **What goes wrong otherwise.** Where it has no more, each subject's curve can pass through its
+  measurements. The likelihood then stays finite as the measurement error goes to zero, and fits
+  collapse there or inflate it.
+  - A fit there can report itself converged at the collapsed point.
+  - Or its default uncertainty fails after the collapse, by name (issue #323).
+- **What the operator sees.** It names the confounding a sparse design brings: with only a birth
+  weight, the growth's size against the coefficient that reads it. It does not single out the
+  collapse, which lies away from the point it is evaluated at.
+- **The two-stage control.** A two-stage plug-in fits the measurements alone first. In a design
+  that cannot inform the curve, that fit leaves the curve where it started.
 
 ## Not covered
 

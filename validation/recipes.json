@@ -237,6 +237,13 @@
    ],
    "seconds": 3.6
   },
+  "covariate-trajectories-recovery": {
+   "head": "ee602b87dc9e1b8c70e9e0bfd96d0c727c78456e",
+   "reports": [
+    "validation/covariate_trajectories/reports/recovery.json"
+   ],
+   "seconds": 9913.0
+  },
   "covariates": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [

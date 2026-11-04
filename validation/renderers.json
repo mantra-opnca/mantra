@@ -838,5 +838,18 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_covariate_trajectories.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/covariate_trajectories/reports/recovery.json"
+  ]
  }
 ]
