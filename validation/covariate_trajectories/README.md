@@ -44,7 +44,8 @@ Scenarios:
 
 **Pre-fit verdicts.** Before any replicate, each scenario's design is assessed with
 `mantra identifiability`'s `laplace_expected_score_information` over every coordinate, holding
-what the fit holds. The verdict is taken at the truth on the first replicate's design.
+what the fit holds. The verdict is taken at the truth on the first replicate's design, and its two
+weakest directions are kept.
 
 **Tolerances.** These were declared in the script before the first run and apply to the joint arm:
 
@@ -53,7 +54,14 @@ what the fit holds. The verdict is taken at the truth on the first replicate's d
 - 95% interval coverage in `[0.85, 0.99]`.
 
 The controls are reported without a verdict. Failed and unconverged fits stay in every
-denominator, and a failed fit is a miss in coverage.
+denominator, and a failed fit is a miss in coverage. The plug-in is unconverged where either of its
+two fits is.
+
+**Where a fit went.** Every replicate's point estimates are kept in the report. A fit that fails is
+run again without its uncertainty (`--no-uncertainty`), and where that rerun went is recorded beside
+the failure. The rerun enters no bias or coverage. The counts of a collapsed or inflated weight
+measurement error, and of parameters left at their start values, use bounds set after the first
+full run showed the collapse. They describe the fits and are not verdicts.
 
 ## Pre-fit verdicts
 
@@ -72,6 +80,11 @@ denominator, and a failed fit is a miss in coverage.
 
 <!-- figures:start -->
 <!-- figures:end -->
+
+## Where the sparse fits went
+
+<!-- boundary:start -->
+<!-- boundary:end -->
 
 ## Recovery
 

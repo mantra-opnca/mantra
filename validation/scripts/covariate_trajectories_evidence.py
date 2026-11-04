@@ -33,12 +33,19 @@ its default uncertainty:
 
 Scenarios: the design-density grid `m1`, `m2`, `m3`, `m5` (weights per subject, structural pathway,
 all three arms); `associated` (three weights, the trajectory's birth-weight effect correlated with
-clearance's, both pathways declared, the overlap check run by the fit); `population` (two weights,
-a curve with no random effects, its fixed effects estimated). Before the replicates, each scenario's
-design is assessed by `mantra identifiability` with the same operator as the exactness page, so
-the page can say whether the pre-fit verdict predicts where recovery fails. Tolerances, declared
-here before the first run, apply to the joint arm; failed and unconverged fits stay in every
-denominator, a failed fit a miss in coverage.
+clearance's, both pathways declared, the overlap check run by the fit); `population` (three
+weights, a curve with no random effects, its fixed effects estimated). Before the replicates, each
+scenario's design is assessed by `mantra identifiability` with the same operator as the exactness
+page, its two weakest directions kept, so the page can say whether the pre-fit verdict predicts
+where recovery fails. Tolerances, declared here before the first run, apply to the joint arm; failed
+and unconverged fits stay in every denominator, a failed fit a miss in coverage, and the plug-in is
+unconverged where either of its two fits is.
+
+Every replicate's point estimates are kept in the report. A fit that fails is run again without its
+uncertainty (`--no-uncertainty`), and where that one went is recorded beside the failure; it enters
+no bias or coverage. The weight measurement error's collapse and inflation, and a parameter left at
+its start value, are counted per arm by the bounds below, which were set after the first full run
+(at d747a013) showed the collapse; they are descriptive, not verdicts.
 """
 import argparse
 import concurrent.futures
@@ -108,7 +115,16 @@ LAPLACE_OPERATOR = {"kind": "laplace_expected_score_information", "virtual_subje
                     "seed": 20261103, "interval_half_width_se": 2.0}
 
 
-def identify(model, events, operator, work, name, held_ids=()):
+def weakest_directions(spectrum, count):
+    """The `count` smallest-eigenvalue directions, each with its four largest loadings."""
+    directions = sorted(spectrum.get("directions") or [], key=lambda d: d["eigenvalue"])[:count]
+    return [{"eigenvalue": d["eigenvalue"], "class": d["class"],
+             "loadings": [{"coordinate": t["parameter"], "loading": t["loading"]}
+                          for t in sorted(d["loadings"], key=lambda t: -abs(t["loading"]))[:4]]}
+            for d in directions]
+
+
+def identify(model, events, operator, work, name, held_ids=(), weakest=0):
     write_json(work / f"{name}.request.json", identifiability_request(operator))
     command = [MANTRA, "identifiability", model, events, "--request", work / f"{name}.request.json"]
     if held_ids:
@@ -127,6 +143,8 @@ def identify(model, events, operator, work, name, held_ids=()):
            "indeterminate_dimension": spectrum.get("indeterminate_dimension"),
            "eigenvalues": spectrum.get("eigenvalues"), "null_combinations": nulls,
            "seconds": seconds}
+    if weakest:
+        out["weakest"] = weakest_directions(spectrum, weakest)
     if report.get("pathway_overlap"):
         out["pathway_overlap"] = [{"covariate": t["covariate"], "outcome": t["outcome"],
                                    "relative_eigenvalue": t.get("relative_eigenvalue")}
@@ -417,12 +435,57 @@ def estimands(scenario, arm):
     return out
 
 
-def fit(model, events, held_path, out):
-    result, seconds = run([MANTRA, "fit", model, events, "--held-request", held_path])
+# Descriptive bounds on the weight measurement error, as fractions of its truth (set after the first
+# full run, see the module docstring).
+SIGMA_W_COLLAPSED_BELOW = 0.1
+SIGMA_W_INFLATED_ABOVE = 2.0
+
+
+def fit(model, events, held_path, out, uncertainty=True):
+    command = [MANTRA, "fit", model, events, "--held-request", held_path]
+    if not uncertainty:
+        command.append("--no-uncertainty")
+    result, seconds = run(command)
     if result.returncode != 0:
         return {"status": "failed", "error": error_line(result), "seconds": seconds}
     out.write_bytes(result.stdout.encode())
     return {"status": "ok", "fit": json.loads(result.stdout), "seconds": seconds}
+
+
+def point_values(fit_json):
+    """Every estimand's point estimate, read from the fitted model itself."""
+    model = fit_json["model"]
+    out = {p["id"]: p["value"] for p in model["parameters"] if p["id"] in TRUTH}
+    for block in model.get("random_effects", []):
+        effects, covariance = block["effects"], block.get("covariance")
+        if covariance is None:
+            continue
+        for i, a in enumerate(effects):
+            for j, b in enumerate(effects):
+                name = f"omega_variance[{a}]" if i == j else f"omega_covariance[{a},{b}]"
+                if name in TRUTH:
+                    out[name] = covariance[i][j]
+    return out
+
+
+def fit_recorded(model, events, held_path, out):
+    """A fit with its default uncertainty; where that fails, the same fit without its
+    uncertainty, to record where it went (it enters no bias or coverage)."""
+    result = fit(model, events, held_path, out)
+    if result["status"] == "ok":
+        return result
+    point = fit(model, events, held_path, out.with_name(out.stem + "_point.json"), uncertainty=False)
+    result["point_only"] = (
+        {"status": "ok", "converged": point["fit"]["converged"],
+         "values": point_values(point["fit"])} if point["status"] == "ok"
+        else {"status": "failed", "error": point["error"]})
+    return result
+
+
+def start_values(model_path):
+    package = json.loads(model_path.read_text())
+    return {p["id"]: p["value"] for p in package["scientific_model"]["parameters"]
+            if p["id"] in TRUTH}
 
 
 def summary_name(descriptor):
@@ -491,33 +554,80 @@ def replicate(scenario, index, work_root):
     population = data.simulate(seed, SUBJECTS, DESIGN_OF[scenario], kind)
     write_json(work / "joint.events.json", data.joint_events(population))
     write_json(work / "held_joint.json", held(*data.HELD_JOINT))
-    arms = {"joint": fit(REC / f"{MODEL_OF[scenario]}.model.json", work / "joint.events.json",
-                         work / "held_joint.json", work / "fit_joint.json")}
+    arms = {"joint": fit_recorded(REC / f"{MODEL_OF[scenario]}.model.json",
+                                  work / "joint.events.json", work / "held_joint.json",
+                                  work / "fit_joint.json")}
     if scenario in DENSITY:
         write_json(work / "held_pk.json", held(*data.HELD_PK))
         write_json(work / "held_weight.json", held(*data.HELD_WEIGHT))
         measured = {s["id"]: list(zip(s["wt_times"], s["wt"])) for s in population}
         write_json(work / "interpolation.events.json", data.series_events(population, measured))
-        arms["interpolation"] = fit(REC / "pk.model.json", work / "interpolation.events.json",
-                                    work / "held_pk.json", work / "fit_interpolation.json")
+        arms["interpolation"] = fit_recorded(REC / "pk.model.json",
+                                             work / "interpolation.events.json",
+                                             work / "held_pk.json", work / "fit_interpolation.json")
         write_json(work / "weight.events.json", data.weight_events(population))
-        upstream = fit(REC / "weight.model.json", work / "weight.events.json",
-                       work / "held_weight.json", work / "fit_weight.json")
+        upstream = fit_recorded(REC / "weight.model.json", work / "weight.events.json",
+                                work / "held_weight.json", work / "fit_weight.json")
         if upstream["status"] != "ok":
             arms["plug_in"] = {"status": "failed", "error": "measurement-only fit: "
                                + upstream["error"], "seconds": upstream["seconds"]}
         else:
             series = plug_in_series(upstream["fit"], population)
             write_json(work / "plug_in.events.json", data.series_events(population, series))
-            arms["plug_in"] = fit(REC / "pk.model.json", work / "plug_in.events.json",
-                                  work / "held_pk.json", work / "fit_plug_in.json")
+            arms["plug_in"] = fit_recorded(REC / "pk.model.json", work / "plug_in.events.json",
+                                           work / "held_pk.json", work / "fit_plug_in.json")
             arms["plug_in"]["seconds"] += upstream["seconds"]
+        # The plug-in's first stage, the measurement-only fit, is part of the arm.
+        measurement = {k: v for k, v in upstream.items() if k in ("status", "point_only")}
+        if upstream["status"] == "ok":
+            measurement.update(converged=upstream["fit"]["converged"],
+                               values=point_values(upstream["fit"]))
+        arms["plug_in"]["measurement"] = measurement
     for arm in arms.values():
         if arm["status"] == "ok":
             fit_json = arm.pop("fit")
             arm["converged"] = fit_json["converged"]
             arm["estimates"] = estimates(fit_json)
+            arm["values"] = point_values(fit_json)
     return {"replicate": index, "seed": seed, "arms": arms}
+
+
+def arm_converged(arm):
+    """Converged in every one of the arm's fits (the plug-in has two)."""
+    return arm["converged"] and arm.get("measurement", {}).get("converged", True)
+
+
+def where_it_went(arm):
+    """The point estimates of a fit, or of its rerun without uncertainty where it failed."""
+    if arm["status"] == "ok":
+        return arm.get("values")
+    point = arm.get("point_only") or {}
+    return point.get("values") if point.get("status") == "ok" else None
+
+
+def boundary(scenario, arm, fits):
+    """How many fits left the weight measurement error collapsed or inflated, and which
+    parameters stayed at their start values (descriptive; see the module docstring)."""
+    stages = [("measurement", [f.get("measurement", {}) for f in fits], "weight")] \
+        if arm == "plug_in" else []
+    stages.append(("fit", fits, MODEL_OF[scenario] if arm == "joint" else "pk"))
+    out = {}
+    for stage, records, model in stages:
+        points = [where_it_went(r) if r else None for r in records]
+        start = start_values(REC / f"{model}.model.json")
+        sigma = [p["SIGMA_W"] for p in points if p and "SIGMA_W" in p]
+        entry = {"recorded": sum(p is not None for p in points)}
+        if sigma:
+            truth = TRUTH["SIGMA_W"]
+            entry["sigma_w_collapsed"] = sum(v < SIGMA_W_COLLAPSED_BELOW * truth for v in sigma)
+            entry["sigma_w_inflated"] = sum(v > SIGMA_W_INFLATED_ABOVE * truth for v in sigma)
+        # At its start to the rounding of the chart's round trip (a log chart's exp(log x)).
+        entry["at_start"] = {k: n for k in start
+                             if (n := sum(p is not None and k in p
+                                          and abs(p[k] - start[k]) <= 1e-12 * abs(start[k])
+                                          for p in points))}
+        out[stage] = entry
+    return out
 
 
 def summarize(scenario, outcomes):
@@ -526,7 +636,7 @@ def summarize(scenario, outcomes):
     for arm in arms:
         fits = [o["arms"][arm] for o in outcomes]
         failed = sum(f["status"] != "ok" for f in fits)
-        unconverged = sum(f["status"] == "ok" and not f["converged"] for f in fits)
+        unconverged = sum(f["status"] == "ok" and not arm_converged(f) for f in fits)
         for estimand in estimands(scenario, arm):
             truth = TRUTH[estimand]
             values, covered, errors = [], 0, []
@@ -565,11 +675,25 @@ def summarize(scenario, outcomes):
             rows.append(row)
     runtime = {arm: float(np.median([o["arms"][arm]["seconds"] for o in outcomes]))
                for arm in arms}
-    failures = [{"replicate": o["replicate"], "arm": arm, "error": o["arms"][arm]["error"]}
-                for o in outcomes for arm in arms if o["arms"][arm]["status"] != "ok"]
+    failures = []
+    for o in outcomes:
+        for arm in arms:
+            record = o["arms"][arm]
+            if record["status"] == "ok":
+                continue
+            point = record.get("point_only") or (record.get("measurement") or {}).get("point_only")
+            failures.append({"replicate": o["replicate"], "arm": arm, "error": record["error"],
+                             **({"without_uncertainty": point} if point else {})})
+    replicates = [{"replicate": o["replicate"], "seed": o["seed"],
+                   "arms": {arm: {k: v for k, v in o["arms"][arm].items()
+                                  if k in ("status", "converged", "values", "point_only",
+                                           "measurement")}
+                            for arm in arms}} for o in outcomes]
     return {"scenario": scenario, "design": DESIGN_OF[scenario], "model": MODEL_OF[scenario],
             "weight_times": data.DESIGNS[DESIGN_OF[scenario]], "rows": rows,
-            "median_seconds": runtime, "failures": failures}
+            "boundary": {arm: boundary(scenario, arm, [o["arms"][arm] for o in outcomes])
+                         for arm in arms},
+            "median_seconds": runtime, "failures": failures, "replicates": replicates}
 
 
 def figures(report, mode):
@@ -607,6 +731,45 @@ def figures(report, mode):
     fig.savefig(evidence_tier.asset_path(assets, "density", "svg", mode))
     plt.close(fig)
 
+    # Where each fit left the weight measurement error; a failed fit at its rerun without
+    # uncertainty (hollow).
+    short = {"m1": "1 weight", "m2": "2 weights", "m3": "3 weights", "m5": "5 weights",
+             "associated": "3, associated", "population": "3, population curve"}
+    truth = TRUTH["SIGMA_W"]
+    fig, ax = plt.subplots(figsize=(10, 3.6))
+    for k, scenario in enumerate(report["scenarios"]):
+        for arm, offset in [("joint", -0.17), ("plug_in", 0.17)]:
+            points = []
+            for record in scenario["replicates"]:
+                fitted = record["arms"].get(arm)
+                if fitted is None:
+                    continue
+                stage = fitted.get("measurement", {}) if arm == "plug_in" else fitted
+                values = where_it_went(stage) if stage else None
+                if values and "SIGMA_W" in values:
+                    points.append((values["SIGMA_W"], stage["status"] != "ok"))
+            n = max(len(points) - 1, 1)
+            for i, (value, rerun) in enumerate(points):
+                x = k + offset + 0.24 * (i / n - 0.5)
+                ax.scatter([x], [max(value, 1e-14)], s=10, linewidths=0.8,
+                           facecolors="none" if rerun else colors[arm], edgecolors=colors[arm])
+    for level, style_ in [(truth, "-"), (SIGMA_W_COLLAPSED_BELOW * truth, ":"),
+                          (SIGMA_W_INFLATED_ABOVE * truth, ":")]:
+        ax.axhline(level, color=style.TEXT_LIGHT, lw=0.8, ls=style_)
+    ax.set_yscale("log")
+    ax.set_xticks(range(len(report["scenarios"])),
+                  [short[s["scenario"]] for s in report["scenarios"]])
+    ax.set_ylabel("fitted SIGMA_W (kg)")
+    ax.scatter([], [], s=10, color=colors["joint"], label="joint")
+    ax.scatter([], [], s=10, color=colors["plug_in"], label="plug-in, measurement-only fit")
+    ax.scatter([], [], s=10, facecolors="none", edgecolors=style.TEXT_MUTED,
+               label="failed fit, rerun without uncertainty")
+    ax.legend(fontsize=7, loc="lower right")
+    ax.set_title("The weight measurement error each fit ended at (truth solid, bounds dotted)")
+    fig.tight_layout()
+    fig.savefig(evidence_tier.asset_path(assets, "sigma_w", "svg", mode))
+    plt.close(fig)
+
 
 def recovery():
     mode = MODE
@@ -623,7 +786,7 @@ def recovery():
         # Assessed in the fit's own coordinates: what the fit holds is held here too.
         identification[scenario] = identify(REC / f"{MODEL_OF[scenario]}.model.json",
                                             work / "joint.events.json", LAPLACE_OPERATOR, work,
-                                            "design", data.HELD_JOINT)
+                                            "design", data.HELD_JOINT, weakest=2)
     tasks = [(s, r) for s in SCENARIOS for r in range(REPLICATES)]
     results = {s: [] for s in SCENARIOS}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -635,6 +798,8 @@ def recovery():
         "truth": TRUTH, "held": {"joint": data.HELD_JOINT, "pk": data.HELD_PK,
                                  "weight": data.HELD_WEIGHT},
         "tolerances": TOLERANCES,
+        "descriptive_bounds": {"sigma_w_collapsed_below": SIGMA_W_COLLAPSED_BELOW,
+                               "sigma_w_inflated_above": SIGMA_W_INFLATED_ABOVE},
         "design": {"dose_mg": data.DOSE_MG, "doses": data.DOSES, "pk_after_dose": data.PK_AFTER_DOSE,
                    "window": data.WINDOW, "weights": data.DESIGNS,
                    "plug_in_series_step_h": SERIES_STEP_H},

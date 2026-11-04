@@ -39,6 +39,10 @@
    0.99
   ]
  },
+ "descriptive_bounds": {
+  "sigma_w_collapsed_below": 0.1,
+  "sigma_w_inflated_above": 2.0
+ },
  "design": {
   "dose_mg": 10.0,
   "doses": [
@@ -101,7 +105,53 @@
     0.34904719653309063
    ],
    "null_combinations": [],
-   "seconds": 1.04686375008896
+   "seconds": 0.9992684579920024,
+   "weakest": [
+    {
+     "eigenvalue": 0.34904719653309063,
+     "class": "informed",
+     "loadings": [
+      {
+       "coordinate": "log_WMAX",
+       "loading": 0.6434007337104171
+      },
+      {
+       "coordinate": "log_T50",
+       "loading": 0.57204543418306
+      },
+      {
+       "coordinate": "log_V0",
+       "loading": 0.27179949202939246
+      },
+      {
+       "coordinate": "omega_log_cholesky_0_0",
+       "loading": 0.2416123412728381
+      }
+     ]
+    },
+    {
+     "eigenvalue": 0.3851719251148899,
+     "class": "informed",
+     "loadings": [
+      {
+       "coordinate": "omega_log_cholesky_2_2",
+       "loading": 0.42473719574954466
+      },
+      {
+       "coordinate": "log_CL0",
+       "loading": 0.4105014387408908
+      },
+      {
+       "coordinate": "log_V0",
+       "loading": -0.36411289156285886
+      },
+      {
+       "coordinate": "BWCL",
+       "loading": -0.36007635151019357
+      }
+     ]
+    }
+   ]
   },
   "population": {
    "state": "locally_identified_at_tested_points",
@@ -121,7 +171,41 @@
     0.022173902288067295
    ],
    "null_combinations": [],
-   "seconds": 0.6886416249908507
+   "seconds": 0.657117165857926,
+   "weakest": [
+    {
+     "eigenvalue": 0.022173902288067295,
+     "class": "informed",
+     "loadings": [
+      {
+       "coordinate": "log_T50",
+       "loading": 0.7531139629421274
+      },
+      {
+       "coordinate": "log_WMAX",
+       "loading": 0.6435837525318397
+      }
+     ]
+    },
+    {
+     "eigenvalue": 0.22804185219463458,
+     "class": "informed",
+     "loadings": [
+      {
+       "coordinate": "log_W0",
+       "loading": 0.83050670843549
+      },
+      {
+       "coordinate": "log_WMAX",
+       "loading": -0.4721392506020183
+      },
+      {
+       "coordinate": "log_T50",
+       "loading": 0.267108785876276
+      }
+     ]
+    }
+   ]
   }
  },
  "scenarios": [
@@ -604,12 +688,164 @@
      "coverage": 1.0
     }
    ],
-   "median_seconds": {
-    "joint": 10.496130562503822,
-    "plug_in": 5.774881770601496,
-    "interpolation": 2.076875082915649
+   "boundary": {
+    "joint": {
+     "fit": {
+      "recorded": 2,
+      "sigma_w_collapsed": 0,
+      "sigma_w_inflated": 0,
+      "at_start": {}
+     }
+    },
+    "plug_in": {
+     "measurement": {
+      "recorded": 2,
+      "sigma_w_collapsed": 0,
+      "sigma_w_inflated": 0,
+      "at_start": {}
+     },
+     "fit": {
+      "recorded": 2,
+      "at_start": {}
+     }
+    },
+    "interpolation": {
+     "fit": {
+      "recorded": 2,
+      "at_start": {}
+     }
+    }
    },
-   "failures": []
+   "median_seconds": {
+    "joint": 10.448262374964543,
+    "plug_in": 5.50015024933964,
+    "interpolation": 2.109581228927709
+   },
+   "failures": [],
+   "replicates": [
+    {
+     "replicate": 0,
+     "seed": 20261103,
+     "arms": {
+      "joint": {
+       "status": "ok",
+       "converged": true,
+       "values": {
+        "CL0": 0.3456632544224614,
+        "V0": 3.2228261876535784,
+        "BWCL": 0.7006883185539741,
+        "SIGMA_PROP": 0.14150022359791214,
+        "W0": 3.1472294042567928,
+        "WMAX": 1.7035058705312491,
+        "T50": 133.42469245812643,
+        "SIGMA_W": 0.02222805154262968,
+        "omega_variance[ETA_CL]": 0.1335797001578115,
+        "omega_variance[ETA_V]": 0.034815653360451705,
+        "omega_covariance[ETA_W0,ETA_CL]": 0.0,
+        "omega_variance[ETA_W0]": 0.005922461343739217,
+        "omega_variance[ETA_WMAX]": 0.14382294068918047
+       }
+      },
+      "plug_in": {
+       "status": "ok",
+       "measurement": {
+        "status": "ok",
+        "converged": true,
+        "values": {
+         "W0": 3.1473400713605306,
+         "WMAX": 1.7065246227625523,
+         "T50": 133.63126322363772,
+         "SIGMA_W": 0.022304940960355103,
+         "omega_variance[ETA_W0]": 0.005906630647443597,
+         "omega_variance[ETA_WMAX]": 0.1433226632974445
+        }
+       },
+       "converged": true,
+       "values": {
+        "CL0": 0.34567664382547036,
+        "V0": 3.2228407795235996,
+        "BWCL": 0.7002445842049908,
+        "SIGMA_PROP": 0.14150709166888426,
+        "omega_variance[ETA_CL]": 0.13358910568698232,
+        "omega_variance[ETA_V]": 0.03481261420514852
+       }
+      },
+      "interpolation": {
+       "status": "ok",
+       "converged": true,
+       "values": {
+        "CL0": 0.3429312450378041,
+        "V0": 3.223260971274062,
+        "BWCL": 0.7489560209557001,
+        "SIGMA_PROP": 0.14223800351816387,
+        "omega_variance[ETA_CL]": 0.13331898301511838,
+        "omega_variance[ETA_V]": 0.03465207469173816
+       }
+      }
+     }
+    },
+    {
+     "replicate": 1,
+     "seed": 20269022,
+     "arms": {
+      "joint": {
+       "status": "ok",
+       "converged": true,
+       "values": {
+        "CL0": 0.313356878985525,
+        "V0": 3.0859759231527217,
+        "BWCL": 0.9226294793620489,
+        "SIGMA_PROP": 0.14223704914105986,
+        "W0": 3.3029286260581223,
+        "WMAX": 1.600449439538504,
+        "T50": 140.60252744217212,
+        "SIGMA_W": 0.07649556335030214,
+        "omega_variance[ETA_CL]": 0.05746805186685535,
+        "omega_variance[ETA_V]": 0.07102866775295211,
+        "omega_covariance[ETA_W0,ETA_CL]": 0.0,
+        "omega_variance[ETA_W0]": 0.01175505740117944,
+        "omega_variance[ETA_WMAX]": 0.12406395973636089
+       }
+      },
+      "plug_in": {
+       "status": "ok",
+       "measurement": {
+        "status": "ok",
+        "converged": true,
+        "values": {
+         "W0": 3.3044808027271344,
+         "WMAX": 1.6685854313334008,
+         "T50": 145.69921771776703,
+         "SIGMA_W": 0.0770607919978364,
+         "omega_variance[ETA_W0]": 0.011922783250789019,
+         "omega_variance[ETA_WMAX]": 0.11422903608451684
+        }
+       },
+       "converged": true,
+       "values": {
+        "CL0": 0.31390865791883427,
+        "V0": 3.0866871476875826,
+        "BWCL": 0.9099904764119342,
+        "SIGMA_PROP": 0.1431029504084404,
+        "omega_variance[ETA_CL]": 0.057292466347714906,
+        "omega_variance[ETA_V]": 0.07084347534514548
+       }
+      },
+      "interpolation": {
+       "status": "ok",
+       "converged": true,
+       "values": {
+        "CL0": 0.3096809715421561,
+        "V0": 3.08558806707951,
+        "BWCL": 0.9883206098832209,
+        "SIGMA_PROP": 0.14264055842303688,
+        "omega_variance[ETA_CL]": 0.05816112381655939,
+        "omega_variance[ETA_V]": 0.07064131499798676
+       }
+      }
+     }
+    }
+   ]
   },
   {
    "scenario": "population",
@@ -862,10 +1098,66 @@
      }
     }
    ],
-   "median_seconds": {
-    "joint": 4.687155104009435
+   "boundary": {
+    "joint": {
+     "fit": {
+      "recorded": 2,
+      "sigma_w_collapsed": 0,
+      "sigma_w_inflated": 0,
+      "at_start": {}
+     }
+    }
    },
-   "failures": []
+   "median_seconds": {
+    "joint": 4.06679449940566
+   },
+   "failures": [],
+   "replicates": [
+    {
+     "replicate": 0,
+     "seed": 20365832,
+     "arms": {
+      "joint": {
+       "status": "ok",
+       "converged": true,
+       "values": {
+        "CL0": 0.2855810597804197,
+        "V0": 3.1331189615649087,
+        "BWCL": 0.8007319158549067,
+        "SIGMA_PROP": 0.1523481855420206,
+        "W0": 3.19055473627499,
+        "WMAX": 1.4253126359822041,
+        "T50": 113.0576870094086,
+        "SIGMA_W": 0.0539690220407473,
+        "omega_variance[ETA_CL]": 0.09677587891857647,
+        "omega_variance[ETA_V]": 0.026938454414716095
+       }
+      }
+     }
+    },
+    {
+     "replicate": 1,
+     "seed": 20373751,
+     "arms": {
+      "joint": {
+       "status": "ok",
+       "converged": true,
+       "values": {
+        "CL0": 0.3270086840903967,
+        "V0": 2.9669705573802574,
+        "BWCL": 0.7232678072245794,
+        "SIGMA_PROP": 0.15711526889251334,
+        "W0": 3.1983284747056198,
+        "WMAX": 1.4626974171743274,
+        "T50": 113.31365060071082,
+        "SIGMA_W": 0.06933929181272189,
+        "omega_variance[ETA_CL]": 0.15948176229094035,
+        "omega_variance[ETA_V]": 0.07518349600939518
+       }
+      }
+     }
+    }
+   ]
   }
  ]
 }

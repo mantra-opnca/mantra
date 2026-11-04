@@ -3,11 +3,21 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just covariate-trajectories-recovery`; a smoke run never writes it.
 
 <!-- identification:start -->
-| scenario | pre-fit verdict | nulls | weak | smallest efficiency |
-|---|---:|---:|---:|---:|
-| 3 weights | locally identified at tested points | 0 | 0 | 3.49e-01 |
-| 3 weights, population curve | locally identified at tested points | 0 | 0 | 2.22e-02 |
+| scenario | pre-fit verdict | nulls | weak | smallest efficiency | weakest direction (loadings of at least 0.2) |
+|---|---:|---:|---:|---:|---:|
+| 3 weights | locally identified at tested points | 0 | 0 | 3.49e-01 | +0.64 `log_WMAX` +0.57 `log_T50` +0.27 `log_V0` +0.24 `omega_log_cholesky_0_0` |
+| 3 weights, population curve | locally identified at tested points | 0 | 0 | 2.22e-02 | +0.75 `log_T50` +0.64 `log_WMAX` |
 <!-- identification:end -->
+
+<!-- boundary:start -->
+Fits per scenario and arm, a failed fit counted at its rerun without uncertainty. SIGMA_W is collapsed below 0.1 of its truth and inflated above 2 times it; *at start* counts fits that left a parameter at its starting value, which is its truth, to the rounding of its chart.
+
+| scenario | arm | fits recorded | SIGMA_W collapsed | SIGMA_W inflated | at start |
+|---|---|---:|---:|---:|---:|
+| 3 weights | joint | 2 | 0 | 0 | none |
+| 3 weights | frozen plug-in, measurement-only fit | 2 | 0 | 0 | none |
+| 3 weights, population curve | joint | 2 | 0 | 0 | none |
+<!-- boundary:end -->
 
 <!-- recovery:start -->
 **3 weights** (2 replicates of 12 subjects; weights at 0, 72, 144 h)
@@ -58,8 +68,8 @@
 <!-- runtime:start -->
 | scenario | joint (s) | frozen plug-in (s) | interpolation (s) |
 |---|---:|---:|---:|
-| 3 weights | 10.5 | 5.8 | 2.1 |
-| 3 weights, population curve | 4.7 | — | — |
+| 3 weights | 10.4 | 5.5 | 2.1 |
+| 3 weights, population curve | 4.1 | — | — |
 <!-- runtime:end -->
 
 <!-- failures:start -->
@@ -78,6 +88,10 @@ The smoke tier states no findings.
 ![The clearance exponent by design and arm](assets/density-smoke.svg)
 
 *The clearance exponent's relative bias and 95% interval coverage by weights per subject and arm.*
+
+![The weight measurement error by design](assets/sigma_w-smoke.svg)
+
+*The weight measurement error each joint fit and each plug-in measurement-only fit ended at, on a log scale; a failed fit is drawn hollow at its rerun without uncertainty.*
 <!-- figures:end -->
 
 <!-- evidence-tier: smoke -->
