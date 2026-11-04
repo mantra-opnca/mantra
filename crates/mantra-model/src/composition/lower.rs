@@ -563,9 +563,7 @@ fn amount_unit(
     let reference = first.signature()?;
     for (amount, endpoint) in &implied[1..] {
         let other = amount.signature()?;
-        if reference.dimension() != other.dimension()
-            || (reference.scale() / other.scale() - 1.0).abs() > 1e-12
-        {
+        if !reference.agrees(&other, 1e-12) {
             return Err(refuse(
                 kind,
                 &format!(

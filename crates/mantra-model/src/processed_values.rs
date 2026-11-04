@@ -782,9 +782,7 @@ pub fn check_unit(
     let declared = signature(unit)?;
     let source_signature = signature(source)?;
     let time = signature(&Unit { symbol: "s".into() })?;
-    let same = |a: &UnitSignature, b: &UnitSignature| {
-        a.dimension() == b.dimension() && (a.scale() / b.scale() - 1.0).abs() <= 1e-12
-    };
+    let same = |a: &UnitSignature, b: &UnitSignature| a.agrees(b, 1e-12);
     let mismatch = |expected: &str| {
         refuse(
             label,

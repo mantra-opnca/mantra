@@ -12,10 +12,15 @@
 //!
 //! UCUM treats the mole as a dimensionless number. MANTRA does not: amount of substance is an
 //! eighth dimension tracked here, so `mmol`, `mg` and `1` (a count) are never interchangeable.
-//! Converting mass to moles needs a declared molar mass, which is not implied by a unit code.
+//! Converting mass to moles needs a declared molar mass, which is not implied by a unit code; it
+//! comes from a `mantra.unit-definitions` document (issue #240, [`crate::unit_definitions`]).
+//! Under such a document an annotation that names a declared substance (`mg{morphine}`) is a
+//! further base dimension of the signature, so morphine and hydromorphone masses never add; every
+//! other annotation keeps UCUM's meaning and is ignored.
 //! Offset and logarithmic units (`Cel`, `[degF]`, `dB`, `[pH]`) are rejected: an affine map is
 //! not a scale factor and cannot be applied to a rate, a covariance or a derivative.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use thiserror::Error;
@@ -132,10 +137,30 @@ impl fmt::Display for UnitDimension {
 ///
 /// The scale is only meaningful as a ratio between two signatures of the same dimension; see
 /// [`UnitSignature::factor_to`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UnitSignature {
     dimension: UnitDimension,
     scale: f64,
+    /// Net exponent of each declared substance (issue #240); empty unless the unit was read under
+    /// unit definitions that declare an annotation it carries. Never holds a zero exponent.
+    substances: BTreeMap<String, i8>,
+}
+
+fn combine(
+    a: &BTreeMap<String, i8>,
+    b: &BTreeMap<String, i8>,
+    sign: i8,
+) -> Result<BTreeMap<String, i8>, UnitError> {
+    let mut out = a.clone();
+    for (id, e) in b {
+        let add = e.checked_mul(sign).ok_or(UnitError::Overflow)?;
+        let entry = out.entry(id.clone()).or_insert(0);
+        *entry = entry.checked_add(add).ok_or(UnitError::Overflow)?;
+        if *entry == 0 {
+            out.remove(id);
+        }
+    }
+    Ok(out)
 }
 
 impl UnitSignature {
@@ -145,14 +170,58 @@ impl UnitSignature {
                 symbol: format!("<{dimension}>"),
             });
         }
-        Ok(Self { dimension, scale })
+        Ok(Self {
+            dimension,
+            scale,
+            substances: BTreeMap::new(),
+        })
     }
 
     pub fn dimensionless() -> Self {
         Self {
             dimension: UnitDimension::DIMENSIONLESS,
             scale: 1.0,
+            substances: BTreeMap::new(),
         }
+    }
+
+    /// The same signature carrying these substance exponents (zero exponents are dropped).
+    pub fn with_substances(mut self, substances: BTreeMap<String, i8>) -> Self {
+        self.substances = substances.into_iter().filter(|(_, e)| *e != 0).collect();
+        self
+    }
+
+    /// The same dimension and scale with no substance.
+    pub fn without_substances(&self) -> Self {
+        Self {
+            dimension: self.dimension,
+            scale: self.scale,
+            substances: BTreeMap::new(),
+        }
+    }
+
+    /// The net exponent of each declared substance the unit carries (issue #240).
+    pub fn substances(&self) -> &BTreeMap<String, i8> {
+        &self.substances
+    }
+
+    /// The dimension with its substances, for messages: `M·{morphine}`, `L^-3·N·{creatinine}`.
+    pub fn kind_label(&self) -> String {
+        let mut out = self.dimension.to_string();
+        for (id, e) in &self.substances {
+            if *e == 1 {
+                out.push_str(&format!("·{{{id}}}"));
+            } else {
+                out.push_str(&format!("·{{{id}}}^{e}"));
+            }
+        }
+        out
+    }
+
+    /// Same kind and the same scale within a relative tolerance: the one agreement rule every unit
+    /// comparison uses, each site keeping its own tolerance.
+    pub fn agrees(&self, other: &Self, relative_tolerance: f64) -> bool {
+        self.is_commensurable(other) && (self.scale / other.scale - 1.0).abs() <= relative_tolerance
     }
 
     pub fn dimension(&self) -> UnitDimension {
@@ -167,42 +236,64 @@ impl UnitSignature {
         self.dimension.is_dimensionless()
     }
 
-    /// Same dimension, ignoring scale.
+    /// Same dimension and the same substances, ignoring scale.
     pub fn is_commensurable(&self, other: &Self) -> bool {
-        self.dimension == other.dimension
+        self.dimension == other.dimension && self.substances == other.substances
     }
 
     /// The factor `f` such that `x [self] = f * x [target]`.
     pub fn factor_to(&self, target: &Self) -> Result<f64, UnitError> {
         if !self.is_commensurable(target) {
             return Err(UnitError::Mismatch {
-                left: self.dimension.to_string(),
-                right: target.dimension.to_string(),
+                left: self.kind_label(),
+                right: target.kind_label(),
             });
         }
         Ok(self.scale / target.scale)
     }
 
     pub fn mul(&self, other: &Self) -> Result<Self, UnitError> {
-        Self::new(
+        Ok(Self::new(
             self.dimension.checked_mul(other.dimension)?,
             self.scale * other.scale,
-        )
+        )?
+        .with_substances(combine(&self.substances, &other.substances, 1)?))
     }
 
     pub fn div(&self, other: &Self) -> Result<Self, UnitError> {
-        Self::new(
+        Ok(Self::new(
             self.dimension.checked_div(other.dimension)?,
             self.scale / other.scale,
-        )
+        )?
+        .with_substances(combine(&self.substances, &other.substances, -1)?))
     }
 
     pub fn powi(&self, n: i8) -> Result<Self, UnitError> {
-        Self::new(self.dimension.checked_powi(n)?, self.scale.powi(n.into()))
+        let mut substances = BTreeMap::new();
+        for (id, e) in &self.substances {
+            substances.insert(id.clone(), e.checked_mul(n).ok_or(UnitError::Overflow)?);
+        }
+        Ok(
+            Self::new(self.dimension.checked_powi(n)?, self.scale.powi(n.into()))?
+                .with_substances(substances),
+        )
     }
 
     pub fn sqrt(&self) -> Result<Self, UnitError> {
-        Self::new(self.dimension.checked_root(2)?, self.scale.sqrt())
+        let mut substances = BTreeMap::new();
+        for (id, e) in &self.substances {
+            if e % 2 != 0 {
+                return Err(UnitError::NoRoot {
+                    dimension: self.kind_label(),
+                    degree: 2,
+                });
+            }
+            substances.insert(id.clone(), e / 2);
+        }
+        Ok(
+            Self::new(self.dimension.checked_root(2)?, self.scale.sqrt())?
+                .with_substances(substances),
+        )
     }
 }
 
@@ -264,6 +355,7 @@ impl UnitEngine for UcumEngine {
         Ok(UnitSignature {
             dimension: UnitDimension(exps),
             scale: analysis.factor,
+            substances: BTreeMap::new(),
         })
     }
 
@@ -273,50 +365,91 @@ impl UnitEngine for UcumEngine {
     }
 }
 
+/// One annotated simple unit in a UCUM code: `mg2{morphine}` in `mg2{morphine}/L`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnnotatedAtom {
+    /// The annotation's text, without braces.
+    pub annotation: String,
+    /// The simple unit the annotation follows, with its exponent (`mg2`); empty for a bare
+    /// annotation such as `{au}`.
+    pub atom: String,
+    /// `+1` where the atom multiplies, `-1` where it divides (after parentheses are resolved).
+    pub sign: i8,
+}
+
+#[derive(Default)]
+struct Tally {
+    amount: i32,
+    annotations: Vec<AnnotatedAtom>,
+}
+
 /// Net exponent of mole-family atoms (`mol`, `eq`, `osm`, with SI prefixes) in a UCUM code that
 /// `ucum` has already validated. UCUM makes these dimensionless numbers; MANTRA does not.
 fn amount_exponent(symbol: &str) -> Result<i8, UnitError> {
+    let tally = tally(symbol)?;
+    i8::try_from(tally.amount).map_err(|_| UnitError::Overflow)
+}
+
+/// Every annotated simple unit of a valid UCUM code, in order, with the sign of its position.
+pub fn annotated_atoms(symbol: &str) -> Result<Vec<AnnotatedAtom>, UnitError> {
+    engine().signature(symbol)?;
+    Ok(tally(symbol)?.annotations)
+}
+
+fn tally(symbol: &str) -> Result<Tally, UnitError> {
     let chars: Vec<char> = symbol.chars().collect();
     let mut pos = 0;
-    let e = parse_term(&chars, &mut pos, symbol)?;
+    let mut out = Tally::default();
+    parse_term(&chars, &mut pos, symbol, 1, &mut out)?;
     if pos != chars.len() {
         return Err(invalid(symbol, "unbalanced parentheses"));
     }
-    i8::try_from(e).map_err(|_| UnitError::Overflow)
+    Ok(out)
 }
 
-fn parse_term(c: &[char], pos: &mut usize, sym: &str) -> Result<i32, UnitError> {
-    let mut total = 0i32;
+fn parse_term(
+    c: &[char],
+    pos: &mut usize,
+    sym: &str,
+    sign: i32,
+    out: &mut Tally,
+) -> Result<(), UnitError> {
     if c.get(*pos) == Some(&'/') {
         *pos += 1;
-        total -= parse_component(c, pos, sym)?;
+        parse_component(c, pos, sym, -sign, out)?;
     } else {
-        total += parse_component(c, pos, sym)?;
+        parse_component(c, pos, sym, sign, out)?;
     }
     loop {
         match c.get(*pos) {
             Some('.') => {
                 *pos += 1;
-                total += parse_component(c, pos, sym)?;
+                parse_component(c, pos, sym, sign, out)?;
             }
             Some('/') => {
                 *pos += 1;
-                total -= parse_component(c, pos, sym)?;
+                parse_component(c, pos, sym, -sign, out)?;
             }
-            _ => return Ok(total),
+            _ => return Ok(()),
         }
     }
 }
 
-fn parse_component(c: &[char], pos: &mut usize, sym: &str) -> Result<i32, UnitError> {
+fn parse_component(
+    c: &[char],
+    pos: &mut usize,
+    sym: &str,
+    sign: i32,
+    out: &mut Tally,
+) -> Result<(), UnitError> {
     if c.get(*pos) == Some(&'(') {
         *pos += 1;
-        let inner = parse_term(c, pos, sym)?;
+        parse_term(c, pos, sym, sign, out)?;
         if c.get(*pos) != Some(&')') {
             return Err(invalid(sym, "unbalanced parentheses"));
         }
         *pos += 1;
-        return Ok(inner);
+        return Ok(());
     }
     // A simple unit runs to the next operator or parenthesis, skipping `[..]` and `{..}` bodies.
     let start = *pos;
@@ -334,7 +467,17 @@ fn parse_component(c: &[char], pos: &mut usize, sym: &str) -> Result<i32, UnitEr
         }
     }
     let token: String = c[start..(*pos).min(c.len())].iter().collect();
-    Ok(atom_amount(&token))
+    out.amount += sign * atom_amount(&token);
+    if let (Some(open), Some(close)) = (token.find('{'), token.rfind('}')) {
+        if open < close {
+            out.annotations.push(AnnotatedAtom {
+                annotation: token[open + 1..close].to_string(),
+                atom: token[..open].to_string(),
+                sign: if sign < 0 { -1 } else { 1 },
+            });
+        }
+    }
+    Ok(())
 }
 
 const PREFIXES: [&str; 20] = [
@@ -408,19 +551,19 @@ impl Quantity {
     pub fn to(&self, target: &UnitSignature) -> Result<Self, UnitError> {
         Ok(Self::new(
             self.value * self.unit.factor_to(target)?,
-            *target,
+            target.clone(),
         ))
     }
 
     /// Sum in `self`'s unit; the operands must share a dimension.
     pub fn checked_add(&self, other: &Self) -> Result<Self, UnitError> {
         let rhs = other.to(&self.unit)?;
-        Ok(Self::new(self.value + rhs.value, self.unit))
+        Ok(Self::new(self.value + rhs.value, self.unit.clone()))
     }
 
     pub fn checked_sub(&self, other: &Self) -> Result<Self, UnitError> {
         let rhs = other.to(&self.unit)?;
-        Ok(Self::new(self.value - rhs.value, self.unit))
+        Ok(Self::new(self.value - rhs.value, self.unit.clone()))
     }
 
     pub fn mul(&self, other: &Self) -> Result<Self, UnitError> {

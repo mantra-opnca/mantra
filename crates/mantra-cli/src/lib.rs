@@ -810,10 +810,17 @@ enum Command {
     /// are commensurable and by what factor (`x [from] = factor * x [to]`). An unparseable unit is
     /// reported as `valid: false` with the reason, not as a process failure; adapters use this to
     /// certify a unit translation instead of comparing spellings.
+    ///
+    /// With `--unit-definitions` (a `mantra.unit-definitions/v1alpha1` document, issue #240) an
+    /// annotation naming a declared substance is part of the unit (`mg{morphine}`), and the report
+    /// adds the declared conversion between the two units (`conversion`: factor, basis and the
+    /// molar masses and equivalences it used) or why there is none (`conversion_error`).
     Units {
         from: String,
         #[arg(long)]
         to: Option<String>,
+        #[arg(long)]
+        unit_definitions: Option<PathBuf>,
     },
     /// Resolve a model's occasion-level rule against an event document: per-subject occasions,
     /// groups, structural informativeness, and design warnings (issue #52).
@@ -2479,6 +2486,14 @@ certificates",
             )?,
         ),
         (
+            "unit-definitions.schema.json",
+            contract_schema::<types::unit_definitions::UnitDefinitions>(
+                types::unit_definitions::UNIT_DEFINITIONS_SCHEMA,
+                "MANTRA unit definitions: declared substances, molar masses and potency \
+equivalences a unit code cannot carry (issue #240)",
+            )?,
+        ),
+        (
             "population-prior.schema.json",
             contract_schema::<fit::population_prior::PopulationPriorDocument>(
                 fit::population_prior::POPULATION_PRIOR_SCHEMA,
@@ -3168,7 +3183,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 84] = [
+        let cases: [(&str, &[&str]); 85] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3577,6 +3592,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "population-prior.schema.json",
                 &["fixtures/population_prior/one_compartment_oral.prior.json"],
+            ),
+            (
+                "unit-definitions.schema.json",
+                &["fixtures/opioids.unit-definitions.json"],
             ),
             (
                 "objective-decomposition-report.schema.json",
@@ -4432,28 +4451,66 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             }
             ctx.write_json(&lowered.package, output.as_deref())?;
         }
-        Command::Units { from, to } => {
-            let describe = |symbol: &str| match types::Unit::new(symbol).and_then(|u| u.signature())
-            {
-                Ok(signature) => json!({
-                    "symbol": symbol,
-                    "valid": true,
-                    "dimension": signature.dimension().to_string(),
-                    "scale": signature.scale(),
-                    "dimensionless": signature.is_dimensionless(),
-                }),
-                Err(error) => json!({"symbol": symbol, "valid": false, "error": error.to_string()}),
+        Command::Units {
+            from,
+            to,
+            unit_definitions,
+        } => {
+            let definitions = match &unit_definitions {
+                None => None,
+                Some(path) => Some(
+                    read_json::<types::unit_definitions::UnitDefinitions>(path)?
+                        .resolve()
+                        .map_err(anyhow::Error::msg)?,
+                ),
+            };
+            let describe = |symbol: &str| {
+                let read = types::Unit::new(symbol).and_then(|_| match &definitions {
+                    None => Ok((types::Unit::new(symbol)?.signature()?, Vec::new())),
+                    Some(d) => d.read(symbol).map(|r| (r.signature, r.ignored_annotations)),
+                });
+                match read {
+                    Ok((signature, ignored)) => {
+                        let mut out = json!({
+                            "symbol": symbol,
+                            "valid": true,
+                            "dimension": signature.dimension().to_string(),
+                            "scale": signature.scale(),
+                            "dimensionless": signature.is_dimensionless(),
+                        });
+                        if definitions.is_some() {
+                            out["substances"] = json!(signature.substances());
+                            out["ignored_annotations"] = json!(ignored);
+                        }
+                        out
+                    }
+                    Err(error) => {
+                        json!({"symbol": symbol, "valid": false, "error": error.to_string()})
+                    }
+                }
             };
             let mut report = json!({"from": describe(&from)});
+            if let Some(d) = &definitions {
+                report["unit_definitions"] = json!(d.digest());
+            }
             if let Some(to) = &to {
                 report["to"] = describe(to);
-                let both = types::Unit::new(from.as_str())
-                    .and_then(|a| a.signature())
-                    .and_then(|a| Ok((a, types::Unit::new(to.as_str())?.signature()?)));
+                let both = match &definitions {
+                    None => types::Unit::new(from.as_str())
+                        .and_then(|a| a.signature())
+                        .and_then(|a| Ok((a, types::Unit::new(to.as_str())?.signature()?))),
+                    Some(d) => d.signature(&from).and_then(|a| Ok((a, d.signature(to)?))),
+                };
                 if let Ok((a, b)) = both {
                     let commensurable = a.is_commensurable(&b);
                     report["commensurable"] = json!(commensurable);
                     report["factor"] = json!(commensurable.then(|| a.scale() / b.scale()));
+                }
+                if let Some(d) = &definitions {
+                    match d.conversion(&from, to) {
+                        Ok(conversion) => report["conversion"] = json!(conversion),
+                        Err(error) => report["conversion_error"] = json!(error.to_string()),
+                    }
                 }
             }
             ctx.write_json(&report, None)?;

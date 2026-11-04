@@ -37,7 +37,7 @@ fn signature(symbol: &str, what: &str) -> Result<UnitSignature> {
 }
 
 fn same(a: &UnitSignature, b: &UnitSignature) -> bool {
-    a.is_commensurable(b) && (a.scale() / b.scale() - 1.0).abs() <= 1e-9
+    a.agrees(b, 1e-9)
 }
 
 struct Boundary<'a> {
@@ -477,7 +477,7 @@ fn validate_processed_time_units(
     let timed: Vec<_> = plan
         .processed
         .iter()
-        .filter_map(|value| value.implied_time.map(|time| (value, time)))
+        .filter_map(|value| value.implied_time.clone().map(|time| (value, time)))
         .collect();
     if timed.is_empty() {
         return Ok(());

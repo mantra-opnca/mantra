@@ -498,7 +498,7 @@ fn unit_signature(symbol: &str, what: &str) -> Result<mantra_types::units::UnitS
 
 fn same_unit(a: &str, b: &str, what: &str) -> Result<bool> {
     let (a, b) = (unit_signature(a, what)?, unit_signature(b, what)?);
-    Ok(a.is_commensurable(&b) && (a.scale() / b.scale() - 1.0).abs() <= 1e-9)
+    Ok(a.agrees(&b, 1e-9))
 }
 
 /// Checks every series', condition's and declared reference's unit, and returns the report's

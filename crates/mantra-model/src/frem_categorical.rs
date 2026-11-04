@@ -439,10 +439,7 @@ pub(crate) fn compile_categories(
             let (target, unit) = target_of(target)?;
             if let Some(unit) = unit {
                 let agree = match (declared.unit.signature(), unit.signature()) {
-                    (Ok(have), Ok(want)) => {
-                        have.dimension() == want.dimension()
-                            && (have.scale() / want.scale() - 1.0).abs() <= 1e-12
-                    }
+                    (Ok(have), Ok(want)) => have.agrees(&want, 1e-12),
                     _ => false,
                 };
                 if !agree {

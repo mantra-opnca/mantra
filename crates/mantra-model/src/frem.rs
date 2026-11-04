@@ -637,10 +637,7 @@ impl ScientificModel {
             };
             let (have, want) = (parameter.unit.signature(), expected.signature());
             let agree = match (&have, &want) {
-                (Ok(have), Ok(want)) => {
-                    have.dimension() == want.dimension()
-                        && (have.scale() / want.scale() - 1.0).abs() <= 1e-12
-                }
+                (Ok(have), Ok(want)) => have.agrees(want, 1e-12),
                 _ => false,
             };
             if !agree {

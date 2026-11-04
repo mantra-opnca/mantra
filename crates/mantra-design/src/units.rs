@@ -26,7 +26,7 @@ fn invalid(message: String) -> MantraError {
 }
 
 fn same(a: &UnitSignature, b: &UnitSignature) -> bool {
-    a.is_commensurable(b) && (a.scale() / b.scale() - 1.0).abs() <= 1e-9
+    a.agrees(b, 1e-9)
 }
 
 fn parse(symbol: &str, what: &str) -> Result<UnitSignature> {
@@ -53,11 +53,11 @@ fn event_units(template: &CanonicalEventDocument) -> Result<Option<EventUnits>> 
 /// The unit a decision of `kind` must carry to be the unit of the event field it writes.
 fn expected_decision_unit(kind: &DecisionKind, events: &EventUnits) -> Result<UnitSignature> {
     Ok(match kind {
-        DecisionKind::EventAmount => events.amount,
+        DecisionKind::EventAmount => events.amount.clone(),
         DecisionKind::EventTime
         | DecisionKind::EventLag
         | DecisionKind::DoseInterval
-        | DecisionKind::InfusionDuration => events.time,
+        | DecisionKind::InfusionDuration => events.time.clone(),
         DecisionKind::InfusionRate => events
             .amount
             .div(&events.time)
@@ -103,7 +103,7 @@ fn metric_unit(
         | MetricKind::ConditionDurationFraction { .. } => dimensionless()?,
         MetricKind::RestrictedEventFreeTime { .. }
         | MetricKind::TimeOfNthCrossing { .. }
-        | MetricKind::LastCrossing { .. } => events.map(|e| e.time),
+        | MetricKind::LastCrossing { .. } => events.map(|e| e.time.clone()),
         MetricKind::ExcessIntegral { .. } | MetricKind::DeficitIntegral { .. } => {
             match (endpoint_unit()?, events) {
                 (Some(value), Some(events)) => Some(
@@ -140,7 +140,7 @@ fn metric_unit(
         | MetricKind::TimeOfMinimum { .. }
         | MetricKind::FirstCrossing { .. }
         | MetricKind::DurationAbove { .. }
-        | MetricKind::DurationBelow { .. } => events.map(|e| e.time),
+        | MetricKind::DurationBelow { .. } => events.map(|e| e.time.clone()),
         // An indicator, count, event time, series or episode list is not compared with a unit:
         // criteria reduce it by rate, count or censored event-time statistics.
         MetricKind::ConditionAtTime { .. }

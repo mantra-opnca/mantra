@@ -36,7 +36,7 @@ pub struct UnitReport {
     pub implied_time_units: Vec<(String, UnitSignature)>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Ty {
     /// Unit not declared anywhere the model can see; unifies with anything.
     Free,
@@ -46,7 +46,7 @@ enum Ty {
 }
 
 fn same_unit(a: &UnitSignature, b: &UnitSignature) -> bool {
-    a.dimension() == b.dimension() && (a.scale() / b.scale() - 1.0).abs() <= 1e-12
+    a.agrees(b, 1e-12)
 }
 
 struct Checker<'a> {
@@ -80,7 +80,7 @@ impl Checker<'_> {
         match ty {
             Ty::Free => "unknown".into(),
             Ty::Scalar => "a number".into(),
-            Ty::Known(s) => format!("{} (scale {:e})", s.dimension(), s.scale()),
+            Ty::Known(s) => format!("{} (scale {:e})", s.kind_label(), s.scale()),
         }
     }
 
@@ -97,7 +97,7 @@ impl Checker<'_> {
                 Ty::Free => any_free = true,
                 Ty::Scalar => {}
                 Ty::Known(s) => match &known {
-                    None => known = Some(*s),
+                    None => known = Some(s.clone()),
                     Some(k) if same_unit(k, s) => {}
                     Some(k) => {
                         let hint = if k.is_commensurable(s) {
@@ -107,8 +107,8 @@ impl Checker<'_> {
                         };
                         return Err(self.err(format!(
                             "{op} mixes {} and {}{hint}",
-                            Self::describe(&Ty::Known(*k)),
-                            Self::describe(&Ty::Known(*s))
+                            Self::describe(&Ty::Known(k.clone())),
+                            Self::describe(&Ty::Known(s.clone()))
                         )));
                     }
                 },
@@ -122,12 +122,12 @@ impl Checker<'_> {
     }
 
     fn require_dimensionless(&self, op: &str, ty: Ty) -> Result<()> {
-        match ty {
+        match &ty {
             Ty::Known(s) if !s.is_dimensionless() => Err(self.err(format!(
                 "{op} needs a dimensionless argument, found {}",
                 Self::describe(&ty)
             ))),
-            Ty::Known(s) if !same_unit(&s, &UnitSignature::dimensionless()) => Err(self.err(
+            Ty::Known(s) if !same_unit(s, &UnitSignature::dimensionless()) => Err(self.err(
                 format!("{op} needs a plain dimensionless argument, found a scaled unit"),
             )),
             _ => Ok(()),
@@ -161,8 +161,14 @@ impl Checker<'_> {
         let dimensionless = Self::dimensionless();
         Ok(match expression {
             E::Constant { .. } => Ty::Scalar,
-            E::Fixed { id } => self.fixed.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
-            E::Individual { id } => self.individual.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
+            E::Fixed { id } => self
+                .fixed
+                .get(id)
+                .map_or(Ty::Free, |s| Ty::Known(s.clone())),
+            E::Individual { id } => self
+                .individual
+                .get(id)
+                .map_or(Ty::Free, |s| Ty::Known(s.clone())),
             // An eta is a plain number: the exponent of `CL * exp(eta)` or an additive shift in
             // the parameter's own unit (`THETA + eta`), so it adapts like a literal.
             E::RandomEffect { .. } => Ty::Scalar,
@@ -175,11 +181,16 @@ impl Checker<'_> {
             | E::HasCovariateOccurred { .. }
             | E::CategoricalCovariateEquals { .. }
             | E::MixtureClassEquals { .. } => dimensionless,
-            E::State { id } => self.states.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
+            E::State { id } => self
+                .states
+                .get(id)
+                .map_or(Ty::Free, |s| Ty::Known(s.clone())),
             // The previous observed value of the same endpoint is in the endpoint's unit.
-            E::Prediction | E::Observation | E::Lloq | E::Uloq | E::Lag => self.endpoint_unit,
+            E::Prediction | E::Observation | E::Lloq | E::Uloq | E::Lag => {
+                self.endpoint_unit.clone()
+            }
             E::Covariate { id } if self.covariates.contains_key(id) => {
-                Ty::Known(self.covariates[id])
+                Ty::Known(self.covariates[id].clone())
             }
             // A clock is in its declared unit, which must be a time (issue #303); that it equals
             // the events' time unit is checked at binding.
@@ -398,8 +409,8 @@ impl Checker<'_> {
         let b = self.infer(base)?;
         let e = self.infer(exponent)?;
         self.require_dimensionless("power exponent", e)?;
-        let s = match b {
-            Ty::Known(s) if !s.is_dimensionless() => s,
+        let s = match &b {
+            Ty::Known(s) if !s.is_dimensionless() => s.clone(),
             Ty::Known(_) | Ty::Scalar => return Ok(Self::dimensionless()),
             Ty::Free => return Ok(Ty::Free),
         };
@@ -451,11 +462,12 @@ impl Checker<'_> {
         let Some(sig) = self.individual.get(id).or_else(|| self.fixed.get(id)) else {
             return Ok(()); // unresolved ids are reported by the reference pass
         };
-        if sig.dimension() != expected {
+        // A role is never a substance's (`L{morphine}` cannot be written; a rate never carries one).
+        if sig.dimension() != expected || !sig.substances().is_empty() {
             return Err(MantraError::Validation(format!(
                 "unit check, component {component}: {role} `{}` has {} but must have {expected}",
                 id.0,
-                Self::describe(&Ty::Known(*sig))
+                Self::describe(&Ty::Known(sig.clone()))
             )));
         }
         Ok(())
@@ -564,7 +576,7 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     };
     for p in &model.individual_parameters {
         checker.subject = format!("individual parameter {}", p.id.0);
-        let declared = checker.individual[&p.id];
+        let declared = checker.individual[&p.id].clone();
         match checker.infer(&p.expression)? {
             Ty::Known(inferred) if !same_unit(&inferred, &declared) => {
                 let hint = if inferred.is_commensurable(&declared) {
@@ -599,7 +611,7 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     if let Some(interface) = &model.interface {
         for output in &interface.outputs {
             checker.subject = format!("output port {}", output.id.0);
-            let Some(declared) = checker.outputs.get(&output.id).copied() else {
+            let Some(declared) = checker.outputs.get(&output.id).cloned() else {
                 checker.infer(&output.expression)?;
                 checker.notes.insert(format!(
                     "{}: declares no unit, so it is not unit-checked",
@@ -677,7 +689,7 @@ impl Checker<'_> {
         self.individual
             .get(id)
             .or_else(|| self.fixed.get(id))
-            .copied()
+            .cloned()
     }
 
     fn require_amount_rate(&self, component: &str, role: &str, id: &SemanticId) -> Result<()> {
@@ -693,13 +705,13 @@ impl Checker<'_> {
 
     /// `id` must be exactly `expected` (dimension and scale) when both are known.
     fn require_unit(&self, subject: &str, role: &str, id: &SemanticId, expected: Ty) -> Result<()> {
-        let (Some(sig), Ty::Known(want)) = (self.lookup(id), expected) else {
+        let (Some(sig), Ty::Known(want)) = (self.lookup(id), &expected) else {
             return Ok(());
         };
-        if same_unit(&sig, &want) {
+        if same_unit(&sig, want) {
             return Ok(());
         }
-        let hint = if sig.is_commensurable(&want) {
+        let hint = if sig.is_commensurable(want) {
             " (same dimension, different scale: convert explicitly)"
         } else {
             ""
@@ -729,14 +741,14 @@ fn check_generic_ode(
     for (compartment, derivative) in compartments.iter().zip(derivatives) {
         c.subject = format!("generic_ode {}: d({})/dt", id.0, compartment.0);
         let ty = c.infer(derivative)?;
-        let state = c.states.get(compartment).copied();
-        match (state, ty) {
+        let state = c.states.get(compartment).cloned();
+        match (state, &ty) {
             (Some(state), Ty::Known(rhs)) => {
-                let implied = state.div(&rhs).map_err(|e| c.err(e))?;
-                if implied.dimension() != time_dimension() {
+                let implied = state.div(rhs).map_err(|e| c.err(e))?;
+                if implied.dimension() != time_dimension() || !implied.substances().is_empty() {
                     return Err(c.err(format!(
                         "the state has {} so its derivative must have that per time, found {}",
-                        Checker::describe(&Ty::Known(state)),
+                        Checker::describe(&Ty::Known(state.clone())),
                         Checker::describe(&ty)
                     )));
                 }
@@ -775,7 +787,7 @@ fn check_generic_ode(
     for (compartment, source) in initial_state {
         c.subject = format!("generic_ode {}: initial state {}", id.0, compartment.0);
         if let (InitialValueSource::Individual { id: source_id }, Some(state)) =
-            (source, c.states.get(compartment).copied())
+            (source, c.states.get(compartment).cloned())
         {
             c.require_unit(
                 &c.subject.clone(),
@@ -815,7 +827,7 @@ fn check_dose_values(
             StructuralComponent::GenericOde { dosing, .. } => dosing
                 .dosed_compartments()
                 .into_iter()
-                .find_map(|target| c.states.get(target).copied()),
+                .find_map(|target| c.states.get(target).cloned()),
             _ => None,
         });
     for (slot, source) in sources.declared() {
@@ -838,8 +850,8 @@ fn check_dose_values(
             )));
         }
         if slot == "amount" {
-            if let Some(state) = dosed {
-                c.require_unit(&subject, "amount", id, Ty::Known(state))?;
+            if let Some(state) = &dosed {
+                c.require_unit(&subject, "amount", id, Ty::Known(state.clone()))?;
             }
         }
     }
@@ -859,26 +871,26 @@ fn check_endpoint(c: &mut Checker<'_>, endpoint: &Endpoint) -> Result<()> {
             c.subject
         ));
     }
-    if let (PredictionSource::Output { id }, Some(u)) = (&endpoint.prediction, unit) {
+    if let (PredictionSource::Output { id }, Some(u)) = (&endpoint.prediction, &unit) {
         if let Some(port) = c.outputs.get(id) {
-            if !same_unit(port, &u) {
+            if !same_unit(port, u) {
                 return Err(c.err(format!(
                     "observes output `{}` with {} but declares the unit {}",
                     id.0,
-                    Checker::describe(&Ty::Known(*port)),
-                    Checker::describe(&Ty::Known(u))
+                    Checker::describe(&Ty::Known(port.clone())),
+                    Checker::describe(&Ty::Known(u.clone()))
                 )));
             }
         }
     }
-    if let (PredictionSource::Compartment { id }, Some(u)) = (&endpoint.prediction, unit) {
+    if let (PredictionSource::Compartment { id }, Some(u)) = (&endpoint.prediction, &unit) {
         if let Some(state) = c.states.get(id) {
-            if !same_unit(state, &u) {
+            if !same_unit(state, u) {
                 return Err(c.err(format!(
                     "predicts compartment `{}` with {} but declares the unit {}",
                     id.0,
-                    Checker::describe(&Ty::Known(*state)),
-                    Checker::describe(&Ty::Known(u))
+                    Checker::describe(&Ty::Known(state.clone())),
+                    Checker::describe(&Ty::Known(u.clone()))
                 )));
             }
         }
@@ -897,7 +909,12 @@ fn check_likelihood(c: &mut Checker<'_>, likelihood: &ObservationLikelihood) -> 
     let none = UnitDimension::DIMENSIONLESS;
     match likelihood {
         L::AdditiveNormal { sigma_add } => {
-            c.require_unit(&subject, "additive residual SD", sigma_add, c.endpoint_unit)?;
+            c.require_unit(
+                &subject,
+                "additive residual SD",
+                sigma_add,
+                c.endpoint_unit.clone(),
+            )?;
         }
         L::ProportionalNormal { sigma_prop } => {
             c.require_role(&subject, "proportional residual SD", sigma_prop, none)?;
@@ -910,7 +927,12 @@ fn check_likelihood(c: &mut Checker<'_>, likelihood: &ObservationLikelihood) -> 
             sigma_add,
             sigma_prop,
         } => {
-            c.require_unit(&subject, "additive residual SD", sigma_add, c.endpoint_unit)?;
+            c.require_unit(
+                &subject,
+                "additive residual SD",
+                sigma_add,
+                c.endpoint_unit.clone(),
+            )?;
             c.require_role(&subject, "proportional residual SD", sigma_prop, none)?;
         }
         L::Custom {
@@ -940,15 +962,15 @@ fn check_likelihood(c: &mut Checker<'_>, likelihood: &ObservationLikelihood) -> 
                 let ty = c.infer(expression)?;
                 c.unify(
                     "expected_observation against the endpoint unit",
-                    &[ty, c.endpoint_unit],
+                    &[ty, c.endpoint_unit.clone()],
                 )?;
             }
             if let Some(expression) = fisher_weight {
                 c.subject = format!("{subject}, fisher_weight");
                 let ty = c.infer(expression)?;
-                if let (Ty::Known(w), Ty::Known(u)) = (ty, c.endpoint_unit) {
+                if let (Ty::Known(w), Ty::Known(u)) = (&ty, &c.endpoint_unit) {
                     let want = u.powi(-2).map_err(|e| c.err(e))?;
-                    if !same_unit(&w, &want) {
+                    if !same_unit(w, &want) {
                         return Err(c.err(format!(
                             "the Fisher weight of the prediction must have {} but has {}",
                             Checker::describe(&Ty::Known(want)),
@@ -961,7 +983,7 @@ fn check_likelihood(c: &mut Checker<'_>, likelihood: &ObservationLikelihood) -> 
         }
         L::AggregateLikelihood { terms } => {
             for term in terms {
-                let outer = c.endpoint_unit;
+                let outer = c.endpoint_unit.clone();
                 // A term scoring a declared summary statistic reads that statistic as its
                 // `observation`; the model declares no unit for a statistic.
                 if matches!(

@@ -1018,7 +1018,7 @@ fn validate(
                 None
             }
         };
-        units[i] = source_units[i];
+        units[i] = source_units[i].clone();
     }
 
     // Topological order over expression dependencies, with cycle and unknown-id checks.
@@ -1249,7 +1249,7 @@ fn infer_unit(
             None => Ok(None),
         },
         Time => Ok(None),
-        Quantity { id } => Ok(units[index_of[id]]),
+        Quantity { id } => Ok(units[index_of[id]].clone()),
         Add { args } | Subtract { args } | Min { args } | Max { args } => {
             let mut result: Ty = None;
             for arg in args {

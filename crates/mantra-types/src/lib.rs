@@ -8,6 +8,7 @@ use thiserror::Error;
 mod c_runtime_math;
 pub mod math;
 pub mod quantile;
+pub mod unit_definitions;
 pub mod units;
 
 /// The scientific administration route of a canonical dose. Whether an IV dose is

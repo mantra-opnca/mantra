@@ -611,7 +611,7 @@ fn prepare_child(
 /// Two units are one where the unit engine gives them the same dimension and scale, whatever
 /// their spelling (`mg/L` and `ug/mL`).
 fn same_unit(a: &UnitSignature, b: &UnitSignature) -> bool {
-    a.dimension() == b.dimension() && (a.scale() / b.scale() - 1.0).abs() <= 1e-12
+    a.agrees(b, 1e-12)
 }
 
 fn signature(unit: &Unit, label: &str) -> Result<UnitSignature> {
@@ -644,7 +644,7 @@ fn check_link_units(
         Err(_) => String::new(),
     };
     let arrives = match scale {
-        None => from,
+        None => from.clone(),
         Some(scale) => {
             let unit = signature(&scale.unit, label)?;
             let quantity = scale.value * unit.scale();
