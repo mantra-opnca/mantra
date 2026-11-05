@@ -593,11 +593,23 @@ pub(crate) fn natural_parameter_descriptors_of(
                 match (replica_position(i), replica_position(j)) {
                     (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
                         let replica = &model.omega_replicas[gi];
-                        ParameterDerivation::TiedTo {
-                            source_parameter: omega_natural_label(
-                                replica.source_indices[oi],
-                                replica.source_indices[oj],
-                            ),
+                        let source_parameter = omega_natural_label(
+                            replica.source_indices[oi],
+                            replica.source_indices[oj],
+                        );
+                        // A relation between effects (issue #98): the cell is its source's scaled.
+                        match crate::relation_rows::effect_cell_relation(model, i, j) {
+                            Some((relation, _, _)) => ParameterDerivation::Derived {
+                                relation: relation.id.0.clone(),
+                                relation_kind: relation.kind,
+                                source_parameter,
+                                auxiliary_parameter: relation
+                                    .auxiliary
+                                    .as_ref()
+                                    .map(|a| a.0.clone())
+                                    .unwrap_or_default(),
+                            },
+                            None => ParameterDerivation::TiedTo { source_parameter },
                         }
                     }
                     (None, None) => ParameterDerivation::Independent,
@@ -866,6 +878,44 @@ pub(crate) fn parameter_point_at_of(
         for i in 0..full_q {
             for j in 0..=i {
                 jacobian[omega_natural_offset + out_row][omega_coord_offset + c] = expanded[i][j];
+                out_row += 1;
+            }
+        }
+    }
+    // A relation between effects (issue #98): a dependent cell is `s` times the latent cell the
+    // plan holds, so its value and row scale by `s`, and its row gains the auxiliary's column.
+    if candidate.parameter_relations.iter().any(|r| {
+        matches!(
+            r.target,
+            mantra_model::parameter_relations::RelationTarget::Effects { .. }
+        )
+    }) {
+        let mut out_row = 0;
+        for i in 0..full_q {
+            for j in 0..=i {
+                if let Some((relation, scale, derivative)) =
+                    crate::relation_rows::effect_cell_relation(&candidate, i, j)
+                {
+                    let row = omega_natural_offset + out_row;
+                    let latent = candidate.omega[i][j];
+                    natural_values[row] = scale * latent;
+                    for value in jacobian[row].iter_mut() {
+                        *value *= scale;
+                    }
+                    let auxiliary = relation.auxiliary.as_ref().expect("an effect relation");
+                    if let Some(index) = declared_fixed.iter().position(|id| id == auxiliary) {
+                        if let Some(coord) = fixed_coord_of[index] {
+                            let parameter = candidate
+                                .model
+                                .parameters
+                                .iter()
+                                .find(|p| p.id == *auxiliary)
+                                .expect("compiled auxiliary");
+                            let chart = parameter.domain.coordinate_derivatives(parameter.value).0;
+                            jacobian[row][coord] += latent * derivative * chart;
+                        }
+                    }
+                }
                 out_row += 1;
             }
         }

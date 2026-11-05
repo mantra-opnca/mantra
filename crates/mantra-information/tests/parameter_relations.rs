@@ -417,3 +417,71 @@ fn a_residual_relation_folds_exactly_onto_its_source_and_auxiliary() {
         check_against_differences(&plan, &population);
     }
 }
+
+// ---- Relations between effects (issue #98) -----------------------------------------------------
+//
+// `Omega_KA = s(F) Omega_CL` is lowered to a latent replica of ETA_CL read as `sqrt(s) eta'`. The
+// Laplace approximation is invariant under that affine change of the latent variable, so the
+// objective equals the model written with the declared covariance `s Omega_CL` itself (no relation)
+// to rounding; and the exact gradient over the free coordinates, F's included, matches central
+// differences of the objective. A lowering that forgot to scale the read (or scaled by `s` instead
+// of `sqrt(s)`) moves the objective by far more than rounding.
+
+fn with_effect_relation(kind: &str, form: &str, auxiliary: f64, domain: &str) -> (Value, Value) {
+    let mut document: Value = serde_json::from_str(MODEL).unwrap();
+    let model = &mut document["scientific_model"];
+    let scale = |x: f64| -> f64 {
+        let g = match kind {
+            "factor" => x,
+            "gt" | "ge" => 1.0 + x,
+            _ => 1.0 / (1.0 + x),
+        };
+        if form == "sd" {
+            g * g
+        } else {
+            g
+        }
+    };
+    let s = scale(auxiliary);
+    model["random_effects"][0]["covariance"] =
+        json!([[0.09, 0.0, 0.0], [0.0, 0.09, 0.0], [0.0, 0.0, 0.09 * s]]);
+    let declared = document.clone();
+    let model = &mut document["scientific_model"];
+    model["parameters"].as_array_mut().unwrap().push(
+        json!({"id": "F", "value": auxiliary, "unit": {"symbol": "1"}, "domain": domain,
+               "role": "structural"}),
+    );
+    model["parameter_relations"] = json!([{"id": "R", "kind": kind, "dependent": ["ETA_KA"],
+        "source": ["ETA_CL"], "block": "IIV", "auxiliary": "F", "form": form}]);
+    (document, declared)
+}
+
+#[test]
+fn an_effect_relation_is_the_declared_covariance_and_differentiates_exactly() {
+    let population = population();
+    for (kind, form, auxiliary, domain) in [
+        ("factor", "variance", 1.7, "positive"),
+        ("factor", "sd", 1.3, "positive"),
+        ("gt", "variance", 0.8, "positive"),
+        ("le", "sd", 0.4, "nonnegative"),
+    ] {
+        let (related, declared) = with_effect_relation(kind, form, auxiliary, domain);
+        let related = compile(&related);
+        let declared = compile(&declared);
+        let objective = |plan: &ExecutableModelPlan| {
+            evaluate_population(plan, &population, &policy())
+                .unwrap()
+                .objective
+                .unwrap()
+        };
+        let (a, b) = (objective(&related), objective(&declared));
+        assert!(
+            (a - b).abs() <= 1e-8 * a.abs().max(1.0),
+            "{kind}/{form}: {a} vs {b}"
+        );
+        // ETA_KA owns no Omega coordinate; F is a fixed one.
+        assert_eq!(related.omega_free_dimension(), 2);
+        assert!(related.fixed_parameter_ids.iter().any(|id| id.0 == "F"));
+        check_against_differences(&related, &population);
+    }
+}

@@ -552,6 +552,53 @@ pub struct PopulationEvaluation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_decomposition:
         Option<Box<objective_decomposition::PopulationObjectiveDecomposition>>,
+    /// The effects a relation between effects (issue #98) makes dependents of: each subject's
+    /// `eta` (and the conditional-mode search, the warm starts, every artifact read back) holds the
+    /// latent effect, whose covariance is its source's, and the effect the model reads is
+    /// `read_scale` times it, with the declared covariance `variance_scale` times the source's.
+    /// Absent for every model without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub latent_effects: Vec<LatentEffectScale>,
+}
+
+/// A dependent effect of a relation between effects (issue #98) and how its declared value is read
+/// from the latent one an evaluation reports: `eta_declared = read_scale * eta_latent`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LatentEffectScale {
+    pub effect: SemanticId,
+    pub relation: SemanticId,
+    pub read_scale: f64,
+    pub variance_scale: f64,
+}
+
+/// Every relation between effects' dependents with their scales at the plan's values (issue #98);
+/// empty for every model without one.
+pub fn latent_effect_scales(model: &ExecutableModelPlan) -> Vec<LatentEffectScale> {
+    model
+        .parameter_relations
+        .iter()
+        .filter(|relation| {
+            matches!(
+                relation.target,
+                mantra_model::parameter_relations::RelationTarget::Effects { .. }
+            )
+        })
+        .flat_map(|relation| {
+            let x = relation
+                .auxiliary
+                .as_ref()
+                .and_then(|id| model.model.parameters.iter().find(|p| p.id == *id))
+                .map_or(0.0, |p| p.value);
+            let (scale, _) = mantra_model::parameter_relations::effect_variance_scale(relation, x);
+            relation.dependents().map(move |effect| LatentEffectScale {
+                effect: effect.clone(),
+                relation: relation.id.clone(),
+                read_scale: scale.sqrt(),
+                variance_scale: scale,
+            })
+        })
+        .collect()
 }
 
 /// Semantic hash of the model package and event fingerprint behind an evaluation artifact.
@@ -9892,6 +9939,7 @@ fn evaluate_population_terms(
                 population_failure: Some("population contains zero subjects".into()),
                 source: None,
                 objective_decomposition: None,
+                latent_effects: Vec::new(),
             });
         } else {
             return Err(MantraError::Validation(
@@ -9961,6 +10009,7 @@ fn evaluate_population_terms(
             population_failure: None,
             source: None,
             objective_decomposition: None,
+            latent_effects: Vec::new(),
         });
     }
 
@@ -10028,6 +10077,7 @@ fn evaluate_population_terms(
             )),
             source: None,
             objective_decomposition: None,
+            latent_effects: Vec::new(),
         });
     }
 
@@ -10053,6 +10103,7 @@ fn evaluate_population_terms(
         population_failure: None,
         source: None,
         objective_decomposition: None,
+        latent_effects: Vec::new(),
     })
 }
 

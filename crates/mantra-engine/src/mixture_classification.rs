@@ -106,6 +106,7 @@ mod tests {
             population_failure: None,
             source: None,
             objective_decomposition: None,
+            latent_effects: Vec::new(),
         };
         let model = mantra_model::load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral.model.json"

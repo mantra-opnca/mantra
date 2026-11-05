@@ -227,3 +227,63 @@ fn an_occasion_report_appends_the_dependents_with_their_rows() {
         assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0));
     }
 }
+
+/// A relation between effects (issue #98): the dependent variance is reported at its declared
+/// value `s Omega_CL`, tagged with its relation, and its row (the source cell's scaled, plus the
+/// auxiliary's column) matches differences of the reported values.
+#[test]
+fn an_effect_relation_reports_the_declared_dependent_variance() {
+    let mut document: Value = serde_json::from_str(MODEL).unwrap();
+    let model = &mut document["scientific_model"];
+    model["random_effects"][0]["covariance"] =
+        json!([[0.09, 0.0, 0.0], [0.0, 0.09, 0.0], [0.0, 0.0, 0.09 * 1.8]]);
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(parameter("F", 1.8, "1", "positive"));
+    model["parameter_relations"] = json!([{"id": "R", "kind": "factor", "dependent": ["ETA_KA"],
+        "source": ["ETA_CL"], "block": "IIV", "auxiliary": "F", "form": "variance"}]);
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let population =
+        compile_event_document(&load_event_document(EVENTS.as_bytes()).unwrap().document).unwrap();
+    let policy = RuntimePolicy::default();
+    let field = PopulationMetricField::new(
+        &plan,
+        &population,
+        &policy,
+        ExperimentalMetricKind::ObservedLaplaceHessian,
+        1e-4,
+        0.0,
+    )
+    .unwrap();
+    let descriptors = field.natural_parameter_descriptors().unwrap();
+    let index = descriptors
+        .iter()
+        .position(|d| d.parameter == "omega_variance[ETA_KA]")
+        .unwrap();
+    assert!(matches!(
+        descriptors[index].derivation,
+        ParameterDerivation::Derived { .. }
+    ));
+    let start = field.coordinates().unwrap();
+    let point = field.parameter_point_at(&start).unwrap();
+    assert!((point.natural_values[index] - 0.09 * 1.8).abs() < 1e-12);
+    let h = 1e-6;
+    for (c, &analytic) in point.natural_jacobian[index].iter().enumerate() {
+        let mut plus = start.clone();
+        plus[c] += h;
+        let mut minus = start.clone();
+        minus[c] -= h;
+        let fd = (field.parameter_point_at(&plus).unwrap().natural_values[index]
+            - field.parameter_point_at(&minus).unwrap().natural_values[index])
+            / (2.0 * h);
+        assert!(
+            (analytic - fd).abs() <= 1e-6 * fd.abs().max(1.0),
+            "coordinate {c}: {analytic} vs {fd}"
+        );
+    }
+}

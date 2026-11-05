@@ -611,6 +611,7 @@ fn approximation_population_terms(
                 marginal_approximation: Some(Box::new(declaration)),
                 source: None,
                 objective_decomposition: None,
+                latent_effects: Vec::new(),
             });
         }
         return Err(MantraError::Validation(
@@ -700,6 +701,7 @@ fn approximation_population_terms(
             marginal_approximation: Some(Box::new(declaration)),
             source: None,
             objective_decomposition: None,
+            latent_effects: Vec::new(),
         });
     }
     let status = if !failures.is_empty() {
@@ -723,5 +725,6 @@ fn approximation_population_terms(
         marginal_approximation: Some(Box::new(declaration)),
         source: None,
         objective_decomposition: None,
+        latent_effects: Vec::new(),
     })
 }

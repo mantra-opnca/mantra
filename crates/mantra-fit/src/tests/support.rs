@@ -249,6 +249,7 @@ pub(super) fn converged_population_evaluation() -> PopulationEvaluation {
         population_failure: None,
         source: None,
         objective_decomposition: None,
+        latent_effects: Vec::new(),
     }
 }
 

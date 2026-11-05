@@ -232,3 +232,32 @@ pub(crate) fn dependent_descriptor_fields(plan: &ExecutableModelPlan) -> Vec<Dep
         })
         .collect()
 }
+
+/// Where both effects `i` and `j` are dependents of one relation between effects (issue #98): that
+/// relation, the variance multiplier `s` and `ds/dx` at the auxiliary's value. A dependent cell's
+/// declared value is `s` times the latent one the plan holds.
+pub(crate) fn effect_cell_relation(
+    plan: &ExecutableModelPlan,
+    i: usize,
+    j: usize,
+) -> Option<(
+    &mantra_model::parameter_relations::CompiledParameterRelation,
+    f64,
+    f64,
+)> {
+    let (a, b) = (&plan.eta_ids[i], &plan.eta_ids[j]);
+    let relation = plan.parameter_relations.iter().find(|relation| {
+        matches!(relation.target, RelationTarget::Effects { .. })
+            && relation.dependents().any(|d| d == a)
+            && relation.dependents().any(|d| d == b)
+    })?;
+    let auxiliary = relation.auxiliary.as_ref()?;
+    let x = plan
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id == *auxiliary)
+        .map(|p| p.value)?;
+    let (scale, derivative) = mantra_model::parameter_relations::effect_variance_scale(relation, x);
+    Some((relation, scale, derivative))
+}

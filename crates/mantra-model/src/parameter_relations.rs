@@ -669,21 +669,21 @@ fn resolve(model: &ScientificModel, with_values: bool) -> Result<Vec<CompiledPar
                 return Err(refuse(relation, format!("names {} more than once", id.0)));
             }
         }
-        if let Some(block) = &relation.block {
-            if relation.kind == RelationKind::Same {
-                return Err(refuse(
-                    relation,
-                    format!(
-                        "an effect `same` is declared on its block: block {}'s `same` list",
-                        block.0
-                    ),
-                ));
+        if relation.block.is_some() {
+            let compiled = resolve_effect_relation(model, relation, with_values, &mut auxiliaries)?;
+            for (dependent, _) in &compiled.pairs {
+                if let Some(previous) = dependent_of.insert(dependent.clone(), index) {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "{} is already the dependent of relation {}",
+                            dependent.0, model.parameter_relations[previous].id.0
+                        ),
+                    ));
+                }
             }
-            return Err(MantraError::Unsupported(format!(
-                "parameter relation {}: relations between random effects (block {}) are not yet \
-                 executable",
-                relation.id.0, block.0
-            )));
+            resolved.push(compiled);
+            continue;
         }
         let lookup = |id: &SemanticId, what: &str| {
             parameters.get(id).copied().ok_or_else(|| {
@@ -874,6 +874,303 @@ fn resolve(model: &ScientificModel, with_values: bool) -> Result<Vec<CompiledPar
     Ok(ordered)
 }
 
+/// The variance multiplier `s` an effect relation's auxiliary gives, and `ds/dx`: `g(x)` is the
+/// factor `x`, `1 + x` above or `1/(1 + x)` below, and `s = g` on the `variance` form, `g^2` on the
+/// `sd` form.
+pub fn effect_variance_scale(relation: &CompiledParameterRelation, x: f64) -> (f64, f64) {
+    let g = relation.map.value(1.0, x);
+    let dg = relation.map.partials(1.0, x).1;
+    match relation.form {
+        Some(RelationForm::Sd) => (g * g, 2.0 * g * dg),
+        _ => (g, dg),
+    }
+}
+
+/// The auxiliary value giving variance multiplier `s`, where one exists.
+fn effect_auxiliary_of_scale(relation: &CompiledParameterRelation, s: f64) -> Option<f64> {
+    let g = match relation.form {
+        Some(RelationForm::Sd) => s.sqrt(),
+        _ => s,
+    };
+    relation.map.auxiliary(1.0, g)
+}
+
+/// Resolves a relation between the effects of one random-effect block (issue #98): `Omega_BB =
+/// s(x) Omega_AA`, the dependent sub-block a scaled copy of the source's with zero covariance to
+/// every other effect, where `s` is a factor or, for an ordering, `1 + D` or `1/(1 + D)` (a
+/// proportional Loewner order), on the declared `variance` or `sd` form.
+fn resolve_effect_relation(
+    model: &ScientificModel,
+    relation: &ParameterRelation,
+    with_values: bool,
+    auxiliaries: &mut BTreeMap<SemanticId, SemanticId>,
+) -> Result<CompiledParameterRelation> {
+    let block_id = relation.block.as_ref().expect("an effect relation");
+    if relation.kind == RelationKind::Same {
+        return Err(refuse(
+            relation,
+            format!(
+                "an effect `same` is declared on its block: block {}'s `same` list",
+                block_id.0
+            ),
+        ));
+    }
+    let block = model
+        .random_effects
+        .iter()
+        .find(|block| block.id == *block_id)
+        .ok_or_else(|| {
+            refuse(
+                relation,
+                format!("names no random-effect block {}", block_id.0),
+            )
+        })?;
+    if !block.level.is_subject() {
+        return Err(MantraError::Unsupported(format!(
+            "parameter relation {}: block {} is not subject-level; a relation between effects \
+             covers the subject-level block, as `same` does",
+            relation.id.0, block_id.0
+        )));
+    }
+    let position = |id: &SemanticId, what: &str| {
+        block.effects.iter().position(|e| e == id).ok_or_else(|| {
+            refuse(
+                relation,
+                format!("{what} {} is not an effect of block {}", id.0, block_id.0),
+            )
+        })
+    };
+    let dependents: Vec<usize> = relation
+        .dependent
+        .iter()
+        .map(|id| position(id, "dependent"))
+        .collect::<Result<_>>()?;
+    let sources: Vec<usize> = relation
+        .source
+        .iter()
+        .map(|id| position(id, "source"))
+        .collect::<Result<_>>()?;
+    for group in &block.same {
+        for id in group.source.iter().chain(group.replicas.iter().flatten()) {
+            if relation.dependent.contains(id) || relation.source.contains(id) {
+                return Err(refuse(
+                    relation,
+                    format!(
+                        "effect {} is in a `same` group of block {}; an effect is tied once",
+                        id.0, block_id.0
+                    ),
+                ));
+            }
+        }
+    }
+    let form =
+        match relation.form {
+            Some(form @ (RelationForm::Variance | RelationForm::Sd)) => form,
+            Some(other) => {
+                return Err(refuse(
+                    relation,
+                    format!(
+                    "a relation between effects scales a covariance: its form is `variance` or \
+                     `sd`, not {}",
+                    other.name()
+                ),
+                ))
+            }
+            None => return Err(refuse(
+                relation,
+                "a relation between effects declares whether its auxiliary scales the covariance \
+                 (`variance`) or the standard deviations (`sd`); none is assumed",
+            )),
+        };
+    let (map, required) = match relation.kind {
+        RelationKind::Factor => (RelationMap::Scale, ParameterDomain::Positive),
+        kind => (
+            RelationMap::LowerRatio {
+                lower: 0.0,
+                upward: kind.is_upward(),
+            },
+            if kind.admits_equality() {
+                ParameterDomain::Nonnegative
+            } else {
+                ParameterDomain::Positive
+            },
+        ),
+    };
+    let auxiliary_id = relation.auxiliary.as_ref().ok_or_else(|| {
+        refuse(
+            relation,
+            "requires an `auxiliary` parameter, the scale's coordinate",
+        )
+    })?;
+    let auxiliary = model
+        .parameters
+        .iter()
+        .find(|p| p.id == *auxiliary_id)
+        .ok_or_else(|| {
+            refuse(
+                relation,
+                format!("auxiliary {} is not a declared parameter", auxiliary_id.0),
+            )
+        })?;
+    if auxiliary.role != ParameterRole::Structural {
+        return Err(refuse(
+            relation,
+            format!(
+                "auxiliary {} must be a structural parameter: it scales a covariance",
+                auxiliary_id.0
+            ),
+        ));
+    }
+    if auxiliary.domain != required {
+        return Err(refuse(
+            relation,
+            format!(
+                "auxiliary {} has domain {}, but this relation requires {}",
+                auxiliary_id.0,
+                domain_name(auxiliary.domain),
+                domain_name(required)
+            ),
+        ));
+    }
+    let definitions = ResolvedUnitDefinitions::from_optional(model.unit_definitions.as_ref())?;
+    if !definitions.signature(&auxiliary.unit.symbol)?.agrees(
+        &mantra_types::units::UnitSignature::dimensionless(),
+        RELATION_VALUE_TOLERANCE,
+    ) {
+        return Err(refuse(
+            relation,
+            format!("auxiliary {} is a scale: its unit is 1", auxiliary_id.0),
+        ));
+    }
+    if let Some(other) = auxiliaries.insert(auxiliary_id.clone(), relation.id.clone()) {
+        return Err(refuse(
+            relation,
+            format!(
+                "auxiliary {} is already the auxiliary of relation {}",
+                auxiliary_id.0, other.0
+            ),
+        ));
+    }
+    let compiled = CompiledParameterRelation {
+        id: relation.id.clone(),
+        kind: relation.kind,
+        form: Some(form),
+        target: RelationTarget::Effects {
+            block: block_id.clone(),
+        },
+        pairs: relation
+            .dependent
+            .iter()
+            .cloned()
+            .zip(relation.source.iter().cloned())
+            .collect(),
+        auxiliary: Some(auxiliary_id.clone()),
+        map,
+    };
+    if with_values {
+        let (scale, _) = effect_variance_scale(&compiled, auxiliary.value);
+        let cov = &block.covariance;
+        let n = block.effects.len();
+        for (a, &bi) in dependents.iter().enumerate() {
+            for k in 0..n {
+                let within = dependents.iter().position(|&bj| bj == k);
+                let expected = match within {
+                    Some(b) => scale * cov[sources[a]][sources[b]],
+                    None => 0.0,
+                };
+                if !crate::covariance_cells_agree(cov[bi][k], expected, cov[bi][bi], cov[k][k])
+                    && !(expected == 0.0 && cov[bi][k] == 0.0)
+                {
+                    return Err(MantraError::Validation(format!(
+                        "parameter relation {} ({}): block {}'s cell ({}, {}) is {}, but the \
+                         relation gives {expected}: a dependent sub-block is its source's scaled by \
+                         the auxiliary, with zero covariance to every other effect",
+                        relation.id.0,
+                        relation.kind.name(),
+                        block_id.0,
+                        block.effects[bi].0,
+                        block.effects[k].0,
+                        cov[bi][k]
+                    )));
+                }
+            }
+        }
+    }
+    Ok(compiled)
+}
+
+/// Writes a dependent sub-block as its source's scaled by `scale`: the covariance cells, and, where
+/// the block is declared by its factor too, the dependent rows of the factor. A dependent has zero
+/// covariance with every other effect, so its rows of the factor are its own columns only, where
+/// they are `sqrt(scale)` times the factor of the source's principal sub-block.
+fn scale_dependent_sub_block(
+    block: &mut crate::RandomEffectBlock,
+    pairs: &[(usize, usize)],
+    scale: f64,
+) -> Result<()> {
+    if block.covariance.is_empty() {
+        if let Some(lower) = &block.covariance_cholesky {
+            block.covariance = crate::covariance_from_lower(lower);
+        }
+    }
+    for &(bi, ai) in pairs {
+        for &(bj, aj) in pairs {
+            block.covariance[bi][bj] = scale * block.covariance[ai][aj];
+        }
+    }
+    if let Some(lower) = &mut block.covariance_cholesky {
+        let source: Vec<Vec<f64>> = pairs
+            .iter()
+            .map(|&(_, ai)| {
+                pairs
+                    .iter()
+                    .map(|&(_, aj)| block.covariance[ai][aj])
+                    .collect()
+            })
+            .collect();
+        let factor = crate::cholesky(&source)?;
+        let root = scale.sqrt();
+        for (a, &(bi, _)) in pairs.iter().enumerate() {
+            for value in lower[bi].iter_mut() {
+                *value = 0.0;
+            }
+            for (b, &(bj, _)) in pairs.iter().enumerate() {
+                if bj <= bi {
+                    lower[bi][bj] = root * factor[a][b];
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The value of every effect relation's dependent cells from its source's and auxiliary's.
+fn write_effect_dependents(
+    model: &mut ScientificModel,
+    relation: &CompiledParameterRelation,
+) -> Result<()> {
+    let RelationTarget::Effects { block: block_id } = &relation.target else {
+        return Ok(());
+    };
+    let x = relation
+        .auxiliary
+        .as_ref()
+        .map_or(0.0, |auxiliary| value_of(model, auxiliary));
+    let (scale, _) = effect_variance_scale(relation, x);
+    let block = model
+        .random_effects
+        .iter_mut()
+        .find(|block| block.id == *block_id)
+        .ok_or_else(|| MantraError::Validation(format!("no block {}", block_id.0)))?;
+    let index = |id: &SemanticId| block.effects.iter().position(|e| e == id);
+    let pairs: Vec<(usize, usize)> = relation
+        .pairs
+        .iter()
+        .filter_map(|(d, s)| Some((index(d)?, index(s)?)))
+        .collect();
+    scale_dependent_sub_block(block, &pairs, scale)
+}
+
 /// Orders the relations so every relation comes after the relations determining its sources, and
 /// refuses a cycle by name.
 fn order_relations(
@@ -933,6 +1230,9 @@ fn value_of(model: &ScientificModel, id: &SemanticId) -> f64 {
 
 fn check_values(model: &ScientificModel, relations: &[CompiledParameterRelation]) -> Result<()> {
     for relation in relations {
+        if matches!(relation.target, RelationTarget::Effects { .. }) {
+            continue;
+        }
         let x = relation
             .auxiliary
             .as_ref()
@@ -963,6 +1263,10 @@ pub fn write_dependents(model: &mut ScientificModel) -> Result<()> {
     }
     let relations = resolve_without_values(model)?;
     for relation in &relations {
+        if matches!(relation.target, RelationTarget::Effects { .. }) {
+            write_effect_dependents(model, relation)?;
+            continue;
+        }
         let x = relation
             .auxiliary
             .as_ref()
@@ -1100,7 +1404,8 @@ pub fn complete_after_transfer(
     }
     let relations = resolve_without_values(model)?;
     for relation in &relations {
-        if matches!(relation.target, RelationTarget::Effects { .. }) {
+        if let RelationTarget::Effects { block: block_id } = &relation.target {
+            complete_effect_relation(model, relation, block_id, supplied, &mut written)?;
             continue;
         }
         let dependents_supplied = relation
@@ -1139,6 +1444,95 @@ pub fn complete_after_transfer(
         }
     }
     Ok(written)
+}
+
+/// [`complete_after_transfer`] for a relation between effects: an auxiliary not supplied is the
+/// ratio of the first dependent variance to its source's, and the dependent cells are then the
+/// source's scaled, refused where supplied cells disagree.
+fn complete_effect_relation(
+    model: &mut ScientificModel,
+    relation: &CompiledParameterRelation,
+    block_id: &SemanticId,
+    supplied: &BTreeSet<SemanticId>,
+    written: &mut BTreeMap<SemanticId, f64>,
+) -> Result<()> {
+    let auxiliary = relation
+        .auxiliary
+        .clone()
+        .expect("an effect relation's auxiliary");
+    if !supplied.contains(&auxiliary) {
+        let block = model
+            .random_effects
+            .iter()
+            .find(|block| block.id == *block_id)
+            .expect("resolved block");
+        let index = |id: &SemanticId| block.effects.iter().position(|e| e == id).expect("effect");
+        let (dependent, source) = &relation.pairs[0];
+        let ratio = block.covariance[index(dependent)][index(dependent)]
+            / block.covariance[index(source)][index(source)];
+        let x = effect_auxiliary_of_scale(relation, ratio).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "parameter relation {} ({}): variance ratio {ratio} of {} to {} has no auxiliary",
+                relation.id.0,
+                relation.kind.name(),
+                dependent.0,
+                source.0
+            ))
+        })?;
+        let domain = model
+            .parameters
+            .iter()
+            .find(|p| p.id == auxiliary)
+            .map(|p| p.domain)
+            .expect("resolved auxiliary");
+        if domain.validate_value(x).is_err() {
+            return Err(MantraError::Validation(format!(
+                "parameter relation {} ({}): the variance of {} over {}'s needs auxiliary {} = {x}, \
+                 outside its {} domain; the covariance does not satisfy the relation",
+                relation.id.0,
+                relation.kind.name(),
+                dependent.0,
+                source.0,
+                auxiliary.0,
+                domain_name(domain)
+            )));
+        }
+        set_value(model, &auxiliary, x);
+        written.insert(auxiliary.clone(), x);
+    }
+    let before = model.clone();
+    write_effect_dependents(model, relation)?;
+    // A supplied dependent cell the relation does not give is refused, never projected.
+    let block_before = before.random_effects.iter().find(|b| b.id == *block_id);
+    let block_after = model.random_effects.iter().find(|b| b.id == *block_id);
+    if let (Some(a), Some(b)) = (block_before, block_after) {
+        for (i, row) in a.covariance.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                let name = SemanticId(format!("omega({},{})", a.effects[i].0, a.effects[j].0));
+                let mirror = SemanticId(format!("omega({},{})", a.effects[j].0, a.effects[i].0));
+                let was_supplied = supplied.contains(&name) || supplied.contains(&mirror);
+                if was_supplied
+                    && !crate::covariance_cells_agree(
+                        *value,
+                        b.covariance[i][j],
+                        row[i],
+                        b.covariance[j][j],
+                    )
+                {
+                    return Err(MantraError::Validation(format!(
+                        "parameter relation {} ({}): the transferred covariance of {} and {} is \
+                         {value}, but the relation gives {}",
+                        relation.id.0,
+                        relation.kind.name(),
+                        a.effects[i].0,
+                        a.effects[j].0,
+                        b.covariance[i][j]
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn set_value(model: &mut ScientificModel, id: &SemanticId, value: f64) {
@@ -1525,6 +1919,121 @@ pub(crate) fn lower_structural_relations(
     serde_json::from_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
 }
 
+/// Lowers every relation between effects of a desugared model (issue #98): the dependent
+/// sub-block becomes a `same` replica of its source (the latent effects share the source's
+/// covariance) and every read of a dependent effect is the latent one scaled by `sqrt(s(x))`, so
+/// the effect the model reads has the declared covariance `s Omega_AA`. Runs after the random-
+/// effect transforms are written, so a transform applies to the scaled effect.
+pub(crate) fn lower_effect_relations(
+    desugared: &ScientificModel,
+    relations: &[CompiledParameterRelation],
+) -> Result<ScientificModel> {
+    let effect_relations: Vec<&CompiledParameterRelation> = relations
+        .iter()
+        .filter(|r| matches!(r.target, RelationTarget::Effects { .. }))
+        .collect();
+    if effect_relations.is_empty() {
+        return Ok(desugared.clone());
+    }
+    let mut lowered = desugared.clone();
+    let mut scales: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    for relation in effect_relations {
+        let RelationTarget::Effects { block: block_id } = &relation.target else {
+            unreachable!()
+        };
+        for (dependent, _) in &relation.pairs {
+            if relation.pairs.iter().any(|(_, source)| source == dependent) {
+                unreachable!("disjoint by resolution");
+            }
+        }
+        if relations.iter().any(|other| {
+            other.id != relation.id
+                && other
+                    .dependents()
+                    .any(|d| relation.pairs.iter().any(|(_, s)| s == d))
+        }) {
+            return Err(MantraError::Validation(format!(
+                "parameter relation {}: its source effects are another relation's dependents; a \
+                 relation between effects relates a sub-block to a free one",
+                relation.id.0
+            )));
+        }
+        let block = lowered
+            .random_effects
+            .iter_mut()
+            .find(|block| block.id == *block_id)
+            .expect("resolved block");
+        let index = |effects: &[SemanticId], id: &SemanticId| {
+            effects
+                .iter()
+                .position(|e| e == id)
+                .expect("resolved effect")
+        };
+        let pairs: Vec<(usize, usize)> = relation
+            .pairs
+            .iter()
+            .map(|(d, s)| (index(&block.effects, d), index(&block.effects, s)))
+            .collect();
+        scale_dependent_sub_block(block, &pairs, 1.0)?;
+        block.same.push(crate::CovarianceReplicationGroup {
+            source: relation.pairs.iter().map(|(_, s)| s.clone()).collect(),
+            replicas: vec![relation.pairs.iter().map(|(d, _)| d.clone()).collect()],
+        });
+        let x = Expression::Fixed {
+            id: relation
+                .auxiliary
+                .clone()
+                .expect("an effect relation's auxiliary"),
+        };
+        let g = relation
+            .map
+            .expression(Expression::Constant { value: 1.0 }, x);
+        let factor = match relation.form {
+            Some(RelationForm::Sd) => g,
+            _ => Expression::Sqrt { arg: Box::new(g) },
+        };
+        let factor = serde_json::to_value(&factor)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+        for (dependent, _) in &relation.pairs {
+            scales.insert(dependent.0.clone(), factor.clone());
+        }
+    }
+    let mut value = serde_json::to_value(&lowered)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    scale_effect_leaves(&mut value, &scales);
+    serde_json::from_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
+fn scale_effect_leaves(
+    value: &mut serde_json::Value,
+    scales: &BTreeMap<String, serde_json::Value>,
+) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some("random_effect") {
+                if let Some(factor) = object
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(|id| scales.get(id))
+                {
+                    let leaf = serde_json::Value::Object(object.clone());
+                    *value = serde_json::json!({"op": "multiply", "args": [factor.clone(), leaf]});
+                    return;
+                }
+            }
+            for child in object.values_mut() {
+                scale_effect_leaves(child, scales);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                scale_effect_leaves(item, scales);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn rewrite_fixed_leaves(
     value: &mut serde_json::Value,
     replacements: &BTreeMap<String, serde_json::Value>,
@@ -1587,6 +2096,35 @@ pub(crate) fn check_relation_reads(
                 ),
             )?;
         }
+    }
+    // An effect relation's dependent (issue #98) has a declared covariance the plan's latent block
+    // does not hold: an `omega` leaf on its cells, a lumped-IOV group or a FREM block is refused.
+    let mut omegas = Vec::new();
+    let value_for_omega =
+        serde_json::to_value(model).map_err(|e| MantraError::Serialization(e.to_string()))?;
+    crate::collect_op_objects(&value_for_omega, "omega", &mut omegas);
+    for leaf in omegas {
+        for key in ["row", "col"] {
+            if let Some(id) = leaf.get(key).and_then(serde_json::Value::as_str) {
+                refuse_named(&SemanticId(id.into()), "an `omega` leaf".into())?;
+            }
+        }
+    }
+    for declaration in &model.iov_lumped {
+        for eta in &declaration.group_etas {
+            refuse_named(eta, format!("iov_lumped {}'s group_etas", declaration.id.0))?;
+        }
+    }
+    if model.frem.is_some()
+        && relations
+            .iter()
+            .any(|r| matches!(r.target, RelationTarget::Effects { .. }))
+    {
+        return Err(MantraError::Unsupported(
+            "a FREM model's subject block is the joint block; a relation between its effects \
+             (issue #98) is refused"
+                .into(),
+        ));
     }
     // A `sigma` leaf reads a residual scale structurally through a shadow coordinate seeded on
     // its own slot (issue #97), which a residual relation's dependent does not own.
@@ -1941,7 +2479,34 @@ mod tests {
                             "source": ["KA_REF"], "auxiliary": "D", "form": "ratio",
                             "block": "IIV"}]),
                 ),
-                "random effects",
+                "dependent Ka is not an effect of block IIV",
+            ),
+            (
+                document(
+                    &[structural("F", 1.0, "1", json!("positive"))],
+                    json!([{"id": "R", "kind": "factor", "dependent": ["ETA_KA"],
+                            "source": ["ETA_V"], "auxiliary": "F", "block": "IIV"}]),
+                ),
+                "none is assumed",
+            ),
+            (
+                // ETA_V's covariance with ETA_CL is 0.01: a dependent sub-block has none.
+                document(
+                    &[structural("F", 1.0, "1", json!("positive"))],
+                    json!([{"id": "R", "kind": "factor", "dependent": ["ETA_V"],
+                            "source": ["ETA_KA"], "auxiliary": "F", "block": "IIV",
+                            "form": "variance"}]),
+                ),
+                "zero covariance to every other effect",
+            ),
+            (
+                document(
+                    &[structural("F", 1.0, "1", json!("positive"))],
+                    json!([{"id": "R", "kind": "factor", "dependent": ["ETA_KA"],
+                            "source": ["ETA_CL"], "auxiliary": "F", "block": "IIV",
+                            "form": "variance"}]),
+                ),
+                "but the relation gives 0.09",
             ),
         ];
         let residual = |id: &str, value: f64, unit: &str, domain: Value| {

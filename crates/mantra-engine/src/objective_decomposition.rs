@@ -837,6 +837,9 @@ pub fn attach_population_decomposition(
         evaluation.failed_subjects,
     )?;
     evaluation.objective_decomposition = Some(Box::new(decomposition));
+    // What a reader of the reported modes needs where a relation between effects holds them latent
+    // (issue #98).
+    evaluation.latent_effects = crate::latent_effect_scales(model);
     Ok(())
 }
 

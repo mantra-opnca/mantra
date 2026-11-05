@@ -1880,9 +1880,9 @@ and auxiliary do not give (within `1e-12` relative) is refused, which is how ini
 contradict a declared ordering are an error. `mantra model relate` derives the auxiliary from the
 values already in the package. A dependent may be read only through `fixed`: one named by a random-
 effect transform's shape parameter or a FREM trajectory's `structural_parameters` is refused. A
-relation between the effects of a random-effect block declares `block`; `same` on effects is the
-block's own `same` list. Every member and the auxiliary share one role: structural (thetas) or
-residual (sigmas).
+relation between the effects of a random-effect block declares `block` (below); `same` on effects
+is the block's own `same` list. Every member and the auxiliary of a parameter relation share one
+role: structural (thetas) or residual (sigmas).
 
 **Thetas.** A relation between structural parameters is lowered at compile time: every `fixed` read
 of a dependent, including the one a `bounded_variability` declaration writes, becomes the
@@ -1910,6 +1910,32 @@ with each term's curvature, `J^T I J`; the higher-order passes compose the depen
 theirs). The occasion, group, group-occasion and group-chain fitters, whose residual block is every
 residual parameter's, refuse a residual relation by name, as they refuse a held parameter; a
 `sigma` leaf naming a residual dependent is refused.
+
+**Omega.** A relation with `block` relates two same-length sub-blocks of one subject-level block:
+`Omega_BB = s Omega_AA`, with zero covariance between the dependent sub-block and every other
+effect, `s` the factor `F` or, for an ordering, `1 + D` (`gt`/`ge`) or `1/(1 + D)` (`lt`/`le`),
+on the declared `form`: `variance` (`s` multiplies the covariance) or `sd` (`s` is its square, the
+standard deviations' multiplier squared). An ordering between sub-blocks is therefore the
+proportional Loewner order `Omega_BB - Omega_AA` positive (or negative) semidefinite *along the
+source's own shape*; a general Loewner order between two unrelated covariances is not this
+relation. The auxiliary is a structural parameter (unit `1`). Compilation lowers the relation to a
+scaled replica: the latent dependent effects are a `same` replica of the source (their covariance
+is the source's, one Omega coordinate for both), and every read of a dependent effect, inside any
+transform, becomes `sqrt(s) * eta'`, so the effect the model reads has the declared covariance and
+the Laplace and quadrature objectives are those of the declared model (an affine change of the
+latent variable; `crates/mantra-information/tests/parameter_relations.rs` holds the objective equal
+to the model written with `s Omega_AA` and the exact gradient, the auxiliary's included, equal to
+differences of it). The package stores the declared covariance (and, where the block is declared by
+its factor, the dependent rows `sqrt(s)` times the source's principal factor), refused where it does
+not satisfy the relation. Each subject's `eta` in an evaluation, its diagnostics and every artifact
+read back holds the latent dependent effect; the evaluation and diagnostics reports list
+`latent_effects`, each dependent with its `read_scale` (`eta_declared = read_scale * eta_latent`)
+and `variance_scale`. Shrinkage is invariant under the scale. A sub-block whose variance collapses
+is the auxiliary's coordinate leaving the data uninformed, which the uncertainty report's metric
+outcome names. Refused by name: a relation on an occasion, period or group block, a member already
+in a `same` group, a source that is another relation's dependent, an `omega` leaf on a dependent's
+cells, a dependent among `iov_lumped`'s `group_etas`, a FREM model, and a held group naming a
+member (hold the auxiliary to fix the scale).
 
 **Reporting.** A dependent is a reported parameter with no coordinate. The uncertainty report tags
 it `derived` (its relation, kind, source and auxiliary; a `same` dependent is `tied_to` its source),

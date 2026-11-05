@@ -300,6 +300,7 @@ pub fn resolve_held_parameters(
                     response_view.as_ref().unwrap_or(random_effect_block),
                     effects,
                     &mut claimed_effect,
+                    &model.parameter_relations,
                 )?;
                 match &random_effect_block.level {
                     RandomEffectLevel::Subject => resolved.omega.push(group),
@@ -357,6 +358,7 @@ fn resolve_held_group(
     block: &RandomEffectBlock,
     effects: &[SemanticId],
     claimed_effect: &mut BTreeSet<SemanticId>,
+    relations: &[crate::parameter_relations::ParameterRelation],
 ) -> Result<CompiledHeldGroup> {
     let index_of: BTreeMap<&SemanticId, usize> = block
         .effects
@@ -387,6 +389,24 @@ fn resolve_held_group(
                     id.0, block.id.0
                 )));
             }
+        }
+        // A relation between effects (issue #98) ties its members as `same` does.
+        if let Some(relation) = relations.iter().find(|relation| {
+            relation.block.as_ref() == Some(&block.id)
+                && (relation.dependent.contains(id) || relation.source.contains(id))
+        }) {
+            return Err(MantraError::Validation(format!(
+                "held-parameter request names effect {}, a member of parameter relation {}; \
+                 holding and relating are mutually exclusive for one effect (hold its auxiliary \
+                 {} to fix the scale)",
+                id.0,
+                relation.id.0,
+                relation
+                    .auxiliary
+                    .as_ref()
+                    .map(|a| a.0.as_str())
+                    .unwrap_or("")
+            )));
         }
         indices.push(index);
     }

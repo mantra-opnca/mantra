@@ -17307,6 +17307,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // sources and auxiliaries after every pass that may still name them as `fixed(B)`
         // (`bounded_variability`'s population, a transform's shape parameter).
         let desugared = parameter_relations::lower_structural_relations(&desugared, &relations)?;
+        let desugared = parameter_relations::lower_effect_relations(&desugared, &relations)?;
         // A `conversion_factor` leaf (issue #240) is typed on the desugared model, then lowered to
         // its declared value, so the passes below see only a literal.
         let (desugared, unit_report) = if unit_conversions::has_conversion_factors(&desugared)? {

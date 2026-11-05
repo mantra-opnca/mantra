@@ -1147,6 +1147,33 @@
       ],
       "type": "string"
     },
+    "LatentEffectScale": {
+      "additionalProperties": false,
+      "description": "A dependent effect of a relation between effects (issue #98) and how its declared value is read\nfrom the latent one an evaluation reports: `eta_declared = read_scale * eta_latent`.",
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "read_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "variance_scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "effect",
+        "relation",
+        "read_scale",
+        "variance_scale"
+      ],
+      "type": "object"
+    },
     "OccasionInformativeness": {
       "description": "What the timeline alone says about whether a group's effects can reach the likelihood.",
       "oneOf": [
@@ -2426,6 +2453,13 @@
         }
       ],
       "description": "Occasion-level kappa shrinkage/EBE diagnostics (issue #52 Stage 4). `None` means the model\nhas no occasion-level block at all — structurally inapplicable, not \"computed and empty.\"\n`Some(report)` with an empty inner `report.kappa_shrinkage` means an occasion block exists\nbut the request's candidate list was empty, a legal if unhelpful request\n(`crate::occasion_diagnostics::compute_occasion_population_diagnostics`'s own documented\nbehavior). These two facts are never conflated."
+    },
+    "latent_effects": {
+      "description": "Where a relation between effects (issue #98) holds a dependent effect latent: each\nsubject's `eta` and the shrinkage table's standard deviations are the latent effect's (the\nshrinkage fractions are the declared effect's too), and the declared effect is `read_scale`\ntimes it. Absent for every model without one.",
+      "items": {
+        "$ref": "#/$defs/LatentEffectScale"
+      },
+      "type": "array"
     },
     "model_hash": {
       "type": "string"

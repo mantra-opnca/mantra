@@ -325,6 +325,12 @@ pub struct PopulationDiagnostics {
     /// always was.
     #[serde(default = "default_true")]
     pub eta_level_diagnostics_computed: bool,
+    /// Where a relation between effects (issue #98) holds a dependent effect latent: each
+    /// subject's `eta` and the shrinkage table's standard deviations are the latent effect's (the
+    /// shrinkage fractions are the declared effect's too), and the declared effect is `read_scale`
+    /// times it. Absent for every model without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub latent_effects: Vec<crate::LatentEffectScale>,
     /// Presentational-only grouping of `iov_lumped` (issue #183) group etas by declaration
     /// (issue #183 round 3, RQ-d light approach): each entry names one declaration's ordered
     /// group eta names, so a caller can present "occasion group 1/2/3 of CL_i" instead of N
@@ -1603,6 +1609,7 @@ pub fn compute_population_diagnostics(
         kappa_group_shrinkage: None,
         eta_level_diagnostics_computed: true,
         iov_lumped_groups,
+        latent_effects: crate::latent_effect_scales(model),
     })
 }
 
@@ -1712,6 +1719,7 @@ pub fn compute_population_diagnostics_for_occasion_block(
         // `iov_lumped` and an occasion-level block are mutually exclusive on one compiled model
         // (issue #183 RQ-b); this path only ever runs on an occasion-block model.
         iov_lumped_groups: Vec::new(),
+        latent_effects: Vec::new(),
     })
 }
 
@@ -1841,6 +1849,7 @@ pub fn compute_population_diagnostics_for_group_block(
         kappa_group_shrinkage: Some(report),
         eta_level_diagnostics_computed: false,
         iov_lumped_groups: Vec::new(),
+        latent_effects: Vec::new(),
     })
 }
 
@@ -2146,6 +2155,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         kappa_group_shrinkage: Some(group_report),
         eta_level_diagnostics_computed: false,
         iov_lumped_groups: Vec::new(),
+        latent_effects: Vec::new(),
     })
 }
 
