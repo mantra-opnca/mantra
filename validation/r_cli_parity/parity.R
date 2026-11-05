@@ -58,6 +58,15 @@ parity_cases <- function() {
     writeLines(text, path, sep = "", useBytes = TRUE)
     path
   }
+  # The oral fixture with ETA_KA's variance related to ETA_CL's by a factor (issue #98), written
+  # into a case's own directory as the input of the remove-relation case.
+  related_model <- function(out) {
+    path <- file.path(out, "related.model.json")
+    mantra::mantra_model_relate(oral_model, "KA_FACTOR", "factor", dependent = "ETA_KA",
+      source = "ETA_CL", block = "IIV", auxiliary = "OMEGA_KA_SCALE", form = "variance",
+      output = path)
+    path
+  }
   fo_model <- file.path("validation", "first_order_gaussian", "fixtures", "oral_combined.model.json")
   fo_events <- file.path("validation", "first_order_gaussian", "fixtures", "oral.events.json")
   fo_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "first_order_then_laplace.pipeline.json")
@@ -209,6 +218,21 @@ parity_cases <- function() {
         "--parameter", "BWMAX=1.2:kg", "--parameter", "T50=300:h", "--parameter", "HILL=1.5:1",
         "--error", "SIGMA_BW=0.1:kg", "--window", "0,672", "--random-effect", "BW0=ETA_BW0:0.01",
         "--structural", "BWCL,BWV", "--replace-covariate-reads",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = "^(model|output)$"),
+    case("model-relate", "model relate",
+      function(out) mantra::mantra_model_relate(oral_model, "KA_FACTOR", "factor",
+        dependent = "ETA_KA", source = "ETA_CL", block = "IIV", auxiliary = "OMEGA_KA_SCALE",
+        form = "variance", output = file.path(out, "edited.json")),
+      function(out) c("model", "relate", oral_model, "KA_FACTOR", "factor",
+        "--dependent", "ETA_KA", "--source", "ETA_CL", "--block", "IIV",
+        "--auxiliary", "OMEGA_KA_SCALE", "--form", "variance",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = "^(model|output)$"),
+    case("model-remove-relation", "model remove-relation",
+      function(out) mantra::mantra_model_remove_relation(related_model(out), "KA_FACTOR",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-relation", related_model(out), "KA_FACTOR",
         "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = "^(model|output)$"),
     case("model-remove-endpoint", "model remove-endpoint",
