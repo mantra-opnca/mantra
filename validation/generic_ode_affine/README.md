@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 16 |
+| affine | 18 |
 | affine, with constant input | 36 |
-| not affine | 72 |
-| does not compile | 2 |
-| **total** | 126 |
+| not affine | 76 |
+| does not compile | 3 |
+| **total** | 133 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -68,7 +68,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | product of state-reading factors | 9 |
 | state in a denominator | 31 |
 | nonlinear operation on the state | 2 |
-| coefficient reads a smooth covariate | 6 |
+| coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
 | term reads the event time | 18 |
 <!-- generated:affine-survey-reasons:end -->
@@ -205,6 +205,13 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/units/fixtures/cases/ode_derivative_time_against_events.model.json` | 1 | not affine | transit input |
 | `validation/units/fixtures/cases/ode_rate_slot_holds_a_volume.model.json` | 1 | does not compile | Error: validation error: unit check, component generic_ode PK: transit rate `V_i` has L^3 (scale 1.0000000000000002e-3) but must have T^-1 |
 | `validation/units/fixtures/cases/ode_state_unit_against_events.model.json` | 1 | not affine | transit input |
+| `validation/units/fixtures/definitions/parent_metabolite/control_no_conversion.model.json` | 3 | does not compile | Error: validation error: unit check, generic_ode PKM: d(Met)/dt: difference/extremum mixes T^-1·M·{M6G:amount}·{morphine:amount}^-1·{morphine:mass} (scale 2.7777777777777776e-7) and T^-1·N·{M6G:amount} (scale 1.6728168777777777e11) |
+| `validation/units/fixtures/definitions/parent_metabolite/mass.model.json` | 3 | affine | 5 rates, 0 constant terms |
+| `validation/units/fixtures/definitions/parent_metabolite/molar.model.json` | 3 | affine | 5 rates, 0 constant terms |
+| `validation/units/fixtures/definitions/potency/declared.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CHYD`) in dCe/dt; coefficient reads a smooth covariate (`CMOR`) in dCe/dt |
+| `validation/units/fixtures/definitions/potency/estimated.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CHYD`) in dCe/dt; coefficient reads a smooth covariate (`CMOR`) in dCe/dt |
+| `validation/units/fixtures/definitions/potency/naive.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CHYD`) in dCe/dt; coefficient reads a smooth covariate (`CMOR`) in dCe/dt |
+| `validation/units/fixtures/definitions/potency/truth.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CHYD`) in dCe/dt; coefficient reads a smooth covariate (`CMOR`) in dCe/dt |
 | `validation/vpc/fixtures/derived_endpoints.model.json` | 3 | not affine | state in a denominator in dBio/dt |
 | `validation/vpc/fixtures/derived_endpoints_misspecified.model.json` | 3 | not affine | state in a denominator in dBio/dt |
 <!-- generated:affine-survey-packages:end -->

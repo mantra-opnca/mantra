@@ -421,7 +421,7 @@ exist only to match `generic_ode`'s own covariate-handling convention.
 ## Model composition (issue #34)
 
 A composition is compile-time graph construction, never one executor calling another:
-`mantra_model::composition::flatten` turns a `mantra.model-composition/v1alpha1` document and its
+`mantra_model::composition::flatten` turns a `mantra.model-composition/v1alpha2` document (`v1alpha1` still read) and its
 child packages into one ordinary `ModelPackage` with a single `generic_ode` component, which then
 compiles to an `ExecutableModelPlan` like any other. Every consumer below runs on it unchanged.
 The pipeline is: verify each child's pinned semantic hash; lower an analytical component to the

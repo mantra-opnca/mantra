@@ -1,0 +1,186 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "nmol{morphine}",
+  "concentration": "nmol{morphine}/L"
+ },
+ "records": [
+  {
+   "subject": "subject-1",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 0,
+   "kind": "dose",
+   "administration": "extravascular",
+   "amount": 100.0
+  },
+  {
+   "subject": "subject-1",
+   "time": 0.5,
+   "order": null,
+   "source_row": 1,
+   "kind": "observation",
+   "value": 1.86
+  },
+  {
+   "subject": "subject-1",
+   "time": 1.0,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.75
+  },
+  {
+   "subject": "subject-1",
+   "time": 2.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.14
+  },
+  {
+   "subject": "subject-1",
+   "time": 4.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.48
+  },
+  {
+   "subject": "subject-1",
+   "time": 8.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.17
+  },
+  {
+   "subject": "subject-1",
+   "time": 24.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "censored_observation",
+   "lloq": 0.1
+  },
+  {
+   "subject": "subject-2",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 7,
+   "kind": "dose",
+   "administration": "extravascular",
+   "amount": 100.0
+  },
+  {
+   "subject": "subject-2",
+   "time": 0.5,
+   "order": null,
+   "source_row": 8,
+   "kind": "observation",
+   "value": 2.1
+  },
+  {
+   "subject": "subject-2",
+   "time": 1.0,
+   "order": null,
+   "source_row": 9,
+   "kind": "observation",
+   "value": 3.05
+  },
+  {
+   "subject": "subject-2",
+   "time": 2.0,
+   "order": null,
+   "source_row": 10,
+   "kind": "observation",
+   "value": 3.31
+  },
+  {
+   "subject": "subject-2",
+   "time": 4.0,
+   "order": null,
+   "source_row": 11,
+   "kind": "observation",
+   "value": 2.61
+  },
+  {
+   "subject": "subject-2",
+   "time": 8.0,
+   "order": null,
+   "source_row": 12,
+   "kind": "observation",
+   "value": 1.21
+  },
+  {
+   "subject": "subject-2",
+   "time": 24.0,
+   "order": null,
+   "source_row": 13,
+   "kind": "missing_observation"
+  }
+ ],
+ "unit_definitions": {
+  "schema_version": "mantra.unit-definitions/v1alpha1",
+  "description": "Molar masses and oral morphine milligram equivalents for the issue #240 examples.",
+  "substances": [
+   {
+    "id": "morphine",
+    "molar_mass": {
+     "value": 285.34,
+     "unit": {
+      "symbol": "g/mol"
+     }
+    },
+    "reference": true,
+    "source": "C17H19NO3, standard atomic weights"
+   },
+   {
+    "id": "hydromorphone",
+    "molar_mass": {
+     "value": 285.34,
+     "unit": {
+      "symbol": "g/mol"
+     }
+    },
+    "source": "C17H19NO3 (an isomer of morphine), standard atomic weights"
+   },
+   {
+    "id": "oxycodone",
+    "molar_mass": {
+     "value": 315.36,
+     "unit": {
+      "symbol": "g/mol"
+     }
+    },
+    "source": "C18H21NO4, standard atomic weights"
+   },
+   {
+    "id": "creatinine",
+    "molar_mass": {
+     "value": 113.12,
+     "unit": {
+      "symbol": "g/mol"
+     }
+    },
+    "source": "C4H7N3O, standard atomic weights"
+   }
+  ],
+  "equivalences": [
+   {
+    "substance": "hydromorphone",
+    "reference": "morphine",
+    "factor": 4,
+    "basis": "mass",
+    "source": "CDC 2016 opioid prescribing guideline, oral MME conversion factor (the 2022 update gives 5)"
+   },
+   {
+    "substance": "oxycodone",
+    "reference": "morphine",
+    "factor": 1.5,
+    "basis": "mass",
+    "source": "CDC 2016 opioid prescribing guideline, oral MME conversion factor"
+   }
+  ]
+ }
+}

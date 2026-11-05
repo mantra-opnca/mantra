@@ -1,0 +1,121 @@
+{
+ "true_potency": 4.0,
+ "subjects": 36,
+ "seed": 240,
+ "fits": {
+  "declared": {
+   "converged": true,
+   "objective": 168.9751658776088,
+   "parameters": {
+    "KE0": {
+     "estimate": 0.6188166306259681,
+     "truth": 0.6,
+     "relative_error": 0.03136105104328024
+    },
+    "E0": {
+     "estimate": 6.067227625598406,
+     "truth": 6.0,
+     "relative_error": 0.011204604266400908
+    },
+    "EMAX": {
+     "estimate": 0.7540230702524621,
+     "truth": 0.8,
+     "relative_error": 0.0574711621844225
+    },
+    "EC50": {
+     "estimate": 25.077025442778943,
+     "truth": 30.0,
+     "relative_error": 0.16409915190736857
+    },
+    "SIGMA": {
+     "estimate": 0.2966358023182094,
+     "truth": 0.3,
+     "relative_error": 0.01121399227263531
+    }
+   }
+  },
+  "estimated": {
+   "converged": true,
+   "objective": 168.83879002052092,
+   "parameters": {
+    "KE0": {
+     "estimate": 0.6168449898509158,
+     "truth": 0.6,
+     "relative_error": 0.028074983084859895
+    },
+    "E0": {
+     "estimate": 6.06697838946836,
+     "truth": 6.0,
+     "relative_error": 0.011163064911393406
+    },
+    "EMAX": {
+     "estimate": 0.754263127864218,
+     "truth": 0.8,
+     "relative_error": 0.057171090169727545
+    },
+    "EC50": {
+     "estimate": 26.049129295487713,
+     "truth": 30.0,
+     "relative_error": 0.1316956901504096
+    },
+    "SIGMA": {
+     "estimate": 0.2966722757079378,
+     "truth": 0.3,
+     "relative_error": 0.01109241430687391
+    },
+    "POT": {
+     "estimate": 4.319700301317917,
+     "truth": 4.0,
+     "relative_error": 0.07992507532947934
+    }
+   },
+   "potency_uncertainty": {
+    "qualified": true,
+    "standard_error": 0.6349837651284502,
+    "interval_95": [
+     3.2383917899230017,
+     5.762060894321183
+    ],
+    "truth_inside": true,
+    "z": 0.5034779137278345
+   }
+  },
+  "naive": {
+   "converged": true,
+   "objective": 193.35597905994257,
+   "parameters": {
+    "KE0": {
+     "estimate": 0.6501615150530051,
+     "truth": 0.6,
+     "relative_error": 0.08360252508834187
+    },
+    "E0": {
+     "estimate": 6.089490630767981,
+     "truth": 6.0,
+     "relative_error": 0.014915105127996764
+    },
+    "EMAX": {
+     "estimate": 0.7369710358995054,
+     "truth": 0.8,
+     "relative_error": 0.07878620512561829
+    },
+    "EC50": {
+     "estimate": 13.001988908486604,
+     "truth": 30.0,
+     "relative_error": 0.5666003697171131
+    },
+    "SIGMA": {
+     "estimate": 0.2988421126559406,
+     "truth": 0.3,
+     "relative_error": 0.003859624480198054
+    },
+    "POT": {
+     "estimate": 1.0,
+     "truth": 4.0,
+     "relative_error": 0.75
+    }
+   }
+  }
+ },
+ "declared_vs_naive_objective": 24.38081318233378
+}

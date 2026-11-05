@@ -1,0 +1,191 @@
+[
+ {
+  "id": "two_substances_add",
+  "category": "model",
+  "description": "morphine mg + hydromorphone mg in one expression",
+  "expected": "refused: individual parameter X",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: sum mixes M\u00b7{morphine:mass} (scale 1e-3) and M\u00b7{hydromorphone:mass} (scale 1e-3)",
+  "passed": true
+ },
+ {
+  "id": "tagged_plus_untagged",
+  "category": "model",
+  "description": "morphine mg + an untagged mg",
+  "expected": "refused: individual parameter X",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: sum mixes M\u00b7{morphine:mass} (scale 1e-3) and M (scale 1e-3)",
+  "passed": true
+ },
+ {
+  "id": "molar_factor_on_another_substance",
+  "category": "model",
+  "description": "oxycodone mg times morphine's mg -> nmol factor, declared nmol of oxycodone",
+  "expected": "refused: individual parameter X",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: declared N\u00b7{oxycodone:amount} (scale 6.02214076e14) but the expression has N\u00b7{morphine:amount}\u00b7{morphine:mass}^-1\u00b7{oxycodone:mass} (scale 6.02214076e14)",
+  "passed": true
+ },
+ {
+  "id": "molar_factor_on_untagged",
+  "category": "model",
+  "description": "an untagged mg times morphine's mg -> nmol factor",
+  "expected": "refused: individual parameter X",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: declared N (scale 6.02214076e14) but the expression has N\u00b7{morphine:amount}\u00b7{morphine:mass}^-1 (scale 6.02214076e14)",
+  "passed": true
+ },
+ {
+  "id": "conversion_over_undeclared_substance",
+  "category": "model",
+  "description": "conversion_factor from mg{codeine}",
+  "expected": "refused: conversion_factor",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: conversion_factor: validation error: no conversion from `mg{codeine}` (M) to `mg{morphine}` (M\u00b7{morphine:mass}): a conversion neither adds nor removes a substance; write the substance on both sides (declared: creatinine, hydromorphone, morphine, oxycodone)",
+  "passed": true
+ },
+ {
+  "id": "conversion_between_non_references",
+  "category": "model",
+  "description": "conversion_factor hydromorphone -> oxycodone (two non-reference substances)",
+  "expected": "refused: no equivalence is declared",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: conversion_factor: validation error: no conversion from `mg{hydromorphone}` (M\u00b7{hydromorphone:mass}) to `mg{oxycodone}` (M\u00b7{oxycodone:mass}): no equivalence is declared between `hydromorphone` and `oxycodone`; an equivalence is between a substance and its reference, and two substances never convert through a shared reference",
+  "passed": true
+ },
+ {
+  "id": "conversion_without_definitions",
+  "category": "model",
+  "description": "a molar conversion_factor with no definitions",
+  "expected": "refused: conversion_factor",
+  "outcome": "refused",
+  "message": "Error: validation error: unit check, individual parameter X: conversion_factor: validation error: no conversion from `mg{morphine}` (M) to `nmol{morphine}` (N): the units differ in dimension and no unit definitions are in scope",
+  "passed": true
+ },
+ {
+  "id": "annotation_after_a_volume",
+  "category": "model",
+  "description": "`umol/L{creatinine}`: the substance follows a litre",
+  "expected": "refused: attach it to the mass or amount atom",
+  "outcome": "refused",
+  "message": "Error: validation error: individual parameter X: validation error: unit definitions: unit `umol/L{creatinine}`: the substance annotation `{creatinine}` follows `L` (L^3), which is neither a mass nor an amount of substance; attach it to the mass or amount atom it describes (`mg{creatinine}/L`, `umol{creatinine}/L`)",
+  "passed": true
+ },
+ {
+  "id": "molar_mass_in_g_per_litre",
+  "category": "definitions",
+  "description": "a molar mass declared in g/L",
+  "expected": "refused: not a mass per amount of substance",
+  "outcome": "refused",
+  "message": "Error: validation error: unit definitions: substance `creatinine` molar mass is in `g/L` (L^-3\u00b7M), which is not a mass per amount of substance (`g/mol`)",
+  "passed": true
+ },
+ {
+  "id": "duplicate_substance",
+  "category": "definitions",
+  "description": "hydromorphone declared twice",
+  "expected": "refused: declared twice",
+  "outcome": "refused",
+  "message": "Error: validation error: unit definitions: substance `hydromorphone` is declared twice",
+  "passed": true
+ },
+ {
+  "id": "binding_factor_contradicts_molar_mass",
+  "category": "binding",
+  "description": "a molar binding whose factor is 1e6/285 (the definitions say 285.34)",
+  "expected": "refused: but the units imply",
+  "outcome": "refused",
+  "message": "Error: data binding failed: validation error: amount conversion `mg{morphine}` -> `nmol{morphine}` declares factor 3508.7719298245615 but the units imply 3504.5910142286402",
+  "passed": true
+ },
+ {
+  "id": "binding_mass_to_moles_without_definitions",
+  "category": "binding",
+  "description": "mg -> nmol with no unit definitions in scope",
+  "expected": "refused: no unit definitions are in scope",
+  "outcome": "refused",
+  "message": "Error: data binding failed: validation error: amount conversion `mg` -> `nmol`: validation error: no conversion from `mg` (M) to `nmol` (N): the units differ in dimension and no unit definitions are in scope",
+  "passed": true
+ },
+ {
+  "id": "binding_digest_mismatch",
+  "category": "binding",
+  "description": "the profile names the opioid digest; another document is supplied",
+  "expected": "refused: but the supplied document is",
+  "outcome": "refused",
+  "message": "Error: data binding failed: validation error: the profile names unit definitions 315e3728411313ff50c50d66fa0c2cca3732813d7789b6aa68df22dd4c488f26 but the supplied document is bb1eadb5acfa756eeb153ac287c1f49992d972c310ee78e44053d0ce1d32f222 (issue #240)",
+  "passed": true
+ },
+ {
+  "id": "binding_definitions_not_supplied",
+  "category": "binding",
+  "description": "the profile names definitions that were not supplied",
+  "expected": "refused: which were not supplied",
+  "outcome": "refused",
+  "message": "Error: data binding failed: validation error: the profile checks its conversions against unit definitions 315e3728411313ff50c50d66fa0c2cca3732813d7789b6aa68df22dd4c488f26, which were not supplied (`mantra bind-data --unit-definitions`, issue #240)",
+  "passed": true
+ },
+ {
+  "id": "model_and_events_definitions_disagree",
+  "category": "boundary",
+  "description": "the model and its events declare morphine's molar mass differently",
+  "expected": "refused: disagree",
+  "outcome": "refused",
+  "message": "Error: validation error: the model's and the events' unit definitions disagree: validation error: unit definitions: substance `morphine` is declared differently by the two definitions in scope (molar mass 285.34 g/mol vs 285 g/mol, reference true vs true)",
+  "passed": true
+ },
+ {
+  "id": "events_in_another_substance",
+  "category": "boundary",
+  "description": "events in nmol of oxycodone against a morphine model",
+  "expected": "refused: concentration",
+  "outcome": "refused",
+  "message": "Error: validation error: model/data unit mismatch: endpoint DV is a concentration declared in `nmol{morphine}/L` but the events' concentration unit is `nmol{oxycodone}/L`",
+  "passed": true
+ },
+ {
+  "id": "control_undeclared_annotation_is_listed",
+  "category": "control",
+  "description": "`L{tank}`: no declared substance",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "control_estimated_potency",
+  "category": "control",
+  "description": "MOR + POT * HYD with POT in mg{morphine}/mg{hydromorphone}",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "control_declared_equivalence",
+  "category": "control",
+  "description": "MOR + HYD * conversion_factor(mg{hydromorphone}, mg{morphine})",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "control_molar_binding",
+  "category": "control",
+  "description": "the molar binding with the declared factor 1e6/285.34",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "control_molar_model_and_events",
+  "category": "control",
+  "description": "a molar morphine model against molar morphine events",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ }
+]

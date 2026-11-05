@@ -1,0 +1,359 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "morphine-equivalents-estimated",
+  "unit_definitions": {
+   "schema_version": "mantra.unit-definitions/v1alpha1",
+   "description": "Molar masses and oral morphine milligram equivalents for the issue #240 examples.",
+   "substances": [
+    {
+     "id": "morphine",
+     "molar_mass": {
+      "value": 285.34,
+      "unit": {
+       "symbol": "g/mol"
+      }
+     },
+     "reference": true,
+     "source": "C17H19NO3, standard atomic weights"
+    },
+    {
+     "id": "hydromorphone",
+     "molar_mass": {
+      "value": 285.34,
+      "unit": {
+       "symbol": "g/mol"
+      }
+     },
+     "source": "C17H19NO3 (an isomer of morphine), standard atomic weights"
+    },
+    {
+     "id": "oxycodone",
+     "molar_mass": {
+      "value": 315.36,
+      "unit": {
+       "symbol": "g/mol"
+      }
+     },
+     "source": "C18H21NO4, standard atomic weights"
+    },
+    {
+     "id": "creatinine",
+     "molar_mass": {
+      "value": 113.12,
+      "unit": {
+       "symbol": "g/mol"
+      }
+     },
+     "source": "C4H7N3O, standard atomic weights"
+    }
+   ],
+   "equivalences": [
+    {
+     "substance": "hydromorphone",
+     "reference": "morphine",
+     "factor": 4,
+     "basis": "mass",
+     "source": "CDC 2016 opioid prescribing guideline, oral MME conversion factor (the 2022 update gives 5)"
+    },
+    {
+     "substance": "oxycodone",
+     "reference": "morphine",
+     "factor": 1.5,
+     "basis": "mass",
+     "source": "CDC 2016 opioid prescribing guideline, oral MME conversion factor"
+    }
+   ]
+  },
+  "parameters": [
+   {
+    "id": "KE0",
+    "value": 0.6,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "E0",
+    "value": 6.0,
+    "unit": {
+     "symbol": "{score}"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "EMAX",
+    "value": 0.8,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "EC50",
+    "value": 30.0,
+    "unit": {
+     "symbol": "ng{morphine}/mL"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA",
+    "value": 0.3,
+    "unit": {
+     "symbol": "{score}"
+    },
+    "domain": "positive",
+    "role": "residual"
+   },
+   {
+    "id": "POT",
+    "value": 2.0,
+    "unit": {
+     "symbol": "mg{morphine}/mg{hydromorphone}"
+    },
+    "domain": "positive",
+    "role": "structural"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_EC50",
+     "ETA_E0"
+    ],
+    "covariance": [
+     [
+      0.09,
+      0.0
+     ],
+     [
+      0.0,
+      0.04
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "EC50_i",
+    "unit": {
+     "symbol": "ng{morphine}/mL"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "EC50"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_EC50"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "E0_i",
+    "unit": {
+     "symbol": "{score}"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "E0"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_E0"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "covariates": [
+   {
+    "id": "CMOR",
+    "imputation": {
+     "smooth": {
+      "curve": "linear"
+     }
+    }
+   },
+   {
+    "id": "CHYD",
+    "imputation": {
+     "smooth": {
+      "curve": "linear"
+     }
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PD",
+    "compartments": [
+     "Ce"
+    ],
+    "derivatives": [
+     {
+      "op": "multiply",
+      "args": [
+       {
+        "op": "fixed",
+        "id": "KE0"
+       },
+       {
+        "op": "subtract",
+        "left": {
+         "op": "add",
+         "args": [
+          {
+           "op": "covariate",
+           "id": "CMOR"
+          },
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "covariate",
+             "id": "CHYD"
+            },
+            {
+             "op": "fixed",
+             "id": "POT"
+            }
+           ]
+          }
+         ]
+        },
+        "right": {
+         "op": "state",
+         "id": "Ce"
+        }
+       }
+      ]
+     }
+    ],
+    "dosing": {
+     "mode": "routes",
+     "iv": {
+      "compartment": "Ce"
+     }
+    },
+    "state_units": {
+     "Ce": {
+      "symbol": "ng{morphine}/mL"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "EFFECT",
+    "component": "PD",
+    "prediction": {
+     "output": {
+      "id": "EFFECT"
+     }
+    },
+    "unit": {
+     "symbol": "{score}"
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA"
+    }
+   }
+  ],
+  "interface": {
+   "inputs": [
+    {
+     "id": "CMOR_IN",
+     "covariate": "CMOR",
+     "unit": {
+      "symbol": "ng{morphine}/mL"
+     }
+    },
+    {
+     "id": "CHYD_IN",
+     "covariate": "CHYD",
+     "unit": {
+      "symbol": "ng{hydromorphone}/mL"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "id": "EFFECT",
+     "unit": {
+      "symbol": "{score}"
+     },
+     "expression": {
+      "op": "multiply",
+      "args": [
+       {
+        "op": "individual",
+        "id": "E0_i"
+       },
+       {
+        "op": "subtract",
+        "left": {
+         "op": "constant",
+         "value": 1.0
+        },
+        "right": {
+         "op": "divide",
+         "numerator": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "fixed",
+            "id": "EMAX"
+           },
+           {
+            "op": "state",
+            "id": "Ce"
+           }
+          ]
+         },
+         "denominator": {
+          "op": "add",
+          "args": [
+           {
+            "op": "individual",
+            "id": "EC50_i"
+           },
+           {
+            "op": "state",
+            "id": "Ce"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "data_bindings": [],
+ "capability_requirements": []
+}

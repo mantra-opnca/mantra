@@ -2237,6 +2237,34 @@ unit its metric is computed in (Cmax in the endpoint unit, an integral in endpoi
 metric in the time unit). What cannot be derived (an endpoint with no unit, an event document with no
 units) is not checked.
 
+### Declared unit definitions (issue #240)
+
+A package may embed a `mantra.unit-definitions/v1alpha1` document as `scientific_model.unit_definitions`
+([`docs/unit-definitions.md`](unit-definitions.md)). It is part of the semantic hash; a package
+without it hashes as before. Every unit of the package is read under it.
+
+- An annotation naming a declared substance is part of the unit, as two base dimensions per
+  substance (its mass and its amount). `mg{morphine}` and `mg{hydromorphone}` never add, and a
+  tagged quantity never adds to an untagged one.
+- An estimated relative potency is an ordinary parameter with a substance-ratio unit
+  (`mg{morphine}/mg{hydromorphone}`). The definitions themselves are fixed constants.
+- Every other annotation keeps UCUM's meaning (none). It is listed in
+  `unit_report.ignored_annotations` with where it was written, and by `inspect-model`.
+
+The leaf `{"op": "conversion_factor", "from": U1, "to": U2}` is the declared factor from `U1` to
+`U2`, with unit `U2/U1`:
+- the factor may come from a molar mass, a potency equivalence (substance ↔ its reference), both,
+  or a plain UCUM ratio;
+- a conversion the definitions do not declare is refused by name.
+
+The leaf is typed on the desugared model and then lowered to its literal value before anything else
+compiles (`unit_conversions.rs`), so no evaluator, derivative or kernel sees it. The plan keeps the
+authored model, leaf included. Its authoring text form is
+`conversion_factor("mg{morphine}", "nmol{morphine}")`.
+
+At the model/data boundary both sides' units are read under the model's and the events' definitions
+merged. A substance or equivalence declared differently by the two is refused by name.
+
 ### PharmPy transport
 
 The adapter certificate classifies every unit it carries as `unit_preserved`, `unit_equivalent`,

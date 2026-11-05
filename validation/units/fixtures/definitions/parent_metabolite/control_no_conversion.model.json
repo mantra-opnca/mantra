@@ -1,0 +1,365 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "morphine-m6g-mass",
+  "unit_definitions": {
+   "schema_version": "mantra.unit-definitions/v1alpha1",
+   "description": "Morphine and morphine-6-glucuronide for the issue #240 parent/metabolite example.",
+   "substances": [
+    {
+     "id": "morphine",
+     "molar_mass": {
+      "value": 285.34,
+      "unit": {
+       "symbol": "g/mol"
+      }
+     },
+     "source": "C17H19NO3, standard atomic weights"
+    },
+    {
+     "id": "M6G",
+     "molar_mass": {
+      "value": 461.46,
+      "unit": {
+       "symbol": "g/mol"
+      }
+     },
+     "source": "C23H27NO9, standard atomic weights"
+    }
+   ]
+  },
+  "parameters": [
+   {
+    "id": "KA",
+    "value": 1.2,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "CL",
+    "value": 30.0,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "CLM",
+    "value": 15.0,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "V",
+    "value": 200.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "CLMET",
+    "value": 6.0,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "VM",
+    "value": 25.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "STOICH",
+    "value": 1.0,
+    "unit": {
+     "symbol": "nmol{M6G}/nmol{morphine}"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_P",
+    "value": 0.002,
+    "unit": {
+     "symbol": "mg{morphine}/L"
+    },
+    "domain": "positive",
+    "role": "residual"
+   },
+   {
+    "id": "SIGMA_M",
+    "value": 5.0,
+    "unit": {
+     "symbol": "nmol{M6G}/L"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_CL"
+    ],
+    "covariance": [
+     [
+      0.09
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PKM",
+    "compartments": [
+     "Gut",
+     "Central",
+     "Met"
+    ],
+    "derivatives": [
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "KA"
+        },
+        {
+         "op": "state",
+         "id": "Gut"
+        }
+       ]
+      }
+     },
+     {
+      "op": "subtract",
+      "left": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "KA"
+        },
+        {
+         "op": "state",
+         "id": "Gut"
+        }
+       ]
+      },
+      "right": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "add",
+          "args": [
+           {
+            "op": "individual",
+            "id": "CL_i"
+           },
+           {
+            "op": "fixed",
+            "id": "CLM"
+           }
+          ]
+         },
+         "denominator": {
+          "op": "fixed",
+          "id": "V"
+         }
+        },
+        {
+         "op": "state",
+         "id": "Central"
+        }
+       ]
+      }
+     },
+     {
+      "op": "subtract",
+      "left": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "fixed",
+          "id": "CLM"
+         },
+         "denominator": {
+          "op": "fixed",
+          "id": "V"
+         }
+        },
+        {
+         "op": "state",
+         "id": "Central"
+        },
+        {
+         "op": "fixed",
+         "id": "STOICH"
+        }
+       ]
+      },
+      "right": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "fixed",
+          "id": "CLMET"
+         },
+         "denominator": {
+          "op": "fixed",
+          "id": "VM"
+         }
+        },
+        {
+         "op": "state",
+         "id": "Met"
+        }
+       ]
+      }
+     }
+    ],
+    "dosing": {
+     "mode": "routes",
+     "extravascular": {
+      "kind": "direct",
+      "compartment": "Gut"
+     }
+    },
+    "state_units": {
+     "Gut": {
+      "symbol": "mg{morphine}"
+     },
+     "Central": {
+      "symbol": "mg{morphine}"
+     },
+     "Met": {
+      "symbol": "nmol{M6G}"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "PARENT",
+    "component": "PKM",
+    "prediction": {
+     "output": {
+      "id": "CP"
+     }
+    },
+    "unit": {
+     "symbol": "mg{morphine}/L"
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_P"
+    }
+   },
+   {
+    "id": "METABOLITE",
+    "component": "PKM",
+    "prediction": {
+     "output": {
+      "id": "CM"
+     }
+    },
+    "unit": {
+     "symbol": "nmol{M6G}/L"
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_M"
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "id": "CP",
+     "unit": {
+      "symbol": "mg{morphine}/L"
+     },
+     "expression": {
+      "op": "divide",
+      "numerator": {
+       "op": "state",
+       "id": "Central"
+      },
+      "denominator": {
+       "op": "fixed",
+       "id": "V"
+      }
+     }
+    },
+    {
+     "id": "CM",
+     "unit": {
+      "symbol": "nmol{M6G}/L"
+     },
+     "expression": {
+      "op": "divide",
+      "numerator": {
+       "op": "state",
+       "id": "Met"
+      },
+      "denominator": {
+       "op": "fixed",
+       "id": "VM"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "data_bindings": [],
+ "capability_requirements": []
+}

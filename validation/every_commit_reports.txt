@@ -675,6 +675,11 @@ validation/tte/reports/evidence.json
 validation/uncertainty_failure/reports/oracle_smoke.json
 validation/uncertainty_failure/reports/study_smoke.json
 validation/units/reports/conversion_table.json
+validation/units/reports/definitions_cases.json
+validation/units/reports/definitions_conversions.json
+validation/units/reports/definitions_mass_molar.json
+validation/units/reports/definitions_parent_metabolite.json
+validation/units/reports/definitions_potency.json
 validation/units/reports/equivalence.json
 validation/units/reports/fit_invariance.json
 validation/units/reports/rejection_cases.json

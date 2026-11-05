@@ -1,0 +1,63 @@
+{
+ "schema_version": "mantra.data-binding/v1alpha2",
+ "id": "one-compartment-oral-long-form",
+ "columns": {
+  "id": "ID",
+  "time": "TIME",
+  "evid": "EVID",
+  "amt": "AMT",
+  "dv": "DV",
+  "mdv": "MDV",
+  "cens": "CENS",
+  "lloq": "LLOQ",
+  "order": "ORDER"
+ },
+ "event_codes": {
+  "0": "observation",
+  "1": "dose"
+ },
+ "mdv_mapping": {
+  "true_values": [
+   "1"
+  ],
+  "false_values": [
+   "0"
+  ],
+  "blank_is_false": false
+ },
+ "cens_mapping": {
+  "true_values": [
+   "1"
+  ],
+  "false_values": [
+   "0"
+  ],
+  "blank_is_false": false
+ },
+ "default_route": "extravascular",
+ "units": {
+  "time": {
+   "source_unit": "h",
+   "canonical_unit": "h",
+   "factor": 1.0
+  },
+  "amount": {
+   "source_unit": "mg{morphine}",
+   "canonical_unit": "nmol{morphine}",
+   "factor": 3508.7719298245615
+  },
+  "concentration": {
+   "source_unit": "mg{morphine}/L",
+   "canonical_unit": "nmol{morphine}/L",
+   "factor": 3508.7719298245615
+  },
+  "rate": {
+   "source_unit": "mg{morphine}/h",
+   "canonical_unit": "nmol{morphine}/h",
+   "factor": 3508.7719298245615
+  }
+ },
+ "unit_definitions": {
+  "digest": "315e3728411313ff50c50d66fa0c2cca3732813d7789b6aa68df22dd4c488f26"
+ }
+}

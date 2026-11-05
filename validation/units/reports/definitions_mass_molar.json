@@ -1,0 +1,91 @@
+{
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "converged": {
+  "mass": true,
+  "molar": true
+ },
+ "iterations": {
+  "mass": 7,
+  "molar": 7
+ },
+ "binding": {
+  "unit_definitions": "315e3728411313ff50c50d66fa0c2cca3732813d7789b6aa68df22dd4c488f26",
+  "amount_conversion": {
+   "quantity": "amount",
+   "source_unit": "mg{morphine}",
+   "canonical_unit": "nmol{morphine}",
+   "factor": 3504.59101422864,
+   "values_converted": 8,
+   "declared": {
+    "factor": 3504.5910142286402,
+    "basis": "molar_mass",
+    "steps": [
+     {
+      "kind": "molar_mass",
+      "substance": "morphine",
+      "from": "mass",
+      "to": "amount",
+      "grams_per_mole": 285.34,
+      "exponent": 1
+     }
+    ]
+   }
+  }
+ },
+ "parameters": [
+  {
+   "id": "CL",
+   "unit_mass": "L/h",
+   "unit_molar": "L/h",
+   "value_mass": 4.02670685035209,
+   "value_molar": 4.026706850352103,
+   "expected_factor": 1.0,
+   "relative_difference": 3.3306690738754696e-15
+  },
+  {
+   "id": "V",
+   "unit_mass": "L",
+   "unit_molar": "L",
+   "value_mass": 17.930955357967047,
+   "value_molar": 17.930955357967118,
+   "expected_factor": 1.0,
+   "relative_difference": 3.9968028886505635e-15
+  },
+  {
+   "id": "Ka",
+   "unit_mass": "1/h",
+   "unit_molar": "1/h",
+   "value_mass": 1.051188076372684,
+   "value_molar": 1.0511880763726782,
+   "expected_factor": 1.0,
+   "relative_difference": 5.440092820663267e-15
+  },
+  {
+   "id": "SIGMA_ADD",
+   "unit_mass": "mg/L",
+   "unit_molar": "nmol{morphine}/L",
+   "value_mass": 0.025758716157939156,
+   "value_molar": 90.27376518517949,
+   "expected_factor": 3504.59101422864,
+   "relative_difference": 1.7763568394002505e-15
+  },
+  {
+   "id": "SIGMA_PROP",
+   "unit_mass": "1",
+   "unit_molar": "1",
+   "value_mass": 0.051580080781605545,
+   "value_molar": 0.051580080781605614,
+   "expected_factor": 1.0,
+   "relative_difference": 1.3322676295501878e-15
+  }
+ ],
+ "max_omega_absolute_difference": 2.1996293675385914e-15,
+ "objective": {
+  "mass": -32.98432451841072,
+  "molar": 489.37273828335606,
+  "difference": 522.3570628017668,
+  "n_observations": 64,
+  "ln_factor": 8.161829106277606,
+  "difference_over_n_ln_factor": 1.0
+ }
+}

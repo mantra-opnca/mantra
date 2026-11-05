@@ -7,7 +7,7 @@
         "scale"
       ],
       "matched": true,
-      "message": "validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale; from mg/L to ug/L the factor is 1000",
+      "message": "validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale or a conversion; from mg/L to ug/L the factor is 1000",
       "refused": true
     },
     {

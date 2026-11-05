@@ -1,0 +1,593 @@
+{
+  "schema_version": "mantra.data-binding-report/v1alpha2",
+  "status": "success",
+  "profile_hash": "f9234972a4afbb6754db63339a5ae8c81b2ce0dfd166ebbbf6dada50ab779efc",
+  "source_hash": "8a98578d024b7b6951faf0c20187b6b3d38bee6c7e52028f600a08127fe77fcd",
+  "semantic_event_fingerprint": "b71816d5eb0a8dd38a0bb8282d49b54202de990d1e1e62bb62b0bae12fae0a6f",
+  "source_record_count": 72,
+  "canonical_record_count": 72,
+  "state_counts": {
+    "dose": 8,
+    "observed": 64
+  },
+  "diagnostics": [],
+  "conversions": [
+    {
+      "quantity": "time_and_duration",
+      "source_unit": "h",
+      "canonical_unit": "h",
+      "factor": 1.0,
+      "values_converted": 72
+    },
+    {
+      "quantity": "amount",
+      "source_unit": "mg{morphine}",
+      "canonical_unit": "nmol{morphine}",
+      "factor": 3504.59101422864,
+      "values_converted": 8,
+      "declared": {
+        "factor": 3504.5910142286402,
+        "basis": "molar_mass",
+        "steps": [
+          {
+            "kind": "molar_mass",
+            "substance": "morphine",
+            "from": "mass",
+            "to": "amount",
+            "grams_per_mole": 285.34,
+            "exponent": 1
+          }
+        ]
+      }
+    },
+    {
+      "quantity": "observation_and_lloq",
+      "source_unit": "mg{morphine}/L",
+      "canonical_unit": "nmol{morphine}/L",
+      "factor": 3504.59101422864,
+      "values_converted": 64,
+      "declared": {
+        "factor": 3504.5910142286402,
+        "basis": "molar_mass",
+        "steps": [
+          {
+            "kind": "molar_mass",
+            "substance": "morphine",
+            "from": "mass",
+            "to": "amount",
+            "grams_per_mole": 285.34,
+            "exponent": 1
+          }
+        ]
+      }
+    },
+    {
+      "quantity": "rate",
+      "source_unit": "mg{morphine}/h",
+      "canonical_unit": "nmol{morphine}/h",
+      "factor": 3504.59101422864,
+      "values_converted": 0,
+      "declared": {
+        "factor": 3504.59101422864,
+        "basis": "molar_mass",
+        "steps": [
+          {
+            "kind": "molar_mass",
+            "substance": "morphine",
+            "from": "mass",
+            "to": "amount",
+            "grams_per_mole": 285.34,
+            "exponent": 1
+          }
+        ]
+      }
+    }
+  ],
+  "lineage": [
+    {
+      "source_row": 0,
+      "canonical_indices": [
+        0
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 1,
+      "canonical_indices": [
+        1
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 2,
+      "canonical_indices": [
+        2
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 3,
+      "canonical_indices": [
+        3
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 4,
+      "canonical_indices": [
+        4
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 5,
+      "canonical_indices": [
+        5
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 6,
+      "canonical_indices": [
+        6
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 7,
+      "canonical_indices": [
+        7
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 8,
+      "canonical_indices": [
+        8
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 9,
+      "canonical_indices": [
+        9
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 10,
+      "canonical_indices": [
+        10
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 11,
+      "canonical_indices": [
+        11
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 12,
+      "canonical_indices": [
+        12
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 13,
+      "canonical_indices": [
+        13
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 14,
+      "canonical_indices": [
+        14
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 15,
+      "canonical_indices": [
+        15
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 16,
+      "canonical_indices": [
+        16
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 17,
+      "canonical_indices": [
+        17
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 18,
+      "canonical_indices": [
+        18
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 19,
+      "canonical_indices": [
+        19
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 20,
+      "canonical_indices": [
+        20
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 21,
+      "canonical_indices": [
+        21
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 22,
+      "canonical_indices": [
+        22
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 23,
+      "canonical_indices": [
+        23
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 24,
+      "canonical_indices": [
+        24
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 25,
+      "canonical_indices": [
+        25
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 26,
+      "canonical_indices": [
+        26
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 27,
+      "canonical_indices": [
+        27
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 28,
+      "canonical_indices": [
+        28
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 29,
+      "canonical_indices": [
+        29
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 30,
+      "canonical_indices": [
+        30
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 31,
+      "canonical_indices": [
+        31
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 32,
+      "canonical_indices": [
+        32
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 33,
+      "canonical_indices": [
+        33
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 34,
+      "canonical_indices": [
+        34
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 35,
+      "canonical_indices": [
+        35
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 36,
+      "canonical_indices": [
+        36
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 37,
+      "canonical_indices": [
+        37
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 38,
+      "canonical_indices": [
+        38
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 39,
+      "canonical_indices": [
+        39
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 40,
+      "canonical_indices": [
+        40
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 41,
+      "canonical_indices": [
+        41
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 42,
+      "canonical_indices": [
+        42
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 43,
+      "canonical_indices": [
+        43
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 44,
+      "canonical_indices": [
+        44
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 45,
+      "canonical_indices": [
+        45
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 46,
+      "canonical_indices": [
+        46
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 47,
+      "canonical_indices": [
+        47
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 48,
+      "canonical_indices": [
+        48
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 49,
+      "canonical_indices": [
+        49
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 50,
+      "canonical_indices": [
+        50
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 51,
+      "canonical_indices": [
+        51
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 52,
+      "canonical_indices": [
+        52
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 53,
+      "canonical_indices": [
+        53
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 54,
+      "canonical_indices": [
+        54
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 55,
+      "canonical_indices": [
+        55
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 56,
+      "canonical_indices": [
+        56
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 57,
+      "canonical_indices": [
+        57
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 58,
+      "canonical_indices": [
+        58
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 59,
+      "canonical_indices": [
+        59
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 60,
+      "canonical_indices": [
+        60
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 61,
+      "canonical_indices": [
+        61
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 62,
+      "canonical_indices": [
+        62
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 63,
+      "canonical_indices": [
+        63
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 64,
+      "canonical_indices": [
+        64
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 65,
+      "canonical_indices": [
+        65
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 66,
+      "canonical_indices": [
+        66
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 67,
+      "canonical_indices": [
+        67
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 68,
+      "canonical_indices": [
+        68
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 69,
+      "canonical_indices": [
+        69
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 70,
+      "canonical_indices": [
+        70
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 71,
+      "canonical_indices": [
+        71
+      ],
+      "derivations": []
+    }
+  ],
+  "unit_definitions": "315e3728411313ff50c50d66fa0c2cca3732813d7789b6aa68df22dd4c488f26"
+}

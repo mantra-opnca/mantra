@@ -894,10 +894,13 @@ linear-algebra-full:
 
 # Executable-units evidence (issue #71): every unit-bearing artifact through the real `mantra` CLI
 # (conversion factors against an independent exact-rational oracle, adversarial model/data cases,
-# one model in two unit systems, and a default-`rtr` fit in both), then figures and
-# validation/units/README.md. A few seconds; needs the release binary (`just validation` builds it).
+# one model in two unit systems, and a default-`rtr` fit in both), then declared unit definitions
+# (issue #240: molar and potency conversions against an exact oracle, adversarial cases, mass vs
+# molar fits, a parent/metabolite system and a recovered potency), then figures and
+# validation/units/README.md. About half a minute; needs the release binary (`just validation` builds it).
 units:
     python3 validation/scripts/run_units_cases.py .
+    python3 validation/scripts/run_unit_definitions.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_units.py .
 
 # Optimizer chart-invariance study (issue #42): independent analytical oracle, production fixed-point

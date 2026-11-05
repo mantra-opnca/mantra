@@ -1680,6 +1680,123 @@
       ]
     },
     {
+      "path": "validation/units/fixtures/definitions/parent_metabolite/control_no_conversion.model.json",
+      "model": "morphine-m6g-mass",
+      "compartments": 3,
+      "compiles": false,
+      "error": "Error: validation error: unit check, generic_ode PKM: d(Met)/dt: difference/extremum mixes T^-1\u00b7M\u00b7{M6G:amount}\u00b7{morphine:amount}^-1\u00b7{morphine:mass} (scale 2.7777777777777776e-7) and T^-1\u00b7N\u00b7{M6G:amount} (scale 1.6728168777777777e11)"
+    },
+    {
+      "path": "validation/units/fixtures/definitions/parent_metabolite/mass.model.json",
+      "model": "morphine-m6g-mass",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 5,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/units/fixtures/definitions/parent_metabolite/molar.model.json",
+      "model": "morphine-m6g-molar",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 5,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/units/fixtures/definitions/potency/declared.model.json",
+      "model": "morphine-equivalents-declared",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CHYD",
+            "kind": "smooth_covariate_coefficient"
+          }
+        },
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CMOR",
+            "kind": "smooth_covariate_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/units/fixtures/definitions/potency/estimated.model.json",
+      "model": "morphine-equivalents-estimated",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CHYD",
+            "kind": "smooth_covariate_coefficient"
+          }
+        },
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CMOR",
+            "kind": "smooth_covariate_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/units/fixtures/definitions/potency/naive.model.json",
+      "model": "morphine-equivalents-estimated",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CHYD",
+            "kind": "smooth_covariate_coefficient"
+          }
+        },
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CMOR",
+            "kind": "smooth_covariate_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/units/fixtures/definitions/potency/truth.model.json",
+      "model": "morphine-equivalents-declared",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CHYD",
+            "kind": "smooth_covariate_coefficient"
+          }
+        },
+        {
+          "compartment": "Ce",
+          "reason": {
+            "covariate": "CMOR",
+            "kind": "smooth_covariate_coefficient"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/vpc/fixtures/derived_endpoints.model.json",
       "model": "vpc-derived-endpoints",
       "compartments": 3,

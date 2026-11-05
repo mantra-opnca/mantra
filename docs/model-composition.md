@@ -39,6 +39,11 @@ only through these; never into its states or parameters.
 - **A link** runs from one output to one input:
   `{"from": {"child": "pk", "port": "CP"}, "to": {"child": "pd", "port": "CP_IN"}}`. The units must
   agree, or the link declares a constant conversion (`"scale": {"value": 1000, "unit": {"symbol": "ug/mg"}}`).
+  A link may declare its conversion by units instead (issue #240):
+  `"conversion": {"from": {"symbol": "mg{morphine}"}, "to": {"symbol": "nmol{morphine}"}}`. This is
+  the factor the unit definitions in scope declare (a molar mass or a potency equivalence), and it
+  flattens to a `conversion_factor` leaf. A literal `scale` cannot state a molar mass, and a link
+  may not declare both.
   An input fed by two links, a port that does not exist and a unit mismatch are refused by name.
 - **Units.** Every unit is a UCUM code, read by the unit engine (issue #71). Two units agree when
   they have the same dimension and scale, whatever their spelling: `mg/L` and `ug/mL` are one unit.
@@ -48,6 +53,9 @@ only through these; never into its states or parameters.
     refused, and the error gives the factor the two units need.
   - Members of a shared parameter, and children that read one covariate from the data through
     their own ports, must agree on its unit.
+  - The composition may carry `unit_definitions` (`docs/unit-definitions.md`). They are merged with
+    every child's own, and one substance declared differently by two of them is refused by name.
+    Every unit is read under the merged set, which the flattened package embeds.
   - Composed, the input port of a covariate still read from the data is compared with the unit
     the event document declares for that covariate or series. A value recorded in another unit is
     converted by the data binding, never by the model.

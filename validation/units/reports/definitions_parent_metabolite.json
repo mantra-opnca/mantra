@@ -1,0 +1,567 @@
+{
+ "points": [
+  {
+   "subject": "pm-01",
+   "time": 0.25,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.012583665228944066,
+   "molar_authoring": 44.10060008741888,
+   "relative_difference": 2.886579864025407e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.25,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 3.4373971452893333,
+   "molar_authoring": 3.437397145289324,
+   "relative_difference": 2.6645352591003757e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.5,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.021217582216276162,
+   "molar_authoring": 74.3589479788192,
+   "relative_difference": 4.884981308350689e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.5,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 12.025257914147149,
+   "molar_authoring": 12.025257914147087,
+   "relative_difference": 5.218048215738236e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 1.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.03060443119059513,
+   "molar_authoring": 107.25601454613938,
+   "relative_difference": 9.103828801926284e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 1.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 37.12456976917745,
+   "molar_authoring": 37.12456976917704,
+   "relative_difference": 1.0880185641326534e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 2.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.033656012205067976,
+   "molar_authoring": 117.95055794865219,
+   "relative_difference": 1.3100631690576847e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 2.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 91.38884107000099,
+   "molar_authoring": 91.38884106999863,
+   "relative_difference": 2.5868196473766147e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 3.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.029651242963707785,
+   "molar_authoring": 103.91547965132182,
+   "relative_difference": 1.2878587085651816e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 3.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 131.34641048092777,
+   "molar_authoring": 131.34641048092195,
+   "relative_difference": 4.440892098500626e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 4.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.02451322539640469,
+   "molar_authoring": 85.90882945400205,
+   "relative_difference": 1.021405182655144e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 4.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 153.75050305238534,
+   "molar_authoring": 153.75050305237534,
+   "relative_difference": 6.505906924303417e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 6.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.01590730306692404,
+   "molar_authoring": 55.74859138895375,
+   "relative_difference": 1.3322676295501878e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 6.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 160.64761509988816,
+   "molar_authoring": 160.64761509987045,
+   "relative_difference": 1.1024514634527804e-13
+  },
+  {
+   "subject": "pm-01",
+   "time": 8.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.01016807135292912,
+   "molar_authoring": 35.63493149551071,
+   "relative_difference": 9.325873406851315e-15
+  },
+  {
+   "subject": "pm-01",
+   "time": 8.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 141.49705836026126,
+   "molar_authoring": 141.49705836023892,
+   "relative_difference": 1.5787371410169726e-13
+  },
+  {
+   "subject": "pm-01",
+   "time": 12.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.004135689559962043,
+   "molar_authoring": 14.49390046948172,
+   "relative_difference": 3.141931159689193e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 12.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 87.9374388065834,
+   "molar_authoring": 87.93743880656095,
+   "relative_difference": 2.55351295663786e-13
+  },
+  {
+   "subject": "pm-01",
+   "time": 16.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.0016814595606223144,
+   "molar_authoring": 5.892828066945482,
+   "relative_difference": 5.395683899678261e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 16.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 47.39745752478662,
+   "molar_authoring": 47.397457524769905,
+   "relative_difference": 3.526068326209497e-13
+  },
+  {
+   "subject": "pm-01",
+   "time": 24.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.00027794344260323125,
+   "molar_authoring": 0.9740780914109619,
+   "relative_difference": 9.85878045867139e-14
+  },
+  {
+   "subject": "pm-01",
+   "time": 24.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 11.354730177316094,
+   "molar_authoring": 11.354730177309918,
+   "relative_difference": 5.438982597638642e-13
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.25,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.025167330457888132,
+   "molar_authoring": 88.20120017483777,
+   "relative_difference": 2.886579864025407e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.25,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 6.8747942905786665,
+   "molar_authoring": 6.874794290578648,
+   "relative_difference": 2.6645352591003757e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.5,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.042435164432552325,
+   "molar_authoring": 148.7178959576384,
+   "relative_difference": 4.884981308350689e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.5,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 24.050515828294298,
+   "molar_authoring": 24.050515828294174,
+   "relative_difference": 5.218048215738236e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 1.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.06120886238119026,
+   "molar_authoring": 214.51202909227877,
+   "relative_difference": 9.103828801926284e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 1.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 74.2491395383549,
+   "molar_authoring": 74.24913953835409,
+   "relative_difference": 1.0880185641326534e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 2.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.06731202441013595,
+   "molar_authoring": 235.90111589730438,
+   "relative_difference": 1.3100631690576847e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 2.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 182.77768214000199,
+   "molar_authoring": 182.77768213999727,
+   "relative_difference": 2.5868196473766147e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 3.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.05930248592741557,
+   "molar_authoring": 207.83095930264363,
+   "relative_difference": 1.2878587085651816e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 3.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 262.69282096185555,
+   "molar_authoring": 262.6928209618439,
+   "relative_difference": 4.440892098500626e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 4.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.04902645079280938,
+   "molar_authoring": 171.8176589080041,
+   "relative_difference": 1.021405182655144e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 4.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 307.5010061047707,
+   "molar_authoring": 307.5010061047507,
+   "relative_difference": 6.505906924303417e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 6.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.03181460613384808,
+   "molar_authoring": 111.4971827779075,
+   "relative_difference": 1.3322676295501878e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 6.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 321.2952301997763,
+   "molar_authoring": 321.2952301997409,
+   "relative_difference": 1.1024514634527804e-13
+  },
+  {
+   "subject": "pm-02",
+   "time": 8.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.02033614270585824,
+   "molar_authoring": 71.26986299102143,
+   "relative_difference": 9.325873406851315e-15
+  },
+  {
+   "subject": "pm-02",
+   "time": 8.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 282.9941167205225,
+   "molar_authoring": 282.99411672047785,
+   "relative_difference": 1.5787371410169726e-13
+  },
+  {
+   "subject": "pm-02",
+   "time": 12.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.008271379119924087,
+   "molar_authoring": 28.98780093896344,
+   "relative_difference": 3.141931159689193e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 12.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 175.8748776131668,
+   "molar_authoring": 175.8748776131219,
+   "relative_difference": 2.55351295663786e-13
+  },
+  {
+   "subject": "pm-02",
+   "time": 16.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.0033629191212446287,
+   "molar_authoring": 11.785656133890964,
+   "relative_difference": 5.395683899678261e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 16.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 94.79491504957323,
+   "molar_authoring": 94.79491504953981,
+   "relative_difference": 3.526068326209497e-13
+  },
+  {
+   "subject": "pm-02",
+   "time": 24.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.0005558868852064625,
+   "molar_authoring": 1.9481561828219238,
+   "relative_difference": 9.85878045867139e-14
+  },
+  {
+   "subject": "pm-02",
+   "time": 24.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 22.70946035463219,
+   "molar_authoring": 22.709460354619836,
+   "relative_difference": 5.438982597638642e-13
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.25,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.0377509956868322,
+   "molar_authoring": 132.30180026225665,
+   "relative_difference": 3.1086244689504383e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.25,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 10.312191435868002,
+   "molar_authoring": 10.312191435867971,
+   "relative_difference": 2.886579864025407e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.5,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.06365274664882847,
+   "molar_authoring": 223.07684393645764,
+   "relative_difference": 5.329070518200751e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.5,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 36.07577374244145,
+   "molar_authoring": 36.075773742441264,
+   "relative_difference": 5.10702591327572e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 1.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.09181329357178537,
+   "molar_authoring": 321.7680436384182,
+   "relative_difference": 9.325873406851315e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 1.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 111.37370930753232,
+   "molar_authoring": 111.37370930753112,
+   "relative_difference": 1.0880185641326534e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 2.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.1009680366152039,
+   "molar_authoring": 353.8516738459566,
+   "relative_difference": 1.3322676295501878e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 2.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 274.16652321000294,
+   "molar_authoring": 274.1665232099959,
+   "relative_difference": 2.5757174171303632e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 3.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.08895372889112332,
+   "molar_authoring": 311.74643895396554,
+   "relative_difference": 1.354472090042691e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 3.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 394.0392314427832,
+   "molar_authoring": 394.03923144276587,
+   "relative_difference": 4.39648317751562e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 4.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.07353967618921403,
+   "molar_authoring": 257.7264883620062,
+   "relative_difference": 1.1102230246251565e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 4.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 461.2515091571558,
+   "molar_authoring": 461.2515091571261,
+   "relative_difference": 6.428191312579656e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 6.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.04772190920077209,
+   "molar_authoring": 167.2457741668613,
+   "relative_difference": 2.220446049250313e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 6.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 481.94284529966427,
+   "molar_authoring": 481.9428452996115,
+   "relative_difference": 1.0946799022804043e-13
+  },
+  {
+   "subject": "pm-03",
+   "time": 8.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.030504214058787348,
+   "molar_authoring": 106.90479448653217,
+   "relative_difference": 8.659739592076221e-15
+  },
+  {
+   "subject": "pm-03",
+   "time": 8.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 424.4911750807836,
+   "molar_authoring": 424.4911750807169,
+   "relative_difference": 1.5709655798445965e-13
+  },
+  {
+   "subject": "pm-03",
+   "time": 12.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.012407068679886127,
+   "molar_authoring": 43.48170140844517,
+   "relative_difference": 3.086420008457935e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 12.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 263.81231641975006,
+   "molar_authoring": 263.812316419683,
+   "relative_difference": 2.5424107263916085e-13
+  },
+  {
+   "subject": "pm-03",
+   "time": 16.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.005044378681866941,
+   "molar_authoring": 17.67848420083645,
+   "relative_difference": 5.3290705182007514e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 16.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 142.1923725743598,
+   "molar_authoring": 142.1923725743098,
+   "relative_difference": 3.518296765037121e-13
+  },
+  {
+   "subject": "pm-03",
+   "time": 24.0,
+   "endpoint": "PARENT",
+   "mass_authoring": 0.0008338303278096936,
+   "molar_authoring": 2.9222342742328866,
+   "relative_difference": 9.803269307440132e-14
+  },
+  {
+   "subject": "pm-03",
+   "time": 24.0,
+   "endpoint": "METABOLITE",
+   "mass_authoring": 34.06419053194828,
+   "molar_authoring": 34.06419053192977,
+   "relative_difference": 5.433431482515516e-13
+  }
+ ],
+ "max_relative_difference": {
+  "PARENT": 9.85878045867139e-14,
+  "METABOLITE": 5.438982597638642e-13
+ },
+ "units": {
+  "equivalences": [],
+  "ignored_annotations": [],
+  "substances": [
+   {
+    "id": "morphine",
+    "molar_mass": {
+     "unit": {
+      "symbol": "g/mol"
+     },
+     "value": 285.34
+    },
+    "reference": false
+   },
+   {
+    "id": "M6G",
+    "molar_mass": {
+     "unit": {
+      "symbol": "g/mol"
+     },
+     "value": 461.46
+    },
+    "reference": false
+   }
+  ],
+  "unit_definitions": "f2762295568856f8ef5fd4b17c2cb656c654c559c0996f20dbdf9925dcf85910"
+ },
+ "control_without_conversion": {
+  "refused": true,
+  "message": "Error: validation error: unit check, generic_ode PKM: d(Met)/dt: difference/extremum mixes T^-1\u00b7M\u00b7{M6G:amount}\u00b7{morphine:amount}^-1\u00b7{morphine:mass} (scale 2.7777777777777776e-7) and T^-1\u00b7N\u00b7{M6G:amount} (scale 1.6728168777777777e11)"
+ }
+}

@@ -1,0 +1,631 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "nmol{morphine}",
+  "concentration": "nmol{morphine}/L"
+ },
+ "records": [
+  {
+   "subject": "pm-01",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 0,
+   "kind": "dose",
+   "administration": "extravascular",
+   "amount": 35045.9101422864
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.25,
+   "order": null,
+   "source_row": 1,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.25,
+   "order": null,
+   "source_row": 2,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.5,
+   "order": null,
+   "source_row": 3,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 0.5,
+   "order": null,
+   "source_row": 4,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 1.0,
+   "order": null,
+   "source_row": 5,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 1.0,
+   "order": null,
+   "source_row": 6,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 2.0,
+   "order": null,
+   "source_row": 7,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 2.0,
+   "order": null,
+   "source_row": 8,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 3.0,
+   "order": null,
+   "source_row": 9,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 3.0,
+   "order": null,
+   "source_row": 10,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 4.0,
+   "order": null,
+   "source_row": 11,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 4.0,
+   "order": null,
+   "source_row": 12,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 6.0,
+   "order": null,
+   "source_row": 13,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 6.0,
+   "order": null,
+   "source_row": 14,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 8.0,
+   "order": null,
+   "source_row": 15,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 8.0,
+   "order": null,
+   "source_row": 16,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 12.0,
+   "order": null,
+   "source_row": 17,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 12.0,
+   "order": null,
+   "source_row": 18,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 16.0,
+   "order": null,
+   "source_row": 19,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 16.0,
+   "order": null,
+   "source_row": 20,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 24.0,
+   "order": null,
+   "source_row": 21,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-01",
+   "time": 24.0,
+   "order": null,
+   "source_row": 22,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 23,
+   "kind": "dose",
+   "administration": "extravascular",
+   "amount": 70091.8202845728
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.25,
+   "order": null,
+   "source_row": 24,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.25,
+   "order": null,
+   "source_row": 25,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.5,
+   "order": null,
+   "source_row": 26,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 0.5,
+   "order": null,
+   "source_row": 27,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 1.0,
+   "order": null,
+   "source_row": 28,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 1.0,
+   "order": null,
+   "source_row": 29,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 2.0,
+   "order": null,
+   "source_row": 30,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 2.0,
+   "order": null,
+   "source_row": 31,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 3.0,
+   "order": null,
+   "source_row": 32,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 3.0,
+   "order": null,
+   "source_row": 33,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 4.0,
+   "order": null,
+   "source_row": 34,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 4.0,
+   "order": null,
+   "source_row": 35,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 6.0,
+   "order": null,
+   "source_row": 36,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 6.0,
+   "order": null,
+   "source_row": 37,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 8.0,
+   "order": null,
+   "source_row": 38,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 8.0,
+   "order": null,
+   "source_row": 39,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 12.0,
+   "order": null,
+   "source_row": 40,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 12.0,
+   "order": null,
+   "source_row": 41,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 16.0,
+   "order": null,
+   "source_row": 42,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 16.0,
+   "order": null,
+   "source_row": 43,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 24.0,
+   "order": null,
+   "source_row": 44,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-02",
+   "time": 24.0,
+   "order": null,
+   "source_row": 45,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 46,
+   "kind": "dose",
+   "administration": "extravascular",
+   "amount": 105137.7304268592
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.25,
+   "order": null,
+   "source_row": 47,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.25,
+   "order": null,
+   "source_row": 48,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.5,
+   "order": null,
+   "source_row": 49,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 0.5,
+   "order": null,
+   "source_row": 50,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 1.0,
+   "order": null,
+   "source_row": 51,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 1.0,
+   "order": null,
+   "source_row": 52,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 2.0,
+   "order": null,
+   "source_row": 53,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 2.0,
+   "order": null,
+   "source_row": 54,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 3.0,
+   "order": null,
+   "source_row": 55,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 3.0,
+   "order": null,
+   "source_row": 56,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 4.0,
+   "order": null,
+   "source_row": 57,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 4.0,
+   "order": null,
+   "source_row": 58,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 6.0,
+   "order": null,
+   "source_row": 59,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 6.0,
+   "order": null,
+   "source_row": 60,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 8.0,
+   "order": null,
+   "source_row": 61,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 8.0,
+   "order": null,
+   "source_row": 62,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 12.0,
+   "order": null,
+   "source_row": 63,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 12.0,
+   "order": null,
+   "source_row": 64,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 16.0,
+   "order": null,
+   "source_row": 65,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 16.0,
+   "order": null,
+   "source_row": 66,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 24.0,
+   "order": null,
+   "source_row": 67,
+   "endpoint": "PARENT",
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "pm-03",
+   "time": 24.0,
+   "order": null,
+   "source_row": 68,
+   "endpoint": "METABOLITE",
+   "kind": "observation",
+   "value": 1.0
+  }
+ ]
+}

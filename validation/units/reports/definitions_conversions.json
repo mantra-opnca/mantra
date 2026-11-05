@@ -1,0 +1,174 @@
+{
+ "pairs": [
+  {
+   "from": "mg{morphine}",
+   "to": "nmol{morphine}",
+   "engine_factor": 3504.5910142286402,
+   "engine_basis": "molar_mass",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 3504.5910142286393,
+   "relative_error": 2.220446049250313e-16,
+   "agree": true
+  },
+  {
+   "from": "nmol{morphine}",
+   "to": "mg{morphine}",
+   "engine_factor": 0.00028534,
+   "engine_basis": "molar_mass",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 0.00028534,
+   "relative_error": 0.0,
+   "agree": true
+  },
+  {
+   "from": "ng{morphine}/mL",
+   "to": "nmol{morphine}/L",
+   "engine_factor": 3.504591014228641,
+   "engine_basis": "molar_mass",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 3.5045910142286396,
+   "relative_error": 4.440892098500626e-16,
+   "agree": true
+  },
+  {
+   "from": "mg{morphine}",
+   "to": "ug{morphine}",
+   "engine_factor": 1000.0000000000001,
+   "engine_basis": "ucum",
+   "engine_steps": 0,
+   "engine_refusal": null,
+   "oracle_factor": 1000.0,
+   "relative_error": 2.220446049250313e-16,
+   "agree": true
+  },
+  {
+   "from": "mg{hydromorphone}",
+   "to": "mg{morphine}",
+   "engine_factor": 4.0,
+   "engine_basis": "equivalence",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 4.0,
+   "relative_error": 0.0,
+   "agree": true
+  },
+  {
+   "from": "mg{morphine}",
+   "to": "mg{hydromorphone}",
+   "engine_factor": 0.25,
+   "engine_basis": "equivalence",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 0.25,
+   "relative_error": 0.0,
+   "agree": true
+  },
+  {
+   "from": "mg{hydromorphone}/h",
+   "to": "ug{morphine}/min",
+   "engine_factor": 66.66666666666666,
+   "engine_basis": "equivalence",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 66.66666666666667,
+   "relative_error": 2.220446049250313e-16,
+   "agree": true
+  },
+  {
+   "from": "mg{oxycodone}",
+   "to": "umol{morphine}",
+   "engine_factor": 5.25688652134296,
+   "engine_basis": "equivalence_and_molar_mass",
+   "engine_steps": 2,
+   "engine_refusal": null,
+   "oracle_factor": 5.25688652134296,
+   "relative_error": 0.0,
+   "agree": true
+  },
+  {
+   "from": "umol{morphine}",
+   "to": "mg{oxycodone}",
+   "engine_factor": 0.19022666666666663,
+   "engine_basis": "equivalence_and_molar_mass",
+   "engine_steps": 2,
+   "engine_refusal": null,
+   "oracle_factor": 0.19022666666666666,
+   "relative_error": 1.1102230246251565e-16,
+   "agree": true
+  },
+  {
+   "from": "mg{creatinine}/dL",
+   "to": "umol{creatinine}/L",
+   "engine_factor": 88.4016973125884,
+   "engine_basis": "molar_mass",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 88.4016973125884,
+   "relative_error": 0.0,
+   "agree": true
+  },
+  {
+   "from": "umol{creatinine}/L",
+   "to": "mg{creatinine}/dL",
+   "engine_factor": 0.011312000000000003,
+   "engine_basis": "molar_mass",
+   "engine_steps": 1,
+   "engine_refusal": null,
+   "oracle_factor": 0.011312,
+   "relative_error": 2.220446049250313e-16,
+   "agree": true
+  },
+  {
+   "from": "mg{hydromorphone}",
+   "to": "mg{oxycodone}",
+   "engine_factor": null,
+   "engine_basis": null,
+   "engine_steps": null,
+   "engine_refusal": "validation error: no conversion from `mg{hydromorphone}` (M\u00b7{hydromorphone:mass}) to `mg{oxycodone}` (M\u00b7{oxycodone:mass}): no equivalence is declared between `hydromorphone` and `oxycodone`; an equivalence is between a substance and its reference, and two substances never convert through a shared reference",
+   "oracle_factor": null,
+   "relative_error": null,
+   "agree": true
+  },
+  {
+   "from": "mg{morphine}",
+   "to": "nmol",
+   "engine_factor": null,
+   "engine_basis": null,
+   "engine_steps": null,
+   "engine_refusal": "validation error: no conversion from `mg{morphine}` (M\u00b7{morphine:mass}) to `nmol` (N): a conversion neither adds nor removes a substance; write the substance on both sides (declared: creatinine, hydromorphone, morphine, oxycodone)",
+   "oracle_factor": null,
+   "relative_error": null,
+   "agree": true
+  },
+  {
+   "from": "mg",
+   "to": "nmol{morphine}",
+   "engine_factor": null,
+   "engine_basis": null,
+   "engine_steps": null,
+   "engine_refusal": "validation error: no conversion from `mg` (M) to `nmol{morphine}` (N\u00b7{morphine:amount}): a conversion neither adds nor removes a substance; write the substance on both sides (declared: creatinine, hydromorphone, morphine, oxycodone)",
+   "oracle_factor": null,
+   "relative_error": null,
+   "agree": true
+  },
+  {
+   "from": "mg{creatinine}",
+   "to": "mg{morphine}",
+   "engine_factor": null,
+   "engine_basis": null,
+   "engine_steps": null,
+   "engine_refusal": "validation error: no conversion from `mg{creatinine}` (M\u00b7{creatinine:mass}) to `mg{morphine}` (M\u00b7{morphine:mass}): no equivalence is declared between `creatinine` and `morphine`; an equivalence is between a substance and its reference, and two substances never convert through a shared reference",
+   "oracle_factor": null,
+   "relative_error": null,
+   "agree": true
+  }
+ ],
+ "creatinine_clinical": {
+  "exact": 88.4016973125884,
+  "clinical": 88.4,
+  "relative_difference": 1.9199999999885975e-05
+ }
+}

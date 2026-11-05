@@ -335,7 +335,7 @@ with the unit the events declare for its covariate
 <!-- generated:error-matrix:begin -->
 | invalid composition | refused | message |
 |---|---|---|
-| a link whose units disagree | yes | validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale; from mg/L to ug/L the factor is 1000 |
+| a link whose units disagree | yes | validation error: the link pk.CP -> pd.CP_IN: the signal arrives in a unit that is not the input's (mg/L against ug/L); give the link a scale or a conversion; from mg/L to ug/L the factor is 1000 |
 | a link whose scale is not the conversion its unit states | yes | validation error: the link pk.CP -> pd.CP_IN: the scale 1 ug/mg is not a unit conversion, which is exactly one (`1000 ug/mg`); from mg/L to ug/L the factor is 1000 |
 | a link from an output that declares no unit | yes | validation error: the link pk.CP -> pd.CP_IN: the output declares no unit, so the link cannot be unit-checked; declare the output port's unit |
 | a unit that is not UCUM | yes | validation error: the link pk.CP -> pd.CP_IN: validation error: unit `mcg/mg` is not valid UCUM: unknown unit atom: mcg |

@@ -577,6 +577,20 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   unit}`; it is refused for a subject where it falls on a dose or reset, and in pointwise contexts.
   `inspect-model` lists `reads.time` and `reads.clocks`. `validation/clocks/` is the evidence, and
   the #212 worked example reads postnatal age from a `BIRTH` marker under the paper's rates.
+- Declared unit definitions (#240, `docs/unit-definitions.md`): `mantra.unit-definitions/v1alpha1`
+  (`mantra_types::unit_definitions`) declares substances, molar masses and potency equivalences. Under
+  it an annotation naming a declared substance is part of the unit, as two base dimensions per
+  substance (its mass, its amount), so `mg{morphine}` never adds to `mg{hydromorphone}` or to an
+  untagged `mg`, and a molar mass never applies to another substance; every other annotation keeps
+  UCUM's meaning and is listed as ignored. A conversion that crosses one is declared and verified,
+  never inserted: a binding profile names the definitions by digest (`bind-data --unit-definitions`)
+  and writes its factor, the bound events embed them, a package that converts embeds them
+  (`scientific_model.unit_definitions`, in the semantic hash) and reads a factor only through the
+  `conversion_factor` leaf (typed `to/from` on the desugared model, then lowered to a literal before
+  anything else compiles: definitions are fixed constants, an estimated potency is an ordinary
+  parameter in a substance-ratio unit), the model/data boundary reads both sides under the two merged,
+  a composition link may declare a `conversion`, and FREM rescales by the UCUM ratio only.
+  `validation/units/README.md` ("Declared definitions") is the evidence.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.
