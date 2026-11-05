@@ -2365,6 +2365,10 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
             hessian[i][j] += chain_hessian[i][j];
         }
     }
+    // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+    model
+        .residual_fold()
+        .fold_gradient_hessian(&mut gradient, &mut hessian, p);
     Ok((observation_nll_val, gradient, hessian))
 }
 
@@ -2669,6 +2673,10 @@ yet"
             }
         }
     }
+    // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+    model
+        .residual_fold()
+        .fold_gradient_hessian(&mut gradient, &mut hessian, p);
     Ok((observation_nll_val, gradient, hessian, endpoints))
 }
 
@@ -3153,6 +3161,13 @@ pub fn conditional_nll_occasion_aware_directional_third_order_contraction(
         model,
         "conditional_nll_occasion_aware_directional_third_order_contraction",
     )?;
+    // An unadopted research primitive (see above): a residual relation (issue #98) is refused
+    // here by name rather than taught to it.
+    if !model.residual_fold().is_empty() {
+        return Err(MantraError::Unsupported(
+            "conditional_nll_occasion_aware_directional_third_order_contraction does not fold a relation between residual parameters (issue #98)".into(),
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     if fixed_residual_direction.len() != p + s {
@@ -3289,6 +3304,13 @@ pub fn conditional_nll_occasion_aware_directional_third_order_contraction_block_
         model,
         "conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse",
     )?;
+    // An unadopted research primitive (see above): a residual relation (issue #98) is refused
+    // here by name rather than taught to it.
+    if !model.residual_fold().is_empty() {
+        return Err(MantraError::Unsupported(
+            "conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse does not fold a relation between residual parameters (issue #98)".into(),
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     if fixed_residual_direction.len() != p + s {

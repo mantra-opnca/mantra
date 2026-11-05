@@ -462,6 +462,10 @@ pub(crate) fn natural_parameter_descriptors_of(
             .find(|parameter| parameter.id == id)
             .expect("compiled residual parameter");
         let (chart, lower_bound, upper_bound) = match parameter.domain {
+            // A residual relation's auxiliary (issue #98) is on its own domain's chart.
+            ParameterDomain::Nonnegative if model.is_residual_relation_auxiliary(&id) => {
+                ("square_nonnegative".into(), Some(0.0), None)
+            }
             ParameterDomain::Positive | ParameterDomain::Nonnegative => {
                 ("log_positive".into(), Some(0.0), None)
             }
@@ -481,6 +485,8 @@ pub(crate) fn natural_parameter_descriptors_of(
             ParameterDerivation::HeldFixed {
                 declared_value: parameter.value,
             }
+        } else if let Some(derivation) = crate::relation_rows::dependent_derivation(model, &id) {
+            derivation
         } else {
             ParameterDerivation::Independent
         };
@@ -496,16 +502,16 @@ pub(crate) fn natural_parameter_descriptors_of(
                 ParameterDomain::Positive | ParameterDomain::Nonnegative
             ),
             derivation,
-            endpoint: (model.endpoints.len() > 1).then(|| {
-                model
-                    .endpoints
-                    .iter()
-                    .find(|endpoint| endpoint.residual_range.contains(&residual_index))
-                    .expect("every residual coordinate belongs to one endpoint")
-                    .id
-                    .0
-                    .clone()
-            }),
+            // A residual relation's auxiliary (issue #98) belongs to no endpoint.
+            endpoint: (model.endpoints.len() > 1)
+                .then(|| {
+                    model
+                        .endpoints
+                        .iter()
+                        .find(|endpoint| endpoint.residual_range.contains(&residual_index))
+                        .map(|endpoint| endpoint.id.0.clone())
+                })
+                .flatten(),
         });
     }
     // Issues #98/#186/#199: classifies each full (i, j) Omega cell against `omega_held` and
@@ -781,12 +787,37 @@ pub(crate) fn parameter_point_at_of(
         natural_values.push(parameter.value);
         if let Some(coord_offset) = residual_coord_of[offset] {
             let coord_index = free_p + coord_offset;
-            let derivative = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+            let derivative = if candidate.is_residual_relation_auxiliary(id) {
+                parameter.domain.coordinate_derivatives(parameter.value).0
+            } else {
+                match parameter.domain {
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                    _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+                }
             };
             square_jacobian[coord_index][coord_index] = derivative;
             jacobian[natural_index][coord_index] = derivative;
+        }
+    }
+    // A residual relation's dependent (issue #98) owns no coordinate; its row chains through its
+    // relation to its source's and auxiliary's.
+    if !candidate.residual_fold().is_empty() {
+        let residual_ids = candidate.residual_parameter_ids();
+        let mut rows: std::collections::BTreeMap<_, _> = residual_ids
+            .iter()
+            .enumerate()
+            .map(|(offset, id)| (id.clone(), jacobian[p_full + offset].clone()))
+            .collect();
+        crate::relation_rows::fill_dependent_rows_of(
+            &candidate,
+            mantra_model::parameter_relations::RelationTarget::Residual,
+            &mut rows,
+            coordinates.len(),
+        );
+        for (offset, id) in residual_ids.iter().enumerate() {
+            if candidate.is_residual_relation_dependent(id) {
+                jacobian[p_full + offset] = rows[id].clone();
+            }
         }
     }
 
@@ -1607,7 +1638,25 @@ impl<'a> PopulationMetricField<'a> {
                 .expect("compiled fixed parameter");
             coordinates.push(parameter.domain.to_coordinate(*value)?);
         }
-        for (id, value) in residual_ids.iter().zip(&natural_values[p..p + r]) {
+        // A held residual parameter or a residual relation's dependent (issue #98) is a natural
+        // entry with no coordinate.
+        let free_residual = self.model.free_residual_indices();
+        for (id, value) in free_residual
+            .iter()
+            .map(|&index| (&residual_ids[index], &natural_values[p + index]))
+        {
+            if self.model.is_residual_relation_auxiliary(id) {
+                let domain = self
+                    .model
+                    .model
+                    .parameters
+                    .iter()
+                    .find(|parameter| parameter.id == *id)
+                    .expect("compiled residual parameter")
+                    .domain;
+                coordinates.push(domain.to_coordinate(*value)?);
+                continue;
+            }
             let parameter = self
                 .model
                 .model

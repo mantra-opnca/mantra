@@ -1881,7 +1881,8 @@ contradict a declared ordering are an error. `mantra model relate` derives the a
 values already in the package. A dependent may be read only through `fixed`: one named by a random-
 effect transform's shape parameter or a FREM trajectory's `structural_parameters` is refused. A
 relation between the effects of a random-effect block declares `block`; `same` on effects is the
-block's own `same` list.
+block's own `same` list. Every member and the auxiliary share one role: structural (thetas) or
+residual (sigmas).
 
 **Thetas.** A relation between structural parameters is lowered at compile time: every `fixed` read
 of a dependent, including the one a `bounded_variability` declaration writes, becomes the
@@ -1893,6 +1894,22 @@ equal bit for bit to the model written by hand). The plan keeps the compiled rel
 moves coordinates writes the dependents from them before it recompiles. A mu-referenced
 `bounded_variability` parameter whose population is a dependent is not mu-referenced
 (`relation_dependent`).
+
+**Sigmas.** A relation between residual parameters is not lowered: each endpoint keeps reading its
+own residual parameter, so two endpoints still own disjoint residual parameters (`same` across
+endpoints is the case it serves). A residual scale is on the log chart, so a factor or an ordering
+between scales is a ratio (`form: ratio` is the only form, and may be omitted): `log B = log A +
+log F`, or `log A +- log(1 + D)`; residual parameters on any other chart (a bias, a probability, a
+shape) are related only by `same`. The auxiliary is a residual parameter on its own domain's chart
+(a `nonnegative` gap on the square chart, unlike a `nonnegative` scale), listed after every
+endpoint's own in `residual_parameter_ids()`. The dependent keeps its place there but owns no
+coordinate: the free residual coordinates leave it out as they leave out a held parameter, and
+every engine site that differentiates the residual scales folds what it computed with respect to
+the dependent's own coordinate onto its source and auxiliary (`ResidualFold`: `J^T g`, `J^T H J`
+with each term's curvature, `J^T I J`; the higher-order passes compose the dependent's dual from
+theirs). The occasion, group, group-occasion and group-chain fitters, whose residual block is every
+residual parameter's, refuse a residual relation by name, as they refuse a held parameter; a
+`sigma` leaf naming a residual dependent is refused.
 
 **Reporting.** A dependent is a reported parameter with no coordinate. The uncertainty report tags
 it `derived` (its relation, kind, source and auxiliary; a `same` dependent is `tied_to` its source),

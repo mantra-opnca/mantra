@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use mantra_model::parameter_relations::{CompiledParameterRelation, RelationTarget};
+use mantra_model::parameter_relations::RelationTarget;
 use mantra_model::{ExecutableModelPlan, ParameterDomain};
 use mantra_types::SemanticId;
 
@@ -22,6 +22,17 @@ pub(crate) fn fill_dependent_rows(
     rows: &mut BTreeMap<SemanticId, Vec<f64>>,
     width: usize,
 ) {
+    fill_dependent_rows_of(plan, RelationTarget::Structural, rows, width);
+}
+
+/// [`fill_dependent_rows`] for the relations of one target: the structural ones, or those between
+/// residual parameters, whose rows are keyed by residual id.
+pub(crate) fn fill_dependent_rows_of(
+    plan: &ExecutableModelPlan,
+    target: RelationTarget,
+    rows: &mut BTreeMap<SemanticId, Vec<f64>>,
+    width: usize,
+) {
     let value = |id: &SemanticId| {
         plan.model
             .parameters
@@ -30,7 +41,11 @@ pub(crate) fn fill_dependent_rows(
             .map(|p| p.value)
             .expect("resolved relation member")
     };
-    for relation in structural_relations(plan) {
+    for relation in plan
+        .parameter_relations
+        .iter()
+        .filter(|relation| relation.target == target)
+    {
         let x = relation.auxiliary.as_ref().map_or(0.0, &value);
         let auxiliary_row = relation
             .auxiliary
@@ -51,14 +66,6 @@ pub(crate) fn fill_dependent_rows(
             rows.insert(dependent.clone(), row);
         }
     }
-}
-
-fn structural_relations(
-    plan: &ExecutableModelPlan,
-) -> impl Iterator<Item = &CompiledParameterRelation> {
-    plan.parameter_relations
-        .iter()
-        .filter(|relation| relation.target == RelationTarget::Structural)
 }
 
 /// How a report names a theta relation's dependent: a `same` dependent is tied to its source, any
@@ -87,12 +94,15 @@ pub(crate) fn dependent_derivation(
     })
 }
 
-/// Every theta relation's dependent, in declaration order.
+/// Every theta relation's dependent, in declaration order (a residual relation's is listed among
+/// the residual parameters).
 pub(crate) fn dependent_ids(plan: &ExecutableModelPlan) -> Vec<SemanticId> {
     plan.model
         .parameters
         .iter()
-        .filter(|p| plan.is_relation_dependent(&p.id))
+        .filter(|p| {
+            plan.is_relation_dependent(&p.id) && !plan.is_residual_relation_dependent(&p.id)
+        })
         .map(|p| p.id.clone())
         .collect()
 }

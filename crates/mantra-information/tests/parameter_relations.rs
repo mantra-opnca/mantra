@@ -229,3 +229,191 @@ fn a_vector_factor_shares_one_coordinate() {
     );
     assert_same_model(&related, &document);
 }
+
+// ---- Relations between residual parameters (issue #98) ------------------------------------------
+//
+// A residual relation is not lowered: its dependent keeps its slot and owns no coordinate, and every
+// engine site folds what it computed with respect to the slot onto the relation's source and
+// auxiliary. No model written by hand shares a scale between two endpoints, so the oracle is the
+// population objective itself: the exact closure's gradient over the free coordinates against
+// central differences of `evaluate_population` through the coordinate mutators (which write the
+// dependents), and its Hessian against central differences of that gradient (the fold's curvature
+// term, `lambda'' g_B`, is what a linear fold would miss). A fold that left the dependent's
+// derivative on its own slot, or dropped it, moves the source's and auxiliary's entries.
+
+/// The oral fixture with a second endpoint `DV2` on the same prediction, its own additive scale
+/// `SIGMA_ADD2`, every observation repeated for it, `extra` parameters and `relations`.
+fn two_endpoints(extra: &[Value], relations: Value) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let mut document: Value = serde_json::from_str(MODEL).unwrap();
+    let model = &mut document["scientific_model"];
+    let mut sigma2 = json!({"id": "SIGMA_ADD2", "value": 0.08, "unit": {"symbol": "mg/L"},
+        "domain": "nonnegative", "role": "residual"});
+    for parameter in extra {
+        if parameter["id"] == "SIGMA_ADD2" {
+            sigma2 = parameter.clone();
+        }
+    }
+    let parameters = model["parameters"].as_array_mut().unwrap();
+    parameters.push(sigma2);
+    parameters.extend(extra.iter().filter(|p| p["id"] != "SIGMA_ADD2").cloned());
+    model["endpoints"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "DV2", "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD2"}}));
+    if !relations.as_array().unwrap().is_empty() {
+        model["parameter_relations"] = relations;
+    }
+    let plan = compile(&document);
+    let mut events: Value = serde_json::from_str(EVENTS).unwrap();
+    let mut records = Vec::new();
+    let mut row = 1000;
+    for record in events["records"].as_array().unwrap() {
+        let mut first = record.clone();
+        if record["kind"] == "dose" {
+            records.push(first);
+            continue;
+        }
+        first["endpoint"] = json!("DV");
+        records.push(first);
+        let mut second = record.clone();
+        second["endpoint"] = json!("DV2");
+        second["source_row"] = json!(row);
+        row += 1;
+        if let Some(value) = record["value"].as_f64() {
+            second["value"] = json!(value * 1.07 + 0.03);
+        }
+        records.push(second);
+    }
+    events["records"] = json!(records);
+    let population = compile_event_document(
+        &load_event_document(&serde_json::to_vec(&events).unwrap())
+            .unwrap()
+            .document,
+    )
+    .unwrap();
+    (plan, population)
+}
+
+fn residual(id: &str, value: f64, unit: &str, domain: &str) -> Value {
+    json!({"id": id, "value": value, "unit": {"symbol": unit}, "domain": domain, "role": "residual"})
+}
+
+/// The plan at closure coordinates `[fixed; free residual; omega]`.
+fn at_free(plan: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
+    use mantra_manifolds::CovarianceChart;
+    let p = plan.free_fixed_coordinates().len();
+    let r = plan.free_residual_log_coordinates().len();
+    plan.with_free_fixed_coordinates(&theta[..p])
+        .unwrap()
+        .with_free_residual_log_coordinates(&theta[p..p + r])
+        .unwrap()
+        .with_free_omega_coordinates(&theta[p + r..])
+        .unwrap()
+}
+
+fn free_point(plan: &ExecutableModelPlan) -> Vec<f64> {
+    use mantra_manifolds::CovarianceChart;
+    let mut theta = plan.free_fixed_coordinates();
+    theta.extend(plan.free_residual_log_coordinates());
+    theta.extend(
+        plan.free_omega_chart_point()
+            .unwrap()
+            .coordinates()
+            .unwrap(),
+    );
+    theta
+}
+
+fn check_against_differences(plan: &ExecutableModelPlan, population: &SegmentedPopulation) {
+    let theta = free_point(plan);
+    let objective = |theta: &[f64]| {
+        evaluate_population(&at_free(plan, theta), population, &policy())
+            .unwrap()
+            .objective
+            .unwrap()
+    };
+    let gradient_at = |theta: &[f64]| {
+        population_laplace_nll_implicit_function_theorem_closure(
+            &at_free(plan, theta),
+            population,
+            &policy(),
+        )
+        .unwrap()
+    };
+    let (gradient, hessian) = gradient_at(&theta);
+    assert_eq!(gradient.gradient.values.len(), theta.len());
+    let labels = &gradient.gradient.parameters;
+    let residual_start = plan.free_fixed_coordinates().len();
+    let residual_end = residual_start + plan.free_residual_log_coordinates().len();
+    for i in 0..theta.len() {
+        let h = 1e-5;
+        let mut plus = theta.clone();
+        plus[i] += h;
+        let mut minus = theta.clone();
+        minus[i] -= h;
+        let fd = (objective(&plus) - objective(&minus)) / (2.0 * h);
+        let analytic = gradient.gradient.values[i];
+        assert!(
+            (analytic - fd).abs() <= 2e-5 * fd.abs().max(1.0),
+            "gradient {}: {analytic} vs {fd}",
+            labels[i]
+        );
+        if (residual_start..residual_end).contains(&i) {
+            let column_plus = gradient_at(&plus).0.gradient.values;
+            let column_minus = gradient_at(&minus).0.gradient.values;
+            for j in residual_start..residual_end {
+                let fd = (column_plus[j] - column_minus[j]) / (2.0 * h);
+                let analytic = hessian.information.values[j][i];
+                assert!(
+                    (analytic - fd).abs() <= 1e-4 * fd.abs().max(1.0),
+                    "hessian {} {}: {analytic} vs {fd}",
+                    labels[j],
+                    labels[i]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_residual_relation_folds_exactly_onto_its_source_and_auxiliary() {
+    let cases = [
+        (
+            vec![residual("SIGMA_ADD2", 0.05, "mg/L", "nonnegative")],
+            json!([{"id": "R", "kind": "same", "dependent": ["SIGMA_ADD2"], "source": ["SIGMA_ADD"]}]),
+        ),
+        (
+            vec![
+                residual("SIGMA_ADD2", 0.08, "mg/L", "nonnegative"),
+                residual("F", 1.6, "1", "positive"),
+            ],
+            json!([{"id": "R", "kind": "factor", "dependent": ["SIGMA_ADD2"],
+                    "source": ["SIGMA_ADD"], "auxiliary": "F"}]),
+        ),
+        (
+            vec![
+                residual("SIGMA_ADD2", 0.08, "mg/L", "nonnegative"),
+                residual("D", 0.6, "1", "nonnegative"),
+            ],
+            json!([{"id": "R", "kind": "ge", "dependent": ["SIGMA_ADD2"],
+                    "source": ["SIGMA_ADD"], "auxiliary": "D"}]),
+        ),
+        (
+            vec![
+                residual("SIGMA_ADD2", 0.04, "mg/L", "nonnegative"),
+                residual("D", 0.25, "1", "positive"),
+            ],
+            json!([{"id": "R", "kind": "lt", "dependent": ["SIGMA_ADD2"],
+                    "source": ["SIGMA_ADD"], "auxiliary": "D", "form": "ratio"}]),
+        ),
+    ];
+    for (extra, relations) in cases {
+        let (plan, population) = two_endpoints(&extra, relations.clone());
+        // The dependent owns no coordinate; the auxiliary is one, after the endpoints' slots.
+        let free = plan.free_residual_parameter_ids();
+        assert!(!free.iter().any(|id| id.0 == "SIGMA_ADD2"), "{relations}");
+        check_against_differences(&plan, &population);
+    }
+}

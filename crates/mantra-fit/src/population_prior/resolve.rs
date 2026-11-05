@@ -9,7 +9,7 @@ use super::document::{
 use super::families::{ScalarDensity, ScalarKind};
 use super::inverse_wishart::{lower_entries, InverseWishartDensity};
 use crate::ParameterBlockKind;
-use mantra_model::{residual_chart_domain, ExecutableModelPlan, ParameterDomain, SemanticId};
+use mantra_model::{ExecutableModelPlan, ParameterDomain, SemanticId};
 use mantra_types::{math, MantraError, Result};
 use std::collections::BTreeMap;
 
@@ -176,8 +176,7 @@ fn parameter_slot(plan: &ExecutableModelPlan, id: &str) -> Result<ParameterSlot>
         .iter()
         .position(|p| *p == sid)
     {
-        let domain = domain_of(&sid).expect("compiled residual parameter");
-        let chart = residual_chart_domain(domain);
+        let chart = plan.residual_coordinate_domain(&sid);
         return Ok(ParameterSlot {
             address: PriorAddress {
                 block: BlockKey::Residual,

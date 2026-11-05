@@ -135,6 +135,9 @@ impl<'a> OccasionMetricField<'a> {
         finite_difference_step: f64,
         ridge: f64,
     ) -> Result<Self> {
+        // Its residual block is every residual parameter's, which a relation between residual
+        // parameters' dependent (issue #98) is not.
+        model.reject_any_held("OccasionMetricField::new")?;
         if model.occasion_block.is_none() {
             return Err(MantraError::Validation(
                 "OccasionMetricField needs an occasion-level random-effect block; use \

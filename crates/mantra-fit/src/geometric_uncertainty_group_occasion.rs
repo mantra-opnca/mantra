@@ -133,6 +133,9 @@ impl<'a> GroupOccasionMetricField<'a> {
         logdet_step: f64,
         ridge: f64,
     ) -> Result<Self> {
+        // Its residual block is every residual parameter's, which a relation between residual
+        // parameters' dependent (issue #98) is not.
+        model.reject_any_held("GroupOccasionMetricField::new")?;
         if model.group_chain.is_empty() {
             return Err(MantraError::Validation(
                 "GroupOccasionMetricField needs a group-level random-effect block; use \

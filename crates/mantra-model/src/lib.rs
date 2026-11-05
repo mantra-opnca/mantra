@@ -6715,10 +6715,20 @@ was supplied to resolve it against",
     pub fn residual_coordinate_labels(&self) -> Vec<String> {
         self.residual_parameter_ids()
             .iter()
-            .map(|id| {
-                residual_chart_domain(self.compiled_parameter_domain(id)).coordinate_label(&id.0)
-            })
+            .map(|id| self.residual_coordinate_domain(id).coordinate_label(&id.0))
             .collect()
+    }
+
+    /// The chart a residual coordinate is on: `residual_chart_domain` of its domain (a
+    /// `nonnegative` scale on the log chart), but a residual relation's auxiliary (issue #98) on its
+    /// own domain's chart, so a `nonnegative` gap reaches equality at a finite coordinate.
+    pub fn residual_coordinate_domain(&self, id: &SemanticId) -> ParameterDomain {
+        let domain = self.compiled_parameter_domain(id);
+        if self.is_residual_relation_auxiliary(id) {
+            domain
+        } else {
+            residual_chart_domain(domain)
+        }
     }
 
     /// The chart statement for a matrix over `fixed_coordinates()`: `"log-positive"` when every
@@ -6730,6 +6740,22 @@ was supplied to resolve it against",
 
     /// [`Self::fixed_chart_description`] for `residual_log_coordinates()`.
     pub fn residual_chart_description(&self) -> String {
+        if !self.residual_relation_auxiliaries().is_empty() {
+            let ids = self.residual_parameter_ids();
+            let domains: Vec<ParameterDomain> = ids
+                .iter()
+                .map(|id| self.residual_coordinate_domain(id))
+                .collect();
+            if domains.iter().all(|d| d.chart_name() == "log_positive") {
+                return "log-positive".into();
+            }
+            let charts: Vec<String> = ids
+                .iter()
+                .zip(&domains)
+                .map(|(id, domain)| format!("{}={}", id.0, domain.chart_name()))
+                .collect();
+            return format!("per-parameter domain charts: {}", charts.join(", "));
+        }
         self.chart_description_with(&self.residual_parameter_ids(), residual_chart_domain)
     }
 
@@ -6797,12 +6823,18 @@ was supplied to resolve it against",
     /// The likelihood-referenced residual-error scale parameters, in the fixed field order
     /// `resolve_likelihood` uses to build `ResidualError` (so index `i` here always lines up
     /// with the same physical scale as index `i` of `residual_log_coordinates`).
+    ///
+    /// A relation between residual parameters (issue #98) adds its auxiliary after every
+    /// endpoint's slots: a residual coordinate no endpoint's range covers.
     pub fn residual_parameter_ids(&self) -> Vec<SemanticId> {
-        self.model
+        let mut ids: Vec<SemanticId> = self
+            .model
             .endpoints
             .iter()
             .flat_map(|endpoint| likelihood_residual_parameter_ids(&endpoint.likelihood))
-            .collect()
+            .collect();
+        ids.extend(self.residual_relation_auxiliaries());
+        ids
     }
 
     pub fn residual_log_coordinates(&self) -> Vec<f64> {
@@ -6815,6 +6847,9 @@ was supplied to resolve it against",
                     .iter()
                     .find(|parameter| parameter.id == *id)
                     .expect("compiled residual parameter");
+                if self.is_residual_relation_auxiliary(id) {
+                    return p.domain.to_coordinate(p.value).expect("valid coordinate");
+                }
                 match p.domain {
                     ParameterDomain::Positive | ParameterDomain::Nonnegative => math::ln(p.value),
                     _ => p.domain.to_coordinate(p.value).expect("valid coordinate"),
@@ -6834,7 +6869,7 @@ was supplied to resolve it against",
         self.residual_parameter_ids()
             .iter()
             .map(|id| {
-                residual_chart_domain(self.compiled_parameter_domain(id)).coordinate_derivatives(
+                self.residual_coordinate_domain(id).coordinate_derivatives(
                     self.parameter_value(id)
                         .expect("compiled residual parameter"),
                 )
@@ -6932,9 +6967,15 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 .ok_or_else(|| {
                     MantraError::Numerical("compiled residual parameter disappeared".into())
                 })?;
-            parameter.value = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => math::exp(*coordinate),
-                _ => parameter.domain.from_coordinate(*coordinate)?,
+            parameter.value = if self.is_residual_relation_auxiliary(id) {
+                parameter.domain.from_coordinate(*coordinate)?
+            } else {
+                match parameter.domain {
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                        math::exp(*coordinate)
+                    }
+                    _ => parameter.domain.from_coordinate(*coordinate)?,
+                }
             };
         }
         self.recompile_carrying(model)
@@ -15869,7 +15910,7 @@ pub fn mixture_class_equality_synthetic_id(mixture: &SemanticId, class: &Semanti
 
 /// Every JSON object in `value` whose `op` tag is `op` (used to find leaves without threading a
 /// new walker through every expression-bearing structure).
-fn collect_op_objects<'a>(
+pub(crate) fn collect_op_objects<'a>(
     value: &'a serde_json::Value,
     op: &str,
     out: &mut Vec<&'a serde_json::Map<String, serde_json::Value>>,

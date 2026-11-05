@@ -726,10 +726,14 @@ impl ExecutableModelPlan {
 
     /// `residual_parameter_ids()`, minus every id `with_held_parameters` marked held. Declaration
     /// order preserved.
+    ///
+    /// A residual relation's dependent (issue #98) is no coordinate either: its slot moves with its
+    /// source and auxiliary.
     pub fn free_residual_parameter_ids(&self) -> Vec<SemanticId> {
         self.residual_parameter_ids()
             .into_iter()
             .filter(|id| !self.held_residual_parameter_ids.contains(id))
+            .filter(|id| !self.is_residual_relation_dependent(id))
             .collect()
     }
 
@@ -754,6 +758,7 @@ impl ExecutableModelPlan {
         let ids = self.residual_parameter_ids();
         (0..ids.len())
             .filter(|&i| !self.held_residual_parameter_ids.contains(&ids[i]))
+            .filter(|&i| !self.is_residual_relation_dependent(&ids[i]))
             .collect()
     }
 
@@ -820,6 +825,7 @@ impl ExecutableModelPlan {
             .into_iter()
             .zip(full)
             .filter(|(id, _)| !self.held_residual_parameter_ids.contains(id))
+            .filter(|(id, _)| !self.is_residual_relation_dependent(id))
             .map(|(_, coordinate)| coordinate)
             .collect()
     }
@@ -828,10 +834,7 @@ impl ExecutableModelPlan {
     pub fn free_residual_coordinate_labels(&self) -> Vec<String> {
         self.free_residual_parameter_ids()
             .iter()
-            .map(|id| {
-                crate::residual_chart_domain(self.compiled_parameter_domain(id))
-                    .coordinate_label(&id.0)
-            })
+            .map(|id| self.residual_coordinate_domain(id).coordinate_label(&id.0))
             .collect()
     }
 
@@ -853,11 +856,15 @@ impl ExecutableModelPlan {
                 .ok_or_else(|| {
                     MantraError::Numerical("compiled residual parameter disappeared".into())
                 })?;
-            parameter.value = match parameter.domain {
-                crate::ParameterDomain::Positive | crate::ParameterDomain::Nonnegative => {
-                    math::exp(*coordinate)
+            parameter.value = if self.is_residual_relation_auxiliary(id) {
+                parameter.domain.from_coordinate(*coordinate)?
+            } else {
+                match parameter.domain {
+                    crate::ParameterDomain::Positive | crate::ParameterDomain::Nonnegative => {
+                        math::exp(*coordinate)
+                    }
+                    _ => parameter.domain.from_coordinate(*coordinate)?,
                 }
-                _ => parameter.domain.from_coordinate(*coordinate)?,
             };
         }
         self.recompile_carrying(model)
@@ -1021,6 +1028,16 @@ impl ExecutableModelPlan {
     /// silent-wrong-result class of bug this codebase's invariants forbid. Each such consumer
     /// rejects explicitly here until it is individually extended, rather than exposing the bug.
     pub fn reject_any_held(&self, context: &str) -> Result<()> {
+        // A residual relation's dependent (issue #98) is a residual slot with no coordinate, as a
+        // held one is: a closure that lays its coordinates over every slot cannot take it either.
+        if !self.residual_fold().is_empty() {
+            return Err(MantraError::Unsupported(format!(
+                "{context}: lays its residual coordinates over every residual parameter, so a \
+                 relation between residual parameters, whose dependent owns no coordinate (issue \
+                 #98), cannot reach it; the single-level fitters and their uncertainty reports \
+                 take one"
+            )));
+        }
         if !self.has_any_held_parameters() {
             return Ok(());
         }

@@ -3127,6 +3127,10 @@ pub fn conditional_nll_directional_derivative(
     reject_time_varying_inputs(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
+    // A residual relation's dependent slot (issue #98) moves with its source and auxiliary: each
+    // direction is written over the slots first.
+    let forwarded = forward_residual_directions(model, directions, p);
+    let directions: &[Vec<f64>] = forwarded.as_deref().unwrap_or(directions);
     // `d(residual)/d(coordinate)` per residual coordinate: `sigma` on the log chart, but the
     // logit/identity/shifted-log Jacobian for a `bounded`/`real`/`greater_than` residual.
     let sigma: Vec<f64> = model
@@ -3192,6 +3196,29 @@ pub fn conditional_nll_directional_derivative(
             .sum::<f64>();
     }
     Ok(directional_gradient)
+}
+
+/// Each direction written over the residual slots (issue #98): `None` where the plan has no
+/// residual relation, so the caller keeps its own directions untouched.
+pub(crate) fn forward_residual_directions(
+    model: &ExecutableModelPlan,
+    directions: &[Vec<f64>],
+    residual_offset: usize,
+) -> Option<Vec<Vec<f64>>> {
+    let fold = model.residual_fold();
+    if fold.is_empty() {
+        return None;
+    }
+    Some(
+        directions
+            .iter()
+            .map(|direction| {
+                let mut direction = direction.clone();
+                fold.forward_direction(&mut direction, residual_offset);
+                direction
+            })
+            .collect(),
+    )
 }
 
 /// Exact gradient of the per-subject conditional-mode objective (`conditional_nll`) with respect
@@ -3328,6 +3355,8 @@ subject {} declares a state_start at {} (issue #303)",
     for (g, value) in gradient[p + r..].iter_mut().zip(&omega_inv_eta) {
         *g += value;
     }
+    // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+    model.residual_fold().fold_gradient(&mut gradient, p);
     Ok(gradient)
 }
 
@@ -5895,6 +5924,10 @@ impl<'a> SecondOrderJoint<'a> {
                 hessian[i][j] += chain_hessian[i][j];
             }
         }
+        // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+        model
+            .residual_fold()
+            .fold_gradient_hessian(&mut gradient, &mut hessian, p);
         Ok((observation_nll_val, gradient, hessian))
     }
 }
@@ -6068,6 +6101,8 @@ pub fn observation_nll_joint_gradient(
     for i in 0..n {
         gradient[i] += chain_gradient[i];
     }
+    // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+    model.residual_fold().fold_gradient(&mut gradient, p);
     Ok((observation_nll_val, gradient))
 }
 
@@ -6395,6 +6430,10 @@ group-aware yet"
             }
         }
     }
+    // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+    model
+        .residual_fold()
+        .fold_gradient_hessian(&mut gradient, &mut hessian, p);
     Ok((observation_nll_val, gradient, hessian, endpoints))
 }
 
@@ -6866,6 +6905,10 @@ impl<'a> ConditionalJoint<'a> {
                 )
             })
             .collect();
+        // A residual relation's dependent slot (issue #98) is its source's and auxiliary's
+        // function, through every order, and carries no derivative of its own; composed on the
+        // base scales, before any residual-effect binding scales a slot.
+        model.compose_residual_relation_duals(&mut sigma_duals);
         // Issue #81 axis 3 phase 4b: a Subject-level residual-effect binding's `sigma_eff = sigma_base
         // * exp(effect)` composition, applied to the already-seeded `sigma_base` dual. Since `effect`
         // is an ordinary eta coordinate, `seed_residual_log_positive_through`'s identity chart
@@ -7028,6 +7071,10 @@ pub fn conditional_nll_joint_hessian_vector_jet(
             )
         })
         .collect();
+    // A residual relation's dependent slot (issue #98) is its source's and auxiliary's
+    // function, through every order, and carries no derivative of its own; composed on the
+    // base scales, before any residual-effect binding scales a slot.
+    model.compose_residual_relation_duals(&mut sigma_duals);
     // Issue #81 axis 3 phase 4b: same `sigma_eff = sigma_base * exp(effect)` patch as
     // `conditional_nll_joint_derivatives_through_order`'s own doc comment — `effect` is an
     // ordinary eta coordinate, unrelated to the trailing direction column `t`, so `direction` is

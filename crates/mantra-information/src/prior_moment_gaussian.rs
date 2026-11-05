@@ -317,9 +317,17 @@ pub(crate) fn prior_moment_law(
     for (i, r) in records.iter().enumerate() {
         let endpoint = &plan.endpoints[r.endpoint];
         let full = endpoint.residual_range.start;
-        if let Some(ordinal) = layout.free_residual.iter().position(|&f| f == full) {
+        if layout.slot_rows.is_empty() {
+            if let Some(ordinal) = layout.free_residual.iter().position(|&f| f == full) {
+                let sigma = endpoint.residual.scale_value(0);
+                dvar[free_residual_offset + ordinal][i] = 2.0 * sigma * chart[full].0;
+            }
+        } else {
+            // A residual relation (issue #98): the scale's row over the free coordinates.
             let sigma = endpoint.residual.scale_value(0);
-            dvar[free_residual_offset + ordinal][i] = 2.0 * sigma * chart[full].0;
+            for &(ordinal, derivative) in &layout.slot_rows[full] {
+                dvar[free_residual_offset + ordinal][i] += 2.0 * sigma * derivative;
+            }
         }
     }
     let mut dv = vec![vec![vec![0.0; n]; n]; d];

@@ -567,6 +567,51 @@ pub fn domain_name(domain: ParameterDomain) -> String {
     }
 }
 
+/// The map of a relation between residual parameters. A residual scale is on the log chart, so a
+/// factor or an ordering between two of them is a ratio (`log B = log A + log F`, or `+- log(1 +
+/// D)`); a residual parameter on any other chart (a bias, a probability, a shape) is related only
+/// by `same`.
+fn residual_map(
+    relation: &ParameterRelation,
+    domain: ParameterDomain,
+) -> Result<(RelationMap, Option<ParameterDomain>)> {
+    if relation.kind == RelationKind::Same {
+        return map_for(relation, domain);
+    }
+    if !matches!(
+        domain,
+        ParameterDomain::Positive | ParameterDomain::Nonnegative
+    ) {
+        return Err(refuse(
+            relation,
+            format!(
+                "residual parameters on a {} domain are related only by `same`; a factor or an \
+                 ordering relates residual scales, which are on the log chart",
+                domain_name(domain)
+            ),
+        ));
+    }
+    if relation.kind.is_ordering() {
+        match relation.form {
+            None | Some(RelationForm::Ratio) => {}
+            Some(form) => {
+                return Err(refuse(
+                    relation,
+                    format!(
+                        "residual scales are on the log chart, so an ordering between them is a \
+                         ratio; form {} is refused",
+                        form.name()
+                    ),
+                ))
+            }
+        }
+        let mut ratio = relation.clone();
+        ratio.form = Some(RelationForm::Ratio);
+        return map_for(&ratio, ParameterDomain::Positive);
+    }
+    map_for(relation, ParameterDomain::Positive)
+}
+
 /// Whether the auxiliary's unit must be dimensionless (a factor or ratio) or the source's own.
 fn auxiliary_is_dimensionless(map: &RelationMap) -> bool {
     !matches!(map, RelationMap::Shift { .. })
@@ -652,13 +697,7 @@ fn resolve(model: &ScientificModel, with_values: bool) -> Result<Vec<CompiledPar
         let role = first_source.role;
         let target = match role {
             ParameterRole::Structural => RelationTarget::Structural,
-            ParameterRole::Residual => {
-                return Err(MantraError::Unsupported(format!(
-                    "parameter relation {}: relations between residual parameters are not yet \
-                     executable",
-                    relation.id.0
-                )))
-            }
+            ParameterRole::Residual => RelationTarget::Residual,
             other => {
                 return Err(refuse(
                     relation,
@@ -670,7 +709,10 @@ fn resolve(model: &ScientificModel, with_values: bool) -> Result<Vec<CompiledPar
             }
         };
         let domain = first_source.domain;
-        let (map, auxiliary_domain) = map_for(relation, domain)?;
+        let (map, auxiliary_domain) = match target {
+            RelationTarget::Residual => residual_map(relation, domain)?,
+            _ => map_for(relation, domain)?,
+        };
         let mut pairs = Vec::with_capacity(relation.dependent.len());
         for (dependent_id, source_id) in relation.dependent.iter().zip(&relation.source) {
             let dependent = lookup(dependent_id, "dependent")?;
@@ -1028,7 +1070,11 @@ pub fn auxiliary_requirement(
                 format!("source {} is not a declared parameter", first.0),
             )
         })?;
-    let (map, domain) = map_for(relation, source.domain)?;
+    let (map, domain) = if source.role == ParameterRole::Residual {
+        residual_map(relation, source.domain)?
+    } else {
+        map_for(relation, source.domain)?
+    };
     Ok(domain.map(|domain| {
         let unit = if auxiliary_is_dimensionless(&map) {
             "1".to_string()
@@ -1098,6 +1144,337 @@ pub fn complete_after_transfer(
 fn set_value(model: &mut ScientificModel, id: &SemanticId, value: f64) {
     if let Some(parameter) = model.parameters.iter_mut().find(|p| p.id == *id) {
         parameter.value = value;
+    }
+}
+
+/// How a relation between residual parameters reaches the plan's residual coordinates (issue #98).
+///
+/// A residual relation is not lowered: each endpoint keeps reading its own residual slot, and a
+/// dependent's slot keeps its place in `residual_parameter_ids()` but owns no coordinate (it is
+/// left out of the free residual coordinates as a held one is). Its value is its relation's, and on
+/// its own chart its coordinate is a sum of functions of one coordinate each,
+/// `l_B = c_A + lambda(c_D)` (`lambda = log F` for a factor, `+- log(1 + D)` for an ordering, none
+/// for `same`; a chain flattens to its root source). A derivative an engine site computed with
+/// respect to the slot's own coordinate is folded onto those coordinates through `J`, the map from
+/// coordinates to slots: a gradient becomes `J^T g`, a Hessian `J^T H J` plus each term's
+/// curvature `lambda'' g_B` on the diagonal, a metric `J^T I J`, a direction `J v`. Every
+/// dependent's own row and column is zero afterwards, so folding twice changes nothing, and a plan
+/// with no residual relation has an empty fold that changes nothing at all.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ResidualFold {
+    /// Per dependent, in relation order: its residual slot and its terms `(slot, lambda',
+    /// lambda'')`, each a non-dependent slot.
+    pub entries: Vec<(usize, Vec<FoldTerm>)>,
+}
+
+/// One term of a dependent residual slot's coordinate: `(slot, lambda', lambda'')`.
+pub type FoldTerm = (usize, f64, f64);
+
+impl ResidualFold {
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Whether residual slot `slot` is a dependent's.
+    pub fn is_dependent(&self, slot: usize) -> bool {
+        self.entries.iter().any(|(s, _)| *s == slot)
+    }
+
+    /// Per dependent, its slot and the full-width row of `J` (`offset` + slot indexing).
+    fn rows(&self, n: usize, offset: usize) -> Vec<(usize, Vec<f64>)> {
+        self.entries
+            .iter()
+            .map(|(slot, terms)| {
+                let mut row = vec![0.0; n];
+                for &(k, d1, _) in terms {
+                    row[offset + k] += d1;
+                }
+                (offset + slot, row)
+            })
+            .collect()
+    }
+
+    /// `g <- J^T g`, the dependents' entries zeroed.
+    pub fn fold_gradient(&self, gradient: &mut [f64], offset: usize) {
+        if self.is_empty() {
+            return;
+        }
+        let n = gradient.len();
+        for (dependent, row) in self.rows(n, offset) {
+            let g = gradient[dependent];
+            gradient[dependent] = 0.0;
+            for (i, w) in row.iter().enumerate() {
+                if *w != 0.0 {
+                    gradient[i] += w * g;
+                }
+            }
+        }
+    }
+
+    /// `(g, H) <- (J^T g, J^T H J + sum_B lambda''_B g_B)`, both at the same point; the
+    /// dependents' rows and columns zeroed.
+    pub fn fold_gradient_hessian(
+        &self,
+        gradient: &mut [f64],
+        hessian: &mut [Vec<f64>],
+        offset: usize,
+    ) {
+        if self.is_empty() {
+            return;
+        }
+        for (slot, terms) in &self.entries {
+            let g = gradient[offset + slot];
+            for &(k, _, d2) in terms {
+                hessian[offset + k][offset + k] += d2 * g;
+            }
+        }
+        self.fold_metric(hessian, offset);
+        self.fold_gradient(gradient, offset);
+    }
+
+    /// `M <- J^T M J`, the dependents' rows and columns zeroed: the fold of an expected
+    /// information or any other matrix with no curvature term.
+    pub fn fold_metric(&self, matrix: &mut [Vec<f64>], offset: usize) {
+        if self.is_empty() {
+            return;
+        }
+        let n = matrix.len();
+        let rows = self.rows(n, offset);
+        // Columns: M J.
+        for line in matrix.iter_mut() {
+            for (dependent, row) in &rows {
+                let value = line[*dependent];
+                line[*dependent] = 0.0;
+                for (j, w) in row.iter().enumerate() {
+                    if *w != 0.0 {
+                        line[j] += w * value;
+                    }
+                }
+            }
+        }
+        // Rows: J^T (M J).
+        for (dependent, row) in &rows {
+            let line = std::mem::replace(&mut matrix[*dependent], vec![0.0; n]);
+            for (i, w) in row.iter().enumerate() {
+                if *w != 0.0 {
+                    for (j, value) in line.iter().enumerate() {
+                        matrix[i][j] += w * value;
+                    }
+                }
+            }
+        }
+    }
+
+    /// `v <- J v`: a direction over the coordinates written over the slots, each dependent's
+    /// entry the first-order change of its slot coordinate.
+    pub fn forward_direction(&self, direction: &mut [f64], offset: usize) {
+        if self.is_empty() {
+            return;
+        }
+        for (slot, terms) in &self.entries {
+            direction[offset + slot] = terms
+                .iter()
+                .map(|&(k, d1, _)| d1 * direction[offset + k])
+                .sum();
+        }
+    }
+}
+
+impl RelationMap {
+    /// [`RelationMap::value`] on dual numbers: a relation's dependent as its source's and
+    /// auxiliary's function, through every order the dual carries.
+    pub fn dual<T: crate::DualNumber>(&self, a: &T, x: &T) -> T {
+        let dimension = a.dimension();
+        let one = T::constant(1.0, dimension);
+        let constant = |value: f64| T::constant(value, dimension);
+        let scaled = |distance: &T, upward: bool| {
+            let s = one.add(x);
+            if upward {
+                distance.multiply(&s)
+            } else {
+                distance.divide(&s)
+            }
+        };
+        match *self {
+            Self::Identity => a.clone(),
+            Self::Scale => a.multiply(x),
+            Self::Shift { sign } => {
+                if sign > 0.0 {
+                    a.add(x)
+                } else {
+                    a.subtract(x)
+                }
+            }
+            Self::LowerRatio { lower, upward } => {
+                if lower == 0.0 {
+                    scaled(a, upward)
+                } else {
+                    constant(lower).add(&scaled(&a.subtract(&constant(lower)), upward))
+                }
+            }
+            Self::UpperRatio { upper, upward } => {
+                constant(upper).subtract(&scaled(&constant(upper).subtract(a), !upward))
+            }
+            Self::OddsRatio {
+                lower,
+                upper,
+                upward,
+            } => {
+                let odds = a
+                    .subtract(&constant(lower))
+                    .divide(&constant(upper).subtract(a));
+                let r = scaled(&odds, upward);
+                constant(upper).subtract(&constant(upper - lower).divide(&one.add(&r)))
+            }
+        }
+    }
+}
+
+impl crate::ExecutableModelPlan {
+    /// Whether `id` is the auxiliary of a relation between residual parameters (issue #98): a
+    /// residual coordinate no endpoint reads, on its own domain's chart.
+    pub fn is_residual_relation_auxiliary(&self, id: &SemanticId) -> bool {
+        self.parameter_relations.iter().any(|relation| {
+            relation.target == RelationTarget::Residual && relation.auxiliary.as_ref() == Some(id)
+        })
+    }
+
+    /// The relations between residual parameters' auxiliaries, in relation order: the residual
+    /// coordinates after every endpoint's own.
+    pub fn residual_relation_auxiliaries(&self) -> Vec<SemanticId> {
+        self.parameter_relations
+            .iter()
+            .filter(|relation| relation.target == RelationTarget::Residual)
+            .filter_map(|relation| relation.auxiliary.clone())
+            .collect()
+    }
+
+    /// Whether `id` is the dependent of a relation between residual parameters.
+    pub fn is_residual_relation_dependent(&self, id: &SemanticId) -> bool {
+        self.parameter_relations.iter().any(|relation| {
+            relation.target == RelationTarget::Residual
+                && relation.dependents().any(|dependent| dependent == id)
+        })
+    }
+
+    /// The fold of the residual relations at the plan's current values ([`ResidualFold`]).
+    pub fn residual_fold(&self) -> ResidualFold {
+        let relations: Vec<&CompiledParameterRelation> = self
+            .parameter_relations
+            .iter()
+            .filter(|relation| relation.target == RelationTarget::Residual)
+            .collect();
+        if relations.is_empty() {
+            return ResidualFold::default();
+        }
+        let ids = self.residual_parameter_ids();
+        let slot = |id: &SemanticId| {
+            ids.iter()
+                .position(|candidate| candidate == id)
+                .expect("a residual relation's member is a residual coordinate")
+        };
+        let mut terms_of: BTreeMap<SemanticId, Vec<(usize, f64, f64)>> = BTreeMap::new();
+        let mut entries = Vec::new();
+        for relation in relations {
+            let auxiliary_term = relation.auxiliary.as_ref().map(|auxiliary| {
+                let parameter = self
+                    .model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *auxiliary)
+                    .expect("resolved auxiliary");
+                let value = parameter.value;
+                let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(value);
+                // `lambda = log g(x)` with `g = x` (a factor) or `1 + x` / `1/(1 + x)` (a ratio
+                // ordering): `lambda' = g'/g`, `lambda'' = g''/g - (g'/g)^2` through the chart.
+                let (sign, base) = match relation.map {
+                    RelationMap::Scale => (1.0, value),
+                    RelationMap::LowerRatio { upward, .. } => {
+                        (if upward { 1.0 } else { -1.0 }, 1.0 + value)
+                    }
+                    other => unreachable!("a residual relation's map is a ratio, not {other:?}"),
+                };
+                let first = d1 / base;
+                (
+                    slot(auxiliary),
+                    sign * first,
+                    sign * (d2 / base - first * first),
+                )
+            });
+            for (dependent, source) in &relation.pairs {
+                let mut terms = terms_of
+                    .get(source)
+                    .cloned()
+                    .unwrap_or_else(|| vec![(slot(source), 1.0, 0.0)]);
+                if let Some(term) = auxiliary_term {
+                    terms.push(term);
+                }
+                entries.push((slot(dependent), terms.clone()));
+                terms_of.insert(dependent.clone(), terms);
+            }
+        }
+        ResidualFold { entries }
+    }
+
+    /// Per residual slot, its first derivative over the free residual coordinates: `(ordinal in
+    /// free_residual_indices, d value / d coordinate)`. A free slot's is its own chart's, a held
+    /// one has none, and a residual relation's dependent (issue #98) has its relation's, through
+    /// the coordinates of its source and auxiliary that are free. What a first-order consumer of the
+    /// residual scales (a first-order Gaussian law) reads instead of the slot's own chart.
+    pub fn residual_slot_rows(&self) -> Vec<Vec<(usize, f64)>> {
+        let chart = self.residual_chart_derivatives();
+        let free = self.free_residual_indices();
+        let ordinal = |slot: usize| free.iter().position(|&f| f == slot);
+        let fold = self.residual_fold();
+        (0..chart.len())
+            .map(|slot| {
+                if let Some((_, terms)) = fold.entries.iter().find(|(s, _)| *s == slot) {
+                    terms
+                        .iter()
+                        .filter_map(|&(k, d1, _)| ordinal(k).map(|c| (c, chart[slot].0 * d1)))
+                        .collect()
+                } else {
+                    ordinal(slot)
+                        .map(|c| vec![(c, chart[slot].0)])
+                        .unwrap_or_default()
+                }
+            })
+            .collect()
+    }
+
+    /// Writes every residual relation's dependent dual from its source's and auxiliary's, in
+    /// relation order, over duals indexed by residual slot: what a seeding site does after seeding
+    /// every slot on its own chart, so a dependent carries its relation's derivatives and none of
+    /// its own.
+    pub fn compose_residual_relation_duals<T: crate::DualNumber>(&self, duals: &mut [T]) {
+        if !self
+            .parameter_relations
+            .iter()
+            .any(|relation| relation.target == RelationTarget::Residual)
+        {
+            return;
+        }
+        let ids = self.residual_parameter_ids();
+        let slot = |id: &SemanticId| {
+            ids.iter()
+                .position(|candidate| candidate == id)
+                .expect("a residual relation's member is a residual coordinate")
+        };
+        for relation in self
+            .parameter_relations
+            .iter()
+            .filter(|relation| relation.target == RelationTarget::Residual)
+        {
+            let x = relation
+                .auxiliary
+                .as_ref()
+                .map(|auxiliary| duals[slot(auxiliary)].clone());
+            for (dependent, source) in &relation.pairs {
+                let a = duals[slot(source)].clone();
+                let x = x.clone().unwrap_or_else(|| T::constant(0.0, a.dimension()));
+                duals[slot(dependent)] = relation.map.dual(&a, &x);
+            }
+        }
     }
 }
 
@@ -1209,6 +1586,17 @@ pub(crate) fn check_relation_reads(
                     transform.id.0, shape.name
                 ),
             )?;
+        }
+    }
+    // A `sigma` leaf reads a residual scale structurally through a shadow coordinate seeded on
+    // its own slot (issue #97), which a residual relation's dependent does not own.
+    let value =
+        serde_json::to_value(model).map_err(|e| MantraError::Serialization(e.to_string()))?;
+    let mut leaves = Vec::new();
+    crate::collect_op_objects(&value, "sigma", &mut leaves);
+    for leaf in leaves {
+        if let Some(id) = leaf.get("id").and_then(serde_json::Value::as_str) {
+            refuse_named(&SemanticId(id.into()), "a `sigma` leaf".into())?;
         }
     }
     if let Some(frem) = &model.frem {
@@ -1556,6 +1944,45 @@ mod tests {
                 "random effects",
             ),
         ];
+        let residual = |id: &str, value: f64, unit: &str, domain: Value| {
+            parameter(id, value, unit, domain, "residual")
+        };
+        let cases = cases.into_iter().chain([
+            (
+                document(
+                    &[
+                        residual("S2", 0.06, "1", json!("nonnegative")),
+                        residual("D", 0.5, "1", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["S2"],
+                            "source": ["SIGMA_PROP"], "auxiliary": "D", "form": "difference"}]),
+                ),
+                "an ordering between them is a ratio",
+            ),
+            (
+                document(
+                    &[
+                        residual("B1", 0.2, "1", json!("real")),
+                        residual("B2", 0.4, "1", json!("real")),
+                        residual("F", 2.0, "1", json!("real")),
+                    ],
+                    json!([{"id": "R", "kind": "factor", "dependent": ["B2"],
+                            "source": ["B1"], "auxiliary": "F"}]),
+                ),
+                "related only by `same`",
+            ),
+            (
+                document(
+                    &[
+                        residual("S2", 0.15, "1", json!("nonnegative")),
+                        structural("D", 0.5, "1", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["S2"],
+                            "source": ["SIGMA_PROP"], "auxiliary": "D"}]),
+                ),
+                "it must have its relation's role",
+            ),
+        ]);
         for (document, expected) in cases {
             let error = compile_error(&document);
             assert!(

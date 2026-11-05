@@ -172,7 +172,17 @@ fn source_chart(fit: &FitResult, id: &str) -> Result<(String, ParameterDomain, f
         .iter()
         .find(|p| p.id.0 == id)
         .ok_or_else(|| refused(format!("the source fit has no parameter `{id}`")))?;
-    let chart = if parameter.role == ParameterRole::Residual {
+    // A residual relation's auxiliary (issue #98) is on its own domain's chart.
+    let auxiliary = fit.model.parameter_relations.iter().any(|relation| {
+        relation.block.is_none()
+            && relation.auxiliary.as_ref().is_some_and(|a| a.0 == id)
+            && fit
+                .model
+                .parameters
+                .iter()
+                .any(|p| p.role == ParameterRole::Residual && relation.source.contains(&p.id))
+    });
+    let chart = if parameter.role == ParameterRole::Residual && !auxiliary {
         residual_chart_domain(parameter.domain)
     } else {
         parameter.domain
@@ -188,7 +198,7 @@ fn target_chart(plan: &ExecutableModelPlan, id: &str) -> Result<ParameterDomain>
         .find(|p| p.id.0 == id)
         .ok_or_else(|| refused(format!("the destination model has no parameter `{id}`")))?;
     Ok(if parameter.role == ParameterRole::Residual {
-        residual_chart_domain(parameter.domain)
+        plan.residual_coordinate_domain(&parameter.id)
     } else {
         parameter.domain
     })

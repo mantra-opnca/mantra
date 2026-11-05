@@ -423,6 +423,7 @@ fn subject_closure(
     // M = I + sum_j w_j G_j G_j^T as local jets.
     let free_residual = plan.free_residual_indices();
     let chart = plan.residual_chart_derivatives();
+    let fold = plan.residual_fold();
     let mut m: Vec<Vec<Local>> = (0..q)
         .map(|k| {
             (0..q)
@@ -482,8 +483,28 @@ fn subject_closure(
             let mut s = Local::constant(0.0, d);
             if endpoint.residual_range.contains(&full) {
                 s.v = residual.scale_value(scale);
-                if let Some(ordinal) = free_residual.iter().position(|&ri| ri == full) {
-                    let i = plan.free_fixed_indices().len() + ordinal;
+                let base = plan.free_fixed_indices().len();
+                if let Some((_, terms)) = fold.entries.iter().find(|(slot, _)| *slot == full) {
+                    // A residual relation's dependent (issue #98): `l_B = sum lambda_k(c_k)`, so
+                    // its scale's local jet is the chart's through each free term's lambda.
+                    let free_terms: Vec<(usize, f64, f64)> = terms
+                        .iter()
+                        .filter_map(|&(k, d1, d2)| {
+                            free_residual
+                                .iter()
+                                .position(|&ri| ri == k)
+                                .map(|ordinal| (base + ordinal, d1, d2))
+                        })
+                        .collect();
+                    for &(i, d1, d2) in &free_terms {
+                        s.g[i] += chart[full].0 * d1;
+                        s.h[i][i] += chart[full].0 * d2;
+                        for &(j, e1, _) in &free_terms {
+                            s.h[i][j] += chart[full].1 * d1 * e1;
+                        }
+                    }
+                } else if let Some(ordinal) = free_residual.iter().position(|&ri| ri == full) {
+                    let i = base + ordinal;
                     s.g[i] = chart[full].0;
                     s.h[i][i] = chart[full].1;
                 }

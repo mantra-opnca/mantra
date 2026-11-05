@@ -555,6 +555,9 @@ pub(crate) struct Layout {
     q: usize,
     pub(crate) free_fixed: Vec<usize>,
     pub(crate) free_residual: Vec<usize>,
+    /// Each residual slot's row over the free residual coordinates where the plan relates residual
+    /// parameters (issue #98); empty otherwise, and every slot then reads its own chart.
+    pub(crate) slot_rows: Vec<Vec<(usize, f64)>>,
     chart: Vec<(f64, f64, f64, f64)>,
     omega: Vec<Vec<f64>>,
     omega_derivatives: Vec<Vec<Vec<f64>>>,
@@ -607,6 +610,11 @@ impl Layout {
             free_fixed,
             free_residual,
             chart: plan.residual_chart_derivatives(),
+            slot_rows: if plan.residual_fold().is_empty() {
+                Vec::new()
+            } else {
+                plan.residual_slot_rows()
+            },
             omega: plan.omega.clone(),
             omega_derivatives,
             pi,
@@ -793,10 +801,20 @@ pub(crate) fn record_terms_at<S: Real>(
             dvar[a] = dvar_df * f0_gradient[a];
         }
     }
-    for (c, &ri) in layout.free_residual.iter().enumerate() {
-        if endpoint.residual_range.contains(&ri) {
-            let s = ri - endpoint.residual_range.start;
-            dvar[p + c] = dvar_dscale[s] * S::constant(layout.chart[ri].0);
+    if layout.slot_rows.is_empty() {
+        for (c, &ri) in layout.free_residual.iter().enumerate() {
+            if endpoint.residual_range.contains(&ri) {
+                let s = ri - endpoint.residual_range.start;
+                dvar[p + c] = dvar_dscale[s] * S::constant(layout.chart[ri].0);
+            }
+        }
+    } else {
+        // A residual relation (issue #98): each of the endpoint's slots through its row over the
+        // free coordinates, a dependent's through its source's and auxiliary's.
+        for (s, ri) in endpoint.residual_range.clone().enumerate() {
+            for &(c, derivative) in &layout.slot_rows[ri] {
+                dvar[p + c] = dvar[p + c] + dvar_dscale[s] * S::constant(derivative);
+            }
         }
     }
     Ok(RecordTerms {
