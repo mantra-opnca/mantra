@@ -1852,7 +1852,13 @@ coordinate the relation adds: the factor `F`, or the gap `D` an ordering is writ
 of dependents shares its one auxiliary, so `factor` over `n` pairs fits one scalar where the
 untied model fits `n` parameters. The gap is `positive` for a strict ordering and `nonnegative`
 for `le`/`ge`, whose square chart reaches `D = 0`, equality, at a finite coordinate: a fit can land
-exactly on `B = A`, where a strict ordering's coordinate runs off to minus infinity. The map from
+exactly on `B = A`, where a strict ordering's coordinate runs off to minus infinity. On the
+square chart `D = u^2` the expected information along `u` vanishes at `u = 0` together with the
+gradient, so a fit whose optimum is the boundary was never certified by the metric-norm gradient
+test (every `nonnegative` parameter shared this, issue #190); the trust region's metric now takes
+the chart's own curvature, `(d^2 D/du^2) dNLL/dD = g_u/u`, at every square-chart coordinate the
+objective falls toward (`chart::add_boundary_curvature`), the term the pullback of the observed
+Hessian keeps and the metric drops, and such a fit converges at the boundary. The map from
 `(A, D)` to `B` depends on the members' shared domain and, where more than one is defensible, on a
 declared `form` that is never defaulted:
 

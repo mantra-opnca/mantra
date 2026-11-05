@@ -9,7 +9,7 @@
 
 Does a declared parameter relation (`same`, `factor`, `lt`/`le`/`gt`/`ge`; `docs/model-ir.md` "Parameter relations") fit what it declares, and report its dependents honestly? Each scenario fits the same simulated replicates under the relation and under the untied model that is its naive control, every fit `mantra fit` with the default `Rtr` and its default uncertainty. The data are simulated by NumPy from the closed-form one-compartment oral model (`validation/scripts/parameter_relations_evidence.py`); no MANTRA code computes a datum. The exactness of the lowering and the folds (objective, gradient and Hessian against the model written by hand or against differences of the objective) is held by `crates/mantra-information/tests/parameter_relations.rs`; this page is what the relations do to a fit.
 
-Replicates per arm: **2**. Revision: `e29d75ffa1416e55a09bb340bd7c750e38028165` (working tree dirty).
+Replicates per arm: **2**. Revision: `8dadc154e3e188fc9eb94dc475d647004ddd8757` (working tree dirty).
 
 ![Ka estimates, likelihood ratios and coverage](assets/parameter_relations-smoke.png)
 
@@ -57,7 +57,7 @@ Two endpoints on one prediction, each a proportional error of `0.12` in truth, f
 
 | Arm | Converged | Mean iterations | Mean `S2` | Uncertainty qualified |
 |---|---:|---:|---:|---:|
-| `ge` (square-chart gap) | 2/2 | 57 | 0.119 | 1/2 |
+| `ge` (square-chart gap) | 2/2 | 26 | 0.119 | 0/2 |
 | `gt` (log-chart gap) | 2/2 | 37 | 0.119 | 1/2 |
 | `same` | 2/2 | 10.5 | 0.1186 | 2/2 |
 | untied (control) | 2/2 | 10.5 | 0.1186 | 2/2 |
@@ -66,7 +66,7 @@ Where the gap lands (`D < 1e-4`), and how often `S2` equals `S1` to the bit:
 
 | Arm | Gap below 1e-4 | `S2 == S1` exactly | Smallest gap |
 |---|---:|---:|---:|
-| `ge` (square-chart gap) | 1/2 | 1/2 | 1.19e-23 |
+| `ge` (square-chart gap) | 1/2 | 0/2 | 1.26e-13 |
 | `gt` (log-chart gap) | 1/2 | 0/2 | 5.7e-11 |
 
 The likelihood ratio `2 (NLL_relation - NLL_untied)` over the replicates both fits converged on:
@@ -117,7 +117,7 @@ Two groups of 30 subjects, `[CL_B, V_B] = F [CL_A, V_A]` with `F = 1.5` (`CL_A =
 
 ## Tolerances
 
-Declared in the driver before the first full run; `verify_parameter_relations.py` holds the full report to them:
+Declared in the driver before the first full run:
 
 ```json
 {

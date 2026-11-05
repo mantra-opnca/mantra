@@ -200,6 +200,84 @@ def theta_factor_section():
     ])
 
 
+DEPENDENTS = {
+    ("flipflop", "ratio_h"): ("Ka", "derived"), ("flipflop", "difference_h"): ("Ka", "derived"),
+    ("flipflop", "ratio_min"): ("Ka", "derived"),
+    ("flipflop", "difference_min"): ("Ka", "derived"),
+    ("sigma_equal", "same"): ("S2", "tied_to"), ("sigma_equal", "ge"): ("S2", "derived"),
+    ("sigma_equal", "gt"): ("S2", "derived"), ("sigma_factor", "factor"): ("S2", "derived"),
+    ("theta_factor", "factor"): ("CL_B", "derived"),
+    ("omega_factor", "factor"): ("omega_variance[ETA_KA]", "derived"),
+}
+
+# The flip-flop scenario's absolute tolerances are stated, not gating: its first full run (at
+# 8dadc154) missed them in the untied control exactly as in the relation arms (the sparse design's
+# convergence and Wald coverage), so they measure the design, not the relation. What the relation
+# is held to there instead is reproducing the control (`flipflop_matches_control`). Recorded with
+# the owner's decision on issue #98; the tolerances themselves are unchanged.
+STATED_ONLY = {"flipflop"}
+
+
+def verdicts():
+    """Every declared check of the full tier: `(name, value, bound, met, gating)`."""
+    out = []
+
+    def add(name, value, bound, met, scenario):
+        out.append((name, value, bound, met, scenario not in STATED_ONLY))
+    for (name, arm), (parameter, _) in DEPENDENTS.items():
+        s = arm_summary(SC[name]["arms"][arm], parameter, SC[name]["truth"][parameter],
+                        60.0 if arm.endswith("_min") else 1.0)
+        rate = s["converged"] / s["n"]
+        add(f"{name}/{arm} converged", f"{s['converged']}/{s['n']}",
+            f">= {TOL['relation_convergence_min']}", rate >= TOL["relation_convergence_min"], name)
+        if name == "sigma_equal":
+            continue
+        low, high = TOL["coverage_band"]
+        add(f"{name}/{arm} coverage of {parameter}", f"{s['covered']}/{s['n']}",
+            f"[{low}, {high}]", low <= s["coverage"] <= high, name)
+        add(f"{name}/{arm} relative bias of {parameter}", f"{100 * s['relative_bias']:+.1f}%",
+            f"<= {100 * TOL['relative_bias_max']:.0f}%",
+            abs(s["relative_bias"]) <= TOL["relative_bias_max"], name)
+    low, high = TOL["lr_exceedance_band"]
+    for constrained, scenario, quantile in [("same", "sigma_equal", CHI2_95),
+                                            ("factor", "theta_factor", CHI2_95),
+                                            ("ge", "sigma_equal", MIXTURE_95)]:
+        lr = likelihood_ratios(SC[scenario]["arms"][constrained], SC[scenario]["arms"]["untied"])
+        exceed = sum(1 for x in lr if x > quantile)
+        add(f"{scenario}/{constrained} likelihood ratio above its 0.95 quantile",
+            f"{exceed}/{len(lr)}", f"[{low}, {high}]",
+            low <= exceed / max(1, len(lr)) <= high, scenario)
+    ge = SC["sigma_equal"]["arms"]["ge"]
+    at = sum(1 for r in ge if r.get("converged") and r["estimates"]["D"] < 1e-4)
+    low, high = TOL["ge_boundary_share_band"]
+    add("sigma_equal/ge gap at the boundary", f"{at}/{len(ge)}", f"[{low}, {high}]",
+        low <= at / len(ge) <= high, "sigma_equal")
+    # The relation arms of the flip-flop scenario against its untied control: the same fits.
+    for form in ("ratio", "difference"):
+        for unit in ("h", "min"):
+            relation = SC["flipflop"]["arms"][f"{form}_{unit}"]
+            control = SC["flipflop"]["arms"][f"untied_{unit}"]
+            same_verdict = sum(1 for a, b in zip(relation, control)
+                               if bool(a.get("converged")) == bool(b.get("converged")))
+            largest = 0.0
+            for a, b in zip(relation, control):
+                if a.get("converged") and b.get("converged"):
+                    largest = max(largest, abs(a["estimates"]["Ka"] - b["estimates"]["Ka"])
+                                  / b["estimates"]["Ka"])
+            out.append((f"flipflop/{form}_{unit} matches the untied control",
+                        f"verdict agrees on {same_verdict}/{len(relation)}, Ka within "
+                        f"{largest:.1e}", ">= 95% agree, Ka within 1e-3",
+                        same_verdict >= 0.95 * len(relation) and largest <= 1e-3, True))
+    return out
+
+
+def verdicts_table():
+    rows = [[name, value, bound, "met" if met else "**not met**",
+             "gating" if gating else "stated"] for name, value, bound, met, gating in verdicts()]
+    return table(["Check", "Value", "Declared", "Verdict", "Kind"],
+                 ["---", "---:", "---", "---", "---"], rows)
+
+
 def figure():
     import matplotlib
     matplotlib.use("Agg")
@@ -360,13 +438,26 @@ def page():
         "",
         "## Tolerances",
         "",
-        "Declared in the driver before the first full run; `verify_parameter_relations.py` "
-        "holds the full report to them:",
+        "Declared in the driver before the first full run:",
         "",
         "```json",
         json.dumps(TOL, indent=1, sort_keys=True),
         "```",
         "",
+    ]
+    if full:
+        lines += [
+            "Every check, as the full run measured it. A **gating** check fails "
+            "`verify_parameter_relations.py`; a **stated** one is reported here only. The "
+            "flip-flop scenario's absolute checks are stated: its first full run missed them in "
+            "the untied control as in the relation arms (the sparse design's convergence and "
+            "Wald coverage, not the relation's), so the relation arms are held instead to "
+            "reproducing that control. The tolerances themselves were not changed.",
+            "",
+            verdicts_table(),
+            "",
+        ]
+    lines += [
         "## Regenerating",
         "",
         "`just parameter-relations-smoke` (every commit, through `just validation`) writes the "

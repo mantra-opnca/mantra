@@ -6,10 +6,12 @@
 Both tiers: every scenario's every arm has its replicates, each with a convergence verdict or a
 named failure, and every dependent a relation fit reports carries its relation's tag. The full tier
 is also held to the tolerances the driver declared before its first run (`TOLERANCES`, copied into
-the report): each relation arm converges, each dependent's standard error covers at the declared
-rate, its estimate is unbiased within the declared share, the likelihood ratios follow their laws,
-`ge` reaches the boundary on about half the replicates, and the flip-flop fits are the same fits in
-hours and in minutes.
+the report), as `render_parameter_relations.verdicts` lists them: each relation arm converges, each
+dependent's standard error covers at the declared rate, its estimate is unbiased within the
+declared share, the likelihood ratios follow their laws, `ge` reaches the boundary on about half
+the replicates, and the flip-flop fits are the same fits in hours and in minutes and the same as
+the untied control's. The flip-flop scenario's absolute checks are stated, not gating (see the
+renderer's `STATED_ONLY`).
 """
 import argparse
 import math
@@ -40,15 +42,7 @@ def check(condition, message):
         failures.append(message)
 
 
-DEPENDENTS = {
-    ("flipflop", "ratio_h"): ("Ka", "derived"), ("flipflop", "difference_h"): ("Ka", "derived"),
-    ("flipflop", "ratio_min"): ("Ka", "derived"),
-    ("flipflop", "difference_min"): ("Ka", "derived"),
-    ("sigma_equal", "same"): ("S2", "tied_to"), ("sigma_equal", "ge"): ("S2", "derived"),
-    ("sigma_equal", "gt"): ("S2", "derived"), ("sigma_factor", "factor"): ("S2", "derived"),
-    ("theta_factor", "factor"): ("CL_B", "derived"),
-    ("omega_factor", "factor"): ("omega_variance[ETA_KA]", "derived"),
-}
+DEPENDENTS = page.DEPENDENTS
 
 for name, scenario in SC.items():
     for arm, records in scenario["arms"].items():
@@ -64,33 +58,11 @@ for (name, arm), (parameter, kind) in DEPENDENTS.items():
                   f"{record['derivations'].get(parameter)}, not {kind}")
 
 if args.mode == "full":
-    for (name, arm), (parameter, _) in DEPENDENTS.items():
-        s = page.arm_summary(SC[name]["arms"][arm], parameter,
-                             SC[name]["truth"][parameter],
-                             60.0 if arm.endswith("_min") else 1.0)
-        check(s["converged"] / s["n"] >= TOL["relation_convergence_min"],
-              f"{name}/{arm}: converged {s['converged']}/{s['n']}")
-        if (name, arm) in {("sigma_equal", "ge"), ("sigma_equal", "gt"), ("sigma_equal", "same")}:
-            continue
-        low, high = TOL["coverage_band"]
-        check(low <= s["coverage"] <= high, f"{name}/{arm}: coverage {s['coverage']:.3f}")
-        check(abs(s["relative_bias"]) <= TOL["relative_bias_max"],
-              f"{name}/{arm}: relative bias {s['relative_bias']:+.3f}")
-    low, high = TOL["lr_exceedance_band"]
-    for constrained, control, scenario in [("same", "untied", "sigma_equal"),
-                                           ("factor", "untied", "theta_factor")]:
-        lr = page.likelihood_ratios(SC[scenario]["arms"][constrained],
-                                    SC[scenario]["arms"][control])
-        exceed = sum(1 for x in lr if x > page.CHI2_95) / max(1, len(lr))
-        check(low <= exceed <= high, f"{scenario} {constrained}: LR exceedance {exceed:.3f}")
-    lr_ge = page.likelihood_ratios(SC["sigma_equal"]["arms"]["ge"],
-                                   SC["sigma_equal"]["arms"]["untied"])
-    exceed = sum(1 for x in lr_ge if x > page.MIXTURE_95) / max(1, len(lr_ge))
-    check(low <= exceed <= high, f"sigma_equal ge: LR exceedance {exceed:.3f}")
-    ge = SC["sigma_equal"]["arms"]["ge"]
-    at = sum(1 for r in ge if r.get("converged") and r["estimates"]["D"] < 1e-4) / len(ge)
-    low, high = TOL["ge_boundary_share_band"]
-    check(low <= at <= high, f"sigma_equal ge: boundary share {at:.3f}")
+    for name, value, bound, met, gating in page.verdicts():
+        if gating:
+            check(met, f"{name}: {value} (declared {bound})")
+        elif not met:
+            print(f"stated, not met: {name}: {value} (declared {bound})")
     for form in ("ratio", "difference", "untied"):
         for a, b in zip(SC["flipflop"]["arms"][f"{form}_h"], SC["flipflop"]["arms"][f"{form}_min"]):
             if a.get("converged") and b.get("converged"):

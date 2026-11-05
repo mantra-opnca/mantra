@@ -176,6 +176,77 @@ pub(crate) fn canonicalize_residual_coordinates(model: &ExecutableModelPlan, res
     }
 }
 
+/// The chart-order positions of `coordinates` on a two-to-one square chart: a free `nonnegative`
+/// fixed effect, and a residual relation's `nonnegative` gap (issue #98).
+pub(crate) fn square_chart_positions(
+    model: &ExecutableModelPlan,
+    coordinates: &JointCoordinates,
+) -> Vec<usize> {
+    let domain_of = |id: &mantra_types::SemanticId| {
+        model
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == *id)
+            .map(|p| p.domain)
+    };
+    let layout = coordinates.layout();
+    let fixed = layout.range(crate::ParameterBlockKind::Fixed);
+    let residual = layout.range(crate::ParameterBlockKind::Residual);
+    let mut positions: Vec<usize> = model
+        .free_fixed_parameter_ids()
+        .iter()
+        .enumerate()
+        .filter(|(_, id)| domain_of(id) == Some(mantra_model::ParameterDomain::Nonnegative))
+        .map(|(k, _)| fixed.start + k)
+        .collect();
+    positions.extend(
+        model
+            .free_residual_parameter_ids()
+            .iter()
+            .enumerate()
+            .filter(|(_, id)| {
+                model.is_residual_relation_auxiliary(id)
+                    && domain_of(id) == Some(mantra_model::ParameterDomain::Nonnegative)
+            })
+            .map(|(k, _)| residual.start + k),
+    );
+    positions
+}
+
+/// Adds the chart's own curvature to the metric at each square-chart coordinate whose boundary is
+/// active (issues #98, #190), and returns the new factor; `None`, and the metric untouched, where
+/// none is. On `p = u^2` the expected information pulls back to `(dp/du)^2 I_p = 4 u^2 I_p`,
+/// which vanishes at `u = 0` with the gradient `g_u = 2 u g_p`: the metric norm of the gradient
+/// tends to the nonzero `g_p / sqrt(I_p)` however close the fit gets to the boundary, so a fit
+/// whose optimum is the boundary is never certified, and the trust region's inner solver, which
+/// weighs the coordinate by its metric entry, stops before resolving it. The term the pullback of
+/// the observed Hessian keeps and the metric drops is the chart's curvature, `(d^2p/du^2) g_p =
+/// 2 g_p = g_u / u`; where it is positive (the objective falls toward the boundary) it is added to
+/// the coordinate's metric entry. Where the objective rises toward the boundary, or at an interior
+/// optimum (`g_p = 0`), nothing is added.
+pub(crate) fn add_boundary_curvature(
+    model: &ExecutableModelPlan,
+    coordinates: &JointCoordinates,
+    point: &[f64],
+    gradient: &[f64],
+    metric: &mut [Vec<f64>],
+) -> Result<Option<Vec<Vec<f64>>>> {
+    let terms: Vec<(usize, f64)> = square_chart_positions(model, coordinates)
+        .into_iter()
+        .filter(|&i| point[i] != 0.0)
+        .map(|i| (i, gradient[i] / point[i]))
+        .filter(|&(_, term)| term > 0.0 && term.is_finite())
+        .collect();
+    if terms.is_empty() {
+        return Ok(None);
+    }
+    for (i, term) in terms {
+        metric[i][i] += term;
+    }
+    Ok(Some(mantra_model::cholesky(metric)?))
+}
+
 /// The phrase a trial refused at the fit's covariance pivot floor carries in its trace detail.
 pub(crate) const PIVOT_FLOOR_REFUSAL: &str = "is at the fit's covariance pivot floor";
 

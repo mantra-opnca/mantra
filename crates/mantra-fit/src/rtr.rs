@@ -1208,6 +1208,22 @@ impl<'a> RtrProblem<'a> {
 
     fn refresh_metric(&mut self) -> Result<()> {
         (self.metric, self.metric_factor) = self.metric_at_current_point()?;
+        self.add_boundary_curvature()
+    }
+
+    /// Adds each active square-chart boundary's curvature to the metric (issues #98, #190;
+    /// [`crate::chart::add_boundary_curvature`]), at the current point and gradient.
+    fn add_boundary_curvature(&mut self) -> Result<()> {
+        let point = self.coordinates.to_vec();
+        if let Some(factor) = crate::chart::add_boundary_curvature(
+            &self.run.model,
+            &self.coordinates,
+            &point,
+            &self.gradient,
+            &mut self.metric,
+        )? {
+            self.metric_factor = factor;
+        }
         Ok(())
     }
 
@@ -1256,7 +1272,7 @@ impl<'a> RtrProblem<'a> {
         self.gradient = next_grad;
         self.hessian_action = next_hessian_action;
         (self.metric, self.metric_factor) = metric;
-        Ok(())
+        self.add_boundary_curvature()
     }
 }
 
@@ -1368,6 +1384,7 @@ impl TrustRegionProblem for RtrProblem<'_> {
                 self.hessian_action = hessian_action;
                 self.metric = metric;
                 self.metric_factor = metric_factor;
+                self.add_boundary_curvature()?;
                 Ok(true)
             }
             Err(error) => {
@@ -1420,7 +1437,7 @@ impl<'a> crate::episode::EpisodeDriver<'a> for RtrProblem<'a> {
                 self.hessian_action = hessian_action;
                 self.metric = metric;
                 self.metric_factor = metric_factor;
-                Ok(())
+                self.add_boundary_curvature()
             }
             Err(error) => {
                 self.coordinates = previous_coordinates;

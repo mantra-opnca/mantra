@@ -287,3 +287,68 @@ fn an_effect_relation_reports_the_declared_dependent_variance() {
         );
     }
 }
+
+/// Issues #98, #190: a `nonnegative` gap on the square chart whose optimum is its boundary.
+/// `CL ge CL_LOW` with `CL_LOW` held at 4.5, above the untied optimum (about 4.03), so the fit's
+/// optimum is `D = 0`. On `D = u^2` the expected information along `u` vanishes at the boundary
+/// with the gradient, so before the chart's curvature joined the metric (`add_boundary_curvature`)
+/// `Rtr` crept toward `u = 0` without ever passing its gradient test; it must converge there.
+#[test]
+fn a_square_chart_gap_converges_at_its_boundary() {
+    use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    use mantra_types::SemanticId;
+    let mut document: Value = serde_json::from_str(include_str!(
+        "../../../validation/basic/fixtures/simple_initial.model.json"
+    ))
+    .unwrap();
+    let model = &mut document["scientific_model"];
+    model["parameters"][0]["value"] = json!(4.5 * 1.1);
+    model["parameters"].as_array_mut().unwrap().extend([
+        parameter("CL_LOW", 4.5, "L/h", "positive"),
+        parameter("D", 0.1, "1", "nonnegative"),
+    ]);
+    model["parameter_relations"] = json!([{"id": "R", "kind": "ge", "dependent": ["CL"],
+        "source": ["CL_LOW"], "auxiliary": "D", "form": "ratio"}]);
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+        id: SemanticId("CL_LOW".into()),
+    }]);
+    let held = resolve_held_parameters(&plan.model, &request).unwrap();
+    let plan = plan.with_held_parameters(&held).unwrap();
+    let population = compile_event_document(
+        &load_event_document(include_bytes!(
+            "../../../validation/basic/fixtures/simple_population.events.json"
+        ))
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let config = FitConfig {
+        max_iterations: 100,
+        ..FitConfig::default()
+    };
+    let fit = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config,
+    )
+    .unwrap();
+    let value = |id: &str| {
+        fit.model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    assert!(fit.converged, "{} iterations", fit.iterations.len());
+    assert!(value("D") < 1e-10, "D = {}", value("D"));
+    assert!((value("CL") - 4.5).abs() < 1e-8);
+}
