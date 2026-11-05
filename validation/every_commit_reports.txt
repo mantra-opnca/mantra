@@ -514,6 +514,7 @@ validation/output_traces/reports/transit_stages.json
 validation/output_traces/reports/zero_order_occasion.json
 validation/parallel/reports/parallel_verification_summary.json
 validation/parameter_domains/reports/parameter_domain_step_size_grid.json
+validation/parameter_relations/reports/parameter_relations_smoke.json
 validation/pediatric_ads/reports/fitted_bands.json
 validation/pediatric_ads/reports/granularity_10mg.json
 validation/pediatric_ads/reports/granularity_25mg.json

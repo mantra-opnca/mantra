@@ -57,7 +57,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 225,
+      "checked_in_models": 233,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -144,7 +144,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 78,
+      "checked_in_models": 82,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "integrated (not proved affine in its state, or kept on the integrator)",
@@ -152,7 +152,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 40,
+      "checked_in_models": 42,
       "doses_in_lanes": [],
       "kernel": "generic_ode",
       "plans": "proved affine in its state (the matrix-exponential backend, issue #139)",
@@ -160,8 +160,8 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 402,
-  "models_not_compiled": 15,
+  "models_found": 425,
+  "models_not_compiled": 24,
   "passes": [
     {
       "how": "in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have a lane form and no wider one is instantiated",
