@@ -5320,6 +5320,14 @@
           "description": "The chart the values are written in: `declared`, the package's own declared scale.",
           "type": "string"
         },
+        "derived": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Values the target's parameter relations gave (issue #98): an auxiliary derived from the\ntransferred dependents and sources, or a dependent written from its source and auxiliary.",
+          "type": "object"
+        },
         "kept_declared": {
           "description": "The target's parameters that kept their declared value.",
           "items": {

@@ -743,6 +743,7 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
         attempt: "fit-20261018-100100-0a0a".into(),
         base: "rev:b".into(),
         transfer: ParameterTransfer {
+            derived: BTreeMap::new(),
             parameters: BTreeMap::from([("CL".to_string(), 2.0)]),
             mappings: BTreeMap::new(),
             chart: "declared".into(),
@@ -833,6 +834,7 @@ fn a_derivation_naming_an_absent_attempt_or_an_unpublished_payload_is_refused() 
             attempt: "fit-20261018-100000-0009".into(),
             base: revision.revision_id.clone(),
             transfer: ParameterTransfer {
+                derived: BTreeMap::new(),
                 parameters: BTreeMap::new(),
                 mappings: BTreeMap::new(),
                 chart: "declared".into(),

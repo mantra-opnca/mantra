@@ -11160,6 +11160,7 @@ mod tests {
         };
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),
                 parameter: SemanticId("CL_i".into()),
@@ -16087,6 +16088,7 @@ mod tests {
 
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16207,6 +16209,7 @@ mod tests {
 
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

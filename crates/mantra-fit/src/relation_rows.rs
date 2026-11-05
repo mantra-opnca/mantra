@@ -1,0 +1,224 @@
+//! The reported rows of a parameter relation's dependents (issue #98).
+//!
+//! A dependent is no coordinate, but it is a reported parameter: its natural value is what its
+//! relation gives, and its row of the coordinate-to-natural Jacobian is the chain rule through the
+//! relation, `dB/dc = (dB/dA) dA/dc + (dB/dx) dx/dc`, evaluated with the relation's exact partials
+//! in relation order, so a dependent of a dependent chains through both. The delta-method variance
+//! a report gives it then follows from the same covariance every coordinate's does.
+
+use std::collections::BTreeMap;
+
+use mantra_model::parameter_relations::{CompiledParameterRelation, RelationTarget};
+use mantra_model::{ExecutableModelPlan, ParameterDomain};
+use mantra_types::SemanticId;
+
+use crate::geometric_uncertainty::ParameterDerivation;
+
+/// The value and Jacobian row of every theta relation's dependent, given `rows`, the Jacobian
+/// rows (over the report's coordinates) of the structural parameters that are not dependents.
+/// Each dependent's row is added to `rows` as it is computed, in relation order.
+pub(crate) fn fill_dependent_rows(
+    plan: &ExecutableModelPlan,
+    rows: &mut BTreeMap<SemanticId, Vec<f64>>,
+    width: usize,
+) {
+    let value = |id: &SemanticId| {
+        plan.model
+            .parameters
+            .iter()
+            .find(|p| p.id == *id)
+            .map(|p| p.value)
+            .expect("resolved relation member")
+    };
+    for relation in structural_relations(plan) {
+        let x = relation.auxiliary.as_ref().map_or(0.0, &value);
+        let auxiliary_row = relation
+            .auxiliary
+            .as_ref()
+            .and_then(|id| rows.get(id).cloned())
+            .unwrap_or_else(|| vec![0.0; width]);
+        for (dependent, source) in &relation.pairs {
+            let (d_source, d_auxiliary) = relation.map.partials(value(source), x);
+            let source_row = rows
+                .get(source)
+                .cloned()
+                .unwrap_or_else(|| vec![0.0; width]);
+            let row = source_row
+                .iter()
+                .zip(&auxiliary_row)
+                .map(|(s, a)| d_source * s + d_auxiliary * a)
+                .collect();
+            rows.insert(dependent.clone(), row);
+        }
+    }
+}
+
+fn structural_relations(
+    plan: &ExecutableModelPlan,
+) -> impl Iterator<Item = &CompiledParameterRelation> {
+    plan.parameter_relations
+        .iter()
+        .filter(|relation| relation.target == RelationTarget::Structural)
+}
+
+/// How a report names a theta relation's dependent: a `same` dependent is tied to its source, any
+/// other kind derived through its relation.
+pub(crate) fn dependent_derivation(
+    plan: &ExecutableModelPlan,
+    id: &SemanticId,
+) -> Option<ParameterDerivation> {
+    let relation = plan.relation_of(id)?;
+    let source = relation
+        .pairs
+        .iter()
+        .find(|(dependent, _)| dependent == id)
+        .map(|(_, source)| source.0.clone())
+        .expect("the relation of a dependent pairs it");
+    Some(match &relation.auxiliary {
+        None => ParameterDerivation::TiedTo {
+            source_parameter: source,
+        },
+        Some(auxiliary) => ParameterDerivation::Derived {
+            relation: relation.id.0.clone(),
+            relation_kind: relation.kind,
+            source_parameter: source,
+            auxiliary_parameter: auxiliary.0.clone(),
+        },
+    })
+}
+
+/// Every theta relation's dependent, in declaration order.
+pub(crate) fn dependent_ids(plan: &ExecutableModelPlan) -> Vec<SemanticId> {
+    plan.model
+        .parameters
+        .iter()
+        .filter(|p| plan.is_relation_dependent(&p.id))
+        .map(|p| p.id.clone())
+        .collect()
+}
+
+/// Appends every theta relation's dependent to a report whose natural values and Jacobian are
+/// square, its `k`-th row the `k`-th of `fixed_parameter_ids`: the dependents follow every
+/// coordinate's natural entry, so the square block (and its determinant) is the coordinates'
+/// alone, and each dependent's row chains through its relation.
+pub(crate) fn append_dependents(
+    plan: &ExecutableModelPlan,
+    natural_values: &mut Vec<f64>,
+    jacobian: &mut Vec<Vec<f64>>,
+) {
+    let dependents = dependent_ids(plan);
+    if dependents.is_empty() {
+        return;
+    }
+    let width = jacobian.first().map_or(0, Vec::len);
+    let mut rows: BTreeMap<SemanticId, Vec<f64>> = plan
+        .fixed_parameter_ids
+        .iter()
+        .enumerate()
+        .map(|(k, id)| (id.clone(), jacobian[k].clone()))
+        .collect();
+    fill_dependent_rows(plan, &mut rows, width);
+    for id in dependents {
+        let value = plan
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.value)
+            .expect("declared dependent");
+        natural_values.push(value);
+        jacobian.push(rows.remove(&id).expect("every dependent's row is filled"));
+    }
+}
+
+/// The domain class of a structural parameter's natural entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FixedDomainKind {
+    Real,
+    Positive,
+    Bounded,
+    GreaterThan,
+    LessThan,
+    Nonnegative,
+}
+
+/// A structural parameter's descriptor fields by its domain: `(kind, chart, lower, upper,
+/// percent RSE meaningful)`, as every report writes them.
+pub(crate) fn fixed_domain_fields(
+    domain: ParameterDomain,
+) -> (FixedDomainKind, String, Option<f64>, Option<f64>, bool) {
+    match domain {
+        ParameterDomain::Real => (
+            FixedDomainKind::Real,
+            "identity_euclidean".into(),
+            None,
+            None,
+            false,
+        ),
+        ParameterDomain::Positive => (
+            FixedDomainKind::Positive,
+            "log_positive".into(),
+            Some(0.0),
+            None,
+            true,
+        ),
+        ParameterDomain::Bounded { lower, upper } => (
+            FixedDomainKind::Bounded,
+            "scaled_logit_bounded".into(),
+            Some(lower),
+            Some(upper),
+            false,
+        ),
+        ParameterDomain::GreaterThan { lower } => (
+            FixedDomainKind::GreaterThan,
+            "shifted_log_greater_than".into(),
+            Some(lower),
+            None,
+            false,
+        ),
+        ParameterDomain::LessThan { upper } => (
+            FixedDomainKind::LessThan,
+            "reflected_log_less_than".into(),
+            None,
+            Some(upper),
+            false,
+        ),
+        ParameterDomain::Nonnegative => (
+            FixedDomainKind::Nonnegative,
+            "square_nonnegative".into(),
+            Some(0.0),
+            None,
+            false,
+        ),
+    }
+}
+
+/// The descriptor fields of every dependent, in declaration order: `(id, kind, chart, lower,
+/// upper, percent RSE meaningful, derivation)`.
+pub(crate) type DependentFields = (
+    SemanticId,
+    FixedDomainKind,
+    String,
+    Option<f64>,
+    Option<f64>,
+    bool,
+    ParameterDerivation,
+);
+
+pub(crate) fn dependent_descriptor_fields(plan: &ExecutableModelPlan) -> Vec<DependentFields> {
+    dependent_ids(plan)
+        .into_iter()
+        .map(|id| {
+            let domain = plan
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id == id)
+                .map(|p| p.domain)
+                .expect("declared dependent");
+            let (kind, chart, lower, upper, meaningful) = fixed_domain_fields(domain);
+            let derivation = dependent_derivation(plan, &id).expect("a dependent has a relation");
+            (id, kind, chart, lower, upper, meaningful, derivation)
+        })
+        .collect()
+}

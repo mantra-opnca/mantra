@@ -512,6 +512,7 @@ mod tests {
     fn group_model() -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             id: SemanticId("group-population-closure-test".into()),
             parameters: vec![
                 PopulationParameter {

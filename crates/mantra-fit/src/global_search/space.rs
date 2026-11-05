@@ -195,8 +195,24 @@ impl SearchSpace {
                 .iter()
                 .position(|label| *label == coordinate.label)
             else {
+                // A parameter relation's dependent (issue #98) is no coordinate; its relation's
+                // source and auxiliary are.
+                let dependent = plan.model.parameters.iter().find(|p| {
+                    plan.is_relation_dependent(&p.id)
+                        && p.domain.coordinate_label(&p.id.0) == coordinate.label
+                });
+                let hint = dependent
+                    .and_then(|p| plan.relation_of(&p.id))
+                    .map(|relation| {
+                        format!(
+                            "; {} is the dependent of parameter relation {}, so search its \
+                             source or auxiliary",
+                            coordinate.label, relation.id.0
+                        )
+                    })
+                    .unwrap_or_default();
                 return Err(MantraError::Validation(format!(
-                    "global search: the model has no coordinate {} (it has: {})",
+                    "global search: the model has no coordinate {} (it has: {}){hint}",
                     coordinate.label,
                     full_labels.join(", ")
                 )));

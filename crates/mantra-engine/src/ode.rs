@@ -12610,6 +12610,7 @@ mod tests {
     fn one_compartment_generic_ode_scientific_model(cl: f64, v: f64) -> ScientificModel {
         ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -13768,6 +13769,7 @@ mod tests {
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -13921,6 +13923,7 @@ mod tests {
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14513,6 +14516,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     fn one_compartment_generic_ode_model_series_covariate(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14819,6 +14823,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -15029,6 +15034,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -15907,6 +15913,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     fn stiff_linear_generic_ode_model(k_ab: f64, k_b_elim: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16045,6 +16052,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     fn one_compartment_generic_ode_model_real_cl(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16164,6 +16172,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     fn one_compartment_analytical_model(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16678,6 +16687,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     fn mm_stiff_model() -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16947,6 +16957,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

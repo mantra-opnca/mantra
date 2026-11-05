@@ -18,6 +18,10 @@ pub struct ParameterTransfer {
     /// Parameter ids of the new revision actually written, each with the value it took.
     /// A covariance cell is named `omega(ROW,COLUMN)` by its effect ids.
     pub parameters: BTreeMap<String, f64>,
+    /// Values the target's parameter relations gave (issue #98): an auxiliary derived from the
+    /// transferred dependents and sources, or a dependent written from its source and auxiliary.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub derived: BTreeMap<String, f64>,
     /// Renames, source id to target id, where they differ.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub mappings: BTreeMap<String, String>,
@@ -118,6 +122,8 @@ pub struct EstimateTransferOutcome {
     /// The target package with the transferred values, serialized as written, and compiling.
     pub bytes: Vec<u8>,
     pub parameters: BTreeMap<String, f64>,
+    /// Values the target's parameter relations gave (issue #98).
+    pub derived: BTreeMap<String, f64>,
     pub kept_declared: Vec<String>,
     pub not_transferred: Vec<String>,
 }
@@ -131,6 +137,7 @@ impl EstimateTransferOutcome {
     ) -> ParameterTransfer {
         ParameterTransfer {
             parameters: self.parameters.clone(),
+            derived: self.derived.clone(),
             mappings: request.mappings.clone(),
             chart: "declared".into(),
             unmatched: request.unmatched.word().into(),
@@ -316,6 +323,36 @@ pub fn transfer_estimates(
             }
         }
     }
+    // A target's parameter relations (issue #98) are completed from what was written: an
+    // auxiliary the source has no value for is derived, a dependent it has none for is written.
+    let mut derived: BTreeMap<String, f64> = BTreeMap::new();
+    if document["scientific_model"]
+        .get("parameter_relations")
+        .and_then(Value::as_array)
+        .is_some_and(|relations| !relations.is_empty())
+    {
+        let mut model: crate::ScientificModel =
+            serde_json::from_value(document["scientific_model"].clone())
+                .map_err(|e| invalid(format!("the target package does not load: {e}")))?;
+        let supplied: BTreeSet<mantra_types::SemanticId> = taken
+            .keys()
+            .map(|id| mantra_types::SemanticId(id.clone()))
+            .collect();
+        let written = crate::parameter_relations::complete_after_transfer(&mut model, &supplied)
+            .map_err(|e| invalid(e.to_string()))?;
+        for parameter in document["scientific_model"]["parameters"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+        {
+            let id = parameter["id"].as_str().unwrap_or_default().to_string();
+            if let Some(value) = written.get(&mantra_types::SemanticId(id.clone())) {
+                parameter["value"] = json!(value);
+                kept.retain(|k| *k != id);
+                derived.insert(id, *value);
+            }
+        }
+    }
     if request.unmatched == Unmatched::Refuse && !kept.is_empty() {
         return Err(invalid(format!(
             "the source has no value for {}; the request refuses an unmatched parameter",
@@ -347,6 +384,7 @@ pub fn transfer_estimates(
     Ok(EstimateTransferOutcome {
         bytes,
         parameters: taken,
+        derived,
         kept_declared: kept,
         not_transferred,
     })

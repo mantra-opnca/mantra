@@ -123,6 +123,16 @@ pub enum ParameterDerivation {
     /// one plus the squared length of the rest of its factor row. It owns no coordinate, and its
     /// natural-Jacobian row is populated, so its variance is reported.
     LatentScale,
+    /// The dependent of a declared parameter relation (issue #98) other than `same`: its value is
+    /// `relation`'s function of `source_parameter` and `auxiliary_parameter`, which own the
+    /// coordinates. It owns none; its natural-Jacobian row is the chain rule through the
+    /// relation, so its variance is the delta method's over both, reported.
+    Derived {
+        relation: String,
+        relation_kind: mantra_model::parameter_relations::RelationKind,
+        source_parameter: String,
+        auxiliary_parameter: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -427,6 +437,8 @@ pub(crate) fn natural_parameter_descriptors_of(
             ParameterDerivation::HeldFixed {
                 declared_value: parameter.value,
             }
+        } else if let Some(derivation) = crate::relation_rows::dependent_derivation(model, id) {
+            derivation
         } else {
             ParameterDerivation::Independent
         };
@@ -732,6 +744,7 @@ pub(crate) fn parameter_point_at_of(
     let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
     let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
 
+    let mut fixed_rows = std::collections::BTreeMap::new();
     for (index, id) in declared_fixed.iter().enumerate() {
         let parameter = candidate
             .model
@@ -744,6 +757,17 @@ pub(crate) fn parameter_point_at_of(
             let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
             square_jacobian[coord_index][coord_index] = derivative;
             jacobian[index][coord_index] = derivative;
+        }
+        fixed_rows.insert(id.clone(), jacobian[index].clone());
+    }
+    // A theta relation's dependent (issue #98) owns no coordinate; its row chains through its
+    // relation to its source's and auxiliary's.
+    if !candidate.parameter_relations.is_empty() {
+        crate::relation_rows::fill_dependent_rows(&candidate, &mut fixed_rows, coordinates.len());
+        for (index, id) in declared_fixed.iter().enumerate() {
+            if candidate.is_relation_dependent(id) {
+                jacobian[index] = fixed_rows[id].clone();
+            }
         }
     }
     for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
@@ -1567,7 +1591,13 @@ impl<'a> PopulationMetricField<'a> {
             )));
         }
         let mut coordinates = Vec::with_capacity(natural_values.len());
-        for (id, value) in declared_fixed.iter().zip(&natural_values[..p]) {
+        // A held parameter or a relation's dependent (issue #98) is a natural entry with no
+        // coordinate: only the free ones are solved for.
+        let free = self.model.free_declared_fixed_indices();
+        for (id, value) in free
+            .iter()
+            .map(|&index| (&declared_fixed[index], &natural_values[index]))
+        {
             let parameter = self
                 .model
                 .model
@@ -3093,6 +3123,7 @@ mod tests {
         }
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

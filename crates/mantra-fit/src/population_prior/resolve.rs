@@ -195,6 +195,19 @@ fn parameter_slot(plan: &ExecutableModelPlan, id: &str) -> Result<ParameterSlot>
              request, never a prior"
         )));
     }
+    if let Some(relation) = plan.relation_of(&sid) {
+        return Err(refused(format!(
+            "`{id}` is the dependent of parameter relation {} (issue #98): it has no coordinate, \
+             and a density on it would need its relation's Jacobian; place the prior on its \
+             source{}",
+            relation.id.0,
+            relation
+                .auxiliary
+                .as_ref()
+                .map(|auxiliary| format!(" or its auxiliary {}", auxiliary.0))
+                .unwrap_or_default()
+        )));
+    }
     if domain_of(&sid).is_some() {
         return Err(refused(format!(
             "`{id}` is not a fixed-effect or residual coordinate of this fit (a FREM covariate \

@@ -52,6 +52,7 @@ use mantra_types::SubjectId;
 fn group_occasion_isolated_model() -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         id: SemanticId("group-occasion-stochastic-test".into()),
         parameters: vec![
             PopulationParameter {

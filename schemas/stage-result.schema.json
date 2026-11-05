@@ -3634,6 +3634,24 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its population parameter is the dependent of a parameter relation (issue #98): it is no\ncoordinate, so no closed-form step can move it.",
+          "properties": {
+            "kind": {
+              "const": "relation_dependent",
+              "type": "string"
+            },
+            "population": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "population"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3762,6 +3780,35 @@
           },
           "required": [
             "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The dependent of a declared parameter relation (issue #98) other than `same`: its value is\n`relation`'s function of `source_parameter` and `auxiliary_parameter`, which own the\ncoordinates. It owns none; its natural-Jacobian row is the chain rule through the\nrelation, so its variance is the delta method's over both, reported.",
+          "properties": {
+            "auxiliary_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "derived",
+              "type": "string"
+            },
+            "relation": {
+              "type": "string"
+            },
+            "relation_kind": {
+              "$ref": "#/$defs/RelationKind"
+            },
+            "source_parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "relation",
+            "relation_kind",
+            "source_parameter",
+            "auxiliary_parameter"
           ],
           "type": "object"
         }
@@ -4774,6 +4821,17 @@
           "type": "string"
         }
       ]
+    },
+    "RelationKind": {
+      "enum": [
+        "same",
+        "factor",
+        "lt",
+        "le",
+        "gt",
+        "ge"
+      ],
+      "type": "string"
     },
     "ScalarFamily": {
       "description": "A scalar factor's family, with Stan's parameter names (`docs/likelihood-library.md`).",

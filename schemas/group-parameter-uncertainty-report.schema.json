@@ -558,6 +558,17 @@
         "coordinate_parameter": {
           "type": "string"
         },
+        "derivation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterDerivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a parameter relation's dependent (issue #98) is derived. Absent for every parameter\nthat owns a coordinate."
+        },
         "kind": {
           "$ref": "#/$defs/GroupNaturalParameterKind"
         },
@@ -611,7 +622,15 @@
       "additionalProperties": false,
       "properties": {
         "coordinate": {
-          "$ref": "#/$defs/ScaleSummary"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent for a parameter relation's dependent (issue #98), which owns no coordinate."
         },
         "descriptor": {
           "$ref": "#/$defs/GroupNaturalParameterDescriptor"
@@ -632,7 +651,6 @@
       },
       "required": [
         "descriptor",
-        "coordinate",
         "natural",
         "relative_standard_error_status"
       ],
@@ -1152,6 +1170,131 @@
       ],
       "type": "string"
     },
+    "ParameterDerivation": {
+      "description": "Whether a natural parameter is independently estimated, or derived from another declared\nparameter via covariance replication (issues #98/#186's \"same\" convenience). Always\nserialized — never omitted, so a tied parameter's value/uncertainty is reported as an honest,\nexact copy of its source's rather than silently hidden or fabricated as independent.",
+      "oneOf": [
+        {
+          "description": "Independently estimated — every parameter before issues #98/#186, and every parameter of a\nmodel that declares no covariance replication.",
+          "properties": {
+            "kind": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not independently estimated: this natural-scale value and its reported uncertainty are an\nexact function of `source_parameter` via a declared `same` covariance replication.",
+          "properties": {
+            "kind": {
+              "const": "tied_to",
+              "type": "string"
+            },
+            "source_parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "source_parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with\nits own source, a sibling replica, or an unrelated effect), or a cross-group entry of a\ndeclared block-diagonal structure (issue #34) — never independently estimated,\nand not \"tied\" to a single other parameter's value either, since it is a structural\nconstant rather than a copy.",
+          "properties": {
+            "kind": {
+              "const": "fixed_zero",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Held at `declared_value` by a `mantra_model::held::HeldParameterRequest` (issue #199) —\nan *analysis-time choice* not to estimate this parameter this run, distinct from\n`FixedZero`'s *model-declared* structural constant. Reports no standard deviation: a held\nparameter genuinely has unknown uncertainty (we simply didn't estimate it), and the delta\nmethod would otherwise compute an honest-looking but misleading exact `0.0` from its\nall-zero natural-Jacobian row (it depends on no free coordinate) — the issue's own explicit\nrequirement is to report `None`, never a fabricated data-derived zero SE.",
+          "properties": {
+            "declared_value": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "held_fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "declared_value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The held-out reference class of a `population_mixture` `MixtureWeights::Fit` simplex\n(issue #175) — `ProbabilitySimplexPoint`'s own additive-log-ratio chart convention holds\none class (the last) out of the `K - 1` free coordinates. Not `Independent` (it owns no\ncoordinate of its own — the chart's `K - 1` coordinates already fully parameterize all `K`\nprobabilities together), and not `TiedTo`/`FixedZero` either (its value is a genuine,\nnonlinear function of *every* other class's coordinate — `w_K = 1 - sum_k w_k`, not a copy\nor a structural constant). Its natural-Jacobian row is fully populated (depends on every\nsimplex coordinate, via `ProbabilitySimplexPoint::coordinate_jacobian`'s own reference-row\nentries), so — unlike `HeldFixed` — its natural-scale variance is reported, not suppressed.",
+          "properties": {
+            "kind": {
+              "const": "mixture_weight_reference",
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "mixture"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The variance of an ordinal FREM covariate's latent coordinate (issue #302): its joint\nfactor's diagonal is fixed at one, which identifies the thresholds' scale, so this cell is\none plus the squared length of the rest of its factor row. It owns no coordinate, and its\nnatural-Jacobian row is populated, so its variance is reported.",
+          "properties": {
+            "kind": {
+              "const": "latent_scale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The dependent of a declared parameter relation (issue #98) other than `same`: its value is\n`relation`'s function of `source_parameter` and `auxiliary_parameter`, which own the\ncoordinates. It owns none; its natural-Jacobian row is the chain rule through the\nrelation, so its variance is the delta method's over both, reported.",
+          "properties": {
+            "auxiliary_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "derived",
+              "type": "string"
+            },
+            "relation": {
+              "type": "string"
+            },
+            "relation_kind": {
+              "$ref": "#/$defs/RelationKind"
+            },
+            "source_parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "relation",
+            "relation_kind",
+            "source_parameter",
+            "auxiliary_parameter"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ParameterPoint": {
       "additionalProperties": false,
       "properties": {
@@ -1249,6 +1392,17 @@
         "value"
       ],
       "type": "object"
+    },
+    "RelationKind": {
+      "enum": [
+        "same",
+        "factor",
+        "lt",
+        "le",
+        "gt",
+        "ge"
+      ],
+      "type": "string"
     },
     "RtrCurvature": {
       "description": "Which curvature the population `rtr` fitter's trust-region model uses (issue #256, gate A;\n`validation/generic_ode_speed/README.md` section 5.13). Only `OptimizerKind::Rtr` with the dense\n`FullImplicitClosure` backend reads it; any other optimizer rejects a non-default value, and\nreported uncertainty always uses the exact Hessian whatever this says.",

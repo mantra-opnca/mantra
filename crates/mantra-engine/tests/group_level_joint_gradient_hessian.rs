@@ -40,6 +40,7 @@ fn solver() -> GenericOdeSolverPolicy {
 fn group_model() -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         id: SemanticId("group-joint-hessian-test".into()),
         parameters: vec![
             PopulationParameter {

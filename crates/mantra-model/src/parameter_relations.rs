@@ -1,0 +1,1623 @@
+//! Parameter relations (issue #98): a declared relation between parameters that the fit honours by
+//! construction, so a tied or ordered parameter is never an independent coordinate.
+//!
+//! A relation names a list of **dependents**, a same-length list of **sources** and a `kind`:
+//!
+//! - `same`: each dependent equals its source;
+//! - `factor`: the dependents are collinear with the sources, one fitted scalar between them
+//!   (`B_i = F * A_i`);
+//! - `lt`, `le`, `gt`, `ge`: each dependent is below or above its source, strictly (`lt`, `gt`) or
+//!   with equality admitted (`le`, `ge`).
+//!
+//! Every kind but `same` declares an **auxiliary** parameter, the one coordinate the relation adds:
+//! the factor, or the gap `D` an ordering is written in (`positive` for a strict ordering,
+//! `nonnegative` for a non-strict one, whose square chart reaches `D = 0`, equality, at a finite
+//! coordinate). A vector of dependents shares the one auxiliary. The auxiliary is an ordinary
+//! declared parameter: it is stored in the package with the dependents, the package's values must
+//! satisfy the relation (a dependent incompatible with its source and auxiliary is refused by name),
+//! and the fit writes every dependent from its source and auxiliary at every step.
+//!
+//! The map from `(A, D)` to `B` depends on the source's domain and, where more than one is
+//! defensible, on a declared `form` (never defaulted):
+//!
+//! | domain | `factor` | `gt`/`ge` | `lt`/`le` |
+//! |---|---|---|---|
+//! | `positive`, `nonnegative`, `greater_than{L}`, `ratio` | `B = A F` (not `greater_than`) | `B = L + (A - L)(1 + D)` | `B = L + (A - L)/(1 + D)` |
+//! | the same, `difference` | | `B = A + D` | refused |
+//! | `less_than{U}`, `ratio` | refused | `B = U - (U - A)/(1 + D)` | `B = U - (U - A)(1 + D)` |
+//! | `less_than{U}`, `difference` | | refused | `B = A - D` |
+//! | `real` (`difference`) | `B = A F`, `F` real | `B = A + D` | `B = A - D` |
+//! | `bounded{L, U}` (`ratio`, of the odds) | refused | `odds(B) = odds(A)(1 + D)` | `odds(B) = odds(A)/(1 + D)` |
+//!
+//! A strict `ratio` ordering on a `nonnegative` domain is refused: at `A = 0` it gives `B = A`.
+//!
+//! A theta relation is lowered at compile time: every `fixed` read of a dependent is rewritten into
+//! the expression of its root sources and auxiliaries, and the dependents leave the plan's
+//! coordinates, so every derivative path differentiates the relation exactly with no code of its
+//! own. The plan keeps the compiled relations for reporting.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_types::unit_definitions::ResolvedUnitDefinitions;
+use mantra_types::{MantraError, Result, SemanticId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::{Expression, ParameterDomain, ParameterRole, ScientificModel};
+
+/// Relative agreement between a stored dependent and the value its relation gives, the cell
+/// tolerance `same` uses for covariance replicas.
+pub const RELATION_VALUE_TOLERANCE: f64 = 1e-12;
+
+/// A declared relation between parameters (issue #98).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParameterRelation {
+    pub id: SemanticId,
+    pub kind: RelationKind,
+    /// The parameters (or, with `block`, the effects) the relation determines.
+    pub dependent: Vec<SemanticId>,
+    /// Their sources, position for position.
+    pub source: Vec<SemanticId>,
+    /// The random-effect block whose effects `dependent` and `source` name. Absent for a relation
+    /// between population parameters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block: Option<SemanticId>,
+    /// The parameter the relation adds as a coordinate: required by every kind but `same`, which
+    /// refuses one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auxiliary: Option<SemanticId>,
+    /// How the auxiliary enters, where more than one form is defensible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<RelationForm>,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationKind {
+    Same,
+    Factor,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+impl RelationKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Same => "same",
+            Self::Factor => "factor",
+            Self::Lt => "lt",
+            Self::Le => "le",
+            Self::Gt => "gt",
+            Self::Ge => "ge",
+        }
+    }
+
+    pub fn is_ordering(self) -> bool {
+        matches!(self, Self::Lt | Self::Le | Self::Gt | Self::Ge)
+    }
+
+    /// Whether equality is admitted (`le`, `ge`).
+    pub fn admits_equality(self) -> bool {
+        matches!(self, Self::Le | Self::Ge)
+    }
+
+    /// Whether the dependent lies above its source (`gt`, `ge`).
+    pub fn is_upward(self) -> bool {
+        matches!(self, Self::Gt | Self::Ge)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationForm {
+    /// The gap multiplies the distance from the domain's bound (an odds ratio on `bounded`).
+    Ratio,
+    /// The gap adds to (or subtracts from) the source.
+    Difference,
+    /// An effect factor multiplies the source's covariance.
+    Variance,
+    /// An effect factor multiplies the source's standard deviation.
+    Sd,
+}
+
+impl RelationForm {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Ratio => "ratio",
+            Self::Difference => "difference",
+            Self::Variance => "variance",
+            Self::Sd => "sd",
+        }
+    }
+}
+
+/// What a relation's members are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RelationTarget {
+    /// Structural population parameters (thetas).
+    Structural,
+    /// Residual parameters (sigmas).
+    Residual,
+    /// Effects of one random-effect block (an Omega sub-block).
+    Effects { block: SemanticId },
+}
+
+/// The scalar map from a source `a` and an auxiliary `x` to the dependent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RelationMap {
+    /// `b = a`.
+    Identity,
+    /// `b = a x`.
+    Scale,
+    /// `b = a + sign x`.
+    Shift { sign: f64 },
+    /// `b = L + (a - L)(1 + x)` upward, `b = L + (a - L)/(1 + x)` downward.
+    LowerRatio { lower: f64, upward: bool },
+    /// `b = U - (U - a)/(1 + x)` upward, `b = U - (U - a)(1 + x)` downward.
+    UpperRatio { upper: f64, upward: bool },
+    /// `odds(b) = odds(a)(1 + x)` upward, `odds(a)/(1 + x)` downward, `odds(v) = (v - L)/(U - v)`.
+    OddsRatio {
+        lower: f64,
+        upper: f64,
+        upward: bool,
+    },
+}
+
+impl RelationMap {
+    /// The dependent's value.
+    pub fn value(&self, a: f64, x: f64) -> f64 {
+        match *self {
+            Self::Identity => a,
+            Self::Scale => a * x,
+            Self::Shift { sign } => a + sign * x,
+            Self::LowerRatio { lower, upward } => {
+                let distance = a - lower;
+                if upward {
+                    lower + distance * (1.0 + x)
+                } else {
+                    lower + distance / (1.0 + x)
+                }
+            }
+            Self::UpperRatio { upper, upward } => {
+                let distance = upper - a;
+                if upward {
+                    upper - distance / (1.0 + x)
+                } else {
+                    upper - distance * (1.0 + x)
+                }
+            }
+            Self::OddsRatio {
+                lower,
+                upper,
+                upward,
+            } => {
+                let odds = (a - lower) / (upper - a);
+                let odds = if upward {
+                    odds * (1.0 + x)
+                } else {
+                    odds / (1.0 + x)
+                };
+                upper - (upper - lower) / (1.0 + odds)
+            }
+        }
+    }
+
+    /// The partial derivatives `(db/da, db/dx)` at `(a, x)`, exact: what a report chains through
+    /// to give a dependent its row of the coordinate Jacobian.
+    pub fn partials(&self, a: f64, x: f64) -> (f64, f64) {
+        match *self {
+            Self::Identity => (1.0, 0.0),
+            Self::Scale => (x, a),
+            Self::Shift { sign } => (1.0, sign),
+            Self::LowerRatio { lower, upward } => {
+                let s = 1.0 + x;
+                if upward {
+                    (s, a - lower)
+                } else {
+                    (1.0 / s, -(a - lower) / (s * s))
+                }
+            }
+            Self::UpperRatio { upper, upward } => {
+                let s = 1.0 + x;
+                if upward {
+                    (1.0 / s, (upper - a) / (s * s))
+                } else {
+                    (s, -(upper - a))
+                }
+            }
+            Self::OddsRatio {
+                lower,
+                upper,
+                upward,
+            } => {
+                let width = upper - lower;
+                let odds = (a - lower) / (upper - a);
+                let d_odds = width / ((upper - a) * (upper - a));
+                let s = 1.0 + x;
+                let (scale, d_scale) = if upward {
+                    (s, 1.0)
+                } else {
+                    (1.0 / s, -1.0 / (s * s))
+                };
+                let r = odds * scale;
+                let db_dr = width / ((1.0 + r) * (1.0 + r));
+                (db_dr * scale * d_odds, db_dr * odds * d_scale)
+            }
+        }
+    }
+
+    /// The auxiliary `x` with `value(a, x) = b`, or `None` where it is undetermined (a factor of a
+    /// zero source) or does not exist.
+    pub fn auxiliary(&self, a: f64, b: f64) -> Option<f64> {
+        let x = match *self {
+            Self::Identity => return None,
+            Self::Scale => {
+                if a == 0.0 {
+                    return None;
+                }
+                b / a
+            }
+            Self::Shift { sign } => sign * (b - a),
+            Self::LowerRatio { lower, upward } => {
+                let (num, den) = if upward {
+                    (b - lower, a - lower)
+                } else {
+                    (a - lower, b - lower)
+                };
+                if den == 0.0 {
+                    return if num == 0.0 { Some(0.0) } else { None };
+                }
+                num / den - 1.0
+            }
+            Self::UpperRatio { upper, upward } => {
+                let (num, den) = if upward {
+                    (upper - a, upper - b)
+                } else {
+                    (upper - b, upper - a)
+                };
+                if den == 0.0 {
+                    return None;
+                }
+                num / den - 1.0
+            }
+            Self::OddsRatio {
+                lower,
+                upper,
+                upward,
+            } => {
+                let odds = |v: f64| (v - lower) / (upper - v);
+                let (num, den) = if upward {
+                    (odds(b), odds(a))
+                } else {
+                    (odds(a), odds(b))
+                };
+                num / den - 1.0
+            }
+        };
+        x.is_finite().then_some(x)
+    }
+
+    /// The dependent as an expression of the source's and the auxiliary's expressions.
+    pub fn expression(&self, a: Expression, x: Expression) -> Expression {
+        let constant = |value: f64| Expression::Constant { value };
+        let one_plus = |x: Expression| Expression::Add {
+            args: vec![constant(1.0), x],
+        };
+        let multiply = |args: Vec<Expression>| Expression::Multiply { args };
+        let divide = |numerator: Expression, denominator: Expression| Expression::Divide {
+            numerator: Box::new(numerator),
+            denominator: Box::new(denominator),
+        };
+        let subtract = |left: Expression, right: Expression| Expression::Subtract {
+            left: Box::new(left),
+            right: Box::new(right),
+        };
+        let scaled = |distance: Expression, x: Expression, upward: bool| {
+            if upward {
+                multiply(vec![distance, one_plus(x)])
+            } else {
+                divide(distance, one_plus(x))
+            }
+        };
+        match *self {
+            Self::Identity => a,
+            Self::Scale => multiply(vec![a, x]),
+            Self::Shift { sign } => {
+                if sign > 0.0 {
+                    Expression::Add { args: vec![a, x] }
+                } else {
+                    subtract(a, x)
+                }
+            }
+            Self::LowerRatio { lower, upward } => {
+                if lower == 0.0 {
+                    scaled(a, x, upward)
+                } else {
+                    Expression::Add {
+                        args: vec![
+                            constant(lower),
+                            scaled(subtract(a, constant(lower)), x, upward),
+                        ],
+                    }
+                }
+            }
+            Self::UpperRatio { upper, upward } => subtract(
+                constant(upper),
+                scaled(subtract(constant(upper), a), x, !upward),
+            ),
+            Self::OddsRatio {
+                lower,
+                upper,
+                upward,
+            } => {
+                let odds = divide(
+                    subtract(a.clone(), constant(lower)),
+                    subtract(constant(upper), a),
+                );
+                subtract(
+                    constant(upper),
+                    divide(constant(upper - lower), one_plus(scaled(odds, x, upward))),
+                )
+            }
+        }
+    }
+}
+
+/// A resolved relation, with its members' roles and the map its kind, form and domain select.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompiledParameterRelation {
+    pub id: SemanticId,
+    pub kind: RelationKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<RelationForm>,
+    pub target: RelationTarget,
+    /// `(dependent, source)`, position for position.
+    pub pairs: Vec<(SemanticId, SemanticId)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auxiliary: Option<SemanticId>,
+    pub map: RelationMap,
+}
+
+impl CompiledParameterRelation {
+    pub fn dependents(&self) -> impl Iterator<Item = &SemanticId> {
+        self.pairs.iter().map(|(dependent, _)| dependent)
+    }
+}
+
+/// The parameters every relation of `model` determines.
+pub fn relation_dependents(model: &ScientificModel) -> BTreeSet<SemanticId> {
+    model
+        .parameter_relations
+        .iter()
+        .filter(|relation| relation.block.is_none())
+        .flat_map(|relation| relation.dependent.iter().cloned())
+        .collect()
+}
+
+fn refuse(relation: &ParameterRelation, message: impl std::fmt::Display) -> MantraError {
+    MantraError::Validation(format!(
+        "parameter relation {} ({}): {message}",
+        relation.id.0,
+        relation.kind.name()
+    ))
+}
+
+/// The domain class a map is chosen by.
+fn map_for(
+    relation: &ParameterRelation,
+    domain: ParameterDomain,
+) -> Result<(RelationMap, Option<ParameterDomain>)> {
+    let kind = relation.kind;
+    let form = relation.form;
+    let gap_domain = if kind.admits_equality() {
+        ParameterDomain::Nonnegative
+    } else {
+        ParameterDomain::Positive
+    };
+    let need_form = |allowed: &[RelationForm]| -> Result<RelationForm> {
+        match form {
+            Some(form) if allowed.contains(&form) => Ok(form),
+            Some(form) => Err(refuse(
+                relation,
+                format!(
+                    "form {} is not one of {} on a {} domain",
+                    form.name(),
+                    allowed
+                        .iter()
+                        .map(|f| f.name())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    domain_name(domain)
+                ),
+            )),
+            None if allowed.len() == 1 => Ok(allowed[0]),
+            None => Err(refuse(
+                relation,
+                format!(
+                    "a `form` is required on a {} domain ({}); none is assumed",
+                    domain_name(domain),
+                    allowed
+                        .iter()
+                        .map(|f| f.name())
+                        .collect::<Vec<_>>()
+                        .join(" or ")
+                ),
+            )),
+        }
+    };
+    let no_form = || -> Result<()> {
+        match form {
+            None => Ok(()),
+            Some(form) => Err(refuse(
+                relation,
+                format!("takes no form (got {})", form.name()),
+            )),
+        }
+    };
+    let upward = kind.is_upward();
+    let sign = if upward { 1.0 } else { -1.0 };
+    Ok(match kind {
+        RelationKind::Same => {
+            no_form()?;
+            (RelationMap::Identity, None)
+        }
+        RelationKind::Factor => {
+            no_form()?;
+            match domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                    (RelationMap::Scale, Some(ParameterDomain::Positive))
+                }
+                ParameterDomain::Real => (RelationMap::Scale, Some(ParameterDomain::Real)),
+                other => {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "a factor does not keep a {} domain; relate its parameters by an \
+                             ordering or reparametrize",
+                            domain_name(other)
+                        ),
+                    ))
+                }
+            }
+        }
+        _ => match domain {
+            ParameterDomain::Real => {
+                need_form(&[RelationForm::Difference])?;
+                (RelationMap::Shift { sign }, Some(gap_domain))
+            }
+            ParameterDomain::Positive
+            | ParameterDomain::Nonnegative
+            | ParameterDomain::GreaterThan { .. } => {
+                let lower = match domain {
+                    ParameterDomain::GreaterThan { lower } => lower,
+                    _ => 0.0,
+                };
+                match need_form(&[RelationForm::Ratio, RelationForm::Difference])? {
+                    RelationForm::Ratio => {
+                        if domain == ParameterDomain::Nonnegative && !kind.admits_equality() {
+                            return Err(refuse(
+                                relation,
+                                "a strict ratio ordering on a nonnegative domain gives B = A at \
+                                 A = 0; use the difference form, or le/ge",
+                            ));
+                        }
+                        (RelationMap::LowerRatio { lower, upward }, Some(gap_domain))
+                    }
+                    _ => {
+                        if !upward {
+                            return Err(refuse(
+                                relation,
+                                "the difference form cannot keep a dependent below its source \
+                                 inside a lower-bounded domain; use the ratio form",
+                            ));
+                        }
+                        (RelationMap::Shift { sign }, Some(gap_domain))
+                    }
+                }
+            }
+            ParameterDomain::LessThan { upper } => {
+                match need_form(&[RelationForm::Ratio, RelationForm::Difference])? {
+                    RelationForm::Ratio => {
+                        (RelationMap::UpperRatio { upper, upward }, Some(gap_domain))
+                    }
+                    _ => {
+                        if upward {
+                            return Err(refuse(
+                                relation,
+                                "the difference form cannot keep a dependent above its source \
+                                 inside an upper-bounded domain; use the ratio form",
+                            ));
+                        }
+                        (RelationMap::Shift { sign }, Some(gap_domain))
+                    }
+                }
+            }
+            ParameterDomain::Bounded { lower, upper } => {
+                need_form(&[RelationForm::Ratio])?;
+                (
+                    RelationMap::OddsRatio {
+                        lower,
+                        upper,
+                        upward,
+                    },
+                    Some(gap_domain),
+                )
+            }
+        },
+    })
+}
+
+/// A domain as the grammar spells it.
+pub fn domain_name(domain: ParameterDomain) -> String {
+    match domain {
+        ParameterDomain::Real => "real".into(),
+        ParameterDomain::Positive => "positive".into(),
+        ParameterDomain::Nonnegative => "nonnegative".into(),
+        ParameterDomain::Bounded { lower, upper } => format!("bounded({lower}, {upper})"),
+        ParameterDomain::GreaterThan { lower } => format!("greater_than({lower})"),
+        ParameterDomain::LessThan { upper } => format!("less_than({upper})"),
+    }
+}
+
+/// Whether the auxiliary's unit must be dimensionless (a factor or ratio) or the source's own.
+fn auxiliary_is_dimensionless(map: &RelationMap) -> bool {
+    !matches!(map, RelationMap::Shift { .. })
+}
+
+fn values_agree(stored: f64, implied: f64) -> bool {
+    stored == implied
+        || (stored - implied).abs() <= RELATION_VALUE_TOLERANCE * stored.abs().max(implied.abs())
+}
+
+/// Resolves every relation of `model` against its declarations, in an order where each relation
+/// comes after every relation that determines one of its sources. Every rule is checked here and
+/// refused by name.
+pub fn resolve_parameter_relations(
+    model: &ScientificModel,
+) -> Result<Vec<CompiledParameterRelation>> {
+    resolve(model, true)
+}
+
+fn resolve(model: &ScientificModel, with_values: bool) -> Result<Vec<CompiledParameterRelation>> {
+    if model.parameter_relations.is_empty() {
+        return Ok(Vec::new());
+    }
+    let parameters: BTreeMap<&SemanticId, &crate::PopulationParameter> =
+        model.parameters.iter().map(|p| (&p.id, p)).collect();
+    let definitions = ResolvedUnitDefinitions::from_optional(model.unit_definitions.as_ref())?;
+    let signature = |symbol: &str| definitions.signature(symbol);
+    let mut ids = BTreeSet::new();
+    let mut dependent_of: BTreeMap<SemanticId, usize> = BTreeMap::new();
+    let mut auxiliaries: BTreeMap<SemanticId, SemanticId> = BTreeMap::new();
+    let mut resolved = Vec::with_capacity(model.parameter_relations.len());
+    for (index, relation) in model.parameter_relations.iter().enumerate() {
+        if !ids.insert(relation.id.clone()) {
+            return Err(MantraError::Validation(format!(
+                "parameter relation id {} is declared twice",
+                relation.id.0
+            )));
+        }
+        if relation.dependent.is_empty() {
+            return Err(refuse(relation, "names no dependent"));
+        }
+        if relation.dependent.len() != relation.source.len() {
+            return Err(refuse(
+                relation,
+                format!(
+                    "{} dependents but {} sources; they pair position for position",
+                    relation.dependent.len(),
+                    relation.source.len()
+                ),
+            ));
+        }
+        let mut members = BTreeSet::new();
+        for id in relation.dependent.iter().chain(&relation.source) {
+            if !members.insert(id) {
+                return Err(refuse(relation, format!("names {} more than once", id.0)));
+            }
+        }
+        if let Some(block) = &relation.block {
+            if relation.kind == RelationKind::Same {
+                return Err(refuse(
+                    relation,
+                    format!(
+                        "an effect `same` is declared on its block: block {}'s `same` list",
+                        block.0
+                    ),
+                ));
+            }
+            return Err(MantraError::Unsupported(format!(
+                "parameter relation {}: relations between random effects (block {}) are not yet \
+                 executable",
+                relation.id.0, block.0
+            )));
+        }
+        let lookup = |id: &SemanticId, what: &str| {
+            parameters.get(id).copied().ok_or_else(|| {
+                refuse(
+                    relation,
+                    format!("{what} {} is not a declared parameter", id.0),
+                )
+            })
+        };
+        let first_source = lookup(&relation.source[0], "source")?;
+        let role = first_source.role;
+        let target = match role {
+            ParameterRole::Structural => RelationTarget::Structural,
+            ParameterRole::Residual => {
+                return Err(MantraError::Unsupported(format!(
+                    "parameter relation {}: relations between residual parameters are not yet \
+                     executable",
+                    relation.id.0
+                )))
+            }
+            other => {
+                return Err(refuse(
+                    relation,
+                    format!(
+                        "relates parameters of role {other:?}; only structural and residual \
+                         parameters can be related"
+                    ),
+                ))
+            }
+        };
+        let domain = first_source.domain;
+        let (map, auxiliary_domain) = map_for(relation, domain)?;
+        let mut pairs = Vec::with_capacity(relation.dependent.len());
+        for (dependent_id, source_id) in relation.dependent.iter().zip(&relation.source) {
+            let dependent = lookup(dependent_id, "dependent")?;
+            let source = lookup(source_id, "source")?;
+            for (what, member) in [("dependent", dependent), ("source", source)] {
+                if member.role != role {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "{what} {} has role {:?}, but the relation's members have role \
+                             {role:?}",
+                            member.id.0, member.role
+                        ),
+                    ));
+                }
+                if member.domain != domain {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "{what} {} has domain {}, but the relation's members share domain \
+                             {}",
+                            member.id.0,
+                            domain_name(member.domain),
+                            domain_name(domain)
+                        ),
+                    ));
+                }
+            }
+            let dependent_unit = signature(&dependent.unit.symbol)?;
+            let source_unit = signature(&source.unit.symbol)?;
+            if !dependent_unit.agrees(&source_unit, RELATION_VALUE_TOLERANCE) {
+                return Err(refuse(
+                    relation,
+                    format!(
+                        "dependent {} is in {} but source {} is in {}; a relation's members \
+                         share their unit",
+                        dependent.id.0, dependent.unit.symbol, source.id.0, source.unit.symbol
+                    ),
+                ));
+            }
+            if let Some(previous) = dependent_of.insert(dependent_id.clone(), index) {
+                return Err(refuse(
+                    relation,
+                    format!(
+                        "{} is already the dependent of relation {}; a parameter is determined \
+                         by at most one relation",
+                        dependent_id.0, model.parameter_relations[previous].id.0
+                    ),
+                ));
+            }
+            pairs.push((dependent_id.clone(), source_id.clone()));
+        }
+        let auxiliary = match (auxiliary_domain, &relation.auxiliary) {
+            (None, None) => None,
+            (None, Some(auxiliary)) => {
+                return Err(refuse(
+                    relation,
+                    format!("takes no auxiliary (got {})", auxiliary.0),
+                ))
+            }
+            (Some(_), None) => {
+                return Err(refuse(
+                    relation,
+                    "requires an `auxiliary` parameter, the coordinate it adds",
+                ))
+            }
+            (Some(required), Some(auxiliary_id)) => {
+                let auxiliary = lookup(auxiliary_id, "auxiliary")?;
+                if auxiliary.role != role {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "auxiliary {} has role {:?}; it must have its relation's role \
+                             {role:?}",
+                            auxiliary_id.0, auxiliary.role
+                        ),
+                    ));
+                }
+                if auxiliary.domain != required {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "auxiliary {} has domain {}, but this relation requires {}",
+                            auxiliary_id.0,
+                            domain_name(auxiliary.domain),
+                            domain_name(required)
+                        ),
+                    ));
+                }
+                let unit = signature(&auxiliary.unit.symbol)?;
+                if auxiliary_is_dimensionless(&map) {
+                    if !unit.agrees(
+                        &mantra_types::units::UnitSignature::dimensionless(),
+                        RELATION_VALUE_TOLERANCE,
+                    ) {
+                        return Err(refuse(
+                            relation,
+                            format!(
+                                "auxiliary {} is in {}, but a factor or ratio is dimensionless \
+                                 (unit 1)",
+                                auxiliary_id.0, auxiliary.unit.symbol
+                            ),
+                        ));
+                    }
+                } else {
+                    let source_unit = signature(&first_source.unit.symbol)?;
+                    if !unit.agrees(&source_unit, RELATION_VALUE_TOLERANCE) {
+                        return Err(refuse(
+                            relation,
+                            format!(
+                                "auxiliary {} is in {}, but a difference is in its source's unit \
+                                 {}",
+                                auxiliary_id.0, auxiliary.unit.symbol, first_source.unit.symbol
+                            ),
+                        ));
+                    }
+                }
+                if let Some(other) = auxiliaries.insert(auxiliary_id.clone(), relation.id.clone()) {
+                    return Err(refuse(
+                        relation,
+                        format!(
+                            "auxiliary {} is already the auxiliary of relation {}; to share a \
+                             factor, list both pairs in one relation",
+                            auxiliary_id.0, other.0
+                        ),
+                    ));
+                }
+                Some(auxiliary_id.clone())
+            }
+        };
+        resolved.push(CompiledParameterRelation {
+            id: relation.id.clone(),
+            kind: relation.kind,
+            form: relation.form,
+            target,
+            pairs,
+            auxiliary,
+            map,
+        });
+    }
+    for (auxiliary, relation) in &auxiliaries {
+        let named = dependent_of.contains_key(auxiliary)
+            || model
+                .parameter_relations
+                .iter()
+                .any(|r| r.source.contains(auxiliary));
+        if named {
+            return Err(MantraError::Validation(format!(
+                "parameter relation {}: auxiliary {} is also a member of a relation; an \
+                 auxiliary is a coordinate of its own relation only",
+                relation.0, auxiliary.0
+            )));
+        }
+    }
+    let ordered = order_relations(resolved, &dependent_of)?;
+    if with_values {
+        check_values(model, &ordered)?;
+    }
+    Ok(ordered)
+}
+
+/// Orders the relations so every relation comes after the relations determining its sources, and
+/// refuses a cycle by name.
+fn order_relations(
+    relations: Vec<CompiledParameterRelation>,
+    dependent_of: &BTreeMap<SemanticId, usize>,
+) -> Result<Vec<CompiledParameterRelation>> {
+    let n = relations.len();
+    let mut state = vec![0u8; n];
+    let mut order = Vec::with_capacity(n);
+    fn visit(
+        index: usize,
+        relations: &[CompiledParameterRelation],
+        dependent_of: &BTreeMap<SemanticId, usize>,
+        state: &mut [u8],
+        order: &mut Vec<usize>,
+    ) -> Result<()> {
+        match state[index] {
+            2 => return Ok(()),
+            1 => {
+                return Err(MantraError::Validation(format!(
+                    "parameter relation {} is part of a cycle of relations; relations form a \
+                     forest",
+                    relations[index].id.0
+                )))
+            }
+            _ => {}
+        }
+        state[index] = 1;
+        for (_, source) in &relations[index].pairs {
+            if let Some(&parent) = dependent_of.get(source) {
+                visit(parent, relations, dependent_of, state, order)?;
+            }
+        }
+        state[index] = 2;
+        order.push(index);
+        Ok(())
+    }
+    for index in 0..n {
+        visit(index, &relations, dependent_of, &mut state, &mut order)?;
+    }
+    let mut slots: Vec<Option<CompiledParameterRelation>> =
+        relations.into_iter().map(Some).collect();
+    Ok(order
+        .into_iter()
+        .map(|index| slots[index].take().expect("each relation is ordered once"))
+        .collect())
+}
+
+fn value_of(model: &ScientificModel, id: &SemanticId) -> f64 {
+    model
+        .parameters
+        .iter()
+        .find(|p| p.id == *id)
+        .map(|p| p.value)
+        .expect("resolved relation member")
+}
+
+fn check_values(model: &ScientificModel, relations: &[CompiledParameterRelation]) -> Result<()> {
+    for relation in relations {
+        let x = relation
+            .auxiliary
+            .as_ref()
+            .map_or(0.0, |auxiliary| value_of(model, auxiliary));
+        for (dependent, source) in &relation.pairs {
+            let stored = value_of(model, dependent);
+            let implied = relation.map.value(value_of(model, source), x);
+            if !values_agree(stored, implied) {
+                return Err(MantraError::Validation(format!(
+                    "parameter relation {} ({}): dependent {} is stored as {stored}, but its \
+                     source and auxiliary give {implied}; a package's values must satisfy its \
+                     relations (`mantra model relate` derives the auxiliary)",
+                    relation.id.0,
+                    relation.kind.name(),
+                    dependent.0
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Writes every dependent of `model` from its source and auxiliary, in relation order, after a
+/// caller has moved sources or auxiliaries. A model with no relations is untouched.
+pub fn write_dependents(model: &mut ScientificModel) -> Result<()> {
+    if model.parameter_relations.is_empty() {
+        return Ok(());
+    }
+    let relations = resolve_without_values(model)?;
+    for relation in &relations {
+        let x = relation
+            .auxiliary
+            .as_ref()
+            .map_or(0.0, |auxiliary| value_of(model, auxiliary));
+        for (dependent, source) in &relation.pairs {
+            let value = relation.map.value(value_of(model, source), x);
+            if let Some(parameter) = model.parameters.iter_mut().find(|p| p.id == *dependent) {
+                parameter.value = value;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// [`resolve_parameter_relations`] without the stored-value check, for a writer about to make the
+/// values consistent.
+fn resolve_without_values(model: &ScientificModel) -> Result<Vec<CompiledParameterRelation>> {
+    resolve(model, false)
+}
+
+/// The auxiliary value that makes a relation hold for the stored dependents and sources, for an
+/// authoring tool deriving it: the first pair decides it, and every other pair must agree.
+pub fn derive_auxiliary(
+    model: &ScientificModel,
+    relation: &CompiledParameterRelation,
+) -> Result<Option<f64>> {
+    if relation.auxiliary.is_none() {
+        return Ok(None);
+    }
+    let (dependent, source) = &relation.pairs[0];
+    let a = value_of(model, source);
+    let b = value_of(model, dependent);
+    let x = relation.map.auxiliary(a, b).ok_or_else(|| {
+        MantraError::Validation(format!(
+            "parameter relation {} ({}): no auxiliary gives dependent {} = {b} from source {} = \
+             {a}",
+            relation.id.0,
+            relation.kind.name(),
+            dependent.0,
+            source.0
+        ))
+    })?;
+    let auxiliary = relation.auxiliary.as_ref().expect("checked above");
+    let domain = model
+        .parameters
+        .iter()
+        .find(|p| p.id == *auxiliary)
+        .map(|p| p.domain)
+        .expect("resolved auxiliary");
+    if domain.validate_value(x).is_err() {
+        return Err(MantraError::Validation(format!(
+            "parameter relation {} ({}): dependent {} = {b} and source {} = {a} need auxiliary \
+             {} = {x}, outside its {} domain; the values do not satisfy the relation",
+            relation.id.0,
+            relation.kind.name(),
+            dependent.0,
+            source.0,
+            auxiliary.0,
+            domain_name(domain)
+        )));
+    }
+    for (dependent, source) in &relation.pairs[1..] {
+        let implied = relation.map.value(value_of(model, source), x);
+        let stored = value_of(model, dependent);
+        if !values_agree(stored, implied) {
+            return Err(MantraError::Validation(format!(
+                "parameter relation {} ({}): the pairs share one auxiliary, and {x} (from {}) \
+                 gives dependent {} = {implied}, not its stored {stored}",
+                relation.id.0,
+                relation.kind.name(),
+                relation.pairs[0].0 .0,
+                dependent.0
+            )));
+        }
+    }
+    Ok(Some(x))
+}
+
+/// Completes a package whose values a transfer has just written (issue #98): in relation order, an
+/// auxiliary the transfer did not supply is derived from the supplied dependents and their sources,
+/// and a dependent it did not supply is written from its source and auxiliary. A supplied dependent
+/// its relation cannot give, or dependents no one auxiliary gives (an ordering the source violates),
+/// is refused by name, never projected. Returns every value written, by id.
+pub fn complete_after_transfer(
+    model: &mut ScientificModel,
+    supplied: &BTreeSet<SemanticId>,
+) -> Result<BTreeMap<SemanticId, f64>> {
+    let mut written = BTreeMap::new();
+    if model.parameter_relations.is_empty() {
+        return Ok(written);
+    }
+    let relations = resolve_without_values(model)?;
+    for relation in &relations {
+        if matches!(relation.target, RelationTarget::Effects { .. }) {
+            continue;
+        }
+        let dependents_supplied = relation
+            .pairs
+            .iter()
+            .any(|(dependent, _)| supplied.contains(dependent));
+        if let Some(auxiliary) = &relation.auxiliary {
+            if dependents_supplied && !supplied.contains(auxiliary) {
+                let x = derive_auxiliary(model, relation)?.expect("a relation with an auxiliary");
+                set_value(model, auxiliary, x);
+                written.insert(auxiliary.clone(), x);
+            }
+        }
+        let x = relation
+            .auxiliary
+            .as_ref()
+            .map_or(0.0, |auxiliary| value_of(model, auxiliary));
+        for (dependent, source) in &relation.pairs {
+            let implied = relation.map.value(value_of(model, source), x);
+            if supplied.contains(dependent) {
+                let stored = value_of(model, dependent);
+                if !values_agree(stored, implied) {
+                    return Err(MantraError::Validation(format!(
+                        "parameter relation {} ({}): the transferred {} = {stored} is not what \
+                         its transferred source {} and auxiliary give ({implied})",
+                        relation.id.0,
+                        relation.kind.name(),
+                        dependent.0,
+                        source.0
+                    )));
+                }
+            } else {
+                set_value(model, dependent, implied);
+                written.insert(dependent.clone(), implied);
+            }
+        }
+    }
+    Ok(written)
+}
+
+fn set_value(model: &mut ScientificModel, id: &SemanticId, value: f64) {
+    if let Some(parameter) = model.parameters.iter_mut().find(|p| p.id == *id) {
+        parameter.value = value;
+    }
+}
+
+/// Lowers every theta relation of a desugared model: each `fixed` read of a dependent becomes the
+/// expression of its root sources and auxiliaries, and the dependents leave `parameters`, so they
+/// are not coordinates of the plan.
+pub(crate) fn lower_structural_relations(
+    desugared: &ScientificModel,
+    relations: &[CompiledParameterRelation],
+) -> Result<ScientificModel> {
+    let mut lowered = desugared.clone();
+    lowered.parameter_relations.clear();
+    let mut expressions: BTreeMap<SemanticId, Expression> = BTreeMap::new();
+    for relation in relations {
+        if relation.target != RelationTarget::Structural {
+            continue;
+        }
+        let x = relation
+            .auxiliary
+            .as_ref()
+            .map(|id| Expression::Fixed { id: id.clone() })
+            .unwrap_or(Expression::Constant { value: 0.0 });
+        for (dependent, source) in &relation.pairs {
+            let a = expressions
+                .get(source)
+                .cloned()
+                .unwrap_or_else(|| Expression::Fixed { id: source.clone() });
+            expressions.insert(dependent.clone(), relation.map.expression(a, x.clone()));
+        }
+    }
+    if expressions.is_empty() {
+        return Ok(lowered);
+    }
+    let replacements: BTreeMap<String, serde_json::Value> = expressions
+        .iter()
+        .map(|(id, expression)| {
+            serde_json::to_value(expression)
+                .map(|value| (id.0.clone(), value))
+                .map_err(|error| MantraError::Serialization(error.to_string()))
+        })
+        .collect::<Result<_>>()?;
+    lowered
+        .parameters
+        .retain(|parameter| !expressions.contains_key(&parameter.id));
+    let mut value = serde_json::to_value(&lowered)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    rewrite_fixed_leaves(&mut value, &replacements);
+    serde_json::from_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
+fn rewrite_fixed_leaves(
+    value: &mut serde_json::Value,
+    replacements: &BTreeMap<String, serde_json::Value>,
+) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some("fixed") {
+                if let Some(replacement) = object
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(|id| replacements.get(id))
+                {
+                    *value = replacement.clone();
+                    return;
+                }
+            }
+            for child in object.values_mut() {
+                rewrite_fixed_leaves(child, replacements);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                rewrite_fixed_leaves(item, replacements);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Refuses a dependent named anywhere but a `fixed` read: a declaration that names a parameter by
+/// id reads it as a coordinate of its own, which a dependent is not.
+pub(crate) fn check_relation_reads(
+    model: &ScientificModel,
+    relations: &[CompiledParameterRelation],
+) -> Result<()> {
+    if relations.is_empty() {
+        return Ok(());
+    }
+    let dependents: BTreeMap<&SemanticId, &SemanticId> = relations
+        .iter()
+        .flat_map(|relation| relation.dependents().map(move |d| (d, &relation.id)))
+        .collect();
+    let refuse_named = |id: &SemanticId, place: String| -> Result<()> {
+        match dependents.get(id) {
+            Some(relation) => Err(MantraError::Validation(format!(
+                "{} is the dependent of parameter relation {} and is named by {place}; a \
+                 dependent is read only through `fixed` (name its source or auxiliary instead)",
+                id.0, relation.0
+            ))),
+            None => Ok(()),
+        }
+    };
+    for transform in &model.random_effect_transforms {
+        for shape in transform.transform.shape_parameters() {
+            refuse_named(
+                shape.id,
+                format!(
+                    "random-effect transform {}'s shape parameter {}",
+                    transform.id.0, shape.name
+                ),
+            )?;
+        }
+    }
+    if let Some(frem) = &model.frem {
+        for trajectory in &frem.trajectories {
+            for parameter in &trajectory.structural_parameters {
+                refuse_named(
+                    parameter,
+                    format!(
+                        "the FREM trajectory of {}'s structural_parameters",
+                        trajectory.covariate.0
+                    ),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::load_model_package;
+    use serde_json::{json, Value};
+
+    const MODEL: &str = include_str!("../../../fixtures/one_compartment_oral.model.json");
+
+    fn maps() -> Vec<(RelationMap, ParameterDomain, bool)> {
+        // (map, domain, upward) for each ordering map.
+        vec![
+            (
+                RelationMap::LowerRatio {
+                    lower: 0.0,
+                    upward: true,
+                },
+                ParameterDomain::Positive,
+                true,
+            ),
+            (
+                RelationMap::LowerRatio {
+                    lower: 0.0,
+                    upward: false,
+                },
+                ParameterDomain::Positive,
+                false,
+            ),
+            (
+                RelationMap::LowerRatio {
+                    lower: 2.0,
+                    upward: false,
+                },
+                ParameterDomain::GreaterThan { lower: 2.0 },
+                false,
+            ),
+            (
+                RelationMap::UpperRatio {
+                    upper: 3.0,
+                    upward: true,
+                },
+                ParameterDomain::LessThan { upper: 3.0 },
+                true,
+            ),
+            (
+                RelationMap::UpperRatio {
+                    upper: 3.0,
+                    upward: false,
+                },
+                ParameterDomain::LessThan { upper: 3.0 },
+                false,
+            ),
+            (
+                RelationMap::OddsRatio {
+                    lower: -1.0,
+                    upper: 4.0,
+                    upward: true,
+                },
+                ParameterDomain::Bounded {
+                    lower: -1.0,
+                    upper: 4.0,
+                },
+                true,
+            ),
+            (
+                RelationMap::OddsRatio {
+                    lower: -1.0,
+                    upper: 4.0,
+                    upward: false,
+                },
+                ParameterDomain::Bounded {
+                    lower: -1.0,
+                    upper: 4.0,
+                },
+                false,
+            ),
+            (
+                RelationMap::Shift { sign: 1.0 },
+                ParameterDomain::Real,
+                true,
+            ),
+            (
+                RelationMap::Shift { sign: -1.0 },
+                ParameterDomain::Real,
+                false,
+            ),
+        ]
+    }
+
+    #[test]
+    fn every_ordering_map_keeps_its_side_and_domain_and_inverts() {
+        for (map, domain, upward) in maps() {
+            for a in [2.5, 2.9] {
+                if domain.validate_value(a).is_err() {
+                    continue;
+                }
+                // Equality exactly at a zero gap.
+                assert_eq!(map.value(a, 0.0), a, "{map:?}");
+                for x in [1e-6, 0.3, 4.0, 1e3] {
+                    let b = map.value(a, x);
+                    domain
+                        .validate_value(b)
+                        .unwrap_or_else(|e| panic!("{map:?} {a} {x}: {e}"));
+                    assert_eq!(b > a, upward, "{map:?} a={a} x={x} b={b}");
+                    assert!(b != a, "{map:?} a={a} x={x}: a positive gap is strict");
+                    let (da, dx) = map.partials(a, x);
+                    let h = 1e-6;
+                    let fd_a = (map.value(a + h, x) - map.value(a - h, x)) / (2.0 * h);
+                    let fd_x = (map.value(a, x + h) - map.value(a, x - h)) / (2.0 * h);
+                    assert!((da - fd_a).abs() <= 1e-6 * da.abs().max(1.0), "{map:?} da");
+                    assert!((dx - fd_x).abs() <= 1e-6 * dx.abs().max(1.0), "{map:?} dx");
+                    let back = map.auxiliary(a, b).unwrap();
+                    assert!((back - x).abs() <= 1e-9 * x.max(1.0), "{map:?} {x} {back}");
+                }
+            }
+        }
+    }
+
+    fn document(parameters: &[Value], relations: Value) -> Value {
+        let mut document: Value = serde_json::from_str(MODEL).unwrap();
+        let model = &mut document["scientific_model"];
+        model["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .extend(parameters.iter().cloned());
+        model["parameter_relations"] = relations;
+        document
+    }
+
+    fn parameter(id: &str, value: f64, unit: &str, domain: Value, role: &str) -> Value {
+        json!({"id": id, "value": value, "unit": {"symbol": unit}, "domain": domain, "role": role})
+    }
+
+    fn structural(id: &str, value: f64, unit: &str, domain: Value) -> Value {
+        parameter(id, value, unit, domain, "structural")
+    }
+
+    /// The refusal, whether loading (which compiles) or compiling gives it.
+    fn compile_error(document: &Value) -> String {
+        match load_model_package(&serde_json::to_vec(document).unwrap()) {
+            Err(error) => error.to_string(),
+            Ok(loaded) => loaded
+                .package
+                .scientific_model
+                .compile()
+                .unwrap_err()
+                .to_string(),
+        }
+    }
+
+    /// `Ka` (1.2, 1/h, positive) gt `KA_REF` by a ratio gap `D`.
+    fn ka_gt(reference: f64, gap: f64, gap_domain: &str, form: Option<&str>) -> Value {
+        let mut relation = json!({"id": "R", "kind": "gt", "dependent": ["Ka"],
+            "source": ["KA_REF"], "auxiliary": "D"});
+        if let Some(form) = form {
+            relation["form"] = json!(form);
+        }
+        document(
+            &[
+                structural("KA_REF", reference, "1/h", json!("positive")),
+                structural("D", gap, "1", json!(gap_domain)),
+            ],
+            json!([relation]),
+        )
+    }
+
+    #[test]
+    fn every_rule_is_refused_by_name() {
+        let cases: Vec<(Value, &str)> = vec![
+            (ka_gt(0.8, 0.5, "positive", None), "a `form` is required"),
+            (
+                ka_gt(0.8, 0.5, "nonnegative", Some("ratio")),
+                "this relation requires positive",
+            ),
+            (
+                ka_gt(0.8, 0.4, "positive", Some("ratio")),
+                "is stored as 1.2",
+            ),
+            (
+                ka_gt(0.8, 0.5, "positive", Some("variance")),
+                "form variance is not one of",
+            ),
+            (
+                document(
+                    &[structural("D", 0.5, "1", json!("positive"))],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["Ka"], "source": ["CL"],
+                            "auxiliary": "D", "form": "ratio"}]),
+                ),
+                "share their unit",
+            ),
+            (
+                document(
+                    &[structural("KA_REF", 1.2, "1/h", json!("positive"))],
+                    json!([{"id": "R", "kind": "same", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "KA_REF"}]),
+                ),
+                "takes no auxiliary",
+            ),
+            (
+                document(
+                    &[structural("KA_REF", 0.8, "1/h", json!("positive"))],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "form": "ratio"}]),
+                ),
+                "requires an `auxiliary`",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 0.8, "1/h", json!("positive")),
+                        structural("D", 0.5, "h", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "D", "form": "ratio"}]),
+                ),
+                "dimensionless",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 0.8, "1/h", json!("positive")),
+                        structural("D", 0.4, "L", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "D", "form": "difference"}]),
+                ),
+                "a difference is in its source's unit",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 1.8, "1/h", json!("positive")),
+                        structural("D", 0.6, "1/h", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "lt", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "D", "form": "difference"}]),
+                ),
+                "cannot keep a dependent below its source",
+            ),
+            (
+                document(
+                    &[
+                        structural(
+                            "KA_REF",
+                            0.8,
+                            "1/h",
+                            json!({"bounded": {"lower": 0.0, "upper": 5.0}}),
+                        ),
+                        structural("F", 1.5, "1", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "factor", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "F"}]),
+                ),
+                "a factor does not keep a bounded(0, 5) domain",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 0.8, "1/h", json!("nonnegative")),
+                        structural("F", 1.5, "1", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "factor", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "F"}]),
+                ),
+                "dependent Ka has domain positive, but the relation's members share domain \
+                 nonnegative",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 0.8, "1/h", json!("positive")),
+                        structural("D", 0.5, "1", json!("positive")),
+                        structural("E", 0.5, "1", json!("positive")),
+                    ],
+                    json!([
+                        {"id": "R", "kind": "gt", "dependent": ["Ka"], "source": ["KA_REF"],
+                         "auxiliary": "D", "form": "ratio"},
+                        {"id": "S", "kind": "lt", "dependent": ["Ka"], "source": ["KA_REF"],
+                         "auxiliary": "E", "form": "ratio"}
+                    ]),
+                ),
+                "determined by at most one relation",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 1.2, "1/h", json!("positive")),
+                        structural("KA_TOP", 1.2, "1/h", json!("positive")),
+                    ],
+                    json!([
+                        {"id": "R", "kind": "same", "dependent": ["Ka"], "source": ["KA_REF"]},
+                        {"id": "S", "kind": "same", "dependent": ["KA_REF"], "source": ["KA_TOP"]},
+                        {"id": "T", "kind": "same", "dependent": ["KA_TOP"], "source": ["Ka"]}
+                    ]),
+                ),
+                "cycle",
+            ),
+            (
+                document(
+                    &[structural("KA_REF", 1.2, "1/h", json!("positive"))],
+                    json!([{"id": "R", "kind": "same", "dependent": ["Ka", "CL"],
+                            "source": ["KA_REF"]}]),
+                ),
+                "they pair position for position",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 0.0, "1/h", json!("nonnegative")),
+                        structural("KA_N", 0.0, "1/h", json!("nonnegative")),
+                        structural("D", 0.5, "1", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["KA_N"],
+                            "source": ["KA_REF"], "auxiliary": "D", "form": "ratio"}]),
+                ),
+                "strict ratio ordering on a nonnegative domain",
+            ),
+            (
+                document(
+                    &[
+                        structural("KA_REF", 0.8, "1/h", json!("positive")),
+                        structural("D", 0.5, "1", json!("positive")),
+                    ],
+                    json!([{"id": "R", "kind": "gt", "dependent": ["Ka"],
+                            "source": ["KA_REF"], "auxiliary": "D", "form": "ratio",
+                            "block": "IIV"}]),
+                ),
+                "random effects",
+            ),
+        ];
+        for (document, expected) in cases {
+            let error = compile_error(&document);
+            assert!(
+                error.contains(expected),
+                "expected {expected:?} in: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_mutator_writes_the_dependents_from_their_sources() {
+        let package = load_model_package(
+            &serde_json::to_vec(&ka_gt(0.8, 0.5, "positive", Some("ratio"))).unwrap(),
+        )
+        .unwrap()
+        .package;
+        let plan = package.scientific_model.compile().unwrap();
+        let ids: Vec<&str> = plan
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| id.0.as_str())
+            .collect();
+        assert_eq!(ids, ["CL", "V", "KA_REF", "D"]);
+        let mut coordinates = plan.fixed_coordinates();
+        coordinates[2] = mantra_types::math::ln(1.5);
+        coordinates[3] = mantra_types::math::ln(2.0);
+        let moved = plan.with_fixed_coordinates(&coordinates).unwrap();
+        let ka = moved
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "Ka")
+            .unwrap()
+            .value;
+        assert_eq!(ka, 1.5 * 3.0);
+        assert_eq!(moved.parameter_relations.len(), 1);
+        // The derived auxiliary inverts the relation the stored values satisfy.
+        let derived = derive_auxiliary(&moved.model, &moved.parameter_relations[0]).unwrap();
+        assert!((derived.unwrap() - 2.0).abs() < 1e-14);
+    }
+
+    #[test]
+    fn a_dependent_named_by_a_shape_parameter_is_refused() {
+        let mut document = document(
+            &[
+                structural("LAMBDA", 0.3, "1", json!("real")),
+                structural("LAMBDA_REF", 0.3, "1", json!("real")),
+            ],
+            json!([{"id": "R", "kind": "same", "dependent": ["LAMBDA"], "source": ["LAMBDA_REF"]}]),
+        );
+        document["scientific_model"]["random_effect_transforms"] = json!([
+            {"id": "T", "effect": "ETA_KA", "transform": {"kind": "box_cox", "lambda": "LAMBDA"}}
+        ]);
+        let error = compile_error(&document);
+        assert!(error.contains("shape parameter lambda"), "{error}");
+    }
+
+    #[test]
+    fn a_transfer_derives_the_auxiliary_and_refuses_a_violated_ordering() {
+        use crate::estimate_transfer::{transfer_estimates, EstimateTransferRequest};
+        let target = ka_gt(0.8, 0.5, "positive", Some("ratio"));
+        // An untied source with Ka = 2.4 and KA_REF = 1.2 (a source fit of the same parameters
+        // without the relation): D is derived, 2.4 = 1.2 (1 + 1).
+        let source = |ka: f64| {
+            let mut model = target["scientific_model"].clone();
+            model.as_object_mut().unwrap().remove("parameter_relations");
+            for parameter in model["parameters"].as_array_mut().unwrap() {
+                match parameter["id"].as_str().unwrap() {
+                    "Ka" => parameter["value"] = json!(ka),
+                    "KA_REF" => parameter["value"] = json!(1.2),
+                    _ => {}
+                }
+            }
+            model["parameters"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|p| p["id"] != "D");
+            model
+        };
+        let outcome = transfer_estimates(
+            &source(2.4),
+            target.clone(),
+            &EstimateTransferRequest::default(),
+        )
+        .unwrap();
+        assert_eq!(outcome.derived.get("D"), Some(&1.0));
+        let written: Value = serde_json::from_slice(&outcome.bytes).unwrap();
+        let d = written["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == "D")
+            .unwrap()["value"]
+            .as_f64()
+            .unwrap();
+        assert_eq!(d, 1.0);
+        // Ka below KA_REF: no positive gap gives it, and nothing is projected.
+        let error =
+            match transfer_estimates(&source(0.6), target, &EstimateTransferRequest::default()) {
+                Err(crate::estimate_transfer::EstimateTransferError::Invalid(message)) => message,
+                other => panic!("expected a refusal, got {other:?}"),
+            };
+        assert!(error.contains("parameter relation R (gt)"), "{error}");
+    }
+}

@@ -89,6 +89,10 @@ pub struct OccasionNaturalParameterDescriptor {
     pub lower_bound: Option<f64>,
     pub upper_bound: Option<f64>,
     pub percent_rse_meaningful: bool,
+    /// How a parameter relation's dependent (issue #98) is derived. Absent for every parameter
+    /// that owns a coordinate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derivation: Option<crate::geometric_uncertainty::ParameterDerivation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -491,6 +495,7 @@ impl<'a> OccasionMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
+                derivation: None,
             });
         }
         for i in 0..self.model.eta_dimension() {
@@ -519,6 +524,7 @@ impl<'a> OccasionMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
+                    derivation: None,
                 });
             }
         }
@@ -548,6 +554,7 @@ impl<'a> OccasionMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
+                    derivation: None,
                 });
             }
         }
@@ -586,6 +593,38 @@ impl<'a> OccasionMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
+                derivation: None,
+            });
+        }
+        // A theta relation's dependents (issue #98) follow every coordinate's entry.
+        for (
+            id,
+            domain_kind,
+            chart,
+            lower_bound,
+            upper_bound,
+            percent_rse_meaningful,
+            derivation,
+        ) in crate::relation_rows::dependent_descriptor_fields(self.model)
+        {
+            use crate::relation_rows::FixedDomainKind;
+            let kind = match domain_kind {
+                FixedDomainKind::Real => OccasionNaturalParameterKind::FixedReal,
+                FixedDomainKind::Positive => OccasionNaturalParameterKind::FixedPositive,
+                FixedDomainKind::Bounded => OccasionNaturalParameterKind::FixedBounded,
+                FixedDomainKind::GreaterThan => OccasionNaturalParameterKind::FixedGreaterThan,
+                FixedDomainKind::LessThan => OccasionNaturalParameterKind::FixedLessThan,
+                FixedDomainKind::Nonnegative => OccasionNaturalParameterKind::FixedNonnegative,
+            };
+            descriptors.push(OccasionNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful,
+                derivation: Some(derivation),
             });
         }
         Ok(descriptors)
@@ -650,6 +689,8 @@ impl<'a> OccasionMetricField<'a> {
         }
 
         let determinant = determinant(&jacobian);
+        // The determinant is the square block's; a relation's dependents (issue #98) follow it.
+        crate::relation_rows::append_dependents(&candidate, &mut natural_values, &mut jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
             return Err(MantraError::Numerical(
                 "coordinate-to-natural Jacobian is singular or non-finite".into(),
@@ -670,10 +711,12 @@ impl<'a> OccasionMetricField<'a> {
         let k = k_dim * (k_dim + 1) / 2;
         let residual_ids = self.model.residual_parameter_ids();
         let r = residual_ids.len();
-        if natural_values.len() != p + o + k + r {
+        // A relation's dependents (issue #98) are trailing entries with no coordinate.
+        let dependents = crate::relation_rows::dependent_ids(self.model).len();
+        if natural_values.len() != p + o + k + r + dependents {
             return Err(MantraError::Validation(format!(
                 "natural parameter dimension mismatch: expected {}, got {}",
-                p + o + k + r,
+                p + o + k + r + dependents,
                 natural_values.len()
             )));
         }

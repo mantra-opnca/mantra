@@ -105,7 +105,9 @@ impl GroupChainParameterUncertaintyRequest {
 #[serde(deny_unknown_fields)]
 pub struct GroupChainParameterSummary {
     pub descriptor: GroupChainNaturalParameterDescriptor,
-    pub coordinate: ScaleSummary,
+    /// Absent for a parameter relation's dependent (issue #98), which owns no coordinate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coordinate: Option<ScaleSummary>,
     pub natural: ScaleSummary,
     pub relative_standard_error_percent: Option<f64>,
     pub relative_standard_error_status: String,

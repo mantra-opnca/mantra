@@ -62,6 +62,18 @@ pub(crate) fn apply_scenario(
         }
         parameter.value = *value;
     }
+    // A world's values complete the package's parameter relations (issue #98) as a transfer's do:
+    // an auxiliary it does not name is derived, a dependent it does not name is written.
+    let supplied = scenario
+        .parameters
+        .keys()
+        .map(|id| mantra_types::SemanticId(id.clone()))
+        .collect();
+    mantra_model::parameter_relations::complete_after_transfer(
+        &mut out.scientific_model,
+        &supplied,
+    )
+    .map_err(|error| MantraError::Validation(format!("world {}: {error}", scenario.id)))?;
     if let Some(omega) = &scenario.omega {
         // The blocks in declaration order own consecutive rows of the full matrix.
         let mut at = 0;

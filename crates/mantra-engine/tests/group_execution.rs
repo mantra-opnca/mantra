@@ -34,6 +34,7 @@ fn solver() -> GenericOdeSolverPolicy {
 fn group_model() -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         id: SemanticId("group-execution-test".into()),
         parameters: vec![
             PopulationParameter {

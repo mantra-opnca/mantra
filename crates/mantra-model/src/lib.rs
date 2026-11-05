@@ -31,6 +31,7 @@ pub use mammillary_backend::{
 pub mod mbma;
 pub mod metric_contract;
 pub mod mu_reference;
+pub mod parameter_relations;
 #[cfg(test)]
 mod positive_zero;
 mod prior_factors;
@@ -462,8 +463,8 @@ pub enum CovarianceStructure {
 /// A "same"-style covariance replication (issue #98, landed for #183 in issue #186): declares that
 /// one or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not
 /// independently fit but exactly mirror another sub-block's value, with zero covariance to
-/// everything else. Restricted to whole diagonal sub-blocks — not a generic per-scalar tie, and
-/// not #98's still-open "factor"/relational (`lt`/`le`/`gt`/`ge`) forms.
+/// everything else. Whole diagonal sub-blocks; a factor or ordering between sub-blocks, and every
+/// relation between population parameters, is a `parameter_relations` entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CovarianceReplicationGroup {
@@ -3052,6 +3053,12 @@ pub struct ScientificModel {
     /// one, whose canonical form and hash are unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_definitions: Option<mantra_types::unit_definitions::UnitDefinitions>,
+    /// Declared relations between parameters (issue #98, [`parameter_relations`]): `same`,
+    /// `factor` and the orderings `lt`/`le`/`gt`/`ge`. Omitted by every package without one,
+    /// whose canonical form and semantic hash are unchanged; a reader that predates them refuses
+    /// the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameter_relations: Vec<parameter_relations::ParameterRelation>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -5783,6 +5790,11 @@ pub struct PlanBody {
     /// expression (issue #97, stage 2), computed once by `compile()` so the derivative producers
     /// can ask cheaply. Empty for every model that reads none.
     pub sigma_leaf_reads: Vec<SemanticId>,
+    /// The model's parameter relations (issue #98), resolved and ordered so each comes after the
+    /// relations determining its sources. A theta relation is lowered before the plan is built,
+    /// so its dependents are not in `fixed_parameter_ids`; this list is what reports read to name
+    /// them. Empty for every model that declares none.
+    pub parameter_relations: Vec<parameter_relations::CompiledParameterRelation>,
     /// Covariate ids resolved against a declared **event series** rather than a time-invariant
     /// declaration (issue #60, Stage 2), mapping covariate id to the underlying series id. Empty
     /// for every plan `compile()` produces and for every subject with only time-invariant
@@ -6775,7 +6787,7 @@ was supplied to resolve it against",
                 .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
             parameter.value = parameter.domain.from_coordinate(coordinate)?;
         }
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     pub fn with_fixed_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
@@ -6925,7 +6937,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 _ => parameter.domain.from_coordinate(*coordinate)?,
             };
         }
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Replaces the single random-effect block's covariance with `matrix` and recompiles,
@@ -6946,11 +6958,11 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         if self.frem.is_some() {
             // The plan's Omega is the response block of the joint one (issue #212).
             frem::replace_response_factor(subject, &cholesky(matrix)?, Some(matrix))?;
-            return Ok(self.carry_held_into(model.compile()?));
+            return self.recompile_carrying(model);
         }
         subject.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         subject.covariance_cholesky = None;
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Replaces the occasion-level random-effect block's Π covariance with `matrix` and
@@ -6973,7 +6985,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
         occasion.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         occasion.covariance_cholesky = None;
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Replaces the period-level random-effect block's Ρ covariance with `matrix` and recompiles,
@@ -6993,7 +7005,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .ok_or_else(|| MantraError::Validation("model has no period-level block".into()))?;
         period.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         period.covariance_cholesky = None;
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Replaces a single, unparented group-level random-effect block's `Sigma_group` covariance
@@ -7024,7 +7036,7 @@ block"
             .ok_or_else(|| MantraError::Validation("model has no group-level block".into()))?;
         group.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         group.covariance_cholesky = None;
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Replaces one specific tier's own `Sigma_<tier>` covariance and recompiles — the multi-tier
@@ -7062,7 +7074,7 @@ block"
             })?;
         block.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         block.covariance_cholesky = None;
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Declares one block's covariance by its lower Cholesky factor and recompiles (issue #278):
@@ -7094,11 +7106,11 @@ block"
         if block.level.is_subject() && self.frem.is_some() {
             // The plan's Omega is the response block of the joint one (issue #212).
             frem::replace_response_factor(block, lower, covariance.as_deref())?;
-            return Ok(self.carry_held_into(model.compile()?));
+            return self.recompile_carrying(model);
         }
         block.covariance = covariance.unwrap_or_else(|| covariance_from_lower(lower));
         block.covariance_cholesky = Some(lower.iter().map(|row| row.to_vec()).collect());
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// [`Self::with_omega`] from the lower Cholesky factor of Omega, which the plan then carries
@@ -17213,6 +17225,10 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // `omega`/`sigma` leaves (issue #97) are checked against the authored model before `sigma`
         // desugars away.
         validate_omega_sigma_leaves(self)?;
+        // Parameter relations (issue #98) are resolved against the authored model, every rule and
+        // the stored values checked before any pass sees a dependent.
+        let relations = parameter_relations::resolve_parameter_relations(self)?;
+        parameter_relations::check_relation_reads(self, &relations)?;
         // The FREM split (issue #212) reduces the subject block to the response effects before
         // any other pass sees it: nothing downstream reads a covariate coordinate as an effect.
         let (frem_split, frem_block) = self.desugar_frem()?;
@@ -17246,6 +17262,10 @@ model-sourced {name} would make event times depend on them (issue #99)"
             Some(categories) => frem_categorical::rewrite_response_shifts(&desugared, categories)?,
             None => desugared,
         };
+        // A theta relation's dependents (issue #98) are rewritten into expressions of their
+        // sources and auxiliaries after every pass that may still name them as `fixed(B)`
+        // (`bounded_variability`'s population, a transform's shape parameter).
+        let desugared = parameter_relations::lower_structural_relations(&desugared, &relations)?;
         // A `conversion_factor` leaf (issue #240) is typed on the desugared model, then lowered to
         // its declared value, so the passes below see only a literal.
         let (desugared, unit_report) = if unit_conversions::has_conversion_factors(&desugared)? {
@@ -17258,7 +17278,12 @@ model-sourced {name} would make event times depend on them (issue #99)"
             (desugared, None)
         };
         let mut plan = desugared.compile_desugared(unit_report)?;
-        plan.mu_reference = mu_reference::analyze(&desugared, &declared_mu_references);
+        plan.mu_reference = mu_reference::analyze(
+            &desugared,
+            &declared_mu_references,
+            &parameter_relations::relation_dependents(self),
+        );
+        plan.parameter_relations = relations;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
@@ -19119,6 +19144,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             // Set by `compile()` from the authored model: by here `sigma` has desugared into a
             // plain `fixed` read.
             sigma_leaf_reads: Vec::new(),
+            parameter_relations: Vec::new(),
             series_backed_covariates: BTreeMap::new(),
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
@@ -27619,6 +27645,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),
         scientific_model: ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30325,6 +30352,7 @@ got {a1}"
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30509,6 +30537,7 @@ got {a1}"
         let ka = 1.5;
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31408,6 +31437,7 @@ got {a1}"
         // shape, with `CL_i` additionally scaled by `covariate("WT")`.
         let generic_model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31638,6 +31668,7 @@ got {a1}"
     fn generic_ode_reading_covariate_plan() -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -34242,6 +34273,7 @@ got {a1}"
     fn model_with_covariance_replication(same: Vec<CovarianceReplicationGroup>) -> ScientificModel {
         ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38118,6 +38150,7 @@ but the order-{} entry is {}",
     fn mixture_base_model() -> ScientificModel {
         ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38983,6 +39016,7 @@ but the order-{} entry is {}",
         unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

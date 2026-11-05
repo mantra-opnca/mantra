@@ -76,6 +76,10 @@ pub struct GroupChainNaturalParameterDescriptor {
     pub lower_bound: Option<f64>,
     pub upper_bound: Option<f64>,
     pub percent_rse_meaningful: bool,
+    /// How a parameter relation's dependent (issue #98) is derived. Absent for every parameter
+    /// that owns a coordinate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derivation: Option<crate::geometric_uncertainty::ParameterDerivation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -581,6 +585,7 @@ impl<'a> GroupChainMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
+                derivation: None,
             });
         }
         for i in 0..self.model.eta_dimension() {
@@ -609,6 +614,7 @@ impl<'a> GroupChainMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
+                    derivation: None,
                 });
             }
         }
@@ -641,6 +647,7 @@ impl<'a> GroupChainMetricField<'a> {
                         lower_bound: (i == j).then_some(0.0),
                         upper_bound: None,
                         percent_rse_meaningful: meaningful,
+                        derivation: None,
                     });
                 }
             }
@@ -679,6 +686,38 @@ impl<'a> GroupChainMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
+                derivation: None,
+            });
+        }
+        // A theta relation's dependents (issue #98) follow every coordinate's entry.
+        for (
+            id,
+            domain_kind,
+            chart,
+            lower_bound,
+            upper_bound,
+            percent_rse_meaningful,
+            derivation,
+        ) in crate::relation_rows::dependent_descriptor_fields(self.model)
+        {
+            use crate::relation_rows::FixedDomainKind;
+            let kind = match domain_kind {
+                FixedDomainKind::Real => GroupChainNaturalParameterKind::FixedReal,
+                FixedDomainKind::Positive => GroupChainNaturalParameterKind::FixedPositive,
+                FixedDomainKind::Bounded => GroupChainNaturalParameterKind::FixedBounded,
+                FixedDomainKind::GreaterThan => GroupChainNaturalParameterKind::FixedGreaterThan,
+                FixedDomainKind::LessThan => GroupChainNaturalParameterKind::FixedLessThan,
+                FixedDomainKind::Nonnegative => GroupChainNaturalParameterKind::FixedNonnegative,
+            };
+            descriptors.push(GroupChainNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful,
+                derivation: Some(derivation),
             });
         }
         Ok(descriptors)
@@ -749,6 +788,8 @@ impl<'a> GroupChainMetricField<'a> {
         }
 
         let determinant = determinant(&jacobian);
+        // The determinant is the square block's; a relation's dependents (issue #98) follow it.
+        crate::relation_rows::append_dependents(&candidate, &mut natural_values, &mut jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
             return Err(MantraError::Numerical(
                 "coordinate-to-natural Jacobian is singular or non-finite".into(),

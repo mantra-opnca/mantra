@@ -4316,6 +4316,10 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             if let Some(units) = unit_summary(&plan).map_err(anyhow::Error::msg)? {
                 report["units"] = units;
             }
+            // Each parameter relation (issue #98) as compiled: its members, auxiliary and map.
+            if !plan.parameter_relations.is_empty() {
+                report["parameter_relations"] = json!(plan.parameter_relations);
+            }
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Compose {

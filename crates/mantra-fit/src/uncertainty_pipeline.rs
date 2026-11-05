@@ -652,7 +652,9 @@ pub(crate) fn run_uncertainty<F: MetricFieldAdapter>(
 /// scale.
 pub(crate) struct SquareSummary<D> {
     pub(crate) descriptor: D,
-    pub(crate) coordinate: ScaleSummary,
+    /// `None` for a trailing entry with no coordinate, a parameter relation's dependent (issue
+    /// #98).
+    pub(crate) coordinate: Option<ScaleSummary>,
     pub(crate) natural: ScaleSummary,
     pub(crate) relative_standard_error_percent: Option<f64>,
     pub(crate) relative_standard_error_status: String,
@@ -681,24 +683,28 @@ impl<D: Clone + DescriptorView> UncertaintyRun<D> {
             .iter()
             .enumerate()
             .map(|(index, descriptor)| {
-                let coordinate_values = successful_points
-                    .iter()
-                    .map(|point| point.coordinates[index])
-                    .collect::<Vec<_>>();
                 let natural_values = successful_points
                     .iter()
                     .map(|point| point.natural_values[index])
                     .collect::<Vec<_>>();
                 let probabilities =
                     draw_request.map_or(&[][..], |draws| draws.quantile_probabilities.as_slice());
-                let coordinate = scale_summary(
-                    &coordinate_values,
-                    fitted_point.coordinates[index],
-                    self.coordinate_covariance[index][index],
-                    probabilities,
-                    None,
-                    None,
-                );
+                // The k-th natural entry is the k-th coordinate's; the entries after the
+                // coordinates are a parameter relation's dependents (issue #98), with none.
+                let coordinate = (index < fitted_point.coordinates.len()).then(|| {
+                    let coordinate_values = successful_points
+                        .iter()
+                        .map(|point| point.coordinates[index])
+                        .collect::<Vec<_>>();
+                    scale_summary(
+                        &coordinate_values,
+                        fitted_point.coordinates[index],
+                        self.coordinate_covariance[index][index],
+                        probabilities,
+                        None,
+                        None,
+                    )
+                });
                 let natural = scale_summary(
                     &natural_values,
                     fitted_point.natural_values[index],

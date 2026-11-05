@@ -1180,6 +1180,17 @@ def test_a_random_effect_field_the_adapter_does_not_translate_is_refused():
         to_pharmpy(package)
 
 
+def test_a_scientific_model_field_the_adapter_does_not_translate_is_refused():
+    # Issue #98: a parameter relation (like iov_lumped or bounded_variability) changes what is
+    # estimated, so dropping it on export would export a different model.
+    package = _oral_package()
+    package["scientific_model"]["parameter_relations"] = [
+        {"id": "R", "kind": "same", "dependent": ["V"], "source": ["CL"]}
+    ]
+    with pytest.raises(ValueError, match="parameter_relations"):
+        to_pharmpy(package)
+
+
 def test_a_frem_package_is_refused_by_name():
     # Issue #212: the exact joint covariate density has no PharmPy translation.
     root = Path(__file__).resolve().parents[3]

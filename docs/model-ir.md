@@ -1341,8 +1341,8 @@ reduced/expanded linear map the fitting coordinate round-trip and expected-infor
 reporting paths use, so every `mantra fit` optimizer can fit a model declaring `same` — it can be
 declared, validated, simulated, diagnosed, fit, and reported on around either a fitted or an
 externally-supplied parameter point (see `validation/covariance_replication/README.md`). This is
-issue #98's "same" convenience restricted to whole diagonal sub-blocks; #98's "factor" and
-relational (`lt`/`le`/`gt`/`ge`) forms, and a general per-scalar tie, remain unimplemented research.
+issue #98's "same" convenience for whole diagonal sub-blocks; its other relations, and those
+between population parameters, are declared under "Parameter relations (issue #98)" below.
 
 **Lumped-eta IOV (issue #183).** A model may declare `ScientificModel.iov_lumped`, a list of
 `IovLumpedDeclaration`s: each names the driven individual parameter, reuses `OccasionRule` for
@@ -1415,8 +1415,7 @@ request is rejected, mirroring `same`'s own cross-block validation; a group whos
 conflict with a `same` source/replica declaration is rejected too (holding and tying are mutually
 exclusive for one effect). **A single interior (off-diagonal, not-whole-effect) covariance cell has
 no representation here** — there is no chart that can hold just a covariance while leaving its own
-row/column's variances free — mirroring issue #98's own scope boundary for `same`'s "factor" and
-relational forms; #209 tracks this as a follow-up.
+row/column's variances free; #209 tracks this as a follow-up.
 
 A held group's own declared diagonal is tagged, at resolution time, as **held-nonzero** or
 **held-zero** (every named effect's variance exactly `0.0`; a group mixing zero and nonzero entries
@@ -1824,6 +1823,94 @@ arbitrary-ODE structural component, but the grammar still does not execute Lua,
 arbitrary user-supplied callbacks, or user-defined likelihood code. Those features
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
+
+## Parameter relations (issue #98)
+
+`ScientificModel.parameter_relations` declares relations between parameters that a fit honours by
+construction: a related parameter is never an independent coordinate. Each relation names a list of
+`dependent` parameters, a same-length list of `source` parameters (paired position for position)
+and a `kind`:
+
+| kind | meaning |
+|---|---|
+| `same` | each dependent equals its source |
+| `factor` | the dependents are collinear with the sources: `B_i = F A_i`, one fitted `F` |
+| `gt`, `ge` | each dependent lies above its source, strictly (`gt`) or with equality (`ge`) |
+| `lt`, `le` | each dependent lies below its source, strictly (`lt`) or with equality (`le`) |
+
+```json
+"parameter_relations": [
+  {"id": "NO_FLIP_FLOP", "kind": "gt", "dependent": ["Ka"], "source": ["KEL"],
+   "auxiliary": "D_KA", "form": "ratio"},
+  {"id": "FORMULATION", "kind": "factor", "dependent": ["CL_B", "V_B"],
+   "source": ["CL_A", "V_A"], "auxiliary": "F"}
+]
+```
+
+Every kind but `same` names an **auxiliary**, an ordinary declared parameter that is the one
+coordinate the relation adds: the factor `F`, or the gap `D` an ordering is written in. A vector
+of dependents shares its one auxiliary, so `factor` over `n` pairs fits one scalar where the
+untied model fits `n` parameters. The gap is `positive` for a strict ordering and `nonnegative`
+for `le`/`ge`, whose square chart reaches `D = 0`, equality, at a finite coordinate: a fit can land
+exactly on `B = A`, where a strict ordering's coordinate runs off to minus infinity. The map from
+`(A, D)` to `B` depends on the members' shared domain and, where more than one is defensible, on a
+declared `form` that is never defaulted:
+
+| domain | `factor` | `gt`/`ge` | `lt`/`le` |
+|---|---|---|---|
+| `positive`, `nonnegative`, `greater_than{L}`, `form: ratio` | `B = A F` (not `greater_than`) | `B = L + (A - L)(1 + D)` | `B = L + (A - L)/(1 + D)` |
+| the same, `form: difference` | | `B = A + D` | refused (cannot stay in the domain) |
+| `less_than{U}`, `form: ratio` | refused | `B = U - (U - A)/(1 + D)` | `B = U - (U - A)(1 + D)` |
+| `less_than{U}`, `form: difference` | | refused | `B = A - D` |
+| `real` (`difference`) | `B = A F`, `F` real | `B = A + D` | `B = A - D` |
+| `bounded{L, U}` (`ratio` of the odds) | refused | `odds(B) = odds(A)(1 + D)` | `odds(B) = odds(A)/(1 + D)` |
+
+`odds(v) = (v - L)/(U - v)`. A ratio gap is dimensionless (unit `1`); a difference is in the
+source's unit. A strict ratio ordering on a `nonnegative` domain is refused, since it gives `B = A`
+at `A = 0`.
+
+**What compile refuses, by name.** Members of different roles, domains or units (by UCUM dimension
+and scale); an auxiliary on `same`, or none on another kind; an auxiliary whose domain is not the
+one its kind requires, whose unit is wrong, that is a member of a relation, or that is the
+auxiliary of two relations (to share a factor, list both pairs in one relation); a dependent of two
+relations; a cycle (relations form a forest, and a chain `A < B < C` is two relations); a form the
+domain does not admit, or a missing one where two are; and **stored values that do not satisfy the
+relation**: the package stores every dependent, source and auxiliary, and a dependent its source
+and auxiliary do not give (within `1e-12` relative) is refused, which is how initial estimates that
+contradict a declared ordering are an error. `mantra model relate` derives the auxiliary from the
+values already in the package. A dependent may be read only through `fixed`: one named by a random-
+effect transform's shape parameter or a FREM trajectory's `structural_parameters` is refused. A
+relation between the effects of a random-effect block declares `block`; `same` on effects is the
+block's own `same` list.
+
+**Thetas.** A relation between structural parameters is lowered at compile time: every `fixed` read
+of a dependent, including the one a `bounded_variability` declaration writes, becomes the
+expression of its root sources and auxiliaries, and the dependents leave `fixed_parameter_ids`. No
+derivative code sees a relation; every path differentiates the lowered expression exactly
+(`crates/mantra-information/tests/parameter_relations.rs` holds the objective, gradient and Hessian
+equal bit for bit to the model written by hand). The plan keeps the compiled relations
+(`ExecutableModelPlan::parameter_relations`, listed by `inspect-model`), and every mutator that
+moves coordinates writes the dependents from them before it recompiles. A mu-referenced
+`bounded_variability` parameter whose population is a dependent is not mu-referenced
+(`relation_dependent`).
+
+**Reporting.** A dependent is a reported parameter with no coordinate. The uncertainty report tags
+it `derived` (its relation, kind, source and auxiliary; a `same` dependent is `tied_to` its source),
+its natural value is its relation's, and its row of the natural Jacobian is the chain rule through
+the relation's exact partials, so the delta method gives it a standard error over its source's and
+auxiliary's covariance. The single-level report lists it in declaration order; the occasion, group,
+group-occasion and group-chain reports list it after every coordinate's entry, with no coordinate
+summary.
+
+**Everything else that names a parameter.** A held-parameter request refuses a dependent (hold its
+source or auxiliary: holding the auxiliary fixes the ratio or gap); a population prior refuses one
+(place it on the source or auxiliary); a global search box has no coordinate for one. An estimate
+transfer into a package with relations, and a design world, complete the relations from what they
+wrote: an auxiliary they did not supply is derived from the supplied dependents and sources, a
+dependent they did not supply is written, and values that violate a relation are refused, never
+projected (the transfer record lists the values it derived). A composition refuses a child that
+declares relations, and the PharmPy adapter refuses to export a package with any scientific-model
+field it does not translate, relations among them.
 
 ## FREM covariates (issue #212)
 

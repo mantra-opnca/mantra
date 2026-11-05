@@ -59,6 +59,7 @@ pub mod occasion_uncertainty;
 pub mod pipeline;
 pub mod population_prior;
 mod rbfgs;
+mod relation_rows;
 mod result;
 mod rtr;
 pub mod rtr_core;

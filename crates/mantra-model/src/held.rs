@@ -230,6 +230,23 @@ pub fn resolve_held_parameters(
                         id.0
                     )));
                 }
+                if let Some(relation) = model
+                    .parameter_relations
+                    .iter()
+                    .find(|relation| relation.block.is_none() && relation.dependent.contains(id))
+                {
+                    return Err(MantraError::Validation(format!(
+                        "held-parameter request names {}, the dependent of parameter relation {} \
+                         (issue #98): it is no coordinate; hold its source{}",
+                        id.0,
+                        relation.id.0,
+                        relation
+                            .auxiliary
+                            .as_ref()
+                            .map(|auxiliary| format!(" or its auxiliary {}", auxiliary.0))
+                            .unwrap_or_default()
+                    )));
+                }
                 if structural_ids.contains(id) {
                     resolved.structural.insert(id.clone());
                 } else if residual_ids.contains(id) {
@@ -545,6 +562,14 @@ impl ExecutableModelPlan {
     /// `with_held_parameters` applied it. Indices/ids remain valid across the recompile because
     /// none of those four mutators change `random_effects[].effects`/`parameters[].id` order or
     /// membership — only declared *values*.
+    /// Recompiles a model this plan's mutator has written values into and carries the held
+    /// annotations across. A mutator moves sources and auxiliaries only, so the parameter
+    /// relations' dependents (issue #98) are written from them first.
+    pub(crate) fn recompile_carrying(&self, mut model: ScientificModel) -> Result<Self> {
+        crate::parameter_relations::write_dependents(&mut model)?;
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
     pub(crate) fn carry_held_into(&self, mut recompiled: Self) -> Self {
         recompiled.held_fixed_parameter_ids = self.held_fixed_parameter_ids.clone();
         // Issue #320: and a held parameter stays out of the coordinates.
@@ -643,8 +668,11 @@ impl ExecutableModelPlan {
     /// `fixed_parameter_ids` is on a plan that holds nothing. A report that lists every population
     /// parameter, each held one at its declared value, reads this; a derivative jet is laid out
     /// over `fixed_parameter_ids`, which on a held plan has no held parameter in it.
+    ///
+    /// A parameter relation's dependent (issue #98) is listed too: it is a declared parameter
+    /// with a reported value, but no coordinate.
     pub fn declared_fixed_parameter_ids(&self) -> Vec<SemanticId> {
-        if self.held_fixed_parameter_ids.is_empty() {
+        if self.held_fixed_parameter_ids.is_empty() && self.parameter_relations.is_empty() {
             return self.fixed_parameter_ids.clone();
         }
         self.model
@@ -662,9 +690,27 @@ impl ExecutableModelPlan {
         self.declared_fixed_parameter_ids()
             .iter()
             .enumerate()
+            .filter(|(_, id)| self.fixed_parameter_ids.contains(*id))
             .filter(|(_, id)| !self.held_fixed_parameter_ids.contains(*id))
             .map(|(i, _)| i)
             .collect()
+    }
+
+    /// Whether `id` is the dependent of one of the plan's parameter relations (issue #98).
+    pub fn is_relation_dependent(&self, id: &SemanticId) -> bool {
+        self.parameter_relations
+            .iter()
+            .any(|relation| relation.dependents().any(|dependent| dependent == id))
+    }
+
+    /// The relation determining `id`, if it is a dependent (issue #98).
+    pub fn relation_of(
+        &self,
+        id: &SemanticId,
+    ) -> Option<&crate::parameter_relations::CompiledParameterRelation> {
+        self.parameter_relations
+            .iter()
+            .find(|relation| relation.dependents().any(|dependent| dependent == id))
     }
 
     /// `fixed_parameter_ids`, minus every id `with_held_parameters` marked held. Declaration
@@ -763,7 +809,7 @@ impl ExecutableModelPlan {
                 .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
             parameter.value = parameter.domain.from_coordinate(coordinate)?;
         }
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// `residual_log_coordinates()`, restricted to `free_residual_parameter_ids()` (issue #199).
@@ -814,7 +860,7 @@ impl ExecutableModelPlan {
                 _ => parameter.domain.from_coordinate(*coordinate)?,
             };
         }
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// Eta indices whose held population variance is exactly zero (issue #199) — the
@@ -1012,6 +1058,7 @@ mod tests {
     fn base_model() -> ScientificModel {
         ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

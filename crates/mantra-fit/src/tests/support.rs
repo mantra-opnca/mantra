@@ -276,6 +276,7 @@ pub(super) fn generic_ode_iv_model(
 
     let model = ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
@@ -407,6 +408,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
 
     let model = ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),

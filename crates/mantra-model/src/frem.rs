@@ -1053,7 +1053,7 @@ impl ExecutableModelPlan {
             joint[q + k].clone_from(row);
         }
         set_joint_factor(subject, joint, None)?;
-        Ok(self.carry_held_into(model.compile()?))
+        self.recompile_carrying(model)
     }
 
     /// The categorical shifts of covariate coordinates a held-parameter request holds (issue

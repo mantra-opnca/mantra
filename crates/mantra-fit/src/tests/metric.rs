@@ -89,6 +89,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
 
     let model = ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         id: SemanticId("omega-metric-residual-only-test".into()),
         parameters: vec![
             PopulationParameter {

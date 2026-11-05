@@ -1250,6 +1250,7 @@ mod tests {
         let unit = |symbol: &str| Unit::new(symbol).expect("valid unit symbol");
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

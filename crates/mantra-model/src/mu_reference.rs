@@ -143,6 +143,9 @@ pub enum NotMuReferencedReason {
     EffectReadElsewhere { effect: SemanticId },
     /// Another parameter that reads the same population parameter or effect claims it too.
     Shared,
+    /// Its population parameter is the dependent of a parameter relation (issue #98): it is no
+    /// coordinate, so no closed-form step can move it.
+    RelationDependent { population: SemanticId },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -560,6 +563,7 @@ fn read_elsewhere(model: &Value, id: &str, except: &SemanticId) -> usize {
 pub(crate) fn analyze(
     desugared: &ScientificModel,
     declared: &[DeclaredMuReference],
+    relation_dependents: &BTreeSet<SemanticId>,
 ) -> MuReferenceAnalysis {
     let subject_effects: BTreeSet<SemanticId> = desugared
         .random_effects
@@ -609,6 +613,12 @@ pub(crate) fn analyze(
             continue;
         }
         let (population, chart, source) = match declaration {
+            Some(d) if relation_dependents.contains(&d.population) => {
+                candidates.push(not(NotMuReferencedReason::RelationDependent {
+                    population: d.population.clone(),
+                }));
+                continue;
+            }
             Some(d) => {
                 let Some(chart) = chart_of_declared(d.form, d.domain) else {
                     candidates.push(not(NotMuReferencedReason::DomainChart {

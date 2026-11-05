@@ -158,6 +158,9 @@ fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     if !model.iov_lumped.is_empty() {
         return Err(refuse(namespace, "iov_lumped"));
     }
+    if !model.parameter_relations.is_empty() {
+        return Err(refuse(namespace, "parameter_relations"));
+    }
     if model.population_mixture.is_some() {
         return Err(refuse(namespace, "a population mixture"));
     }
@@ -1483,6 +1486,7 @@ pub fn flatten(
         interface: (!outputs.is_empty() || !inputs.is_empty())
             .then_some(ModelInterface { inputs, outputs }),
         unit_definitions: unit_definitions.document().cloned(),
+        parameter_relations: Vec::new(),
     };
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),

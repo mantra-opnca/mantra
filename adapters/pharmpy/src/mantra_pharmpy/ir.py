@@ -44,6 +44,20 @@ class RandomEffectBlockIR:
     structure: list[list[str]] | None = None
 
 
+# The keys of a scientific model this adapter translates (`frem` is refused by name below). Any
+# other key (`parameter_relations`, `iov_lumped`, `bounded_variability`, ...) changes what is
+# estimated or evaluated, so it is refused by name rather than dropped on export.
+SCIENTIFIC_MODEL_KEYS = {
+    "id",
+    "parameters",
+    "random_effects",
+    "individual_parameters",
+    "components",
+    "endpoints",
+    "unit_definitions",
+    "frem",
+}
+
 # The keys of a random-effect block this adapter translates. Any other key (`same`, for one) is
 # refused by name rather than dropped, since dropping it would change what is estimated.
 RANDOM_EFFECT_BLOCK_KEYS = {"id", "effects", "covariance", "covariance_cholesky", "level", "structure"}
@@ -170,6 +184,12 @@ def load_mantra_ir(
         raise ValueError(
             "a FREM model package (a `frem` section, issue #212) is not exported: its covariate "
             "density is exact, and no PharmPy model holds that objective"
+        )
+    unknown = sorted(set(scientific_model) - SCIENTIFIC_MODEL_KEYS)
+    if unknown:
+        raise ValueError(
+            f"unsupported scientific-model field(s) {', '.join(unknown)}: this adapter does not "
+            "translate them, and dropping them would change the model"
         )
     model_id = scientific_model.get("id", "model")
 

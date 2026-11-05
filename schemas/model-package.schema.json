@@ -678,7 +678,7 @@
     },
     "CovarianceReplicationGroup": {
       "additionalProperties": false,
-      "description": "A \"same\"-style covariance replication (issue #98, landed for #183 in issue #186): declares that\none or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not\nindependently fit but exactly mirror another sub-block's value, with zero covariance to\neverything else. Restricted to whole diagonal sub-blocks — not a generic per-scalar tie, and\nnot #98's still-open \"factor\"/relational (`lt`/`le`/`gt`/`ge`) forms.",
+      "description": "A \"same\"-style covariance replication (issue #98, landed for #183 in issue #186): declares that\none or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not\nindependently fit but exactly mirror another sub-block's value, with zero covariance to\neverything else. Whole diagonal sub-blocks; a factor or ordering between sub-blocks, and every\nrelation between population parameters, is a `parameter_relations` entry.",
       "properties": {
         "replicas": {
           "description": "One or more id lists, each the same length as `source`, each naming a sub-block whose\nwithin-block covariance mirrors `source` exactly (position-for-position) and whose\ncovariance with every other effect in the block — `source`, sibling replicas, and unrelated\neffects alike — is exactly zero. `source` and every list here must be pairwise disjoint\n(across all groups in the block), which makes a replica-of-a-replica chain unrepresentable\nby construction.",
@@ -6788,6 +6788,64 @@
         }
       ]
     },
+    "ParameterRelation": {
+      "additionalProperties": false,
+      "description": "A declared relation between parameters (issue #98).",
+      "properties": {
+        "auxiliary": {
+          "description": "The parameter the relation adds as a coordinate: required by every kind but `same`, which\nrefuses one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "block": {
+          "description": "The random-effect block whose effects `dependent` and `source` name. Absent for a relation\nbetween population parameters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dependent": {
+          "description": "The parameters (or, with `block`, the effects) the relation determines.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelationForm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the auxiliary enters, where more than one form is defensible."
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RelationKind"
+        },
+        "source": {
+          "description": "Their sources, position for position.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "dependent",
+        "source"
+      ],
+      "type": "object"
+    },
     "ParameterRole": {
       "oneOf": [
         {
@@ -7750,6 +7808,41 @@
       ],
       "type": "string"
     },
+    "RelationForm": {
+      "oneOf": [
+        {
+          "const": "ratio",
+          "description": "The gap multiplies the distance from the domain's bound (an odds ratio on `bounded`).",
+          "type": "string"
+        },
+        {
+          "const": "difference",
+          "description": "The gap adds to (or subtracts from) the source.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "An effect factor multiplies the source's covariance.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "An effect factor multiplies the source's standard deviation.",
+          "type": "string"
+        }
+      ]
+    },
+    "RelationKind": {
+      "enum": [
+        "same",
+        "factor",
+        "lt",
+        "le",
+        "gt",
+        "ge"
+      ],
+      "type": "string"
+    },
     "ResetCompartments": {
       "anyOf": [
         {
@@ -7888,6 +7981,13 @@
           "description": "Lumped-eta IOV declarations (issue #183): empty for every model that doesn't use it,\nincluding every pre-existing fixture, so `random_effects`-only code paths and the\nsemantic hash are unaffected — same zero-cost-when-unused precedent as\n`RandomEffectBlock.same`.",
           "items": {
             "$ref": "#/$defs/IovLumpedDeclaration"
+          },
+          "type": "array"
+        },
+        "parameter_relations": {
+          "description": "Declared relations between parameters (issue #98, [`parameter_relations`]): `same`,\n`factor` and the orderings `lt`/`le`/`gt`/`ge`. Omitted by every package without one,\nwhose canonical form and semantic hash are unchanged; a reader that predates them refuses\nthe field.",
+          "items": {
+            "$ref": "#/$defs/ParameterRelation"
           },
           "type": "array"
         },

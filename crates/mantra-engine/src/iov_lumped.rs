@@ -1044,6 +1044,7 @@ mod tests {
     fn test_model() -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),
                 parameter: SemanticId("CL_i".into()),

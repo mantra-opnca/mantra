@@ -76,6 +76,7 @@ pub fn one_compartment_iv_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
 pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> ScientificModel {
     ScientificModel {
         unit_definitions: None,
+        parameter_relations: Vec::new(),
         id: SemanticId("residual-effect-binding-fit-smoke".into()),
         parameters: vec![
             PopulationParameter {

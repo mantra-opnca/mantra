@@ -575,6 +575,7 @@ mod tests {
     fn two_tier_model() -> ExecutableModelPlan {
         let model = ScientificModel {
             unit_definitions: None,
+            parameter_relations: Vec::new(),
             id: SemanticId("group-chain-population-closure-hessian-test".into()),
             parameters: vec![
                 PopulationParameter {
