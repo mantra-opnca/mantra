@@ -1265,6 +1265,13 @@
    ],
    "seconds": 381.7
   },
+  "parameter-relations": {
+   "head": "4e42f516271a4542b1b9cef88a8f513df481e523",
+   "reports": [
+    "validation/parameter_relations/reports/parameter_relations.json"
+   ],
+   "seconds": 163.7
+  },
   "plotting-plotters-spike": {
    "head": "91fd8fe3e6c216a0279ea88679bcfa71e30a612b",
    "reports": [

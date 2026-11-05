@@ -859,5 +859,16 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_parameter_relations.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/parameter_relations/reports/parameter_relations.json"
+  ]
  }
 ]

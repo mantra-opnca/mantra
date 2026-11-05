@@ -329,15 +329,18 @@ def figure():
     ax.legend(fontsize=8)
     # (c) coverage of each relation's dependent.
     ax = axes[2]
-    entries = [("flipflop", "ratio_h", "Ka"), ("flipflop", "difference_h", "Ka"),
-               ("sigma_factor", "factor", "S2"), ("theta_factor", "factor", "CL_B"),
+    entries = [("flipflop", "untied_h", "Ka"), ("flipflop", "ratio_h", "Ka"),
+               ("flipflop", "difference_h", "Ka"), ("sigma_factor", "factor", "S2"),
+               ("theta_factor", "factor", "CL_B"),
                ("omega_factor", "factor", "omega_variance[ETA_KA]")]
-    names, coverage = [], []
+    names, coverage, colors = [], [], []
     for name, arm, parameter in entries:
         s = arm_summary(SC[name]["arms"][arm], parameter, SC[name]["truth"][parameter])
-        names.append(f"{name}\n{parameter.replace('omega_variance', 'w2')}")
+        label = name if arm == "factor" else f"{name} {arm.removesuffix('_h')}"
+        names.append(f"{label}\n{parameter.replace('omega_variance', 'w2')}")
         coverage.append(s["coverage"])
-    ax.barh(range(len(names)), coverage, color=style.BLUE)
+        colors.append(style.TEXT_MUTED if arm.startswith("untied") else style.BLUE)
+    ax.barh(range(len(names)), coverage, color=colors)
     ax.axvline(0.95, color=style.TEXT_MUTED, lw=1, ls="--")
     ax.set_yticks(range(len(names)), names, fontsize=7)
     ax.set_xlim(0, 1.02)
