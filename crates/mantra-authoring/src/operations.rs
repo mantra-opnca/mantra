@@ -309,6 +309,27 @@ pub enum TransformOperation {
         rule: OccasionRule,
         variance: f64,
     },
+    /// Declares a parameter relation (issue #98, `docs/model-ir.md` "Parameter relations"):
+    /// `dependent` determined by `source` through `kind`. The relation's `auxiliary` (every kind
+    /// but `same`) is declared with the domain, unit and role the relation requires and the value
+    /// that makes the stored dependents and sources satisfy it; values no auxiliary satisfies are
+    /// refused. With `block`, the members are effects of that random-effect block.
+    RelateParameters {
+        id: String,
+        /// The relation's kind: `same`, `factor`, `lt`, `le`, `gt` or `ge`.
+        relation: mantra_model::parameter_relations::RelationKind,
+        dependent: Vec<String>,
+        source: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        block: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        auxiliary: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        form: Option<mantra_model::parameter_relations::RelationForm>,
+    },
+    /// Removes a parameter relation (issue #98); its dependents keep their values and become free,
+    /// and its auxiliary goes with it unless the model reads it elsewhere.
+    RemoveRelation { id: String },
     /// Adds a FREM curve trajectory (issue #216): a covariate measured with error over time,
     /// described by `form` in `clock`, with new population parameters and optional subject-level
     /// random effects. Writes the parameters, the effects (their own group of the subject block,
@@ -371,6 +392,8 @@ impl TransformOperation {
             Self::AddIovLumped { .. } => "add_iov_lumped",
             Self::AddOccasionEffect { .. } => "add_occasion_effect",
             Self::AddTrajectory { .. } => "add_trajectory",
+            Self::RelateParameters { .. } => "relate_parameters",
+            Self::RemoveRelation { .. } => "remove_relation",
         }
     }
 }

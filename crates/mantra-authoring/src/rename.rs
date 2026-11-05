@@ -213,6 +213,17 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         | ["scientific_model", "frem", "categorical", "model", "shifts", "level"]
         | ["scientific_model", "frem", "interactions", "shifts", "levels", _]
         | ["scientific_model", "frem", "cells", "logits", "levels", _] => return Position::Known,
+        // A parameter relation (issue #98): its auxiliary, its block, and (beside no block) its
+        // members, which with a block are that block's effects (classified in `walk`).
+        ["scientific_model", "parameter_relations", "auxiliary"] => {
+            return Position::Id(IdClass::Parameter)
+        }
+        ["scientific_model", "parameter_relations", "block"] => {
+            return Position::Id(IdClass::Block)
+        }
+        ["scientific_model", "parameter_relations", "dependent" | "source"] => {
+            return Position::Id(IdClass::Parameter)
+        }
         ["scientific_model", "frem", "categorical", "model", "shifts", "parameters", _]
         | ["scientific_model", "frem", "interactions", "shifts", "parameters", _]
         | ["scientific_model", "frem", "cells", "logits", "parameter"]
@@ -239,6 +250,7 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
                 | "gauss_hermite_cohort"
                 | "residual_effects"
                 | "bounded_variability"
+                | "parameter_relations"
                 | "inputs"
                 | "outputs"
                 | "states"
@@ -407,8 +419,24 @@ impl Renamer<'_> {
                     return Ok(());
                 }
                 let sibling_source = map.get("source").and_then(Value::as_str).map(String::from);
+                // A relation between a block's effects (issue #98) names effects, not parameters.
+                let named: Vec<&str> = key_refs.iter().copied().filter(|k| *k != "[]").collect();
+                let relation_effects = named == ["scientific_model", "parameter_relations"]
+                    && map.contains_key("block");
                 for (key, child) in map.iter_mut() {
                     let child_path = format!("{path}.{key}");
+                    if relation_effects && (key == "dependent" || key == "source") {
+                        for (i, item) in child.as_array_mut().into_iter().flatten().enumerate() {
+                            if let Value::String(s) = item {
+                                self.string(
+                                    s,
+                                    Position::Id(IdClass::RandomEffect),
+                                    &format!("{child_path}[{i}]"),
+                                )?;
+                            }
+                        }
+                        continue;
+                    }
                     keys.push(key.clone());
                     if let Value::String(s) = child {
                         let position = match &op {

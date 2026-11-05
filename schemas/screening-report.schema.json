@@ -14670,6 +14670,41 @@
       ],
       "type": "string"
     },
+    "RelationForm": {
+      "oneOf": [
+        {
+          "const": "ratio",
+          "description": "The gap multiplies the distance from the domain's bound (an odds ratio on `bounded`).",
+          "type": "string"
+        },
+        {
+          "const": "difference",
+          "description": "The gap adds to (or subtracts from) the source.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "An effect factor multiplies the source's covariance.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "An effect factor multiplies the source's standard deviation.",
+          "type": "string"
+        }
+      ]
+    },
+    "RelationKind": {
+      "enum": [
+        "same",
+        "factor",
+        "lt",
+        "le",
+        "gt",
+        "ge"
+      ],
+      "type": "string"
+    },
     "ResetCompartments": {
       "anyOf": [
         {
@@ -18756,6 +18791,83 @@
             "individual_parameter",
             "rule",
             "variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a parameter relation (issue #98, `docs/model-ir.md` \"Parameter relations\"):\n`dependent` determined by `source` through `kind`. The relation's `auxiliary` (every kind\nbut `same`) is declared with the domain, unit and role the relation requires and the value\nthat makes the stored dependents and sources satisfy it; values no auxiliary satisfies are\nrefused. With `block`, the members are effects of that random-effect block.",
+          "properties": {
+            "auxiliary": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "block": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dependent": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "form": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RelationForm"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "relate_parameters",
+              "type": "string"
+            },
+            "relation": {
+              "$ref": "#/$defs/RelationKind",
+              "description": "The relation's kind: `same`, `factor`, `lt`, `le`, `gt` or `ge`."
+            },
+            "source": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "relation",
+            "dependent",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a parameter relation (issue #98); its dependents keep their values and become free,\nand its auxiliary goes with it unless the model reads it elsewhere.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_relation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
           ],
           "type": "object"
         },

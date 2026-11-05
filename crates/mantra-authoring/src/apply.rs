@@ -4,6 +4,8 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::fmt;
 
+use mantra_types::SemanticId;
+
 use crate::diff::{diff, ModelDiff};
 use crate::operations::{CovariateForm, NewParameter, TransformOperation};
 use crate::patch::json_patch;
@@ -157,7 +159,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
         TransformOperation::SetInitial { parameter, value } => {
             let entry = parameter_mut(document, parameter)?;
             entry["value"] = json!(value);
-            Ok(())
+            typed::complete_relations(document, parameter)
         }
         TransformOperation::SetCovariance { row, column, value } => {
             set_covariance(document, row, column, *value)
@@ -211,7 +213,34 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             value,
             unit,
             domain,
-        } => typed::set_parameter(document, id, *value, unit.as_deref(), domain.as_ref()),
+        } => {
+            typed::set_parameter(document, id, *value, unit.as_deref(), domain.as_ref())?;
+            if value.is_some() {
+                typed::complete_relations(document, id)?;
+            }
+            Ok(())
+        }
+        TransformOperation::RelateParameters {
+            id,
+            relation,
+            dependent,
+            source,
+            block,
+            auxiliary,
+            form,
+        } => typed::relate_parameters(
+            document,
+            mantra_model::parameter_relations::ParameterRelation {
+                id: SemanticId(id.clone()),
+                kind: *relation,
+                dependent: dependent.iter().map(|d| SemanticId(d.clone())).collect(),
+                source: source.iter().map(|s| SemanticId(s.clone())).collect(),
+                block: block.clone().map(SemanticId),
+                auxiliary: auxiliary.clone().map(SemanticId),
+                form: *form,
+            },
+        ),
+        TransformOperation::RemoveRelation { id } => typed::remove_relation(document, id),
         TransformOperation::RemoveParameter { id } => typed::remove_parameter(document, id),
         TransformOperation::AddRandomEffect {
             effect,

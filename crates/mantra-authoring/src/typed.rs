@@ -108,6 +108,125 @@ pub(crate) fn set_parameter(
     })
 }
 
+/// After a value of `parameter` moved, completes the package's parameter relations from it
+/// (issue #98): setting a dependent derives its auxiliary, setting a source or auxiliary writes the
+/// dependents. A value no relation admits is refused.
+pub(crate) fn complete_relations(document: &mut Value, parameter: &str) -> Step<()> {
+    if document["scientific_model"]
+        .get("parameter_relations")
+        .and_then(Value::as_array)
+        .is_none_or(|relations| relations.is_empty())
+    {
+        return Ok(());
+    }
+    with_package(document, |package| {
+        let supplied = BTreeSet::from([id(parameter)]);
+        mantra_model::parameter_relations::complete_after_transfer(
+            &mut package.scientific_model,
+            &supplied,
+        )
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    })
+}
+
+/// Declares a parameter relation and its auxiliary (issue #98).
+pub(crate) fn relate_parameters(
+    document: &mut Value,
+    relation: mantra_model::parameter_relations::ParameterRelation,
+) -> Step<()> {
+    if let Some(auxiliary) = &relation.auxiliary {
+        refuse_declared(document, &auxiliary.0)?;
+    }
+    with_package(document, |package| {
+        let model = &mut package.scientific_model;
+        if model
+            .parameter_relations
+            .iter()
+            .any(|r| r.id == relation.id)
+        {
+            return Err(format!(
+                "the model already declares parameter relation `{}`",
+                relation.id.0
+            ));
+        }
+        let requirement =
+            mantra_model::parameter_relations::auxiliary_requirement(model, &relation)
+                .map_err(|e| e.to_string())?;
+        match (&relation.auxiliary, requirement) {
+            (Some(auxiliary), Some((domain, unit_symbol, role))) => {
+                // A placeholder inside the domain; the relation derives the value just below.
+                let placeholder = match domain {
+                    ParameterDomain::Nonnegative => 0.0,
+                    _ => 1.0,
+                };
+                model.parameters.push(PopulationParameter {
+                    id: auxiliary.clone(),
+                    value: placeholder,
+                    unit: unit(&unit_symbol),
+                    domain,
+                    role,
+                });
+            }
+            (None, Some(_)) => {
+                return Err(format!(
+                    "a {} relation adds a coordinate: name its `auxiliary`",
+                    relation.kind.name()
+                ))
+            }
+            (Some(auxiliary), None) => {
+                return Err(format!(
+                    "a same relation takes no auxiliary (got `{}`)",
+                    auxiliary.0
+                ))
+            }
+            (None, None) => {}
+        }
+        let supplied: BTreeSet<SemanticId> = relation.dependent.iter().cloned().collect();
+        model.parameter_relations.push(relation);
+        mantra_model::parameter_relations::complete_after_transfer(model, &supplied)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    })
+}
+
+/// Removes a parameter relation (issue #98), and its auxiliary unless a `fixed` read elsewhere
+/// names it.
+pub(crate) fn remove_relation(document: &mut Value, relation_id: &str) -> Step<()> {
+    with_package(document, |package| {
+        let model = &mut package.scientific_model;
+        let index = model
+            .parameter_relations
+            .iter()
+            .position(|r| r.id.0 == relation_id)
+            .ok_or_else(|| format!("the model has no parameter relation `{relation_id}`"))?;
+        let removed = model.parameter_relations.remove(index);
+        if let Some(auxiliary) = removed.auxiliary {
+            let mut probe = model.clone();
+            probe.parameters.clear();
+            let value = serde_json::to_value(&probe).map_err(|e| e.to_string())?;
+            let read = reads_fixed(&value, &auxiliary.0);
+            if !read {
+                model.parameters.retain(|p| p.id != auxiliary);
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Whether a `fixed` leaf anywhere in `value` reads `id`.
+fn reads_fixed(value: &Value, id: &str) -> bool {
+    match value {
+        Value::Object(map) => {
+            (map.get("op").and_then(Value::as_str) == Some("fixed")
+                && map.get("id").and_then(Value::as_str) == Some(id))
+                || map.values().any(|child| reads_fixed(child, id))
+        }
+        Value::Array(items) => items.iter().any(|item| reads_fixed(item, id)),
+        _ => false,
+    }
+}
+
 pub(crate) fn remove_parameter(document: &mut Value, param: &str) -> Step<()> {
     with_package(document, |package| {
         let parameters = &mut package.scientific_model.parameters;

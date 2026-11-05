@@ -125,6 +125,35 @@ pub enum ModelCommand {
         #[arg(long)]
         domain: Option<String>,
     },
+    /// Declares a parameter relation (issue #98): each `--dependent` determined by the `--source`
+    /// in its position through KIND (`same`, `factor`, `lt`, `le`, `gt`, `ge`). Every kind but
+    /// `same` declares its `--auxiliary` (the factor or the gap) with the value the stored
+    /// dependents and sources give; `--form` (`ratio`, `difference`, `variance`, `sd`) where the
+    /// domain admits two; `--block` for a relation between a block's effects.
+    Relate {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        #[arg(value_parser = ["same", "factor", "lt", "le", "gt", "ge"])]
+        kind: String,
+        #[arg(long = "dependent", required = true)]
+        dependent: Vec<String>,
+        #[arg(long = "source", required = true)]
+        source: Vec<String>,
+        #[arg(long)]
+        auxiliary: Option<String>,
+        #[arg(long, value_parser = ["ratio", "difference", "variance", "sd"])]
+        form: Option<String>,
+        #[arg(long)]
+        block: Option<String>,
+    },
+    /// Removes a parameter relation (issue #98); its dependents keep their values, and its
+    /// auxiliary goes with it unless the model reads it elsewhere.
+    RemoveRelation {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
     /// Removes a population parameter; a reference left behind shows in the compile status.
     RemoveParameter {
         #[command(flatten)]
@@ -344,6 +373,8 @@ impl ModelCommand {
             Self::SetDoseValue { .. } => "model-set-dose-value",
             Self::AddTrajectory { .. } => "model-add-trajectory",
             Self::Rename { .. } => "model-rename",
+            Self::Relate { .. } => "model-relate",
+            Self::RemoveRelation { .. } => "model-remove-relation",
         }
     }
 }
@@ -833,6 +864,35 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                 unit,
                 domain: domain.as_deref().map(parse_domain).transpose()?,
             }],
+        ),
+        ModelCommand::Relate {
+            target,
+            id,
+            kind,
+            dependent,
+            source,
+            auxiliary,
+            form,
+            block,
+        } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RelateParameters {
+                id,
+                relation: serde_json::from_value(serde_json::json!(kind))?,
+                dependent,
+                source,
+                block,
+                auxiliary,
+                form: form
+                    .map(|form| serde_json::from_value(serde_json::json!(form)))
+                    .transpose()?,
+            }],
+        ),
+        ModelCommand::RemoveRelation { target, id } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemoveRelation { id }],
         ),
         ModelCommand::RemoveParameter { target, id } => edit(
             ctx,

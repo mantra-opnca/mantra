@@ -292,6 +292,42 @@ pub fn render(package: &ModelPackage) -> String {
         );
     }
 
+    // Parameter relations (issue #98), one line each: `ID: B gt A by D (ratio)`.
+    if let Some(relations) = model["parameter_relations"]
+        .as_array()
+        .filter(|relations| !relations.is_empty())
+    {
+        let _ = writeln!(out, "\nparameter relations");
+        let list = |value: &Value| -> String {
+            value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(scalar)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        for relation in relations {
+            let mut line = format!(
+                "  {}: [{}] {} [{}]",
+                scalar(&relation["id"]),
+                list(&relation["dependent"]),
+                scalar(&relation["kind"]),
+                list(&relation["source"])
+            );
+            if !relation["block"].is_null() {
+                line.push_str(&format!(" in block {}", scalar(&relation["block"])));
+            }
+            if !relation["auxiliary"].is_null() {
+                line.push_str(&format!(" by {}", scalar(&relation["auxiliary"])));
+            }
+            if !relation["form"].is_null() {
+                line.push_str(&format!(" ({})", scalar(&relation["form"])));
+            }
+            let _ = writeln!(out, "{line}");
+        }
+    }
+
     for (key, title) in [
         ("dose_values", "dose values"),
         ("covariates", "covariates"),

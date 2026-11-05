@@ -999,6 +999,46 @@ pub fn derive_auxiliary(
     Ok(Some(x))
 }
 
+/// The auxiliary `relation` needs on `model`, for an authoring tool declaring it: its domain, unit
+/// symbol (`1` for a factor or ratio, the source's unit for a difference) and role. `None` for
+/// `same`, which takes none. Refuses what [`resolve_parameter_relations`] would.
+pub fn auxiliary_requirement(
+    model: &ScientificModel,
+    relation: &ParameterRelation,
+) -> Result<Option<(ParameterDomain, String, ParameterRole)>> {
+    let first = relation
+        .source
+        .first()
+        .ok_or_else(|| refuse(relation, "names no source"))?;
+    if relation.block.is_some() {
+        let domain = match relation.kind {
+            RelationKind::Same => return Ok(None),
+            RelationKind::Le | RelationKind::Ge => ParameterDomain::Nonnegative,
+            _ => ParameterDomain::Positive,
+        };
+        return Ok(Some((domain, "1".into(), ParameterRole::Structural)));
+    }
+    let source = model
+        .parameters
+        .iter()
+        .find(|p| p.id == *first)
+        .ok_or_else(|| {
+            refuse(
+                relation,
+                format!("source {} is not a declared parameter", first.0),
+            )
+        })?;
+    let (map, domain) = map_for(relation, source.domain)?;
+    Ok(domain.map(|domain| {
+        let unit = if auxiliary_is_dimensionless(&map) {
+            "1".to_string()
+        } else {
+            source.unit.symbol.clone()
+        };
+        (domain, unit, source.role)
+    }))
+}
+
 /// Completes a package whose values a transfer has just written (issue #98): in relation order, an
 /// auxiliary the transfer did not supply is derived from the supplied dependents and their sources,
 /// and a dependent it did not supply is written from its source and auxiliary. A supplied dependent

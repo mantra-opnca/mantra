@@ -42,6 +42,8 @@ revision.
 | `set_component {component}` | the single structural component, replaced or set |
 | `add_endpoint {endpoint}`, `remove_endpoint {id}` | a residual parameter another endpoint owns is refused; one no likelihood reads afterwards is removed |
 | `rename {class, from, to}` | one id of one class, everywhere the package reads it (below) |
+| `relate_parameters {id, relation, dependent, source, block?, auxiliary?, form?}` | a parameter relation (issue #98, `docs/model-ir.md` "Parameter relations"): `relation` is `same`, `factor`, `lt`, `le`, `gt` or `ge`; every kind but `same` declares its `auxiliary` with the domain, unit and role the relation requires and the value the stored dependents and sources give, and values no auxiliary satisfies (a dependent on the wrong side of its source) are refused. Afterwards `set_initial`/`set_parameter` on a member keeps the relation: a new dependent value derives the auxiliary, a new source or auxiliary value writes the dependents |
+| `remove_relation {id}` | removes a relation; its dependents keep their values and become free, and its auxiliary goes unless a `fixed` read elsewhere names it |
 | `set_dose_value {slot, source}` | one slot of `dose_values`; `event` clears it |
 | `add_iov_lumped {id, individual_parameter, block, rule, max_groups, variance}` | lumped inter-occasion variability (issue #183): `<id>_OCC1` .. `<id>_OCC<max_groups>` added to the subject block with `variance` and tied by `same`, the parameter multiplied by `exp` of their sum, and the `iov_lumped` declaration under the occasion `rule`; issue #50's catalog v2 screens it |
 | `add_trajectory {covariate, curve, unit, clock, form, parameters, random_effects?, measurement, output, endpoint, domain, window, time_origin, associated_effects?, structural_parameters?, replace_covariate_reads?}` | a FREM curve trajectory (issue #216, `docs/covariate-trajectories.md`): the covariate measured with error over time as an explicit curve in `clock` (a clock leaf). `form` is `linear` (intercept, slope), `exponential` (initial, asymptote, rate), `logistic` (lower, upper, rate, midpoint), `emax` (initial, emax, t50, hill; `x^h / (1 + x^h)`, `x = tau / t50`, defined from time zero) or `restricted_cubic_spline {knots}` (intercept, slope, one coefficient per interior knot, in the clock's unit; each knot is a solver stop where the curve is read by the dynamics); `parameters` gives the slots in that order (rates, t50 and hill `positive`); each of `random_effects` (`{parameter, effect, variance, entry}`, `multiplicative` or `additive`) goes in the subject block as its own block-diagonal group, merged with the groups of `associated_effects`; the curve, an output port that is exactly it, the measurement endpoint with `measurement {scale, error}` (`additive_normal` or `log_normal`) and the `frem.trajectories` entry are written; `structural_parameters` makes it structural, and `replace_covariate_reads` turns every `covariate` read of it into a read of the curve and removes its data declaration and input port |
@@ -89,6 +91,9 @@ mantra model add-trajectory MODEL COVARIATE CURVE --unit U --form linear|exponen
 mantra model remove-endpoint MODEL ID
 mantra model set-dose-value MODEL SLOT --source event|individual:ID|literal:X
 mantra model rename MODEL --class C FROM TO
+mantra model relate MODEL ID same|factor|lt|le|gt|ge --dependent B... --source A... [--auxiliary D]
+                                         [--form ratio|difference|variance|sd] [--block BLOCK]
+mantra model remove-relation MODEL ID
 ```
 
 A domain is `positive`, `real`, `nonnegative`, `bounded:L,U`, `greater-than:L` or `less-than:U`.

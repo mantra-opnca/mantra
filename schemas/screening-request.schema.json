@@ -13178,6 +13178,83 @@
         },
         {
           "additionalProperties": false,
+          "description": "Declares a parameter relation (issue #98, `docs/model-ir.md` \"Parameter relations\"):\n`dependent` determined by `source` through `kind`. The relation's `auxiliary` (every kind\nbut `same`) is declared with the domain, unit and role the relation requires and the value\nthat makes the stored dependents and sources satisfy it; values no auxiliary satisfies are\nrefused. With `block`, the members are effects of that random-effect block.",
+          "properties": {
+            "auxiliary": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "block": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dependent": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "form": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RelationForm"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "relate_parameters",
+              "type": "string"
+            },
+            "relation": {
+              "$ref": "#/$defs/RelationKind",
+              "description": "The relation's kind: `same`, `factor`, `lt`, `le`, `gt` or `ge`."
+            },
+            "source": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "relation",
+            "dependent",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a parameter relation (issue #98); its dependents keep their values and become free,\nand its auxiliary goes with it unless the model reads it elsewhere.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_relation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Adds a FREM curve trajectory (issue #216): a covariate measured with error over time,\ndescribed by `form` in `clock`, with new population parameters and optional subject-level\nrandom effects. Writes the parameters, the effects (their own group of the subject block,\nmerged with the groups of any `associated_effects`), the curve `curve`, an output port\n`output` that is exactly the curve, the measurement endpoint, and the `frem.trajectories`\nentry. With `replace_covariate_reads`, every read of the covariate as known data becomes a\nread of the curve, and its data declaration is removed.",
           "properties": {
             "associated_effects": {

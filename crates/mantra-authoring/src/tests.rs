@@ -421,8 +421,18 @@ fn every_operation_word_is_its_serde_tag() {
             slot: DoseSlot::Amount,
             source: DoseValueSource::Event,
         },
+        TransformOperation::RelateParameters {
+            id: "R".into(),
+            relation: mantra_model::parameter_relations::RelationKind::Gt,
+            dependent: vec!["Ka".into()],
+            source: vec!["KA_REF".into()],
+            block: None,
+            auxiliary: Some("D".into()),
+            form: Some(mantra_model::parameter_relations::RelationForm::Ratio),
+        },
+        TransformOperation::RemoveRelation { id: "R".into() },
     ];
-    assert_eq!(ops.len(), 19, "one instance per variant");
+    assert_eq!(ops.len(), 21, "one instance per variant");
     for op in ops {
         let value = serde_json::to_value(&op).unwrap();
         assert_eq!(value["kind"], json!(op.word()));
@@ -2029,4 +2039,78 @@ fn a_covariate_term_enters_a_bounded_parameter_on_its_chart() {
     )
     .unwrap_err();
     assert!(plain.message.contains("no bounded_variability"), "{plain}");
+}
+
+/// Issue #98: `relate_parameters` declares the auxiliary with the domain, unit and value the
+/// relation needs; a later value of a member completes the relation; incompatible values are
+/// refused; `remove_relation` leaves the dependent free and takes the auxiliary with it.
+#[test]
+fn a_relation_is_declared_with_its_derived_auxiliary_and_kept_satisfied() {
+    use mantra_model::parameter_relations::{RelationForm, RelationKind};
+    let reference = edit(
+        &oral(),
+        &[TransformOperation::AddParameter {
+            id: "KA_REF".into(),
+            value: 0.8,
+            unit: "1/h".into(),
+            domain: mantra_model::ParameterDomain::Positive,
+            role: mantra_model::ParameterRole::Structural,
+        }],
+    );
+    let relate = |kind, form| TransformOperation::RelateParameters {
+        id: "R".into(),
+        relation: kind,
+        dependent: vec!["Ka".into()],
+        source: vec!["KA_REF".into()],
+        block: None,
+        auxiliary: Some("D".into()),
+        form,
+    };
+    let related = edit(
+        &reference.bytes,
+        &[relate(RelationKind::Gt, Some(RelationForm::Ratio))],
+    );
+    assert!(related.compiles, "{:?}", related.compile_error);
+    let document: Value = serde_json::from_slice(&related.bytes).unwrap();
+    let parameter = |document: &Value, id: &str| -> Value {
+        document["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let d = parameter(&document, "D");
+    assert_eq!(d["domain"], json!("positive"));
+    assert_eq!(d["unit"]["symbol"], json!("1"));
+    assert!((d["value"].as_f64().unwrap() - 0.5).abs() < 1e-15);
+    // No form where a positive ordering admits two; a dependent below a `gt` source.
+    assert!(refused(&reference.bytes, &[relate(RelationKind::Gt, None)]).contains("form"));
+    assert!(refused(
+        &reference.bytes,
+        &[relate(RelationKind::Lt, Some(RelationForm::Ratio))]
+    )
+    .contains("outside its positive domain"));
+    // Moving the source writes the dependent.
+    let moved = edit(
+        &related.bytes,
+        &[TransformOperation::SetInitial {
+            parameter: "KA_REF".into(),
+            value: 1.0,
+        }],
+    );
+    let document: Value = serde_json::from_slice(&moved.bytes).unwrap();
+    assert!((parameter(&document, "Ka")["value"].as_f64().unwrap() - 1.5).abs() < 1e-15);
+    // Removing the relation keeps Ka's value and drops D.
+    let removed = edit(
+        &moved.bytes,
+        &[TransformOperation::RemoveRelation { id: "R".into() }],
+    );
+    let document: Value = serde_json::from_slice(&removed.bytes).unwrap();
+    assert!(parameter(&document, "D").is_null());
+    assert!(document["scientific_model"]
+        .get("parameter_relations")
+        .is_none());
+    assert!(removed.compiles);
 }
