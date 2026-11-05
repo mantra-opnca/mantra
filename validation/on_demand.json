@@ -696,6 +696,12 @@
   "parameter-holding": {
    "class": "core"
   },
+  "parameter-relations": {
+   "class": "core"
+  },
+  "parameter-relations-smoke": {
+   "class": "core"
+  },
   "pediatric-ads": {
    "class": "core"
   },

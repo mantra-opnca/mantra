@@ -2262,6 +2262,11 @@
    "after": [
     342
    ]
+  },
+  {
+   "command": "just parameter-relations-smoke",
+   "seconds": 10.0,
+   "after": []
   }
  ],
  "epilogue": [

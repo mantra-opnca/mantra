@@ -417,13 +417,20 @@ fn fixed_effect_metric_in_region(
         return Ok(monte_carlo_metric(model, population, policy)?.fixed);
     }
     let eta_zero = || {
-        Ok(expected_fim_eta_zero(
+        let mut values = expected_fim_eta_zero(
             model,
             population,
             config.finite_difference_step,
             policy.generic_ode_solver,
         )?
-        .values)
+        .values;
+        // A relation between effects' scale (issue #98) is informed as a covariance coordinate.
+        crate::relation_rows::add_effect_scale_information(
+            model,
+            population.subjects.len(),
+            &mut values,
+        );
+        Ok(values)
     };
     match config.fixed_effect_metric {
         FixedEffectMetric::EtaZeroExpected => eta_zero(),

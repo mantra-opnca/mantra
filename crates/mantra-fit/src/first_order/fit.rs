@@ -145,6 +145,10 @@ impl FirstOrderChartMap {
     ) -> Result<(ExecutableModelPlan, Vec<f64>)> {
         let mut coordinates = self.template.with_theta_order_vec(theta);
         canonicalize_fixed_coordinates(plan, coordinates.fixed_mut());
+        crate::chart::canonicalize_residual_coordinates(
+            plan,
+            coordinates.block_mut(crate::ParameterBlockKind::Residual),
+        );
         let canonical = coordinates.to_theta_order_vec();
         Ok((apply_coordinates(plan, &coordinates)?, canonical))
     }

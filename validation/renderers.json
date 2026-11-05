@@ -851,5 +851,13 @@
   "needs": [
    "validation/covariate_trajectories/reports/recovery.json"
   ]
+ },
+ {
+  "script": "render_parameter_relations.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

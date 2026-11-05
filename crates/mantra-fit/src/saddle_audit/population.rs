@@ -504,6 +504,10 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
             .map(|(x, s)| x + s)
             .collect();
         crate::canonicalize_fixed_coordinates(&run.model, &mut point);
+        let residual = coordinates
+            .layout()
+            .range(crate::ParameterBlockKind::Residual);
+        crate::chart::canonicalize_residual_coordinates(&run.model, &mut point[residual]);
         let candidate = coordinates.with_vec(&point);
         let trial = run
             .try_trial(&candidate, None)

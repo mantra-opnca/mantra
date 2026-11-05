@@ -97,6 +97,24 @@ comparison ranks only fits under one prior (`CheckRule::PopulationPrior`). `mant
 covariance; caller's degrees of freedom; events reuse refused) complete it.
 `validation/population_prior/` is the evidence.
 
+**Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",
+`mantra-model`'s `parameter_relations.rs`) are part of a model package: `same`, `factor` and the
+orderings `lt`/`le`/`gt`/`ge`, each naming dependents, same-length sources and (every kind but `same`)
+an auxiliary, an ordinary stored parameter that is the one coordinate the relation adds (a vector of
+dependents shares it; `positive` for a strict ordering, `nonnegative` on the square chart for `le`/`ge`,
+which reaches equality). Stored values that do not satisfy a relation are refused by name, and every
+coordinate mutator, transfer and design world completes the relations from what it wrote. A theta
+relation is lowered at compile time (every `fixed` read of a dependent rewritten, the dependents out
+of `fixed_parameter_ids`). A sigma relation is not lowered: the dependent keeps its residual slot but
+owns no coordinate, the auxiliary is a residual coordinate after the endpoints' slots, and every
+engine site folds what it computed on the slot onto source and auxiliary (`ResidualFold`), the
+higher-order passes composing duals; residual scales relate by ratio only. An Omega relation
+(`block`, `form: variance|sd`) is a scaled replica: the latent dependent sub-block a `same` replica of
+the source, every read `sqrt(s) eta'`, evaluations listing `latent_effects`, and the auxiliary
+informed on the fixed-effect metric as a covariance coordinate. Reports tag a dependent `derived`
+(or `tied_to`) with its chained Jacobian row. The occasion and group fitters refuse sigma relations as
+they refuse held parameters. `validation/parameter_relations/` is the evidence.
+
 ## Scientific constraints
 
 The authoritative, tool-agnostic list of invariants lives in [`AGENTS.md`](AGENTS.md)

@@ -312,6 +312,11 @@ impl TrustRegionProblem for IntrinsicProblem<'_> {
 
     fn evaluate(&mut self, mut point: Vec<f64>) -> Result<Self::Candidate> {
         crate::canonicalize_fixed_coordinates(&self.run.model, &mut point);
+        let residual = self
+            .coordinates
+            .layout()
+            .range(crate::ParameterBlockKind::Residual);
+        crate::chart::canonicalize_residual_coordinates(&self.run.model, &mut point[residual]);
         let coordinates = self.coordinates.with_vec(&point);
         let trial = self.run.try_trial(&coordinates, None)?;
         Ok((trial, coordinates, point))

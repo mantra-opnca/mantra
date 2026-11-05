@@ -744,6 +744,12 @@
     "runs": "Unit/CLI tests every commit (`cargo test -p mantra-model --lib held`, `-p mantra-information`, `-p mantra-fit`, `-p mantra-cli --test held_parameter_cli`, `adapters/pharmpy` pytest); worked example `just parameter-holding`"
   },
   {
+    "dir": "parameter_relations",
+    "evidence": "Parameter relations (issue #98): `same`, `factor` and the orderings `lt`/`le`/`gt`/`ge` between thetas, sigmas and Omega sub-blocks, fitted by `mantra fit` on NumPy-simulated populations against the untied control: a flip-flop ordering in ratio and difference form, in hours and in minutes; equal sigmas across two endpoints at the relation's boundary (`same`, `ge` on the square chart, `gt` on the log chart) with likelihood ratios against chi²(1) and the 50:50 mixture; a sigma factor; a vector theta factor across two groups; and an Omega factor lowered to a scaled replica. Recovery, Wald coverage of each dependent's derived standard error, and convergence, against tolerances declared before the first full run.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-model --lib parameter_relations`, `-p mantra-information --test parameter_relations`, `-p mantra-fit --test parameter_relations_report`); the smoke tier (`README.smoke.md`) in `just validation` (`just parameter-relations-smoke`); the full study (`README.md`) on demand (`just parameter-relations`, revision-stamped)"
+  },
+  {
     "dir": "pediatric_ads",
     "evidence": "Pediatric accurate dose selection on the decision layer (issue #66, stage 2): the method of Zou et al. (Clin Pharmacokinet 2025) on an openly authored analogue: six weight groups, per-group dose selection by `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the 60-140 % accuracy rule and study power, against an independent closed-form and Monte Carlo reference.",
     "tier": "every commit",

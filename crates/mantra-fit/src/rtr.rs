@@ -1287,6 +1287,11 @@ impl TrustRegionProblem for RtrProblem<'_> {
 
     fn evaluate(&mut self, mut point: Vec<f64>) -> Result<RtrCandidate> {
         crate::canonicalize_fixed_coordinates(&self.run.model, &mut point);
+        let residual = self
+            .coordinates
+            .layout()
+            .range(crate::ParameterBlockKind::Residual);
+        crate::chart::canonicalize_residual_coordinates(&self.run.model, &mut point[residual]);
         let coordinates = self.coordinates.with_vec(&point);
         // Issue #142: RTR proposes exactly one trust-region candidate per outer iteration (no
         // serial backtracking sequence), so `AcceptedStep` and `AcceptedStepAndLineSearch` are

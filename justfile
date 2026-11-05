@@ -1237,6 +1237,24 @@ covariate-trajectories-recovery-smoke:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_trajectories_evidence.py . --page recovery --mode smoke
     python3 validation/scripts/render_covariate_trajectories.py . --page recovery --mode smoke
 
+# Parameter relations (issue #98), the every-commit slice: two replicates of every arm of the five
+# scenarios, fitted through `mantra fit`. About 10 s. validation/parameter_relations/README.smoke.md;
+# the full study is `just parameter-relations` (on demand).
+parameter-relations-smoke:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/parameter_relations_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_parameter_relations.py . --mode smoke
+    python3 validation/scripts/verify_parameter_relations.py . --mode smoke
+
+# On demand (issue #98): parameter relations, the full tier (100 replicates of every arm). About ten
+# minutes with four workers. Run it on a clean tree (`just on-demand parameter-relations`) and commit
+# the report and the page.
+parameter-relations:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/parameter_relations_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_parameter_relations.py . --mode full
+    python3 validation/scripts/verify_parameter_relations.py . --mode full
+
 # On demand (issue #216): curve-trajectory recovery, the full tier (50 replicates of 40 subjects of
 # the design-density grid, the associated and the population scenarios). About 2.6 h with two
 # workers. Run it on a clean tree (`just on-demand covariate-trajectories-recovery`) and commit the
@@ -1756,6 +1774,8 @@ validation-serial:
     # Issue #216: curve trajectories, validation/covariate_trajectories/.
     just covariate-trajectories-exactness
     just covariate-trajectories-recovery-smoke
+    # Issue #98: parameter relations, validation/parameter_relations/.
+    just parameter-relations-smoke
     # Categorical FREM (issue #302): validation/frem/categorical/.
     just frem-categorical-exactness
     just frem-categorical-recovery-smoke

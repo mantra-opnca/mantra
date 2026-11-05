@@ -272,6 +272,10 @@ pub fn retracted_model_experimental(
         *c -= alpha * d;
     }
     crate::canonicalize_fixed_coordinates(initial, coordinates.fixed_mut());
+    crate::chart::canonicalize_residual_coordinates(
+        initial,
+        coordinates.block_mut(crate::ParameterBlockKind::Residual),
+    );
     Ok(crate::apply_coordinates(initial, &coordinates)?
         .model
         .clone())

@@ -261,3 +261,41 @@ pub(crate) fn effect_cell_relation(
     let (scale, derivative) = mantra_model::parameter_relations::effect_variance_scale(relation, x);
     Some((relation, scale, derivative))
 }
+
+/// The information a relation between effects' auxiliary (issue #98) is given on the fixed block of
+/// an eta-zero expected information, added to its diagonal in place. The auxiliary scales a
+/// covariance (`Omega_BB = s Omega_AA`) but sits among the fixed coordinates, and the eta-zero
+/// linearization, which reads the mean, carries none on it. It takes the random-effect information
+/// an Omega coordinate the expected information does not inform takes (issue #272): the dependent
+/// effects' as if observed, `(N/2) tr((Omega_BB^-1 dOmega_BB)^2) = (N q_B / 2) (d log s / dc)^2`.
+pub(crate) fn add_effect_scale_information(
+    plan: &ExecutableModelPlan,
+    subjects: usize,
+    fixed_block: &mut [Vec<f64>],
+) {
+    for relation in plan
+        .parameter_relations
+        .iter()
+        .filter(|relation| matches!(relation.target, RelationTarget::Effects { .. }))
+    {
+        let Some(auxiliary) = relation.auxiliary.as_ref() else {
+            continue;
+        };
+        let Some(index) = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id == auxiliary)
+        else {
+            continue;
+        };
+        let Some(parameter) = plan.model.parameters.iter().find(|p| p.id == *auxiliary) else {
+            continue;
+        };
+        let (scale, derivative) =
+            mantra_model::parameter_relations::effect_variance_scale(relation, parameter.value);
+        let chart = parameter.domain.coordinate_derivatives(parameter.value).0;
+        let d_log_scale = derivative * chart / scale;
+        let effects = relation.pairs.len() as f64;
+        fixed_block[index][index] += 0.5 * subjects as f64 * effects * d_log_scale * d_log_scale;
+    }
+}

@@ -2610,6 +2610,12 @@ pub fn fit_joint_simultaneous_experimental(
         let mut candidate_theta: Vec<f64> =
             theta.iter().zip(&delta_theta).map(|(t, d)| t + d).collect();
         crate::canonicalize_fixed_coordinates(&model, &mut candidate_theta);
+        {
+            // `theta` is `[fixed; residual; omega]`, the residual block after the free fixed one.
+            let p = model.free_fixed_parameter_ids().len();
+            let r = model.free_residual_parameter_ids().len();
+            crate::chart::canonicalize_residual_coordinates(&model, &mut candidate_theta[p..p + r]);
+        }
         let candidate_states: Vec<Vec<f64>> = states
             .iter()
             .zip(&delta_states)

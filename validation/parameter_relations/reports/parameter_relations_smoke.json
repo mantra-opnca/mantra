@@ -1,0 +1,1172 @@
+{
+ "head": "e29d75ffa1416e55a09bb340bd7c750e38028165",
+ "mode": "smoke",
+ "replicates": 2,
+ "replicates_overridden": false,
+ "scenarios": {
+  "flipflop": {
+   "arms": {
+    "difference_h": [
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 0.3829435504332465,
+       "KEL": 0.14499826868200977,
+       "Ka": 0.5279418191152563,
+       "SIGMA_PROP": 0.11736565154413695,
+       "V": 20.024071162774902,
+       "omega_variance[ETA_CL]": 0.07096857148792636,
+       "omega_variance[ETA_KA]": 0.0522942531128249,
+       "omega_variance[ETA_V]": 0.07824965026773266
+      },
+      "iterations": 25,
+      "objective": 75.63338161834893,
+      "replicate": 0,
+      "standard_deviations": {
+       "D_KA": 0.02289203409895718,
+       "KEL": 0.0071108680028830005,
+       "Ka": 0.02150507690186853,
+       "SIGMA_PROP": 0.007592270742216683,
+       "V": 0.788658388581003,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011138277983665987,
+       "omega_covariance[ETA_KA,ETA_V]": 0.012307475763535327,
+       "omega_covariance[ETA_V,ETA_CL]": 0.01081542701624162,
+       "omega_variance[ETA_CL]": 0.01359534579577952,
+       "omega_variance[ETA_KA]": 0.019640447498537054,
+       "omega_variance[ETA_V]": 0.016933838708935934
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 0.33029486980930384,
+       "KEL": 0.14294903077956753,
+       "Ka": 0.47324390058887134,
+       "SIGMA_PROP": 0.11861193903708946,
+       "V": 20.212909678104452,
+       "omega_variance[ETA_CL]": 0.05155045352969581,
+       "omega_variance[ETA_KA]": 0.09154038701313744,
+       "omega_variance[ETA_V]": 0.058930576239035075
+      },
+      "iterations": 22,
+      "objective": 74.24183546960165,
+      "replicate": 1,
+      "standard_deviations": {
+       "D_KA": 0.02530634752640377,
+       "KEL": 0.00643181233885539,
+       "Ka": 0.02332786662901364,
+       "SIGMA_PROP": 0.007586374305495074,
+       "V": 0.7376268189972593,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.01154949506832776,
+       "omega_covariance[ETA_KA,ETA_V]": 0.014130709395398025,
+       "omega_covariance[ETA_V,ETA_CL]": 0.008599761061746316,
+       "omega_variance[ETA_CL]": 0.010056554822757918,
+       "omega_variance[ETA_KA]": 0.028660488753389363,
+       "omega_variance[ETA_V]": 0.01389685788128509
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "difference_min": [
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 0.006382392507220767,
+       "KEL": 0.0024166378113668415,
+       "Ka": 0.008799030318587609,
+       "SIGMA_PROP": 0.11736565154413683,
+       "V": 20.024071162774867,
+       "omega_variance[ETA_CL]": 0.0709685714879279,
+       "omega_variance[ETA_KA]": 0.05229425311282589,
+       "omega_variance[ETA_V]": 0.07824965026773192
+      },
+      "iterations": 25,
+      "objective": 75.63338161834892,
+      "replicate": 0,
+      "standard_deviations": {
+       "D_KA": 0.00038153390164928896,
+       "KEL": 0.00011851446671471887,
+       "Ka": 0.0003584179483644773,
+       "SIGMA_PROP": 0.007592270742216654,
+       "V": 0.7886583885810022,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011138277983666268,
+       "omega_covariance[ETA_KA,ETA_V]": 0.012307475763535273,
+       "omega_covariance[ETA_V,ETA_CL]": 0.010815427016241792,
+       "omega_variance[ETA_CL]": 0.013595345795779796,
+       "omega_variance[ETA_KA]": 0.019640447498537213,
+       "omega_variance[ETA_V]": 0.016933838708935663
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 0.005504914496821736,
+       "KEL": 0.0023824838463261198,
+       "Ka": 0.007887398343147856,
+       "SIGMA_PROP": 0.1186119390370894,
+       "V": 20.21290967810447,
+       "omega_variance[ETA_CL]": 0.05155045352969567,
+       "omega_variance[ETA_KA]": 0.09154038701313741,
+       "omega_variance[ETA_V]": 0.05893057623903498
+      },
+      "iterations": 22,
+      "objective": 74.24183546960163,
+      "replicate": 1,
+      "standard_deviations": {
+       "D_KA": 0.0004217724587733959,
+       "KEL": 0.00010719687231425607,
+       "Ka": 0.0003887977771502269,
+       "SIGMA_PROP": 0.007586374305495061,
+       "V": 0.7376268189972606,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011549495068327715,
+       "omega_covariance[ETA_KA,ETA_V]": 0.014130709395397997,
+       "omega_covariance[ETA_V,ETA_CL]": 0.008599761061746314,
+       "omega_variance[ETA_CL]": 0.010056554822757855,
+       "omega_variance[ETA_KA]": 0.02866048875338932,
+       "omega_variance[ETA_V]": 0.01389685788128506
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "ratio_h": [
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 2.641021537061095,
+       "KEL": 0.14499826868508495,
+       "Ka": 0.5279418191189656,
+       "SIGMA_PROP": 0.1173656515441312,
+       "V": 20.024071162334433,
+       "omega_variance[ETA_CL]": 0.07096857149217715,
+       "omega_variance[ETA_KA]": 0.05229425311422799,
+       "omega_variance[ETA_V]": 0.07824965026832678
+      },
+      "iterations": 25,
+      "objective": 75.6333816187283,
+      "replicate": 0,
+      "standard_deviations": {
+       "D_KA": 0.23619331948117667,
+       "KEL": 0.007110868003296806,
+       "Ka": 0.021505076902085772,
+       "SIGMA_PROP": 0.0075922707421873506,
+       "V": 0.7886583885626268,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011138277984410534,
+       "omega_covariance[ETA_KA,ETA_V]": 0.01230747576371349,
+       "omega_covariance[ETA_V,ETA_CL]": 0.010815427016746114,
+       "omega_variance[ETA_CL]": 0.013595345796913585,
+       "omega_variance[ETA_KA]": 0.019640447498855802,
+       "omega_variance[ETA_V]": 0.016933838708974278
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 2.310577907944609,
+       "KEL": 0.14294902822319297,
+       "Ka": 0.47324389479785306,
+       "SIGMA_PROP": 0.11861193832257019,
+       "V": 20.21290981554436,
+       "omega_variance[ETA_CL]": 0.051550452101894385,
+       "omega_variance[ETA_KA]": 0.09154039482416247,
+       "omega_variance[ETA_V]": 0.05893057510866679
+      },
+      "iterations": 22,
+      "objective": 74.24183546957951,
+      "replicate": 1,
+      "standard_deviations": {
+       "D_KA": 0.24021974756269232,
+       "KEL": 0.0064318121452387935,
+       "Ka": 0.023327867180177684,
+       "SIGMA_PROP": 0.007586374121441169,
+       "V": 0.7376268266419904,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011549495151535328,
+       "omega_covariance[ETA_KA,ETA_V]": 0.014130709709302148,
+       "omega_covariance[ETA_V,ETA_CL]": 0.008599760860377208,
+       "omega_variance[ETA_CL]": 0.010056554450876151,
+       "omega_variance[ETA_KA]": 0.028660490962018864,
+       "omega_variance[ETA_V]": 0.013896857576844737
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "ratio_min": [
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 2.6410215370611008,
+       "KEL": 0.0024166378114180783,
+       "Ka": 0.008799030318649426,
+       "SIGMA_PROP": 0.11736565154413126,
+       "V": 20.02407116233445,
+       "omega_variance[ETA_CL]": 0.07096857149217661,
+       "omega_variance[ETA_KA]": 0.05229425311422784,
+       "omega_variance[ETA_V]": 0.07824965026832752
+      },
+      "iterations": 25,
+      "objective": 75.63338161872835,
+      "replicate": 0,
+      "standard_deviations": {
+       "D_KA": 0.2361933194811788,
+       "KEL": 0.00011851446672161409,
+       "Ka": 0.0003584179483680963,
+       "SIGMA_PROP": 0.0075922707421873575,
+       "V": 0.7886583885626345,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011138277984410444,
+       "omega_covariance[ETA_KA,ETA_V]": 0.012307475763713575,
+       "omega_covariance[ETA_V,ETA_CL]": 0.01081542701674605,
+       "omega_variance[ETA_CL]": 0.013595345796913481,
+       "omega_variance[ETA_KA]": 0.019640447498855722,
+       "omega_variance[ETA_V]": 0.01693383870897451
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "Ka": "derived"
+      },
+      "estimates": {
+       "D_KA": 2.310577907944609,
+       "KEL": 0.0023824838037198844,
+       "Ka": 0.00788739824663089,
+       "SIGMA_PROP": 0.11861193832257014,
+       "V": 20.21290981554435,
+       "omega_variance[ETA_CL]": 0.05155045210189391,
+       "omega_variance[ETA_KA]": 0.09154039482416237,
+       "omega_variance[ETA_V]": 0.05893057510866719
+      },
+      "iterations": 22,
+      "objective": 74.24183546957951,
+      "replicate": 1,
+      "standard_deviations": {
+       "D_KA": 0.24021974756268966,
+       "KEL": 0.00010719686908731201,
+       "Ka": 0.0003887977863362936,
+       "SIGMA_PROP": 0.007586374121441163,
+       "V": 0.7376268266419885,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.01154949515153523,
+       "omega_covariance[ETA_KA,ETA_V]": 0.014130709709302138,
+       "omega_covariance[ETA_V,ETA_CL]": 0.00859976086037714,
+       "omega_variance[ETA_CL]": 0.010056554450876025,
+       "omega_variance[ETA_KA]": 0.02866049096201869,
+       "omega_variance[ETA_V]": 0.013896857576844867
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "untied_h": [
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "KEL": 0.14499825165929028,
+       "Ka": 0.5279417732779309,
+       "SIGMA_PROP": 0.1173656500394768,
+       "V": 20.024074879701217,
+       "omega_variance[ETA_CL]": 0.07096856993507429,
+       "omega_variance[ETA_KA]": 0.052294248851578344,
+       "omega_variance[ETA_V]": 0.07824964003016778
+      },
+      "iterations": 19,
+      "objective": 75.63338096081392,
+      "replicate": 0,
+      "standard_deviations": {
+       "KEL": 0.0071108677794599435,
+       "Ka": 0.021505075387375006,
+       "SIGMA_PROP": 0.007592270662450543,
+       "V": 0.7886585226987972,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011138277236597136,
+       "omega_covariance[ETA_KA,ETA_V]": 0.012307474211465384,
+       "omega_covariance[ETA_V,ETA_CL]": 0.010815425721437413,
+       "omega_variance[ETA_CL]": 0.013595345235673345,
+       "omega_variance[ETA_KA]": 0.01964044653950403,
+       "omega_variance[ETA_V]": 0.016933835500760826
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "KEL": 0.14294903694157357,
+       "Ka": 0.47324390522419035,
+       "SIGMA_PROP": 0.1186119398749957,
+       "V": 20.212909428438078,
+       "omega_variance[ETA_CL]": 0.051550453050907816,
+       "omega_variance[ETA_KA]": 0.09154037820944537,
+       "omega_variance[ETA_V]": 0.05893057229520222
+      },
+      "iterations": 19,
+      "objective": 74.24183548223458,
+      "replicate": 1,
+      "standard_deviations": {
+       "KEL": 0.006431812364624673,
+       "Ka": 0.02332786588936029,
+       "SIGMA_PROP": 0.0075863745498712595,
+       "V": 0.7376267845336333,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011549494705530221,
+       "omega_covariance[ETA_KA,ETA_V]": 0.014130708777591483,
+       "omega_covariance[ETA_V,ETA_CL]": 0.008599760792634057,
+       "omega_variance[ETA_CL]": 0.010056554713305492,
+       "omega_variance[ETA_KA]": 0.028660487529609095,
+       "omega_variance[ETA_V]": 0.013896857009742887
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "untied_min": [
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "KEL": 0.002416637527654835,
+       "Ka": 0.008799029554632186,
+       "SIGMA_PROP": 0.11736565003947685,
+       "V": 20.024074879701242,
+       "omega_variance[ETA_CL]": 0.07096856993507347,
+       "omega_variance[ETA_KA]": 0.05229424885157788,
+       "omega_variance[ETA_V]": 0.07824964003016899
+      },
+      "iterations": 19,
+      "objective": 75.63338096081387,
+      "replicate": 0,
+      "standard_deviations": {
+       "KEL": 0.00011851446299099915,
+       "Ka": 0.0003584179231229159,
+       "SIGMA_PROP": 0.00759227066245057,
+       "V": 0.7886585226988087,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011138277236597001,
+       "omega_covariance[ETA_KA,ETA_V]": 0.012307474211465545,
+       "omega_covariance[ETA_V,ETA_CL]": 0.010815425721437384,
+       "omega_variance[ETA_CL]": 0.013595345235673071,
+       "omega_variance[ETA_KA]": 0.019640446539504003,
+       "omega_variance[ETA_V]": 0.016933835500761246
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "KEL": 0.0023824839490262295,
+       "Ka": 0.00788739842040317,
+       "SIGMA_PROP": 0.11861193987499564,
+       "V": 20.21290942843807,
+       "omega_variance[ETA_CL]": 0.051550453050907816,
+       "omega_variance[ETA_KA]": 0.09154037820944595,
+       "omega_variance[ETA_V]": 0.058930572295202426
+      },
+      "iterations": 19,
+      "objective": 74.24183548223456,
+      "replicate": 1,
+      "standard_deviations": {
+       "KEL": 0.00010719687274374526,
+       "Ka": 0.0003887977648226724,
+       "SIGMA_PROP": 0.007586374549871238,
+       "V": 0.7376267845336344,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.011549494705530242,
+       "omega_covariance[ETA_KA,ETA_V]": 0.01413070877759151,
+       "omega_covariance[ETA_V,ETA_CL]": 0.008599760792634074,
+       "omega_variance[ETA_CL]": 0.01005655471330552,
+       "omega_variance[ETA_KA]": 0.028660487529609167,
+       "omega_variance[ETA_V]": 0.013896857009742929
+      },
+      "uncertainty_qualified": true
+     }
+    ]
+   },
+   "truth": {
+    "KEL": 0.15,
+    "Ka": 0.5,
+    "V": 20.0
+   },
+   "watch": [
+    "Ka",
+    "KEL"
+   ]
+  },
+  "omega_factor": {
+   "arms": {
+    "factor": [
+     {
+      "converged": true,
+      "derivations": {
+       "omega_covariance[ETA_KA,ETA_CL]": "fixed_zero",
+       "omega_covariance[ETA_KA,ETA_V]": "fixed_zero",
+       "omega_variance[ETA_KA]": "derived"
+      },
+      "estimates": {
+       "CL": 3.9630029903704314,
+       "F": 1.8343858270619984,
+       "Ka": 1.1706488170614002,
+       "SIGMA_PROP": 0.10064440301723378,
+       "V": 21.295367522702414,
+       "omega_variance[ETA_CL]": 0.12023198646191358,
+       "omega_variance[ETA_KA]": 0.22055185192524432,
+       "omega_variance[ETA_V]": 0.11813751181413644
+      },
+      "iterations": 9,
+      "objective": 222.6518903771577,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.1561350561163559,
+       "F": 0.47967607974112064,
+       "Ka": 0.06748371884953418,
+       "SIGMA_PROP": 0.004449871180942402,
+       "V": 0.8669298196627905,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.0,
+       "omega_covariance[ETA_KA,ETA_V]": 0.0,
+       "omega_covariance[ETA_V,ETA_CL]": 0.014765728978975986,
+       "omega_variance[ETA_CL]": 0.019786945406554995,
+       "omega_variance[ETA_KA]": 0.04363487169080754,
+       "omega_variance[ETA_V]": 0.020574904461405086
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "omega_covariance[ETA_KA,ETA_CL]": "fixed_zero",
+       "omega_covariance[ETA_KA,ETA_V]": "fixed_zero",
+       "omega_variance[ETA_KA]": "derived"
+      },
+      "estimates": {
+       "CL": 3.9530162718934547,
+       "F": 1.8831254487406839,
+       "Ka": 1.2064204863187877,
+       "SIGMA_PROP": 0.09184425822286307,
+       "V": 19.949641441327962,
+       "omega_variance[ETA_CL]": 0.10250880209351956,
+       "omega_variance[ETA_KA]": 0.19303693394222898,
+       "omega_variance[ETA_V]": 0.12513485532758384
+      },
+      "iterations": 11,
+      "objective": 207.56184473159146,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.14319014719381862,
+       "F": 0.47661229450877235,
+       "Ka": 0.06461225679754044,
+       "SIGMA_PROP": 0.004102758127486022,
+       "V": 0.8225972040245971,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.0,
+       "omega_covariance[ETA_KA,ETA_V]": 0.0,
+       "omega_covariance[ETA_V,ETA_CL]": 0.01363118902782255,
+       "omega_variance[ETA_CL]": 0.01658303331647753,
+       "omega_variance[ETA_KA]": 0.037375050515338945,
+       "omega_variance[ETA_V]": 0.021102214961573048
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "untied": [
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL": 3.9637852540824823,
+       "Ka": 1.1732322988518824,
+       "SIGMA_PROP": 0.1012333088156541,
+       "V": 21.36384252182711,
+       "omega_variance[ETA_CL]": 0.12093009462523505,
+       "omega_variance[ETA_KA]": 0.20599357991168063,
+       "omega_variance[ETA_V]": 0.11351068653288789
+      },
+      "iterations": 10,
+      "objective": 220.7890569402251,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.15658099997231203,
+       "Ka": 0.06567037055461172,
+       "SIGMA_PROP": 0.004541615969881081,
+       "V": 0.8530691312753581,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.01955808080798548,
+       "omega_covariance[ETA_KA,ETA_V]": 0.02010170507810266,
+       "omega_covariance[ETA_V,ETA_CL]": 0.01452274003480924,
+       "omega_variance[ETA_CL]": 0.01991805391030012,
+       "omega_variance[ETA_KA]": 0.04172469044647285,
+       "omega_variance[ETA_V]": 0.019968647925536542
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL": 3.9527052982713258,
+       "Ka": 1.2082370011965256,
+       "SIGMA_PROP": 0.09225830432949916,
+       "V": 19.98720833545204,
+       "omega_variance[ETA_CL]": 0.1022739761585695,
+       "omega_variance[ETA_KA]": 0.18554320780548203,
+       "omega_variance[ETA_V]": 0.12177408858566266
+      },
+      "iterations": 10,
+      "objective": 205.9373662596127,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.14304854421853438,
+       "Ka": 0.06363761544992998,
+       "SIGMA_PROP": 0.004167054488272637,
+       "V": 0.813797327137579,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.017137493272704158,
+       "omega_covariance[ETA_KA,ETA_V]": 0.019213778382373592,
+       "omega_covariance[ETA_V,ETA_CL]": 0.013475233727560848,
+       "omega_variance[ETA_CL]": 0.016552926823786642,
+       "omega_variance[ETA_KA]": 0.03668914353898913,
+       "omega_variance[ETA_V]": 0.020667505218405907
+      },
+      "uncertainty_qualified": true
+     }
+    ]
+   },
+   "truth": {
+    "omega_variance[ETA_CL]": 0.09,
+    "omega_variance[ETA_KA]": 0.18
+   },
+   "watch": [
+    "omega_variance[ETA_KA]",
+    "omega_variance[ETA_CL]"
+   ]
+  },
+  "sigma_equal": {
+   "arms": {
+    "ge": [
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "derived"
+      },
+      "estimates": {
+       "CL": 4.081259038446832,
+       "D": 0.014926628300149684,
+       "Ka": 1.3248652675474937,
+       "S1": 0.11850499709965562,
+       "S2": 0.1202738771430725,
+       "V": 20.686044571200412,
+       "omega_variance[ETA_CL]": 0.16091446321755787,
+       "omega_variance[ETA_KA]": 0.198894485834309,
+       "omega_variance[ETA_V]": 0.08644203772642375
+      },
+      "iterations": 21,
+      "objective": 89.3617933431633,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.30103193067255163,
+       "D": 0.10671685461849865,
+       "Ka": 0.11593678140031012,
+       "S1": 0.008342395185022245,
+       "S2": 0.007921070225844108,
+       "V": 1.1606736718964212,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.035204936639642366,
+       "omega_covariance[ETA_KA,ETA_V]": 0.027602539164563157,
+       "omega_covariance[ETA_V,ETA_CL]": 0.022626243158782866,
+       "omega_variance[ETA_CL]": 0.0422188837223552,
+       "omega_variance[ETA_KA]": 0.06358388172811362,
+       "omega_variance[ETA_V]": 0.02429755591373725
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "derived"
+      },
+      "estimates": {
+       "CL": 4.582368662256283,
+       "D": 1.188564935536061e-23,
+       "Ka": 1.1742512223536699,
+       "S1": 0.11767476647688378,
+       "S2": 0.11767476647688378,
+       "V": 18.59182511567751,
+       "omega_variance[ETA_CL]": 0.06362069476368856,
+       "omega_variance[ETA_KA]": 0.10500899598600333,
+       "omega_variance[ETA_V]": 0.1106119611170797
+      },
+      "iterations": 93,
+      "objective": 44.49597871123099,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.21397967654756744,
+       "D": 4.2828911654691535e-12,
+       "Ka": 0.07718093764177539,
+       "S1": 0.00509963665881696,
+       "S2": 0.00509963665881696,
+       "V": 1.1666883018748069,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.01778872377973628,
+       "omega_covariance[ETA_KA,ETA_V]": 0.025213154075353003,
+       "omega_covariance[ETA_V,ETA_CL]": 0.016425281058097572,
+       "omega_variance[ETA_CL]": 0.017021914996201027,
+       "omega_variance[ETA_KA]": 0.03545898977731138,
+       "omega_variance[ETA_V]": 0.030404513430504772
+      },
+      "uncertainty_qualified": false
+     }
+    ],
+    "gt": [
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "derived"
+      },
+      "estimates": {
+       "CL": 4.081259000661921,
+       "D": 0.01492667732205715,
+       "Ka": 1.324865268985734,
+       "S1": 0.11850499486165401,
+       "S2": 0.12027388068100596,
+       "V": 20.68604453960985,
+       "omega_variance[ETA_CL]": 0.16091446505545734,
+       "omega_variance[ETA_KA]": 0.1988944891462682,
+       "omega_variance[ETA_V]": 0.08644203681486144
+      },
+      "iterations": 55,
+      "objective": 89.36179341526562,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.30103192965328707,
+       "D": 0.10671660854251672,
+       "Ka": 0.11593678241909355,
+       "S1": 0.008342382760414636,
+       "S2": 0.007921059963285895,
+       "V": 1.1606736636632138,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.03520493722860281,
+       "omega_covariance[ETA_KA,ETA_V]": 0.027602539031481618,
+       "omega_covariance[ETA_V,ETA_CL]": 0.022626243233145604,
+       "omega_variance[ETA_CL]": 0.04221888440814352,
+       "omega_variance[ETA_KA]": 0.06358388027173137,
+       "omega_variance[ETA_V]": 0.024297555600138056
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "derived"
+      },
+      "estimates": {
+       "CL": 4.582368521985875,
+       "D": 5.695927451018676e-11,
+       "Ka": 1.1742512403511547,
+       "S1": 0.11767476574273057,
+       "S2": 0.11767476574943325,
+       "V": 18.591825549287435,
+       "omega_variance[ETA_CL]": 0.06362070565753457,
+       "omega_variance[ETA_KA]": 0.10500900676332917,
+       "omega_variance[ETA_V]": 0.11061196498796119
+      },
+      "iterations": 19,
+      "objective": 44.49597871131695,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.2139795529651021,
+       "D": 5.695717241007536e-08,
+       "Ka": 0.07718087876097887,
+       "S1": 0.0050996339834733975,
+       "S2": 0.005099633983763977,
+       "V": 1.1666874752239471,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.017788713618128973,
+       "omega_covariance[ETA_KA,ETA_V]": 0.025213138408073148,
+       "omega_covariance[ETA_V,ETA_CL]": 0.016425271561328027,
+       "omega_variance[ETA_CL]": 0.017021909557385945,
+       "omega_variance[ETA_KA]": 0.03545897164463805,
+       "omega_variance[ETA_V]": 0.030404495442133223
+      },
+      "uncertainty_qualified": false
+     }
+    ],
+    "same": [
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "tied_to"
+      },
+      "estimates": {
+       "CL": 4.081444974648549,
+       "Ka": 1.3245692696023106,
+       "S1": 0.11943770268221555,
+       "S2": 0.11943770268221555,
+       "V": 20.690424364923945,
+       "omega_variance[ETA_CL]": 0.16086840517117187,
+       "omega_variance[ETA_KA]": 0.19769712768647288,
+       "omega_variance[ETA_V]": 0.0864959858766766
+      },
+      "iterations": 9,
+      "objective": 89.37172007718199,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.30100379441902,
+       "Ka": 0.1155867501147048,
+       "S1": 0.0051702255733883,
+       "S2": 0.0051702255733883,
+       "V": 1.1608133433247565,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.03509024968728206,
+       "omega_covariance[ETA_KA,ETA_V]": 0.02747161313902755,
+       "omega_covariance[ETA_V,ETA_CL]": 0.022618053065122167,
+       "omega_variance[ETA_CL]": 0.04220717331788884,
+       "omega_variance[ETA_KA]": 0.06264083031770455,
+       "omega_variance[ETA_V]": 0.0243083376091753
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "tied_to"
+      },
+      "estimates": {
+       "CL": 4.582368636309129,
+       "Ka": 1.174251223995777,
+       "S1": 0.11767476582006972,
+       "S2": 0.11767476582006972,
+       "V": 18.591825749837785,
+       "omega_variance[ETA_CL]": 0.0636206954022797,
+       "omega_variance[ETA_KA]": 0.10500900156506718,
+       "omega_variance[ETA_V]": 0.11061196917023827
+      },
+      "iterations": 12,
+      "objective": 44.495978988578635,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.21397967668103302,
+       "Ka": 0.07718093937167529,
+       "S1": 0.005099636600773379,
+       "S2": 0.005099636600773379,
+       "V": 1.1666883820943155,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.017788724464886805,
+       "omega_covariance[ETA_KA,ETA_V]": 0.025213157027287117,
+       "omega_covariance[ETA_V,ETA_CL]": 0.016425281793176098,
+       "omega_variance[ETA_CL]": 0.017021915245815134,
+       "omega_variance[ETA_KA]": 0.03545899262169559,
+       "omega_variance[ETA_V]": 0.03040451661927017
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "untied": [
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL": 4.081259190677131,
+       "Ka": 1.324865229776476,
+       "S1": 0.11850499681486895,
+       "S2": 0.12027387730038774,
+       "V": 20.686045204023397,
+       "omega_variance[ETA_CL]": 0.160914446975636,
+       "omega_variance[ETA_KA]": 0.19889449118745278,
+       "omega_variance[ETA_V]": 0.08644203942084357
+      },
+      "iterations": 9,
+      "objective": 89.3617933436014,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.3010319268865519,
+       "Ka": 0.11593677871251865,
+       "S1": 0.008342395391781027,
+       "S2": 0.007921070444862843,
+       "V": 1.1606737196261985,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.03520493349041525,
+       "omega_covariance[ETA_KA,ETA_V]": 0.027602539992578327,
+       "omega_covariance[ETA_V,ETA_CL]": 0.02262624120075594,
+       "omega_variance[ETA_CL]": 0.04221887744905532,
+       "omega_variance[ETA_KA]": 0.06358388374574937,
+       "omega_variance[ETA_V]": 0.024297556641520578
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL": 4.581947623418804,
+       "Ka": 1.1744841653422675,
+       "S1": 0.11843539725716051,
+       "S2": 0.11688513287765791,
+       "V": 18.596467809008246,
+       "omega_variance[ETA_CL]": 0.063662331570283,
+       "omega_variance[ETA_KA]": 0.10539191768834572,
+       "omega_variance[ETA_V]": 0.11064710437670616
+      },
+      "iterations": 12,
+      "objective": 44.48744068409779,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.2140549033171841,
+       "Ka": 0.07733289238073292,
+       "S1": 0.007784863340217488,
+       "S2": 0.007858487565681067,
+       "V": 1.167688499949753,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.01788550248003223,
+       "omega_covariance[ETA_KA,ETA_V]": 0.025272704634829682,
+       "omega_covariance[ETA_V,ETA_CL]": 0.016471842140092004,
+       "omega_variance[ETA_CL]": 0.017037605093733716,
+       "omega_variance[ETA_KA]": 0.035692497851979046,
+       "omega_variance[ETA_V]": 0.03041423678938583
+      },
+      "uncertainty_qualified": true
+     }
+    ]
+   },
+   "truth": {
+    "S1": 0.12,
+    "S2": 0.12
+   },
+   "watch": [
+    "S2",
+    "S1"
+   ]
+  },
+  "sigma_factor": {
+   "arms": {
+    "factor": [
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "derived"
+      },
+      "estimates": {
+       "CL": 3.9904280452196734,
+       "F": 1.8889005694692378,
+       "Ka": 1.3472247445884216,
+       "S1": 0.09064849264447068,
+       "S2": 0.1712259893776687,
+       "V": 19.00765341024843,
+       "omega_variance[ETA_CL]": 0.09665060302659663,
+       "omega_variance[ETA_KA]": 0.13831257253943646,
+       "omega_variance[ETA_V]": 0.03693613104695148
+      },
+      "iterations": 14,
+      "objective": 117.60232400322103,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.2283172078433914,
+       "F": 0.182630433229951,
+       "Ka": 0.0997553532219985,
+       "S1": 0.006447321795600256,
+       "S2": 0.010102843379551982,
+       "V": 0.7246935722775399,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.023240779082183676,
+       "omega_covariance[ETA_KA,ETA_V]": 0.01681866432969434,
+       "omega_covariance[ETA_V,ETA_CL]": 0.011984316030019026,
+       "omega_variance[ETA_CL]": 0.02541827636199042,
+       "omega_variance[ETA_KA]": 0.04333330460344473,
+       "omega_variance[ETA_V]": 0.01139497716787063
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "S2": "derived"
+      },
+      "estimates": {
+       "CL": 3.7080207196340664,
+       "F": 1.6198081972592424,
+       "Ka": 1.1998864759197276,
+       "S1": 0.09792480853109733,
+       "S2": 0.15861940757371326,
+       "V": 20.923074947811372,
+       "omega_variance[ETA_CL]": 0.0895605318496499,
+       "omega_variance[ETA_KA]": 0.16614418673587653,
+       "omega_variance[ETA_V]": 0.07601679324006384
+      },
+      "iterations": 9,
+      "objective": 106.66604249902365,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.2056803995547306,
+       "F": 0.15752440296361234,
+       "Ka": 0.09690853052081734,
+       "S1": 0.006969816982219754,
+       "S2": 0.009448740718212011,
+       "V": 1.1114683728744164,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.02446451944619806,
+       "omega_covariance[ETA_KA,ETA_V]": 0.025285765742519152,
+       "omega_covariance[ETA_V,ETA_CL]": 0.01758109700292354,
+       "omega_variance[ETA_CL]": 0.02428128240502016,
+       "omega_variance[ETA_KA]": 0.05212345385152135,
+       "omega_variance[ETA_V]": 0.021668220524123507
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "untied": [
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL": 3.9904281448165015,
+       "Ka": 1.34722474447144,
+       "S1": 0.09064849258539079,
+       "S2": 0.17122598940008332,
+       "V": 19.007653282601964,
+       "omega_variance[ETA_CL]": 0.0966506191717772,
+       "omega_variance[ETA_KA]": 0.13831257398984093,
+       "omega_variance[ETA_V]": 0.03693613042599121
+      },
+      "iterations": 14,
+      "objective": 117.60232400367295,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL": 0.22831723208531313,
+       "Ka": 0.099755353731334,
+       "S1": 0.0064473217881766244,
+       "S2": 0.010102843383265798,
+       "V": 0.7246935622083474,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.023240783040958595,
+       "omega_covariance[ETA_KA,ETA_V]": 0.016818664281350357,
+       "omega_covariance[ETA_V,ETA_CL]": 0.0119843179218833,
+       "omega_variance[ETA_CL]": 0.025418282586917796,
+       "omega_variance[ETA_KA]": 0.043333305163659935,
+       "omega_variance[ETA_V]": 0.011394976952607596
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL": 3.7080207196345802,
+       "Ka": 1.1998864759197572,
+       "S1": 0.09792480853112948,
+       "S2": 0.15861940757357798,
+       "V": 20.923074947810065,
+       "omega_variance[ETA_CL]": 0.08956053184931217,
+       "omega_variance[ETA_KA]": 0.16614418673565737,
+       "omega_variance[ETA_V]": 0.0760167932407623
+      },
+      "iterations": 9,
+      "objective": 106.66604249901685,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL": 0.20568039955438175,
+       "Ka": 0.0969085305207641,
+       "S1": 0.00696981698222445,
+       "S2": 0.009448740718200128,
+       "V": 1.1114683728789265,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.02446451944608322,
+       "omega_covariance[ETA_KA,ETA_V]": 0.02528576574276123,
+       "omega_covariance[ETA_V,ETA_CL]": 0.017581097002980425,
+       "omega_variance[ETA_CL]": 0.02428128240490636,
+       "omega_variance[ETA_KA]": 0.052123453851486666,
+       "omega_variance[ETA_V]": 0.02166822052442197
+      },
+      "uncertainty_qualified": true
+     }
+    ]
+   },
+   "truth": {
+    "S1": 0.1,
+    "S2": 0.16
+   },
+   "watch": [
+    "S2",
+    "S1"
+   ]
+  },
+  "theta_factor": {
+   "arms": {
+    "factor": [
+     {
+      "converged": true,
+      "derivations": {
+       "CL_B": "derived",
+       "V_B": "derived"
+      },
+      "estimates": {
+       "CL_A": 3.9568369783420243,
+       "CL_B": 6.296221099683887,
+       "F": 1.5912258033744167,
+       "Ka": 1.1765169127517439,
+       "SIGMA_PROP": 0.08942230881973937,
+       "V_A": 19.114264416419452,
+       "V_B": 30.41511075192807,
+       "omega_variance[ETA_CL]": 0.10020037607121247,
+       "omega_variance[ETA_KA]": 0.1169277696187865,
+       "omega_variance[ETA_V]": 0.08532608953926975
+      },
+      "iterations": 10,
+      "objective": 46.422654532073615,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL_A": 0.19635274975428224,
+       "CL_B": 0.3127557991566382,
+       "F": 0.08749759836123185,
+       "Ka": 0.058449710794947846,
+       "SIGMA_PROP": 0.004670030768720044,
+       "V_A": 0.9233976981865594,
+       "V_B": 1.4687344750938773,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.015820870091813474,
+       "omega_covariance[ETA_KA,ETA_V]": 0.015233881182715207,
+       "omega_covariance[ETA_V,ETA_CL]": 0.012747812093784575,
+       "omega_variance[ETA_CL]": 0.019010294014966695,
+       "omega_variance[ETA_KA]": 0.028077322070489425,
+       "omega_variance[ETA_V]": 0.01726529441263092
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {
+       "CL_B": "derived",
+       "V_B": "derived"
+      },
+      "estimates": {
+       "CL_A": 3.9827702490337566,
+       "CL_B": 6.703953998027192,
+       "F": 1.6832389464729005,
+       "Ka": 1.202141811715392,
+       "SIGMA_PROP": 0.10059111949641229,
+       "V_A": 19.56142295315753,
+       "V_B": 32.92654896318369,
+       "omega_variance[ETA_CL]": 0.08095225093574952,
+       "omega_variance[ETA_KA]": 0.10728647922442408,
+       "omega_variance[ETA_V]": 0.1300436222668094
+      },
+      "iterations": 10,
+      "objective": 59.704209405724015,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL_A": 0.18722149066967464,
+       "CL_B": 0.3148986108610004,
+       "F": 0.09572374864127198,
+       "Ka": 0.05932448626783908,
+       "SIGMA_PROP": 0.005256171711653188,
+       "V_A": 1.1001716447396686,
+       "V_B": 1.8510486763689287,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.014628668083396334,
+       "omega_covariance[ETA_KA,ETA_V]": 0.01956245153284413,
+       "omega_covariance[ETA_V,ETA_CL]": 0.014312050499835444,
+       "omega_variance[ETA_CL]": 0.015659723235217162,
+       "omega_variance[ETA_KA]": 0.02741249343964526,
+       "omega_variance[ETA_V]": 0.025773218887945492
+      },
+      "uncertainty_qualified": true
+     }
+    ],
+    "untied": [
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL_A": 4.085609647316078,
+       "CL_B": 6.09623539179114,
+       "Ka": 1.1766778152550625,
+       "SIGMA_PROP": 0.08941839792400248,
+       "V_A": 18.552096993188044,
+       "V_B": 31.339600961766234,
+       "omega_variance[ETA_CL]": 0.09954323909741779,
+       "omega_variance[ETA_KA]": 0.1170785452131937,
+       "omega_variance[ETA_V]": 0.0842056126499779
+      },
+      "iterations": 12,
+      "objective": 45.88607170907528,
+      "replicate": 0,
+      "standard_deviations": {
+       "CL_A": 0.23764255636296036,
+       "CL_B": 0.35609404669250205,
+       "Ka": 0.05848999479354446,
+       "SIGMA_PROP": 0.00466934373384955,
+       "V_A": 1.0355834055285609,
+       "V_B": 1.7526036764440245,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.015851357183664476,
+       "omega_covariance[ETA_KA,ETA_V]": 0.015189841652848932,
+       "omega_covariance[ETA_V,ETA_CL]": 0.012609042666668594,
+       "omega_variance[ETA_CL]": 0.018811121598589397,
+       "omega_variance[ETA_KA]": 0.02811093079766397,
+       "omega_variance[ETA_V]": 0.01699408164021168
+      },
+      "uncertainty_qualified": true
+     },
+     {
+      "converged": true,
+      "derivations": {},
+      "estimates": {
+       "CL_A": 4.056690707782334,
+       "CL_B": 6.583710737989664,
+       "Ka": 1.201827392205652,
+       "SIGMA_PROP": 0.10059028276351643,
+       "V_A": 19.004681698117782,
+       "V_B": 33.87976485026794,
+       "omega_variance[ETA_CL]": 0.08091173392622329,
+       "omega_variance[ETA_KA]": 0.10752367046536185,
+       "omega_variance[ETA_V]": 0.128236634013606
+      },
+      "iterations": 11,
+      "objective": 59.38206132737869,
+      "replicate": 1,
+      "standard_deviations": {
+       "CL_A": 0.21120611732776454,
+       "CL_B": 0.34271942559075536,
+       "Ka": 0.05936065129483988,
+       "SIGMA_PROP": 0.005255217463477787,
+       "V_A": 1.2621861187555252,
+       "V_B": 2.242200331565376,
+       "omega_covariance[ETA_KA,ETA_CL]": 0.014729325275830197,
+       "omega_covariance[ETA_KA,ETA_V]": 0.01947580501457359,
+       "omega_covariance[ETA_V,ETA_CL]": 0.014203233263945932,
+       "omega_variance[ETA_CL]": 0.015657300885985923,
+       "omega_variance[ETA_KA]": 0.027469619007713556,
+       "omega_variance[ETA_V]": 0.025339282779706696
+      },
+      "uncertainty_qualified": true
+     }
+    ]
+   },
+   "truth": {
+    "CL_A": 4.0,
+    "CL_B": 6.0,
+    "V_A": 20.0,
+    "V_B": 30.0
+   },
+   "watch": [
+    "CL_B",
+    "V_B",
+    "CL_A"
+   ]
+  }
+ },
+ "schema_version": "mantra.parameter-relations-evidence/v1alpha1",
+ "tolerances": {
+  "coverage_band": [
+   0.88,
+   1.0
+  ],
+  "ge_boundary_share_band": [
+   0.3,
+   0.75
+  ],
+  "lr_exceedance_band": [
+   0.01,
+   0.12
+  ],
+  "relation_convergence_min": 0.95,
+  "relative_bias_max": 0.1
+ },
+ "working_tree_dirty": true
+}

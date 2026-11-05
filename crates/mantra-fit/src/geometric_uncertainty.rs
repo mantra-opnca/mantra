@@ -1121,7 +1121,7 @@ impl<'a> PopulationMetricField<'a> {
             ExperimentalMetricKind::ExpectedBlockProduct => {
                 // This operator takes no policy: the region is opened here so it runs on the
                 // requested threads.
-                let eta_zero = mantra_exec::scope(self.policy.num_threads, || {
+                let mut eta_zero = mantra_exec::scope(self.policy.num_threads, || {
                     expected_fim_eta_zero(
                         self.model,
                         self.population,
@@ -1129,6 +1129,11 @@ impl<'a> PopulationMetricField<'a> {
                         self.policy.generic_ode_solver,
                     )
                 })??;
+                crate::relation_rows::add_effect_scale_information(
+                    self.model,
+                    self.population.subjects.len(),
+                    &mut eta_zero.values,
+                );
                 if fixed_effect_metric_is_degenerate(
                     &eta_zero.values,
                     &crate::chart_units::fixed_chart_units(self.model),
@@ -1525,7 +1530,7 @@ impl<'a> PopulationMetricField<'a> {
                         .values
                     }
                     _ => {
-                        mantra_exec::scope(self.policy.num_threads, || {
+                        let mut values = mantra_exec::scope(self.policy.num_threads, || {
                             expected_fim_eta_zero(
                                 &candidate,
                                 self.population,
@@ -1533,7 +1538,13 @@ impl<'a> PopulationMetricField<'a> {
                                 self.policy.generic_ode_solver,
                             )
                         })??
-                        .values
+                        .values;
+                        crate::relation_rows::add_effect_scale_information(
+                            &candidate,
+                            self.population.subjects.len(),
+                            &mut values,
+                        );
+                        values
                     }
                 };
                 let residual = expected_information_residual_log_positive(

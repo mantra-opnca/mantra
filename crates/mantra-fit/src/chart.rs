@@ -155,6 +155,27 @@ pub(crate) fn canonicalize_fixed_coordinates(model: &ExecutableModelPlan, fixed:
     }
 }
 
+/// [`canonicalize_fixed_coordinates`] for the residual block (`residual`, its free coordinates in
+/// order): a residual relation's `nonnegative` auxiliary (issue #98) is on the same two-to-one
+/// square chart a `nonnegative` fixed effect is, and the same reflection keeps an optimizer's
+/// coordinates and the gradients it is given consistent. Every other residual coordinate is on a
+/// one-to-one chart and is unchanged.
+pub(crate) fn canonicalize_residual_coordinates(model: &ExecutableModelPlan, residual: &mut [f64]) {
+    if model.residual_relation_auxiliaries().is_empty() {
+        return;
+    }
+    for (coordinate, id) in residual
+        .iter_mut()
+        .zip(&model.free_residual_parameter_ids())
+    {
+        if model.is_residual_relation_auxiliary(id) {
+            if let Some(parameter) = model.model.parameters.iter().find(|p| p.id == *id) {
+                *coordinate = parameter.domain.canonical_fixed_coordinate(*coordinate);
+            }
+        }
+    }
+}
+
 /// The phrase a trial refused at the fit's covariance pivot floor carries in its trace detail.
 pub(crate) const PIVOT_FLOOR_REFUSAL: &str = "is at the fit's covariance pivot floor";
 

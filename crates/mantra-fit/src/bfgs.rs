@@ -304,6 +304,10 @@ fn quasi_newton_episode(
         let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
             let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
             crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
+            let residual = coordinates
+                .layout()
+                .range(crate::ParameterBlockKind::Residual);
+            crate::chart::canonicalize_residual_coordinates(&run.model, &mut candidate_x[residual]);
             (coordinates.with_vec(&candidate_x), candidate_x)
         });
 
