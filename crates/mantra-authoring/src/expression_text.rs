@@ -163,6 +163,11 @@ pub const NODES: &[Node] = &[
         fields: &[("clock", E)],
     },
     Node {
+        op: "conversion_factor",
+        positional: &["from", "to"],
+        fields: &[("from", U), ("to", U)],
+    },
+    Node {
         op: "nominal_time",
         positional: &["unit"],
         fields: &[("unit", U)],
@@ -1468,6 +1473,22 @@ mod tests {
             parse_value(&printed, &d).unwrap(),
             expected,
             "reparse of {printed}"
+        );
+    }
+
+    #[test]
+    fn a_declared_conversion_reads_its_units_as_strings() {
+        // Issue #240: an annotated unit is not a word, so it is written quoted.
+        reads(
+            "WT * conversion_factor(\"mg{morphine}\", \"nmol{morphine}\")",
+            json!({"op": "multiply", "args": [cov("WT"), {"op": "conversion_factor",
+                   "from": {"symbol": "mg{morphine}"}, "to": {"symbol": "nmol{morphine}"}}]}),
+            None,
+        );
+        reads(
+            "conversion_factor(mg, ug)",
+            json!({"op": "conversion_factor", "from": {"symbol": "mg"}, "to": {"symbol": "ug"}}),
+            None,
         );
     }
 

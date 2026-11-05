@@ -172,6 +172,7 @@ fn build_model(group_blocks: Vec<RandomEffectBlock>) -> ExecutableModelPlan {
     .chain(group_blocks)
     .collect();
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-chain-execution-test".into()),
         parameters: vec![
             PopulationParameter {

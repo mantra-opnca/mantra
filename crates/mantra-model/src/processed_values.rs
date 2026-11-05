@@ -22,6 +22,7 @@
 
 use std::collections::BTreeSet;
 
+use mantra_types::unit_definitions::ResolvedUnitDefinitions;
 use mantra_types::units::UnitSignature;
 use mantra_types::{DoseAdministration, MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
@@ -774,9 +775,13 @@ pub fn check_unit(
     metric: &MetricKind,
     source: &Unit,
     unit: &Unit,
+    unit_definitions: &ResolvedUnitDefinitions,
 ) -> Result<Option<UnitSignature>> {
+    // Read under the model's unit definitions (issue #240): a substance-tagged source keeps its
+    // substance in every metric's unit.
     let signature = |unit: &Unit| {
-        unit.signature()
+        unit_definitions
+            .signature(&unit.symbol)
             .map_err(|e| refuse(label, format!("unit `{}`: {e}", unit.symbol)))
     };
     let declared = signature(unit)?;
@@ -1187,6 +1192,7 @@ pub fn compile(
     model: &crate::ScientificModel,
     definitions: &std::collections::BTreeMap<SemanticId, Expression>,
 ) -> Result<Vec<CompiledProcessedValue>> {
+    let unit_definitions = ResolvedUnitDefinitions::from_optional(model.unit_definitions.as_ref())?;
     let declared: BTreeSet<&SemanticId> = model.processed_values.iter().map(|p| &p.id).collect();
     let model_json = serde_json::to_value(model)
         .map_err(|e| MantraError::Validation(format!("model does not serialize: {e}")))?;
@@ -1291,7 +1297,13 @@ pub fn compile(
             value.source.estimand,
         )?;
         let class = metric_class(&value.metric).map_err(|why| refuse(&label, why))?;
-        let implied_time = check_unit(&label, &value.metric, &value.source.unit, &value.unit)?;
+        let implied_time = check_unit(
+            &label,
+            &value.metric,
+            &value.source.unit,
+            &value.unit,
+            &unit_definitions,
+        )?;
         let (source_states, source_processed) =
             reads_through(&value.source.expression, definitions);
         if let Some(other) = source_processed.iter().next() {

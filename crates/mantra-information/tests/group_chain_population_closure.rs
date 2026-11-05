@@ -24,6 +24,7 @@ use mantra_types::SubjectId;
 
 fn two_tier_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-chain-population-closure-test".into()),
         parameters: vec![
             PopulationParameter {
@@ -267,6 +268,7 @@ fn policy() -> RuntimePolicy {
 /// against `group_population_closure.rs`'s own (single-tier-only) functions.
 fn single_tier_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-chain-population-closure-single-tier-test".into()),
         parameters: vec![
             PopulationParameter {

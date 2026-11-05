@@ -454,12 +454,20 @@ impl ResolvedUnitDefinitions {
             let signed = exponent
                 .checked_mul(atom.sign)
                 .ok_or_else(|| invalid(format!("unit `{symbol}`: exponent overflow")))?;
-            let entry = substances.entry(atom.annotation.clone()).or_insert(0);
+            // A substance's mass and its amount are two base dimensions, so a molar mass
+            // `g{morphine}/mol{morphine}` keeps its substance and never applies to another.
+            let entry = substances
+                .entry(substance_key(&atom.annotation, state))
+                .or_insert(0);
             *entry = entry
                 .checked_add(signed)
                 .ok_or_else(|| invalid(format!("unit `{symbol}`: exponent overflow")))?;
+        }
+        substances.retain(|_, e| *e != 0);
+        for key in substances.keys() {
+            let (id, state) = split_substance_key(key);
             states
-                .entry(atom.annotation)
+                .entry(id.to_string())
                 .and_modify(|s| {
                     if *s != Some(state) {
                         *s = None;
@@ -467,7 +475,6 @@ impl ResolvedUnitDefinitions {
                 })
                 .or_insert(Some(state));
         }
-        states.retain(|id, _| substances.get(id).is_some_and(|e| *e != 0));
         Ok(UnitReading {
             signature: base.with_substances(substances),
             ignored_annotations: ignored,
@@ -508,14 +515,18 @@ impl ResolvedUnitDefinitions {
             ))
         };
         let single = |r: &UnitReading, code: &str| -> Result<Option<(String, i8)>> {
-            match r.signature.substances().len() {
-                0 => Ok(None),
-                1 => Ok(r
-                    .signature
-                    .substances()
-                    .iter()
-                    .next()
-                    .map(|(k, v)| (k.clone(), *v))),
+            let mut ids = r.states.keys();
+            match (ids.next(), ids.next()) {
+                (None, _) => Ok(None),
+                (Some(id), None) => {
+                    let exponent = r
+                        .signature
+                        .substances()
+                        .iter()
+                        .find(|(key, _)| split_substance_key(key).0 == id)
+                        .map_or(0, |(_, e)| *e);
+                    Ok(Some((id.clone(), exponent)))
+                }
                 _ => Err(refuse(format!(
                     "`{code}` carries more than one substance; a conversion moves one"
                 ))),
@@ -656,6 +667,23 @@ fn describe_mass(s: &SubstanceDefinition) -> String {
 
 /// The state and exponent of the atom a declared annotation follows; refused unless it is a pure
 /// mass or a pure amount of substance.
+/// The base dimension of a substance in one state: `morphine:mass`, `morphine:amount`. A `:`
+/// never occurs in a substance id.
+fn substance_key(id: &str, state: SubstanceState) -> String {
+    match state {
+        SubstanceState::Mass => format!("{id}:mass"),
+        SubstanceState::Amount => format!("{id}:amount"),
+    }
+}
+
+fn split_substance_key(key: &str) -> (&str, SubstanceState) {
+    match key.rsplit_once(':') {
+        Some((id, "amount")) => (id, SubstanceState::Amount),
+        Some((id, _)) => (id, SubstanceState::Mass),
+        None => (key, SubstanceState::Mass),
+    }
+}
+
 fn substance_atom(symbol: &str, atom: &str, id: &str) -> Result<(SubstanceState, i8)> {
     let refuse = |what: String| {
         invalid(format!(

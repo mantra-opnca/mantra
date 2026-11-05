@@ -88,6 +88,7 @@ fn wide_carrier_model() -> ScientificModel {
         });
     }
     ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),

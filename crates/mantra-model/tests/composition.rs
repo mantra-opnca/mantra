@@ -333,3 +333,75 @@ fn a_processing_node_is_a_state_a_link_reads() {
     };
     assert_eq!(compartments.last().unwrap().0, "processing.AUC");
 }
+
+fn opioids() -> Value {
+    read("fixtures/opioids.unit-definitions.json")
+}
+
+/// Issue #240: a link may declare its conversion by units, read under the composition's and the
+/// children's unit definitions, and flattens to a `conversion_factor` leaf.
+#[test]
+fn a_link_declares_its_conversion_by_units_under_the_definitions_in_scope() {
+    let (mut document, mut children) = composition("pkpd_effect_emax");
+    // The PD child reads the concentration in nmol of morphine per litre.
+    let pd = children.get_mut("pd").unwrap();
+    pd["scientific_model"]["interface"]["inputs"][0]["unit"] =
+        json!({"symbol": "nmol{morphine}/L"});
+    for list in ["parameters", "individual_parameters"] {
+        for p in pd["scientific_model"][list].as_array_mut().unwrap() {
+            if p["unit"]["symbol"] == "mg/L" {
+                p["unit"] = json!({"symbol": "nmol{morphine}/L"});
+            }
+        }
+    }
+    children.get_mut("pk").unwrap()["scientific_model"]["interface"]["outputs"][0]["unit"] =
+        json!({"symbol": "mg{morphine}/L"});
+    document["unit_definitions"] = opioids();
+    repin(&mut document, &children);
+    // Without a conversion the units disagree, and the refusal names the declared factor.
+    let error = run(&document, &children).err().unwrap().to_string();
+    assert!(
+        error.contains("give the link a scale or a conversion") && error.contains("3504.59"),
+        "{error}"
+    );
+    // A literal scale cannot state a molar mass: `1e6/285.34 nmol/mg` is not a unit conversion.
+    document["links"][0]["scale"] = json!({"value": 1e6 / 285.34, "unit": {"symbol": "nmol/mg"}});
+    let error = run(&document, &children).err().unwrap().to_string();
+    assert!(error.contains("not a unit conversion"), "{error}");
+    // Both at once is refused.
+    document["links"][0]["conversion"] =
+        json!({"from": {"symbol": "mg{morphine}"}, "to": {"symbol": "nmol{morphine}"}});
+    let error = run(&document, &children).err().unwrap().to_string();
+    assert!(error.contains("both a scale and a conversion"), "{error}");
+    document["links"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("scale");
+    let flattened = run(&document, &children).unwrap();
+    let model = &flattened.package.scientific_model;
+    assert!(model.unit_definitions.is_some());
+    assert!(serde_json::to_string(&model.components)
+        .unwrap()
+        .contains("conversion_factor"));
+    flattened.package.compile().unwrap();
+    // Another substance's molar mass does not convert morphine.
+    document["links"][0]["conversion"] =
+        json!({"from": {"symbol": "mg{oxycodone}"}, "to": {"symbol": "nmol{oxycodone}"}});
+    let error = run(&document, &children).err().unwrap().to_string();
+    assert!(error.contains("not the input's"), "{error}");
+    // Nor does a substance no definition declares.
+    document["links"][0]["conversion"] =
+        json!({"from": {"symbol": "mg{codeine}"}, "to": {"symbol": "nmol{codeine}"}});
+    let error = run(&document, &children).err().unwrap().to_string();
+    assert!(error.contains("no conversion"), "{error}");
+    // A child that declares morphine differently is refused by name.
+    let mut other = opioids();
+    other["substances"][0]["molar_mass"]["value"] = json!(285.0);
+    children.get_mut("pd").unwrap()["scientific_model"]["unit_definitions"] = other;
+    repin(&mut document, &children);
+    let error = run(&document, &children).err().unwrap().to_string();
+    assert!(
+        error.contains("child pd's unit definitions disagree") && error.contains("morphine"),
+        "{error}"
+    );
+}

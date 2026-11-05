@@ -75,6 +75,7 @@ pub fn one_compartment_iv_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
 /// residual-effect binding) the proportional-error scale `SIGMA_PROP`.
 pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> ScientificModel {
     ScientificModel {
+        unit_definitions: None,
         id: SemanticId("residual-effect-binding-fit-smoke".into()),
         parameters: vec![
             PopulationParameter {

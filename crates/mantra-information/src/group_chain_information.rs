@@ -723,6 +723,7 @@ mod tests {
 
     fn single_tier_model(sigma_group_variance: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             id: ModelSemanticId("group-chain-information-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1083,6 +1084,7 @@ mod tests {
 
     fn eta_only_model() -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             id: ModelSemanticId("group-chain-information-eta-only-oracle".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1176,6 +1178,7 @@ mod tests {
 
     fn two_tier_model(sigma_site_variance: f64, sigma_study_variance: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             id: ModelSemanticId("group-chain-information-two-tier-test".into()),
             parameters: vec![
                 PopulationParameter {

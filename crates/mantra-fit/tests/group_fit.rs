@@ -67,6 +67,7 @@ fn group_model(
     sigma_group_var: f64,
 ) -> ScientificModel {
     ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-fit-test".into()),
         parameters: vec![
             PopulationParameter {

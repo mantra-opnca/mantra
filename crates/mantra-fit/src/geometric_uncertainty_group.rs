@@ -951,6 +951,7 @@ mod tests {
             });
         }
         let model = ScientificModel {
+            unit_definitions: None,
             id: SemanticId("group-metric-field-test".into()),
             parameters,
             random_effects: vec![

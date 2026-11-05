@@ -63,6 +63,7 @@ fn group_model(
     sigma_group_var: f64,
 ) -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-uncertainty-monte-carlo".into()),
         parameters: vec![
             PopulationParameter {

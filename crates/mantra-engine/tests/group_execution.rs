@@ -33,6 +33,7 @@ fn solver() -> GenericOdeSolverPolicy {
 /// `KAPPA_SITE`, one-compartment IV bolus, additive-normal residual.
 fn group_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-execution-test".into()),
         parameters: vec![
             PopulationParameter {

@@ -9,6 +9,12 @@
 //! `L` is declared), because the numerical kernels run on raw scalars and no conversion is
 //! inserted for the author.
 //!
+//! Every unit is read under the model's declared unit definitions (issue #240): an annotation
+//! naming a declared substance (`mg{morphine}`) is part of the unit, so morphine and hydromorphone
+//! masses never add, and a `conversion_factor` leaf is typed `to / from` with the declared factor
+//! as its value. Every other annotation is read as UCUM reads it (as nothing) and listed in
+//! `UnitReport::ignored_annotations`.
+//!
 //! Numeric literals adapt to their additive context (`WT - 70` is in the unit of `WT`) and are
 //! dimensionless elsewhere. The one idiom accepted for a fractional power of a dimensioned value
 //! is normalization by a literal, `(WT / 70) ^ 0.75`, which is reported as unverified.
@@ -16,6 +22,7 @@
 use mantra_types::math;
 use std::collections::{BTreeMap, BTreeSet};
 
+use mantra_types::unit_definitions::ResolvedUnitDefinitions;
 use mantra_types::units::{UnitDimension, UnitSignature};
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 
@@ -34,6 +41,9 @@ pub struct UnitReport {
     /// cannot say which time unit the events use, so the model/data boundary compares these with
     /// the event document's canonical time unit.
     pub implied_time_units: Vec<(String, UnitSignature)>,
+    /// Every annotation the model's units carry that names no declared substance (issue #240),
+    /// with where it was written: read as UCUM reads it, as nothing.
+    pub ignored_annotations: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,7 +59,28 @@ fn same_unit(a: &UnitSignature, b: &UnitSignature) -> bool {
     a.agrees(b, 1e-12)
 }
 
+/// Reads unit codes under the model's definitions and remembers what it did not interpret.
+struct Reader {
+    definitions: ResolvedUnitDefinitions,
+    ignored: std::cell::RefCell<BTreeSet<String>>,
+}
+
+impl Reader {
+    fn parse(&self, unit: &Unit, what: &str) -> Result<UnitSignature> {
+        let reading = self
+            .definitions
+            .read(&unit.symbol)
+            .map_err(|e| MantraError::Validation(format!("{what}: {e}")))?;
+        let mut ignored = self.ignored.borrow_mut();
+        for annotation in reading.ignored_annotations {
+            ignored.insert(format!("{what}: `{{{annotation}}}` in `{}`", unit.symbol));
+        }
+        Ok(reading.signature)
+    }
+}
+
 struct Checker<'a> {
+    reader: &'a Reader,
     fixed: BTreeMap<&'a SemanticId, UnitSignature>,
     individual: BTreeMap<&'a SemanticId, UnitSignature>,
     /// The parameter currently being checked, for messages.
@@ -195,7 +226,7 @@ impl Checker<'_> {
             // A clock is in its declared unit, which must be a time (issue #303); that it equals
             // the events' time unit is checked at binding.
             E::Time { unit } => {
-                let signature = parse(unit, "`time` unit")?;
+                let signature = self.reader.parse(unit, "`time` unit")?;
                 if signature.dimension() != time_dimension() {
                     return Err(self.err(format!(
                         "`time` declares unit `{}`, which is not a time",
@@ -215,7 +246,7 @@ impl Checker<'_> {
                 };
                 let unit = leaf.time_unit();
                 let op = leaf.op();
-                let signature = parse(unit, &format!("`{op}` unit"))?;
+                let signature = self.reader.parse(unit, &format!("`{op}` unit"))?;
                 if signature.dimension() != time_dimension() {
                     return Err(self.err(format!(
                         "`{op}` declares unit `{}`, which is not a time",
@@ -239,6 +270,17 @@ impl Checker<'_> {
                 }
             }
             E::HasTimeAnchor { .. } => dimensionless,
+            // A declared conversion (issue #240): `x [from] * factor` is `x` in `to`, so the leaf
+            // has the unit `to / from`, and the conversion must exist under the definitions.
+            E::ConversionFactor { from, to } => {
+                self.reader
+                    .definitions
+                    .conversion(&from.symbol, &to.symbol)
+                    .map_err(|e| self.err(format!("conversion_factor: {e}")))?;
+                let from = self.reader.parse(from, "conversion_factor `from`")?;
+                let to = self.reader.parse(to, "conversion_factor `to`")?;
+                Ty::Known(to.div(&from).map_err(|e| self.err(e))?)
+            }
             // A processed value's unit is its declaration's, checked when it compiles (issue #317).
             E::Processed { .. } => Ty::Free,
             E::HasProcessed { .. } => dimensionless,
@@ -315,7 +357,10 @@ impl Checker<'_> {
                 let compared = self.unify("select comparison", &[l, r])?;
                 // A smoothing width is a length of `lhs - rhs`, in its unit exactly (issue #303).
                 if let Some(smoothing) = smoothing {
-                    let width = Ty::Known(parse(&smoothing.unit, "select smoothing unit")?);
+                    let width = Ty::Known(
+                        self.reader
+                            .parse(&smoothing.unit, "select smoothing unit")?,
+                    );
                     self.unify(
                         "select smoothing width against its comparison",
                         &[compared, width],
@@ -495,11 +540,6 @@ fn transcendental_name(e: &Expression) -> &'static str {
     }
 }
 
-fn parse(unit: &Unit, what: &str) -> Result<UnitSignature> {
-    unit.signature()
-        .map_err(|e| MantraError::Validation(format!("{what}: {e}")))
-}
-
 #[cfg(test)]
 thread_local! {
     /// Calculus tests apply arbitrary operators to a fixture's clearance and compare derivatives
@@ -516,6 +556,11 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     if SKIP_UNIT_CHECK.with(|skip| skip.get()) {
         return Ok(UnitReport::default());
     }
+    let reader = Reader {
+        definitions: ResolvedUnitDefinitions::from_optional(model.unit_definitions.as_ref())?,
+        ignored: std::cell::RefCell::new(BTreeSet::new()),
+    };
+    let parse = |unit: &Unit, what: &str| reader.parse(unit, what);
     let mut fixed = BTreeMap::new();
     for p in &model.parameters {
         fixed.insert(&p.id, parse(&p.unit, &format!("parameter {}", p.id.0))?);
@@ -563,6 +608,7 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
         }
     }
     let mut checker = Checker {
+        reader: &reader,
         fixed,
         individual,
         subject: String::new(),
@@ -647,9 +693,12 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     for endpoint in &model.endpoints {
         check_endpoint(&mut checker, endpoint)?;
     }
+    let unverified = checker.notes.into_iter().collect();
+    let implied_time_units = checker.implied_times;
     Ok(UnitReport {
-        unverified: checker.notes.into_iter().collect(),
-        implied_time_units: checker.implied_times,
+        unverified,
+        implied_time_units,
+        ignored_annotations: reader.ignored.into_inner().into_iter().collect(),
     })
 }
 
@@ -863,7 +912,7 @@ fn check_endpoint(c: &mut Checker<'_>, endpoint: &Endpoint) -> Result<()> {
     let unit = endpoint
         .unit
         .as_ref()
-        .map(|u| parse(u, &c.subject))
+        .map(|u| c.reader.parse(u, &c.subject))
         .transpose()?;
     if unit.is_none() {
         c.notes.insert(format!(

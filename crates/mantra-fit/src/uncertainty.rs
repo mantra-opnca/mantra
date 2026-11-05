@@ -1363,6 +1363,7 @@ mod tests {
             StructuralComponent, Unit, MODEL_PACKAGE_SCHEMA,
         };
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

@@ -1043,6 +1043,7 @@ mod tests {
     /// comes entirely from `simulate_subject_with_iov_lumped`'s masking, not the expression text.
     fn test_model() -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),
                 parameter: SemanticId("CL_i".into()),

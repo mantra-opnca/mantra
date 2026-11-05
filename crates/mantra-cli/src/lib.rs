@@ -621,6 +621,32 @@ fn clock_reads(plan: &model::ExecutableModelPlan) -> serde_json::Value {
     reads
 }
 
+/// What a plan's units are read under (issue #240), for `inspect-model`: the declared unit
+/// definitions' digest and substances, and every annotation read as UCUM reads it (as nothing).
+/// `None` for a model with neither, so every other model's report is unchanged.
+fn unit_summary(
+    plan: &model::ExecutableModelPlan,
+) -> mantra_types::Result<Option<serde_json::Value>> {
+    let ignored = &plan.unit_report.ignored_annotations;
+    let Some(document) = &plan.model.unit_definitions else {
+        return Ok((!ignored.is_empty()).then(|| json!({ "ignored_annotations": ignored })));
+    };
+    Ok(Some(json!({
+        "unit_definitions": document.digest()?,
+        "substances": document
+            .substances
+            .iter()
+            .map(|s| json!({
+                "id": s.id,
+                "molar_mass": s.molar_mass,
+                "reference": s.reference,
+            }))
+            .collect::<Vec<_>>(),
+        "equivalences": document.equivalences,
+        "ignored_annotations": ignored,
+    })))
+}
+
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
 /// `--optimizer` accepts every spelling the library parses (`OptimizerKind::from_str`); the
 /// spellings the catalog does not advertise are accepted but left out of the help text.
@@ -4004,14 +4030,7 @@ impl Ctx<'_> {
         let plan = package.compile().map_err(anyhow::Error::msg)?;
         // The one compilation every model-and-events command makes, so a notice is said once.
         self.warn_compilation_notices(&plan);
-        engine::unit_boundary::validate_input_ports_against_declarations(&plan, document)
-            .map_err(anyhow::Error::msg)?;
-        engine::unit_boundary::validate_clock_units(&plan, document.units.as_ref())
-            .map_err(anyhow::Error::msg)?;
-        let Some(units) = document.units.as_ref() else {
-            return Ok(());
-        };
-        engine::unit_boundary::validate_plan_against_units(&plan, units)
+        engine::unit_boundary::validate_events_against_plan(&plan, document)
             .map(drop)
             .map_err(anyhow::Error::msg)
     }
@@ -4293,7 +4312,10 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let migration = loaded.migration;
             let package = loaded.package;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"mu_reference":plan.mu_reference,"reads":clock_reads(&plan),"execution":ctx.execution_summary(&plan)});
+            let mut report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms,"mu_reference":plan.mu_reference,"reads":clock_reads(&plan),"execution":ctx.execution_summary(&plan)});
+            if let Some(units) = unit_summary(&plan).map_err(anyhow::Error::msg)? {
+                report["units"] = units;
+            }
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Compose {

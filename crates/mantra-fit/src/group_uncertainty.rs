@@ -489,6 +489,7 @@ mod tests {
         sigma_group_var: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             id: SemanticId("group-uncertainty-test".into()),
             parameters: vec![
                 PopulationParameter {

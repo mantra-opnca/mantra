@@ -95,6 +95,7 @@ fn subjects_from(records: Vec<EventRecord>) -> Vec<mantra_data::SubjectEvents> {
 /// subject-level sibling): `sigma_prop_i = SIGMA_PROP * exp(ETA_CL)`.
 fn subject_level_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("residual-subject-binding-test".into()),
         parameters: vec![
             PopulationParameter {
@@ -282,6 +283,7 @@ applied correctly, got {variance} (mean {mean})"
 /// simulation's eta sampler needs a strictly positive-definite Omega.
 fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("residual-group-binding-test".into()),
         parameters: vec![
             PopulationParameter {

@@ -51,6 +51,7 @@ pub mod special {
 }
 mod tensor;
 mod unit_check;
+mod unit_conversions;
 pub use routes::{
     CompartmentRouteDeclaration, DoseLanding, DoseRoute, DoseShape, ExtravascularRoute,
     GenericOdeExtravascularRoute, IvRoute, IvRouteDeclaration, MammillaryExtravascularRoute,
@@ -985,6 +986,16 @@ fn clock_slots(expression: &Expression) -> Result<ClockRead> {
     })
 }
 
+/// A `conversion_factor` leaf reached an evaluator (issue #240): compilation lowers every one to
+/// its declared value first, so this is a caller evaluating an authored, uncompiled expression.
+fn conversion_factor_not_lowered() -> MantraError {
+    MantraError::Validation(
+        "a `conversion_factor` is lowered to its declared value when the model compiles and is \
+never evaluated as authored (issue #240)"
+            .into(),
+    )
+}
+
 /// The error a read of an anchored clock gives where the engine put none in scope (issue #303).
 fn no_clock_in_scope(expression: &Expression) -> MantraError {
     let op = match expression {
@@ -1250,6 +1261,15 @@ pub enum Expression {
     /// read where it has no value. Any other read is checked per subject before execution.
     HasTimeAnchor {
         clock: Box<Expression>,
+    },
+    /// The declared factor converting a quantity in `from` to `to` (issue #240): a molar mass, a
+    /// potency equivalence, or both, under the model's `unit_definitions`, or a plain UCUM ratio.
+    /// Its unit is `to / from`. A definition is a fixed constant with no derivative: the leaf is
+    /// typed by the unit check and lowered to its literal value before anything else compiles
+    /// (`unit_conversions.rs`), so no evaluator sees it.
+    ConversionFactor {
+        from: Unit,
+        to: Unit,
     },
     /// The record's declared scheduled time (issue #303): the `nominal_time` its event record
     /// carries, never synthesized from the actual time, a visit or a window. Defined only at a
@@ -3025,6 +3045,13 @@ pub struct ScientificModel {
     /// that predates them refuses the field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub processed_values: Vec<processed_values::ProcessedValue>,
+    /// The substances, molar masses and potency equivalences this model's units are read under
+    /// (issue #240, `docs/unit-definitions.md`): an annotation naming a declared substance
+    /// (`mg{morphine}`) is part of its unit, and a `conversion_factor` leaf reads a declared
+    /// conversion. Embedded, so it is part of the semantic hash; omitted by every package without
+    /// one, whose canonical form and hash are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_definitions: Option<mantra_types::unit_definitions::UnitDefinitions>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -13556,6 +13583,7 @@ parameters they reference"
                     .into(),
             ));
         }
+        Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
         Expression::Constant { value } => push!(TapeOp::Constant(*value)),
         // `Covariate` shares `Fixed`'s slot map and opcode: both resolve from the same runtime
         // `fixed` map (issue #60, Stage 1) — see `Expression::Covariate`'s doc comment.
@@ -14407,6 +14435,7 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .collect::<Result<Vec<T>>>()?;
             la.apply(&matrix, &vector)?
         }
+        Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
         Expression::Constant { value } => T::constant(*value, dimension),
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
@@ -14938,6 +14967,7 @@ fn evaluate_expression(
             }
             la.apply(&matrix, &vector)?.value()
         }
+        Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
         Expression::Constant { value } => *value,
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
@@ -17216,7 +17246,18 @@ model-sourced {name} would make event times depend on them (issue #99)"
             Some(categories) => frem_categorical::rewrite_response_shifts(&desugared, categories)?,
             None => desugared,
         };
-        let mut plan = desugared.compile_desugared()?;
+        // A `conversion_factor` leaf (issue #240) is typed on the desugared model, then lowered to
+        // its declared value, so the passes below see only a literal.
+        let (desugared, unit_report) = if unit_conversions::has_conversion_factors(&desugared)? {
+            let report = unit_check::check_model_units(&desugared)?;
+            (
+                unit_conversions::lower_conversion_factors(&desugared)?,
+                Some(report),
+            )
+        } else {
+            (desugared, None)
+        };
+        let mut plan = desugared.compile_desugared(unit_report)?;
         plan.mu_reference = mu_reference::analyze(&desugared, &declared_mu_references);
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
@@ -17666,7 +17707,12 @@ the endpoint's structural prediction would never enter the likelihood"
     /// transforms` reparametrization has already been expanded into ordinary `Expression`
     /// composition by `desugar_random_effect_transforms`, so this body — otherwise identical to
     /// `compile()` prior to issue #110 — never needs to know the feature exists.
-    fn compile_desugared(&self) -> Result<ExecutableModelPlan> {
+    /// `unit_report` is the unit check of the model before its `conversion_factor` leaves were
+    /// lowered (issue #240); `None` checks this model itself.
+    fn compile_desugared(
+        &self,
+        unit_report: Option<unit_check::UnitReport>,
+    ) -> Result<ExecutableModelPlan> {
         count_plan(PlanCount::Compile, &PLAN_COMPILES);
         // `occasion_block()`/`period_block()` fully validate their own block (rule consistency,
         // empty/duplicate effects, covariance, and that no likelihood expression reaches it);
@@ -17829,7 +17875,10 @@ the endpoint's structural prediction would never enter the likelihood"
             &event_scoped_parameters,
         )?;
         let outputs = compile_interface(self, &definitions, &fixed, &random_set, &state_scope)?;
-        let unit_report = unit_check::check_model_units(self)?;
+        let unit_report = match unit_report {
+            Some(report) => report,
+            None => unit_check::check_model_units(self)?,
+        };
         let iov_lumped =
             resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
         if occasion.is_some() && !iov_lumped.is_empty() {
@@ -20291,6 +20340,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         Expression::LinearAlgebra(la) => la.children().any(contains_transformed_random_effect),
         Expression::TransformedRandomEffect { .. } => true,
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -20514,6 +20564,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
             Expression::LinearAlgebra(Box::new(la.try_map(desugar_condition_expression)?))
         }
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -20975,6 +21026,7 @@ fn resolve_categorical_selects(
             la.try_map(|child| resolve_categorical_selects(child, categorical))?,
         )),
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -21288,6 +21340,7 @@ fn mask_transformed_random_effects(
                 .expect("infallible"),
         )),
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -21574,6 +21627,7 @@ fn substitute_random_effect_transforms(
             }
         }
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -21743,6 +21797,7 @@ fn substitute_fixed_parameters(
             }
         }
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -22913,6 +22968,7 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
         Expression::LinearAlgebra(la) => la.children().all(expression_reads_only_data),
         Expression::Constant { .. }
+        | Expression::ConversionFactor { .. }
         | Expression::Observation
         | Expression::Lloq
         | Expression::Uloq
@@ -23071,6 +23127,7 @@ fn visit_expression_references(
             }
             Ok(())
         }
+        Expression::ConversionFactor { .. } => Ok(()),
         Expression::Constant { value } if value.is_finite() => Ok(()),
         Expression::Constant { .. } => Err(MantraError::Validation(
             "expression constant must be finite".into(),
@@ -27561,6 +27618,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),
         scientific_model: ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30266,6 +30324,7 @@ got {a1}"
         v: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30449,6 +30508,7 @@ got {a1}"
         // compiled below, so a mismatched convention would have failed to compile at all.
         let ka = 1.5;
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31347,6 +31407,7 @@ got {a1}"
         // derivative, exactly like `two_compartment_generic_ode_model_sharing_ka`'s own fixture
         // shape, with `CL_i` additionally scaled by `covariate("WT")`.
         let generic_model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31576,6 +31637,7 @@ got {a1}"
     /// `series_scoped_parameters_for`'s tests (issue #60, Stage 2).
     fn generic_ode_reading_covariate_plan() -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -34179,6 +34241,7 @@ got {a1}"
     /// valid and deliberately-invalid declarations against the identical base model.
     fn model_with_covariance_replication(same: Vec<CovarianceReplicationGroup>) -> ScientificModel {
         ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38054,6 +38117,7 @@ but the order-{} entry is {}",
     /// `population_mixture`/`gauss_hermite_cohort` declared — tests below set one of the two.
     fn mixture_base_model() -> ScientificModel {
         ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38918,6 +38982,7 @@ but the order-{} entry is {}",
     fn one_state_ode_plan(derivative: Expression) -> ExecutableModelPlan {
         unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -39421,6 +39486,7 @@ but the order-{} entry is {}",
             "phase",
             "processed",
             "has_processed",
+            "conversion_factor",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

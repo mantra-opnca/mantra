@@ -1858,6 +1858,7 @@ mod tests {
 
     fn test_model() -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -2025,6 +2026,7 @@ mod tests {
             Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
         };
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

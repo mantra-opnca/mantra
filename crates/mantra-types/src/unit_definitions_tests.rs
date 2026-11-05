@@ -167,8 +167,8 @@ fn substances_are_base_dimensions() {
         .signature("mg{morphine}/mg{hydromorphone}")
         .unwrap_or_else(|e| panic!("{e}"));
     assert!(ratio.dimension().is_dimensionless());
-    assert_eq!(ratio.substances().get("morphine"), Some(&1));
-    assert_eq!(ratio.substances().get("hydromorphone"), Some(&-1));
+    assert_eq!(ratio.substances().get("morphine:mass"), Some(&1));
+    assert_eq!(ratio.substances().get("hydromorphone:mass"), Some(&-1));
     assert!(!ratio.is_dimensionless() || !ratio.substances().is_empty());
     // A concentration times a clearance keeps the substance.
     let rate = d
@@ -182,20 +182,42 @@ fn substances_are_base_dimensions() {
         &d.signature("ug{morphine}/min")
             .unwrap_or_else(|e| panic!("{e}"))
     ));
-    // A molar mass of morphine written with the annotation on both atoms is a plain molar mass.
+    // A substance's mass and its amount are two dimensions: morphine's molar mass keeps its
+    // substance, so it turns morphine's amount into morphine's mass and nothing else into
+    // anything (an oxycodone mass, or an untagged one, stays refused).
     let molar = d
         .signature("g{morphine}/mol{morphine}")
         .unwrap_or_else(|e| panic!("{e}"));
-    assert!(molar.substances().is_empty());
+    assert_eq!(molar.substances().get("morphine:mass"), Some(&1));
+    assert_eq!(molar.substances().get("morphine:amount"), Some(&-1));
+    let read = |code: &str| d.signature(code).unwrap_or_else(|e| panic!("{e}"));
+    let times_molar = |code: &str| read(code).mul(&molar).unwrap();
+    assert!(times_molar("umol{morphine}").is_commensurable(&read("ug{morphine}")));
+    assert!(!times_molar("umol{oxycodone}").is_commensurable(&read("ug{oxycodone}")));
+    assert!(!times_molar("umol").is_commensurable(&read("ug")));
+    // So does the unit of a molar conversion factor, `nmol{morphine}/mg{morphine}`.
+    let per = read("nmol{morphine}").div(&read("mg{morphine}")).unwrap();
+    assert!(read("mg{morphine}")
+        .mul(&per)
+        .unwrap()
+        .is_commensurable(&read("nmol{morphine}")));
+    assert!(!read("mg{oxycodone}")
+        .mul(&per)
+        .unwrap()
+        .is_commensurable(&read("nmol{oxycodone}")));
+    assert!(!read("mg")
+        .mul(&per)
+        .unwrap()
+        .is_commensurable(&read("nmol")));
     // Exponents follow the atom and its position.
     let inverse = d
         .signature("L/(mg{morphine}.h)")
         .unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(inverse.substances().get("morphine"), Some(&-1));
+    assert_eq!(inverse.substances().get("morphine:mass"), Some(&-1));
     let squared = d
         .signature("mg2{morphine}")
         .unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(squared.substances().get("morphine"), Some(&2));
+    assert_eq!(squared.substances().get("morphine:mass"), Some(&2));
 }
 
 #[test]

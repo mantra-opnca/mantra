@@ -17,9 +17,14 @@
 //! - **concentration**, from the declared `endpoint.unit` of a `central_concentration` endpoint.
 //!
 //! Anything the model does not declare is listed in the report rather than passed silently.
+//!
+//! Every unit on both sides is read under the model's and the events' declared unit definitions
+//! merged (issue #240): a substance-tagged unit (`nmol{morphine}/L`) agrees only with the same
+//! substance, and two definitions that declare one substance differently are refused by name.
 
 use mantra_data::{CanonicalEventDocument, CanonicalEventUnits, DeclaredValueType};
 use mantra_model::{ExecutableModelPlan, PredictionSource, StructuralComponent};
+use mantra_types::unit_definitions::{ResolvedUnitDefinitions, UnitDefinitions};
 use mantra_types::units::{engine, UnitSignature};
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 
@@ -30,10 +35,61 @@ pub struct UnitBoundaryReport {
     pub unverified: Vec<String>,
 }
 
-fn signature(symbol: &str, what: &str) -> Result<UnitSignature> {
-    engine()
+fn signature(
+    definitions: &ResolvedUnitDefinitions,
+    symbol: &str,
+    what: &str,
+) -> Result<UnitSignature> {
+    definitions
         .signature(symbol)
         .map_err(|e| MantraError::Validation(format!("event document {what} unit: {e}")))
+}
+
+fn model_signature(
+    definitions: &ResolvedUnitDefinitions,
+    unit: &Unit,
+    what: &str,
+) -> Result<UnitSignature> {
+    definitions
+        .signature(&unit.symbol)
+        .map_err(|e| MantraError::Validation(format!("{what} unit: {e}")))
+}
+
+/// The definitions both sides' units are read under: the model's and the events', merged, a
+/// substance or equivalence both declare declared alike (issue #240).
+pub fn boundary_definitions(
+    plan: &ExecutableModelPlan,
+    events: Option<&UnitDefinitions>,
+) -> Result<ResolvedUnitDefinitions> {
+    let model = ResolvedUnitDefinitions::from_optional(plan.model.unit_definitions.as_ref())
+        .map_err(|e| MantraError::Validation(format!("the model's unit definitions: {e}")))?;
+    let events = ResolvedUnitDefinitions::from_optional(events)
+        .map_err(|e| MantraError::Validation(format!("the events' unit definitions: {e}")))?;
+    model.merge(&events).map_err(|e| {
+        MantraError::Validation(format!(
+            "the model's and the events' unit definitions disagree: {e}"
+        ))
+    })
+}
+
+/// Every check of `plan` against an event document (issues #71, #34, #303, #240): its input
+/// ports, its clocks and processed values, and, where the document declares canonical units, the
+/// unit contract the model implies, with every unit read under both sides' definitions merged.
+pub fn validate_events_against_plan(
+    plan: &ExecutableModelPlan,
+    document: &CanonicalEventDocument,
+) -> Result<UnitBoundaryReport> {
+    let definitions = boundary_definitions(plan, document.unit_definitions.as_ref())?;
+    let mut report = input_ports_with(plan, document, &definitions)?;
+    let clocks = clock_units_with(plan, document.units.as_ref(), &definitions)?;
+    report.verified.extend(clocks.verified);
+    report.unverified.extend(clocks.unverified);
+    if let Some(units) = &document.units {
+        let contract = plan_units_with(plan, units, &definitions)?;
+        report.verified.extend(contract.verified);
+        report.unverified.extend(contract.unverified);
+    }
+    Ok(report)
 }
 
 fn same(a: &UnitSignature, b: &UnitSignature) -> bool {
@@ -42,6 +98,7 @@ fn same(a: &UnitSignature, b: &UnitSignature) -> bool {
 
 struct Boundary<'a> {
     plan: &'a ExecutableModelPlan,
+    definitions: &'a ResolvedUnitDefinitions,
     time: UnitSignature,
     amount: UnitSignature,
     concentration: UnitSignature,
@@ -64,7 +121,7 @@ impl Boundary<'_> {
                     .find(|p| &p.id == id)
                     .map(|p| &p.unit)
             })?;
-        unit.signature().ok()
+        self.definitions.signature(&unit.symbol).ok()
     }
 
     fn model_err(&self, message: String) -> MantraError {
@@ -226,9 +283,11 @@ its scale against the events is not verified",
                 // that state must be in the events' amount unit (every route's, for a route set).
                 for target in dosing.dosed_compartments() {
                     if let Some(unit) = state_units.get(target) {
-                        let state = unit.signature().map_err(|e| {
-                            MantraError::Validation(format!("state {} unit: {e}", target.0))
-                        })?;
+                        let state = model_signature(
+                            self.definitions,
+                            unit,
+                            &format!("state {}", target.0),
+                        )?;
                         if !same(&state, &self.amount) {
                             return Err(self.model_err(format!(
                             "generic_ode {}: dosed compartment `{}` is declared in `{}` but the \
@@ -278,9 +337,11 @@ events' concentration/amount units",
                 ));
                 continue;
             };
-            let sig = Unit::signature(unit).map_err(|e| {
-                MantraError::Validation(format!("endpoint {} unit: {e}", endpoint.id.0))
-            })?;
+            let sig = model_signature(
+                self.definitions,
+                unit,
+                &format!("endpoint {}", endpoint.id.0),
+            )?;
             match &endpoint.prediction {
                 PredictionSource::CentralConcentration => {
                     if !same(&sig, &self.concentration) {
@@ -340,8 +401,16 @@ pub fn validate_clock_units(
     plan: &ExecutableModelPlan,
     units: Option<&CanonicalEventUnits>,
 ) -> Result<UnitBoundaryReport> {
+    clock_units_with(plan, units, &boundary_definitions(plan, None)?)
+}
+
+fn clock_units_with(
+    plan: &ExecutableModelPlan,
+    units: Option<&CanonicalEventUnits>,
+    definitions: &ResolvedUnitDefinitions,
+) -> Result<UnitBoundaryReport> {
     let mut report = UnitBoundaryReport::default();
-    validate_processed_time_units(plan, units, &mut report)?;
+    validate_processed_time_units(plan, units, definitions, &mut report)?;
     if plan.time_leaf_units.is_empty() {
         return Ok(report);
     }
@@ -353,11 +422,9 @@ binding's `units.time`) (issue #303)"
                 .into(),
         ));
     };
-    let events = signature(&units.time, "time")?;
+    let events = signature(definitions, &units.time, "time")?;
     for unit in &plan.time_leaf_units {
-        let declared = unit
-            .signature()
-            .map_err(|e| MantraError::Validation(format!("`time` unit: {e}")))?;
+        let declared = model_signature(definitions, unit, "`time`")?;
         if !same(&declared, &events) {
             return Err(MantraError::Validation(format!(
                 "`time` is declared in `{}` (scale {:e} s) but the events use `{}` (scale {:e} \
@@ -385,11 +452,20 @@ pub fn validate_plan_against_units(
     plan: &ExecutableModelPlan,
     units: &CanonicalEventUnits,
 ) -> Result<UnitBoundaryReport> {
+    plan_units_with(plan, units, &boundary_definitions(plan, None)?)
+}
+
+fn plan_units_with(
+    plan: &ExecutableModelPlan,
+    units: &CanonicalEventUnits,
+    definitions: &ResolvedUnitDefinitions,
+) -> Result<UnitBoundaryReport> {
     let mut boundary = Boundary {
         plan,
-        time: signature(&units.time, "time")?,
-        amount: signature(&units.amount, "amount")?,
-        concentration: signature(&units.concentration, "concentration")?,
+        definitions,
+        time: signature(definitions, &units.time, "time")?,
+        amount: signature(definitions, &units.amount, "amount")?,
+        concentration: signature(definitions, &units.concentration, "concentration")?,
         units,
         report: UnitBoundaryReport::default(),
     };
@@ -406,7 +482,7 @@ pub fn validate_plan_against_units(
         boundary.check_component(component)?;
     }
     boundary.check_endpoints()?;
-    let clocks = validate_clock_units(plan, Some(units))?;
+    let clocks = clock_units_with(plan, Some(units), definitions)?;
     boundary.report.verified.extend(clocks.verified);
     Ok(boundary.report)
 }
@@ -421,6 +497,18 @@ pub fn validate_plan_against_units(
 pub fn validate_input_ports_against_declarations(
     plan: &ExecutableModelPlan,
     document: &CanonicalEventDocument,
+) -> Result<UnitBoundaryReport> {
+    input_ports_with(
+        plan,
+        document,
+        &boundary_definitions(plan, document.unit_definitions.as_ref())?,
+    )
+}
+
+fn input_ports_with(
+    plan: &ExecutableModelPlan,
+    document: &CanonicalEventDocument,
+    definitions: &ResolvedUnitDefinitions,
 ) -> Result<UnitBoundaryReport> {
     let mut report = UnitBoundaryReport::default();
     let Some(interface) = &plan.model.interface else {
@@ -449,9 +537,16 @@ pub fn validate_input_ports_against_declarations(
                 port.id.0, port.covariate.0, port.unit.symbol
             )));
         };
-        let reads = Unit::signature(&port.unit)
-            .map_err(|e| MantraError::Validation(format!("input port {} unit: {e}", port.id.0)))?;
-        let recorded = signature(unit, &format!("covariate {}", port.covariate.0))?;
+        let reads = model_signature(
+            definitions,
+            &port.unit,
+            &format!("input port {}", port.id.0),
+        )?;
+        let recorded = signature(
+            definitions,
+            unit,
+            &format!("covariate {}", port.covariate.0),
+        )?;
         if !same(&reads, &recorded) {
             return Err(MantraError::Validation(format!(
                 "input port {} reads covariate {} in `{}` but the events declare it in `{unit}`; \
@@ -472,6 +567,7 @@ pub fn validate_input_ports_against_declarations(
 fn validate_processed_time_units(
     plan: &ExecutableModelPlan,
     units: Option<&CanonicalEventUnits>,
+    definitions: &ResolvedUnitDefinitions,
     report: &mut UnitBoundaryReport,
 ) -> Result<()> {
     let timed: Vec<_> = plan
@@ -490,7 +586,7 @@ units, so that time cannot be checked against the events' (issue #317)",
             timed[0].0.declaration.unit.symbol
         )));
     };
-    let events = signature(&units.time, "time")?;
+    let events = signature(definitions, &units.time, "time")?;
     for (value, time) in timed {
         if !same(&time, &events) {
             return Err(MantraError::Validation(format!(
@@ -544,6 +640,54 @@ mod tests {
             ),
         );
         plan(text.as_bytes())
+    }
+
+    /// Issue #240: the oral fixture in nmol of morphine, with the opioid definitions embedded.
+    fn molar_morphine() -> ExecutableModelPlan {
+        let mut value: serde_json::Value = serde_json::from_slice(ORAL).unwrap();
+        let model = &mut value["scientific_model"];
+        model["unit_definitions"] = serde_json::from_str(OPIOIDS).unwrap();
+        for p in model["parameters"].as_array_mut().unwrap() {
+            if p["id"] == "SIGMA_ADD" {
+                p["unit"] = serde_json::json!({"symbol": "nmol{morphine}/L"});
+            }
+        }
+        model["endpoints"][0]["unit"] = serde_json::json!({"symbol": "nmol{morphine}/L"});
+        plan(value.to_string().as_bytes())
+    }
+
+    const OPIOIDS: &str = include_str!("../../../fixtures/opioids.unit-definitions.json");
+
+    #[test]
+    fn substance_units_agree_only_with_the_same_substance_under_merged_definitions() {
+        let plan = molar_morphine();
+        let opioids: UnitDefinitions = serde_json::from_str(OPIOIDS).unwrap();
+        let check = |amount: &str, concentration: &str, events: Option<&UnitDefinitions>| {
+            boundary_definitions(&plan, events).and_then(|definitions| {
+                plan_units_with(&plan, &units("h", amount, concentration), &definitions)
+            })
+        };
+        // The events in the model's substance and scale agree, with or without their own copy.
+        check("nmol{morphine}", "nmol{morphine}/L", None).unwrap();
+        check("nmol{morphine}", "nmol{morphine}/mL", Some(&opioids)).unwrap_err();
+        check("nmol{morphine}", "nmol{morphine}/L", Some(&opioids)).unwrap();
+        // An untagged or another substance's concentration is refused: the binding converts.
+        for concentration in ["nmol/L", "nmol{oxycodone}/L", "ug{morphine}/L"] {
+            let error = check("nmol{morphine}", concentration, None)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("concentration"), "{concentration}: {error}");
+        }
+        // Events bound under a different molar mass of morphine are refused by name.
+        let mut other = opioids.clone();
+        other.substances[0].molar_mass.as_mut().unwrap().value = 285.0;
+        let error = check("nmol{morphine}", "nmol{morphine}/L", Some(&other))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("disagree") && error.contains("morphine"),
+            "{error}"
+        );
     }
 
     #[test]

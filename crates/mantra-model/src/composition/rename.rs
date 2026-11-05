@@ -59,6 +59,8 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("time_since", &[]),
     ("time_until", &[]),
     ("has_time_anchor", &[]),
+    // A declared unit conversion (issue #240) names units, never an id.
+    ("conversion_factor", &[]),
     ("nominal_time", &[]),
     // A regimen is a declared event series: data, shared by every child.
     ("regimen_cycle_time", &[("series", Data)]),

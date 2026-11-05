@@ -352,6 +352,7 @@ pub fn synthetic_chain_model_with_residual(
     }
 
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),

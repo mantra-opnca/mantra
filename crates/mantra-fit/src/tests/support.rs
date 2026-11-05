@@ -275,6 +275,7 @@ pub(super) fn generic_ode_iv_model(
     use mantra_types::Unit;
 
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
@@ -405,6 +406,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
     use mantra_types::Unit;
 
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),

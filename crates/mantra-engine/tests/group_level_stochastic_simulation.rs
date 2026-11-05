@@ -51,6 +51,7 @@ use mantra_types::SubjectId;
 /// confound up to `ETA_CL`'s own negligible pull.
 fn group_only_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-only-stochastic-test".into()),
         parameters: vec![
             PopulationParameter {

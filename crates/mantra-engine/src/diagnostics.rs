@@ -2839,6 +2839,7 @@ mod tests {
             id: SemanticId(id.into()),
         };
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),
                 parameter: SemanticId("CL_i".into()),

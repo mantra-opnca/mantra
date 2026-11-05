@@ -1454,6 +1454,7 @@ mod tests {
         use mantra_types::SubjectId;
 
         let model = ScientificModel {
+            unit_definitions: None,
             id: SemanticId("monte-carlo-group-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1661,6 +1662,7 @@ mod tests {
         use mantra_types::SubjectId;
 
         let model = ScientificModel {
+            unit_definitions: None,
             id: SemanticId("monte-carlo-group-chain-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -2018,6 +2020,7 @@ mod tests {
         use mantra_types::SubjectId;
 
         let model = ScientificModel {
+            unit_definitions: None,
             id: SemanticId("monte-carlo-group-occasion-test".into()),
             parameters: vec![
                 PopulationParameter {

@@ -3674,6 +3674,7 @@ mod tests {
             RandomEffectBlock, ScientificModel, SemanticId, StructuralComponent, Unit,
         };
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -4774,6 +4775,7 @@ mod tests {
             ScientificModel, SemanticId, StructuralComponent, Unit, MODEL_PACKAGE_SCHEMA,
         };
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

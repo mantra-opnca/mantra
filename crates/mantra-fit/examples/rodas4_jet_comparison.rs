@@ -189,6 +189,7 @@ fn one_subject(model: ScientificModel, dose: f64, times: &[f64], eta: Vec<f64>) 
 /// "nothing is stiff, nothing is wide" control.
 fn linear_twin_fixture() -> Fixture {
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
@@ -284,6 +285,7 @@ fn linear_twin_fixture() -> Fixture {
 /// verbatim from `generic_ode_solver_comparison.rs`.
 fn mm_stiff_fixture() -> Fixture {
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
@@ -444,6 +446,7 @@ fn wide_carrier_fixture() -> Fixture {
         });
     }
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
@@ -561,6 +564,7 @@ fn wide_carrier_15_fixture() -> Fixture {
         });
     }
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
@@ -730,6 +734,7 @@ fn stiff_linear_fixture() -> Fixture {
     let k_ab = 50.0;
     let k_b_elim = 0.5;
     let model = ScientificModel {
+        unit_definitions: None,
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),

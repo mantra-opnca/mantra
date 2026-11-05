@@ -265,6 +265,7 @@ fn individual_model(
         });
     }
     ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-hub-individual-recovery".into()),
         parameters: vec![
             PopulationParameter {

@@ -12609,6 +12609,7 @@ mod tests {
     /// derivative before compiling.
     fn one_compartment_generic_ode_scientific_model(cl: f64, v: f64) -> ScientificModel {
         ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -13766,6 +13767,7 @@ mod tests {
         n: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -13918,6 +13920,7 @@ mod tests {
         n: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14509,6 +14512,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// real diffsol solver, not just `covariate_series_breakpoint_spike`'s closed-form stand-in.
     fn one_compartment_generic_ode_model_series_covariate(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14814,6 +14818,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         v: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -15023,6 +15028,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         sex_male_factor: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -15900,6 +15906,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// numerically-integrated comparison like every other fixture in this spike.
     fn stiff_linear_generic_ode_model(k_ab: f64, k_b_elim: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16037,6 +16044,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// positive and away from `1.0` so the two factors are numerically distinguishable.
     fn one_compartment_generic_ode_model_real_cl(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16155,6 +16163,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// oracle (see `generic_ode_conditional_nll_gradient_hessian_matches_analytical_kernel_at_fixed_eta`).
     fn one_compartment_analytical_model(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16668,6 +16677,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// PD-Hessian global minimum at `eta ~= 3.007425` — +15 prior SDs from zero.
     fn mm_stiff_model() -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16936,6 +16946,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             row[i] = 0.04;
         }
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

@@ -326,6 +326,21 @@
       ],
       "type": "object"
     },
+    "EquivalenceBasis": {
+      "description": "What an equivalence factor relates.",
+      "oneOf": [
+        {
+          "const": "mass",
+          "description": "Mass to mass (`mg` to `mg`): opioid conversion tables are written this way.",
+          "type": "string"
+        },
+        {
+          "const": "amount",
+          "description": "Amount of substance to amount of substance (`mol` to `mol`).",
+          "type": "string"
+        }
+      ]
+    },
     "EventDefinition": {
       "additionalProperties": false,
       "description": "How episodes of a condition are delimited. Applied in this order: hysteresis delimits raw\nepisodes, `minimum_dwell` discards raw episodes shorter than it, then `refractory` merges an\nepisode into the previous counted one. Each rule is part of the event definition, never a\nhidden numerical filter.",
@@ -392,6 +407,17 @@
       "additionalProperties": false,
       "description": "A signal from an output port to an input port: every read of the input's covariate in the\ntarget child becomes the source output, times `scale` where one is given.",
       "properties": {
+        "conversion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkConversion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A declared conversion instead of a literal scale (issue #240): the signal is multiplied by\nthe factor from `from` to `to` under the unit definitions in scope (a molar mass, a potency\nequivalence, or a UCUM ratio), as a `conversion_factor` leaf of the flattened model."
+        },
         "from": {
           "$ref": "#/$defs/PortReference"
         },
@@ -408,6 +434,22 @@
         },
         "to": {
           "$ref": "#/$defs/PortReference"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "LinkConversion": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Unit"
+        },
+        "to": {
+          "$ref": "#/$defs/Unit"
         }
       },
       "required": [
@@ -1408,6 +1450,24 @@
         }
       ]
     },
+    "MolarMass": {
+      "additionalProperties": false,
+      "description": "A molar mass: a positive value in a unit of mass per amount of substance.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
     "ParameterReference": {
       "additionalProperties": false,
       "properties": {
@@ -1438,6 +1498,43 @@
       "required": [
         "child",
         "port"
+      ],
+      "type": "object"
+    },
+    "PotencyEquivalence": {
+      "additionalProperties": false,
+      "description": "`1 [basis] of substance = factor [basis] of reference`.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/EquivalenceBasis",
+          "description": "Whether the factor relates masses or amounts of substance. Never defaulted: the two differ\nby the ratio of the molar masses."
+        },
+        "factor": {
+          "description": "How much of the reference one unit of the substance is worth; positive and finite.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference": {
+          "description": "The reference substance converted to; it must be declared `reference: true`.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the value came from; never interpreted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "substance": {
+          "description": "The substance converted from.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "substance",
+        "reference",
+        "factor",
+        "basis"
       ],
       "type": "object"
     },
@@ -1979,6 +2076,42 @@
       ],
       "type": "object"
     },
+    "SubstanceDefinition": {
+      "additionalProperties": false,
+      "description": "One declared substance.",
+      "properties": {
+        "id": {
+          "description": "The annotation text that names it (`morphine` in `mg{morphine}`): ASCII letters, digits,\n`_`, `-` and `.`, case-sensitive.",
+          "type": "string"
+        },
+        "molar_mass": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MolarMass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its molar mass, a mass per amount of substance (`g/mol`). Without one, no conversion\ncrosses mass and amount of substance for this substance."
+        },
+        "reference": {
+          "description": "Whether equivalences may convert to it (the reference of a potency scale: morphine for\nmorphine milligram equivalents).",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "Where the value came from; never interpreted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "TiePolicy": {
       "enum": [
         "first",
@@ -2226,6 +2359,42 @@
         "symbol"
       ],
       "type": "object"
+    },
+    "UnitDefinitions": {
+      "additionalProperties": false,
+      "description": "Substances and potency equivalences a unit code cannot carry.",
+      "properties": {
+        "description": {
+          "description": "Free text for a reader; never interpreted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "equivalences": {
+          "description": "Potency equivalences, each from a substance to a declared reference substance.",
+          "items": {
+            "$ref": "#/$defs/PotencyEquivalence"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "description": "Always [`UNIT_DEFINITIONS_SCHEMA`].",
+          "type": "string"
+        },
+        "substances": {
+          "description": "The declared substances; an annotation naming one of these ids is a substance.",
+          "items": {
+            "$ref": "#/$defs/SubstanceDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "substances"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.model-composition/v1alpha2",
@@ -2283,6 +2452,17 @@
         "$ref": "#/$defs/SharedParameter"
       },
       "type": "array"
+    },
+    "unit_definitions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnitDefinitions"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Substances, molar masses and potency equivalences the links' units are read under (issue\n#240, `docs/unit-definitions.md`), merged with every child's own; the flattened package\nembeds the merged set."
     }
   },
   "required": [

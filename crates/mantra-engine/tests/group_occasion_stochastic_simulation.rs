@@ -51,6 +51,7 @@ use mantra_types::SubjectId;
 /// the group draw's effect from any subject-/occasion-level confound.
 fn group_occasion_isolated_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-occasion-stochastic-test".into()),
         parameters: vec![
             PopulationParameter {

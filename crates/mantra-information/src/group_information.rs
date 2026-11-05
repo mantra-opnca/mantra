@@ -750,6 +750,7 @@ mod tests {
     /// `mantra_information::group_population_closure::tests::group_model`.
     fn group_model(sigma_group_variance: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             id: ModelSemanticId("group-information-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -868,6 +869,7 @@ mod tests {
     /// evaluates on the same (group-simulated) population.
     fn eta_only_model() -> ExecutableModelPlan {
         let model = ScientificModel {
+            unit_definitions: None,
             id: ModelSemanticId("group-information-eta-only-oracle".into()),
             parameters: vec![
                 PopulationParameter {

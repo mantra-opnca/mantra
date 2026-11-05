@@ -55,6 +55,11 @@ pub struct ModelComposition {
     /// `integral` of `v1alpha1`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub processing: Vec<ProcessingNode>,
+    /// Substances, molar masses and potency equivalences the links' units are read under (issue
+    /// #240, `docs/unit-definitions.md`), merged with every child's own; the flattened package
+    /// embeds the merged set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_definitions: Option<Box<mantra_types::unit_definitions::UnitDefinitions>>,
 }
 
 /// One child: the namespace its ids take in the flattened model (`namespace.id`), and the
@@ -89,6 +94,18 @@ pub struct Link {
     /// source child, as an output port; a history-dependent one to a processing node.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<LinkScale>,
+    /// A declared conversion instead of a literal scale (issue #240): the signal is multiplied by
+    /// the factor from `from` to `to` under the unit definitions in scope (a molar mass, a potency
+    /// equivalence, or a UCUM ratio), as a `conversion_factor` leaf of the flattened model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<LinkConversion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LinkConversion {
+    pub from: Unit,
+    pub to: Unit,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -282,6 +299,12 @@ impl ModelComposition {
                 known(&link.from.child, "a link")?;
             }
             known(&link.to.child, "a link")?;
+            if link.scale.is_some() && link.conversion.is_some() {
+                return Err(MantraError::Validation(format!(
+                    "the link into {}.{} declares both a scale and a conversion; give one",
+                    link.to.child, link.to.port.0
+                )));
+            }
             if let Some(scale) = &link.scale {
                 if !scale.value.is_finite() || scale.value == 0.0 {
                     return Err(MantraError::Validation(format!(

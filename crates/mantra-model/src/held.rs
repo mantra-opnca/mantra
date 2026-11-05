@@ -1011,6 +1011,7 @@ mod tests {
     /// residual) with a `same`-conflict effect id available for the conflict test.
     fn base_model() -> ScientificModel {
         ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

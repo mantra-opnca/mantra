@@ -374,6 +374,7 @@ mod tests {
         }))
         .collect();
         let model = ScientificModel {
+            unit_definitions: None,
             id: SemanticId("group-membership-test".into()),
             parameters: vec![
                 PopulationParameter {

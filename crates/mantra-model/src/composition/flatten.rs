@@ -13,13 +13,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use mantra_types::unit_definitions::ResolvedUnitDefinitions;
 use mantra_types::units::UnitSignature;
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::document::{
-    LinkScale, ModelComposition, PortReference, ProcessingNode, PROCESSING_NAMESPACE,
+    LinkConversion, LinkScale, ModelComposition, PortReference, ProcessingNode,
+    PROCESSING_NAMESPACE,
 };
 use super::lower::{lower_package_except, LoweringRecord};
 use super::rename::{
@@ -614,8 +616,47 @@ fn same_unit(a: &UnitSignature, b: &UnitSignature) -> bool {
     a.agrees(b, 1e-12)
 }
 
-fn signature(unit: &Unit, label: &str) -> Result<UnitSignature> {
-    unit.signature().map_err(|e| error(format!("{label}: {e}")))
+fn signature(
+    definitions: &ResolvedUnitDefinitions,
+    unit: &Unit,
+    label: &str,
+) -> Result<UnitSignature> {
+    definitions
+        .signature(&unit.symbol)
+        .map_err(|e| error(format!("{label}: {e}")))
+}
+
+/// The unit definitions a composition's units are read under (issue #240): its own and every
+/// child's, merged in the order the children are declared; one substance or equivalence declared
+/// differently by two of them is refused by name.
+fn composition_definitions(
+    composition: &ModelComposition,
+    packages: &BTreeMap<String, ModelPackage>,
+) -> Result<ResolvedUnitDefinitions> {
+    let mut merged =
+        ResolvedUnitDefinitions::from_optional(composition.unit_definitions.as_deref())
+            .map_err(|e| error(format!("the composition's unit definitions: {e}")))?;
+    for reference in &composition.children {
+        let child = ResolvedUnitDefinitions::from_optional(
+            packages[&reference.namespace]
+                .scientific_model
+                .unit_definitions
+                .as_ref(),
+        )
+        .map_err(|e| {
+            error(format!(
+                "child {}'s unit definitions: {e}",
+                reference.namespace
+            ))
+        })?;
+        merged = merged.merge(&child).map_err(|e| {
+            error(format!(
+                "child {}'s unit definitions disagree with the others in scope: {e}",
+                reference.namespace
+            ))
+        })?;
+    }
+    Ok(merged)
 }
 
 /// The unit check of one link, through the unit engine. The source's unit must be the input's,
@@ -623,8 +664,10 @@ fn signature(unit: &Unit, label: &str) -> Result<UnitSignature> {
 /// one (`1000 ug/mg`) and the source's unit times the scale's is the input's. A linked output
 /// declares its unit; without one the link could not be checked.
 fn check_link_units(
+    definitions: &ResolvedUnitDefinitions,
     source: Option<&Unit>,
     scale: Option<&LinkScale>,
+    conversion: Option<&LinkConversion>,
     target: &Unit,
     label: &str,
 ) -> Result<()> {
@@ -634,19 +677,29 @@ fn check_link_units(
              the output port's unit"
         ))
     })?;
-    let from = signature(source, label)?;
-    let to = signature(target, label)?;
-    let conversion = || match from.factor_to(&to) {
-        Ok(factor) => format!(
-            "; from {} to {} the factor is {factor}",
-            source.symbol, target.symbol
+    let from = signature(definitions, source, label)?;
+    let to = signature(definitions, target, label)?;
+    let hint = || match definitions.conversion(&source.symbol, &target.symbol) {
+        Ok(found) => format!(
+            "; from {} to {} the factor is {}",
+            source.symbol, target.symbol, found.factor
         ),
         Err(_) => String::new(),
     };
-    let arrives = match scale {
-        None => from.clone(),
-        Some(scale) => {
-            let unit = signature(&scale.unit, label)?;
+    let arrives = match (scale, conversion) {
+        (None, None) => from.clone(),
+        (_, Some(conversion)) => {
+            // The declared factor exists, and the signal arrives in `source * to / from`.
+            definitions
+                .conversion(&conversion.from.symbol, &conversion.to.symbol)
+                .map_err(|e| error(format!("{label}: {e}")))?;
+            let per = signature(definitions, &conversion.to, label)?
+                .div(&signature(definitions, &conversion.from, label)?)
+                .map_err(|e| error(format!("{label}: {e}")))?;
+            from.mul(&per).map_err(|e| error(format!("{label}: {e}")))?
+        }
+        (Some(scale), None) => {
+            let unit = signature(definitions, &scale.unit, label)?;
             let quantity = scale.value * unit.scale();
             if !unit.is_dimensionless() || (quantity - 1.0).abs() > 1e-12 {
                 return Err(error(format!(
@@ -654,7 +707,7 @@ fn check_link_units(
                      (`1000 ug/mg`){}",
                     scale.value,
                     scale.unit.symbol,
-                    conversion()
+                    hint()
                 )));
             }
             from.mul(&unit)
@@ -664,10 +717,10 @@ fn check_link_units(
     if !same_unit(&arrives, &to) {
         return Err(error(format!(
             "{label}: the signal arrives in a unit that is not the input's ({} against {}); give \
-             the link a scale{}",
+             the link a scale or a conversion{}",
             source.symbol,
             target.symbol,
-            conversion()
+            hint()
         )));
     }
     Ok(())
@@ -676,17 +729,22 @@ fn check_link_units(
 /// The unit check of an integral: its unit is its source's times a time. Which time unit is the
 /// events' to say; the flattened model gives the state this unit, so the model/data boundary
 /// compares the time unit it implies with theirs wherever the source's unit is known.
-fn check_integral_unit(label: &str, source: Option<&Unit>, unit: &Unit) -> Result<()> {
+fn check_integral_unit(
+    definitions: &ResolvedUnitDefinitions,
+    label: &str,
+    source: Option<&Unit>,
+    unit: &Unit,
+) -> Result<()> {
     let source = source.ok_or_else(|| {
         error(format!(
             "{label}: the output declares no unit, so the integral cannot be unit-checked; \
              declare the output port's unit"
         ))
     })?;
-    let per = signature(unit, label)?
-        .div(&signature(source, label)?)
+    let per = signature(definitions, unit, label)?
+        .div(&signature(definitions, source, label)?)
         .map_err(|e| error(format!("{label}: {e}")))?;
-    let time = signature(&Unit { symbol: "s".into() }, label)?;
+    let time = signature(definitions, &Unit { symbol: "s".into() }, label)?;
     if !per.is_commensurable(&time) {
         return Err(error(format!(
             "{label}: declared in {}, which is not its source's unit ({}) times a time",
@@ -722,6 +780,7 @@ pub fn flatten(
         }
         children.push(prepare_child(&reference.namespace, package, composition)?);
     }
+    let unit_definitions = composition_definitions(composition, packages)?;
     let index: BTreeMap<String, usize> = children
         .iter()
         .enumerate()
@@ -753,6 +812,7 @@ pub fn flatten(
                     metric,
                     source,
                     unit,
+                    &unit_definitions,
                 )?;
             }
         }
@@ -760,7 +820,8 @@ pub fn flatten(
 
     // Links: one per input at most, between ports that exist, with agreeing units.
     let qualified = |port: &PortReference| SemanticId(format!("{}.{}", port.child, port.port.0));
-    let mut incoming: BTreeMap<(usize, SemanticId), (PortReference, Option<f64>)> = BTreeMap::new();
+    let mut incoming: BTreeMap<(usize, SemanticId), (PortReference, Option<Expression>)> =
+        BTreeMap::new();
     let mut link_records = Vec::new();
     let processing_units: BTreeMap<SemanticId, Unit> = composition
         .processing
@@ -801,19 +862,23 @@ pub fn flatten(
             link.from.child, link.from.port.0, link.to.child, link.to.port.0
         );
         check_link_units(
+            &unit_definitions,
             source_unit.as_ref(),
             link.scale.as_ref(),
+            link.conversion.as_ref(),
             &input.unit,
             &label,
         )?;
         let key = (index[&link.to.child], input.covariate.clone());
-        if incoming
-            .insert(
-                key,
-                (link.from.clone(), link.scale.as_ref().map(|s| s.value)),
-            )
-            .is_some()
-        {
+        let factor = match (&link.scale, &link.conversion) {
+            (_, Some(conversion)) => Some(Expression::ConversionFactor {
+                from: conversion.from.clone(),
+                to: conversion.to.clone(),
+            }),
+            (Some(scale), None) => Some(Expression::Constant { value: scale.value }),
+            (None, None) => None,
+        };
+        if incoming.insert(key, (link.from.clone(), factor)).is_some() {
             return Err(error(format!(
                 "input {}.{} is fed by more than one link",
                 link.to.child, link.to.port.0
@@ -845,7 +910,7 @@ pub fn flatten(
         port: &SemanticId,
         children: &[Child],
         definitions: &[BTreeMap<SemanticId, Expression>],
-        incoming: &BTreeMap<(usize, SemanticId), (PortReference, Option<f64>)>,
+        incoming: &BTreeMap<(usize, SemanticId), (PortReference, Option<Expression>)>,
         index: &BTreeMap<String, usize>,
         nodes: &[ProcessingNode],
         visiting: &mut Vec<String>,
@@ -877,7 +942,7 @@ pub fn flatten(
                 if from.child == PROCESSING_NAMESPACE {
                     values.insert(
                         covariate,
-                        scaled(processing_read(nodes, &from.port), *scale),
+                        scaled(processing_read(nodes, &from.port), scale.clone()),
                     );
                     continue;
                 }
@@ -893,7 +958,7 @@ pub fn flatten(
                     visiting,
                     memo,
                 )?;
-                values.insert(covariate, scaled(signal, *scale));
+                values.insert(covariate, scaled(signal, scale.clone()));
             }
         }
         let value = substitute_covariates(&expression, &values)?;
@@ -901,10 +966,10 @@ pub fn flatten(
         memo.insert((child, port.clone()), value.clone());
         Ok(value)
     }
-    fn scaled(signal: Expression, scale: Option<f64>) -> Expression {
-        match scale {
+    fn scaled(signal: Expression, factor: Option<Expression>) -> Expression {
+        match factor {
             Some(factor) => Expression::Multiply {
-                args: vec![Expression::Constant { value: factor }, signal],
+                args: vec![factor, signal],
             },
             None => signal,
         }
@@ -916,7 +981,10 @@ pub fn flatten(
         if from.child == PROCESSING_NAMESPACE {
             signals[*target].insert(
                 covariate.clone(),
-                scaled(processing_read(&composition.processing, &from.port), *scale),
+                scaled(
+                    processing_read(&composition.processing, &from.port),
+                    scale.clone(),
+                ),
             );
             continue;
         }
@@ -933,7 +1001,7 @@ pub fn flatten(
             &mut visiting,
             &mut memo,
         )?;
-        signals[*target].insert(covariate.clone(), scaled(signal, *scale));
+        signals[*target].insert(covariate.clone(), scaled(signal, scale.clone()));
     }
 
     // Substitute each child's linked inputs, and write the individual parameters a link made read
@@ -1051,7 +1119,13 @@ pub fn flatten(
                      cannot be checked; declare the output port's unit"
                 ))
             })?;
-            crate::processed_values::check_unit(&label, metric, &source_unit, unit)?;
+            crate::processed_values::check_unit(
+                &label,
+                metric,
+                &source_unit,
+                unit,
+                &unit_definitions,
+            )?;
             let flattened = SemanticId(format!("{PROCESSING_NAMESPACE}.{}", id.0));
             processed_values.push(ProcessedValue {
                 id: flattened.clone(),
@@ -1133,6 +1207,7 @@ pub fn flatten(
                 ))
             })?;
         check_integral_unit(
+            &unit_definitions,
             &format!(
                 "processing node {} (the integral of {}.{})",
                 id.0, from.child, from.port.0
@@ -1265,8 +1340,8 @@ pub fn flatten(
                     // Units are compared by the unit engine, not by spelling.
                     let label = format!("shared parameter {}", shared.id.0);
                     let differs = if !same_unit(
-                        &signature(&first.unit, &label)?,
-                        &signature(&found.unit, &label)?,
+                        &signature(&unit_definitions, &first.unit, &label)?,
+                        &signature(&unit_definitions, &found.unit, &label)?,
                     ) {
                         Some(format!(
                             "unit ({} against {})",
@@ -1356,8 +1431,8 @@ pub fn flatten(
                 Some(first) => {
                     let label = format!("covariate {}", port.covariate.0);
                     if !same_unit(
-                        &signature(&first.unit, &label)?,
-                        &signature(&port.unit, &label)?,
+                        &signature(&unit_definitions, &first.unit, &label)?,
+                        &signature(&unit_definitions, &port.unit, &label)?,
                     ) {
                         return Err(error(format!(
                             "{label} is read from the data by input ports {} in {} and {} in \
@@ -1407,6 +1482,7 @@ pub fn flatten(
             .collect(),
         interface: (!outputs.is_empty() || !inputs.is_empty())
             .then_some(ModelInterface { inputs, outputs }),
+        unit_definitions: unit_definitions.document().cloned(),
     };
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),

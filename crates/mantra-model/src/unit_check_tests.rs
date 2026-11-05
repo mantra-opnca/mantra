@@ -811,3 +811,229 @@ fn a_custom_likelihoods_weight_and_expected_value_are_checked_against_the_endpoi
         );
     }
 }
+
+// ---- declared unit definitions (issue #240) -------------------------------------------------------
+
+const OPIOIDS: &str = include_str!("../../../fixtures/opioids.unit-definitions.json");
+
+fn cf(from: &str, to: &str) -> serde_json::Value {
+    serde_json::json!({"op": "conversion_factor", "from": {"symbol": from}, "to": {"symbol": to}})
+}
+
+/// The base fixture with the opioid definitions, `parameters` added (id, value, unit) and `V_i`
+/// replaced by `volume` when one is given.
+fn opioid_model(
+    parameters: &[(&str, f64, &str)],
+    x: Option<(serde_json::Value, &str)>,
+    volume: Option<serde_json::Value>,
+) -> String {
+    let mut value: serde_json::Value = serde_json::from_str(BASE).unwrap();
+    let model = &mut value["scientific_model"];
+    model["unit_definitions"] = serde_json::from_str(OPIOIDS).unwrap();
+    for (id, v, unit) in parameters {
+        model["parameters"].as_array_mut().unwrap().push(serde_json::json!(
+            {"id": id, "value": v, "unit": {"symbol": unit}, "domain": "positive", "role": "structural"}
+        ));
+    }
+    if let Some((expression, unit)) = x {
+        model["individual_parameters"].as_array_mut().unwrap().push(
+            serde_json::json!({"id": "X", "unit": {"symbol": unit}, "expression": expression}),
+        );
+    }
+    if let Some(expression) = volume {
+        let v_i = model["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|p| p["id"] == "V_i")
+            .unwrap();
+        v_i["expression"] = expression;
+    }
+    value.to_string()
+}
+
+fn sum(a: serde_json::Value, b: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"op": "add", "args": [a, b]})
+}
+
+fn product(args: Vec<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({"op": "multiply", "args": args})
+}
+
+const OPIOID_DOSES: [(&str, f64, &str); 3] = [
+    ("MOR", 10.0, "mg{morphine}"),
+    ("HYD", 2.0, "mg{hydromorphone}"),
+    ("PLAIN", 1.0, "mg"),
+];
+
+#[test]
+fn masses_of_two_declared_substances_never_add() {
+    let both = message(&opioid_model(
+        &OPIOID_DOSES,
+        Some((sum(fixed("MOR"), fixed("HYD")), "mg{morphine}")),
+        None,
+    ));
+    assert!(both.contains("individual parameter X"), "{both}");
+    // A tagged and an untagged mass do not add either: declare the substance.
+    let untagged = message(&opioid_model(
+        &OPIOID_DOSES,
+        Some((sum(fixed("MOR"), fixed("PLAIN")), "mg{morphine}")),
+        None,
+    ));
+    assert!(untagged.contains("individual parameter X"), "{untagged}");
+    // Through the declared equivalence they do, in morphine.
+    compile(&opioid_model(
+        &OPIOID_DOSES,
+        Some((
+            sum(
+                fixed("MOR"),
+                product(vec![fixed("HYD"), cf("mg{hydromorphone}", "mg{morphine}")]),
+            ),
+            "mg{morphine}",
+        )),
+        None,
+    ))
+    .expect("morphine equivalents add");
+    // Converted the wrong way round, the sum is in hydromorphone and refused against morphine.
+    let backwards = message(&opioid_model(
+        &OPIOID_DOSES,
+        Some((
+            sum(
+                fixed("MOR"),
+                product(vec![fixed("HYD"), cf("mg{morphine}", "mg{hydromorphone}")]),
+            ),
+            "mg{morphine}",
+        )),
+        None,
+    ));
+    assert!(backwards.contains("individual parameter X"), "{backwards}");
+}
+
+#[test]
+fn an_estimated_relative_potency_is_a_parameter_with_a_substance_ratio_unit() {
+    // Q1 of issue #240: a definition is fixed; a potency to estimate is an ordinary parameter.
+    let mut parameters = OPIOID_DOSES.to_vec();
+    parameters.push(("POT", 4.0, "mg{morphine}/mg{hydromorphone}"));
+    compile(&opioid_model(
+        &parameters,
+        Some((
+            sum(fixed("MOR"), product(vec![fixed("POT"), fixed("HYD")])),
+            "mg{morphine}",
+        )),
+        None,
+    ))
+    .expect("an estimated potency types");
+}
+
+#[test]
+fn a_conversion_factor_is_its_declared_value_in_its_declared_direction() {
+    // V_i = V * factor(mg{oxycodone} -> umol{morphine}) * Q, with Q = 1 mg{oxycodone}/umol{morphine}:
+    // the volume is V times the factor, 1.5 (mass basis) times 1000 / 285.34 umol per mg.
+    let plan = compile(&opioid_model(
+        &[("Q", 1.0, "mg{oxycodone}/umol{morphine}")],
+        None,
+        Some(product(vec![
+            fixed("V"),
+            cf("mg{oxycodone}", "umol{morphine}"),
+            fixed("Q"),
+            serde_json::json!({"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}),
+        ])),
+    ))
+    .expect("compiles");
+    let volume = plan.individual_values(&[0.0; 3]).unwrap().volume.value;
+    let expected = 20.0 * 1.5 * 1000.0 / 285.34;
+    assert!(
+        (volume / expected - 1.0).abs() < 1e-12,
+        "{volume} against {expected}"
+    );
+    // The plan keeps the authored leaf: the package and its hash are what was written.
+    assert!(serde_json::to_string(&plan.model)
+        .unwrap()
+        .contains("conversion_factor"));
+}
+
+#[test]
+fn a_conversion_factor_over_an_undeclared_substance_is_refused_by_name() {
+    let refused = message(&opioid_model(
+        &OPIOID_DOSES,
+        Some((
+            product(vec![fixed("MOR"), cf("mg{codeine}", "mg{morphine}")]),
+            "mg{morphine}",
+        )),
+        None,
+    ));
+    assert!(refused.contains("conversion_factor"), "{refused}");
+    // Two substances neither of which is the other's reference never convert.
+    let refused = message(&opioid_model(
+        &OPIOID_DOSES,
+        Some((
+            product(vec![fixed("HYD"), cf("mg{hydromorphone}", "mg{oxycodone}")]),
+            "mg{oxycodone}",
+        )),
+        None,
+    ));
+    assert!(refused.contains("conversion_factor"), "{refused}");
+}
+
+#[test]
+fn a_ucum_conversion_factor_needs_no_definitions() {
+    let plan = accepted(product(vec![fixed("V"), cf("L", "mL")]), "mL");
+    assert!(plan.unit_report.ignored_annotations.is_empty());
+}
+
+#[test]
+fn an_undeclared_annotation_is_read_as_nothing_and_listed() {
+    let plan = accepted(product(vec![fixed("V"), constant(2.0)]), "L{tank}");
+    assert_eq!(
+        plan.unit_report.ignored_annotations,
+        vec!["individual parameter X: `{tank}` in `L{tank}`".to_string()],
+    );
+    // Declared definitions do not change that: `tank` is not a declared substance.
+    let plan = compile(&opioid_model(
+        &[],
+        Some((product(vec![fixed("V"), constant(2.0)]), "L{tank}")),
+        None,
+    ))
+    .unwrap();
+    assert_eq!(plan.unit_report.ignored_annotations.len(), 1);
+}
+
+#[test]
+fn a_package_with_unit_definitions_hashes_them() {
+    let package = |json: &str| serde_json::from_str::<ModelPackage>(json).unwrap();
+    let plain = package(BASE).semantic_hash().unwrap();
+    let declared = package(&opioid_model(&[], None, None))
+        .semantic_hash()
+        .unwrap();
+    assert_ne!(plain, declared);
+}
+
+#[test]
+fn a_molar_factor_of_one_substance_never_applies_to_another() {
+    // `nmol{morphine}/mg{morphine}` keeps its substance: morphine's molar mass turns an
+    // oxycodone mass, or an untagged one, into nothing the model declares.
+    let parameters = [("OXY", 3.0, "mg{oxycodone}"), ("PLAIN", 1.0, "mg")];
+    for (dose, unit) in [("OXY", "nmol{oxycodone}"), ("PLAIN", "nmol")] {
+        let refused = message(&opioid_model(
+            &parameters,
+            Some((
+                product(vec![fixed(dose), cf("mg{morphine}", "nmol{morphine}")]),
+                unit,
+            )),
+            None,
+        ));
+        assert!(
+            refused.contains("individual parameter X"),
+            "{dose}: {refused}"
+        );
+    }
+    compile(&opioid_model(
+        &parameters,
+        Some((
+            product(vec![fixed("OXY"), cf("mg{oxycodone}", "nmol{oxycodone}")]),
+            "nmol{oxycodone}",
+        )),
+        None,
+    ))
+    .expect("oxycodone's own molar mass");
+}

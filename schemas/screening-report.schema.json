@@ -4627,6 +4627,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "The declared factor converting a quantity in `from` to `to` (issue #240): a molar mass, a\npotency equivalence, or both, under the model's `unit_definitions`, or a plain UCUM ratio.\nIts unit is `to / from`. A definition is a fixed constant with no derivative: the leaf is\ntyped by the unit check and lowered to its literal value before anything else compiles\n(`unit_conversions.rs`), so no evaluator sees it.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Unit"
+            },
+            "op": {
+              "const": "conversion_factor",
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/Unit"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The record's declared scheduled time (issue #303): the `nominal_time` its event record\ncarries, never synthesized from the actual time, a visit or a window. Defined only at a\nrecord that declares one (a dynamics read is refused); `unit` is the events' time unit.",
           "properties": {
             "op": {

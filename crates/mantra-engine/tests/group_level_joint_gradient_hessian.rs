@@ -39,6 +39,7 @@ fn solver() -> GenericOdeSolverPolicy {
 /// `residual_log` (`SIGMA`), `eta` (`ETA_CL`), and `group` (`KAPPA_SITE`).
 fn group_model() -> ExecutableModelPlan {
     let model = ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-joint-hessian-test".into()),
         parameters: vec![
             PopulationParameter {

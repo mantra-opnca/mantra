@@ -1249,6 +1249,7 @@ mod tests {
         let sid = |name: &str| SemanticId(name.to_string());
         let unit = |symbol: &str| Unit::new(symbol).expect("valid unit symbol");
         let model = ScientificModel {
+            unit_definitions: None,
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

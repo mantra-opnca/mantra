@@ -11,6 +11,7 @@ use mantra_data::{DeclaredValueType, EventDeclarations, EventKind, SeriesValue, 
 use mantra_model::frem::SubjectFremBinding;
 use mantra_model::ExecutableModelPlan;
 use mantra_model::RuntimePolicy;
+use mantra_types::unit_definitions::ResolvedUnitDefinitions;
 use mantra_types::{math, MantraError, Result, SemanticId, SubjectId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -79,20 +80,22 @@ pub fn bind_frem_declarations(
                  coordinate"
             )));
         }
-        let recorded = Unit {
-            symbol: unit.clone(),
-        }
-        .signature()
-        .map_err(|error| {
+        // Read under the model's unit definitions (issue #240): the recorded value is rescaled by
+        // the UCUM ratio alone, never across a molar mass or an equivalence, which is the data
+        // binding's declared conversion to make.
+        let definitions =
+            ResolvedUnitDefinitions::from_optional(plan.model.unit_definitions.as_ref())?;
+        let recorded = definitions.signature(unit).map_err(|error| {
             MantraError::Validation(format!(
                 "FREM covariate {name}'s declared unit {unit}: {error}"
             ))
         })?;
-        let declared = covariate.unit.signature()?;
-        if recorded.dimension() != declared.dimension() {
+        let declared = definitions.signature(&covariate.unit.symbol)?;
+        if !recorded.is_commensurable(&declared) {
             return Err(MantraError::Validation(format!(
                 "FREM covariate {name} is recorded in {unit}, which is not a unit of the same \
-                 dimension as the model's {}",
+                 dimension and substance as the model's {}; a conversion across a molar mass or \
+                 an equivalence is the data binding's to declare",
                 covariate.unit.symbol
             )));
         }
@@ -263,16 +266,13 @@ fn bind_trajectory_declarations(
             )));
         }
         if let Some(endpoint_unit) = &plan.model.endpoints[trajectory.endpoint].unit {
-            let recorded = Unit {
-                symbol: unit.clone(),
-            }
-            .signature()
-            .map_err(|error| {
+            let definitions =
+                ResolvedUnitDefinitions::from_optional(plan.model.unit_definitions.as_ref())?;
+            let recorded = definitions.signature(unit).map_err(|error| {
                 MantraError::Validation(format!("measured covariate {name}'s unit {unit}: {error}"))
             })?;
-            let modelled = endpoint_unit.signature()?;
-            if recorded.dimension() != modelled.dimension() || recorded.scale() != modelled.scale()
-            {
+            let modelled = definitions.signature(&endpoint_unit.symbol)?;
+            if !recorded.agrees(&modelled, 1e-12) {
                 return Err(MantraError::Validation(format!(
                     "measured covariate {name} is recorded in {unit}, but its trajectory's \
                      endpoint {} is in {}; record the measurements in the endpoint's unit",

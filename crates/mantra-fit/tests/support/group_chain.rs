@@ -118,6 +118,7 @@ pub fn group_chain_model(
         });
     }
     ScientificModel {
+        unit_definitions: None,
         id: SemanticId("group-chain-fit-test".into()),
         parameters: vec![
             PopulationParameter {
