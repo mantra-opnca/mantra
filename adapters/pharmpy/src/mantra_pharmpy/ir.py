@@ -142,6 +142,8 @@ class MantraModelIR:
     capability_requirements: list[str] = field(default_factory=list)
     data_bindings: list[Any] = field(default_factory=list)
     extensions: dict[str, Any] = field(default_factory=dict)
+    # Issue #240: the package's unit definitions, carried as metadata like every unit.
+    unit_definitions: dict[str, Any] | None = None
 
 
 def load_mantra_ir(
@@ -291,6 +293,7 @@ def load_mantra_ir(
         capability_requirements=list(package.get("capability_requirements", [])),
         data_bindings=list(package.get("data_bindings", [])),
         extensions=dict(package.get("extensions", {})),
+        unit_definitions=scientific_model.get("unit_definitions"),
     )
 
 
@@ -430,6 +433,7 @@ def dump_mantra_ir(
             "individual_parameters": individual_parameters,
             "components": components,
             "endpoints": endpoints,
+            **({"unit_definitions": ir.unit_definitions} if ir.unit_definitions is not None else {}),
         },
         "data_bindings": ir.data_bindings,
         "capability_requirements": ir.capability_requirements,

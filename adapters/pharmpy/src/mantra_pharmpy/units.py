@@ -10,8 +10,16 @@ by what actually happened to its spelling and meaning.
 * ``unit_rescaled`` — the same dimension at a different scale (``L`` and ``mL``). Every number
   in that unit would have to be multiplied by the factor, so this is never accepted without an
   explicit conversion; the factor is reported.
+* ``unit_rescaled_by_definition`` — the two units differ by a declared molar mass or potency
+  equivalence (issue #240, ``mg{morphine}`` and ``nmol{morphine}``) under the package's unit
+  definitions. Like ``unit_rescaled`` it is never accepted; the factor, its basis and the
+  definitions' digest are reported.
 * ``unsupported`` — the other side has no unit, an unparseable one, or another dimension. Nothing
   is assumed, in particular a missing unit is never defaulted to ``1``.
+
+A package that embeds unit definitions (``scientific_model.unit_definitions``) is compared under
+them, so a substance-tagged unit agrees only with the same substance; the definitions themselves
+cross as metadata and are certified as one construct, ``units.definitions``.
 
 Equivalence is decided by MANTRA's own unit engine (the ``mantra units`` subcommand) rather than by
 a second UCUM implementation in Python, so the adapter and the compiler cannot disagree about what
@@ -24,6 +32,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -55,18 +64,37 @@ def _command() -> list[str]:
 
 
 @lru_cache(maxsize=None)
-def compare(source: str, target: str) -> dict[str, Any]:
-    """`mantra units SOURCE --to TARGET` as a dict (validity, dimension, commensurability, factor)."""
+def compare(source: str, target: str, definitions: str | None = None) -> dict[str, Any]:
+    """`mantra units SOURCE --to TARGET` as a dict (validity, dimension, commensurability, factor).
+
+    `definitions` is a unit-definitions document as canonical JSON text (issue #240); with one, the
+    comparison is substance-aware and the result carries the declared `conversion`, if any.
+    """
     try:
-        completed = subprocess.run(
-            [*_command(), "units", source, "--to", target],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        if definitions is None:
+            completed = subprocess.run(
+                [*_command(), "units", source, "--to", target],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        else:
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "unit-definitions.json"
+                path.write_bytes(definitions.encode())
+                completed = subprocess.run(
+                    [*_command(), "units", source, "--to", target, "--unit-definitions", str(path)],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
     except (OSError, subprocess.CalledProcessError) as error:
         raise UnitEngineUnavailable(f"`mantra units` failed: {error}") from error
     return json.loads(completed.stdout)
+
+
+def _definitions_text(definitions: dict[str, Any] | None) -> str | None:
+    return None if definitions is None else json.dumps(definitions, sort_keys=True)
 
 
 @lru_cache(maxsize=None)
@@ -91,8 +119,14 @@ def is_volume(symbol: str | None) -> bool:
     return bool(info.get("valid")) and info.get("dimension") == describe("L")["dimension"]
 
 
-def classify(construct: str, source: str | None, target: str | None) -> dict[str, Any]:
-    """The certificate entry for one unit-bearing construct translated `source` -> `target`."""
+def classify(
+    construct: str,
+    source: str | None,
+    target: str | None,
+    definitions: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The certificate entry for one unit-bearing construct translated `source` -> `target`,
+    read under `definitions` (the package's unit definitions, issue #240) where given."""
     entry: dict[str, Any] = {"construct": f"units.{construct}"}
     if source is None or target is None:
         entry["class"] = "unsupported"
@@ -106,7 +140,7 @@ def classify(construct: str, source: str | None, target: str | None) -> dict[str
         entry["explanation"] = f"authored UCUM spelling `{source}` preserved verbatim"
         return entry
     try:
-        result = compare(source, target)
+        result = compare(source, target, _definitions_text(definitions))
     except UnitEngineUnavailable as error:
         entry["class"] = "unsupported"
         entry["explanation"] = f"`{source}` became `{target}` and the unit engine is unavailable: {error}"
@@ -114,6 +148,16 @@ def classify(construct: str, source: str | None, target: str | None) -> dict[str
     if not (result["from"].get("valid") and result["to"].get("valid")):
         entry["class"] = "unsupported"
         entry["explanation"] = f"`{source}` -> `{target}`: not both valid UCUM"
+    elif not result["commensurable"] and "conversion" in result:
+        conversion = result["conversion"]
+        entry["class"] = "unit_rescaled_by_definition"
+        entry["explanation"] = (
+            f"`{source}` -> `{target}` rescales every value by {conversion['factor']:.12g} through "
+            f"a declared {conversion['basis']}; an explicit conversion is required"
+        )
+        entry["factor"] = conversion["factor"]
+        entry["basis"] = conversion["basis"]
+        entry["unit_definitions"] = result.get("unit_definitions")
     elif not result["commensurable"]:
         entry["class"] = "unsupported"
         entry["explanation"] = (
@@ -156,12 +200,39 @@ def unit_map(package: dict[str, Any]) -> dict[str, str | None]:
     return units
 
 
+def definitions_of(package: dict[str, Any]) -> dict[str, Any] | None:
+    """A package's embedded unit definitions (issue #240), if any."""
+    return package.get("scientific_model", {}).get("unit_definitions")
+
+
+def certify_definitions(source: dict[str, Any] | None, result: dict[str, Any] | None) -> dict[str, Any]:
+    """The certificate entry for the unit definitions themselves: preserved only when the round
+    trip carries the identical document (compared as canonical JSON, as its digest is)."""
+    entry: dict[str, Any] = {"construct": "units.definitions"}
+    if source == result:
+        entry["class"] = "unit_preserved"
+        entry["explanation"] = "the embedded unit definitions are carried unchanged as metadata"
+    elif result is None:
+        entry["class"] = "unsupported"
+        entry["explanation"] = (
+            "the unit definitions were lost in translation, so substance-tagged units would read "
+            "as UCUM reads them (issue #240)"
+        )
+    else:
+        entry["class"] = "unsupported"
+        entry["explanation"] = "the unit definitions changed in translation (issue #240)"
+    return entry
+
+
 def certify(source: dict[str, Any], result: dict[str, Any]) -> list[dict[str, Any]]:
     """One certificate entry per unit-bearing construct of `source`, compared with `result`."""
+    definitions = definitions_of(source)
     theirs = unit_map(result)
     entries = []
     for construct, unit in unit_map(source).items():
-        entries.append(classify(construct, unit, theirs.get(construct)))
+        entries.append(classify(construct, unit, theirs.get(construct), definitions))
     for construct in theirs.keys() - unit_map(source).keys():
-        entries.append(classify(construct, None, theirs[construct]))
+        entries.append(classify(construct, None, theirs[construct], definitions))
+    if definitions is not None or definitions_of(result) is not None:
+        entries.append(certify_definitions(definitions, definitions_of(result)))
     return entries

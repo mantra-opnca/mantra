@@ -863,6 +863,10 @@ def to_pharmpy(
             certificate_entries.append(
                 units.classify(f"endpoints.{endpoint.id}", endpoint.unit, endpoint.unit)
             )
+    # Issue #240: the unit definitions the units are read under travel with them.
+    if ir.unit_definitions is not None:
+        mantra_meta["unit_definitions"] = ir.unit_definitions
+        certificate_entries.append(units.certify_definitions(ir.unit_definitions, ir.unit_definitions))
     description_str = "MANTRA-METADATA:" + json.dumps(mantra_meta)
 
     model = Model.create(

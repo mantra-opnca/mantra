@@ -525,6 +525,7 @@ def from_pharmpy(
         components=components,
         endpoints=endpoints,
         capability_requirements=cap_reqs,
+        unit_definitions=mantra_meta.get("unit_definitions"),
     )
 
     # PharmPy carries no units, so a model that did not come through `to_pharmpy` has none. Each

@@ -713,14 +713,22 @@ fn validate_scale_units(model: &ExecutableModelPlan, request: &DerivedMetricRequ
     let Some(unit) = &endpoint.unit else {
         return Ok(());
     };
-    let from = unit.signature()?;
-    let to = mantra_types::Unit::new(scale.output_unit.as_str())?.signature()?;
-    let expected = from.factor_to(&to).map_err(|_| {
-        MantraError::Validation(format!(
-            "scale output_unit `{}` is not a unit of the endpoint's dimension (`{}`)",
-            scale.output_unit, unit.symbol
-        ))
-    })?;
+    // Under the model's unit definitions (issue #240) the conversion may cross a molar mass or a
+    // potency equivalence (`nmol{morphine}/L` to `ng{morphine}/mL`, a morphine-equivalent output);
+    // the request still writes its factor, and this checks it.
+    let definitions = mantra_types::unit_definitions::ResolvedUnitDefinitions::from_optional(
+        model.model.unit_definitions.as_ref(),
+    )?;
+    let expected = definitions
+        .conversion(&unit.symbol, &scale.output_unit)
+        .map_err(|e| {
+            MantraError::Validation(format!(
+                "scale output_unit `{}` is not a unit of the endpoint's dimension (`{}`), and \
+                 no declared conversion reaches it: {e}",
+                scale.output_unit, unit.symbol
+            ))
+        })?
+        .factor;
     if (scale.factor / expected - 1.0).abs() > 1e-9 {
         return Err(MantraError::Validation(format!(
             "scale factor {} does not convert `{}` to `{}` (that conversion is {expected})",

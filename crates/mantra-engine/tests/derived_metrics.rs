@@ -313,6 +313,60 @@ fn a_scale_must_be_the_conversion_between_the_endpoint_unit_and_its_output_unit(
 }
 
 #[test]
+fn a_scale_may_cross_a_declared_molar_mass_and_is_still_checked() {
+    // Issue #240: the endpoint in mg of morphine per litre under the opioid definitions; a molar
+    // output is the declared conversion `1e6 / 285.34`, and an untagged output is no conversion.
+    let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap();
+    let model = &mut value["scientific_model"];
+    model["unit_definitions"] = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/opioids.unit-definitions.json"
+    ))
+    .unwrap();
+    model["endpoints"][0]["unit"] = serde_json::json!({"symbol": "mg{morphine}/L"});
+    for p in model["parameters"].as_array_mut().unwrap() {
+        if p["id"] == "SIGMA_ADD" {
+            p["unit"] = serde_json::json!({"symbol": "mg{morphine}/L"});
+        }
+    }
+    let model = load_model_package(value.to_string().as_bytes())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let (_, population, hash) = fixture();
+    let attempt = |factor: f64, unit: &str| {
+        let mut scaled = request(vec![("cmax", MetricKind::Maximum)], 24.0);
+        scaled.target.scale = Some(Scale {
+            factor,
+            output_unit: unit.into(),
+        });
+        compute_derived_metrics(
+            &model,
+            &population,
+            &scaled,
+            &RuntimePolicy::default(),
+            &hash,
+        )
+    };
+    attempt(1e6 / 285.34, "nmol{morphine}/L").unwrap();
+    attempt(1000.0, "ug{morphine}/L").unwrap();
+    let wrong = attempt(1e6 / 285.0, "nmol{morphine}/L")
+        .unwrap_err()
+        .to_string();
+    assert!(wrong.contains("does not convert"), "{wrong}");
+    for untagged in ["nmol/L", "mg/L"] {
+        let error = attempt(1.0, untagged).unwrap_err().to_string();
+        assert!(
+            error.contains("no declared conversion"),
+            "{untagged}: {error}"
+        );
+    }
+}
+
+#[test]
 fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     let (model, population, hash) = fixture();
     let typical = run(&request(vec![("auc", MetricKind::Integral)], 24.0));

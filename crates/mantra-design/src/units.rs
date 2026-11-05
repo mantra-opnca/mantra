@@ -18,6 +18,7 @@ use crate::request::{Criterion, DecisionKind, DecisionRequest, MetricRef, Statis
 use mantra_data::CanonicalEventDocument;
 use mantra_engine::derived_metrics::MetricKind;
 use mantra_model::ExecutableModelPlan;
+use mantra_types::unit_definitions::ResolvedUnitDefinitions;
 use mantra_types::units::UnitSignature;
 use mantra_types::{MantraError, Result, Unit};
 
@@ -29,9 +30,11 @@ fn same(a: &UnitSignature, b: &UnitSignature) -> bool {
     a.agrees(b, 1e-9)
 }
 
-fn parse(symbol: &str, what: &str) -> Result<UnitSignature> {
+/// Every unit is read under the model's and the event template's unit definitions merged (issue
+/// #240): a substance-tagged unit agrees only with the same substance. Nothing is converted.
+fn parse(defs: &ResolvedUnitDefinitions, symbol: &str, what: &str) -> Result<UnitSignature> {
     Unit::new(symbol)
-        .and_then(|u| u.signature())
+        .and_then(|u| defs.signature(&u.symbol))
         .map_err(|e| invalid(format!("{what}: {e}")))
 }
 
@@ -40,13 +43,16 @@ struct EventUnits {
     amount: UnitSignature,
 }
 
-fn event_units(template: &CanonicalEventDocument) -> Result<Option<EventUnits>> {
+fn event_units(
+    template: &CanonicalEventDocument,
+    defs: &ResolvedUnitDefinitions,
+) -> Result<Option<EventUnits>> {
     let Some(units) = &template.units else {
         return Ok(None);
     };
     Ok(Some(EventUnits {
-        time: parse(&units.time, "event document time unit")?,
-        amount: parse(&units.amount, "event document amount unit")?,
+        time: parse(defs, &units.time, "event document time unit")?,
+        amount: parse(defs, &units.amount, "event document amount unit")?,
     }))
 }
 
@@ -70,10 +76,11 @@ fn metric_unit(
     plan: &ExecutableModelPlan,
     metric: &MetricRef,
     events: Option<&EventUnits>,
+    defs: &ResolvedUnitDefinitions,
 ) -> Result<Option<UnitSignature>> {
     let endpoint_unit = || -> Result<Option<UnitSignature>> {
         if let Some(scale) = &metric.target.scale {
-            return parse(&scale.output_unit, "scale output_unit").map(Some);
+            return parse(defs, &scale.output_unit, "scale output_unit").map(Some);
         }
         let Some(endpoint) = plan
             .model
@@ -86,7 +93,10 @@ fn metric_unit(
         endpoint
             .unit
             .as_ref()
-            .map(|u| u.signature().map_err(|e| invalid(e.to_string())))
+            .map(|u| {
+                defs.signature(&u.symbol)
+                    .map_err(|e| invalid(e.to_string()))
+            })
             .transpose()
     };
     // A metric on a derived series is in the series' unit, which the engine derives and checks
@@ -94,10 +104,10 @@ fn metric_unit(
     if metric.metric_series.is_some() {
         return Ok(None);
     }
-    let dimensionless = || parse("1", "dimensionless").map(Some);
+    let dimensionless = || parse(defs, "1", "dimensionless").map(Some);
     Ok(match &metric.metric {
         MetricKind::ChangeFromReferenceAtTime { .. } => endpoint_unit()?,
-        MetricKind::PercentChangeFromReferenceAtTime { .. } => Some(parse("%", "percent")?),
+        MetricKind::PercentChangeFromReferenceAtTime { .. } => Some(parse(defs, "%", "percent")?),
         MetricKind::ProbabilityOfCondition { .. }
         | MetricKind::ConditionFraction { .. }
         | MetricKind::ConditionDurationFraction { .. } => dimensionless()?,
@@ -162,10 +172,11 @@ fn check_declared(
     events: Option<&EventUnits>,
     unit: &Option<String>,
     what: &str,
+    defs: &ResolvedUnitDefinitions,
 ) -> Result<()> {
     let Some(symbol) = unit else { return Ok(()) };
-    let declared = parse(symbol, what)?;
-    if let Some(native) = metric_unit(plan, metric, events)? {
+    let declared = parse(defs, symbol, what)?;
+    if let Some(native) = metric_unit(plan, metric, events, defs)? {
         if !same(&declared, &native) {
             let hint = if declared.is_commensurable(&native) {
                 " (same dimension, different scale: the metric is compared in its own unit)"
@@ -187,6 +198,7 @@ fn check_criterion(
     plan: &ExecutableModelPlan,
     events: Option<&EventUnits>,
     criterion: &Criterion,
+    defs: &ResolvedUnitDefinitions,
 ) -> Result<()> {
     match &criterion.statistic {
         Statistic::TargetLoss { metric, unit, .. } => check_declared(
@@ -195,6 +207,7 @@ fn check_criterion(
             events,
             unit,
             &format!("criterion `{}` target unit", criterion.id),
+            defs,
         ),
         Statistic::Attainment { conditions } => {
             for condition in conditions {
@@ -204,6 +217,7 @@ fn check_criterion(
                     events,
                     &condition.unit,
                     &format!("criterion `{}` condition unit", criterion.id),
+                    defs,
                 )?;
             }
             Ok(())
@@ -218,9 +232,18 @@ pub(crate) fn validate_units(
     template: &CanonicalEventDocument,
     request: &DecisionRequest,
 ) -> Result<()> {
-    let events = event_units(template)?;
+    let definitions = mantra_engine::unit_boundary::boundary_definitions(
+        plan,
+        template.unit_definitions.as_ref(),
+    )?;
+    let defs = &definitions;
+    let events = event_units(template, defs)?;
     for decision in &request.decisions {
-        let declared = parse(&decision.unit, &format!("decision `{}` unit", decision.id))?;
+        let declared = parse(
+            defs,
+            &decision.unit,
+            &format!("decision `{}` unit", decision.id),
+        )?;
         if let Some(events) = &events {
             let expected = expected_decision_unit(&decision.kind, events)?;
             if !same(&declared, &expected) {
@@ -238,7 +261,7 @@ unconverted)"
         }
     }
     for criterion in &request.criteria {
-        check_criterion(plan, events.as_ref(), criterion)?;
+        check_criterion(plan, events.as_ref(), criterion, defs)?;
     }
     Ok(())
 }

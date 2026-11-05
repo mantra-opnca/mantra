@@ -92,3 +92,55 @@ def test_a_model_that_did_not_come_from_mantra_reports_its_missing_units_as_unsu
 def test_volume_is_recognised_by_dimension():
     assert units.is_volume("L") and units.is_volume("mL") and units.is_volume("dL")
     assert not units.is_volume("mg") and not units.is_volume(None)
+
+
+def _opioids() -> dict:
+    return json.loads((ROOT / "fixtures" / "opioids.unit-definitions.json").read_text())
+
+
+def test_a_conversion_through_a_declared_definition_is_classified_and_never_accepted():
+    # Issue #240: under the package's definitions a molar or potency rescale is its own class.
+    definitions = _opioids()
+    molar = units.classify("parameters.C", "mg{morphine}/L", "nmol{morphine}/L", definitions)
+    assert molar["class"] == "unit_rescaled_by_definition"
+    assert molar["basis"] == "molar_mass"
+    assert molar["factor"] == pytest.approx(1e6 / 285.34)
+    assert molar["unit_definitions"]
+    potency = units.classify("parameters.D", "mg{hydromorphone}", "mg{morphine}", definitions)
+    assert potency["class"] == "unit_rescaled_by_definition"
+    assert potency["basis"] == "equivalence"
+    assert potency["factor"] == pytest.approx(4.0)
+    # Two substances neither of which is the other's reference never convert.
+    assert (
+        units.classify("parameters.E", "mg{hydromorphone}", "mg{oxycodone}", definitions)["class"]
+        == "unsupported"
+    )
+    # A plain rescale of one substance is still a rescale; a respelling is still equivalent.
+    assert (
+        units.classify("parameters.F", "mg{morphine}", "ug{morphine}", definitions)["class"]
+        == "unit_rescaled"
+    )
+    assert (
+        units.classify("parameters.G", "mg{morphine}/L", "ug{morphine}/mL", definitions)["class"]
+        == "unit_equivalent"
+    )
+    for entry in (molar, potency):
+        assert entry["class"] not in units.ACCEPTED_UNIT_CLASSES
+
+
+def test_embedded_unit_definitions_cross_the_round_trip_and_are_certified():
+    package = _package("nmol{morphine}/L")
+    package["scientific_model"]["unit_definitions"] = _opioids()
+    for p in package["scientific_model"]["parameters"]:
+        if p["id"] == "SIGMA_ADD":
+            p["unit"] = {"symbol": "nmol{morphine}/L"}
+    envelope = export_envelope(package)
+    classes = _classes(envelope["translation"])
+    assert classes["units.definitions"] == "unit_preserved"
+    assert envelope["scientific_model"]["scientific_model"]["unit_definitions"] == _opioids()
+    rebuilt, certificate = import_envelope(envelope)
+    assert certificate["accepted"] is True
+    assert rebuilt == package
+    # Definitions lost in translation are not certified.
+    lost = units.certify_definitions(_opioids(), None)
+    assert lost["class"] not in units.ACCEPTED_UNIT_CLASSES
