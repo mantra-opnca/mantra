@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub mod calendar;
 pub mod declared_values;
+pub mod replication;
 pub use declared_values::{
     CovariateDeclaration, DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations,
     MeasuredCovariateDeclaration, MissingnessDeclaration, SeriesDeclaration, SeriesValue,

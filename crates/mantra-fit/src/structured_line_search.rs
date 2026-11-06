@@ -222,6 +222,7 @@ pub(crate) fn run_structured_line_search<P: StructuredLineSearchProblem>(
         };
 
     for iteration in 0..config.max_iterations {
+        crate::run_context::attempt_started();
         let gradient = problem.gradient().to_vec();
         let (grad_riemann, norm) = if riemannian {
             let (grad_riemann, norm) = riemannian_gradient(problem)?;

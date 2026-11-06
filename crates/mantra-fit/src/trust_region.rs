@@ -163,6 +163,7 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
     };
 
     for iteration in 0..budget {
+        crate::run_context::attempt_started();
         if converged {
             problem.record(FitIteration {
                 iteration,

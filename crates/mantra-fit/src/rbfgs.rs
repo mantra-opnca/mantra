@@ -133,6 +133,7 @@ fn rbfgs_episode(
     let mut converged = (grad_norm < config.gradient_tolerance).then_some(EpisodeStop::Gradient);
 
     for iteration in 0..budget {
+        crate::run_context::attempt_started();
         if let Some(stop) = converged {
             run.push(FitIteration {
                 iteration,

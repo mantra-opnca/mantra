@@ -201,6 +201,7 @@ fn descent_episode(
     let resumed = run.is_resumed();
 
     for iteration in 0..budget {
+        crate::run_context::attempt_started();
         // `coordinates` is the last accepted point (`initial`, or last iteration's accepted
         // candidate), so the sensitivities `run.gradient` records are the accepted base this
         // iteration's line-search trials predict from (issue #138).

@@ -2502,6 +2502,7 @@ pub fn fit_joint_simultaneous_experimental(
     };
 
     for iteration in 0..fit.max_iterations {
+        crate::run_context::attempt_started();
         if converged {
             trace.push(crate::run_context::stamped(FitIteration {
                 iteration,

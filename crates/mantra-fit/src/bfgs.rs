@@ -279,6 +279,7 @@ fn quasi_newton_episode(
     let mut norm = l2_norm(&g_k);
 
     for iteration in 0..budget {
+        crate::run_context::attempt_started();
         if norm < config.gradient_tolerance {
             run.push(FitIteration {
                 iteration,

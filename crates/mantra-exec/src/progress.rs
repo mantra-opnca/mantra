@@ -120,6 +120,11 @@ pub trait Observer: Send + Sync {
     fn iteration(&self, kind: Loop, snapshot: &IterationSnapshot<'_>);
     /// `completed` tasks of `unit` are done, of `total` when the total is known.
     fn advance(&self, unit: Unit, completed: usize, total: Option<usize>);
+    /// An attempt of an iteration of `kind` is about to start (issue #86). Called at the top of
+    /// each attempted iteration of a fit loop, so an observer that timestamps it separates the
+    /// setup before the first attempt from the attempts themselves. The default does nothing, and
+    /// a loop's result never depends on it.
+    fn attempt_started(&self, _kind: Loop) {}
 }
 
 struct Installed(Arc<dyn Observer>);
@@ -151,6 +156,14 @@ fn observer() -> Option<Arc<dyn Observer>> {
 pub fn iteration(kind: Loop, snapshot: &IterationSnapshot<'_>) {
     if let Some(observer) = observer() {
         observer.iteration(kind, snapshot);
+    }
+}
+
+/// Reports that an attempted iteration of `kind` is about to start to the observer of the calling
+/// task, if any (issue #86).
+pub fn attempt_started(kind: Loop) {
+    if let Some(observer) = observer() {
+        observer.attempt_started(kind);
     }
 }
 
@@ -230,6 +243,43 @@ mod tests {
             rejection: None,
             rejection_detail: None,
         }
+    }
+
+    /// An observer that overrides nothing but the two required methods: the attempt start is a
+    /// default no-op for it (issue #86).
+    #[test]
+    fn an_attempt_start_reaches_an_observer_that_asks_for_it_and_no_other() {
+        #[derive(Default)]
+        struct Timed(Mutex<usize>);
+        impl Observer for Timed {
+            fn iteration(&self, _: Loop, _: &IterationSnapshot<'_>) {}
+            fn advance(&self, _: Unit, _: usize, _: Option<usize>) {}
+            fn attempt_started(&self, kind: Loop) {
+                assert_eq!(kind, Loop::Fit);
+                *self.0.lock().unwrap() += 1;
+            }
+        }
+        attempt_started(Loop::Fit); // no observer: nothing happens
+        let timed = Arc::new(Timed::default());
+        observe(timed.clone(), || {
+            attempt_started(Loop::Fit);
+            attempt_started(Loop::Fit);
+        });
+        assert_eq!(*timed.0.lock().unwrap(), 2);
+        // The default does nothing and is not a report of an iteration.
+        let recorder = Arc::new(Recorder::default());
+        observe(recorder.clone(), || attempt_started(Loop::Fit));
+        assert!(recorder.iterations.lock().unwrap().is_empty());
+        // An outer axis's tasks do not report attempts either.
+        let nested = Arc::new(Timed::default());
+        observe(nested.clone(), || {
+            nested_work();
+        });
+        assert_eq!(*nested.0.lock().unwrap(), 0);
+    }
+
+    fn nested_work() {
+        crate::progress::nested(|| attempt_started(Loop::Fit));
     }
 
     #[test]

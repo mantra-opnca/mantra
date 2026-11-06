@@ -728,6 +728,13 @@ pub(crate) fn stamped(entry: FitIteration) -> FitIteration {
     entry
 }
 
+/// Reports to a progress observer that an attempted outer iteration is about to start (issue #86).
+/// The counterpart of [`stamped`], which reports its end; an observer that timestamps both times
+/// the attempt itself, apart from the setup before the first. Nothing reads it back.
+pub(crate) fn attempt_started() {
+    mantra_exec::progress::attempt_started(mantra_exec::progress::Loop::Fit);
+}
+
 /// The objective a fit minimizes: the likelihood, plus the prior when there is one. Without a
 /// prior the likelihood itself, bit for bit.
 fn with_prior(likelihood: f64, prior: &Option<RunPopulationPrior>, value: f64) -> f64 {
