@@ -1,0 +1,8 @@
+{
+  "schema_version": "mantra.fit-benchmark-request/v1alpha1",
+  "fit": {"schema_version": "mantra.fit-stage-request/v1alpha1", "stage_id": "benchmark", "optimizer": "rtr"},
+  "threads": [1, 2],
+  "repeats": 2,
+  "seed": 20261105,
+  "data": {"mode": "actual"}
+}

@@ -74,12 +74,26 @@ def main():
     claim("every R bundle verifies", all(bundle["r_bundle_valid"] for bundle in bundles))
     # A `mantra model` case edits a fixture into each side's own directory, so the two keys that
     # name those paths (`model`, `output`) differ by construction and are masked; `frem construct`
-    # writes its package into each side's own directory the same way (`package`). Nothing else is.
+    # writes its package into each side's own directory the same way (`package`), and `plot render`
+    # its figure (`output`). Nothing else is.
     own_path_keys = lambda command: (
-        ("model", "output") if command.startswith("model ") else ("package",) if command == "frem construct" else ()
+        ("model", "output") if command.startswith("model ")
+        else ("package",) if command == "frem construct"
+        else ("output",) if command == "plot render"
+        else ()
     )
+    # `benchmark-fit` (issue #86) reports wall-clock times, and the statistics computed from them: the
+    # spread of the attempts' times, the speedup and the efficiency. They are wall-clock keys too, so
+    # they are named here, for that command alone.
+    benchmark_timing_keys = {"min", "q1", "median", "q3", "max", "speedup_vs_one_thread", "parallel_efficiency"}
+
+    def wall_clock_key(command, key):
+        if command == "benchmark-fit" and (key.endswith("seconds") or key in benchmark_timing_keys):
+            return True
+        return key == "wall_seconds" or key.endswith("_wall_seconds")
+
     claim("only wall-clock keys are masked, and a case's own output-path keys",
-          all(key == "wall_seconds" or key.endswith("_wall_seconds") or key in own_path_keys(case["command"])
+          all(wall_clock_key(case["command"], key) or key in own_path_keys(case["command"])
               for case in cases for key in case["volatile_keys_removed"]))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))

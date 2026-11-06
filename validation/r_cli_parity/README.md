@@ -77,15 +77,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 96 / 96 |
-| CLI subcommands covered (all but `schema`) | 69 / 69 |
-| Run bundles compared | 20 |
-| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)` |
+| Cases identical | 130 / 130 |
+| CLI subcommands covered (all but `schema`) | 101 / 101 |
+| Run bundles compared | 21 |
+| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling`, `benchmark-fit`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot render` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `75a477079f4b58946fe9d665291e33048639e2a1` |
-| `bindings/r` revision | `bd469accd001b8a7704f5aa83f6c198ea6f42377` |
+| MANTRA revision | `c401f8895aa721891f4551539abbf4f842373837` (dirty) |
+| `bindings/r` revision | `fb66fcf8894eccd229fef568f69f733cc0a0734b` (dirty) |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -114,6 +114,9 @@ two path keys.
 | model-remove-individual | `model remove-individual` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-add-component | `model add-component` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-add-endpoint | `model add-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-trajectory | `model add-trajectory` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-relate | `model relate` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-remove-relation | `model remove-relation` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-remove-endpoint | `model remove-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-set-dose-value | `model set-dose-value` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `output` |
@@ -160,9 +163,11 @@ two path keys.
 | laplace-adequacy | `laplace-adequacy` | identical | — | — | — |
 | identifiability (pre-fit design) | `identifiability` | identical | — | — | — |
 | identifiability (post-fit) | `identifiability` | identical | — | — | — |
+| benchmark-fit | `benchmark-fit` | identical | — | — | `finish_seconds`, `fit_seconds`, `max`, `median`, `median_attempt_seconds`, `min`, `parallel_efficiency`, `preparation_seconds`, `q1`, `q3`, `seconds`, `setup_seconds`, `speedup_vs_one_thread` |
 | uncertainty | `uncertainty` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | sir | `sir` | identical | 1 / 1 identical | — | — |
 | fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
+| fit (uncertainty unavailable) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | fit (held parameters) | `fit` | identical | — | — | — |
 | fit (saddle audit) | `fit` | identical | — | — | — |
 | fit (population search) | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
@@ -177,6 +182,35 @@ two path keys.
 | fit (group chain) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | fit (group and occasion) | `fit` | identical | — | 8 / 8 files; manifest identical; verifies: yes | — |
 | verify-bundle | `verify-bundle` | identical | — | — | — |
+| objective-decomposition | `objective-decomposition` | identical | — | — | — |
+| plot timeline | `plot timeline` | identical | — | — | — |
+| plot observations | `plot observations` | identical | — | — | — |
+| plot residuals | `plot residuals` | identical | — | — | — |
+| plot shrinkage | `plot shrinkage` | identical | — | — | — |
+| plot random-effects | `plot random-effects` | identical | — | — | — |
+| plot comparison | `plot comparison` | identical | — | — | — |
+| plot slice | `plot slice` | identical | — | — | — |
+| plot sensitivity | `plot sensitivity` | identical | — | — | — |
+| plot simulation | `plot simulation` | identical | — | — | — |
+| plot trace | `plot trace` | identical | — | — | — |
+| plot residual-histogram | `plot residual-histogram` | identical | — | — | — |
+| plot residual-qq | `plot residual-qq` | identical | — | — | — |
+| plot forest | `plot forest` | identical | — | — | — |
+| plot correlation | `plot correlation` | identical | — | — | — |
+| plot spectrum | `plot spectrum` | identical | — | — | — |
+| plot trajectories | `plot trajectories` | identical | — | — | — |
+| plot envelope | `plot envelope` | identical | — | — | — |
+| plot ridgeline | `plot ridgeline` | identical | — | — | — |
+| plot exposure-forest | `plot exposure-forest` | identical | — | — | — |
+| plot vpc | `plot vpc` | identical | — | — | — |
+| vpc | `vpc` | identical | — | — | — |
+| vpc categorical | `vpc` | identical | — | — | — |
+| nca-check | `nca-check` | identical | — | — | — |
+| plot nca-check | `plot nca-check` | identical | — | — | — |
+| plot render | `plot render` | identical | 1 / 1 identical | — | `output` |
+| plot validate | `plot validate` | identical | — | — | — |
+| plot migrate | `plot migrate` | identical | — | — | — |
+| plot theme | `plot theme` | identical | — | — | — |
 | project ls | `project ls` | identical | — | — | — |
 | project show | `project show` | identical | — | — | — |
 | project verify | `project verify` | identical | — | — | — |

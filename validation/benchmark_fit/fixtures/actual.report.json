@@ -1,0 +1,367 @@
+{
+  "schema_version": "mantra.fit-benchmark-report/v1alpha1",
+  "status": "completed",
+  "digests": {
+    "model": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "events": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d",
+    "request": "86e8e8154cdb3948b93c51ed7c73b259fc3fe71c1c1461decdeec54acfd9fd3e"
+  },
+  "hardware": {
+    "os": "macos",
+    "arch": "aarch64",
+    "logical_parallelism": 14
+  },
+  "data": {
+    "mode": "actual",
+    "subjects": 8,
+    "records": 72,
+    "events_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d"
+  },
+  "fit": {
+    "optimizer": "rtr",
+    "objective": "LaplaceContinuous",
+    "marginal_approximation": {
+      "kind": "laplace_continuous"
+    },
+    "latent_structure": "single_level",
+    "configured_max_iterations": 30,
+    "attempted_iteration_budget": 3,
+    "config": {
+      "max_iterations": 3,
+      "gradient_tolerance": 0.00001,
+      "initial_step": 1.0,
+      "objective_tolerance": 0.0001,
+      "metric_ridge": 1e-6,
+      "finite_difference_step": 0.0001,
+      "plateau_gradient_multiplier": 100.0
+    },
+    "numerical_mode": "strict",
+    "lanes": null,
+    "runtime_policy": {
+      "eta_tolerance": 0.00001,
+      "eta_max_iterations": 200,
+      "eta_optimizer": "damped_newton",
+      "laplace_gradient_backend": "auto",
+      "eta_predictor": "off",
+      "capture_subject_failures": false,
+      "retry_captured_subjects": true,
+      "unidentifiable_eta_policy": "ignore",
+      "identifiability_threshold": 0.01,
+      "generic_ode_solver": {
+        "value_only": "bdf",
+        "first_order": "bdf",
+        "second_order": "auto",
+        "higher_order": "bdf",
+        "tolerances": {
+          "rtol": 1e-8,
+          "atol": 1e-10,
+          "deriv_atol_factor": 100.0
+        }
+      },
+      "occasion_latent_treatment": "production"
+    }
+  },
+  "schedule": {
+    "arm_order": "as_listed",
+    "warmup": "prewarm_pool",
+    "repeats": 2,
+    "requested_threads": [
+      1,
+      2
+    ],
+    "order": [
+      {
+        "repeat": 0,
+        "threads": 1
+      },
+      {
+        "repeat": 0,
+        "threads": 2
+      },
+      {
+        "repeat": 1,
+        "threads": 1
+      },
+      {
+        "repeat": 1,
+        "threads": 2
+      }
+    ]
+  },
+  "timing_boundary": "An attempted outer iteration runs from the start of the production fit driver's loop body to the point it finalizes its trace entry: conditional-mode searches, derivatives, metric assembly, trial evaluations, rejected trials and the step decision. Setup before the first attempt (binding, the initial evaluation and derivatives), the finish after the last, preparation, synthetic generation, the identifiability check and report serialization are timed apart. A trailing zero-work entry that says the fit was already converged is not an attempt.",
+  "arms": [
+    {
+      "repeat": 0,
+      "threads": 1,
+      "status": "completed",
+      "preparation_seconds": 0.000807084,
+      "setup_seconds": 0.05286125,
+      "finish_seconds": 0.005528291,
+      "fit_seconds": 0.0848745,
+      "attempts": [
+        {
+          "attempt": 0,
+          "seconds": 0.010376834,
+          "status": "accepted",
+          "objective": -28.93464088645177,
+          "gradient_norm": 1.9405798490592219,
+          "step": 0.9999999999999998,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 1,
+          "seconds": 0.008102292,
+          "status": "accepted",
+          "objective": -31.850529039039277,
+          "gradient_norm": 0.9569872891642051,
+          "step": 2.0,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 2,
+          "seconds": 0.0079935,
+          "status": "accepted",
+          "objective": -32.587978333286706,
+          "gradient_norm": 0.789518913819555,
+          "step": 3.9999999999999996,
+          "excluded_from_summary": false
+        }
+      ],
+      "attempt_count": 3,
+      "stop_reason": "budget",
+      "converged": false,
+      "objective": -32.587978333286706,
+      "objective_bits": "c0404b42dfc01c8b",
+      "estimates_digest": "bc1c980f7a1b7b841bb66866846a3e3a145683d3afe0b6f2bbe4caba552a0af0",
+      "subjects_total": 8,
+      "subjects_failed": 0,
+      "work": {
+        "objective": 4,
+        "trial": 3,
+        "gradient": 4,
+        "metric": 4
+      }
+    },
+    {
+      "repeat": 0,
+      "threads": 2,
+      "status": "completed",
+      "preparation_seconds": 0.000051042,
+      "setup_seconds": 0.007184084,
+      "finish_seconds": 0.000571459,
+      "fit_seconds": 0.024319709,
+      "attempts": [
+        {
+          "attempt": 0,
+          "seconds": 0.005709791,
+          "status": "accepted",
+          "objective": -28.93464088645177,
+          "gradient_norm": 1.9405798490592219,
+          "step": 0.9999999999999998,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 1,
+          "seconds": 0.005538542,
+          "status": "accepted",
+          "objective": -31.850529039039277,
+          "gradient_norm": 0.9569872891642051,
+          "step": 2.0,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 2,
+          "seconds": 0.005315291,
+          "status": "accepted",
+          "objective": -32.587978333286706,
+          "gradient_norm": 0.789518913819555,
+          "step": 3.9999999999999996,
+          "excluded_from_summary": false
+        }
+      ],
+      "attempt_count": 3,
+      "stop_reason": "budget",
+      "converged": false,
+      "objective": -32.587978333286706,
+      "objective_bits": "c0404b42dfc01c8b",
+      "estimates_digest": "bc1c980f7a1b7b841bb66866846a3e3a145683d3afe0b6f2bbe4caba552a0af0",
+      "subjects_total": 8,
+      "subjects_failed": 0,
+      "work": {
+        "objective": 4,
+        "trial": 3,
+        "gradient": 4,
+        "metric": 4
+      }
+    },
+    {
+      "repeat": 1,
+      "threads": 1,
+      "status": "completed",
+      "preparation_seconds": 0.000049583,
+      "setup_seconds": 0.01026725,
+      "finish_seconds": 0.000636416,
+      "fit_seconds": 0.034712666,
+      "attempts": [
+        {
+          "attempt": 0,
+          "seconds": 0.007800708,
+          "status": "accepted",
+          "objective": -28.93464088645177,
+          "gradient_norm": 1.9405798490592219,
+          "step": 0.9999999999999998,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 1,
+          "seconds": 0.007843625,
+          "status": "accepted",
+          "objective": -31.850529039039277,
+          "gradient_norm": 0.9569872891642051,
+          "step": 2.0,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 2,
+          "seconds": 0.008164209,
+          "status": "accepted",
+          "objective": -32.587978333286706,
+          "gradient_norm": 0.789518913819555,
+          "step": 3.9999999999999996,
+          "excluded_from_summary": false
+        }
+      ],
+      "attempt_count": 3,
+      "stop_reason": "budget",
+      "converged": false,
+      "objective": -32.587978333286706,
+      "objective_bits": "c0404b42dfc01c8b",
+      "estimates_digest": "bc1c980f7a1b7b841bb66866846a3e3a145683d3afe0b6f2bbe4caba552a0af0",
+      "subjects_total": 8,
+      "subjects_failed": 0,
+      "work": {
+        "objective": 4,
+        "trial": 3,
+        "gradient": 4,
+        "metric": 4
+      }
+    },
+    {
+      "repeat": 1,
+      "threads": 2,
+      "status": "completed",
+      "preparation_seconds": 0.000052917,
+      "setup_seconds": 0.006923458,
+      "finish_seconds": 0.000553375,
+      "fit_seconds": 0.023363625,
+      "attempts": [
+        {
+          "attempt": 0,
+          "seconds": 0.005551125,
+          "status": "accepted",
+          "objective": -28.93464088645177,
+          "gradient_norm": 1.9405798490592219,
+          "step": 0.9999999999999998,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 1,
+          "seconds": 0.005200042,
+          "status": "accepted",
+          "objective": -31.850529039039277,
+          "gradient_norm": 0.9569872891642051,
+          "step": 2.0,
+          "excluded_from_summary": false
+        },
+        {
+          "attempt": 2,
+          "seconds": 0.005135042,
+          "status": "accepted",
+          "objective": -32.587978333286706,
+          "gradient_norm": 0.789518913819555,
+          "step": 3.9999999999999996,
+          "excluded_from_summary": false
+        }
+      ],
+      "attempt_count": 3,
+      "stop_reason": "budget",
+      "converged": false,
+      "objective": -32.587978333286706,
+      "objective_bits": "c0404b42dfc01c8b",
+      "estimates_digest": "bc1c980f7a1b7b841bb66866846a3e3a145683d3afe0b6f2bbe4caba552a0af0",
+      "subjects_total": 8,
+      "subjects_failed": 0,
+      "work": {
+        "objective": 4,
+        "trial": 3,
+        "gradient": 4,
+        "metric": 4
+      }
+    }
+  ],
+  "summary": {
+    "label": "first-iteration planning estimate",
+    "baseline_threads": 1,
+    "per_threads": [
+      {
+        "threads": 1,
+        "repeats_requested": 2,
+        "repeats_usable": 2,
+        "median_attempt_seconds": 0.0079729585,
+        "attempt_spread": {
+          "min": 0.007800708,
+          "q1": 0.00788109375,
+          "median": 0.008047896,
+          "q3": 0.00814872975,
+          "max": 0.010376834
+        },
+        "repeat_median_spread": {
+          "min": 0.007843625,
+          "q1": 0.007908291750000001,
+          "median": 0.0079729585,
+          "q3": 0.00803762525,
+          "max": 0.008102292
+        },
+        "speedup_vs_one_thread": 1.0,
+        "parallel_efficiency": 1.0,
+        "comparability": {
+          "state": "comparable"
+        }
+      },
+      {
+        "threads": 2,
+        "repeats_requested": 2,
+        "repeats_usable": 2,
+        "median_attempt_seconds": 0.0053692919999999995,
+        "attempt_spread": {
+          "min": 0.005135042,
+          "q1": 0.00522885425,
+          "median": 0.0054269165,
+          "q3": 0.00554797925,
+          "max": 0.005709791
+        },
+        "repeat_median_spread": {
+          "min": 0.005200042,
+          "q1": 0.005284667,
+          "median": 0.0053692919999999995,
+          "q3": 0.005453917,
+          "max": 0.005538542
+        },
+        "speedup_vs_one_thread": 1.4849180301611462,
+        "parallel_efficiency": 0.7424590150805731,
+        "comparability": {
+          "state": "comparable"
+        }
+      }
+    ],
+    "agreement": {
+      "numerical_mode": "strict",
+      "bitwise_identical_objective_and_estimates": true,
+      "max_relative_objective_difference": 0.0,
+      "declared_tolerance": null,
+      "within_contract": true
+    },
+    "limits": "A planning estimate for this machine, this model, this data and this fit configuration: the time of the first few attempted outer iterations at each thread count. It does not predict convergence or total fit time, and a later iteration may cost more or less than an early one."
+  },
+  "preparation_seconds": 0.029378041
+}

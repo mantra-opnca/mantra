@@ -530,6 +530,16 @@ parity_cases <- function() {
         "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json",
         "--request", "validation/identifiability_design/fixtures/parent_metabolite.post_fit.request.json",
         "--fit-report", "validation/multi_endpoint/reports/fit.json")),
+    # `benchmark-fit` (issue #86): the report records wall-clock times and what is computed from them
+    # (the spread of the attempts' times, the speedup and the efficiency), which differ between two runs
+    # of the binary itself; every other field (the attempts' count and outcomes, objective bits, work
+    # counts, digests) is compared as it is.
+    case("benchmark-fit", "benchmark-fit",
+      function(out) mantra::mantra_benchmark_fit(simple_model, simple_events,
+        "validation/benchmark_fit/fixtures/actual.request.json"),
+      function(out) c("benchmark-fit", simple_model, simple_events,
+        "validation/benchmark_fit/fixtures/actual.request.json"),
+      volatile = "(seconds$|^(min|q1|median|q3|max)$|^speedup_vs_one_thread$|^parallel_efficiency$)"),
     case("uncertainty", "uncertainty",
       function(out) mantra::mantra_uncertainty(simple_model, simple_events,
         fit_result = mantra::mantra_read_result("validation/basic/reports/simple_population_fit.json", "fit"),

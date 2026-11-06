@@ -24,6 +24,12 @@
     "runs": "`just validation` (oral simulate, evaluate-population and information reports, the simple-population fit and uncertainty, plots, `render_basic.py`); `just check` checks the README against its reports (`just check-renders`)"
   },
   {
+    "dir": "benchmark_fit",
+    "evidence": "The user-facing strong-scaling probe `mantra benchmark-fit` (issue #86): the timed attempt count equals the production optimizer's attempts across every optimizer and the occasion and group+occasion fits, early-converged, rejected and failed slots stay honest rows, strict arms agree bitwise, a synthetic cohort is a function of its seed alone, the residual-noise multiplier never touches the fitted model, and a rank-deficient design fails the unridged local identifiability check by name. Distinct from the regression evidence in `parallel`, `optimizer_scaling` and `large_scale`; asserts structure and agreement, never a time.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-benchmark`, `-p mantra-cli --test benchmark_fit_cli`, `-p mantra-data replication`, `-p mantra-exec progress`); the request and report fixtures under `just schemas-check`"
+  },
+  {
     "dir": "bounded_variability",
     "evidence": "Bounded-domain dispersion/IOV decomposition and SHASH Rao-gated product-manifold diagnostics with exact-derivative fitting and interval coverage (issues #69, #70, #80), and the declared `bounded_variability` forms (issue #109) with recovery.",
     "tier": "every commit",

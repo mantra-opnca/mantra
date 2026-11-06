@@ -128,6 +128,7 @@ coverage:
     cargo llvm-cov clean --workspace
     RAYON_NUM_THREADS=1 cargo llvm-cov --no-report --workspace --lib --bins --tests -- --skip fixed_first_order_matches_forward_value_bit_for_bit --skip forward_value_owned_operations_are_bit_identical_to_the_allocating_ones
     RAYON_NUM_THREADS=1 cargo llvm-cov --no-report -p mantra-fit --example generic_ode_admissibility
+    mkdir -p target/llvm-cov
     cargo llvm-cov report --json --summary-only --output-path target/llvm-cov/summary.json -v 2> target/llvm-cov/report-command.txt
     cargo llvm-cov report --html
     python3 validation/scripts/coverage_merge.py . target/llvm-cov/report-command.txt --out target/llvm-cov/merged.json

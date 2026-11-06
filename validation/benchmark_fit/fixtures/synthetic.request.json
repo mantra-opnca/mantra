@@ -1,0 +1,15 @@
+{
+  "schema_version": "mantra.fit-benchmark-request/v1alpha1",
+  "fit": {"schema_version": "mantra.fit-stage-request/v1alpha1", "stage_id": "benchmark", "optimizer": "rtr"},
+  "budget": {"attempted_iterations": 2},
+  "threads": [1, 2, 4],
+  "seed": 20261105,
+  "data": {
+    "mode": "synthetic",
+    "subjects": 200,
+    "random_effects": true,
+    "residual_noise": true,
+    "residual_noise_multiplier": 1.5,
+    "start": {"source": "perturbation", "seed": 3, "magnitudes": {"fixed": 0.2, "residual": 0.1, "omega": 0.05}}
+  }
+}

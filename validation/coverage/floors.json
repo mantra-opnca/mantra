@@ -2,6 +2,7 @@
  "minimum": 90.0,
  "crates": {
   "mantra-authoring": 97.42,
+  "mantra-benchmark": 90.97,
   "mantra-cli": 96.52,
   "mantra-data": 97.62,
   "mantra-design": 94.8,
