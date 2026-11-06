@@ -1,0 +1,452 @@
+{
+  "$defs": {
+    "ArmOrder": {
+      "description": "The order the arms of one repeat run in.",
+      "oneOf": [
+        {
+          "const": "as_listed",
+          "description": "Thread counts in the order listed (ascending when none were listed), every repeat.",
+          "type": "string"
+        },
+        {
+          "const": "rotated_by_repeat",
+          "description": "The list rotated left by the repeat's index, so no thread count always runs first.",
+          "type": "string"
+        }
+      ]
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "description": "How many outer iterations each arm attempts.",
+      "properties": {
+        "attempted_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attempted_iterations"
+      ],
+      "type": "object"
+    },
+    "DataSource": {
+      "description": "Where the fit's data come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The supplied events, as bound: every subject and record state kept.",
+          "properties": {
+            "mode": {
+              "const": "actual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One frozen synthetic cohort generated from the supplied events as a design template.",
+          "properties": {
+            "allow_unverified_identifiability": {
+              "default": false,
+              "description": "Time the cohort although the check could not label it identifiable (an unsupported or\nindeterminate operator). A rank-deficient verdict is never overridden.",
+              "type": "boolean"
+            },
+            "identifiability": {
+              "$ref": "#/$defs/IdentifiabilitySpec",
+              "default": {
+                "seed": 20261105,
+                "virtual_subjects": 64
+              },
+              "description": "The local identifiability check at the generating truth."
+            },
+            "mode": {
+              "const": "synthetic",
+              "type": "string"
+            },
+            "random_effects": {
+              "description": "Whether random effects are drawn (otherwise every subject is typical).",
+              "type": "boolean"
+            },
+            "residual_noise": {
+              "description": "Whether residual noise is added to the simulated observations.",
+              "type": "boolean"
+            },
+            "residual_noise_multiplier": {
+              "default": 1.0,
+              "description": "Scales the generative copy's residual parameters, and only that copy. Recorded there.",
+              "format": "double",
+              "type": "number"
+            },
+            "start": {
+              "$ref": "#/$defs/StartSpec",
+              "default": {
+                "source": "model"
+              },
+              "description": "The fit's starting estimates."
+            },
+            "subjects": {
+              "description": "Target number of subjects: the template's subjects replicated round-robin under new ids.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "mode",
+            "subjects",
+            "random_effects",
+            "residual_noise"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IdentifiabilitySpec": {
+      "additionalProperties": false,
+      "description": "The unridged information operator checked at the truth before timing.",
+      "properties": {
+        "seed": {
+          "default": 20261105,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "virtual_subjects": {
+          "default": 64,
+          "description": "Virtual subjects of the Monte Carlo expected score information.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "LatentStructureSettings": {
+      "additionalProperties": false,
+      "description": "What a structured fit is asked beyond the shared [`FitConfig`]: the occasion fitter's inner\ntreatment and metric density, and every structured fitter's log-determinant step. `None` is the fitter's default;\na value given for a structure that does not read it is refused by name, never dropped.",
+      "properties": {
+        "logdet_step": {
+          "description": "The central finite-difference step of the Laplace log-determinant's gradient; default\n[`DEFAULT_LOGDET_STEP`]. The occasion fitter differences along the mode's linearized path\n(`LinearizedModeCentralFiniteDifference`, issue #257).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "occasion_inner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionInnerTreatment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The occasion fitter's inner treatment of each subject's mode search; default\n[`OccasionInnerTreatment::WarmStartWithPredictor`]."
+        },
+        "occasion_metric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionMetricDensity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The occasion fitter's metric density; default [`OccasionMetricDensity::BlockDiagonal`]."
+        }
+      },
+      "type": "object"
+    },
+    "OccasionInnerTreatment": {
+      "description": "How each subject's `[eta; kappa]` mode search is treated inside the outer loop — issue #21's\narms, on one outer loop.",
+      "oneOf": [
+        {
+          "const": "cold_start",
+          "description": "Every mode search starts from zero (nested profiling as every Stage 2 evaluation ran it).",
+          "type": "string"
+        },
+        {
+          "const": "warm_start",
+          "description": "Every mode search starts from the subject's last accepted mode.",
+          "type": "string"
+        },
+        {
+          "const": "warm_start_with_predictor",
+          "description": "Warm start, and each trial's seed is the first-order implicit-function-theorem prediction\n`x_hat + d(x_hat)/d(theta) · delta_theta` from the last accepted point: the latent row of\nthe joint Newton step, used as a seed.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The joint (`theta`, `x`) Newton step with the inner search capped at\n`max_inner_iterations` when the closure is evaluated: the population gradient carries the\narrow correction `-Q_thetax H_xx^-1 g_x` for the unconverged latent residual, and the seed is\nthe predicted latent row. Acceptance still re-converges every mode against the exact\nobjective (the marginal objective is only defined at converged modes), so this is a\nsimultaneous *direction*, not a simultaneous estimator.",
+          "properties": {
+            "inexact_inner": {
+              "properties": {
+                "max_inner_iterations": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "max_inner_iterations"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "inexact_inner"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionMetricDensity": {
+      "description": "The occasion fit's metric: its diagonal blocks alone, or with the cross blocks among the\ncovariance and residual coordinates that the expected information already computes (issue\n#185). Neither has a block between the fixed effects and a covariance: the expected\ninformation at `latent = 0` has none.",
+      "oneOf": [
+        {
+          "const": "block_diagonal",
+          "description": "`[fixed; omega; pi; rho; residual]`, every cross block dropped.",
+          "type": "string"
+        },
+        {
+          "const": "dense",
+          "description": "The fixed block, and one dense block over `[omega; pi; rho; residual]` with the six cross\nblocks among them. Refused on a plan whose metric is a Monte Carlo score outer product,\nwhich keeps only its diagonal blocks.",
+          "type": "string"
+        }
+      ]
+    },
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        },
+        {
+          "const": "gage",
+          "description": "A population search (issue #306): a real-coded genetic algorithm with\npopulation-management operators over a declared box of chart coordinates. Opt-in only;\nneeds a search request (`FitConfig::global_search`). `docs/global-start.md`.",
+          "type": "string"
+        },
+        {
+          "const": "cma-es",
+          "description": "A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over\na declared box of chart coordinates. Opt-in only; needs a search request.",
+          "type": "string"
+        },
+        {
+          "const": "multistart",
+          "description": "Local fits from scrambled Sobol' points in a declared box of chart coordinates (issue\n#306), the best converged one the result. Opt-in only; needs a search request whose polish\nnames the local optimizer.",
+          "type": "string"
+        },
+        {
+          "const": "full-fisher-rao-trust-region",
+          "description": "The first-order Fisher-Rao recovery step (issue #305): the natural-gradient step of the\n`FirstOrderGaussianContinuous` objective in its own full Fisher metric, inside a trust\nregion of that metric. Opt-in only; optimizes only that objective, and runs through\n`fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "iterative-two-stage",
+          "description": "The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian\nE-step at each subject's conditional mode, a moment update of Omega and a declared\nsurrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`\nstage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        }
+      ]
+    },
+    "StageFitRequest": {
+      "additionalProperties": false,
+      "description": "One stage's fit settings as a document: what `mantra fit --stage-request` runs, the form a\nproject's stage attempt takes (issue #305). The optimizer and the whole configuration come\nfrom the document and from nowhere else.",
+      "properties": {
+        "config": {
+          "default": {
+            "finite_difference_step": 0.0001,
+            "gradient_tolerance": 0.00001,
+            "initial_step": 1.0,
+            "max_iterations": 30,
+            "metric_ridge": 1e-6,
+            "objective_tolerance": 0.0001,
+            "plateau_gradient_multiplier": 100.0
+          }
+        },
+        "latent_structure": {
+          "$ref": "#/$defs/LatentStructureSettings",
+          "description": "The structured fitter's own settings (issue #315), as [`StageRequest::latent_structure`]."
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "stage_id",
+        "optimizer"
+      ],
+      "type": "object"
+    },
+    "StartSpec": {
+      "description": "The starting estimates of a synthetic benchmark's fits, separate from the generating truth.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The supplied model's own values (which are also the generating truth).",
+          "properties": {
+            "source": {
+              "const": "model",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The values of a start package given on the command line (`--start-package`).",
+          "properties": {
+            "source": {
+              "const": "package",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The truth displaced in fitted chart coordinates by a seeded draw, each coordinate by the\nmagnitude declared for it, else for its class.",
+          "properties": {
+            "magnitudes": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "Magnitudes in chart units, keyed by a coordinate label or by a class\n(`fixed`, `residual`, `omega`).",
+              "type": "object"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "source": {
+              "const": "perturbation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "seed",
+            "magnitudes"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Warmup": {
+      "description": "What is done before an arm's timed attempts to keep first-use costs out of them.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "Nothing: the first attempt of each arm may carry first-use costs.",
+          "type": "string"
+        },
+        {
+          "const": "prewarm_pool",
+          "description": "Build the arm's worker pool before the fit starts; no fit work is done.",
+          "type": "string"
+        },
+        {
+          "const": "discard_first_attempt",
+          "description": "Run the arm as usual and mark its first attempt excluded from the summary; the raw time is\nkept.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.fit-benchmark-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.fit-benchmark-request/v1alpha1`.",
+  "properties": {
+    "arm_order": {
+      "$ref": "#/$defs/ArmOrder",
+      "default": "as_listed"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget",
+      "default": {
+        "attempted_iterations": 3
+      }
+    },
+    "data": {
+      "$ref": "#/$defs/DataSource"
+    },
+    "fit": {
+      "$ref": "#/$defs/StageFitRequest",
+      "description": "The declared fit: optimizer and configuration exactly as a fit stage states them. Its\n`max_iterations` is replaced, and recorded, by the budget."
+    },
+    "repeats": {
+      "default": 1,
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.fit-benchmark-request/v1alpha1"
+    },
+    "seed": {
+      "description": "Seeds whatever the benchmark itself draws (the synthetic cohort).",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "threads": {
+      "description": "Thread counts, in the order they run. Absent: every integer from 1 through the logical\nparallelism available to this process.",
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "warmup": {
+      "$ref": "#/$defs/Warmup",
+      "default": "prewarm_pool"
+    }
+  },
+  "required": [
+    "schema_version",
+    "fit",
+    "seed",
+    "data"
+  ],
+  "title": "MANTRA fit benchmark request",
+  "type": "object"
+}

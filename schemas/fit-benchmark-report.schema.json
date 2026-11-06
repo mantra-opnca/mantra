@@ -1,0 +1,1548 @@
+{
+  "$defs": {
+    "AgreementRecord": {
+      "description": "How the arms' numerical results agree.",
+      "properties": {
+        "bitwise_identical_objective_and_estimates": {
+          "description": "Strict mode promises bitwise agreement across thread counts.",
+          "type": "boolean"
+        },
+        "declared_tolerance": {
+          "description": "The tolerance a relaxed run is held to, named; null in strict mode.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_relative_objective_difference": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "numerical_mode": {
+          "type": "string"
+        },
+        "within_contract": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "numerical_mode",
+        "bitwise_identical_objective_and_estimates",
+        "within_contract"
+      ],
+      "type": "object"
+    },
+    "ArmOrder": {
+      "description": "The order the arms of one repeat run in.",
+      "oneOf": [
+        {
+          "const": "as_listed",
+          "description": "Thread counts in the order listed (ascending when none were listed), every repeat.",
+          "type": "string"
+        },
+        {
+          "const": "rotated_by_repeat",
+          "description": "The list rotated left by the repeat's index, so no thread count always runs first.",
+          "type": "string"
+        }
+      ]
+    },
+    "ArmRecord": {
+      "description": "One requested arm and repeat. A slot that did not complete keeps its place, its reason and\nthe time it took; its per-attempt measurements are null, never zero.",
+      "properties": {
+        "attempt_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "attempts": {
+          "description": "Every attempted outer iteration the production driver reported, in order; null when the\narm did not complete.",
+          "items": {
+            "$ref": "#/$defs/AttemptRecord"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "attempts_before_failure": {
+          "description": "Attempts a failed fit had reported before it failed; they are not measurements of a\ncompleted arm.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "conditional_hessian_audit": true,
+        "converged": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "estimates_digest": {
+          "description": "The canonical hash of the fitted model's document.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "finish_seconds": {
+          "description": "Seconds from the last attempt to the fit's return.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fit_seconds": {
+          "description": "Wall-clock seconds of the whole fit call, whether or not it completed.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "objective_bits": {
+          "description": "The bits of `objective`, so strict-mode agreement is checkable without a text round trip.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "preparation_seconds": {
+          "description": "Seconds to prepare the arm (policy, resolution, warm-up), outside the fit.",
+          "format": "double",
+          "type": "number"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repeat": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "setup_seconds": {
+          "description": "Seconds from the fit's start to its first attempt: initial evaluation and derivatives.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ArmStatus"
+        },
+        "stop_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subjects_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subjects_total": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "work": {
+          "description": "The work the attempts did, summed from the trace's evaluation counts."
+        }
+      },
+      "required": [
+        "repeat",
+        "threads",
+        "status",
+        "preparation_seconds",
+        "fit_seconds",
+        "subjects_total"
+      ],
+      "type": "object"
+    },
+    "ArmStatus": {
+      "oneOf": [
+        {
+          "const": "completed",
+          "description": "The fit ran and returned.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The fit ran and failed with a named error.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The arm was refused before it ran.",
+          "type": "string"
+        }
+      ]
+    },
+    "AttemptRecord": {
+      "description": "One measured attempted outer iteration.",
+      "properties": {
+        "attempt": {
+          "description": "Position among the attempts of the arm, from 0; the trace's own `iteration` index.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excluded_from_summary": {
+          "default": false,
+          "description": "True where the warm-up policy leaves this attempt out of the summary; the raw time stays.",
+          "type": "boolean"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "seconds": {
+          "description": "Wall-clock seconds of this attempt alone.",
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "description": "`accepted`, or the trace's name for why no step was accepted.",
+          "type": "string"
+        },
+        "step": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "attempt",
+        "seconds",
+        "status",
+        "objective",
+        "gradient_norm",
+        "step"
+      ],
+      "type": "object"
+    },
+    "Comparability": {
+      "oneOf": [
+        {
+          "properties": {
+            "state": {
+              "const": "comparable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not compared with the one-thread arm, and why.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "not_comparable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoordinateDisplacement": {
+      "description": "One coordinate of the starting estimates, in the fitted chart.",
+      "properties": {
+        "class": {
+          "description": "`fixed`, `residual` or `omega`.",
+          "type": "string"
+        },
+        "coordinate": {
+          "type": "string"
+        },
+        "displacement": {
+          "description": "`start - truth`, in chart units. Not observation noise, and not \"distance from truth\" in\nany other sense.",
+          "format": "double",
+          "type": "number"
+        },
+        "magnitude": {
+          "description": "The declared magnitude, for a perturbation.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "truth": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "class",
+        "truth",
+        "start",
+        "displacement"
+      ],
+      "type": "object"
+    },
+    "DataRecord": {
+      "description": "The data the fit ran on.",
+      "properties": {
+        "events_fingerprint": {
+          "description": "The semantic fingerprint of the events the fit was given (the cohort itself for synthetic).",
+          "type": "string"
+        },
+        "mode": {
+          "description": "`actual` or `synthetic`.",
+          "type": "string"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "synthetic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SyntheticRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "subjects",
+        "records",
+        "events_fingerprint"
+      ],
+      "type": "object"
+    },
+    "Digests": {
+      "properties": {
+        "events": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "events",
+        "request"
+      ],
+      "type": "object"
+    },
+    "EtaOptimizerMode": {
+      "description": "Which curvature (and step mechanism) the per-subject conditional-mode (EBE) search uses.\n`DampedNewton` (the original, still-default behavior) uses the full exact observed Hessian of\nthe subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing) and a Cholesky-damped Newton direction with backtracking line search.\n`FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block,\npaired with the same damped-Newton/backtracking step mechanism as `DampedNewton`.\n`TrustRegion` keeps `DampedNewton`'s exact observed Hessian but replaces the step mechanism\nwith plain (non-Riemannian) Steihaug-Toint truncated CG on a trust-region subproblem — the\nsame algorithm family as the population-level `OptimizerKind::Rtr`, specialized to the flat,\nsingle-chart per-subject eta coordinate (no metric/retraction machinery needed there, since\nthere is no heterogeneous-chart problem to correct for at this scale); it handles indefinite\ncurvature natively via the negative-curvature boundary rule instead of Cholesky damping. Every\nmode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
+      "enum": [
+        "damped_newton",
+        "fisher_scoring",
+        "trust_region"
+      ],
+      "type": "string"
+    },
+    "EtaPredictorMode": {
+      "description": "Selects whether the conditional-mode search's warm-start seed is refined by the IFT\npredictor-corrector spike (issue #138): a first-order Taylor prediction\n`eta_hat_accepted + d(eta_hat)/d(theta) * delta_theta` from the last accepted point, used only\nto *propose* a starting point for the existing exact damped-Newton corrector — the corrector's\nown stationarity/curvature checks remain the sole authority over convergence, and a non-finite\nor otherwise unusable prediction always falls back to the plain last-accepted-`eta_hat` seed\n(or cold start), never to a hard failure. `#[default]` is `Off`: this is an opt-in research\nspike, not a default-on behavior change, per the issue's own decision-gate framing. Requires\n`LaplaceGradientBackend::FullImplicitClosure` — `ImplicitAdjoint` deliberately never forms\n`d(eta_hat)/d(theta)` (that is the entire point of the adjoint trick), so combining it with a\nnon-`Off` predictor mode is rejected rather than silently no-op'd.",
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "No predictor: every conditional-mode search is seeded from the plain last-accepted\n`eta_hat` (issue #118), exactly as before this spike.",
+          "type": "string"
+        },
+        {
+          "const": "accepted_step",
+          "description": "Predict the seed for the next outer iteration's accepted candidate from the last accepted\npoint's mode sensitivity, but reseed rejected line-search trials from the plain\nlast-accepted `eta_hat` as before.",
+          "type": "string"
+        },
+        {
+          "const": "accepted_step_and_line_search",
+          "description": "`AcceptedStep`, plus also predict each line-search trial's seed from the same accepted\nbase and that trial's own `delta_theta` (`alpha * direction`), instead of reseeding every\ntrial from the same stale last-accepted `eta_hat` regardless of how far it moved.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExecutionPolicy": {
+      "additionalProperties": false,
+      "description": "How a result may be computed, as opposed to what is computed (issue #17). The number of\nthreads is not here on purpose: it never changes a result.",
+      "properties": {
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode",
+          "default": "strict"
+        }
+      },
+      "type": "object"
+    },
+    "FitRecord": {
+      "description": "The declared fit and the runtime policy held across arms.",
+      "properties": {
+        "attempted_iteration_budget": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "config": true,
+        "configured_max_iterations": {
+          "description": "The `max_iterations` the request's fit configuration carried, replaced by the budget.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lanes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "latent_structure": {
+          "type": "string"
+        },
+        "marginal_approximation": {
+          "$ref": "#/$defs/MarginalApproximation",
+          "description": "The marginal approximation the request declared (`kind`, and its node grid when it is an\nadaptive Gauss-Hermite objective)."
+        },
+        "numerical_mode": {
+          "type": "string"
+        },
+        "objective": {
+          "description": "The objective by its own name (`LaplaceContinuous`, an AGQ objective with its grid,\n`map(<objective>)`), never \"the likelihood\".",
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "runtime_policy": {
+          "$ref": "#/$defs/RuntimePolicy",
+          "description": "The runtime policy every arm ran under but for `num_threads`."
+        }
+      },
+      "required": [
+        "optimizer",
+        "objective",
+        "marginal_approximation",
+        "latent_structure",
+        "configured_max_iterations",
+        "attempted_iteration_budget",
+        "config",
+        "numerical_mode",
+        "runtime_policy"
+      ],
+      "type": "object"
+    },
+    "GenericOdeBackendChoice": {
+      "description": "Which backend executes a `generic_ode` component (issue #139); see\n[`GenericOdeSolverPolicy::backend`].",
+      "oneOf": [
+        {
+          "const": "auto",
+          "description": "The backend compilation resolved.",
+          "type": "string"
+        },
+        {
+          "const": "integrator",
+          "description": "The integrator, also for a component proved affine in its state.",
+          "type": "string"
+        }
+      ]
+    },
+    "GenericOdeSolverMethod": {
+      "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the conservative,\nuniversally applicable method and the default at every order except `second_order`; `Auto`\n(issue #251) is the default there. `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures.\n`Tsit45`/`Esdirk34`/`Rodas4` remain explicit research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.\n\n`Auto` (issue #251) runs the explicit `Tsit45` stepper and, if that solve fails with a typed\nstiffness symptom (`OdeSolverFailureKind::StepBudgetExceeded` or `MinimumStepSizeReached`),\nre-solves the same segment with `Bdf`. It is stateless and deterministic: the same inputs\nalways take the same path, and a non-stiffness failure (a non-finite state, say) propagates\nunchanged. The reason it exists: at the same `rtol`, `bdf`'s global error is roughly 100x\n`tsit45`'s on a non-stiff model, and the conditional-mode search runs on the second-order\nsolve, so `bdf` there moves the reported mode (`validation/generic_ode_stepper_default/`).\nA stiff model pays for the failed explicit attempt before falling back. Supported at\n`value_only`, `first_order`, `second_order` and `higher_order` solves; the paths that cannot\nbe retried (window integrals, output integrals) reject it explicitly, and the checkpointed\nadjoint still requires `bdf` at `first_order`.",
+      "oneOf": [
+        {
+          "enum": [
+            "bdf",
+            "tsit45",
+            "esdirk34",
+            "rodas4"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "Issue #251: `Tsit45`, falling back to `Bdf` on a typed stiffness failure. See the type docs.",
+          "type": "string"
+        },
+        {
+          "const": "rodas4_jet",
+          "description": "Issue #145: the same Rodas4 tableau as `Rodas4`, but propagated through a\nphysical-ODE-state-width jet-valued state (`ForwardValue`/`SecondOrderDual`/\n`HigherOrderDual`) instead of a widened scalar sensitivity system — the Jacobian needed is\n`n_phys x n_phys`, independent of joint (fixed-effect + eta) dimension, avoiding the\nwidened system's documented Jacobian-cost blowup at high dimension (issue #137). At\n`second_order`, the stage-matrix linear solve automatically dispatches to whichever of two\nvalidated formulations is faster for the physical dimension at hand — a direct jet-valued\nLU below a measured crossover, primal-factorization reuse above it (see\n`mantra_engine::rodas4_jet`/`rodas4_jet_primal`'s own module docs) — with no user-visible\neffect beyond wall time. Implemented at `first_order`/`second_order`/`higher_order` — not\n`value_only`, a permanent scope boundary: there is no dual/jet content to propagate at\nthat order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.",
+          "type": "string"
+        }
+      ]
+    },
+    "GenericOdeSolverPolicy": {
+      "additionalProperties": false,
+      "description": "Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is\ninsufficient because the physical ODE and its forward-over-forward augmented derivative\nsystems need not share the same stiffness characteristics — e.g. a non-stiff physical model's\nsecond-order augmented system can still be effectively stiff. Field names mirror\n`mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so\nthe mapping from policy to call site is unambiguous.\n\nDefaults (issue #251): `bdf` at `value_only`, `first_order` and `higher_order`, and `auto`\n(`tsit45` with a `bdf` fallback) at `second_order`. The measurement behind it\n(`validation/generic_ode_stepper_default/README.md`): every bit of the conditional mode's\nsolver error comes from the second-order solve, and `tsit45` there is more accurate at the same\n`rtol` and no slower on non-stiff models, while the other orders show no such gain.",
+      "properties": {
+        "backend": {
+          "$ref": "#/$defs/GenericOdeBackendChoice",
+          "description": "Which backend executes a `generic_ode` component (issue #139): the one compilation resolved\n(`auto`, the default: the matrix exponential for a component proved affine in its state,\nthe integrator otherwise), or the integrator whatever compilation proved. Omitted from a\nserialized policy at its default."
+        },
+        "first_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "higher_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "second_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "auto"
+        },
+        "tolerances": {
+          "$ref": "#/$defs/GenericOdeTolerances",
+          "default": {
+            "atol": 1e-10,
+            "deriv_atol_factor": 100.0,
+            "rtol": 1e-8
+          },
+          "description": "Error tolerances every `generic_ode` solve runs at (issue #251, #253)."
+        },
+        "value_only": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        }
+      },
+      "type": "object"
+    },
+    "GenericOdeTolerances": {
+      "additionalProperties": false,
+      "description": "Relative and absolute error tolerances of the `generic_ode` integrator. `rtol` and `atol` are\nshared by every solve order (value, first, second and higher); the second- and higher-order\nsolves additionally carry derivative slots (gradient and Hessian pieces of each compartment),\nwhose absolute tolerance is `deriv_atol_factor * atol` (issue #256, gate C) while their value\nslots keep `atol` and `rtol` is untouched. The default, `rtol = 1e-8` and `atol = 1e-10`, is the\nmid-range of the sweep in `validation/solver-spike/README.md`.\n\n`deriv_atol_factor` is relative to `atol`, so tightening or loosening `atol` moves the derivative\nslots with it and there is no absolute floor. `rtol` governs a derivative slot only where its\nmagnitude exceeds `deriv_atol_factor * atol / rtol` (about 1 at the defaults); below that the\nabsolute term decides. A factor of 1 reproduces every result computed before the factor existed,\nbit for bit.\n\nLoosening it is an explicit accuracy trade (`validation/generic_ode_speed/README.md` section 0\nmeasures the wall time and the shift in the optimum); it also moves the conditional-mode\nsearch's objective noise floor, which is derived from `rtol`. The adjoint-gradient primitive\n(`conditional_nll_adjoint_gradient`, issue #128) runs at its own tighter tolerances and ignores\nthis setting, as do the first-order directional solves (`solve_ode_*_directional`), which no default fit\nor uncertainty run reaches (zero solves in the benchmark fits, README section 5.12).",
+      "properties": {
+        "atol": {
+          "default": 1e-10,
+          "format": "double",
+          "type": "number"
+        },
+        "deriv_atol_factor": {
+          "default": 100.0,
+          "format": "double",
+          "type": "number"
+        },
+        "rtol": {
+          "default": 1e-8,
+          "format": "double",
+          "type": "number"
+        },
+        "state_atol": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Absolute tolerances of named states, in place of `atol` for those states (issue #34): a\nstate whose natural size is orders of magnitude from the others' (a composite's PK amounts\nbeside a PD response) can be held to a tolerance of its own. A derivative slot of a named\nstate takes the state's own value times `deriv_atol_factor`. A name that is not a state of\nthe solve is an error when the solve starts. Empty by default, and omitted then, so every\nexisting policy solves as before.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Hardware": {
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "logical_parallelism": {
+          "description": "`std::thread::available_parallelism` of this process at the time of the run.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "os": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "arch",
+        "logical_parallelism"
+      ],
+      "type": "object"
+    },
+    "LaplaceGradientBackend": {
+      "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. The concrete variants differentiate the same objective and retain the conditional\nmode's dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.\n\n`Auto` (the default, issue #253) is not a third algorithm but a request to pick one when a fit\nstarts: `mantra_fit::fit_with_optimizer` resolves it to `ImplicitAdjoint` for a `generic_ode`\nplan under `bfgs`/`lbfgs`/`rbfgs` (measured 2.5-6x faster there, `validation/generic_ode_speed`)\nand to `FullImplicitClosure` everywhere else — `rtr` (whose matrix-free Hessian action makes\nthe adjoint 3.5-4x slower), the other optimizers, `eta_predictor != off`, `population_mixture`\nplans, and every analytical or matrix-exponential kernel, which therefore run exactly as\nbefore. The concrete choice is reported in `FitResult::laplace_gradient_backend`. Every other\nconsumer (information, uncertainty, geometry) treats `Auto` as `FullImplicitClosure`; an\nexplicit `FullImplicitClosure` or `ImplicitAdjoint` is never overridden.",
+      "enum": [
+        "auto",
+        "full_implicit_closure",
+        "implicit_adjoint"
+      ],
+      "type": "string"
+    },
+    "MarginalApproximation": {
+      "description": "How the subject-level marginal integral of the population objective is approximated.",
+      "oneOf": [
+        {
+          "description": "The one-node Laplace term `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi` (default).",
+          "properties": {
+            "kind": {
+              "const": "laplace_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
+          "properties": {
+            "grid_factor": {
+              "$ref": "#/$defs/GridFactor",
+              "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."
+            },
+            "kind": {
+              "const": "adaptive_gauss_hermite_continuous",
+              "type": "string"
+            },
+            "nodes_per_dimension": {
+              "format": "uint",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "nodes_per_dimension"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The one-node Laplace term at the exact conditional mode with the conditional Hessian\nreplaced by the expected information of the observations there plus the prior's,\n`Q(eta_hat) + 1/2 ln|Omega^-1 + sum_j w_j g_j g_j^T| - q/2 ln 2 pi`, `g_j` the record's\nprediction gradient in eta and `w_j` its Fisher weight (issue #222, `docs/lower-laplace.md`).",
+          "properties": {
+            "kind": {
+              "const": "laplace_expected_curvature_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionLatentTreatmentMode": {
+      "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — the occasion-level fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
+      "oneOf": [
+        {
+          "const": "production",
+          "description": "`mantra_engine::composed_latent_treatment::ComposedLatentTreatmentPolicy::production()` —\nDecision Gate 1's chosen defaults (issue #52 Stage 2).",
+          "type": "string"
+        },
+        {
+          "const": "joint_laplace",
+          "description": "Full-width `joint_laplace`: every kappa coordinate searched, no screening, no structural\nmarginalization, no block-elimination carrier. Exact but expensive at cohort scale\n(`validation/iov/README.md`) — a reference/debugging treatment, not the production default.",
+          "type": "string"
+        }
+      ]
+    },
+    "PreflightRecord": {
+      "description": "The record of one check.",
+      "properties": {
+        "declaration": {
+          "description": "The operator's own declaration: expectation, random-effect treatment, chart, censoring and\nmissing treatment, regularization (none), Monte Carlo draws and seed."
+        },
+        "diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "failed_draws": {
+          "description": "Draws or virtual subjects that failed, and every other note that capped the verdict.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "free_coordinates": {
+          "description": "Every free coordinate the operator covers, in the operator's order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "held": {
+          "description": "The held-parameter request, listed and excluded from the rank test."
+        },
+        "labelled_identifiable": {
+          "description": "True only for a full-rank verdict.",
+          "type": "boolean"
+        },
+        "objective": {
+          "description": "The objective the fit minimizes, by name.",
+          "type": "string"
+        },
+        "operator": {
+          "description": "The named operator, or the operator that would have been named.",
+          "type": "string"
+        },
+        "rank_cutoff_relative": {
+          "description": "The null cutoff as a fraction of the largest eigenvalue.",
+          "format": "double",
+          "type": "number"
+        },
+        "request": {
+          "description": "The request the operator was evaluated under, as run."
+        },
+        "seconds": {
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spectrum": true,
+        "statement": {
+          "type": "string"
+        },
+        "unavailable_reason": {
+          "description": "Why no spectrum exists, where none does.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verdict": {
+          "$ref": "#/$defs/PreflightVerdict"
+        },
+        "virtual_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "verdict",
+        "labelled_identifiable",
+        "statement",
+        "operator",
+        "objective",
+        "free_coordinates",
+        "virtual_subjects",
+        "seed",
+        "rank_cutoff_relative",
+        "failed_draws",
+        "diagnostics",
+        "seconds"
+      ],
+      "type": "object"
+    },
+    "PreflightVerdict": {
+      "description": "The check's verdict. Only the first two let the cohort be called locally full rank.",
+      "oneOf": [
+        {
+          "const": "locally_full_rank",
+          "description": "Full numerical rank at the null cutoff.",
+          "type": "string"
+        },
+        {
+          "const": "locally_full_rank_with_weak_directions",
+          "description": "Full numerical rank, with directions below the weak cutoff.",
+          "type": "string"
+        },
+        {
+          "const": "rank_deficient",
+          "description": "At least one direction is null: the design cannot inform every free coordinate.",
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The Monte Carlo operator could not settle a direction or a draw failed.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported",
+          "description": "No supported operator exists for this objective or plan, or the check failed.",
+          "type": "string"
+        }
+      ]
+    },
+    "Refusal": {
+      "description": "One refusal: a stable code and the sentence behind it.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ReplicaLineage": {
+      "description": "Which template subject a replica was copied from.",
+      "properties": {
+        "pass": {
+          "description": "The pass over the template this replica belongs to, from 1.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "template_subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "template_subject",
+        "pass"
+      ],
+      "type": "object"
+    },
+    "ReportStatus": {
+      "oneOf": [
+        {
+          "const": "completed",
+          "description": "At least one usable comparison exists.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The request was refused by name before any timing.",
+          "type": "string"
+        },
+        {
+          "const": "no_usable_comparison",
+          "description": "Timing ran, but no arm gives a usable comparison.",
+          "type": "string"
+        }
+      ]
+    },
+    "RtrCurvature": {
+      "description": "Which curvature the population `rtr` fitter's trust-region model uses (issue #256, gate A;\n`validation/generic_ode_speed/README.md` section 5.13). Only `OptimizerKind::Rtr` with the dense\n`FullImplicitClosure` backend reads it; any other optimizer rejects a non-default value, and\nreported uncertainty always uses the exact Hessian whatever this says.",
+      "oneOf": [
+        {
+          "const": "exact",
+          "description": "The exact Hessian of the Laplace objective every iteration, including the exact Hessian of\n`0.5 log det H_i`, which needs a Hessian-graded fourth-order jet per subject. The default\nand the historical behavior, bit for bit.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive",
+          "description": "Start from the Hessian without the `0.5 log det H_i` curvature (its gradient stays exact,\nand only the narrow third-order jet is solved), and fall back to `Exact` for the rest of the\nfit once three consecutive accepted steps each mispredict the exact gradient change by more\nthan 10% (`||y - 0.5 (H_k + H_k+1) s|| / ||y||`). Measured on the `generic_ode` benchmark\ncases at about -39% wall time and the same optimum; on analytic kernels the cheap phase can\nchange the path, and one start of one measured case (`warfarin_ss_prehistory`) that\nconverges under `Exact` errors under this setting. Requires `laplace_gradient_backend`\nother than `implicit-adjoint` and a plan without `population_mixture`; those combinations\nare rejected, not silently ignored. It composes with `eta_predictor`: the sensitivity\nclosure then assembles the same cheap Hessian.",
+          "type": "string"
+        }
+      ]
+    },
+    "RuntimePolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_subject_failures": {
+          "default": false,
+          "type": "boolean"
+        },
+        "eta_max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eta_optimizer": {
+          "$ref": "#/$defs/EtaOptimizerMode",
+          "default": "damped_newton"
+        },
+        "eta_predictor": {
+          "$ref": "#/$defs/EtaPredictorMode",
+          "default": "off"
+        },
+        "eta_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionPolicy",
+          "description": "How results may be computed (issue #17): the numerical mode. Never part of the model\npackage or its hashes."
+        },
+        "generic_ode_solver": {
+          "$ref": "#/$defs/GenericOdeSolverPolicy",
+          "default": {
+            "first_order": "bdf",
+            "higher_order": "bdf",
+            "second_order": "auto",
+            "tolerances": {
+              "atol": 1e-10,
+              "deriv_atol_factor": 100.0,
+              "rtol": 1e-8
+            },
+            "value_only": "bdf"
+          }
+        },
+        "identifiability_threshold": {
+          "default": 0.01,
+          "format": "double",
+          "type": "number"
+        },
+        "lanes": {
+          "description": "How many subjects one kernel pass may carry, one per lane (issue #17): 2, 4 or 8, or\nunset (or 1) for a pass per subject. Like the thread count it never changes a result,\nonly how it is computed; a pass that has no lane form is taken per subject, a pass\ncarries fewer lanes where the full count would leave a thread without a task, and a fit\nreports how many passes were in lanes. Any other count is an error in a fit and in every\noperation that takes passes in lanes.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laplace_gradient_backend": {
+          "$ref": "#/$defs/LaplaceGradientBackend",
+          "default": "auto"
+        },
+        "max_quadrature_points_per_subject": {
+          "description": "Resource guard for an adaptive Gauss-Hermite request (issue #252): the largest `n^q` tensor\ngrid one subject may evaluate. It only accepts or refuses a requested analysis; it never\nreduces the requested node count, which is part of the analysis request, not of runtime\npolicy.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "num_threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "occasion_latent_treatment": {
+          "$ref": "#/$defs/OccasionLatentTreatmentMode",
+          "default": "production",
+          "description": "Which latent treatment a pure forward evaluation uses for an occasion-block model (issue\n#52 Stage 4). See [`OccasionLatentTreatmentMode`]'s own doc comment for why this does not\napply to the occasion-level fit."
+        },
+        "retry_captured_subjects": {
+          "default": true,
+          "type": "boolean"
+        },
+        "rtr_curvature": {
+          "$ref": "#/$defs/RtrCurvature",
+          "description": "The curvature `rtr` builds its trust-region model from (issue #256). See [`RtrCurvature`]."
+        },
+        "unidentifiable_eta_policy": {
+          "$ref": "#/$defs/UnidentifiableEtaPolicy",
+          "default": "ignore"
+        }
+      },
+      "required": [
+        "eta_tolerance",
+        "eta_max_iterations"
+      ],
+      "type": "object"
+    },
+    "ScheduleRecord": {
+      "properties": {
+        "arm_order": {
+          "$ref": "#/$defs/ArmOrder"
+        },
+        "order": {
+          "description": "The order the slots ran in.",
+          "items": {
+            "$ref": "#/$defs/ScheduledArm"
+          },
+          "type": "array"
+        },
+        "repeats": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested_threads": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "warmup": {
+          "$ref": "#/$defs/Warmup"
+        }
+      },
+      "required": [
+        "arm_order",
+        "warmup",
+        "repeats",
+        "requested_threads",
+        "order"
+      ],
+      "type": "object"
+    },
+    "ScheduledArm": {
+      "properties": {
+        "repeat": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "repeat",
+        "threads"
+      ],
+      "type": "object"
+    },
+    "SimulationTasks": {
+      "description": "The record of one simulation's tasks: every subject of the cohort is one.",
+      "properties": {
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tasks": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tasks",
+        "failed",
+        "failures"
+      ],
+      "type": "object"
+    },
+    "Spread": {
+      "properties": {
+        "max": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": "number"
+        },
+        "min": {
+          "format": "double",
+          "type": "number"
+        },
+        "q1": {
+          "format": "double",
+          "type": "number"
+        },
+        "q3": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "min",
+        "q1",
+        "median",
+        "q3",
+        "max"
+      ],
+      "type": "object"
+    },
+    "StartRecord": {
+      "description": "The starting estimates and how they differ from the truth.",
+      "properties": {
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/CoordinateDisplacement"
+          },
+          "type": "array"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "`model`, `package` or `perturbation`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "SummaryRecord": {
+      "properties": {
+        "agreement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgreementRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "baseline_threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "Always [`SUMMARY_LABEL`].",
+          "type": "string"
+        },
+        "limits": {
+          "type": "string"
+        },
+        "per_threads": {
+          "items": {
+            "$ref": "#/$defs/ThreadSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "per_threads",
+        "limits"
+      ],
+      "type": "object"
+    },
+    "SyntheticRecord": {
+      "description": "What generated the cohort.",
+      "properties": {
+        "cohort_fingerprint": {
+          "description": "The semantic fingerprint of the generated cohort.",
+          "type": "string"
+        },
+        "fitted_residual_parameters": {
+          "description": "The fitted model's residual parameters, which the multiplier never changes.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "generative_model_hash": {
+          "description": "Hash of the generating copy, which carries the multiplier.",
+          "type": "string"
+        },
+        "generative_residual_parameters": {
+          "description": "The generating copy's residual parameters, after the multiplier.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "random_effects_drawn": {
+          "type": "boolean"
+        },
+        "record_states": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The template's observation-class records by simulated state (`observed`, `censored`,\n`missing`, `excluded`, `aggregate`): none is merged into another or dropped.",
+          "type": "object"
+        },
+        "replication": {
+          "items": {
+            "$ref": "#/$defs/ReplicaLineage"
+          },
+          "type": "array"
+        },
+        "residual_noise_added": {
+          "type": "boolean"
+        },
+        "residual_noise_multiplier": {
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulation": {
+          "$ref": "#/$defs/SimulationTasks"
+        },
+        "start": {
+          "$ref": "#/$defs/StartRecord"
+        },
+        "start_model_hash": {
+          "description": "Hash of the model the fits start from.",
+          "type": "string"
+        },
+        "subjects_generated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects_requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "template_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "truth_model_hash": {
+          "description": "Hash of the supplied model, the generating truth.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seed",
+        "subjects_requested",
+        "template_subjects",
+        "subjects_generated",
+        "record_states",
+        "random_effects_drawn",
+        "residual_noise_added",
+        "residual_noise_multiplier",
+        "truth_model_hash",
+        "generative_model_hash",
+        "start_model_hash",
+        "generative_residual_parameters",
+        "fitted_residual_parameters",
+        "cohort_fingerprint",
+        "replication",
+        "simulation",
+        "start"
+      ],
+      "type": "object"
+    },
+    "ThreadSummary": {
+      "description": "One thread count's summary over its repeats.",
+      "properties": {
+        "attempt_spread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spread"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Spread of every included attempt's time across attempts and repeats."
+        },
+        "comparability": {
+          "$ref": "#/$defs/Comparability"
+        },
+        "median_attempt_seconds": {
+          "description": "Median over repeats of the median per-attempt time. Null where no repeat is usable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parallel_efficiency": {
+          "description": "`speedup / threads`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "repeat_median_spread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spread"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Spread of the repeats' own medians."
+        },
+        "repeats_requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "repeats_usable": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "speedup_vs_one_thread": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "threads",
+        "repeats_requested",
+        "repeats_usable",
+        "comparability"
+      ],
+      "type": "object"
+    },
+    "UnidentifiableEtaPolicy": {
+      "oneOf": [
+        {
+          "const": "ignore",
+          "description": "Optimize all random effects unconditionally without identifiability screening.",
+          "type": "string"
+        },
+        {
+          "const": "shrink_to_prior_mean",
+          "description": "Identifies random effect directions with data sensitivity below threshold and projects\nthem onto the conditional prior mean E[eta_U | eta_A] = Omega_UA * Omega_AA^-1 * eta_A.",
+          "type": "string"
+        },
+        {
+          "const": "strict_error",
+          "description": "Strictly fails evaluation if any random effect has data sensitivity below threshold.",
+          "type": "string"
+        }
+      ]
+    },
+    "Warmup": {
+      "description": "What is done before an arm's timed attempts to keep first-use costs out of them.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "Nothing: the first attempt of each arm may carry first-use costs.",
+          "type": "string"
+        },
+        {
+          "const": "prewarm_pool",
+          "description": "Build the arm's worker pool before the fit starts; no fit work is done.",
+          "type": "string"
+        },
+        {
+          "const": "discard_first_attempt",
+          "description": "Run the arm as usual and mark its first attempt excluded from the summary; the raw time is\nkept.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.fit-benchmark-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`mantra.fit-benchmark-report/v1alpha1`.",
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/ArmRecord"
+      },
+      "type": "array"
+    },
+    "data": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DataRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "digests": {
+      "$ref": "#/$defs/Digests"
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FitRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hardware": {
+      "$ref": "#/$defs/Hardware"
+    },
+    "preflight": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PreflightRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "preparation_seconds": {
+      "description": "Seconds spent before the first arm: compilation, synthetic generation, the check.",
+      "format": "double",
+      "type": "number"
+    },
+    "refusals": {
+      "items": {
+        "$ref": "#/$defs/Refusal"
+      },
+      "type": "array"
+    },
+    "schedule": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScheduleRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.fit-benchmark-report/v1alpha1"
+    },
+    "status": {
+      "$ref": "#/$defs/ReportStatus"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SummaryRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "timing_boundary": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "digests",
+    "hardware",
+    "timing_boundary",
+    "arms",
+    "preparation_seconds"
+  ],
+  "title": "MANTRA fit benchmark report",
+  "type": "object"
+}

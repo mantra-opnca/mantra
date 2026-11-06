@@ -38,6 +38,11 @@ Status is **presentation of one process**. It is not part of:
 - `RuntimePolicy` or a fit configuration;
 - a run bundle's scientific content.
 
+`benchmark-fit` (issue #86) installs its own observer to time each attempted outer iteration
+(`docs/benchmark-fit.md`), and the innermost observer wins: while its arms run, the live outer-iteration
+line is not shown, though its phases (load, compile, benchmark) are. The report and the table it prints
+on stdout do not depend on whether status is on.
+
 With status on or off, at any verbosity and any thread count, every result, report, bundle
 artifact, seed, iteration trace and failure denominator is the same, byte for byte. The integration
 tests (`crates/mantra-cli/tests/progress_cli.rs`) compare them.

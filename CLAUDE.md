@@ -781,6 +781,15 @@ crates/
                        `efficient_information.rs`, robust statistic, chi-square from `mantra_model::chi_square`),
                        refused/failed/unqualified candidates counted, a declared gate over the family, spline
                        attribution, opt-in post-selection confirmation fits; `validation/covariate_score_screening`
+  mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
+                       declared fit. It times each attempted outer iteration of the production fit driver
+                       (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;
+                       `AttemptTimer`) per thread count through `AnyFitConfig::resolve`/`fit_resolved`, on bound
+                       events or one frozen synthetic cohort (`mantra_data::replication`, the production
+                       simulator under a generating copy, a seeded chart-coordinate start perturbation) after an
+                       unridged local identifiability check at the truth; only `num_threads` varies, refusals
+                       are by name before timing, a failed slot keeps its place with nulls, never zeros, and the
+                       summary is a first-iteration planning estimate, never a total-fit-time prediction
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so

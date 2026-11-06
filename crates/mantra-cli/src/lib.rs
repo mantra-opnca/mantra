@@ -2,8 +2,8 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
 use mantra_api::{
-    bundle, data, design, engine, explore, fit, geometry, identifiability, information, jobs,
-    model, plot, project, screening, types,
+    benchmark, bundle, data, design, engine, explore, fit, geometry, identifiability, information,
+    jobs, model, plot, project, screening, types,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod benchmark_fit_cli;
 pub mod decomposition_cli;
 pub mod figure_cli;
 mod fitted;
@@ -128,6 +129,7 @@ impl Command {
             | Command::ExploreSensitivity { zero_variance, .. }
             | Command::LaplaceAdequacy { zero_variance, .. }
             | Command::Identifiability { zero_variance, .. }
+            | Command::BenchmarkFit { zero_variance, .. }
             | Command::Fit { zero_variance, .. }
             | Command::FitPipeline { zero_variance, .. }
             | Command::Geometry { zero_variance, .. } => *zero_variance,
@@ -171,6 +173,7 @@ impl Command {
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
             Command::Identifiability { output, .. } => ("identifiability", output.is_none()),
+            Command::BenchmarkFit { output, .. } => ("benchmark-fit", output.is_none()),
             Command::Uncertainty { output, .. } => ("uncertainty", output.is_none()),
             Command::Sir { output, .. } => ("sir", output.is_none()),
             Command::Fit { output, .. } => ("fit", output.is_none()),
@@ -1308,6 +1311,34 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A short strong-scaling probe of a declared population fit (issue #86): the time of each
+    /// attempted outer optimizer iteration of the production fit, at each thread count of a
+    /// `mantra.fit-benchmark-request/v1alpha1`, on the bound events or on one frozen synthetic
+    /// cohort. A first-iteration planning estimate for this machine, never a prediction of
+    /// convergence or total fit time. Exits nonzero, after writing the report, when no usable
+    /// comparison exists.
+    BenchmarkFit {
+        #[command(flatten)]
+        zero_variance: ZeroVarianceArgs,
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        /// The bound events; for a synthetic request, the design template (doses, sampling times,
+        /// covariates), never a source of observations.
+        events: PathBuf,
+        /// The `mantra.fit-benchmark-request/v1alpha1` document.
+        request: PathBuf,
+        /// The parameters the fit holds (`mantra.held-parameter-request/v1alpha1`).
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        /// A start package for a synthetic request whose `start.source` is `package`.
+        #[arg(long)]
+        start_package: Option<PathBuf>,
+        /// Where the report is written; without it the report is the JSON on stdout. With it, a
+        /// concise table is printed on stdout beside the file.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     Uncertainty {
         model: PathBuf,
         events: PathBuf,
@@ -2408,6 +2439,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "fit-benchmark-request.schema.json",
+            contract_schema::<benchmark::FitBenchmarkRequest>(
+                benchmark::FIT_BENCHMARK_REQUEST_SCHEMA,
+                "MANTRA fit benchmark request",
+            )?,
+        ),
+        (
+            "fit-benchmark-report.schema.json",
+            contract_schema::<benchmark::FitBenchmarkReport>(
+                benchmark::FIT_BENCHMARK_REPORT_SCHEMA,
+                "MANTRA fit benchmark report",
+            )?,
+        ),
+        (
             "geometry-request.schema.json",
             contract_schema::<geometry::GeometryRequest>(
                 geometry::GEOMETRY_REQUEST_SCHEMA,
@@ -3214,7 +3259,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 85] = [
+        let cases: [(&str, &[&str]); 87] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3467,6 +3512,17 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "screening-candidate-graph.schema.json",
                 &["fixtures/screening/simple_small.candidate-graph.json"],
+            ),
+            (
+                "fit-benchmark-request.schema.json",
+                &[
+                    "validation/benchmark_fit/fixtures/actual.request.json",
+                    "validation/benchmark_fit/fixtures/synthetic.request.json",
+                ],
+            ),
+            (
+                "fit-benchmark-report.schema.json",
+                &["validation/benchmark_fit/fixtures/actual.report.json"],
             ),
             (
                 "screening-report.schema.json",
@@ -6356,6 +6412,28 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::BenchmarkFit {
+            model: source,
+            events,
+            request,
+            held_request,
+            start_package,
+            output,
+            runtime,
+            zero_variance: _,
+        } => {
+            return benchmark_fit_cli::run(
+                ctx,
+                &runtime,
+                generic_ode_solver,
+                &source,
+                &events,
+                &request,
+                held_request.as_deref(),
+                start_package.as_deref(),
+                output.as_deref(),
+            );
         }
         Command::Uncertainty {
             model: source,
