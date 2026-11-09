@@ -9,7 +9,7 @@ use mantra_types::SemanticId;
 use crate::diff::{diff, ModelDiff};
 use crate::operations::{CovariateForm, NewParameter, TransformOperation};
 use crate::patch::json_patch;
-use crate::{covariate_term, rename, trajectory, typed};
+use crate::{covariate_term, mixture, rename, trajectory, typed};
 
 /// Why a transformation was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -299,6 +299,15 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             rule,
             *variance,
         ),
+        TransformOperation::AddPopulationMixture {
+            id,
+            classes,
+            weights,
+            split,
+        } => mixture::add_population_mixture(document, id, classes, weights, split),
+        TransformOperation::RemovePopulationMixture { keep } => {
+            mixture::remove_population_mixture(document, keep)
+        }
         TransformOperation::AddTrajectory {
             covariate,
             curve,

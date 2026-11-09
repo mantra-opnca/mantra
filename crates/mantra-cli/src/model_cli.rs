@@ -154,6 +154,32 @@ pub enum ModelCommand {
         target: Target,
         id: String,
     },
+    /// Introduces a population mixture (issue #176): `--class` in order, its weights (`--weights`,
+    /// fitted unless `--fixed-weights`), and each `--split PARAM=v1,v2,...` parameter split into
+    /// `<PARAM>_<class>` with one value per class, every read of it a `mixture_select` over the
+    /// classes.
+    AddMixture {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        #[arg(long = "class", required = true)]
+        classes: Vec<String>,
+        /// One weight per class, comma separated; summing to one.
+        #[arg(long, value_delimiter = ',', required = true)]
+        weights: Vec<f64>,
+        /// The weights are fixed, not fitted.
+        #[arg(long)]
+        fixed_weights: bool,
+        #[arg(long = "split", required = true, value_name = "PARAM=V1,V2,...")]
+        split: Vec<String>,
+    },
+    /// Removes the population mixture, keeping one class's branch of every read (issue #176).
+    RemoveMixture {
+        #[command(flatten)]
+        target: Target,
+        #[arg(long)]
+        keep: String,
+    },
     /// Removes a population parameter; a reference left behind shows in the compile status.
     RemoveParameter {
         #[command(flatten)]
@@ -375,6 +401,8 @@ impl ModelCommand {
             Self::Rename { .. } => "model-rename",
             Self::Relate { .. } => "model-relate",
             Self::RemoveRelation { .. } => "model-remove-relation",
+            Self::AddMixture { .. } => "model-add-mixture",
+            Self::RemoveMixture { .. } => "model-remove-mixture",
         }
     }
 }
@@ -893,6 +921,52 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             ctx,
             &target,
             vec![TransformOperation::RemoveRelation { id }],
+        ),
+        ModelCommand::AddMixture {
+            target,
+            id,
+            classes,
+            weights,
+            fixed_weights,
+            split,
+        } => {
+            let split = split
+                .iter()
+                .map(|entry| {
+                    let (parameter, values) = entry
+                        .split_once('=')
+                        .ok_or_else(|| anyhow!("--split {entry}: write PARAM=V1,V2,..."))?;
+                    let values = values
+                        .split(',')
+                        .map(|v| v.trim().parse::<f64>())
+                        .collect::<std::result::Result<Vec<_>, _>>()
+                        .map_err(|e| anyhow!("--split {entry}: {e}"))?;
+                    Ok(authoring::MixtureSplit {
+                        parameter: parameter.to_string(),
+                        values,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let weights = if fixed_weights {
+                mantra_api::model::MixtureWeights::Fixed { values: weights }
+            } else {
+                mantra_api::model::MixtureWeights::Fit { initial: weights }
+            };
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddPopulationMixture {
+                    id,
+                    classes,
+                    weights,
+                    split,
+                }],
+            )
+        }
+        ModelCommand::RemoveMixture { target, keep } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemovePopulationMixture { keep }],
         ),
         ModelCommand::RemoveParameter { target, id } => edit(
             ctx,

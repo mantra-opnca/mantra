@@ -364,6 +364,32 @@ pub enum TransformOperation {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         replace_covariate_reads: bool,
     },
+    /// Introduces a population mixture (issue #176: a mixture's class count is a tuning axis):
+    /// classes `classes`, in order, with `weights`. Each parameter in `split` becomes one
+    /// parameter per class, `<parameter>_<class>` with the class's value and the parameter's unit,
+    /// domain and role. Every read of the parameter becomes a `mixture_select` over the classes,
+    /// the last class the final branch, and the parameter itself is removed. A model that has a
+    /// mixture, a parameter that no expression reads, or one a relation names is refused by name.
+    AddPopulationMixture {
+        id: String,
+        classes: Vec<String>,
+        weights: mantra_model::MixtureWeights,
+        split: Vec<MixtureSplit>,
+    },
+    /// Removes the population mixture, keeping class `keep` (issue #176): every `mixture_select`
+    /// or `mixture_condition` over it becomes the branch `keep` takes, the parameters only the
+    /// other classes read are removed, and so is the mixture. A class that overrides a block's
+    /// covariance is refused by name: the override would have to become the block's own.
+    RemovePopulationMixture { keep: String },
+}
+
+/// A population parameter split into one parameter per mixture class.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MixtureSplit {
+    pub parameter: String,
+    /// One value per class, in class order.
+    pub values: Vec<f64>,
 }
 
 impl TransformOperation {
@@ -394,6 +420,8 @@ impl TransformOperation {
             Self::AddTrajectory { .. } => "add_trajectory",
             Self::RelateParameters { .. } => "relate_parameters",
             Self::RemoveRelation { .. } => "remove_relation",
+            Self::AddPopulationMixture { .. } => "add_population_mixture",
+            Self::RemovePopulationMixture { .. } => "remove_population_mixture",
         }
     }
 }

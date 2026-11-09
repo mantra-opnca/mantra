@@ -2114,3 +2114,123 @@ fn a_relation_is_declared_with_its_derived_auxiliary_and_kept_satisfied() {
         .is_none());
     assert!(removed.compiles);
 }
+
+fn split_cl(classes: &[&str], values: &[f64]) -> TransformOperation {
+    TransformOperation::AddPopulationMixture {
+        id: "COHORT".into(),
+        classes: classes.iter().map(|c| c.to_string()).collect(),
+        weights: mantra_model::MixtureWeights::Fit {
+            initial: vec![1.0 / classes.len() as f64; classes.len()],
+        },
+        split: vec![MixtureSplit {
+            parameter: "CL".into(),
+            values: values.to_vec(),
+        }],
+    }
+}
+
+#[test]
+fn a_mixture_splits_a_parameter_per_class_and_removing_it_keeps_one_class() {
+    // Issue #176: a mixture's class count is a tuning axis, written by typed operations.
+    let base = fixture("validation/basic/fixtures/simple_initial.model.json");
+    let two = apply_operations(&base, &[split_cl(&["SLOW", "FAST"], &[2.0, 8.0])]).unwrap();
+    let model: Value = serde_json::from_slice(&two.bytes).unwrap();
+    let ids: Vec<&str> = model["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"CL_SLOW") && ids.contains(&"CL_FAST") && !ids.contains(&"CL"));
+    assert_eq!(
+        model["scientific_model"]["population_mixture"]["id"],
+        "COHORT"
+    );
+    let text = model["scientific_model"]["individual_parameters"].to_string();
+    assert!(text.contains("mixture_select") && text.contains("CL_FAST"));
+    let three = apply_operations(&base, &[split_cl(&["A", "B", "C"], &[2.0, 4.0, 8.0])]).unwrap();
+    let model: Value = serde_json::from_slice(&three.bytes).unwrap();
+    assert_eq!(
+        model["scientific_model"]["population_mixture"]["classes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+
+    // Removing it keeps the named class's branch and drops what only the others read.
+    let one = apply_operations(
+        &two.bytes,
+        &[TransformOperation::RemovePopulationMixture {
+            keep: "FAST".into(),
+        }],
+    )
+    .unwrap();
+    let model: Value = serde_json::from_slice(&one.bytes).unwrap();
+    assert!(model["scientific_model"]["population_mixture"].is_null());
+    let text = serde_json::to_string(&model["scientific_model"]).unwrap();
+    assert!(
+        text.contains("CL_FAST") && !text.contains("CL_SLOW") && !text.contains("mixture_select")
+    );
+    let fixture_model =
+        fixture("validation/population_mixture/fixtures/two_class_recovery.model.json");
+    let kept = apply_operations(
+        &fixture_model,
+        &[TransformOperation::RemovePopulationMixture {
+            keep: "SLOW".into(),
+        }],
+    )
+    .unwrap();
+    let text = String::from_utf8(kept.bytes).unwrap();
+    assert!(
+        text.contains("CL_SLOW")
+            && !text.contains("CL_FAST")
+            && !text.contains("mixture_condition")
+    );
+}
+
+#[test]
+fn mixture_operations_refuse_by_name_what_they_cannot_write() {
+    let base = fixture("validation/basic/fixtures/simple_initial.model.json");
+    let refused = |source: &[u8], op: TransformOperation, says: &str| {
+        let error = apply_operations(source, &[op]).unwrap_err().to_string();
+        assert!(error.contains(says), "{error}");
+    };
+    refused(&base, split_cl(&["ONLY"], &[1.0]), "at least two");
+    refused(
+        &base,
+        split_cl(&["A", "B"], &[1.0]),
+        "1 values for 2 classes",
+    );
+    refused(
+        &base,
+        TransformOperation::AddPopulationMixture {
+            id: "COHORT".into(),
+            classes: vec!["A".into(), "B".into()],
+            weights: mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+            split: vec![MixtureSplit {
+                parameter: "NOPE".into(),
+                values: vec![1.0, 2.0],
+            }],
+        },
+        "no population parameter `NOPE`",
+    );
+    let two = apply_operations(&base, &[split_cl(&["A", "B"], &[2.0, 8.0])]).unwrap();
+    refused(
+        &two.bytes,
+        split_cl(&["C", "D"], &[1.0, 2.0]),
+        "already has a population mixture",
+    );
+    refused(
+        &two.bytes,
+        TransformOperation::RemovePopulationMixture { keep: "Z".into() },
+        "no class `Z`",
+    );
+    refused(
+        &base,
+        TransformOperation::RemovePopulationMixture { keep: "A".into() },
+        "no population mixture",
+    );
+}

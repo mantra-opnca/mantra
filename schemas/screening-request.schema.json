@@ -7339,6 +7339,28 @@
       ],
       "type": "object"
     },
+    "MixtureSplit": {
+      "additionalProperties": false,
+      "description": "A population parameter split into one parameter per mixture class.",
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "values": {
+          "description": "One value per class, in class order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameter",
+        "values"
+      ],
+      "type": "object"
+    },
     "MixtureWeights": {
       "description": "A mixture's mixing-weight declaration (issue #175).",
       "oneOf": [
@@ -13340,6 +13362,60 @@
             "domain",
             "window",
             "time_origin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Introduces a population mixture (issue #176: a mixture's class count is a tuning axis):\nclasses `classes`, in order, with `weights`. Each parameter in `split` becomes one\nparameter per class, `<parameter>_<class>` with the class's value and the parameter's unit,\ndomain and role. Every read of the parameter becomes a `mixture_select` over the classes,\nthe last class the final branch, and the parameter itself is removed. A model that has a\nmixture, a parameter that no expression reads, or one a relation names is refused by name.",
+          "properties": {
+            "classes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_population_mixture",
+              "type": "string"
+            },
+            "split": {
+              "items": {
+                "$ref": "#/$defs/MixtureSplit"
+              },
+              "type": "array"
+            },
+            "weights": {
+              "$ref": "#/$defs/MixtureWeights"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "classes",
+            "weights",
+            "split"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes the population mixture, keeping class `keep` (issue #176): every `mixture_select`\nor `mixture_condition` over it becomes the branch `keep` takes, the parameters only the\nother classes read are removed, and so is the mixture. A class that overrides a block's\ncovariance is refused by name: the override would have to become the block's own.",
+          "properties": {
+            "keep": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_population_mixture",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "keep"
           ],
           "type": "object"
         }
