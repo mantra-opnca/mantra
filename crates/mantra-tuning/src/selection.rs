@@ -649,4 +649,86 @@ mod tests {
         assert_eq!(stop_after(&entries, &stopping, &rule), Some(4));
         assert_eq!(stop_after(&entries[..3], &stopping, &rule), None);
     }
+
+    #[test]
+    fn every_declared_gate_records_the_value_it_read_and_maximize_orders_up() {
+        let mut rule = rule(TieBreak::CanonicalOrder);
+        rule.gates = Gates {
+            converged: true,
+            completed: true,
+            uncertainty_qualified: true,
+            conditional_hessian_audit_clear: true,
+            objective_class: Some("LaplaceContinuous".into()),
+        };
+        rule.order = vec![OrderKey {
+            metric: Metric::Iterations,
+            direction: Direction::Maximize,
+        }];
+        rule.constraints = vec![MetricConstraint {
+            metric: Metric::Objective,
+            within: 100.0,
+        }];
+        let mut entries = vec![scored("c1", true, 10.0), scored("c2", true, 11.0)];
+        if let EntryState::Scored { metrics, .. } = &mut entries[1].state {
+            metrics.insert(Metric::Iterations, Ok(30.0));
+        }
+        let selection = select(&entries, &rule, &compatible);
+        assert_eq!(selection.decided, Decided::Selected(1));
+        assert_eq!(
+            selection.eligibility[0]
+                .iter()
+                .map(|g| g.gate.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "converged",
+                "completed",
+                "uncertainty_qualified",
+                "conditional_hessian_audit_clear",
+                "objective_class",
+                "objective within 100 of the best eligible"
+            ]
+        );
+        assert!(criteria(&rule)[0].contains("objective LaplaceContinuous"));
+        // A metric that is missing, refused or not finite fails its gate by name.
+        let mut entries = vec![scored("c1", true, 10.0), scored("c2", true, 10.0)];
+        if let EntryState::Scored { metrics, facts } = &mut entries[0].state {
+            metrics.insert(Metric::Iterations, Err("refused".into()));
+            facts.completed = false;
+        }
+        if let EntryState::Scored { metrics, .. } = &mut entries[1].state {
+            metrics.insert(Metric::Iterations, Ok(f64::NAN));
+        }
+        let selection = select(&entries, &rule, &compatible);
+        assert!(matches!(
+            selection.decided,
+            Decided::Indeterminate(IndeterminateReason::NoEligibleCandidate, _)
+        ));
+        let reasons: Vec<String> = selection
+            .statuses
+            .iter()
+            .filter_map(|s| s.1.clone())
+            .collect();
+        assert!(reasons[0].contains("refused") && reasons[1].contains("not finite"));
+        let other = LedgerEntry {
+            state: EntryState::Cancelled("x".into()),
+            ..scored("c3", true, 1.0)
+        };
+        let budget = LedgerEntry {
+            state: EntryState::NotRunBudget,
+            ..scored("c4", true, 1.0)
+        };
+        let past = LedgerEntry {
+            state: EntryState::PastStopPoint,
+            ..scored("c5", true, 1.0)
+        };
+        let statuses = select(&[other, budget, past], &rule, &compatible).statuses;
+        assert_eq!(
+            statuses.iter().map(|s| s.0).collect::<Vec<_>>(),
+            [
+                CandidateStatus::Cancelled,
+                CandidateStatus::NotRunBudget,
+                CandidateStatus::PastStopPoint
+            ]
+        );
+    }
 }

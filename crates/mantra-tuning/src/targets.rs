@@ -372,4 +372,91 @@ mod tests {
         assert_eq!(optimizer.class(), AxisClass::Search);
         assert_eq!(rtol.class(), AxisClass::NumericalAccuracy);
     }
+
+    #[test]
+    fn every_fit_and_runtime_value_is_typed_and_applied() {
+        use mantra_fit::FitConfig;
+        let mut config = FitConfig::default();
+        let mut optimizer = OptimizerKind::Rtr;
+        for (field, value, expected) in [
+            (FitField::MaxIterations, json!(7), TypedValue::Count(7)),
+            (
+                FitField::GradientTolerance,
+                json!(1e-3),
+                TypedValue::Positive(1e-3),
+            ),
+            (
+                FitField::ObjectiveTolerance,
+                json!(1e-2),
+                TypedValue::Positive(1e-2),
+            ),
+            (
+                FitField::LatentCoordinates,
+                json!("non-centered"),
+                TypedValue::Coordinates(LatentCoordinates::NonCentered),
+            ),
+            (
+                FitField::Optimizer,
+                json!("lbfgs"),
+                TypedValue::Optimizer(OptimizerKind::Lbfgs),
+            ),
+            (
+                FitField::MarginalApproximation,
+                json!({"kind": "laplace_expected_curvature_continuous"}),
+                TypedValue::Approximation(
+                    MarginalApproximation::LaplaceExpectedCurvatureContinuous,
+                ),
+            ),
+        ] {
+            let typed = TypedValue::parse(Target::Fit(field), &[], Some(&value)).unwrap();
+            assert_eq!(typed, expected);
+            apply_fit_value(field, &typed, &mut optimizer, &mut config);
+        }
+        assert_eq!(config.max_iterations, 7);
+        assert_eq!(config.gradient_tolerance, 1e-3);
+        assert_eq!(config.objective_tolerance, 1e-2);
+        assert_eq!(optimizer, OptimizerKind::Lbfgs);
+        for (field, bad) in [
+            (FitField::MaxIterations, json!(0)),
+            (FitField::GradientTolerance, json!("x")),
+            (FitField::LatentCoordinates, json!("sideways")),
+            (FitField::LatentCoordinates, json!(3)),
+            (FitField::MarginalApproximation, json!({"kind": "nonsense"})),
+        ] {
+            assert!(TypedValue::parse(Target::Fit(field), &[], Some(&bad)).is_err());
+        }
+        assert!(
+            TypedValue::parse(Target::Fit(FitField::MaxIterations), &[], None)
+                .unwrap_err()
+                .contains("needs a `value`")
+        );
+        let op = TransformOperation::SetInitial {
+            parameter: "CL".into(),
+            value: 1.0,
+        };
+        assert!(
+            TypedValue::parse(Target::Fit(FitField::MaxIterations), &[op], None)
+                .unwrap_err()
+                .contains("not operations")
+        );
+        for (flag, value) in [
+            (RuntimeFlag::EtaOptimizer, EtaOptimizerMode::NAMES[0]),
+            (
+                RuntimeFlag::LaplaceGradientBackend,
+                LaplaceGradientBackend::NAMES[0],
+            ),
+            (RuntimeFlag::EtaPredictor, EtaPredictorMode::NAMES[0]),
+            (RuntimeFlag::RtrCurvature, RtrCurvature::NAMES[0]),
+            (RuntimeFlag::NumericalMode, "relaxed"),
+        ] {
+            let typed = TypedValue::parse(Target::Runtime(flag), &[], Some(&json!(value))).unwrap();
+            assert_eq!(typed, TypedValue::Flag(value.to_string()));
+            assert!(flag.flag().starts_with("--"));
+            assert!(
+                TypedValue::parse(Target::Runtime(flag), &[], Some(&json!("no-such"))).is_err()
+            );
+        }
+        assert_eq!(RuntimeFlag::GenericOdeAtol.flag(), "--generic-ode-atol");
+        assert!(Target::parse("runtime.nothing").is_err());
+    }
 }

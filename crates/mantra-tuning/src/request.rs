@@ -729,4 +729,103 @@ mod tests {
         assert!(validate(&bad).unwrap_err().contains("patience"));
         assert!(validate(&request(&[], 1)).is_ok());
     }
+
+    #[test]
+    fn a_request_file_is_read_with_its_base_documents_pinned_by_digest() {
+        let dir =
+            std::env::temp_dir().join(format!("mantra-tuning-request-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let held = b"{\"schema_version\": \"held\"}";
+        std::fs::write(dir.join("held.json"), held).unwrap();
+        let mut document = serde_json::to_value(request(&["--max-iterations", "3"], 1)).unwrap();
+        document["base"]["analysis"]["requests"] = json!({"held_request": {
+            "file": "held.json", "sha256": mantra_project::Digest::of_bytes(held).hex}});
+        document["stopping"] =
+            json!({"kind": "no_improvement", "metric": "objective", "patience": 2});
+        std::fs::write(
+            dir.join("request.json"),
+            serde_json::to_vec(&document).unwrap(),
+        )
+        .unwrap();
+        let loaded = load_request(&dir.join("request.json")).unwrap();
+        assert_eq!(loaded.base_requests["held_request"], held.to_vec());
+        assert!(loaded.has_fit_axis());
+        assert!(loaded.metrics().contains(&Metric::Objective));
+        assert_eq!(Metric::Aic.word(), "aic");
+        document["base"]["analysis"]["requests"]["held_request"]["sha256"] = json!("0".repeat(64));
+        std::fs::write(
+            dir.join("request.json"),
+            serde_json::to_vec(&document).unwrap(),
+        )
+        .unwrap();
+        assert!(load_request(&dir.join("request.json"))
+            .unwrap_err()
+            .contains("not the pinned"));
+        document["base"]["analysis"]["requests"]["held_request"]["file"] = json!("../held.json");
+        std::fs::write(
+            dir.join("request.json"),
+            serde_json::to_vec(&document).unwrap(),
+        )
+        .unwrap();
+        assert!(load_request(&dir.join("request.json"))
+            .unwrap_err()
+            .contains("file name beside"));
+        assert!(load_request(&dir.join("missing.json")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut bad = request(&[], 1);
+        bad.axes.clear();
+        assert!(validate(&bad).unwrap_err().contains("at least one axis"));
+        let mut bad = request(&[], 1);
+        bad.axes[0].target = "fit.max_iterations".into();
+        assert!(validate(&bad).is_err());
+        let mut bad = request(&["--numerical-mode", "strict"], 1);
+        bad.axes.push(Axis {
+            id: "mode".into(),
+            target: "runtime.numerical_mode".into(),
+            values: vec![AxisValue {
+                id: "relaxed".into(),
+                operations: Vec::new(),
+                value: Some(json!("relaxed")),
+            }],
+        });
+        assert!(validate(&bad).unwrap_err().contains("which an axis sets"));
+        let mut bad = request(&[], 1);
+        bad.selection.ties.tolerance.insert(Metric::Objective, -1.0);
+        assert!(validate(&bad).unwrap_err().contains("tie tolerance"));
+        let mut bad = request(&[], 1);
+        bad.selection.constraints.push(MetricConstraint {
+            metric: Metric::Objective,
+            within: f64::NAN,
+        });
+        assert!(validate(&bad).unwrap_err().contains("within"));
+        let mut bad = request(&[], 1);
+        bad.evaluation.held_out = Some(HeldOutProtocol {
+            folds: 1,
+            scoring: MarginalApproximation::LaplaceContinuous,
+            allow_unconverged_training: false,
+        });
+        assert!(validate(&bad).unwrap_err().contains("two folds"));
+        let mut bad = request(&[], 1);
+        bad.stopping = Some(StoppingRule::NoImprovement {
+            metric: Metric::Iterations,
+            patience: 1,
+        });
+        assert!(validate(&bad).unwrap_err().contains("does not rank"));
+        let mut bad = request(&[], 1);
+        bad.constraints.push(Exclusion {
+            when: [("nope".to_string(), "x".to_string())].into(),
+            reason: "x".into(),
+        });
+        assert!(validate(&bad).unwrap_err().contains("no axis"));
+        let mut bad = request(&[], 1);
+        bad.constraints.push(Exclusion {
+            when: Default::default(),
+            reason: "".into(),
+        });
+        assert!(validate(&bad).is_err());
+        let mut bad = request(&[], 1);
+        bad.schema_version = "x".into();
+        assert!(validate(&bad).is_err());
+    }
 }
