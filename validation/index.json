@@ -930,6 +930,12 @@
     "runs": "`cargo test -p mantra-tui --test interaction` (in `just check`); `just tui-stage0-measure` writes the report and renders this page"
   },
   {
+    "dir": "tuning",
+    "evidence": "Tuning sweeps (issue #176): every acceptance item through the release binary on one 30-subject synthetic population. A dry run that plans a mixed structural and analysis sweep, names duplicate and infeasible tuples and records nothing; a held-out sweep with a failed fit, selected under a frozen rule and recorded as a comparison and a decision; a rejected candidate rerun from its pinned inputs; a selected-run export that verifies without the project; ties, no eligible candidate, incompatible objectives and an accuracy/cost study; early stopping and the budget in canonical order; a mixture's class count by a typed operation; fresh, concurrent, other-thread and resumed executions agreeing on the outcome digest; a cancelled trial kept by status.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/tuning_inputs.py`, `tuning_evidence.py`, `plot_tuning.py`, `verify_tuning.py`, `render_tuning.py`); needs the release binary"
+  },
+  {
     "dir": "uncertainty_failure",
     "evidence": "Where a population covariance cannot be estimated, by which methods, and why (issue #106): every single-level uncertainty method at one fitted point per scenario (an exact structural null, an uninformed variance, an exchange-symmetry saddle, a nearly singular conditional Hessian); the metric before any ridge, its spectrum and outcome in every uncertainty report; an independent NumPy oracle with objective-only profiles.",
     "tier": "every commit",

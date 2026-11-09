@@ -2267,6 +2267,32 @@
    "command": "just parameter-relations-smoke",
    "seconds": 10.0,
    "after": []
+  },
+  {
+   "command": "python3 validation/scripts/tuning_inputs.py .",
+   "seconds": 1.0,
+   "after": []
+  },
+  {
+   "command": "python3 validation/scripts/tuning_evidence.py .",
+   "seconds": 60.0,
+   "after": [
+    345
+   ]
+  },
+  {
+   "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tuning.py .",
+   "seconds": 1.0,
+   "after": [
+    346
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/verify_tuning.py .",
+   "seconds": 0.1,
+   "after": [
+    347
+   ]
   }
  ],
  "epilogue": [

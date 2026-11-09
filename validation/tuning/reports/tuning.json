@@ -1,0 +1,1120 @@
+{
+  "claims": 41,
+  "held": 41,
+  "inputs": {
+    "events": "fixtures/tuning/population30.events.json",
+    "model": "validation/basic/fixtures/simple_initial.model.json"
+  },
+  "scenarios": [
+    {
+      "claims": [
+        {
+          "claim": "candidates, duplicates and infeasible tuples are every tuple",
+          "holds": true
+        },
+        {
+          "claim": "one adaptive node is the Laplace objective: the tuple is a duplicate, evaluated once",
+          "holds": true
+        },
+        {
+          "claim": "the fitter refuses non-centered coordinates outside the joint optimizer, in its own words",
+          "holds": true
+        },
+        {
+          "claim": "the declared exclusion names its reason",
+          "holds": true
+        },
+        {
+          "claim": "every transformation compiles: the two-compartment candidates are not base models",
+          "holds": true
+        },
+        {
+          "claim": "the dry run says before anything runs that the objectives cannot all be ranked",
+          "holds": true
+        },
+        {
+          "claim": "the dry run records nothing and runs nothing",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "candidates": [
+          {
+            "base_model": true,
+            "label": "c1",
+            "objective_declaration": "LaplaceContinuous",
+            "tuples": [
+              0,
+              2
+            ]
+          },
+          {
+            "base_model": true,
+            "label": "c2",
+            "objective_declaration": "AdaptiveGaussHermiteContinuous",
+            "tuples": [
+              4
+            ]
+          },
+          {
+            "base_model": false,
+            "label": "c3",
+            "objective_declaration": "LaplaceContinuous",
+            "tuples": [
+              6,
+              8
+            ]
+          }
+        ],
+        "counts": {
+          "candidates": 3,
+          "duplicates": 2,
+          "infeasible": 7,
+          "tuples": 12
+        },
+        "estimate": {
+          "attempts": 3,
+          "attempts_per_candidate": 1,
+          "candidates": 3,
+          "transferred_revisions": 0
+        },
+        "notes": [
+          "the candidates are fitted under 2 objective declarations (AdaptiveGaussHermiteContinuous: c2; LaplaceContinuous: c1 c3): an objective, AIC or BIC order over more than one is incompatible unless a gate declares one class"
+        ],
+        "tuples": [
+          {
+            "candidate": "c1",
+            "detail": "",
+            "disposition": "candidate",
+            "index": 0,
+            "reason": null,
+            "values": [
+              "one",
+              "laplace",
+              "centered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "validation error: latent_coordinates = non-centered has no effect under fit_rtr: only the joint simultaneous step carries the random effects as a state of the f",
+            "disposition": "infeasible",
+            "index": 1,
+            "reason": "refused_by_fitter",
+            "values": [
+              "one",
+              "laplace",
+              "noncentered"
+            ]
+          },
+          {
+            "candidate": "c1",
+            "detail": "",
+            "disposition": "duplicate",
+            "index": 2,
+            "reason": null,
+            "values": [
+              "one",
+              "agq1",
+              "centered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "validation error: latent_coordinates = non-centered has no effect under fit_rtr: only the joint simultaneous step carries the random effects as a state of the f",
+            "disposition": "infeasible",
+            "index": 3,
+            "reason": "refused_by_fitter",
+            "values": [
+              "one",
+              "agq1",
+              "noncentered"
+            ]
+          },
+          {
+            "candidate": "c2",
+            "detail": "",
+            "disposition": "candidate",
+            "index": 4,
+            "reason": null,
+            "values": [
+              "one",
+              "agq3",
+              "centered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "validation error: latent_coordinates = non-centered has no effect under fit_rtr: only the joint simultaneous step carries the random effects as a state of the f",
+            "disposition": "infeasible",
+            "index": 5,
+            "reason": "refused_by_fitter",
+            "values": [
+              "one",
+              "agq3",
+              "noncentered"
+            ]
+          },
+          {
+            "candidate": "c3",
+            "detail": "",
+            "disposition": "candidate",
+            "index": 6,
+            "reason": null,
+            "values": [
+              "two",
+              "laplace",
+              "centered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "validation error: latent_coordinates = non-centered has no effect under fit_rtr: only the joint simultaneous step carries the random effects as a state of the f",
+            "disposition": "infeasible",
+            "index": 7,
+            "reason": "refused_by_fitter",
+            "values": [
+              "two",
+              "laplace",
+              "noncentered"
+            ]
+          },
+          {
+            "candidate": "c3",
+            "detail": "",
+            "disposition": "duplicate",
+            "index": 8,
+            "reason": null,
+            "values": [
+              "two",
+              "agq1",
+              "centered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "validation error: latent_coordinates = non-centered has no effect under fit_rtr: only the joint simultaneous step carries the random effects as a state of the f",
+            "disposition": "infeasible",
+            "index": 9,
+            "reason": "refused_by_fitter",
+            "values": [
+              "two",
+              "agq1",
+              "noncentered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "three-node quadrature is tried on the one-compartment model only",
+            "disposition": "infeasible",
+            "index": 10,
+            "reason": "constraint_excluded",
+            "values": [
+              "two",
+              "agq3",
+              "centered"
+            ]
+          },
+          {
+            "candidate": null,
+            "detail": "three-node quadrature is tried on the one-compartment model only",
+            "disposition": "infeasible",
+            "index": 11,
+            "reason": "constraint_excluded",
+            "values": [
+              "two",
+              "agq3",
+              "noncentered"
+            ]
+          }
+        ]
+      },
+      "key": "dry_run",
+      "title": "a mixed structural and analysis sweep, planned and never run"
+    },
+    {
+      "claims": [
+        {
+          "claim": "counts by status reconcile to the frozen inventory",
+          "holds": true
+        },
+        {
+          "claim": "the transformed model whose fit cannot run fails by name and is kept",
+          "holds": true
+        },
+        {
+          "claim": "every ineligible candidate names the gate it failed",
+          "holds": true
+        },
+        {
+          "claim": "a held-out score left unscored says why, and is never a value",
+          "holds": true
+        },
+        {
+          "claim": "the selected candidate has the best held-out score among the eligible",
+          "holds": true
+        },
+        {
+          "claim": "every score is named after its law: held_out(LaplaceContinuous, 3 folds), aic(LaplaceContinuous)",
+          "holds": true
+        },
+        {
+          "claim": "the decision selects the report's attempt from the comparison of every full-data attempt",
+          "holds": true
+        },
+        {
+          "claim": "the decision excludes the ineligible candidates with their reasons",
+          "holds": true
+        },
+        {
+          "claim": "the project verifies, the report held to every attempt's activity link",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "candidates": [
+          {
+            "converged": true,
+            "counted_coordinates": 11,
+            "label": "c1",
+            "metrics": {
+              "aic": {
+                "name": "aic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -93.62471231558035
+              },
+              "bic": {
+                "name": "bic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -55.33768415881845
+              },
+              "held_out_objective": {
+                "name": "held_out(LaplaceContinuous, 3 folds)",
+                "unit": "nats",
+                "value": -42.23600008400161
+              },
+              "iterations": {
+                "name": "iterations",
+                "unit": "iterations",
+                "value": 9.0
+              },
+              "objective": {
+                "name": "LaplaceContinuous",
+                "unit": "nats",
+                "value": -57.81235615779018
+              }
+            },
+            "objective_name": "LaplaceContinuous",
+            "reason": "",
+            "status": "eligible_not_selected",
+            "trials": {
+              "full:completed": 1,
+              "score0:completed": 1,
+              "score1:completed": 1,
+              "score2:completed": 1,
+              "train0:completed": 1,
+              "train1:completed": 1,
+              "train2:completed": 1
+            },
+            "unscored": {}
+          },
+          {
+            "converged": true,
+            "counted_coordinates": 11,
+            "label": "c2",
+            "metrics": {
+              "aic": {
+                "name": "aic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -93.62471231567122
+              },
+              "bic": {
+                "name": "bic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -55.33768415890931
+              },
+              "held_out_objective": {
+                "name": "held_out(LaplaceContinuous, 3 folds)",
+                "unit": "nats",
+                "value": -42.236019449628834
+              },
+              "iterations": {
+                "name": "iterations",
+                "unit": "iterations",
+                "value": 22.0
+              },
+              "objective": {
+                "name": "LaplaceContinuous",
+                "unit": "nats",
+                "value": -57.81235615783561
+              }
+            },
+            "objective_name": "LaplaceContinuous",
+            "reason": "",
+            "status": "selected",
+            "trials": {
+              "full:completed": 1,
+              "score0:completed": 1,
+              "score1:completed": 1,
+              "score2:completed": 1,
+              "train0:completed": 1,
+              "train1:completed": 1,
+              "train2:completed": 1
+            },
+            "unscored": {}
+          },
+          {
+            "converged": false,
+            "counted_coordinates": 13,
+            "label": "c3",
+            "metrics": {
+              "aic": {
+                "name": "aic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -81.40610140260382
+              },
+              "bic": {
+                "name": "bic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -36.15779539915793
+              },
+              "held_out_objective": {
+                "name": "held_out(LaplaceContinuous, 3 folds)",
+                "unit": "nats",
+                "value": -41.838487470862844
+              },
+              "iterations": {
+                "name": "iterations",
+                "unit": "iterations",
+                "value": 60.0
+              },
+              "objective": {
+                "name": "LaplaceContinuous",
+                "unit": "nats",
+                "value": -53.70305070130191
+              }
+            },
+            "objective_name": "LaplaceContinuous",
+            "reason": "failed converged (false)",
+            "status": "ineligible",
+            "trials": {
+              "full:completed": 1,
+              "score0:completed": 1,
+              "score1:completed": 1,
+              "score2:completed": 1,
+              "train0:completed": 1,
+              "train1:completed": 1,
+              "train2:completed": 1
+            },
+            "unscored": {}
+          },
+          {
+            "converged": true,
+            "counted_coordinates": 13,
+            "label": "c4",
+            "metrics": {
+              "aic": {
+                "name": "aic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -89.62502452387217
+              },
+              "bic": {
+                "name": "bic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -44.37671852042628
+              },
+              "iterations": {
+                "name": "iterations",
+                "unit": "iterations",
+                "value": 43.0
+              },
+              "objective": {
+                "name": "LaplaceContinuous",
+                "unit": "nats",
+                "value": -57.812512261936085
+              }
+            },
+            "objective_name": "LaplaceContinuous",
+            "reason": "failed metric held_out_objective (held-out fold 0: the training fit <attempt> did not converge and the protocol scores only converged training fits)",
+            "status": "ineligible",
+            "trials": {
+              "full:completed": 1,
+              "train0:completed": 1
+            },
+            "unscored": {
+              "held_out_objective": "held-out fold 0: the training fit <attempt> did not converge and the protocol scores only converged training fits"
+            }
+          },
+          {
+            "converged": null,
+            "counted_coordinates": 0,
+            "label": "c5",
+            "metrics": {},
+            "objective_name": null,
+            "reason": "the full-data attempt <attempt> failed: numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
+            "status": "failed",
+            "trials": {
+              "full:failed": 1
+            },
+            "unscored": {}
+          },
+          {
+            "converged": null,
+            "counted_coordinates": 0,
+            "label": "c6",
+            "metrics": {},
+            "objective_name": null,
+            "reason": "the full-data attempt <attempt> failed: numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
+            "status": "failed",
+            "trials": {
+              "full:failed": 1
+            },
+            "unscored": {}
+          }
+        ],
+        "comparison_standings": {
+          "compared": 4,
+          "failed": 2
+        },
+        "decision": {
+          "counts": {
+            "candidates": 6,
+            "eligible": 2,
+            "excluded": 2,
+            "failed": 2,
+            "indeterminate": 0
+          },
+          "criteria": [
+            "gates [converged]; constraints []; order [held_out_objective (minimize)]; ties to the first in canonical order"
+          ],
+          "outcome": "selected"
+        },
+        "digest": "D1",
+        "outcome": {
+          "by_status": {
+            "eligible_not_selected": 1,
+            "failed": 2,
+            "ineligible": 2,
+            "selected": 1
+          },
+          "comparison": true,
+          "considered": 6,
+          "decision": true,
+          "kind": "selected",
+          "rationale": "gates [converged]; constraints []; order [held_out_objective (minimize)]; ties to the first in canonical order. 6 candidates considered, 2 eligible after the gates: held_out_objective best -42.236019449628834 (1 within 0.000001) selects c2",
+          "reason": null,
+          "selected": "c2",
+          "stop": "completed",
+          "study": "selection"
+        },
+        "store_counts": {
+          "analyses": 33,
+          "attempts": 25,
+          "comparisons": 1,
+          "data": 1,
+          "decisions": 1,
+          "revisions": 14,
+          "runs": 23,
+          "tuning_inventories": 1,
+          "tuning_reports": 1,
+          "views": 7
+        }
+      },
+      "key": "sweep",
+      "title": "a held-out sweep with a failed fit, selected and recorded"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the rerun is a new attempt of the same resolved analysis, linked to the one it repeats",
+          "holds": true
+        },
+        {
+          "claim": "the report and the earlier attempt are untouched",
+          "holds": true
+        },
+        {
+          "claim": "the export verifies with the project moved away",
+          "holds": true
+        },
+        {
+          "claim": "the export carries the report and inventory by digest, the report as the store holds it",
+          "holds": true
+        },
+        {
+          "claim": "the export is a new bundle naming the selected run's",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "export": {
+          "artifact_kinds": [
+            "fit_configuration",
+            "fit_estimates",
+            "parameter_uncertainty_report",
+            "parameter_uncertainty_request",
+            "population_diagnostics",
+            "population_evaluation",
+            "tuning_export",
+            "tuning_inventory",
+            "tuning_report"
+          ],
+          "report_by_digest": true,
+          "valid_without_project": true,
+          "verified_files": 12
+        },
+        "rerun": {
+          "candidate": "c1",
+          "new_attempt": true,
+          "same_analysis": true,
+          "same_fingerprint": true,
+          "state": "completed"
+        }
+      },
+      "key": "rerun_export",
+      "title": "a rejected candidate rerun, and the selected run exported"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the data is stored once however many trials read it",
+          "holds": true
+        },
+        {
+          "claim": "each standalone bundle carries its own copy of the data the store holds once",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "storage": {
+          "completed_full_runs": 4,
+          "events_document_bytes": 43321,
+          "events_objects": 1,
+          "materialized_full_runs_events_copies": 4,
+          "run_records": 24
+        }
+      },
+      "key": "storage",
+      "title": "candidate runs share one dataset; bundles are on demand"
+    },
+    {
+      "claims": [
+        {
+          "claim": "a fresh execution one trial at a time on one thread gives the same outcome digest",
+          "holds": true
+        },
+        {
+          "claim": "cancelling the driver cancelled its trial in flight",
+          "holds": true
+        },
+        {
+          "claim": "the resume kept every completed trial once and every cancelled attempt on record",
+          "holds": true
+        },
+        {
+          "claim": "the resumed report has the same outcome digest",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "resume": {
+          "cancelled_attempts_retained": true,
+          "driver_cancelled_a_trial": true,
+          "duplicated_completed_trials": 0
+        }
+      },
+      "key": "determinism",
+      "title": "fresh, one-at-a-time, other-thread-count and resumed executions agree"
+    },
+    {
+      "claims": [
+        {
+          "claim": "a tie within the declared tolerance goes to the first in canonical order",
+          "holds": true
+        },
+        {
+          "claim": "a tie under the indeterminate rule selects nothing, with a recorded decision",
+          "holds": true
+        },
+        {
+          "claim": "no eligible candidate is an indeterminate decision, never a fallback",
+          "holds": true
+        },
+        {
+          "claim": "Laplace and adaptive-quadrature objectives are never ranked together",
+          "holds": true
+        },
+        {
+          "claim": "a declared objective class ranks one of them, the other ineligible by name",
+          "holds": true
+        },
+        {
+          "claim": "a tolerance sweep is an accuracy/cost study: its objectives are never ordered",
+          "holds": true
+        },
+        {
+          "claim": "it selects by cost among the settings that agree within the declared amount",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "cases": {
+          "accuracy_cost": {
+            "metrics": {
+              "c1": {
+                "iterations": 10.0,
+                "objective": -57.81235615783784
+              },
+              "c2": {
+                "iterations": 7.0,
+                "objective": -57.81232169016486
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 1,
+                "selected": 1
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "selected",
+              "rationale": "gates []; constraints [objective within 0.05 of the best eligible]; order [iterations (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: iterations best 7 (1 within 0) selects c2",
+              "reason": null,
+              "selected": "c2",
+              "stop": "completed",
+              "study": "accuracy_cost"
+            },
+            "statuses": {
+              "c1": "eligible_not_selected",
+              "c2": "selected"
+            }
+          },
+          "accuracy_objective": {
+            "metrics": {
+              "c1": {
+                "iterations": 10.0,
+                "objective": -57.81235615783784
+              },
+              "c2": {
+                "iterations": 7.0,
+                "objective": -57.81232169016486
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 2
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "indeterminate",
+              "rationale": "gates []; constraints []; order [objective (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: the eligible candidates differ on a numerical-accuracy axis: an accuracy/cost study never orders their objectives, whose shifts are no evidence for a model",
+              "reason": "incompatible_objectives",
+              "selected": null,
+              "stop": "completed",
+              "study": "accuracy_cost"
+            },
+            "statuses": {
+              "c1": "eligible_not_selected",
+              "c2": "eligible_not_selected"
+            }
+          },
+          "incompatible": {
+            "metrics": {
+              "c1": {
+                "aic": -93.62471231558035,
+                "bic": -55.33768415881845,
+                "iterations": 9.0,
+                "objective": -57.81235615779018
+              },
+              "c2": {
+                "aic": -93.82087238134498,
+                "bic": -55.53384422458308,
+                "iterations": 9.0,
+                "objective": -57.91043619067249
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 2
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "indeterminate",
+              "rationale": "gates [converged]; constraints []; order [bic (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: the rule ranks the fit objective, and these eligible candidates' objectives may not be ranked together: c1 and c2: objective declaration (LaplaceContinuous / AdaptiveGaussHermiteContinuous (n = 3, grid factor lower_cholesky_of_inverse))",
+              "reason": "incompatible_objectives",
+              "selected": null,
+              "stop": "completed",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "eligible_not_selected",
+              "c2": "eligible_not_selected"
+            }
+          },
+          "no_eligible": {
+            "metrics": {
+              "c1": {
+                "iterations": 9.0,
+                "objective": -57.81235615779018
+              },
+              "c2": {
+                "iterations": 22.0,
+                "objective": -57.81235615783561
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "ineligible": 2
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "indeterminate",
+              "rationale": "gates [converged, uncertainty qualified]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 2 candidates considered, 0 eligible after the gates: no candidate passed every gate, so nothing is selected.",
+              "reason": "no_eligible_candidate",
+              "selected": null,
+              "stop": "completed",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "ineligible",
+              "c2": "ineligible"
+            }
+          },
+          "objective_class": {
+            "metrics": {
+              "c1": {
+                "aic": -93.62471231558035,
+                "bic": -55.33768415881845,
+                "iterations": 9.0,
+                "objective": -57.81235615779018
+              },
+              "c2": {
+                "aic": -93.82087238134498,
+                "bic": -55.53384422458308,
+                "iterations": 9.0,
+                "objective": -57.91043619067249
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "ineligible": 1,
+                "selected": 1
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "selected",
+              "rationale": "gates [converged, objective LaplaceContinuous]; constraints []; order [bic (minimize)]; ties to the first in canonical order. 2 candidates considered, 1 eligible after the gates: bic best -55.33768415881845 (1 within 0) selects c1",
+              "reason": null,
+              "selected": "c1",
+              "stop": "completed",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "selected",
+              "c2": "ineligible"
+            }
+          },
+          "tie_canonical": {
+            "metrics": {
+              "c1": {
+                "iterations": 9.0,
+                "objective": -57.81235615779018
+              },
+              "c2": {
+                "iterations": 22.0,
+                "objective": -57.81235615783561
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 1,
+                "selected": 1
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: objective best -57.81235615783561 (2 within 0.001); c1, c2 tie and the first in canonical order, c1, is selected",
+              "reason": null,
+              "selected": "c1",
+              "stop": "completed",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "selected",
+              "c2": "eligible_not_selected"
+            }
+          },
+          "tie_indeterminate": {
+            "metrics": {
+              "c1": {
+                "iterations": 9.0,
+                "objective": -57.81235615779018
+              },
+              "c2": {
+                "iterations": 22.0,
+                "objective": -57.81235615783561
+              }
+            },
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 2
+              },
+              "comparison": true,
+              "considered": 2,
+              "decision": true,
+              "kind": "indeterminate",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties select nothing. 2 candidates considered, 2 eligible after the gates: objective best -57.81235615783561 (2 within 0.001); c1, c2 tie and the tie rule selects none",
+              "reason": "tie",
+              "selected": null,
+              "stop": "completed",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "eligible_not_selected",
+              "c2": "eligible_not_selected"
+            }
+          }
+        }
+      },
+      "key": "selection_rules",
+      "title": "ties, no eligible candidate, incompatible objectives, accuracy/cost"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the stopping rule stopped the sweep on completed evidence in canonical order",
+          "holds": true
+        },
+        {
+          "claim": "candidates after the stop are never run, and never compared",
+          "holds": true
+        },
+        {
+          "claim": "more trials in flight change who was launched past the stop, never the outcome digest",
+          "holds": true
+        },
+        {
+          "claim": "the budget is its own stop condition and status",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "cases": {
+          "budget": {
+            "digest": "D3",
+            "not_considered_after_stop": 0,
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 2,
+                "not_run_budget": 3,
+                "selected": 1
+              },
+              "comparison": true,
+              "considered": 3,
+              "decision": true,
+              "kind": "selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783561 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
+              "reason": null,
+              "selected": "c1",
+              "stop": "budget",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "selected",
+              "c2": "eligible_not_selected",
+              "c3": "eligible_not_selected",
+              "c4": "not_run_budget",
+              "c5": "not_run_budget",
+              "c6": "not_run_budget"
+            }
+          },
+          "stop_concurrent": {
+            "digest": "D2",
+            "not_considered_after_stop": 3,
+            "outcome": {
+              "by_status": null,
+              "comparison": true,
+              "considered": 3,
+              "decision": true,
+              "kind": "selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783561 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
+              "reason": null,
+              "selected": "c1",
+              "stop": "stopping_rule",
+              "study": "selection"
+            },
+            "statuses": null
+          },
+          "stop_serial": {
+            "digest": "D2",
+            "not_considered_after_stop": 3,
+            "outcome": {
+              "by_status": {
+                "eligible_not_selected": 2,
+                "not_run_stopped": 3,
+                "selected": 1
+              },
+              "comparison": true,
+              "considered": 3,
+              "decision": true,
+              "kind": "selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783561 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
+              "reason": null,
+              "selected": "c1",
+              "stop": "stopping_rule",
+              "study": "selection"
+            },
+            "statuses": {
+              "c1": "selected",
+              "c2": "eligible_not_selected",
+              "c3": "eligible_not_selected",
+              "c4": "not_run_stopped",
+              "c5": "not_run_stopped",
+              "c6": "not_run_stopped"
+            }
+          }
+        }
+      },
+      "key": "stopping",
+      "title": "early stopping and the budget, in canonical order"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the mixture candidate counts its class weight among its estimated coordinates",
+          "holds": true
+        },
+        {
+          "claim": "both class counts are ranked by BIC, one selected",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "candidates": [
+          {
+            "converged": true,
+            "counted_coordinates": 11,
+            "label": "c1",
+            "metrics": {
+              "aic": {
+                "name": "aic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -93.62471231558035
+              },
+              "bic": {
+                "name": "bic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -55.33768415881845
+              },
+              "iterations": {
+                "name": "iterations",
+                "unit": "iterations",
+                "value": 9.0
+              },
+              "objective": {
+                "name": "LaplaceContinuous",
+                "unit": "nats",
+                "value": -57.81235615779018
+              }
+            },
+            "objective_name": "LaplaceContinuous",
+            "reason": "",
+            "status": "selected",
+            "trials": {
+              "full:completed": 1
+            },
+            "unscored": {}
+          },
+          {
+            "converged": true,
+            "counted_coordinates": 13,
+            "label": "c2",
+            "metrics": {
+              "aic": {
+                "name": "aic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -94.0044567423904
+              },
+              "bic": {
+                "name": "bic(LaplaceContinuous)",
+                "unit": "2 nats",
+                "value": -48.75615073894451
+              },
+              "iterations": {
+                "name": "iterations",
+                "unit": "iterations",
+                "value": 15.0
+              },
+              "objective": {
+                "name": "LaplaceContinuous",
+                "unit": "nats",
+                "value": -60.0022283711952
+              }
+            },
+            "objective_name": "LaplaceContinuous",
+            "reason": "",
+            "status": "eligible_not_selected",
+            "trials": {
+              "full:completed": 1
+            },
+            "unscored": {}
+          }
+        ],
+        "outcome": {
+          "by_status": {
+            "eligible_not_selected": 1,
+            "selected": 1
+          },
+          "comparison": true,
+          "considered": 2,
+          "decision": true,
+          "kind": "selected",
+          "rationale": "gates [converged]; constraints []; order [bic (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: bic best -55.33768415881845 (1 within 0) selects c1",
+          "reason": null,
+          "selected": "c1",
+          "stop": "completed",
+          "study": "selection"
+        }
+      },
+      "key": "mixture_count",
+      "title": "a mixture's class count as a typed model axis"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the cancelled candidate is its own status, counted, never selected",
+          "holds": true
+        }
+      ],
+      "facts": {
+        "outcome": {
+          "by_status": {
+            "cancelled": 1,
+            "selected": 1
+          },
+          "comparison": true,
+          "considered": 2,
+          "decision": true,
+          "kind": "selected",
+          "rationale": "gates [converged, objective LaplaceContinuous]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 2 candidates considered, 1 eligible after the gates: objective best -57.81235615779018 (1 within 0) selects c1",
+          "reason": null,
+          "selected": "c1",
+          "stop": "completed",
+          "study": "selection"
+        },
+        "statuses": {
+          "c1": "selected",
+          "c2": "cancelled"
+        }
+      },
+      "key": "cancelled",
+      "title": "a trial cancelled while the sweep runs on"
+    }
+  ],
+  "schema_version": "mantra.tuning-evidence/v1alpha1"
+}

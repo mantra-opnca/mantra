@@ -1763,6 +1763,14 @@ validation-serial:
     python3 validation/scripts/project_example_inputs.py .
     python3 validation/scripts/project_example.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_project_example.py .
+    # Issue #176: tuning sweeps (validation/tuning/README.md), every acceptance item on one 30-subject
+    # population through the release binary: a dry run, a held-out sweep with a failed fit, a rerun and
+    # a selected-run export, the selection rules, early stopping and the budget, a mixture's class
+    # count, fresh, concurrent and resumed executions agreeing, a cancelled trial. About a minute.
+    python3 validation/scripts/tuning_inputs.py .
+    python3 validation/scripts/tuning_evidence.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tuning.py .
+    python3 validation/scripts/verify_tuning.py .
     # The `mantra model` surface (issue #59): four committed fixtures rebuilt from nothing by
     # command, each held to the committed semantic hash and its printed expressions re-parsed.
     python3 validation/scripts/model_authoring.py .
