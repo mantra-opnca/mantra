@@ -237,7 +237,7 @@ its records do not show complete.
   organization and the references to artifacts; the ids are shared (§3.4).
 - #176: a tuning sweep is a project activity whose candidates are revisions and whose runs are
   attempts; its summary can accompany the selected standalone bundle without a bundle per
-  candidate.
+  candidate. Built as section 20 and `docs/tuning.md`.
 - #180: the stages of a sequential fit are attempts linked by `initialized_from`. A `fit-pipeline` step (issue #305, `docs/fit-pipeline.md`) is run that way: `project submit` starts a detached driver job (`project drive-pipeline`) that runs each stage as a `fit --stage-request` step of its own, on the step's revision or on the revision `initialized_from` its source stage's attempt (the same transfer `project transfer` makes, with an unconverged source accepted only under the stage's continuation policy), and writes `mantra.project-pipeline-run/v1alpha1` with every stage's attempt, revision and standing. A transfer reads a first-order stage's `fit_stage_result` as it reads a marginal fit's `fit_estimates`.
 - #202: a prior from a fit consumes a qualified uncertainty artifact by digest, never a name or
   an untyped parameter copy. `mantra prior from-fit --project P --attempt A` reads the attempt's
@@ -715,3 +715,50 @@ specification, a manifest and a theme found by name; the project moved and archi
 verifying; garbage collection keeping what figures read. `crates/mantra-cli/tests/figures_cli.rs` runs
 the flow and its refusals through the binary, `crates/mantra-tui/tests/figures.rs` through the
 workspace.
+
+## 20. Tuning sweeps (issue #176)
+
+A tuning sweep (`docs/tuning.md`) adds two manifest kinds and one link, and no second identity for
+a run.
+
+- **The inventory**, `mantra.tuning-inventory/v1alpha1`, `tinv:<hex>`,
+  `manifests/tuning-inventories/`, is frozen before any trial runs. It pins:
+  - the request (an object) and its hash without the runtime part;
+  - the base revision and view;
+  - the engine version;
+  - every tuple of declared values in canonical order, as a candidate, a duplicate of an earlier
+    tuple's candidate, or infeasible with a named reason;
+  - each candidate's revision, model hash, full-data analysis and per-fold training analyses,
+    keyed by the full-data analysis's fingerprint;
+  - the held-out folds' views;
+  - the counts and the cost estimate.
+
+  The store refuses it unless its request object, base, candidates' revisions and analyses and
+  fold views are present.
+- **The activity link.** A trial is an ordinary attempt. Its job request's project binding
+  carries `activity {kind: tuning, record: <inventory>, member: <candidate key>, role, fold?,
+  rerun_of?}`, which the registrar copies onto the attempt (`Attempt.activity`). A garbage
+  collection keeps every attempt linked to an existing inventory, so a collection in the middle of
+  a sweep loses nothing. The registrar also refuses a run whose `engine_version` is not its
+  analysis's (`engine_mismatch`): the engine is in the fingerprint, so a run another engine wrote
+  is not a run of that analysis.
+- **The report**, `mantra.tuning-report/v1alpha1`, `tun:<hex>`, `manifests/tuning-reports/`. It
+  holds:
+  - every candidate with its status, attempts, metrics, gates and unscored metrics;
+  - the counts, the stop condition, the comparison and decision the selection was recorded as,
+    and the outcome and rationale;
+  - a scientific outcome digest that names no attempt, time or concurrency;
+  - the report it supersedes, if any.
+
+  `record_tuning_report` and `verify` hold it to the manifests it names: its candidates are its
+  inventory's, in order, with the inventory's tuple counts and request hash, and every attempt it
+  lists carries this inventory's activity for that candidate, role and fold.
+- **The export.** A selected-run export (`project tune-export`) is a new standalone bundle. The
+  selected run's files are written as they were, and the report, the inventory and a
+  `mantra.tuning-export/v1alpha1` record are added as artifacts under a new bundle id. The
+  published bundle and section 7's three transport forms are unchanged.
+
+`register::resolve_analysis` computes an analysis's fingerprint from in-memory digests with
+nothing written. A dry run fingerprints candidates it never records, and the analysis a trial's
+submission records is the frozen one. `validation/tuning/README.md` is the evidence.
+

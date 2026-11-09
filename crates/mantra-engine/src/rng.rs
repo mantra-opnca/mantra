@@ -182,9 +182,65 @@ impl KeyedRng {
     }
 }
 
+/// Leave-subjects-out fold assignment: the subject ids sorted, shuffled by a keyed draw and
+/// dealt round-robin into `folds` folds, so neither the order the subjects are given in nor
+/// thread scheduling moves a subject. The draw is keyed by the seed, the events' fingerprint and
+/// the caller's stream name, never by a request: model screening (issue #50) and tuning sweeps
+/// (issue #176) each name their own stream, and only other data, another seed or another stream
+/// redraws the folds.
+pub fn leave_subjects_out_folds(
+    subjects: &[String],
+    folds: usize,
+    seed: u64,
+    event_fingerprint: &str,
+    stream: &str,
+) -> std::collections::BTreeMap<String, usize> {
+    let mut subjects = subjects.to_vec();
+    subjects.sort();
+    let mut rng = KeyedRng::new(seed, Some(event_fingerprint), 0, "", stream);
+    for i in (1..subjects.len()).rev() {
+        let j = (rng.sample_uniform() * (i + 1) as f64).floor() as usize;
+        subjects.swap(i, j.min(i));
+    }
+    subjects
+        .into_iter()
+        .enumerate()
+        .map(|(index, subject)| (subject, index % folds.max(1)))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folds_are_dealt_from_sorted_subjects_and_keyed_by_data_seed_and_stream() {
+        let subjects: Vec<String> = (0..10).map(|i| format!("s{i:02}")).collect();
+        let mut reversed = subjects.clone();
+        reversed.reverse();
+        let folds = leave_subjects_out_folds(&subjects, 3, 7, "data-a", "stream-a");
+        assert_eq!(
+            folds,
+            leave_subjects_out_folds(&reversed, 3, 7, "data-a", "stream-a"),
+            "the order the subjects are given in moves nothing"
+        );
+        let mut sizes = [0usize; 3];
+        for fold in folds.values() {
+            sizes[*fold] += 1;
+        }
+        assert_eq!(sizes, [4, 3, 3], "dealt round-robin");
+        for (seed, data, stream) in [
+            (8, "data-a", "stream-a"),
+            (7, "data-b", "stream-a"),
+            (7, "data-a", "stream-b"),
+        ] {
+            assert_ne!(
+                folds,
+                leave_subjects_out_folds(&subjects, 3, seed, data, stream),
+                "seed {seed}, data {data}, stream {stream} redraw the folds"
+            );
+        }
+    }
 
     #[test]
     fn seed_derivation_is_deterministic_and_unique() {

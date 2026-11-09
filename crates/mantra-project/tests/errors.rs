@@ -341,6 +341,7 @@ fn registration_refuses_what_the_store_does_not_hold_and_unknown_payloads() {
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     };
     assert!(matches!(
         store
@@ -474,6 +475,7 @@ fn ingestion_materialization_and_the_registrar_refuse_by_name() {
     request.project = Some(mantra_jobs::ProjectBinding {
         root: dir.display().to_string(),
         analysis_id: analysis.analysis_id.clone(),
+        activity: None,
     });
     mantra_jobs::write_json_atomically(&job.join("request.json"), &request).unwrap();
     let error =
@@ -510,8 +512,57 @@ fn ingestion_materialization_and_the_registrar_refuse_by_name() {
         last_progress: None,
     };
     mantra_jobs::write_json_atomically(&job.join("exit.json"), &exit).unwrap();
-    let error = record_attempt_from_job(&store, &job, JobsRootKind::Project, env).unwrap_err();
+    let error =
+        record_attempt_from_job(&store, &job, JobsRootKind::Project, env.clone()).unwrap_err();
     assert!(error.to_string().contains("declared"), "{error}");
+
+    // Issue #176: a record another engine wrote is not a run of the analysis, and a job that is a
+    // member of an activity carries the link onto its attempt.
+    let activity = mantra_jobs::ProjectActivity {
+        kind: "tuning".into(),
+        record: format!("tinv:{}", "a".repeat(64)),
+        member: "cand-1".into(),
+        role: "full".into(),
+        fold: None,
+        rerun_of: None,
+    };
+    let finished_job = |id: &str, engine: &str| {
+        let job = dir.join("jobs").join(id);
+        fs::create_dir_all(&job).unwrap();
+        let mut request = request.clone();
+        request.job_id = JobId::parse(id).unwrap();
+        request.result = mantra_jobs::JobResult::RunRecord {
+            project: dir.display().to_string(),
+            run_id: format!("run-{id}"),
+        };
+        request.project.as_mut().unwrap().activity = Some(activity.clone());
+        mantra_jobs::write_json_atomically(&job.join("request.json"), &request).unwrap();
+        mantra_jobs::write_json_atomically(&job.join("supervisor.json"), &supervisor).unwrap();
+        mantra_jobs::write_json_atomically(&job.join("exit.json"), &exit).unwrap();
+        let mut record = ingested.run.clone();
+        record.runtime_policy.digest = analysis.runtime_policy.clone();
+        record.engine_version = engine.into();
+        record.bundle_id = id.into();
+        record.run_id = format!("run-{id}");
+        record.attempt_id = id.into();
+        store.record_run(&record).unwrap();
+        job
+    };
+    let other = finished_job("fit-20261018-100700-0002", "0.0.0-another-engine");
+    let error =
+        record_attempt_from_job(&store, &other, JobsRootKind::Project, env.clone()).unwrap_err();
+    assert!(error.to_string().contains("engine_mismatch"), "{error}");
+    assert!(
+        error.to_string().contains("0.0.0-another-engine"),
+        "{error}"
+    );
+    let same = finished_job("fit-20261018-100800-0003", &analysis.engine_version);
+    let recorded = record_attempt_from_job(&store, &same, JobsRootKind::Project, env).unwrap();
+    assert_eq!(recorded.activity.as_ref(), Some(&activity));
+    assert_eq!(
+        store.attempt(&recorded.attempt_id).unwrap().activity,
+        Some(activity)
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -711,6 +762,7 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     };
     assert!(attempt
         .validate()
@@ -1169,5 +1221,80 @@ fn a_materialization_whose_target_cannot_be_renamed_into_place_leaves_no_staging
         1,
         "nothing beside the link"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_analysis_resolved_in_memory_is_the_one_recorded_and_writes_nothing() {
+    // Issue #176: a tuning dry run fingerprints candidates without recording them, so the
+    // in-memory resolution must give the fingerprint, request digests and policy digest that
+    // recording gives, and publish nothing.
+    let dir = scratch("resolve");
+    let (store, revision, _, view, _) = populated(&dir);
+    let requests = BTreeMap::from([(
+        "stage_request".to_string(),
+        b"{\"schema_version\":\"mantra.fit-stage-request/v1alpha1\",\"tuned\":1}".to_vec(),
+    )]);
+    let arguments = vec!["--threads".to_string(), "4".to_string()];
+    let resolution = resolve_analysis(&AnalysisResolution {
+        command: "fit",
+        model: &revision.model,
+        view: &view,
+        requests: &requests,
+        runtime_policy: &policy(),
+        arguments: &arguments,
+        engine_version: "0.1.0",
+        events_schema_version: "mantra.events/v1alpha5",
+    })
+    .unwrap();
+    let request_digest = &resolution.requests["stage_request"].digest;
+    assert_eq!(
+        resolution.requests["stage_request"].schema_version,
+        "mantra.fit-stage-request/v1alpha1"
+    );
+    assert_eq!(
+        store.payload_state(request_digest),
+        PayloadState::Missing,
+        "resolving publishes nothing"
+    );
+    let recorded = record_analysis(
+        &store,
+        &AnalysisInputs {
+            command: "fit".into(),
+            revision: &revision,
+            view: &view,
+            requests: requests.clone(),
+            runtime_policy: policy(),
+            arguments: arguments.clone(),
+            engine_version: "0.1.0".into(),
+            events_schema_version: "mantra.events/v1alpha5".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(recorded.fingerprint, resolution.fingerprint);
+    assert_eq!(recorded.requests, resolution.requests);
+    assert_eq!(recorded.runtime_policy, resolution.runtime_policy);
+    assert_eq!(recorded.arguments, resolution.resolved.arguments);
+    assert!(
+        !recorded.arguments.contains_key("threads"),
+        "threads are runtime"
+    );
+    assert_eq!(store.payload_state(request_digest), PayloadState::Present);
+    // Another engine is another fingerprint, never the same analysis.
+    let other_engine = resolve_analysis(&AnalysisResolution {
+        engine_version: "0.2.0",
+        ..AnalysisResolution {
+            command: "fit",
+            model: &revision.model,
+            view: &view,
+            requests: &requests,
+            runtime_policy: &policy(),
+            arguments: &arguments,
+            engine_version: "0.1.0",
+            events_schema_version: "mantra.events/v1alpha5",
+        }
+    })
+    .unwrap();
+    assert_ne!(other_engine.fingerprint, resolution.fingerprint);
     let _ = fs::remove_dir_all(&dir);
 }

@@ -21,11 +21,12 @@ the identity. A project's attempt of the job carries the same id (`docs/project-
 
 | File | Written by | Once? | Holds |
 |---|---|---|---|
-| `request.json` | the submitter | yes, first | `job_id`, `created_at`, `argv` (the user's, `mantra` first, paths made absolute), `cwd`, `result` (`bundle {path}`, `output {path}`, or `run_record {project, run_id}` for a project job, issue #288), `submitted_by {frontend, pid, hostname}`, `project? {root, analysis_id}`, `external? {manager, project_id?, step_id?, job_id?}` (the ids an external project manager gave the work, issue #274) |
+| `request.json` | the submitter | yes, first | `job_id`, `created_at`, `argv` (the user's, `mantra` first, paths made absolute), `cwd`, `result` (`bundle {path}`, `output {path}`, or `run_record {project, run_id}` for a project job, issue #288), `submitted_by {frontend, pid, hostname}`, `project? {root, analysis_id, activity? {kind, record, member, role, fold?, rerun_of?}}` (`activity`: the project activity the job is a member of, a tuning sweep's trial, issue #176; the registrar copies it onto the attempt), `external? {manager, project_id?, step_id?, job_id?}` (the ids an external project manager gave the work, issue #274) |
 | `supervisor.json` | the supervisor | yes, after the command started | `supervisor_pid`, `child_pid`, `child_pgid?`, `started_at`, `hostname`, `mantra_version` |
 | `progress.jsonl` | the command | appended | the `mantra.progress-event/v1alpha1` stream (`docs/cli-output.md`) |
 | `stdout.log`, `stderr.log` | the command | appended | its streams; `stderr.log` holds the `warning:` lines |
 | `cancel` | any client | yes | presence alone: a cancellation was requested |
+| `children` | a driver job's command | appended | the job directories the command started (a tuning sweep's or a `fit-pipeline` step's trials, issue #176), one absolute path per line, each written before that child's supervisor is started; cancelling the job cancels each listed child |
 | `exit.json` | the supervisor | yes, last | `ended_at`, `outcome` (`exited {code}`, `signaled {signal}`, `lost {reason}`), `cancelled`, `result_present`, `last_progress? {status, sequence, event}` |
 | `supervisor.log` | the supervisor | appended | the supervisor's own stdout and stderr: a registrar error, a request it refused |
 
@@ -73,6 +74,12 @@ polls the directory until the command has ended. A language binding's process is
 which is why `MANTRA_CLI` is looked at first; the supervisor is reaped by init once the submitter
 exits, and until then a long-lived submitter (an R session) holds a finished one as a zombie
 entry.
+
+The supervisor runs its command with `MANTRA_JOB_DIR` set to the job directory, so a command that
+starts jobs of its own (a driver) knows where its `children` ledger is. A child runs in a session of
+its own, which the driver's process group does not reach. So when the supervisor acts on a
+cancellation, it first writes `cancel` into every job directory listed in `children`; each child's
+own supervisor then ends it, and the child is recorded `cancelled` (issue #176).
 
 The supervisor reads `request.json` and refuses, as a failed job with exit code 2 and the reason
 in `stderr.log` and no supervisor record, a request that carries a status flag or whose command

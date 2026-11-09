@@ -13,7 +13,9 @@
         "correction",
         "theme",
         "plotset",
-        "figure"
+        "figure",
+        "tuning_inventory",
+        "tuning_report"
       ],
       "type": "string"
     },

@@ -19,7 +19,8 @@ mechanism catalog, candidate graph and report (issue #50; `fixtures/screening/`,
 (issue #85; `fixtures/screening/wt_covariates.*`), and the FREM construction request and report,
 report request and report, and simulation report (issue #212; `fixtures/frem/`), and the
 objective decomposition report (issue #225; `mantra objective-decomposition`,
-`validation/multi_endpoint_likelihood_contributions/reports/`). Legacy
+`validation/multi_endpoint_likelihood_contributions/reports/`), and the tuning request, plan,
+inventory and report (issue #176; `docs/tuning.md`, `fixtures/tuning/`). Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha5 unified-dose document and are not valid against its generated schema.
 The retained v1alpha1 through v1alpha4 model packages are likewise migration

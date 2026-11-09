@@ -148,6 +148,17 @@ impl Default for FitConfig {
     }
 }
 
+/// The checks every fitter makes of its request on entry that read neither the plan nor the data:
+/// the optimizer family's own knobs and the latent coordinates (`FitConfig::validate_for`), the
+/// audit threshold, and the population objective's optimizer. A caller that freezes a fit before
+/// running it (issue #176: a tuning sweep's inventory) calls this, so a pairing the fitter refuses
+/// is refused, by the fitter's own words, before anything runs.
+pub fn validate_fit_request(optimizer: crate::OptimizerKind, config: &FitConfig) -> Result<()> {
+    config.validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
+    config.conditional_hessian_flag_below()?;
+    crate::first_order::validate_population_objective(optimizer, config)
+}
+
 impl FitConfig {
     /// Rejects a request the optimizer family never reads, with an error naming it: the stopping
     /// policy's own knobs ([`StoppingPolicy::validate_for`]) and the latent coordinates. What

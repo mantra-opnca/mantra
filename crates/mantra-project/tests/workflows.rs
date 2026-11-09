@@ -176,6 +176,7 @@ fn attempt_like(
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     }
 }
 

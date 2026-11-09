@@ -595,6 +595,7 @@ fn a_manifest_is_written_once_and_only_an_unknown_attempt_is_replaced() {
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     };
     let unknown = attempt(JobState::Unknown, Some("2026-10-18T09:01:00Z"));
     assert_eq!(
@@ -1424,6 +1425,7 @@ fn a_comparison_whose_candidate_has_no_run_is_recorded_with_that_standing() {
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     };
     store.record_attempt(&failed).unwrap();
     let comparison = compare(

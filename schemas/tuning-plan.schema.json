@@ -1,0 +1,487 @@
+{
+  "$defs": {
+    "AxisClass": {
+      "description": "What an axis's values change, which decides what may be ranked across them.",
+      "oneOf": [
+        {
+          "const": "scientific",
+          "description": "The scientific model or the objective it is fitted under: a structural transformation,\nthe marginal approximation.",
+          "type": "string"
+        },
+        {
+          "const": "search",
+          "description": "How the same objective is searched: the optimizer, the latent coordinates. Objectives\nranked across these values are values of one function.",
+          "type": "string"
+        },
+        {
+          "const": "numerical_accuracy",
+          "description": "How accurately the objective is computed or how far it is minimized: tolerances, iteration\nbudgets, inner searches, solver settings, the numerical mode. A candidate differing on\nsuch an axis is part of an accuracy/cost study; its objective is never ranked against\nanother value's.",
+          "type": "string"
+        }
+      ]
+    },
+    "CostEstimate": {
+      "additionalProperties": false,
+      "description": "What running every candidate would take.",
+      "properties": {
+        "attempts": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "attempts_per_candidate": {
+          "description": "One full-data fit, and per fold a training fit and a scoring evaluation.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "candidates": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transferred_revisions": {
+          "description": "The revisions trained estimates are transferred to before a fold is scored.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates",
+        "attempts_per_candidate",
+        "attempts",
+        "transferred_revisions"
+      ],
+      "type": "object"
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "FoldViews": {
+      "additionalProperties": false,
+      "description": "One held-out fold's two views.",
+      "properties": {
+        "fold": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held_out_subjects": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held_out_view": {
+          "description": "The base view restricted to the fold's subjects.",
+          "type": "string"
+        },
+        "training_view": {
+          "description": "The base view without the fold's subjects.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fold",
+        "training_view",
+        "held_out_view",
+        "held_out_subjects"
+      ],
+      "type": "object"
+    },
+    "HeldOutFolds": {
+      "additionalProperties": false,
+      "description": "The held-out folds every candidate is trained and scored on.",
+      "properties": {
+        "event_fingerprint": {
+          "description": "The base view's events' semantic fingerprint, which keys the draw.",
+          "type": "string"
+        },
+        "folds": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stream": {
+          "description": "The keyed draw's stream name.",
+          "type": "string"
+        },
+        "views": {
+          "items": {
+            "$ref": "#/$defs/FoldViews"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "folds",
+        "seed",
+        "stream",
+        "event_fingerprint",
+        "views"
+      ],
+      "type": "object"
+    },
+    "InfeasibleReason": {
+      "description": "Why a tuple is never fitted.",
+      "oneOf": [
+        {
+          "const": "constraint_excluded",
+          "description": "A declared cross-axis exclusion matches it.",
+          "type": "string"
+        },
+        {
+          "const": "transform_refused",
+          "description": "An authoring operation of its model axes refused.",
+          "type": "string"
+        },
+        {
+          "const": "does_not_compile",
+          "description": "Its transformed package loads but does not compile.",
+          "type": "string"
+        },
+        {
+          "const": "refused_by_fitter",
+          "description": "The fitter refuses its configuration (an optimizer and a setting it does not read, a\nstructure the optimizer does not fit).",
+          "type": "string"
+        }
+      ]
+    },
+    "InventoryCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duplicates": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "infeasible": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tuples": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tuples",
+        "candidates",
+        "duplicates",
+        "infeasible"
+      ],
+      "type": "object"
+    },
+    "PlannedCandidate": {
+      "additionalProperties": false,
+      "description": "A candidate as the dry run shows it: identified by its model and its fingerprint, since no\nrevision or analysis is recorded.",
+      "properties": {
+        "accuracy_values": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The value of every numerical-accuracy axis, by axis id: candidates that differ here are\nan accuracy/cost study, never ranked by their objectives.",
+          "type": "object"
+        },
+        "base_model": {
+          "description": "Whether the model is the base revision's, unchanged.",
+          "type": "boolean"
+        },
+        "fold_fingerprints": {
+          "description": "Each fold's training analysis's fingerprint.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "The full-data analysis's fingerprint.",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "model_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "model_semantic_hash": {
+          "type": "string"
+        },
+        "objective_declaration": {
+          "description": "The objective the full-data fit is declared under.",
+          "type": "string"
+        },
+        "tuples": {
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "tuples",
+        "model_digest",
+        "model_semantic_hash",
+        "base_model",
+        "objective_declaration"
+      ],
+      "type": "object"
+    },
+    "TuningAxis": {
+      "additionalProperties": false,
+      "description": "One axis as frozen: its declared values' ids in their declared order.",
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/AxisClass"
+        },
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "description": "`model`, `fit.<field>` or `runtime.<flag>`.",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "class",
+        "values"
+      ],
+      "type": "object"
+    },
+    "TuningBase": {
+      "additionalProperties": false,
+      "description": "What every candidate starts from.",
+      "properties": {
+        "command": {
+          "description": "The base analysis's command (`fit`).",
+          "type": "string"
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "view_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "view_id",
+        "command"
+      ],
+      "type": "object"
+    },
+    "TuningTuple": {
+      "additionalProperties": false,
+      "description": "One combination of declared values, in canonical (enumeration) order.",
+      "properties": {
+        "disposition": {
+          "$ref": "#/$defs/TupleDisposition"
+        },
+        "index": {
+          "description": "Its position in the odometer order, the last axis varying fastest, from zero.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "values": {
+          "description": "The value id of each axis, in axis order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "values",
+        "disposition"
+      ],
+      "type": "object"
+    },
+    "TupleDisposition": {
+      "description": "What one tuple resolved to.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The first tuple of an effective candidate, by its key.",
+          "properties": {
+            "candidate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "candidate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "candidate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A later tuple that resolves to the same revision and analysis fingerprint as an earlier\none: shown, evaluated once, under the earlier one's candidate.",
+          "properties": {
+            "candidate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "duplicate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "candidate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Never fitted, with why.",
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "infeasible",
+              "type": "string"
+            },
+            "reason": {
+              "$ref": "#/$defs/InfeasibleReason"
+            }
+          },
+          "required": [
+            "kind",
+            "reason",
+            "detail"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.tuning-plan/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The dry run's document: the inventory a request would freeze, with nothing recorded.",
+  "properties": {
+    "axes": {
+      "items": {
+        "$ref": "#/$defs/TuningAxis"
+      },
+      "type": "array"
+    },
+    "base": {
+      "$ref": "#/$defs/TuningBase"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/PlannedCandidate"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "$ref": "#/$defs/InventoryCounts"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "estimate": {
+      "$ref": "#/$defs/CostEstimate"
+    },
+    "held_out": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldOutFolds"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "description": "What the selection will and will not be able to rank, said before anything runs.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "recorded": {
+      "description": "Always `false`: a plan records nothing and runs nothing.",
+      "type": "boolean"
+    },
+    "request_hash": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.tuning-plan/v1alpha1"
+    },
+    "tuples": {
+      "items": {
+        "$ref": "#/$defs/TuningTuple"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "recorded",
+    "request_hash",
+    "base",
+    "engine_version",
+    "axes",
+    "tuples",
+    "candidates",
+    "counts",
+    "estimate"
+  ],
+  "title": "MANTRA tuning plan",
+  "type": "object"
+}

@@ -620,6 +620,32 @@ fn the_resolved_runtime_policy_is_what_each_bundle_writing_command_records() {
             .collect(),
             flagged.clone(),
         ),
+        // Issue #176: a held-out score is an `evaluate-population` step.
+        (
+            ["evaluate-population", MODEL, EVENTS]
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            dir.join("evaluation"),
+        ),
+        (
+            [
+                "evaluate-population",
+                MODEL,
+                EVENTS,
+                "--agq-nodes",
+                "3",
+                "--max-quadrature-points",
+                "500",
+                "--capture-failures",
+                "--identifiability-threshold",
+                "0.02",
+            ]
+            .iter()
+            .map(|a| a.to_string())
+            .collect(),
+            dir.join("evaluation-agq"),
+        ),
     ];
     for (args, bundle) in &cases {
         let mut argv: Vec<String> = vec!["mantra".into()];

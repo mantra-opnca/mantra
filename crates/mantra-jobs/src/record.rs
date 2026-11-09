@@ -18,6 +18,10 @@ pub const PROGRESS_FILE: &str = "progress.jsonl";
 pub const STDOUT_FILE: &str = "stdout.log";
 pub const STDERR_FILE: &str = "stderr.log";
 pub const CANCEL_FILE: &str = "cancel";
+/// The job directories a driver job started, one absolute path per line, each written before its
+/// supervisor is started (issue #176): cancelling the driver cancels every one of them, since
+/// each runs in its own session where the driver's process group does not reach.
+pub const CHILDREN_FILE: &str = "children";
 
 /// A job's identity and its directory name: `<command>-<yyyymmdd>-<hhmmss>-<4 hex>`
 /// (`fit-20261017-141832-9c3f`). Readable, time-sortable within one root, and the whole string
@@ -180,6 +184,32 @@ pub struct ProjectBinding {
     pub root: String,
     /// `mantra.analysis/v1alpha1` id.
     pub analysis_id: String,
+    /// The project activity this job is one member of, where it is one (issue #176: a tuning
+    /// sweep's trial). The registrar copies it onto the attempt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<ProjectActivity>,
+}
+
+/// Where a job sits in a project activity that runs many jobs (issue #176): the activity's
+/// record, the member of it the job serves and the job's role for that member. It is provenance
+/// a reader follows from the attempt to the activity; it is never part of an identity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectActivity {
+    /// The kind of activity: `tuning`.
+    pub kind: String,
+    /// The activity's record, by id (a tuning inventory, `tinv:<64 hex>`).
+    pub record: String,
+    /// The member of the activity the job serves (a tuning candidate's key).
+    pub member: String,
+    /// The job's role for that member (`full`, `train`, `score`).
+    pub role: String,
+    /// The fold of a held-out role, counted from zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fold: Option<u32>,
+    /// An earlier attempt of the same member and role that this job runs again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rerun_of: Option<String>,
 }
 
 /// An external project manager's own identifiers for a piece of work (a project manager or a

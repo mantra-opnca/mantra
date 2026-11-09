@@ -10,7 +10,6 @@ use mantra_data::{CanonicalEventDocument, SegmentedPopulation};
 use mantra_engine::diagnostics::{
     compute_population_diagnostics, DiagnosticsConfig, PopulationDiagnostics,
 };
-use mantra_engine::rng::KeyedRng;
 use mantra_fit::occasion_fit::OccasionFitConfig;
 use mantra_fit::occasion_uncertainty::{
     OccasionParameterUncertaintyRequest, OccasionUncertaintyQualification,
@@ -340,39 +339,31 @@ fn boundary_diagnostics_of(fit: &AnyFitResult) -> Vec<String> {
     fit.boundary_diagnostics().to_vec()
 }
 
-/// Leave-subjects-out fold assignment: the sorted subject ids shuffled by a keyed draw and dealt
-/// round-robin, so neither enumeration order nor thread scheduling moves a subject. The draw is
-/// keyed by the seed and the events' semantic fingerprint, never by the request: a request that
-/// changes its policy, budget or thresholds on the same data keeps its folds, and only other data
-/// redraws them.
+/// The stream screening's fold draw is keyed by.
+pub const FOLD_ASSIGNMENT_STREAM: &str = "screening.fold_assignment";
+
+/// Leave-subjects-out fold assignment (`mantra_engine::rng::leave_subjects_out_folds` under
+/// screening's own stream): the draw is keyed by the seed and the events' semantic fingerprint,
+/// never by the request, so a request that changes its policy, budget or thresholds on the same
+/// data keeps its folds, and only other data redraws them.
 pub fn fold_assignment(
     population: &SegmentedPopulation,
     folds: usize,
     seed: u64,
     event_fingerprint: &str,
 ) -> BTreeMap<String, usize> {
-    let mut subjects: Vec<String> = population
+    let subjects: Vec<String> = population
         .subjects
         .iter()
         .map(|s| s.subject.0.clone())
         .collect();
-    subjects.sort();
-    let mut rng = KeyedRng::new(
+    mantra_engine::rng::leave_subjects_out_folds(
+        &subjects,
+        folds,
         seed,
-        Some(event_fingerprint),
-        0,
-        "",
-        "screening.fold_assignment",
-    );
-    for i in (1..subjects.len()).rev() {
-        let j = (rng.sample_uniform() * (i + 1) as f64).floor() as usize;
-        subjects.swap(i, j.min(i));
-    }
-    subjects
-        .into_iter()
-        .enumerate()
-        .map(|(index, subject)| (subject, index % folds))
-        .collect()
+        event_fingerprint,
+        FOLD_ASSIGNMENT_STREAM,
+    )
 }
 
 /// Why an unconverged fit stopped: the iteration budget, or the last iteration's rejection by

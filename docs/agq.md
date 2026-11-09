@@ -34,6 +34,7 @@ minus the conditional objective there, in place of the Laplace correction.
 |---|---|
 | `ModelPackage` | nothing: node count is an analysis choice, not scientific-model semantics |
 | `FitConfig::marginal_approximation` / `mantra fit --agq-nodes N [--agq-grid-factor F]` | the request: node count and grid factor (default `LaplaceContinuous`, serializes to nothing; the default factor is omitted from the wire) |
+| `mantra evaluate-population --agq-nodes N [--agq-grid-factor F]` | the same request for one evaluation at the package's values (issue #176: a tuning sweep's held-out score under a declared law), through `evaluate_population_with_approximation`; refused by name where the adaptive grid does not reach (`reject_adaptive_quadrature_scope`) |
 | `RuntimePolicy::max_quadrature_points_per_subject` / `--max-quadrature-points` | a refusal guard only (default 100 000 nodes per subject); it never reduces `n` |
 | `FitResult::marginal_approximation` | the declaration: objective name, nodes per dimension, grid factor (when not the default), random-effect dimension, nodes per subject, centering rule, scale, chart, normalization, failed subjects |
 | `PopulationEvaluation` | `objective_name` and the same declaration; each subject carries its grid byproducts (`quadrature`) |

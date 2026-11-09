@@ -295,13 +295,41 @@ pub fn arguments_of_flags(flags: &[String]) -> BTreeMap<String, serde_json::Valu
     map
 }
 
-/// Publishes the request and policy documents, computes the fingerprint and records the
-/// analysis. Recording the same inputs again finds the same id.
-pub fn record_analysis(store: &Store, inputs: &AnalysisInputs<'_>) -> Result<Analysis> {
-    // Holds off a collection until what this reads is named by what it writes.
-    let _guard = store.publication_guard()?;
+/// What an analysis is resolved from before anything is recorded: the model by the identities of
+/// its bytes rather than by a revision, so an analysis of a model that was never registered can be
+/// fingerprinted (issue #176: a tuning dry run fingerprints candidates it records nothing for).
+#[derive(Debug, Clone, Copy)]
+pub struct AnalysisResolution<'a> {
+    pub command: &'a str,
+    pub model: &'a ModelEntry,
+    pub view: &'a DataView,
+    /// Request documents by role, as bytes.
+    pub requests: &'a BTreeMap<String, Vec<u8>>,
+    /// The runtime policy document the command resolves from these arguments.
+    pub runtime_policy: &'a [u8],
+    /// The command's flags as given.
+    pub arguments: &'a [String],
+    pub engine_version: &'a str,
+    pub events_schema_version: &'a str,
+}
+
+/// An analysis resolved in memory: its fingerprinted inputs, its fingerprint and the digests its
+/// requests and runtime policy would be published under.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedAnalysisInputs {
+    pub resolved: ResolvedAnalysis,
+    /// `afp1:<64 hex>`.
+    pub fingerprint: String,
+    pub requests: BTreeMap<String, RequestRef>,
+    pub runtime_policy: Digest,
+}
+
+/// Resolves an analysis without writing anything: every digest is computed from the bytes in
+/// memory, exactly as publishing them would compute it, so the fingerprint is the one
+/// `record_analysis` records for the same inputs.
+pub fn resolve_analysis(inputs: &AnalysisResolution<'_>) -> Result<ResolvedAnalysisInputs> {
     let mut requests = BTreeMap::new();
-    for (role, bytes) in &inputs.requests {
+    for (role, bytes) in inputs.requests {
         let schema_version = serde_json::from_slice::<serde_json::Value>(bytes)
             .ok()
             .and_then(|v| {
@@ -310,48 +338,73 @@ pub fn record_analysis(store: &Store, inputs: &AnalysisInputs<'_>) -> Result<Ana
                     .map(String::from)
             })
             .unwrap_or_else(|| "unversioned".to_string());
-        let digest = store.publish_object(bytes)?;
         requests.insert(
             role.clone(),
             RequestRef {
-                digest,
+                digest: Digest::of_bytes(bytes),
                 schema_version,
             },
         );
     }
-    let policy_digest = store.publish_object(&inputs.runtime_policy)?;
-    let policy_value: serde_json::Value = serde_json::from_slice(&inputs.runtime_policy)
+    let policy_value: serde_json::Value = serde_json::from_slice(inputs.runtime_policy)
         .map_err(|e| StoreError::Invalid(format!("runtime policy is not JSON: {e}")))?;
-    let arguments = arguments_of_flags(&inputs.arguments);
     let resolved = ResolvedAnalysis {
-        command: inputs.command.clone(),
-        model_digest: inputs.revision.model.digest.clone(),
-        model_semantic_hash: inputs.revision.model.semantic_hash.clone(),
+        command: inputs.command.to_string(),
+        model_digest: inputs.model.digest.clone(),
+        model_semantic_hash: inputs.model.semantic_hash.clone(),
         view_id: inputs.view.view_id.clone(),
         effective_events_digest: inputs.view.effective.digest.clone(),
         requests: requests.clone(),
         runtime_policy: policy_value,
-        arguments: arguments.clone(),
-        engine_version: inputs.engine_version.clone(),
+        arguments: arguments_of_flags(inputs.arguments),
+        engine_version: inputs.engine_version.to_string(),
         schema_versions: BTreeMap::from([
+            ("model".to_string(), inputs.model.schema_version.clone()),
             (
-                "model".to_string(),
-                inputs.revision.model.schema_version.clone(),
+                "events".to_string(),
+                inputs.events_schema_version.to_string(),
             ),
-            ("events".to_string(), inputs.events_schema_version.clone()),
         ]),
     }
     .normalized();
+    let fingerprint = analysis_fingerprint(&resolved).map_err(StoreError::Invalid)?;
+    Ok(ResolvedAnalysisInputs {
+        resolved,
+        fingerprint,
+        requests,
+        runtime_policy: Digest::of_bytes(inputs.runtime_policy),
+    })
+}
+
+/// Publishes the request and policy documents, computes the fingerprint and records the
+/// analysis. Recording the same inputs again finds the same id.
+pub fn record_analysis(store: &Store, inputs: &AnalysisInputs<'_>) -> Result<Analysis> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
+    let resolution = resolve_analysis(&AnalysisResolution {
+        command: &inputs.command,
+        model: &inputs.revision.model,
+        view: inputs.view,
+        requests: &inputs.requests,
+        runtime_policy: &inputs.runtime_policy,
+        arguments: &inputs.arguments,
+        engine_version: &inputs.engine_version,
+        events_schema_version: &inputs.events_schema_version,
+    })?;
+    for bytes in inputs.requests.values() {
+        store.publish_object(bytes)?;
+    }
+    store.publish_object(&inputs.runtime_policy)?;
     let analysis = Analysis {
         schema_version: ANALYSIS_SCHEMA.into(),
         analysis_id: String::new(),
         command: inputs.command.clone(),
         model: inputs.revision.revision_id.clone(),
         data: inputs.view.view_id.clone(),
-        requests,
-        runtime_policy: policy_digest,
-        arguments: resolved.arguments.clone(),
-        fingerprint: analysis_fingerprint(&resolved).map_err(StoreError::Invalid)?,
+        requests: resolution.requests,
+        runtime_policy: resolution.runtime_policy,
+        arguments: resolution.resolved.arguments.clone(),
+        fingerprint: resolution.fingerprint,
         engine_version: inputs.engine_version.clone(),
     }
     .with_id()
@@ -554,6 +607,7 @@ pub fn ingest_bundle(
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     };
     store.record_attempt(&attempt)?;
     Ok(Ingested {
@@ -730,6 +784,7 @@ pub fn record_attempt_from_job(
         reused_from: None,
         failure: failure_message(job_dir),
         external: request.external.clone(),
+        activity: binding.activity.clone(),
     };
     if let Some(run) = &run {
         // The record the command wrote must be the analysis it was submitted as.
@@ -738,6 +793,15 @@ pub fn record_attempt_from_job(
             return Err(StoreError::Invalid(format!(
                 "job {} recorded runtime policy {} but its analysis {} declared {declared}; the policy a command resolves from its arguments must be the one the submitter derived",
                 request.job_id, run.runtime_policy.digest, analysis.analysis_id
+            )));
+        }
+        // The engine is part of the analysis's fingerprint (section 6): a run another engine
+        // wrote is not a run of this analysis (issue #176: an engine change never passes as a
+        // resume of a frozen sweep).
+        if run.engine_version != analysis.engine_version {
+            return Err(StoreError::Invalid(format!(
+                "engine_mismatch: job {} was run by engine {} but its analysis {} declared engine {}; the analysis is not what ran",
+                request.job_id, run.engine_version, analysis.analysis_id, analysis.engine_version
             )));
         }
     }

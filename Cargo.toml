@@ -27,6 +27,7 @@ members = [
   "crates/mantra-predictive-check",
   "crates/mantra-project",
   "crates/mantra-screening",
+  "crates/mantra-tuning",
   "crates/mantra-tui",
 ]
 

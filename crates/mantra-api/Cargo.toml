@@ -29,6 +29,7 @@ mantra-plot-render = { path = "../mantra-plot-render" }
 mantra-predictive-check = { path = "../mantra-predictive-check" }
 mantra-project = { path = "../mantra-project" }
 mantra-screening = { path = "../mantra-screening" }
+mantra-tuning = { path = "../mantra-tuning" }
 mantra-types = { path = "../mantra-types" }
 
 [dev-dependencies]

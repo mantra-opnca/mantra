@@ -22,7 +22,7 @@ pub use directory::{
 };
 pub use record::{
     ExitOutcome, ExternalIds, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord,
-    LastProgress, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
+    LastProgress, ProjectActivity, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
     JOB_SUPERVISOR_SCHEMA,
 };
 pub use root::{jobs_root, JobsRootSource, ResolvedJobsRoot};

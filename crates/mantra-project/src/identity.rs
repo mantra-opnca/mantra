@@ -122,6 +122,8 @@ pub enum IdKind {
     Theme,
     Plotset,
     Figure,
+    TuningInventory,
+    TuningReport,
 }
 
 impl IdKind {
@@ -137,6 +139,8 @@ impl IdKind {
             Self::Theme => "thm",
             Self::Plotset => "pls",
             Self::Figure => "fig",
+            Self::TuningInventory => "tinv",
+            Self::TuningReport => "tun",
         }
     }
 
@@ -153,6 +157,8 @@ impl IdKind {
             Self::Theme => "theme_id",
             Self::Plotset => "plotset_id",
             Self::Figure => "figure_id",
+            Self::TuningInventory => "inventory_id",
+            Self::TuningReport => "report_id",
         }
     }
 

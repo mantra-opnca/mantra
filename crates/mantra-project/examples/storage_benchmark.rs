@@ -188,6 +188,7 @@ fn main() {
             reused_from: None,
             failure: None,
             external: None,
+            activity: None,
         };
         store.record_attempt(&attempt).expect("record the attempt");
         println!(

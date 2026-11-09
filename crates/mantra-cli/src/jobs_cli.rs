@@ -617,6 +617,33 @@ fn echo_new_lines(path: &Path, offset: &mut u64, pending: &mut Vec<u8>, echo: &d
     }
 }
 
+/// Requests the cancellation of every job directory a driver job listed in its `children` file;
+/// one that has ended is left as it is (its record keeps the request, as `job cancel` does).
+fn cancel_children(dir: &Path) {
+    let Ok(listed) = fs::read_to_string(dir.join(jobs::record::CHILDREN_FILE)) else {
+        return;
+    };
+    for child in listed.lines().filter(|l| !l.trim().is_empty()) {
+        let child = Path::new(child.trim());
+        if child.join(jobs::record::REQUEST_FILE).exists() {
+            let _ = jobs::request_cancel(child);
+        }
+    }
+}
+
+/// Appends a child job directory to a driver's `children` file before the child is started.
+pub(crate) fn list_child(ledger: &Path, child: &Path) -> Result<()> {
+    use std::io::Write;
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(ledger)
+        .with_context(|| format!("open {}", ledger.display()))?;
+    writeln!(file, "{}", child.display())?;
+    file.sync_all()?;
+    Ok(())
+}
+
 /// The supervisor (`docs/job-contract.md` section 3). Runs in the detached process: starts the
 /// command with the live feed injected (and, for a project job, the run-record destination),
 /// writes `supervisor.json`, polls the command and the `cancel` file, ends a cancelled command
@@ -672,6 +699,8 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
     command
         .args(&argv)
         .current_dir(&request.cwd)
+        // A driver job lists the jobs it starts beside its own records (issue #176).
+        .env(super::project_cli::DRIVER_JOB_DIR_VARIABLE, dir)
         .stdin(std::process::Stdio::null())
         .stdout(stdout)
         .stderr(stderr);
@@ -741,6 +770,9 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
         if cancel_file.exists() {
             match terminated_at {
                 None => {
+                    // A driver's children run in sessions of their own: each is cancelled
+                    // through its own job directory (issue #176).
+                    cancel_children(dir);
                     #[cfg(not(windows))]
                     signal_group(child_pid, Signal::Term);
                     #[cfg(windows)]

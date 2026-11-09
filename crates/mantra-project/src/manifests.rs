@@ -68,6 +68,8 @@ pub enum RefKind {
     Theme,
     Plotset,
     Figure,
+    TuningInventory,
+    TuningReport,
 }
 
 /// `refs.json`: the mutable names. Replaced whole, with a compare-and-swap on `generation`.
@@ -493,6 +495,10 @@ pub struct Attempt {
     /// The ids an external project manager gave the submission (its request's `external`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external: Option<mantra_jobs::ExternalIds>,
+    /// The project activity the attempt is a member of (its request's binding `activity`; issue
+    /// #176: a tuning sweep's trial, found by its inventory and candidate).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<mantra_jobs::ProjectActivity>,
 }
 
 impl Attempt {

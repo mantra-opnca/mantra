@@ -275,6 +275,7 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
             reused_from: None,
             failure: None,
             external: None,
+            activity: None,
         };
         store.record_attempt(&attempt).map_err(store_error)?;
         recorded

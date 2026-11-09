@@ -724,6 +724,14 @@ fn invalid(message: impl Into<String>) -> StoreError {
     StoreError::Invalid(message.into())
 }
 
+/// Resolves an attempt to its candidate record and, where it can be compared, its fit: what a
+/// comparison reads of each candidate, for a reader that scores candidates by the same values
+/// (issue #176: a tuning sweep's gates and commensurability read the fits as the comparison it
+/// records does).
+pub fn load_attempt(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
+    load(store, attempt_id)
+}
+
 /// Resolves an attempt to its candidate record and, where it can be compared, its fit.
 fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
     let attempt = store.attempt(attempt_id)?;

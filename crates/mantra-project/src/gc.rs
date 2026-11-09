@@ -171,8 +171,22 @@ pub fn plan_collection(store: &Store, options: &GcOptions) -> Result<GcReport> {
     let run_ids = store.list_ids(RUNS_DIR)?;
     let mut attempts_of_run: BTreeMap<String, Vec<(String, JobState)>> = BTreeMap::new();
     let mut run_of_attempt: BTreeMap<String, String> = BTreeMap::new();
+    // Issue #176: a tuning inventory holds every trial linked to it, from the moment the trial is
+    // recorded, so a collection in the middle of a sweep (before its report) keeps them.
+    let inventories: std::collections::BTreeSet<String> = store
+        .list_ids(TUNING_INVENTORIES_DIR)?
+        .into_iter()
+        .collect();
+    let mut activity_roots: Vec<(String, String)> = Vec::new();
     for id in store.list_ids(ATTEMPTS_DIR)? {
         let attempt = store.attempt(&id)?;
+        if let Some(activity) = attempt
+            .activity
+            .as_ref()
+            .filter(|a| inventories.contains(&a.record))
+        {
+            activity_roots.push((id.clone(), format!("tuning inventory {}", activity.record)));
+        }
         if let Some(run_id) = &attempt.run_id {
             attempts_of_run
                 .entry(run_id.clone())
@@ -207,6 +221,9 @@ pub fn plan_collection(store: &Store, options: &GcOptions) -> Result<GcReport> {
         for attempt in &decision.candidates {
             reach_attempt(attempt, format!("decision {id}"));
         }
+    }
+    for (attempt, why) in activity_roots {
+        reach_attempt(&attempt, why);
     }
     // A plotset pins the runs it reads, and a figure the runs it was drawn from: a figure is
     // verified by drawing it again, so its sources stay as long as it does.

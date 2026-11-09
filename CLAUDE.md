@@ -324,6 +324,33 @@ fits its best-scored starts, never a failed one, and its declared `same_optimum_
 one optimum or two). Every draw is
 keyed per `(seed, run, restart, generation, operator, index)`, results are bitwise thread-invariant,
 and an independent NumPy oracle replays every update. `validation/global_start` is the evidence.
+A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs
+declared modeling and analysis choices inside a project.
+- A `mantra.tuning-request/v1alpha1` pins the base revision, view and `fit` analysis by id and
+  digest. Its typed axes come from a closed target list, each classed scientific, search or
+  numerical accuracy: `model` operations, `fit.*` settings written into each candidate's stage
+  request with the base's fit flags folded in, and fingerprinted `runtime.*` flags. It also pins
+  the cross-axis exclusions, a scoring protocol, a frozen selection rule, a stopping rule, a
+  budget and a seed.
+- The plan enumerates tuples in canonical order and resolves each in memory to a candidate keyed
+  by its analysis fingerprint (`register::resolve_analysis`, nothing written), a duplicate, or an
+  infeasible tuple named in the fitter's own words. `--dry-run` prints it; otherwise it is frozen
+  as a `tinv:` inventory before any trial runs.
+- Each trial is an ordinary project attempt carrying a job `activity` link. It runs as a `full`
+  fit, then per held-out fold a `train` fit and a `score` evaluation (`evaluate-population
+  --bundle`, under one declared law, at estimates transferred from the training fit).
+- A detached driver runs up to N chains, starting them in canonical order. Its stopping rule reads
+  only the completed canonical prefix; candidates past the stop point are never compared. Its
+  cancellation cascades through the job directory's `children` ledger.
+- Gates read the comparison's own loader. Objective, AIC and BIC (`information_criteria`, `k` the
+  named estimated coordinates) rank only where every eligible pair is commensurable, and never in
+  an accuracy/cost study.
+- The selection is recorded as a comparison and a decision, and the `tun:` report carries a
+  scientific outcome digest that is equal across fresh, resumed and differently concurrent
+  executions.
+- A resume refuses another engine, a changed input or an unavailable payload by name. A rerun is a
+  new attempt linked by `rerun_of`. `tune-export` writes a new standalone bundle with the report
+  and inventory as artifacts. `validation/tuning/` is the evidence.
 
 ## The grammar boundary
 
@@ -755,6 +782,12 @@ crates/
                        watermark (a lifecycle state's mark from the theme), a project figure's id in the SVG
                        metadata and a PNG `tEXt` chunk; `mantra plot`; plotters measured, not used
                        (`validation/plotting`)
+  mantra-tuning        tuning sweeps (#176, docs/tuning.md): the request and its closed target list
+                       (`request.rs`, `targets.rs`), the in-memory plan and the freeze (`plan.rs`),
+                       scoring through the comparison's own loader (`scoring.rs`), the pure selection
+                       rule and stopping test (`selection.rs`) and the report with its comparison,
+                       decision and outcome digest (`report.rs`); the driver is `mantra-cli`'s
+                       `tuning_cli.rs`, the manifests `mantra-project`'s `tuning.rs`
   mantra-screening     population-aware model screening (#50, docs/model-screening.md, maturity
                        `research_fixture`): a typed request over a shipped mechanism catalog (`catalog/v1.json`),
                        canonical candidate enumeration through the authoring operations and composition

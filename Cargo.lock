@@ -1796,6 +1796,7 @@ dependencies = [
  "mantra-predictive-check",
  "mantra-project",
  "mantra-screening",
+ "mantra-tuning",
  "mantra-types",
  "serde_json",
 ]
@@ -2143,6 +2144,7 @@ dependencies = [
  "mantra-data",
  "mantra-engine",
  "mantra-fit",
+ "mantra-information",
  "mantra-interop",
  "mantra-jobs",
  "mantra-model",
@@ -2200,6 +2202,25 @@ dependencies = [
  "mantra-types",
  "nucleo-matcher",
  "ratatui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-tuning"
+version = "0.1.0"
+dependencies = [
+ "mantra-authoring",
+ "mantra-data",
+ "mantra-engine",
+ "mantra-fit",
+ "mantra-information",
+ "mantra-interop",
+ "mantra-jobs",
+ "mantra-model",
+ "mantra-project",
+ "mantra-types",
+ "schemars",
  "serde",
  "serde_json",
 ]

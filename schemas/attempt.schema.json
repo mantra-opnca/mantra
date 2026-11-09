@@ -263,6 +263,51 @@
       ],
       "type": "string"
     },
+    "ProjectActivity": {
+      "additionalProperties": false,
+      "description": "Where a job sits in a project activity that runs many jobs (issue #176): the activity's\nrecord, the member of it the job serves and the job's role for that member. It is provenance\na reader follows from the attempt to the activity; it is never part of an identity.",
+      "properties": {
+        "fold": {
+          "description": "The fold of a held-out role, counted from zero.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "The kind of activity: `tuning`.",
+          "type": "string"
+        },
+        "member": {
+          "description": "The member of the activity the job serves (a tuning candidate's key).",
+          "type": "string"
+        },
+        "record": {
+          "description": "The activity's record, by id (a tuning inventory, `tinv:<64 hex>`).",
+          "type": "string"
+        },
+        "rerun_of": {
+          "description": "An earlier attempt of the same member and role that this job runs again.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "description": "The job's role for that member (`full`, `train`, `score`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "record",
+        "member",
+        "role"
+      ],
+      "type": "object"
+    },
     "RunBundleStatus": {
       "description": "Overall execution and convergence status of a run bundle.",
       "enum": [
@@ -301,6 +346,17 @@
   "additionalProperties": false,
   "description": "`manifests/attempts/<id>.json`: one occurrence of an analysis. Failed, cancelled and lost\nattempts are recorded exactly as completed ones; nothing is a denominator's loss.",
   "properties": {
+    "activity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjectActivity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The project activity the attempt is a member of (its request's binding `activity`; issue\n#176: a tuning sweep's trial, found by its inventory and candidate)."
+    },
     "analysis_id": {
       "type": "string"
     },

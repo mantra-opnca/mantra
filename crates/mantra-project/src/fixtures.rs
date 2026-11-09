@@ -305,6 +305,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         reused_from: None,
         failure: None,
         external: None,
+        activity: None,
     };
     let completed = attempt(
         job_id.as_str(),
@@ -434,6 +435,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         project: Some(ProjectBinding {
             root: "/project".into(),
             analysis_id: analysis.analysis_id.clone(),
+            activity: None,
         }),
         external: None,
     };

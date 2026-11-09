@@ -1,0 +1,164 @@
+{
+  "schema_version": "mantra.tuning-request/v1alpha1",
+  "base": {
+    "revision": "rev:0000000000000000000000000000000000000000000000000000000000000000",
+    "view": "view:1111111111111111111111111111111111111111111111111111111111111111",
+    "analysis": {
+      "command": "fit",
+      "arguments": [
+        "--max-iterations",
+        "60"
+      ]
+    }
+  },
+  "axes": [
+    {
+      "id": "model",
+      "target": "model",
+      "values": [
+        {
+          "id": "one"
+        },
+        {
+          "id": "two",
+          "operations": [
+            {
+              "kind": "add_peripheral",
+              "clearance": {
+                "id": "Q",
+                "value": 2.0,
+                "unit": "L/h",
+                "domain": "positive"
+              },
+              "volume": {
+                "id": "VP",
+                "value": 20.0,
+                "unit": "L",
+                "domain": "positive"
+              }
+            }
+          ]
+        },
+        {
+          "id": "mixture",
+          "operations": [
+            {
+              "kind": "add_population_mixture",
+              "id": "COHORT",
+              "classes": [
+                "SLOW",
+                "FAST"
+              ],
+              "weights": {
+                "kind": "fit",
+                "initial": [
+                  0.5,
+                  0.5
+                ]
+              },
+              "split": [
+                {
+                  "parameter": "CL",
+                  "values": [
+                    3.0,
+                    6.0
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optimizer",
+      "target": "fit.optimizer",
+      "values": [
+        {
+          "id": "rtr",
+          "value": "rtr"
+        },
+        {
+          "id": "bfgs",
+          "value": "bfgs"
+        }
+      ]
+    },
+    {
+      "id": "quadrature",
+      "target": "fit.marginal_approximation",
+      "values": [
+        {
+          "id": "laplace",
+          "value": {
+            "kind": "laplace_continuous"
+          }
+        },
+        {
+          "id": "agq3",
+          "value": {
+            "kind": "adaptive_gauss_hermite_continuous",
+            "nodes_per_dimension": 3
+          }
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "when": {
+        "model": "mixture",
+        "quadrature": "agq3"
+      },
+      "reason": "the mixture is fitted under the Laplace objective only"
+    }
+  ],
+  "max_candidates": 12,
+  "evaluation": {
+    "held_out": {
+      "folds": 3,
+      "scoring": {
+        "kind": "laplace_continuous"
+      }
+    },
+    "information_criterion": {
+      "sample_size": "informative_records"
+    }
+  },
+  "selection": {
+    "gates": {
+      "converged": true,
+      "completed": false,
+      "uncertainty_qualified": false,
+      "conditional_hessian_audit_clear": false
+    },
+    "order": [
+      {
+        "metric": "held_out_objective",
+        "direction": "minimize"
+      },
+      {
+        "metric": "bic",
+        "direction": "minimize"
+      }
+    ],
+    "ties": {
+      "tolerance": {
+        "held_out_objective": 1e-06
+      },
+      "rule": "canonical_order"
+    }
+  },
+  "stopping": {
+    "kind": "no_improvement",
+    "metric": "held_out_objective",
+    "patience": 3
+  },
+  "budget": {
+    "max_candidates_run": 10
+  },
+  "seed": 176,
+  "runtime": {
+    "concurrency": 3
+  }
+}

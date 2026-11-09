@@ -120,8 +120,9 @@ pub enum ProjectCommand {
         /// A view id or ref name.
         #[arg(long)]
         view: String,
-        /// A bundle-writing subcommand: `fit`, `fit-pipeline`, `screen-models`, `simulate`,
-        /// `design-sampling`, `explore`, `uncertainty`, `sir` or `classify`.
+        /// A bundle-writing subcommand: `fit`, `fit-pipeline`, `evaluate-population`,
+        /// `screen-models`, `simulate`, `design-sampling`, `explore`, `uncertainty`, `sir` or
+        /// `classify`.
         #[arg(long)]
         command: String,
         #[arg(long = "request", value_name = "ROLE=PATH")]
@@ -186,6 +187,97 @@ pub enum ProjectCommand {
         /// The manager's id for this submission.
         #[arg(long, requires = "manager")]
         manager_job: Option<String>,
+    },
+    /// Plans and runs a tuning sweep (issue #176, `docs/tuning.md`) from a
+    /// `mantra.tuning-request/v1alpha1` document: every tuple of the declared values in canonical
+    /// order, each resolved to an exact revision and analysis, duplicates and infeasible tuples
+    /// named. `--dry-run` prints that plan and records and runs nothing; otherwise the inventory is
+    /// frozen and a detached driver job runs the candidates' trials as attempts, scores them,
+    /// records a comparison and a decision and the sweep's `mantra.tuning-report/v1alpha1`.
+    Tune {
+        #[arg(long)]
+        project: PathBuf,
+        /// The `mantra.tuning-request/v1alpha1` document; the base request files it pins sit
+        /// beside it.
+        #[arg(long)]
+        request: PathBuf,
+        /// Print the plan (`mantra.tuning-plan/v1alpha1`): record nothing, run nothing.
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+        /// Wait for the sweep to end and print its report.
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Runs a frozen tuning inventory's trials and records its report (issue #176). `project tune`
+    /// and `project tune-resume` start it as a detached job; it is not run by hand.
+    #[command(hide = true)]
+    DriveTuning {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long)]
+        inventory: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+        #[arg(long)]
+        concurrency: Option<usize>,
+        #[arg(long)]
+        supersedes: Option<String>,
+    },
+    /// Resumes a tuning sweep from its frozen inventory (issue #176): every trial recorded with a
+    /// result or a failure is kept and not run again, a cancelled or lost one runs again as a new
+    /// attempt, and the new report supersedes the latest one. Refused by name when the inventory
+    /// was frozen under another engine, when an input changed or is no longer available, or while
+    /// a trial job of the sweep is still running.
+    TuneResume {
+        #[arg(long)]
+        project: PathBuf,
+        /// A tuning inventory id or ref name.
+        #[arg(long)]
+        inventory: String,
+        /// Trial jobs in flight, in place of the request's (execution metadata).
+        #[arg(long)]
+        concurrency: Option<usize>,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Runs a candidate of a tuning report's sweep again (issue #176): its full-data analysis from
+    /// the pinned revision, analysis, view and policy, as a new attempt linked to the one it
+    /// repeats. The report and every earlier attempt are left as they are.
+    TuneRerun {
+        #[arg(long)]
+        project: PathBuf,
+        /// A tuning report id or ref name.
+        #[arg(long)]
+        report: String,
+        /// The candidate, by label (`c3`) or key.
+        #[arg(long)]
+        candidate: String,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+    },
+    /// Prints a tuning inventory or report by id or ref name.
+    TuneShow {
+        #[arg(long)]
+        project: PathBuf,
+        id: String,
+    },
+    /// Writes a new standalone bundle of a tuning report's selected run (issue #176): the run's
+    /// files as they were, with the report and inventory as two more digest-checked artifacts,
+    /// under a new bundle id that names the original. Verifies without the project.
+    TuneExport {
+        #[arg(long)]
+        project: PathBuf,
+        /// A tuning report id or ref name.
+        #[arg(long)]
+        report: String,
+        #[arg(long)]
+        bundle: PathBuf,
     },
     /// Records an attempt: `--bundle DIR` ingests a verified standalone bundle (objects, a
     /// revision imported from it, data, view, analysis, run record and a completed attempt);
@@ -607,6 +699,12 @@ impl ProjectCommand {
             Self::NewStep { .. } => "project-new-step",
             Self::Submit { .. } => "project-submit",
             Self::DrivePipeline { .. } => "project-drive-pipeline",
+            Self::Tune { .. } => "project-tune",
+            Self::DriveTuning { .. } => "project-drive-tuning",
+            Self::TuneResume { .. } => "project-tune-resume",
+            Self::TuneRerun { .. } => "project-tune-rerun",
+            Self::TuneShow { .. } => "project-tune-show",
+            Self::TuneExport { .. } => "project-tune-export",
             Self::RecordAttempt { .. } => "project-record-attempt",
             Self::Materialize { .. } => "project-materialize",
             Self::Verify { .. } => "project-verify",
@@ -658,6 +756,7 @@ pub enum FormatArg {
 pub const BUNDLE_WRITING_COMMANDS: &[&str] = &[
     "fit",
     "fit-pipeline",
+    "evaluate-population",
     "screen-models",
     "simulate",
     "design-sampling",
@@ -1108,6 +1207,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 step_id: manager_step,
                 job_id: manager_job,
             }),
+            &SubmitLinks::default(),
         )? {
             Submitted::Receipt(receipt) => print(ctx, receipt.as_ref())?,
             Submitted::Pipeline(report) => {
@@ -1130,6 +1230,104 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 }
             }
         },
+        ProjectCommand::Tune {
+            project,
+            request,
+            dry_run,
+            jobs_root,
+            wait,
+        } => {
+            let store = open(&project)?;
+            if dry_run {
+                let plan = super::tuning_cli::dry_run(&store, &request)?;
+                print(ctx, &plan)?;
+            } else {
+                let (inventory, started) =
+                    super::tuning_cli::tune(ctx, &store, &request, jobs_root.as_deref())?;
+                let _ = &inventory;
+                if wait {
+                    let report = super::tuning_cli::wait_for_report(&started)?;
+                    print(ctx, &report)?;
+                } else {
+                    print(ctx, &started)?;
+                }
+            }
+        }
+        ProjectCommand::DriveTuning {
+            project,
+            inventory,
+            output,
+            jobs_root,
+            concurrency,
+            supersedes,
+        } => {
+            let store = open(&project)?;
+            let report = super::tuning_cli::drive(
+                ctx,
+                &store,
+                &inventory,
+                jobs_root.as_deref(),
+                concurrency,
+                supersedes,
+            )?;
+            write_json_atomically(&output, &report)?;
+        }
+        ProjectCommand::TuneResume {
+            project,
+            inventory,
+            concurrency,
+            jobs_root,
+            wait,
+        } => {
+            let store = open(&project)?;
+            let id = store.resolve(&inventory).map_err(anyhow::Error::msg)?;
+            let frozen = store.tuning_inventory(&id).map_err(anyhow::Error::msg)?;
+            super::tuning_cli::check_resumable(&store, &frozen, jobs_root.as_deref())?;
+            let latest = super::tuning_cli::latest_report(&store, &id)?;
+            let started = super::tuning_cli::start_driver(
+                &store,
+                &frozen,
+                jobs_root.as_deref(),
+                concurrency,
+                latest.as_deref(),
+            )?;
+            if wait {
+                print(ctx, &super::tuning_cli::wait_for_report(&started)?)?;
+            } else {
+                print(ctx, &started)?;
+            }
+        }
+        ProjectCommand::TuneRerun {
+            project,
+            report,
+            candidate,
+            jobs_root,
+        } => {
+            let store = open(&project)?;
+            let report = store.resolve(&report).map_err(anyhow::Error::msg)?;
+            let attempt =
+                super::tuning_cli::rerun(ctx, &store, &report, &candidate, jobs_root.as_deref())?;
+            print(ctx, &attempt)?;
+            if !matches!(
+                attempt.execution.state,
+                jobs::JobState::Completed | jobs::JobState::Partial
+            ) {
+                return Ok(Exit::Failure);
+            }
+        }
+        ProjectCommand::TuneShow { project, id } => {
+            let store = open(&project)?;
+            print(ctx, &super::tuning_cli::show(&store, &id)?)?;
+        }
+        ProjectCommand::TuneExport {
+            project,
+            report,
+            bundle,
+        } => {
+            let store = open(&project)?;
+            let manifest = super::tuning_cli::export(&store, &report, &bundle)?;
+            print(ctx, &manifest)?;
+        }
         ProjectCommand::DrivePipeline {
             step,
             project,
@@ -1846,7 +2044,7 @@ fn collect_digests(value: &serde_json::Value) -> Vec<project::Digest> {
 /// The runtime policy the command resolves from a step's arguments, as the pretty JSON the
 /// command records, through the CLI's own parser. `request_path` gives the file each request
 /// role is passed as, so the parse sees a path where the command wants one.
-fn resolve_policy(
+pub(crate) fn resolve_policy(
     analysis: &StepAnalysis,
     request_path: &dyn Fn(&str) -> Option<PathBuf>,
 ) -> Result<Vec<u8>> {
@@ -1993,13 +2191,22 @@ pub(crate) fn jobs_root_kind(store: &Store, job_dir: &Path) -> JobsRootKind {
 /// supervisor, which runs the command with the live feed injected and registers the attempt
 /// when the command has ended (`docs/job-contract.md` section 3). With `wait`, waits for that
 /// and returns the attempt; otherwise returns as soon as the supervisor exists.
-fn submit(
+/// What a driver job adds to a submission it makes: the activity the attempt is a member of, and
+/// its own `children` ledger, which the new job directory is written to before the job starts.
+#[derive(Default)]
+pub(crate) struct SubmitLinks<'a> {
+    pub activity: Option<jobs::ProjectActivity>,
+    pub ledger: Option<&'a Path>,
+}
+
+pub(crate) fn submit(
     ctx: &Ctx<'_>,
     step: &Path,
     rebind: Option<&Path>,
     jobs_root: Option<&Path>,
     wait: bool,
     external: Option<jobs::ExternalIds>,
+    links: &SubmitLinks<'_>,
 ) -> Result<Submitted> {
     let source = if step.join("source").is_dir() {
         step.join("source")
@@ -2082,6 +2289,7 @@ fn submit(
         project: Some(ProjectBinding {
             root: store.root().display().to_string(),
             analysis_id: submission.analysis.analysis_id.clone(),
+            activity: links.activity.clone(),
         }),
         external: external.clone(),
     };
@@ -2099,6 +2307,9 @@ fn submit(
         external,
     };
     project::write_receipt(&resolved, &receipt).map_err(anyhow::Error::msg)?;
+    if let Some(ledger) = links.ledger {
+        super::jobs_cli::list_child(ledger, &job_dir)?;
+    }
     super::jobs_cli::spawn_supervisor(&job_dir)?;
     if !wait {
         return Ok(Submitted::Receipt(Box::new(receipt)));
@@ -2123,9 +2334,20 @@ fn submit(
     Ok(Submitted::Attempt(Box::new(attempt)))
 }
 
+/// The `children` ledger of the job this process runs as, where it runs as one: the supervisor
+/// sets `MANTRA_JOB_DIR` for its command (issue #176).
+pub(crate) fn jobs_dir_of_driver() -> Option<PathBuf> {
+    std::env::var_os(DRIVER_JOB_DIR_VARIABLE)
+        .map(PathBuf::from)
+        .map(|dir| dir.join(jobs::record::CHILDREN_FILE))
+}
+
+/// The variable the supervisor sets to the job directory of the command it runs.
+pub(crate) const DRIVER_JOB_DIR_VARIABLE: &str = "MANTRA_JOB_DIR";
+
 /// What `project submit` prints: the receipt as soon as the job is started, the attempt when
 /// asked to wait for it.
-enum Submitted {
+pub(crate) enum Submitted {
     Receipt(Box<StepReceipt>),
     Attempt(Box<project::Attempt>),
     /// A `fit-pipeline` step: its driver job, or with `--wait` the run of its stages.
@@ -2453,7 +2675,13 @@ fn drive_pipeline(
             },
         )
         .map_err(anyhow::Error::msg)?;
-        let attempt = match submit(ctx, &dir, None, jobs_root, true, None)? {
+        // The driver's own `children` ledger: cancelling the driver cancels the stage it runs.
+        let ledger = jobs_dir_of_driver();
+        let links = SubmitLinks {
+            activity: None,
+            ledger: ledger.as_deref(),
+        };
+        let attempt = match submit(ctx, &dir, None, jobs_root, true, None, &links)? {
             Submitted::Attempt(attempt) => attempt,
             _ => anyhow::bail!("stage {} did not record an attempt", stage.id),
         };

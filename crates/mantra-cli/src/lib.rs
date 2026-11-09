@@ -23,6 +23,7 @@ pub mod plot_cli;
 pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
+mod tuning_cli;
 mod vpc_cli;
 
 #[derive(Debug, Parser)]
@@ -435,7 +436,8 @@ impl SaddleAuditArgs {
 // The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
 // `FitConfig` choice (`--agq-nodes`), while its resource guard is runtime policy
 // (`--max-quadrature-points`). Omitting both is today's `LaplaceContinuous` fit, bit for bit;
-// `--agq-nodes 1` resolves to it. Only `fit` accepts them: the occasion, group and group-chain
+// `--agq-nodes 1` resolves to it. `fit` and `evaluate-population` (issue #176, a held-out score's
+// declared law) accept them, for single-level plans only: the occasion, group and group-chain
 // fitters integrate hierarchical latent spaces the adaptive grid does not cover. A plain comment
 // (not a doc comment) so clap does not use it as the `about` of the flattening `fit` subcommand.
 #[derive(clap::Args, Debug, Clone, Default)]
@@ -1103,8 +1105,19 @@ enum Command {
         /// rule (issue #222, research pilot): 3 (the default) or 5.
         #[arg(long, value_parser = ["3", "5"])]
         prior_moment_nodes: Option<String>,
+        /// The marginal approximation of the evaluated `marginal-integral` objective, as `fit`
+        /// declares it (issue #176: a tuning sweep's held-out score is evaluated under a declared
+        /// law). Absent, `LaplaceContinuous`, unchanged.
+        #[command(flatten)]
+        marginal: MarginalApproximationArgs,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Writes a run bundle whose `population_evaluation` artifact is the evaluation (issue
+        /// #176), so a project step can run the command.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     Diagnostics {
         #[command(flatten)]
@@ -2303,6 +2316,147 @@ fn population_objective_of(
     Ok(fit::PopulationObjective::MarginalIntegral)
 }
 
+/// The flags of `mantra fit` that set its optimizer and fit configuration, every request
+/// document aside (a search, Fisher-Rao, iterative two-stage or population-prior request, each
+/// read from its file by the command). One construction serves the command and the stage request
+/// a tuning sweep writes from a base analysis's flags (issue #176), so the two never set a field
+/// differently.
+pub(crate) struct FitFlags<'a> {
+    max_iterations: usize,
+    optimizer: &'a str,
+    population_objective: &'a str,
+    first_order_information: Option<&'a str>,
+    prior_moment_nodes: Option<&'a str>,
+    fixed_effect_metric: &'a str,
+    latent_coordinates: &'a str,
+    stopping: &'a StoppingArgs,
+    audit: &'a ConditionalHessianAuditArgs,
+    marginal: &'a MarginalApproximationArgs,
+    saddle: &'a SaddleAuditArgs,
+    inner_treatment: Option<&'a str>,
+    inexact_inner_max_iterations: Option<usize>,
+    occasion_metric: Option<&'a str>,
+    logdet_finite_difference_step: Option<f64>,
+}
+
+impl<'a> FitFlags<'a> {
+    /// The flags of a parsed `fit` command line; `None` for any other command.
+    pub(crate) fn of(command: &'a Command) -> Option<Self> {
+        let Command::Fit {
+            max_iterations,
+            stopping,
+            audit,
+            marginal,
+            saddle,
+            optimizer,
+            fixed_effect_metric,
+            latent_coordinates,
+            population_objective,
+            first_order_information,
+            prior_moment_nodes,
+            inner_treatment,
+            inexact_inner_max_iterations,
+            occasion_metric,
+            logdet_finite_difference_step,
+            ..
+        } = command
+        else {
+            return None;
+        };
+        Some(Self {
+            max_iterations: *max_iterations,
+            optimizer,
+            population_objective,
+            first_order_information: first_order_information.as_deref(),
+            prior_moment_nodes: prior_moment_nodes.as_deref(),
+            fixed_effect_metric,
+            latent_coordinates,
+            stopping,
+            audit,
+            marginal,
+            saddle,
+            inner_treatment: inner_treatment.as_deref(),
+            inexact_inner_max_iterations: *inexact_inner_max_iterations,
+            occasion_metric: occasion_metric.as_deref(),
+            logdet_finite_difference_step: *logdet_finite_difference_step,
+        })
+    }
+
+    /// Whether every flag is at its default, so a stage request may set the configuration
+    /// instead (`fit --stage-request` refuses a flag that sets any part of it).
+    pub(crate) fn is_default(&self) -> Result<bool> {
+        Ok(
+            self.max_iterations == fit::FitConfig::default().max_iterations
+                && self.optimizer == fit::OptimizerKind::default_kind().name()
+                && self.population_objective == "marginal-integral"
+                && self.first_order_information.is_none()
+                && self.fixed_effect_metric == "auto"
+                && self.latent_coordinates == "centered"
+                && self.audit.conditional_hessian_flag_below.is_none()
+                && self.audit.covariance_pivot_floor.is_none()
+                && self.marginal.agq_nodes.is_none()
+                && self.marginal.agq_grid_factor.is_none()
+                && self.stopping.policy()?.is_default()
+                && self.saddle.request()?.is_default()
+                && self.inner_treatment.is_none()
+                && self.inexact_inner_max_iterations.is_none()
+                && self.occasion_metric.is_none()
+                && self.logdet_finite_difference_step.is_none(),
+        )
+    }
+
+    /// The configuration, optimizer and structured-fit settings the flags set; the fields a
+    /// request document sets are left at their defaults.
+    pub(crate) fn resolve(
+        &self,
+    ) -> Result<(
+        fit::FitConfig,
+        fit::OptimizerKind,
+        fit::LatentStructureSettings,
+    )> {
+        let population_objective = population_objective_of(
+            self.population_objective,
+            self.first_order_information,
+            self.prior_moment_nodes
+                .map(|n| n.parse().expect("parsed by clap")),
+        )?;
+        let config = fit::FitConfig {
+            max_iterations: self.max_iterations,
+            fixed_effect_metric: self
+                .fixed_effect_metric
+                .parse()
+                .map_err(anyhow::Error::msg)?,
+            latent_coordinates: self
+                .latent_coordinates
+                .parse()
+                .map_err(anyhow::Error::msg)?,
+            stopping: self.stopping.policy()?,
+            conditional_hessian_flag_below: self.audit.conditional_hessian_flag_below,
+            covariance_pivot_floor: self.audit.covariance_pivot_floor,
+            marginal_approximation: self.marginal.approximation()?,
+            saddle_audit: self.saddle.request()?,
+            population_objective,
+            ..fit::FitConfig::default()
+        };
+        let optimizer = self
+            .optimizer
+            .parse::<fit::OptimizerKind>()
+            .map_err(anyhow::Error::msg)?;
+        let latent = fit::LatentStructureSettings {
+            occasion_inner: occasion_inner_treatment(
+                self.inner_treatment,
+                self.inexact_inner_max_iterations,
+            )?,
+            occasion_metric: self.occasion_metric.map(|name| match name {
+                "dense" => fit::occasion_fit::OccasionMetricDensity::Dense,
+                _ => fit::occasion_fit::OccasionMetricDensity::BlockDiagonal,
+            }),
+            logdet_step: self.logdet_finite_difference_step,
+        };
+        Ok((config, optimizer, latent))
+    }
+}
+
 /// `--first-order-information`, `full` when absent.
 fn first_order_information_variant(
     value: Option<&str>,
@@ -3187,6 +3341,34 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "tuning-request.schema.json",
+            contract_schema::<mantra_api::tuning::TuningRequest>(
+                mantra_api::tuning::TUNING_REQUEST_SCHEMA,
+                "MANTRA tuning request",
+            )?,
+        ),
+        (
+            "tuning-plan.schema.json",
+            contract_schema::<mantra_api::tuning::TuningPlan>(
+                mantra_api::tuning::TUNING_PLAN_SCHEMA,
+                "MANTRA tuning plan",
+            )?,
+        ),
+        (
+            "tuning-inventory.schema.json",
+            contract_schema::<project::tuning::TuningInventory>(
+                project::tuning::TUNING_INVENTORY_SCHEMA,
+                "MANTRA tuning inventory",
+            )?,
+        ),
+        (
+            "tuning-report.schema.json",
+            contract_schema::<project::tuning::TuningReport>(
+                project::tuning::TUNING_REPORT_SCHEMA,
+                "MANTRA tuning report",
+            )?,
+        ),
+        (
             "stage-result.schema.json",
             contract_schema::<fit::stage::StageResult>(
                 fit::stage::STAGE_RESULT_SCHEMA,
@@ -3259,7 +3441,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 87] = [
+        let cases: [(&str, &[&str]); 88] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3501,6 +3683,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "screening-request.schema.json",
                 &["fixtures/screening/simple_small.screening-request.json"],
+            ),
+            (
+                "tuning-request.schema.json",
+                &["fixtures/tuning/sweep.tuning-request.json"],
             ),
             (
                 "screening-catalog.schema.json",
@@ -5646,9 +5832,14 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             population_objective,
             first_order_information,
             prior_moment_nodes,
+            marginal,
             output,
+            bundle,
+            overwrite,
             zero_variance: _,
         } => {
+            let model_path = source.clone();
+            let approximation = marginal.approximation()?;
             let first_order_point = gaussian_law_of(
                 &population_objective,
                 prior_moment_nodes
@@ -5669,14 +5860,36 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let _phase = ctx.progress.phase("evaluation");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
-            let policy = model::RuntimePolicy {
-                capture_subject_failures: capture_failures,
-                unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
-                    &unidentifiable_eta_policy,
-                )?,
+            let policy = evaluate_population_policy(
+                capture_failures,
+                &unidentifiable_eta_policy,
                 identifiability_threshold,
                 generic_ode_solver,
-                ..model::RuntimePolicy::default()
+                marginal.max_points(),
+            )?;
+            if !approximation.is_default() {
+                // Issue #176: the declared law of a held-out score. Only the marginal-integral
+                // objective of a single-level plan has one; elsewhere it is refused by name.
+                anyhow::ensure!(
+                    !first_order,
+                    "--agq-nodes and --expected-curvature declare the marginal-integral \
+                     objective's approximation; --population-objective {population_objective} \
+                     has none"
+                );
+                engine::agq::reject_adaptive_quadrature_scope(
+                    &plan,
+                    &policy,
+                    "mantra evaluate-population",
+                )
+                .map_err(anyhow::Error::msg)?;
+            }
+            let destination = EvaluationDestination {
+                model: &model_path,
+                events: &events,
+                policy: &policy,
+                output: output.as_deref(),
+                bundle: bundle.as_deref(),
+                overwrite,
             };
             let (source, fingerprints) =
                 decomposition_stamp(&package, &events, &plan, &population)?;
@@ -5696,7 +5909,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     source: Some(source),
                     evaluation,
                 };
-                ctx.write_json(&report, output.as_deref())?;
+                write_population_evaluation(ctx, &report, 0, &destination)?;
             } else if !plan.group_chain.is_empty() {
                 // A group-bearing model: the evaluation is its conditional modes (group-level and
                 // each member's latent vector), which `mantra outputs --evaluation` reads.
@@ -5729,7 +5942,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     d.stamp_fingerprints(&fingerprints);
                 }
                 result.source = Some(source);
-                ctx.write_json(&result, output.as_deref())?;
+                write_population_evaluation(ctx, &result, 0, &destination)?;
             } else if plan.occasion_block.is_some() {
                 // An occasion-level model has its own evaluator and its own modes
                 // (`[eta; kappa per occasion group; period kappa per period group]`), which
@@ -5766,15 +5979,28 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     d.stamp_fingerprints(&fingerprints);
                 }
                 result.source = Some(source);
-                ctx.write_json(&result, output.as_deref())?;
+                let failed = result.failed_subjects;
+                write_population_evaluation(ctx, &result, failed, &destination)?;
             } else {
-                let mut result = engine::evaluate_population(&plan, &population, &policy)
-                    .map_err(anyhow::Error::msg)?;
+                let mut result = if approximation.is_default() {
+                    engine::evaluate_population(&plan, &population, &policy)
+                } else {
+                    engine::agq::evaluate_population_with_approximation(
+                        &plan,
+                        &population,
+                        &policy,
+                        approximation,
+                        None,
+                        None,
+                    )
+                }
+                .map_err(anyhow::Error::msg)?;
                 if let Some(d) = result.objective_decomposition.as_deref_mut() {
                     d.stamp_fingerprints(&fingerprints);
                 }
                 result.source = Some(source);
-                ctx.write_json(&result, output.as_deref())?;
+                let failed = result.failed_subjects;
+                write_population_evaluation(ctx, &result, failed, &destination)?;
             }
         }
         Command::Diagnostics {
@@ -6683,26 +6909,28 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             latent_coordinates,
             zero_variance: _,
         } => {
-            let flag_config_is_default = max_iterations == fit::FitConfig::default().max_iterations
-                && optimizer == fit::OptimizerKind::default_kind().name()
-                && population_objective == "marginal-integral"
-                && first_order_information.is_none()
+            let flags = FitFlags {
+                max_iterations,
+                optimizer: &optimizer,
+                population_objective: &population_objective,
+                first_order_information: first_order_information.as_deref(),
+                prior_moment_nodes: prior_moment_nodes.as_deref(),
+                fixed_effect_metric: &fixed_effect_metric,
+                latent_coordinates: &latent_coordinates,
+                stopping: &stopping,
+                audit: &audit,
+                marginal: &marginal,
+                saddle: &saddle,
+                inner_treatment: inner_treatment.as_deref(),
+                inexact_inner_max_iterations,
+                occasion_metric: occasion_metric.as_deref(),
+                logdet_finite_difference_step,
+            };
+            let flag_config_is_default = flags.is_default()?
                 && fisher_rao_request.is_none()
                 && its_request.is_none()
                 && search_request.is_none()
-                && population_prior.is_none()
-                && fixed_effect_metric == "auto"
-                && latent_coordinates == "centered"
-                && audit.conditional_hessian_flag_below.is_none()
-                && audit.covariance_pivot_floor.is_none()
-                && marginal.agq_nodes.is_none()
-                && marginal.agq_grid_factor.is_none()
-                && stopping.policy()?.is_default()
-                && saddle.request()?.is_default()
-                && inner_treatment.is_none()
-                && inexact_inner_max_iterations.is_none()
-                && occasion_metric.is_none()
-                && logdet_finite_difference_step.is_none();
+                && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
                 stage_request.as_deref().map(read_json).transpose()?;
             if let Some(stage) = &stage_request {
@@ -6713,13 +6941,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 );
                 stage.validate().map_err(anyhow::Error::msg)?;
             }
-            let population_objective = population_objective_of(
-                &population_objective,
-                first_order_information.as_deref(),
-                prior_moment_nodes
-                    .as_deref()
-                    .map(|n| n.parse().expect("parsed by clap")),
-            )?;
+            let (flag_config, flag_optimizer, flag_latent_settings) = flags.resolve()?;
             let fisher_rao: Option<fit::FisherRaoTrustRegionPolicy> =
                 fisher_rao_request.as_deref().map(read_json).transpose()?;
             let iterative_two_stage: Option<fit::IterativeTwoStagePolicy> =
@@ -6741,17 +6963,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             // set them are refused beside one above.
             let latent_settings = match &stage_request {
                 Some(stage) => stage.latent_structure,
-                None => fit::LatentStructureSettings {
-                    occasion_inner: occasion_inner_treatment(
-                        inner_treatment.as_deref(),
-                        inexact_inner_max_iterations,
-                    )?,
-                    occasion_metric: occasion_metric.as_deref().map(|name| match name {
-                        "dense" => fit::occasion_fit::OccasionMetricDensity::Dense,
-                        _ => fit::occasion_fit::OccasionMetricDensity::BlockDiagonal,
-                    }),
-                    logdet_step: logdet_finite_difference_step,
-                },
+                None => flag_latent_settings,
             };
             if structure != engine::LatentStructure::SingleLevel {
                 for (given, flag) in [
@@ -6792,31 +7004,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 })
                 .transpose()?;
             let config = fit::FitConfig {
-                max_iterations,
-                fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
-                latent_coordinates: latent_coordinates.parse().map_err(anyhow::Error::msg)?,
-                stopping: stopping.policy()?,
-                conditional_hessian_flag_below: audit.conditional_hessian_flag_below,
-                covariance_pivot_floor: audit.covariance_pivot_floor,
-                marginal_approximation: marginal.approximation()?,
-                saddle_audit: saddle.request()?,
                 global_search,
-                population_objective,
                 fisher_rao,
                 iterative_two_stage,
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),
-                ..fit::FitConfig::default()
+                ..flag_config
             };
             let (config, opt_kind) = match &stage_request {
                 Some(stage) => (stage.config.clone(), stage.optimizer),
-                None => (
-                    config,
-                    optimizer
-                        .parse::<fit::OptimizerKind>()
-                        .map_err(anyhow::Error::msg)?,
-                ),
+                None => (config, flag_optimizer),
             };
             let mut config = config;
             // A latent seed starts the mode searches of a fitter that has them (issue #307).
@@ -7937,6 +8135,81 @@ fn ebe_effects(
     effects.map_err(anyhow::Error::msg)
 }
 
+/// `evaluate-population`'s runtime policy from its flags: one construction for the command and
+/// for the policy a project step resolves from the same flags (`runtime_policy_of`), which the
+/// registrar holds the run's recorded policy to.
+fn evaluate_population_policy(
+    capture_failures: bool,
+    unidentifiable_eta_policy: &str,
+    identifiability_threshold: f64,
+    generic_ode_solver: model::GenericOdeSolverPolicy,
+    max_quadrature_points: usize,
+) -> Result<model::RuntimePolicy> {
+    Ok(model::RuntimePolicy {
+        capture_subject_failures: capture_failures,
+        unidentifiable_eta_policy: parse_unidentifiable_eta_policy(unidentifiable_eta_policy)?,
+        identifiability_threshold,
+        generic_ode_solver,
+        max_quadrature_points_per_subject: max_quadrature_points,
+        ..model::RuntimePolicy::default()
+    })
+}
+
+/// Where `evaluate-population` writes its evaluation.
+struct EvaluationDestination<'a> {
+    model: &'a Path,
+    events: &'a Path,
+    policy: &'a model::RuntimePolicy,
+    output: Option<&'a Path>,
+    bundle: Option<&'a Path>,
+    overwrite: bool,
+}
+
+/// Writes an evaluation to `--output` (or stdout), and with `--bundle` as a run bundle whose
+/// `population_evaluation` artifact is the evaluation, byte for byte what `--output` writes
+/// (issue #176: a held-out score is a project step's run). A bundle with failed subjects is
+/// `partial`, its failures counted.
+fn write_population_evaluation<T: Serialize>(
+    ctx: &Ctx<'_>,
+    evaluation: &T,
+    failed_subjects: usize,
+    destination: &EvaluationDestination<'_>,
+) -> Result<()> {
+    let Some(bundle_dir) = destination.bundle else {
+        return ctx.write_json(evaluation, destination.output);
+    };
+    let status = if failed_subjects == 0 {
+        bundle::RunBundleStatus::Success
+    } else {
+        bundle::RunBundleStatus::Partial
+    };
+    let builder = bundle::RunBundleBuilder::new(
+        bundle::new_bundle_id(),
+        "evaluate-population",
+        status,
+        ctx.frontend.environment(),
+        fs::read(destination.model)?,
+        fs::read(destination.events)?,
+        serde_json::to_vec_pretty(destination.policy).context("serialize runtime policy")?,
+    )
+    .with_artifact(
+        "population_evaluation",
+        "population-evaluation.json",
+        "population_evaluation",
+        serde_json::to_vec_pretty(evaluation).context("serialize the evaluation")?,
+    )
+    .with_counts(failed_subjects, failed_subjects);
+    let manifest = ctx.write_bundle(builder, bundle_dir, destination.overwrite)?;
+    match destination.output {
+        Some(path) => ctx.write_json(evaluation, Some(path)),
+        None => {
+            ctx.frontend
+                .stdout(&serde_json::to_string_pretty(&manifest)?);
+            Ok(())
+        }
+    }
+}
+
 pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
     let generic_ode_solver = generic_ode_solver_policy_from_cli(cli)?;
     let threads_and_failures =
@@ -7995,6 +8268,19 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
             )?)
         }
+        Command::EvaluatePopulation {
+            capture_failures,
+            unidentifiable_eta_policy,
+            identifiability_threshold,
+            marginal,
+            ..
+        } => Some(evaluate_population_policy(
+            *capture_failures,
+            unidentifiable_eta_policy,
+            *identifiability_threshold,
+            generic_ode_solver,
+            marginal.max_points(),
+        )?),
         _ => None,
     })
 }

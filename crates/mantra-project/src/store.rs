@@ -12,6 +12,7 @@ use crate::identity::{Digest, IdKind};
 use crate::layout::*;
 use crate::manifests::*;
 use crate::run_record::RunRecord;
+use crate::tuning::{TuningInventory, TuningReport};
 use mantra_jobs::{write_file_atomically, write_json_atomically};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -262,6 +263,8 @@ const MANIFEST_DIRS: &[(&str, &str)] = &[
     ("theme", THEMES_DIR),
     ("plotset", PLOTSETS_DIR),
     ("figure", FIGURES_DIR),
+    ("tuning-inventory", TUNING_INVENTORIES_DIR),
+    ("tuning-report", TUNING_REPORTS_DIR),
 ];
 
 /// Every manifest kind with its listing name and directory, for a listing or a verification.
@@ -286,6 +289,8 @@ fn ref_dir(kind: RefKind) -> &'static str {
         RefKind::Theme => THEMES_DIR,
         RefKind::Plotset => PLOTSETS_DIR,
         RefKind::Figure => FIGURES_DIR,
+        RefKind::TuningInventory => TUNING_INVENTORIES_DIR,
+        RefKind::TuningReport => TUNING_REPORTS_DIR,
     }
 }
 
@@ -304,6 +309,8 @@ fn plural(kind: &str) -> &'static str {
         "theme" => "themes",
         "plotset" => "plotsets",
         "figure" => "figures",
+        "tuning-inventory" => "tuning_inventories",
+        "tuning-report" => "tuning_reports",
         other => unreachable!("manifest kind {other}"),
     }
 }
@@ -1138,6 +1145,136 @@ impl Store {
         Ok(())
     }
 
+    /// Records a tuning inventory (issue #176): its request object, its base revision and view,
+    /// every candidate's revision and analysis and every fold's views and analyses must be here.
+    pub fn record_tuning_inventory(&self, inventory: &TuningInventory) -> Result<ManifestWrite> {
+        inventory.validate().map_err(StoreError::Invalid)?;
+        self.tuning_inventory_references(inventory)
+            .map_err(StoreError::Invalid)?;
+        if self.payload_state(&inventory.request) != PayloadState::Present {
+            return Err(StoreError::Invalid(format!(
+                "tuning inventory {}: request object {} is not present",
+                inventory.inventory_id, inventory.request
+            )));
+        }
+        self.write_manifest(TUNING_INVENTORIES_DIR, &inventory.inventory_id, inventory)
+    }
+
+    fn tuning_inventory_references(
+        &self,
+        inventory: &TuningInventory,
+    ) -> std::result::Result<(), String> {
+        let need = |dir: &str, id: &str, what: &str| {
+            if self.manifest_exists(dir, id) {
+                Ok(())
+            } else {
+                Err(format!("{what} {id} is not in the project"))
+            }
+        };
+        need(REVISIONS_DIR, &inventory.base.revision_id, "base revision")?;
+        need(VIEWS_DIR, &inventory.base.view_id, "base view")?;
+        for candidate in &inventory.candidates {
+            need(REVISIONS_DIR, &candidate.revision_id, "candidate revision")?;
+            need(ANALYSES_DIR, &candidate.analysis_id, "candidate analysis")?;
+            for fold in &candidate.folds {
+                need(ANALYSES_DIR, &fold.analysis_id, "fold analysis")?;
+            }
+        }
+        if let Some(held) = &inventory.held_out {
+            for views in &held.views {
+                need(VIEWS_DIR, &views.training_view, "training view")?;
+                need(VIEWS_DIR, &views.held_out_view, "held-out view")?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Records a tuning report: its inventory, every attempt it names, its comparison and
+    /// decision and any report it supersedes must be here.
+    pub fn record_tuning_report(&self, report: &TuningReport) -> Result<ManifestWrite> {
+        report.validate().map_err(StoreError::Invalid)?;
+        self.tuning_report_references(report)
+            .map_err(StoreError::Invalid)?;
+        self.write_manifest(TUNING_REPORTS_DIR, &report.report_id, report)
+    }
+
+    /// A report is checked against the manifests it names: its candidates are its inventory's,
+    /// in canonical order, with the inventory's counts of duplicate and infeasible tuples, and
+    /// every attempt it lists is an attempt of the project whose activity names this inventory,
+    /// this candidate and the role the report gives it.
+    fn tuning_report_references(&self, report: &TuningReport) -> std::result::Result<(), String> {
+        let inventory = self.tuning_inventory(&report.inventory).map_err(|_| {
+            format!(
+                "tuning inventory {} is not in the project",
+                report.inventory
+            )
+        })?;
+        let keys: Vec<&str> = report.candidates.iter().map(|c| c.key.as_str()).collect();
+        let frozen: Vec<&str> = inventory
+            .candidates
+            .iter()
+            .map(|c| c.key.as_str())
+            .collect();
+        if keys != frozen {
+            return Err(format!(
+                "the report's candidates are not inventory {}'s, in its order",
+                inventory.inventory_id
+            ));
+        }
+        if report.counts.duplicate_tuples != inventory.counts.duplicates
+            || report.counts.infeasible_tuples != inventory.counts.infeasible
+            || report.request_hash != inventory.request_hash
+        {
+            return Err(format!(
+                "the report's tuple counts or request are not inventory {}'s",
+                inventory.inventory_id
+            ));
+        }
+        for candidate in &report.candidates {
+            for trial in &candidate.attempts {
+                let attempt = self.attempt(&trial.attempt_id).map_err(|_| {
+                    format!(
+                        "candidate {}: attempt {} is not in the project",
+                        candidate.label, trial.attempt_id
+                    )
+                })?;
+                let linked = attempt.activity.as_ref().is_some_and(|activity| {
+                    activity.kind == crate::tuning::TUNING_ACTIVITY
+                        && activity.record == report.inventory
+                        && activity.member == candidate.key
+                        && activity.role == trial.role
+                        && activity.fold == trial.fold
+                });
+                if !linked {
+                    return Err(format!(
+                        "candidate {}: attempt {} is not linked to inventory {} as its {} trial",
+                        candidate.label, trial.attempt_id, report.inventory, trial.role
+                    ));
+                }
+            }
+        }
+        for (dir, id) in [
+            (COMPARISONS_DIR, &report.comparison),
+            (DECISIONS_DIR, &report.decision),
+            (TUNING_REPORTS_DIR, &report.supersedes),
+        ] {
+            if let Some(id) = id {
+                if !self.manifest_exists(dir, id) {
+                    return Err(format!("{id} is not in the project"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn tuning_inventory(&self, id: &str) -> Result<TuningInventory> {
+        self.read_manifest(TUNING_INVENTORIES_DIR, id)
+    }
+
+    pub fn tuning_report(&self, id: &str) -> Result<TuningReport> {
+        self.read_manifest(TUNING_REPORTS_DIR, id)
+    }
+
     pub fn theme(&self, id: &str) -> Result<ThemeRecord> {
         self.read_manifest(THEMES_DIR, id)
     }
@@ -1195,6 +1332,8 @@ impl Store {
             Some("thm") => THEMES_DIR,
             Some("pls") => PLOTSETS_DIR,
             Some("fig") => FIGURES_DIR,
+            Some("tinv") => TUNING_INVENTORIES_DIR,
+            Some("tun") => TUNING_REPORTS_DIR,
             _ if id.starts_with("run-") => RUNS_DIR,
             _ => ATTEMPTS_DIR,
         };
@@ -1472,6 +1611,19 @@ impl Store {
                             }
                             self.figure_references(&m)
                         }),
+                    "tuning-inventory" => read_json::<TuningInventory>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            reference(&m.request, &id);
+                            self.tuning_inventory_references(&m)
+                        }),
+                    "tuning-report" => read_json::<TuningReport>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            self.tuning_report_references(&m)
+                        }),
                     other => unreachable!("manifest kind {other}"),
                 };
                 if let Err(error) = outcome {
@@ -1543,6 +1695,8 @@ pub fn id_from_file_stem(dir: &str, stem: &str) -> String {
         THEMES_DIR => Some(IdKind::Theme.prefix()),
         PLOTSETS_DIR => Some(IdKind::Plotset.prefix()),
         FIGURES_DIR => Some(IdKind::Figure.prefix()),
+        TUNING_INVENTORIES_DIR => Some(IdKind::TuningInventory.prefix()),
+        TUNING_REPORTS_DIR => Some(IdKind::TuningReport.prefix()),
         _ => None,
     };
     match prefix {

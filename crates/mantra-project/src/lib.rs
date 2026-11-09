@@ -20,6 +20,7 @@ pub mod fingerprint;
 pub mod fixtures;
 pub mod gc;
 pub mod identity;
+pub mod information_criteria;
 pub mod layout;
 pub mod lineage;
 pub mod manifests;
@@ -32,6 +33,7 @@ pub mod steps;
 pub mod store;
 pub mod transfer;
 pub mod transform;
+pub mod tuning;
 pub mod views;
 
 pub use archive::{
@@ -58,7 +60,8 @@ pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
 pub use register::{
     arguments_of_flags, ingest_bundle, materialize_run, publish_run, record_analysis,
     record_attempt_from_job, register_data, register_data_file, register_model,
-    register_whole_view, AnalysisInputs, Ingested, Recorder, RunPublication, BUNDLE_ADAPTER,
+    register_whole_view, resolve_analysis, AnalysisInputs, AnalysisResolution, Ingested, Recorder,
+    ResolvedAnalysisInputs, RunPublication, BUNDLE_ADAPTER,
 };
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
 pub use run_table::{run_table, RunTable, RUN_TABLE_SCHEMA};
