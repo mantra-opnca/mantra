@@ -77,15 +77,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 130 / 130 |
-| CLI subcommands covered (all but `schema`) | 101 / 101 |
+| Cases identical | 132 / 132 |
+| CLI subcommands covered (all but `schema`) | 103 / 103 |
 | Run bundles compared | 21 |
-| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling`, `benchmark-fit`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot render` |
+| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling`, `benchmark-fit`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot render` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `c401f8895aa721891f4551539abbf4f842373837` (dirty) |
-| `bindings/r` revision | `fb66fcf8894eccd229fef568f69f733cc0a0734b` (dirty) |
+| MANTRA revision | `72240548b11568e180a4819a9ef6c430d1e1f2fa` |
+| `bindings/r` revision | `a8bee6cb4616d3a9ea734c1907d4ebd701dd8639` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -117,6 +117,8 @@ two path keys.
 | model-add-trajectory | `model add-trajectory` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-relate | `model relate` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-remove-relation | `model remove-relation` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-mixture | `model add-mixture` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-remove-mixture | `model remove-mixture` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-remove-endpoint | `model remove-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-set-dose-value | `model set-dose-value` | identical | 1 / 1 identical | — | `model`, `output` |
 | model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `output` |
