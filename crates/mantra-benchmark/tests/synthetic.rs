@@ -487,7 +487,9 @@ fn a_start_package_supplies_the_start_and_the_truth_stays_the_models() {
         .iter()
         .find(|c| c.coordinate.contains("CL"))
         .expect("CL is a fitted coordinate");
-    assert!((cl.truth - 4.2f64.ln()).abs() < 1e-12 || (cl.truth - 4.2).abs() < 1e-12);
+    assert!(
+        (cl.truth - mantra_types::math::ln(4.2)).abs() < 1e-12 || (cl.truth - 4.2).abs() < 1e-12
+    );
     assert!(cl.displacement.abs() > 0.1, "{cl:?}");
     assert!((cl.start - cl.truth - cl.displacement).abs() < 1e-15);
     // The cohort is the one generated at the model's truth.
@@ -503,9 +505,7 @@ fn a_start_package_is_required_and_must_share_the_models_coordinates() {
     let fixture = fixture();
     let spec = spec(json!({"start": {"source": "package"}}));
     let missing = generate(inputs(&fixture, &spec, 5)).err().unwrap();
-    assert!(
-        matches!(missing, SyntheticError::Refused(r) if r.code == "start_package_missing")
-    );
+    assert!(matches!(missing, SyntheticError::Refused(r) if r.code == "start_package_missing"));
     let other = fixture_with_unused_parameter().plan;
     let incompatible = generate(GenerateInputs {
         start_package_plan: Some(&other),
