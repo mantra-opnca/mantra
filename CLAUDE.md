@@ -113,8 +113,9 @@ with a standard error. An inverse-Wishart over a unit containing a held cell is 
 slice (`inverse_wishart.rs`, the factor jets), a held cell works on a mixture and a FREM plan, the PharmPy
 adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours are refused by name. The occasion
 fitter reads a held request (issue #325, free-coordinate closures: `OmegaPrecomputedDerivatives::for_pi`/`for_rho`,
-the engine tensor's held residuals dropped, a fully held block a zero-dimension point), with the uncertainty report
-of a held occasion fit refused by name; the group, group-chain and group-with-occasion fitters (which read no
+the engine tensor's held residuals dropped, a fully held block a zero-dimension point), and its uncertainty report
+tags every held entry as the single-level report does (`OmegaCellClassifier`, `place_omega` and the Pi tier are
+shared with it); the group, group-chain and group-with-occasion fitters (which read no
 `--held-request`) and Pi/Rho cells are not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
 the evidence.
 

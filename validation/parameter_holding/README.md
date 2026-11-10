@@ -525,9 +525,12 @@ PharmPy parameter, which fixes covariances.
 - The occasion fitter reads `--held-request` since issue #325 (`crates/mantra-fit/src/occasion_fit.rs` tests:
   a held structural parameter, residual scale, Pi group and Rho group, each held at the all-free estimate,
   reproduce the all-free objective with the number untouched; `crates/mantra-cli/tests/fit_structured_cli.rs`:
-  the CLI, with a held parameter, covariance cell and correlation). The parameter-uncertainty report of a held
-  occasion fit is refused by name (the fit is kept, `uncertainty_unavailable`), since its natural-parameter rows
-  are laid over every parameter. The group, group-chain and group-with-occasion fitters do not read
+  the CLI, with a held parameter, covariance cell and correlation, each with its uncertainty report tagged).
+  The parameter-uncertainty report of a held occasion fit (`crates/mantra-fit/src/occasion_uncertainty.rs`
+  tests) is the all-free field without the held coordinate: its metric the principal sub-matrix, its natural rows
+  the free field's with the held column dropped and the held row zero, a held cell's rows against central
+  differences of the recompiled plan, and draws never moving a held number. The group, group-chain and
+  group-with-occasion fitters do not read
   `--held-request` yet, and Pi and Rho cells are not held yet.
 
 ## Explicit rejections, not silent misfits

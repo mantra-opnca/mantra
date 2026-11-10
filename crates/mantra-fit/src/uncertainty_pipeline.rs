@@ -9,7 +9,8 @@
 
 use crate::chart_units::ChartUnit;
 use crate::geometric_uncertainty::{
-    affine_draw, connection_corrected_draw, standard_normal_draws, ParameterPoint,
+    affine_draw, connection_corrected_draw, standard_normal_draws, ParameterDerivation,
+    ParameterPoint,
 };
 use crate::metric_spectrum::{
     regularize, MetricOutcome, MetricSpectrum, RegularizedMatrix, StationaryReference,
@@ -40,6 +41,27 @@ pub(crate) trait DescriptorView {
     fn lower_bound(&self) -> Option<f64>;
     fn upper_bound(&self) -> Option<f64>;
     fn percent_rse_meaningful(&self) -> bool;
+    /// How the entry is derived, where it is not simply a coordinate's own (issue #325: a held
+    /// parameter or cell, a parameter relation's dependent); `None` for one that owns a coordinate.
+    fn derivation(&self) -> Option<&ParameterDerivation>;
+}
+
+/// A descriptor's derivation field, which the eta-only report always writes and the structured
+/// ones write only where an entry does not own its coordinate.
+pub(crate) trait DerivationField {
+    fn as_derivation(&self) -> Option<&ParameterDerivation>;
+}
+
+impl DerivationField for ParameterDerivation {
+    fn as_derivation(&self) -> Option<&ParameterDerivation> {
+        Some(self)
+    }
+}
+
+impl DerivationField for Option<ParameterDerivation> {
+    fn as_derivation(&self) -> Option<&ParameterDerivation> {
+        self.as_ref()
+    }
 }
 
 macro_rules! impl_descriptor_view {
@@ -56,6 +78,9 @@ macro_rules! impl_descriptor_view {
             }
             fn percent_rse_meaningful(&self) -> bool {
                 self.percent_rse_meaningful
+            }
+            fn derivation(&self) -> Option<&$crate::geometric_uncertainty::ParameterDerivation> {
+                $crate::uncertainty_pipeline::DerivationField::as_derivation(&self.derivation)
             }
         }
     )+};
@@ -693,6 +718,23 @@ impl<D: Clone + DescriptorView> UncertaintyRun<D> {
     ) -> Vec<SquareSummary<D>> {
         let successful_points = &self.draws.successful_points;
         let fitted_point = &self.fitted_point;
+        // An entry owns the next coordinate unless it is held or derived (issue #325), walked in
+        // the descriptors' order as the eta-only summaries walk theirs.
+        let mut next_coordinate = 0usize;
+        let coordinate_of: Vec<Option<usize>> = self
+            .parameters
+            .iter()
+            .map(|descriptor| {
+                matches!(
+                    descriptor.derivation(),
+                    None | Some(ParameterDerivation::Independent)
+                )
+                .then(|| {
+                    next_coordinate += 1;
+                    next_coordinate - 1
+                })
+            })
+            .collect();
         self.parameters
             .iter()
             .enumerate()
@@ -703,23 +745,21 @@ impl<D: Clone + DescriptorView> UncertaintyRun<D> {
                     .collect::<Vec<_>>();
                 let probabilities =
                     draw_request.map_or(&[][..], |draws| draws.quantile_probabilities.as_slice());
-                // The k-th natural entry is the k-th coordinate's; the entries after the
-                // coordinates are a parameter relation's dependents (issue #98), with none.
-                let coordinate = (index < fitted_point.coordinates.len()).then(|| {
+                let coordinate = coordinate_of[index].map(|at| {
                     let coordinate_values = successful_points
                         .iter()
-                        .map(|point| point.coordinates[index])
+                        .map(|point| point.coordinates[at])
                         .collect::<Vec<_>>();
                     scale_summary(
                         &coordinate_values,
-                        fitted_point.coordinates[index],
-                        self.coordinate_covariance[index][index],
+                        fitted_point.coordinates[at],
+                        self.coordinate_covariance[at][at],
                         probabilities,
                         None,
                         None,
                     )
                 });
-                let natural = scale_summary(
+                let mut natural = scale_summary(
                     &natural_values,
                     fitted_point.natural_values[index],
                     self.natural_covariance[index][index],
@@ -727,6 +767,15 @@ impl<D: Clone + DescriptorView> UncertaintyRun<D> {
                     descriptor.lower_bound(),
                     descriptor.upper_bound(),
                 );
+                // A held parameter's row is all zero, so the delta method would report an exact
+                // zero variance for a number nothing estimated: none, as the eta-only report.
+                if matches!(
+                    descriptor.derivation(),
+                    Some(ParameterDerivation::HeldFixed { .. })
+                ) {
+                    natural.variance = None;
+                    natural.standard_deviation = None;
+                }
                 let relative_standard_error_percent = descriptor
                     .percent_rse_meaningful()
                     .then(|| {

@@ -327,7 +327,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
                     likelihood: &unregularized,
                     units: &units,
                     coordinates: &coordinates,
-                    coordinate_names: run.parameter_names.clone(),
+                    coordinate_names: field.parameter_names(),
                     natural_names: run.parameter_names.clone(),
                     natural_jacobian: &run.fitted_point.natural_jacobian,
                     regularization: &request.regularization,
@@ -365,8 +365,10 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         block_evaluations,
         ..
     } = run;
+    // One name per free coordinate, one per natural entry (issue #325: a held entry has a natural
+    // name and no coordinate).
     let mut matrices = matrix_summaries(
-        parameter_names.clone(),
+        field.parameter_names(),
         parameter_names,
         coordinate_covariance,
         natural_covariance,
@@ -566,5 +568,373 @@ mod tests {
                 "diagonal {i} not positive finite"
             );
         }
+    }
+
+    /// The occasion field's metric, natural entries and descriptors over a plan with one parameter or
+    /// group held (issue #325), against the same field over the plan with nothing held, at one
+    /// point: the held coordinate leaves the metric (its principal sub-matrix, since the held
+    /// numbers are an index exclusion), the natural entries are unchanged, the held entry's row is
+    /// all zero and every other row is the free field's with the held column dropped, and the
+    /// descriptors tag the held entry alone. A layout that still counted the held coordinate, or
+    /// aligned a natural row to a coordinate by position, fails one of these.
+    #[test]
+    fn a_held_occasion_field_is_the_free_one_without_the_held_coordinate() {
+        use crate::geometric_uncertainty::ParameterDerivation;
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let policy = policy();
+        let plan = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let kind =
+            OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
+        let step = occasion_default_finite_difference_step();
+        let free = OccasionMetricField::new(&plan, &population, &policy, kind, step, 0.0).unwrap();
+        let free_names = free.parameter_names();
+        let free_coordinates = free.coordinates().unwrap();
+        let (free_metric, _) = free.unregularized_metric_at(&free_coordinates).unwrap();
+        let free_point = free.parameter_point_at(&free_coordinates).unwrap();
+        let id = |name: &str| SemanticId(name.into());
+        let cases = [
+            (HeldTarget::Parameter { id: id("V") }, "V", "V"),
+            (
+                HeldTarget::Parameter {
+                    id: id("SIGMA_ADD"),
+                },
+                "SIGMA_ADD",
+                "SIGMA_ADD",
+            ),
+            (
+                HeldTarget::RandomEffectGroup {
+                    block: id("IIV"),
+                    effects: vec![id("ETA_CL")],
+                },
+                "omega_variance[ETA_CL]",
+                "omega_variance[ETA_CL]",
+            ),
+            (
+                HeldTarget::RandomEffectGroup {
+                    block: id("IOV"),
+                    effects: vec![id("KAPPA_CL")],
+                },
+                "pi_variance[KAPPA_CL]",
+                "pi_variance[KAPPA_CL]",
+            ),
+        ];
+        for (target, coordinate_name, natural_name) in cases {
+            let request = HeldParameterRequest::new(vec![target]);
+            let held_plan = plan
+                .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+                .unwrap();
+            let held = OccasionMetricField::new(&held_plan, &population, &policy, kind, step, 0.0)
+                .unwrap();
+            let dropped = free_names
+                .iter()
+                .position(|name| name == coordinate_name)
+                .unwrap();
+            let kept: Vec<usize> = (0..free_names.len()).filter(|c| *c != dropped).collect();
+            let label = format!("holding {coordinate_name}");
+            let names = held.parameter_names();
+            assert_eq!(
+                names,
+                kept.iter()
+                    .map(|c| free_names[*c].clone())
+                    .collect::<Vec<_>>(),
+                "{label}: the coordinate names"
+            );
+            let coordinates = held.coordinates().unwrap();
+            assert_eq!(
+                coordinates,
+                kept.iter()
+                    .map(|c| free_coordinates[*c])
+                    .collect::<Vec<_>>(),
+                "{label}: the coordinates"
+            );
+            let (metric, _) = held.unregularized_metric_at(&coordinates).unwrap();
+            for (a, &ca) in kept.iter().enumerate() {
+                for (b, &cb) in kept.iter().enumerate() {
+                    let want = free_metric[ca][cb];
+                    assert!(
+                        (metric[a][b] - want).abs() <= 1e-9 * (1.0 + want.abs()),
+                        "{label}: metric ({a}, {b}): {} against {want}",
+                        metric[a][b]
+                    );
+                }
+            }
+            let point = held.parameter_point_at(&coordinates).unwrap();
+            // The held number is the plan's own to the bit; the free ones went round a chart.
+            assert_eq!(point.natural_values.len(), free_point.natural_values.len());
+            for (a, b) in point.natural_values.iter().zip(&free_point.natural_values) {
+                assert!(
+                    (a - b).abs() <= 1e-12 * (1.0 + b.abs()),
+                    "{label}: {a} vs {b}"
+                );
+            }
+            let descriptors = held.natural_parameter_descriptors().unwrap();
+            let held_row = descriptors
+                .iter()
+                .position(|descriptor| descriptor.parameter == natural_name)
+                .unwrap();
+            for (row, descriptor) in descriptors.iter().enumerate() {
+                match (&descriptor.derivation, row == held_row) {
+                    (Some(ParameterDerivation::HeldFixed { declared_value }), true) => {
+                        assert_eq!(*declared_value, point.natural_values[row], "{label}");
+                    }
+                    (None, false) => {}
+                    other => panic!("{label}: row {row} ({}): {other:?}", descriptor.parameter),
+                }
+                for (a, &ca) in kept.iter().enumerate() {
+                    let want = if row == held_row {
+                        0.0
+                    } else {
+                        free_point.natural_jacobian[row][ca]
+                    };
+                    assert_eq!(
+                        point.natural_jacobian[row][a], want,
+                        "{label}: ({row}, {a})"
+                    );
+                }
+            }
+            // The natural vector names the coordinates it came from, held entries corrected.
+            let back = held
+                .coordinates_from_natural_values(&point.natural_values)
+                .unwrap();
+            for (a, b) in back.iter().zip(&coordinates) {
+                assert!(
+                    (a - b).abs() <= 1e-12 * (1.0 + b.abs()),
+                    "{label}: {a} vs {b}"
+                );
+            }
+        }
+    }
+
+    /// Issue #325: the occasion fit's parameter-uncertainty report of a fit holding a parameter and
+    /// a Pi group. A held entry reports its declared number and no standard error, the free ones
+    /// report theirs, and what is free is no more uncertain than in the all-free report (fixing a
+    /// number can only remove uncertainty, never add it).
+    #[test]
+    fn a_held_occasion_fit_reports_no_standard_error_on_what_it_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let policy = policy();
+        let config = fit_config(OccasionInnerTreatment::WarmStart);
+        let free_start = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let free_fit = fit_trust_region_occasion(&free_start, &population, &policy, &config)
+            .expect("the all-free control fits");
+        let request = OccasionParameterUncertaintyRequest::default();
+        let free_report = estimate_occasion_parameter_uncertainty(
+            &package_for(&free_start),
+            &free_fit,
+            &population,
+            &policy,
+            &request,
+        )
+        .unwrap();
+        // Draws and the dOFV check run on the free coordinates too: a draw never moves a held number.
+        let draws_request = OccasionParameterUncertaintyRequest {
+            draws: Some(UncertaintyDrawRequest {
+                count: 40,
+                ..UncertaintyDrawRequest::default()
+            }),
+            d_ofv: Some(DofvQualificationPolicy::default()),
+            ..OccasionParameterUncertaintyRequest::default()
+        };
+        let held_request = HeldParameterRequest::new(vec![
+            HeldTarget::Parameter {
+                id: SemanticId("V".into()),
+            },
+            HeldTarget::RandomEffectGroup {
+                block: SemanticId("IOV".into()),
+                effects: vec![SemanticId("KAPPA_CL".into())],
+            },
+        ]);
+        let start = iov_plan(START.0, 20.0, START.2, 0.04, START.4);
+        let held_plan = start
+            .with_held_parameters(&resolve_held_parameters(&start.model, &held_request).unwrap())
+            .unwrap();
+        let fit = fit_trust_region_occasion(&held_plan, &population, &policy, &config)
+            .expect("the held occasion fit");
+        let report = estimate_occasion_parameter_uncertainty(
+            &package_for(&start),
+            &fit,
+            &population,
+            &policy,
+            &request,
+        )
+        .expect("the report of a held occasion fit");
+        let with_draws = estimate_occasion_parameter_uncertainty(
+            &package_for(&start),
+            &fit,
+            &population,
+            &policy,
+            &draws_request,
+        )
+        .expect("draws and the dOFV check on a held occasion fit");
+        assert!(!with_draws.draws.is_empty());
+        for draw in &with_draws.draws {
+            if let Some(point) = draw.natural_values.as_ref() {
+                let v = report
+                    .parameter_summaries
+                    .iter()
+                    .position(|p| p.descriptor.parameter == "V")
+                    .unwrap();
+                assert_eq!(point[v], 20.0, "a draw moved the held V");
+            }
+        }
+        assert_eq!(
+            report.parameter_summaries.len(),
+            free_report.parameter_summaries.len()
+        );
+        for (held, free) in report
+            .parameter_summaries
+            .iter()
+            .zip(&free_report.parameter_summaries)
+        {
+            let name = &held.descriptor.parameter;
+            if name == "V" || name == "pi_variance[KAPPA_CL]" {
+                assert!(
+                    matches!(
+                        held.descriptor.derivation,
+                        Some(crate::geometric_uncertainty::ParameterDerivation::HeldFixed { .. })
+                    ),
+                    "{name}"
+                );
+                assert!(held.natural.standard_deviation.is_none(), "{name}");
+                assert!(held.coordinate.is_none(), "{name}");
+            } else {
+                let held_sd = held.natural.standard_deviation.expect(name);
+                let free_sd = free.natural.standard_deviation.expect(name);
+                assert!(held_sd > 0.0 && held_sd.is_finite(), "{name}");
+                // Different optima by an optimizer tolerance: a small allowance.
+                assert!(
+                    held_sd <= free_sd * 1.05,
+                    "{name}: {held_sd} against {free_sd}"
+                );
+            }
+        }
+        let coordinates = report
+            .coordinate_matrix_summary
+            .covariance
+            .as_ref()
+            .unwrap();
+        assert_eq!(coordinates.len(), report.metric.values.len());
+        assert_eq!(
+            coordinates.len(),
+            report.parameter_summaries.len() - 2,
+            "two held entries own no coordinate"
+        );
+    }
+
+    /// A held interior covariance cell and a held correlation on the occasion field (issue #325):
+    /// the natural entries' Jacobian over the free coordinates against central differences of the
+    /// natural entries the recompiled plan reads at perturbed coordinates (every entry, the
+    /// dependent factor entry's chain included), and the cell tagged as the single-level report
+    /// tags it.
+    #[test]
+    fn a_held_occasion_cell_has_the_natural_jacobian_of_its_chart() {
+        use crate::geometric_uncertainty::ParameterDerivation;
+        use mantra_model::held::{HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let package = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package;
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = policy();
+        let kind =
+            OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
+        let id = |name: &str| SemanticId(name.into());
+        for correlation in [false, true] {
+            let effects = [id("ETA_CL"), id("ETA_V")];
+            let block = id("IIV");
+            let request = HeldParameterRequest::new(vec![if correlation {
+                HeldTarget::CorrelationCell { block, effects }
+            } else {
+                HeldTarget::CovarianceCell { block, effects }
+            }]);
+            let plan = crate::uncertainty::compile_with_held(&package, Some(&request), &population)
+                .unwrap();
+            let field = OccasionMetricField::new(
+                &plan,
+                &population,
+                &policy,
+                kind,
+                occasion_default_finite_difference_step(),
+                0.0,
+            )
+            .unwrap();
+            let label = if correlation {
+                "held correlation"
+            } else {
+                "held cell"
+            };
+            let coordinates = field.coordinates().unwrap();
+            // The cell's own coordinate is gone: five of the six Omega cells, three effects.
+            let free_plan = compile_unheld(&package, &population);
+            let free = OccasionMetricField::new(
+                &free_plan,
+                &population,
+                &policy,
+                kind,
+                occasion_default_finite_difference_step(),
+                0.0,
+            )
+            .unwrap();
+            assert_eq!(
+                coordinates.len(),
+                free.coordinates().unwrap().len() - 1,
+                "{label}"
+            );
+            let point = field.parameter_point_at(&coordinates).unwrap();
+            let natural = |at: &[f64]| field.parameter_point_at(at).unwrap().natural_values;
+            let h = 1e-6;
+            for c in 0..coordinates.len() {
+                let (mut up, mut down) = (coordinates.clone(), coordinates.clone());
+                up[c] += h;
+                down[c] -= h;
+                let (up, down) = (natural(&up), natural(&down));
+                for row in 0..up.len() {
+                    let fd = (up[row] - down[row]) / (2.0 * h);
+                    let exact = point.natural_jacobian[row][c];
+                    assert!(
+                        (fd - exact).abs() <= 1e-6 * (1.0 + exact.abs()),
+                        "{label}: d natural[{row}] / d coordinate {c}: {fd} against {exact}"
+                    );
+                }
+            }
+            let descriptors = field.natural_parameter_descriptors().unwrap();
+            let cell = descriptors
+                .iter()
+                .find(|d| d.parameter == "omega_covariance[ETA_V,ETA_CL]")
+                .unwrap();
+            match (&cell.derivation, correlation) {
+                (Some(ParameterDerivation::HeldCorrelation { .. }), true)
+                | (Some(ParameterDerivation::HeldFixed { .. }), false) => {}
+                other => panic!("{label}: the held cell is tagged {other:?}"),
+            }
+            assert_eq!(
+                descriptors
+                    .iter()
+                    .filter(|d| d.derivation.is_some())
+                    .count(),
+                1,
+                "{label}: only the cell is tagged"
+            );
+        }
+    }
+
+    fn compile_unheld(
+        package: &ModelPackage,
+        population: &mantra_data::SegmentedPopulation,
+    ) -> ExecutableModelPlan {
+        crate::uncertainty::compile_with_held(package, None, population).unwrap()
     }
 }

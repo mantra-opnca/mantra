@@ -1354,6 +1354,21 @@ impl ExecutableModelPlan {
                 .is_some_and(|frem| !frem.held_means.is_empty())
     }
 
+    /// Rejects a plan with a relation between residual parameters (issue #98), whose dependent is a
+    /// residual slot with no coordinate, as a held one is: a closure that lays its residual
+    /// coordinates over every slot cannot take it.
+    pub fn reject_residual_relations(&self, context: &str) -> Result<()> {
+        if !self.residual_fold().is_empty() {
+            return Err(MantraError::Unsupported(format!(
+                "{context}: lays its residual coordinates over every residual parameter, so a \
+                 relation between residual parameters, whose dependent owns no coordinate (issue \
+                 #98), cannot reach it; the single-level fitters and their uncertainty reports \
+                 take one"
+            )));
+        }
+        Ok(())
+    }
+
     /// Rejects a plan with *any* held parameter — structural, residual, or Omega/Pi, zero or
     /// nonzero — for a consumer that does not yet restrict its own computation to the free
     /// coordinate space (issue #199; the exact Laplace closure and `JointSimultaneous` were both
@@ -1370,16 +1385,7 @@ impl ExecutableModelPlan {
     /// silent-wrong-result class of bug this codebase's invariants forbid. Each such consumer
     /// rejects explicitly here until it is individually extended, rather than exposing the bug.
     pub fn reject_any_held(&self, context: &str) -> Result<()> {
-        // A residual relation's dependent (issue #98) is a residual slot with no coordinate, as a
-        // held one is: a closure that lays its coordinates over every slot cannot take it either.
-        if !self.residual_fold().is_empty() {
-            return Err(MantraError::Unsupported(format!(
-                "{context}: lays its residual coordinates over every residual parameter, so a \
-                 relation between residual parameters, whose dependent owns no coordinate (issue \
-                 #98), cannot reach it; the single-level fitters and their uncertainty reports \
-                 take one"
-            )));
-        }
+        self.reject_residual_relations(context)?;
         if !self.has_any_held_parameters() {
             return Ok(());
         }

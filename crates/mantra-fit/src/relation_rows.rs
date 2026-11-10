@@ -107,10 +107,21 @@ pub(crate) fn dependent_ids(plan: &ExecutableModelPlan) -> Vec<SemanticId> {
         .collect()
 }
 
+/// The structural parameters a report lists before a relation's dependents (issue #325): every
+/// declared one, a held one too (`fixed_parameter_ids` has none of those since #320), in
+/// declaration order, a theta relation's dependent left for `append_dependents`.
+pub(crate) fn natural_fixed_ids(plan: &ExecutableModelPlan) -> Vec<SemanticId> {
+    plan.declared_fixed_parameter_ids()
+        .into_iter()
+        .filter(|id| !plan.is_relation_dependent(id))
+        .collect()
+}
+
 /// Appends every theta relation's dependent to a report whose natural values and Jacobian are
-/// square, its `k`-th row the `k`-th of `fixed_parameter_ids`: the dependents follow every
-/// coordinate's natural entry, so the square block (and its determinant) is the coordinates'
-/// alone, and each dependent's row chains through its relation.
+/// laid over `natural_fixed_ids` (its `k`-th row the `k`-th of them; each one's row zero where it
+/// is held and owns no coordinate): the dependents follow every coordinate's natural entry, so the
+/// square block (and its determinant) is the coordinates' alone, and each dependent's row chains
+/// through its relation.
 pub(crate) fn append_dependents(
     plan: &ExecutableModelPlan,
     natural_values: &mut Vec<f64>,
@@ -121,8 +132,7 @@ pub(crate) fn append_dependents(
         return;
     }
     let width = jacobian.first().map_or(0, Vec::len);
-    let mut rows: BTreeMap<SemanticId, Vec<f64>> = plan
-        .fixed_parameter_ids
+    let mut rows: BTreeMap<SemanticId, Vec<f64>> = natural_fixed_ids(plan)
         .iter()
         .enumerate()
         .map(|(k, id)| (id.clone(), jacobian[k].clone()))

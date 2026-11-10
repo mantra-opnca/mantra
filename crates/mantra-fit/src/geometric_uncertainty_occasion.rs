@@ -28,7 +28,6 @@ use mantra_information::{
     occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,
     OccasionExpectedInformationBlocks,
 };
-use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor, SpdPoint,
@@ -38,7 +37,9 @@ use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::chart_units::{chart_units_in, ChartBlock};
-use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+use crate::geometric_uncertainty::{
+    apply_relative_ridge, determinant, OmegaCellClassifier, ParameterDerivation, ParameterPoint,
+};
 
 /// Simulated population replicates behind a Monte Carlo uncertainty metric (larger than the fit's own
 /// preconditioner, since a covariance is read off it).
@@ -135,18 +136,11 @@ impl<'a> OccasionMetricField<'a> {
         finite_difference_step: f64,
         ridge: f64,
     ) -> Result<Self> {
-        // Its residual block is every residual parameter's, which a relation between residual
-        // parameters' dependent (issue #98) is not.
-        if model.has_any_held_parameters() {
-            return Err(MantraError::Unsupported(
-                "the occasion parameter-uncertainty report of a fit that holds parameters is not \
-                 built yet (issue #325): its natural-parameter rows and Jacobian are laid over \
-                 every parameter, and a report with a held parameter free would put a standard \
-                 error on a number nothing estimated; fit with --no-uncertainty, or hold nothing"
-                    .into(),
-            ));
-        }
-        model.reject_any_held("OccasionMetricField::new")?;
+        // A held parameter or group is no coordinate of the metric (issue #325): the chart,
+        // the information blocks and the closures are over the free coordinates, and the natural
+        // rows tag what is held (`natural_parameter_descriptors`). Residual relations stay
+        // refused, as they are on every occasion fit.
+        model.reject_residual_relations("OccasionMetricField::new")?;
         if model.occasion_block.is_none() {
             return Err(MantraError::Validation(
                 "OccasionMetricField needs an occasion-level random-effect block; use \
@@ -237,34 +231,36 @@ impl<'a> OccasionMetricField<'a> {
         Ok(crate::read_coordinates(self.model)?.to_vec())
     }
 
-    /// In the same `[fixed; omega; pi; residual]` order as `coordinates()`/
-    /// `natural_parameter_descriptors()`.
+    /// One name per coordinate, in the same `[fixed; omega; pi; residual]` order as `coordinates()`:
+    /// the free ones only (issue #325), so a held parameter, group or cell has none here and a row
+    /// in `natural_parameter_descriptors()` instead.
     pub fn parameter_names(&self) -> Vec<String> {
-        let occasion = self
-            .model
+        let model = self.model;
+        let occasion = model
             .occasion_block
             .as_ref()
             .expect("occasion block validated in OccasionMetricField::new");
-        let mut names: Vec<String> = self
-            .model
-            .fixed_parameter_ids
+        let mut names: Vec<String> = model
+            .free_fixed_parameter_ids()
             .iter()
             .map(|id| id.0.clone())
             .collect();
-        for i in 0..self.model.eta_dimension() {
-            for j in 0..=i {
-                names.push(if i == j {
-                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
-                } else {
-                    format!(
-                        "omega_covariance[{},{}]",
-                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
-                    )
-                });
-            }
+        let free_omega = model.omega_free_indices();
+        for (a, b) in model.omega_free_coordinate_entries() {
+            let (i, j) = (free_omega[a], free_omega[b]);
+            names.push(if i == j {
+                format!("omega_variance[{}]", model.eta_ids[i].0)
+            } else {
+                format!(
+                    "omega_covariance[{},{}]",
+                    model.eta_ids[i].0, model.eta_ids[j].0
+                )
+            });
         }
-        for i in 0..occasion.kappa_ids.len() {
-            for j in 0..=i {
+        let free_pi = model.pi_free_indices();
+        for a in 0..free_pi.len() {
+            for b in 0..=a {
+                let (i, j) = (free_pi[a], free_pi[b]);
                 names.push(if i == j {
                     format!("pi_variance[{}]", occasion.kappa_ids[i].0)
                 } else {
@@ -276,8 +272,8 @@ impl<'a> OccasionMetricField<'a> {
             }
         }
         names.extend(
-            self.model
-                .residual_parameter_ids()
+            model
+                .free_residual_parameter_ids()
                 .iter()
                 .map(|id| id.0.clone()),
         );
@@ -377,8 +373,9 @@ impl<'a> OccasionMetricField<'a> {
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
         crate::metric_blocks::record_monte_carlo_blocks(&information);
-        let p = candidate.fixed_parameter_ids.len();
-        let r = candidate.residual_parameter_ids().len();
+        // The closure's theta holds the free coordinates only (issue #325).
+        let p = candidate.free_fixed_parameter_ids().len();
+        let r = candidate.free_residual_parameter_ids().len();
         let dimension = information.values.len();
         // theta index of each output coordinate: fixed, then omega and pi (theta order after the
         // residual block), then residual.
@@ -436,13 +433,9 @@ impl<'a> OccasionMetricField<'a> {
     }
 
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<OccasionNaturalParameterDescriptor>> {
-        let occasion = self
-            .model
-            .occasion_block
-            .as_ref()
-            .expect("occasion block validated in OccasionMetricField::new");
         let mut descriptors = Vec::new();
-        for id in &self.model.fixed_parameter_ids {
+        // Every declared structural parameter, a held one too (issue #325).
+        for id in &crate::relation_rows::natural_fixed_ids(self.model) {
             let parameter = self
                 .model
                 .model
@@ -507,9 +500,14 @@ impl<'a> OccasionMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
-                derivation: None,
+                derivation: self.model.held_fixed_parameter_ids.contains(id).then_some(
+                    ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    },
+                ),
             });
         }
+        let classifier = OmegaCellClassifier::new(self.model);
         for i in 0..self.model.eta_dimension() {
             for j in 0..=i {
                 let (parameter, kind, meaningful) = if i == j {
@@ -536,37 +534,36 @@ impl<'a> OccasionMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
-                    derivation: None,
+                    derivation: match classifier.derivation(i, j) {
+                        ParameterDerivation::Independent => None,
+                        held_or_tied => Some(held_or_tied),
+                    },
                 });
             }
         }
-        for i in 0..occasion.kappa_ids.len() {
-            for j in 0..=i {
-                let (parameter, kind, meaningful) = if i == j {
-                    (
-                        format!("pi_variance[{}]", occasion.kappa_ids[i].0),
-                        OccasionNaturalParameterKind::PiVariance,
-                        true,
-                    )
-                } else {
-                    (
-                        format!(
-                            "pi_covariance[{},{}]",
-                            occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
-                        ),
-                        OccasionNaturalParameterKind::PiCovariance,
-                        false,
-                    )
-                };
+        // Pi's cells, held ones tagged as Omega's are (issue #325): the shared tier listing.
+        for tier in crate::geometric_uncertainty::covariance_tiers(self.model)
+            .into_iter()
+            .filter(|tier| tier.is_occasion())
+        {
+            for descriptor in tier.descriptors() {
                 descriptors.push(OccasionNaturalParameterDescriptor {
-                    parameter,
-                    coordinate_parameter: format!("pi_log_cholesky_{i}_{j}"),
-                    kind,
-                    chart: "row_major_log_cholesky_to_pi_lower_triangle".into(),
-                    lower_bound: (i == j).then_some(0.0),
-                    upper_bound: None,
-                    percent_rse_meaningful: meaningful,
-                    derivation: None,
+                    parameter: descriptor.parameter,
+                    coordinate_parameter: descriptor.coordinate_parameter,
+                    kind: match descriptor.kind {
+                        crate::geometric_uncertainty::NaturalParameterKind::PiVariance => {
+                            OccasionNaturalParameterKind::PiVariance
+                        }
+                        _ => OccasionNaturalParameterKind::PiCovariance,
+                    },
+                    chart: descriptor.chart,
+                    lower_bound: descriptor.lower_bound,
+                    upper_bound: descriptor.upper_bound,
+                    percent_rse_meaningful: descriptor.percent_rse_meaningful,
+                    derivation: match descriptor.derivation {
+                        ParameterDerivation::Independent => None,
+                        held => Some(held),
+                    },
                 });
             }
         }
@@ -605,7 +602,13 @@ impl<'a> OccasionMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
-                derivation: None,
+                derivation: self
+                    .model
+                    .held_residual_parameter_ids
+                    .contains(&id)
+                    .then_some(ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    }),
             });
         }
         // A theta relation's dependents (issue #98) follow every coordinate's entry.
@@ -642,16 +645,46 @@ impl<'a> OccasionMetricField<'a> {
         Ok(descriptors)
     }
 
+    /// The natural entries (every declared parameter and covariance cell, a held one too) and
+    /// their Jacobian over the free coordinates: rectangular where something is held (issue
+    /// #325), a held entry's row all zero, and the determinant that of the square block of the
+    /// entries that own a coordinate.
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let p = candidate.fixed_parameter_ids.len();
-        let o = candidate.omega_coordinate_dimension();
-        let k_dim = candidate.kappa_dimension();
-        let k = k_dim * (k_dim + 1) / 2;
-        let mut natural_values = Vec::with_capacity(coordinates.len());
-        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+        candidate
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in OccasionMetricField::new");
+        let natural_fixed = crate::relation_rows::natural_fixed_ids(&candidate);
+        let p_full = natural_fixed.len();
+        let r_full = candidate.residual_parameter_ids().len();
+        let q = candidate.eta_dimension();
+        let omega_natural = q * (q + 1) / 2;
+        let omega_coordinates = candidate.omega_coordinate_dimension();
+        let tiers: Vec<_> = crate::geometric_uncertainty::covariance_tiers(&candidate)
+            .into_iter()
+            .filter(|tier| tier.is_occasion())
+            .collect();
+        let pi_natural: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
+        let pi_coordinates: usize = tiers.iter().map(|tier| tier.coordinate_count()).sum();
+        let free_fixed: Vec<bool> = natural_fixed
+            .iter()
+            .map(|id| !candidate.held_fixed_parameter_ids.contains(id))
+            .collect();
+        let free_residual: Vec<bool> = candidate
+            .residual_parameter_ids()
+            .iter()
+            .map(|id| !candidate.held_residual_parameter_ids.contains(id))
+            .collect();
+        let free_p = free_fixed.iter().filter(|free| **free).count();
+        let free_r = free_residual.iter().filter(|free| **free).count();
+        let natural_count = p_full + omega_natural + pi_natural + r_full;
+        let mut natural_values = Vec::with_capacity(natural_count);
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
+        let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
 
-        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
+        let mut next = 0;
+        for (index, id) in natural_fixed.iter().enumerate() {
             let parameter = candidate
                 .model
                 .parameters
@@ -659,32 +692,41 @@ impl<'a> OccasionMetricField<'a> {
                 .find(|parameter| parameter.id == *id)
                 .expect("compiled fixed parameter");
             natural_values.push(parameter.value);
-            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
-        }
-
-        let omega = candidate.omega_chart_point()?;
-        let (omega_values, omega_jacobian) =
-            omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(omega_values);
-        for (i, row) in omega_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + i][p + j] = *value;
+            if free_fixed[index] {
+                let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
+                jacobian[index][next] = derivative;
+                square_jacobian[next][next] = derivative;
+                next += 1;
             }
         }
 
-        candidate
-            .occasion_block
-            .as_ref()
-            .expect("occasion block validated in OccasionMetricField::new");
-        let pi = candidate.pi_chart_point()?;
-        let (pi_values, pi_jacobian) = pi.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(pi_values);
-        for (i, row) in pi_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + o + i][p + o + j] = *value;
-            }
+        crate::geometric_uncertainty::place_omega(
+            &candidate,
+            free_p,
+            p_full,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        )?;
+        let mut coordinate_offset = free_p + omega_coordinates;
+        let mut natural_offset = p_full + omega_natural;
+        for tier in &tiers {
+            tier.place(
+                coordinate_offset,
+                natural_offset,
+                &mut natural_values,
+                &mut jacobian,
+                &mut square_jacobian,
+            )?;
+            coordinate_offset += tier.coordinate_count();
+            natural_offset += tier.natural_count();
         }
+        debug_assert_eq!(
+            coordinate_offset,
+            free_p + omega_coordinates + pi_coordinates
+        );
 
+        let mut next = coordinate_offset;
         for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
             let parameter = candidate
                 .model
@@ -692,15 +734,21 @@ impl<'a> OccasionMetricField<'a> {
                 .iter()
                 .find(|parameter| parameter.id == *id)
                 .expect("compiled residual parameter");
-            let index = p + o + k + offset;
             natural_values.push(parameter.value);
-            jacobian[index][index] = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-            };
+            if free_residual[offset] {
+                let derivative = match parameter.domain {
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                    _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+                };
+                jacobian[natural_offset + offset][next] = derivative;
+                square_jacobian[next][next] = derivative;
+                next += 1;
+            }
         }
+        debug_assert_eq!(next, coordinates.len());
+        debug_assert_eq!(coordinate_offset + free_r, coordinates.len());
 
-        let determinant = determinant(&jacobian);
+        let determinant = determinant(&square_jacobian);
         // The determinant is the square block's; a relation's dependents (issue #98) follow it.
         crate::relation_rows::append_dependents(&candidate, &mut natural_values, &mut jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
@@ -716,9 +764,15 @@ impl<'a> OccasionMetricField<'a> {
         })
     }
 
+    /// The coordinates a vector of natural entries (the layout of `parameter_point_at`) names: only
+    /// the free ones are solved for (issue #325), and a held entry's value is the plan's own, so
+    /// whatever a caller supplied there (an independently perturbed draw, say) is corrected rather
+    /// than fed through, as it is for the single-level chart.
     pub fn coordinates_from_natural_values(&self, natural_values: &[f64]) -> Result<Vec<f64>> {
-        let p = self.model.fixed_parameter_ids.len();
-        let o = self.model.omega_coordinate_dimension();
+        let natural_fixed = crate::relation_rows::natural_fixed_ids(self.model);
+        let p = natural_fixed.len();
+        let q = self.model.eta_dimension();
+        let o = q * (q + 1) / 2;
         let k_dim = self.model.kappa_dimension();
         let k = k_dim * (k_dim + 1) / 2;
         let residual_ids = self.model.residual_parameter_ids();
@@ -733,11 +787,10 @@ impl<'a> OccasionMetricField<'a> {
             )));
         }
         let mut coordinates = Vec::with_capacity(natural_values.len());
-        for (id, value) in self
-            .model
-            .fixed_parameter_ids
+        for (id, value) in natural_fixed
             .iter()
             .zip(&natural_values[..p])
+            .filter(|(id, _)| !self.model.held_fixed_parameter_ids.contains(id))
         {
             let parameter = self
                 .model
@@ -748,26 +801,58 @@ impl<'a> OccasionMetricField<'a> {
                 .expect("compiled fixed parameter");
             coordinates.push(parameter.domain.to_coordinate(*value)?);
         }
-        let mut omega = vec![vec![0.0; self.model.eta_dimension()]; self.model.eta_dimension()];
-        let mut cursor = p;
-        for i in 0..self.model.eta_dimension() {
-            for j in 0..=i {
-                omega[i][j] = natural_values[cursor];
-                omega[j][i] = natural_values[cursor];
-                cursor += 1;
+        let lower_triangle = |size: usize, at: usize| -> Vec<Vec<f64>> {
+            let mut matrix = vec![vec![0.0; size]; size];
+            let mut cursor = at;
+            for i in 0..size {
+                for j in 0..=i {
+                    matrix[i][j] = natural_values[cursor];
+                    matrix[j][i] = natural_values[cursor];
+                    cursor += 1;
+                }
             }
-        }
-        coordinates.extend(SpdPoint::new(omega)?.coordinates()?);
-        let mut pi = vec![vec![0.0; k_dim]; k_dim];
-        for i in 0..k_dim {
-            for j in 0..=i {
-                pi[i][j] = natural_values[cursor];
-                pi[j][i] = natural_values[cursor];
-                cursor += 1;
+            matrix
+        };
+        // Omega's free sub-block on the chart of its structure and held cell, a structural zero
+        // corrected as the single-level chart corrects it (issue #34).
+        let omega = lower_triangle(q, p);
+        let free_omega = self.model.omega_free_indices();
+        if !free_omega.is_empty() {
+            let mut sub: Vec<Vec<f64>> = free_omega
+                .iter()
+                .map(|&i| free_omega.iter().map(|&j| omega[i][j]).collect())
+                .collect();
+            let pattern = mantra_manifolds::covariance_chart::free_omega_pattern(self.model)?;
+            if let Some(pattern) = &pattern {
+                for (i, row) in sub.iter_mut().enumerate() {
+                    for (j, value) in row.iter_mut().enumerate() {
+                        if !pattern.contains(i, j) {
+                            *value = 0.0;
+                        }
+                    }
+                }
             }
+            let point = SpdPoint::new(sub)?;
+            let point = match pattern {
+                Some(pattern) => point.with_pattern(pattern)?,
+                None => point,
+            };
+            coordinates.extend(point.coordinates()?);
         }
-        coordinates.extend(SpdPoint::new(pi)?.coordinates()?);
-        for (id, value) in residual_ids.iter().zip(&natural_values[p + o + k..]) {
+        let pi = lower_triangle(k_dim, p + o);
+        let free_pi = self.model.pi_free_indices();
+        if !free_pi.is_empty() {
+            let sub: Vec<Vec<f64>> = free_pi
+                .iter()
+                .map(|&i| free_pi.iter().map(|&j| pi[i][j]).collect())
+                .collect();
+            coordinates.extend(SpdPoint::new(sub)?.coordinates()?);
+        }
+        for (id, value) in residual_ids
+            .iter()
+            .zip(&natural_values[p + o + k..p + o + k + r])
+            .filter(|(id, _)| !self.model.held_residual_parameter_ids.contains(id))
+        {
             let parameter = self
                 .model
                 .model

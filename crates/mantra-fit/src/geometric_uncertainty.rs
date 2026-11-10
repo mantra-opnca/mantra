@@ -374,6 +374,118 @@ pub(crate) fn apply_coordinates_of(
     }
 }
 
+/// How each full `(i, j)` Omega cell of a plan is derived (issues #98/#186/#199/#209/#325), shared
+/// by every report that lists Omega's natural cells. Held is checked first, mirroring
+/// `expand_omega_like`'s own precedence (mantra-model/src/lib.rs) — `with_held_parameters`
+/// guarantees held indices are disjoint from replicas, and held-group validation already requires
+/// every held effect's cross-covariance to anything outside its own group to be exactly zero, so
+/// the two rules never disagree. A cell touching a held index (its own variance, or its
+/// covariance with another effect in the *same* held group) is `HeldFixed`; otherwise, a cell
+/// inside the same replica sub-block mirrors its source's corresponding cell exactly (`TiedTo`);
+/// any other cell touching a replica index is forced to exactly zero (`FixedZero`); everything
+/// else (including a source cell itself) is `Independent`.
+pub(crate) struct OmegaCellClassifier<'a> {
+    model: &'a ExecutableModelPlan,
+    held_indices: std::collections::BTreeSet<usize>,
+}
+
+impl<'a> OmegaCellClassifier<'a> {
+    pub(crate) fn new(model: &'a ExecutableModelPlan) -> Self {
+        let free: std::collections::BTreeSet<usize> =
+            model.omega_free_indices().into_iter().collect();
+        let replicated: std::collections::BTreeSet<usize> = model
+            .omega_replicas
+            .iter()
+            .flat_map(|replica| replica.replica_indices.iter().copied())
+            .collect();
+        let held_indices = (0..model.eta_dimension())
+            .filter(|index| !free.contains(index) && !replicated.contains(index))
+            .collect();
+        Self {
+            model,
+            held_indices,
+        }
+    }
+
+    fn replica_position(&self, index: usize) -> Option<(usize, usize)> {
+        self.model
+            .omega_replicas
+            .iter()
+            .enumerate()
+            .find_map(|(group, replica)| {
+                replica
+                    .replica_indices
+                    .iter()
+                    .position(|&r| r == index)
+                    .map(|offset| (group, offset))
+            })
+    }
+
+    fn natural_label(&self, a: usize, b: usize) -> String {
+        let (hi, lo) = if a >= b { (a, b) } else { (b, a) };
+        if hi == lo {
+            format!("omega_variance[{}]", self.model.eta_ids[hi].0)
+        } else {
+            format!(
+                "omega_covariance[{},{}]",
+                self.model.eta_ids[hi].0, self.model.eta_ids[lo].0
+            )
+        }
+    }
+
+    pub(crate) fn derivation(&self, i: usize, j: usize) -> ParameterDerivation {
+        let model = self.model;
+        let structural_zero = model
+            .omega_structure
+            .as_ref()
+            .is_some_and(|group_of| group_of[i] != group_of[j]);
+        // Issue #209: a held interior cell is `HeldFixed` by itself, never its row: both
+        // variances and every other cell of its rows are fit.
+        let held_cell_kind = model
+            .omega_held_cells
+            .iter()
+            .find(|cell| (cell.i, cell.j) == (i, j));
+        let held_cell = held_cell_kind.is_some_and(|cell| !cell.correlation);
+        if held_cell || self.held_indices.contains(&i) || self.held_indices.contains(&j) {
+            ParameterDerivation::HeldFixed {
+                declared_value: model.omega[i][j],
+            }
+        } else if let Some(cell) = held_cell_kind {
+            // A held correlation (issue #325): the cell is estimated through its variances.
+            ParameterDerivation::HeldCorrelation {
+                declared_correlation: cell.value,
+            }
+        } else if structural_zero {
+            // Issue #34: a cross-group cell of a declared block-diagonal structure.
+            ParameterDerivation::FixedZero
+        } else {
+            match (self.replica_position(i), self.replica_position(j)) {
+                (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
+                    let replica = &model.omega_replicas[gi];
+                    let source_parameter =
+                        self.natural_label(replica.source_indices[oi], replica.source_indices[oj]);
+                    // A relation between effects (issue #98): the cell is its source's scaled.
+                    match crate::relation_rows::effect_cell_relation(model, i, j) {
+                        Some((relation, _, _)) => ParameterDerivation::Derived {
+                            relation: relation.id.0.clone(),
+                            relation_kind: relation.kind,
+                            source_parameter,
+                            auxiliary_parameter: relation
+                                .auxiliary
+                                .as_ref()
+                                .map(|a| a.0.clone())
+                                .unwrap_or_default(),
+                        },
+                        None => ParameterDerivation::TiedTo { source_parameter },
+                    }
+                }
+                (None, None) => ParameterDerivation::Independent,
+                _ => ParameterDerivation::FixedZero,
+            }
+        }
+    }
+}
+
 /// [`PopulationMetricField::natural_parameter_descriptors`] of a plan alone: the chart, not the metric (issue #222's
 /// first-order fits report their uncertainty on it too).
 pub(crate) fn natural_parameter_descriptors_of(
@@ -521,52 +633,7 @@ pub(crate) fn natural_parameter_descriptors_of(
                 .flatten(),
         });
     }
-    // Issues #98/#186/#199: classifies each full (i, j) Omega cell against `omega_held` and
-    // `omega_replicas`. Held is checked first, mirroring `expand_omega_like`'s own precedence
-    // (mantra-model/src/lib.rs) — `with_held_parameters` guarantees held indices are disjoint
-    // from replicas, and held-group validation already requires every held effect's
-    // cross-covariance to anything outside its own group to be exactly zero, so the two rules
-    // never disagree. A cell touching a held index (its own variance, or its covariance with
-    // another effect in the *same* held group) is `HeldFixed`; otherwise, a cell inside the
-    // same replica sub-block mirrors its source's corresponding cell exactly (`TiedTo`); any
-    // other cell touching a replica index is forced to exactly zero (`FixedZero`); everything
-    // else (including a source cell itself) is `Independent`.
-    let held_omega_indices: std::collections::BTreeSet<usize> = {
-        let free: std::collections::BTreeSet<usize> =
-            model.omega_free_indices().into_iter().collect();
-        let replicated: std::collections::BTreeSet<usize> = model
-            .omega_replicas
-            .iter()
-            .flat_map(|replica| replica.replica_indices.iter().copied())
-            .collect();
-        (0..model.eta_dimension())
-            .filter(|index| !free.contains(index) && !replicated.contains(index))
-            .collect()
-    };
-    let replica_position = |index: usize| -> Option<(usize, usize)> {
-        model
-            .omega_replicas
-            .iter()
-            .enumerate()
-            .find_map(|(group, replica)| {
-                replica
-                    .replica_indices
-                    .iter()
-                    .position(|&r| r == index)
-                    .map(|offset| (group, offset))
-            })
-    };
-    let omega_natural_label = |a: usize, b: usize| -> String {
-        let (hi, lo) = if a >= b { (a, b) } else { (b, a) };
-        if hi == lo {
-            format!("omega_variance[{}]", model.eta_ids[hi].0)
-        } else {
-            format!(
-                "omega_covariance[{},{}]",
-                model.eta_ids[hi].0, model.eta_ids[lo].0
-            )
-        }
-    };
+    let classifier = OmegaCellClassifier::new(model);
     for i in 0..model.eta_dimension() {
         for j in 0..=i {
             let (parameter, kind, meaningful) = if i == j {
@@ -585,59 +652,7 @@ pub(crate) fn natural_parameter_descriptors_of(
                     false,
                 )
             };
-            let structural_zero = model
-                .omega_structure
-                .as_ref()
-                .is_some_and(|group_of| group_of[i] != group_of[j]);
-            // Issue #209: a held interior cell is `HeldFixed` by itself, never its row: both
-            // variances and every other cell of its rows are fit.
-            let held_cell_kind = model
-                .omega_held_cells
-                .iter()
-                .find(|cell| (cell.i, cell.j) == (i, j));
-            let held_cell = held_cell_kind.is_some_and(|cell| !cell.correlation);
-            let derivation = if held_cell
-                || held_omega_indices.contains(&i)
-                || held_omega_indices.contains(&j)
-            {
-                ParameterDerivation::HeldFixed {
-                    declared_value: model.omega[i][j],
-                }
-            } else if let Some(cell) = held_cell_kind {
-                // A held correlation (issue #325): the cell is estimated through its variances.
-                ParameterDerivation::HeldCorrelation {
-                    declared_correlation: cell.value,
-                }
-            } else if structural_zero {
-                // Issue #34: a cross-group cell of a declared block-diagonal structure.
-                ParameterDerivation::FixedZero
-            } else {
-                match (replica_position(i), replica_position(j)) {
-                    (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
-                        let replica = &model.omega_replicas[gi];
-                        let source_parameter = omega_natural_label(
-                            replica.source_indices[oi],
-                            replica.source_indices[oj],
-                        );
-                        // A relation between effects (issue #98): the cell is its source's scaled.
-                        match crate::relation_rows::effect_cell_relation(model, i, j) {
-                            Some((relation, _, _)) => ParameterDerivation::Derived {
-                                relation: relation.id.0.clone(),
-                                relation_kind: relation.kind,
-                                source_parameter,
-                                auxiliary_parameter: relation
-                                    .auxiliary
-                                    .as_ref()
-                                    .map(|a| a.0.clone())
-                                    .unwrap_or_default(),
-                            },
-                            None => ParameterDerivation::TiedTo { source_parameter },
-                        }
-                    }
-                    (None, None) => ParameterDerivation::Independent,
-                    _ => ParameterDerivation::FixedZero,
-                }
-            };
+            let derivation = classifier.derivation(i, j);
             descriptors.push(NaturalParameterDescriptor {
                 parameter,
                 coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
@@ -712,6 +727,73 @@ pub(crate) fn natural_parameter_descriptors_of(
     Ok(descriptors)
 }
 
+/// Appends Omega's natural cells (every lower cell of the full matrix, read off the recompiled
+/// plan) to `natural_values` and writes their columns of the rectangular Jacobian and the free
+/// entries' rows of the square one (issues #98/#186/#199/#209/#325).
+#[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
+pub(crate) fn place_omega(
+    candidate: &ExecutableModelPlan,
+    coord_offset: usize,
+    natural_offset: usize,
+    natural_values: &mut Vec<f64>,
+    jacobian: &mut [Vec<f64>],
+    square_jacobian: &mut [Vec<f64>],
+) -> Result<()> {
+    let full_q = candidate.eta_dimension();
+    let free_dim = candidate.omega_free_dimension();
+    let omega_coordinate_dim = candidate.omega_coordinate_dimension();
+    // Full natural values are read directly off the recompiled matrix (already tie-consistent
+    // by `resolve_covariance_replication`'s own invariant, rechecked on every recompile) —
+    // never independently recomputed for a replica cell.
+    for i in 0..full_q {
+        for j in 0..=i {
+            natural_values.push(candidate.omega[i][j]);
+        }
+    }
+    let free_omega = candidate.free_omega_chart_point()?;
+    let (_, free_natural_jacobian) = free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
+    // The square block's rows are the natural entries that own a coordinate: every free
+    // lower entry, or under a declared block-diagonal structure the within-group ones only
+    // (issue #34), whose natural row has the coordinate's own row-major position.
+    for (k, (a, b)) in candidate
+        .omega_free_coordinate_entries()
+        .into_iter()
+        .enumerate()
+    {
+        for (j, value) in free_natural_jacobian[a * (a + 1) / 2 + b]
+            .iter()
+            .enumerate()
+        {
+            square_jacobian[coord_offset + k][coord_offset + j] = *value;
+        }
+    }
+    for c in 0..omega_coordinate_dim {
+        // Reshape free coordinate c's column into a free_dim x free_dim matrix, expand it to
+        // the full eta_dimension() shape (a replica's cell becomes an exact copy of its
+        // source's — the same linear, value-independent map `expand_omega_like` uses for
+        // natural values), then flatten the expansion's lower triangle into this column of the
+        // full rectangular Jacobian.
+        let mut column_matrix = vec![vec![0.0; free_dim]; free_dim];
+        let mut row = 0;
+        for i in 0..free_dim {
+            for j in 0..=i {
+                column_matrix[i][j] = free_natural_jacobian[row][c];
+                column_matrix[j][i] = free_natural_jacobian[row][c];
+                row += 1;
+            }
+        }
+        let expanded = candidate.expand_omega_derivative_like(&column_matrix);
+        let mut out_row = 0;
+        for i in 0..full_q {
+            for j in 0..=i {
+                jacobian[natural_offset + out_row][coord_offset + c] = expanded[i][j];
+                out_row += 1;
+            }
+        }
+    }
+    Ok(())
+}
+
 #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
 /// [`PopulationMetricField::parameter_point_at`] of a plan alone: the chart, not the metric (issue #222's
 /// first-order fits report their uncertainty on it too).
@@ -752,7 +834,6 @@ pub(crate) fn parameter_point_at_of(
     // below applies to; "the" determinant of the full rectangular Jacobian is not a
     // meaningful single number once a coordinate has more than one dependent natural entry.
     let full_q = candidate.eta_dimension();
-    let free_dim = candidate.omega_free_dimension();
     let omega_coordinate_dim = candidate.omega_coordinate_dimension();
     let full_omega_natural_count = full_q * (full_q + 1) / 2;
     // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block — `k` natural
@@ -855,55 +936,14 @@ pub(crate) fn parameter_point_at_of(
         }
     }
 
-    // Full natural values are read directly off the recompiled matrix (already tie-consistent
-    // by `resolve_covariance_replication`'s own invariant, rechecked on every recompile) —
-    // never independently recomputed for a replica cell.
-    for i in 0..full_q {
-        for j in 0..=i {
-            natural_values.push(candidate.omega[i][j]);
-        }
-    }
-    let free_omega = candidate.free_omega_chart_point()?;
-    let (_, free_natural_jacobian) = free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
-    // The square block's rows are the natural entries that own a coordinate: every free
-    // lower entry, or under a declared block-diagonal structure the within-group ones only
-    // (issue #34), whose natural row has the coordinate's own row-major position.
-    for (k, (a, b)) in candidate
-        .omega_free_coordinate_entries()
-        .into_iter()
-        .enumerate()
-    {
-        for (j, value) in free_natural_jacobian[a * (a + 1) / 2 + b]
-            .iter()
-            .enumerate()
-        {
-            square_jacobian[omega_coord_offset + k][omega_coord_offset + j] = *value;
-        }
-    }
-    for c in 0..omega_coordinate_dim {
-        // Reshape free coordinate c's column into a free_dim x free_dim matrix, expand it to
-        // the full eta_dimension() shape (a replica's cell becomes an exact copy of its
-        // source's — the same linear, value-independent map `expand_omega_like` uses for
-        // natural values), then flatten the expansion's lower triangle into this column of the
-        // full rectangular Jacobian.
-        let mut column_matrix = vec![vec![0.0; free_dim]; free_dim];
-        let mut row = 0;
-        for i in 0..free_dim {
-            for j in 0..=i {
-                column_matrix[i][j] = free_natural_jacobian[row][c];
-                column_matrix[j][i] = free_natural_jacobian[row][c];
-                row += 1;
-            }
-        }
-        let expanded = candidate.expand_omega_derivative_like(&column_matrix);
-        let mut out_row = 0;
-        for i in 0..full_q {
-            for j in 0..=i {
-                jacobian[omega_natural_offset + out_row][omega_coord_offset + c] = expanded[i][j];
-                out_row += 1;
-            }
-        }
-    }
+    place_omega(
+        &candidate,
+        omega_coord_offset,
+        omega_natural_offset,
+        &mut natural_values,
+        &mut jacobian,
+        &mut square_jacobian,
+    )?;
     // A relation between effects (issue #98): a dependent cell is `s` times the latent cell the
     // plan holds, so its value and row scale by `s`, and its row gains the auxiliary's column.
     if candidate.parameter_relations.iter().any(|r| {
@@ -2279,7 +2319,7 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
 /// An occasion- or period-level covariance tier of a plan's chart (issue #319): Pi or Rho, whole
 /// as natural entries, its free sub-block as log-Cholesky coordinates. `same` never reaches these
 /// tiers, so a cell is either free or held (it touches a held index).
-struct CovarianceTier<'a> {
+pub(crate) struct CovarianceTier<'a> {
     plan: &'a ExecutableModelPlan,
     /// `pi` or `rho`: the natural label's and the coordinate's prefix.
     name: &'static str,
@@ -2293,7 +2333,7 @@ struct CovarianceTier<'a> {
 }
 
 /// The plan's occasion tier, then its period tier, where it has them.
-fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTier<'_>> {
+pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTier<'_>> {
     let mut tiers = Vec::new();
     let free_point = |free: &[usize], point: Result<SpdPoint>| -> Option<SpdPoint> {
         if free.is_empty() {
@@ -2332,17 +2372,22 @@ fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTier<'_>> {
 }
 
 impl CovarianceTier<'_> {
-    fn natural_count(&self) -> usize {
+    /// Whether this is the occasion tier (Pi), as against the period tier (Rho).
+    pub(crate) fn is_occasion(&self) -> bool {
+        self.variance == NaturalParameterKind::PiVariance
+    }
+
+    pub(crate) fn natural_count(&self) -> usize {
         let n = self.ids.len();
         n * (n + 1) / 2
     }
 
-    fn coordinate_count(&self) -> usize {
+    pub(crate) fn coordinate_count(&self) -> usize {
         let n = self.free.len();
         n * (n + 1) / 2
     }
 
-    fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
+    pub(crate) fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
         let mut descriptors = Vec::with_capacity(self.natural_count());
         for i in 0..self.ids.len() {
             for j in 0..=i {
@@ -2383,7 +2428,7 @@ impl CovarianceTier<'_> {
     /// Appends the tier's natural values and writes its columns of the rectangular Jacobian and
     /// its free entries' rows of the square one, as Omega's block does.
     #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
-    fn place(
+    pub(crate) fn place(
         &self,
         coord_offset: usize,
         natural_offset: usize,

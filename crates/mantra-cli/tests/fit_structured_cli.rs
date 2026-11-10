@@ -498,12 +498,12 @@ fn a_population_search_fits_a_structured_plan_and_bundles_its_archive() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// Issue #325: the occasion fitter reads a held request. A held structural parameter and a held
-/// covariance cell stay at their declared numbers in the fitted model, the result carries the
-/// request, and the uncertainty step the fit would run is refused by name rather than putting a
-/// standard error on a held number (the fit is kept, issue #323).
+/// Issue #325: the occasion fitter reads a held request. A held structural parameter, a held
+/// covariance cell and a held correlation stay at their declared numbers in the fitted model, the
+/// result carries the request, and its uncertainty report tags the held entry (a held number gets
+/// no standard error, a held correlation keeps the cell's, estimated through its variances).
 #[test]
-fn an_occasion_fit_reads_a_held_request_and_names_the_uncertainty_it_cannot_report() {
+fn an_occasion_fit_reads_a_held_request_and_reports_its_uncertainty() {
     let dir = scratch("occasion-held");
     let cases = [
         (
@@ -552,10 +552,36 @@ fn an_occasion_fit_reads_a_held_request_and_names_the_uncertainty_it_cannot_repo
             Some(1),
             "{what}"
         );
-        let unavailable = body["uncertainty_unavailable"].as_str().unwrap_or("");
         assert!(
-            unavailable.contains("holds parameters"),
-            "{what}: the uncertainty step's own error names the gap: {unavailable:?}"
+            body.get("uncertainty_unavailable").is_none(),
+            "{what}: {}",
+            body["uncertainty_unavailable"]
+        );
+        let tagged: Vec<(String, String, bool)> = body["uncertainty"]["parameter_summaries"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{what}: the fit carries its uncertainty report"))
+            .iter()
+            .filter(|p| !p["descriptor"]["derivation"].is_null())
+            .map(|p| {
+                (
+                    p["descriptor"]["parameter"].as_str().unwrap().to_string(),
+                    p["descriptor"]["derivation"]["kind"]
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                    p["natural"]["standard_deviation"].is_null(),
+                )
+            })
+            .collect();
+        let (name, kind, no_standard_error) = match index {
+            0 => ("V", "held_fixed", true),
+            1 => ("omega_covariance[ETA_V,ETA_CL]", "held_fixed", true),
+            _ => ("omega_covariance[ETA_V,ETA_CL]", "held_correlation", false),
+        };
+        assert_eq!(
+            tagged,
+            vec![(name.to_string(), kind.to_string(), no_standard_error)],
+            "{what}"
         );
         let model = &body["model"];
         let declared = read(&root().join(OCCASION_MODEL));
