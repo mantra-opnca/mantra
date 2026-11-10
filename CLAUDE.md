@@ -981,6 +981,9 @@ regenerates the part that reruns on every commit, and the rest is on demand.
   is its own change, followed by `just validation`.
 - **Coverage (issue #174):** every crate holds at least 90% of its lines (`validation/coverage/`,
   `just coverage`, `coverage_ratchet.py`); raise a floor with `--update`, never lower one silently.
+  `just check` fails on a crate with no floor (`--check-crates`, issue #324), and `just coverage` is
+  run before closing work that adds a crate or a large module: most of #87's VPC, NCA and plot code
+  landed reached only by `just validation`, and floors went stale across 21 crates unnoticed.
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
   are found or additional optimizers/preconditioners are added to `mantra-fit`,
   update `validation/parallel/` and `validation/large_scale/`: re-benchmark step

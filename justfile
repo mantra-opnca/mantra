@@ -62,6 +62,7 @@ check:
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/test_coverage_ratchet.py
+    python3 validation/scripts/coverage_ratchet.py . --check-crates
     python3 validation/scripts/run_validation.py . --check-plan
     just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
