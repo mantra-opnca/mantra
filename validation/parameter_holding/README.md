@@ -266,7 +266,7 @@ it is compared with: the all-free fit has no held cell and no dependent factor e
 placed at the all-free optimum must reproduce it.
 
 <!-- interior-provenance:start -->
-These tables are rendered from `reports/interior_cell.json`, run at a working tree based at `cc6184b335` with uncommitted changes to the code.
+These tables are rendered from `reports/interior_cell.json`, run at `c09c9e6170`.
 <!-- interior-provenance:end -->
 
 **Tolerances, declared before the first run** (`TOLERANCES` in the evidence script, held by

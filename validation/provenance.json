@@ -1693,68 +1693,68 @@
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/eval_truth_zero.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/eval_truth_zero_reduced.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/fit_all_free.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/fit_held_ka.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/fit_held_ka_joint_simultaneous.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/fit_held_omega.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/fit_omega_all_free.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/fit_reduced_ka.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/simulate_truth_zero.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/simulate_truth_zero_reduced.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
   "validation/parameter_holding/reports/uncertainty_held_ka.json": {
-   "finished": "2026-11-10T17:02:02Z",
-   "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+   "finished": "2026-11-10T19:43:53Z",
+   "head": "c09c9e6170dfbfb16a4d99f57e9cd6fa963fea21",
    "recipe": "parameter-holding",
    "working_tree_dirty": false
   },
