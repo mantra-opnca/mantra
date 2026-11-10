@@ -154,6 +154,18 @@
   "write": true
  },
  {
+  "script": "render_critical_values.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/critical_values/reports/oracle.json",
+   "validation/critical_values/reports/study.json"
+  ]
+ },
+ {
   "script": "render_design_worlds.py",
   "args": [],
   "write": true

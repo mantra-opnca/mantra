@@ -132,6 +132,12 @@
     "runs": "`just coverage` (an instrumented build of the test suite; about 45 minutes, not part of `just check`)"
   },
   {
+    "dir": "critical_values",
+    "evidence": "Hypothesis-specific critical values from score and likelihood geometry (issue #195): the weighted chi-square law (Ruben's series) against Imhof's integral by mpmath quadrature, Monte Carlo and the approximations a modeller would otherwise use; an exact linear-Gaussian fixture where the score statistic is an exact Gaussian quadratic form (sizes of the chi-square, analytic-weighted, estimated-weighted and robust references, the weights' bootstrap coverage, reparameterization invariance); a size study of the Rao, robust and likelihood-ratio statistics against the chi-square and the weighted reference over subjects x sampling x clearance variance with the offline simulation benchmark, denominators, a parameterization control and a cost table; and the boundary (chi-bar-square) and higher-order survey.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-model --lib weighted_chi_square`, `-p mantra-information --lib score_calibration`, `-p mantra-screening --test covariate_score`); the smoke tier (`README.smoke.md`) in `just validation` (`just critical-values-smoke`); the full study (`README.md`) on demand (`just critical-values`, revision-stamped)"
+  },
+  {
     "dir": "curvature_geometry",
     "evidence": "Opt-in curvature and geodesic diagnostics of a declared information metric field (issue #48, `mantra.geometry-request/v1alpha2`): scalar/sectional curvature and metric-normalized geodesic probes against closed-form sphere/hyperbolic/polar/1-D fixtures with negative controls, oral and Michaelis-Menten baselines, a PKPD indirect-response gate (not met, recorded), and the Monte Carlo replicate sweep that led to `monte_carlo_expected_fim` being rejected for curvature.",
     "tier": "every commit",
@@ -751,7 +757,7 @@
   },
   {
     "dir": "parameter_relations",
-    "evidence": "Parameter relations (issue #98): `same`, `factor` and the orderings `lt`/`le`/`gt`/`ge` between thetas, sigmas and Omega sub-blocks, fitted by `mantra fit` on NumPy-simulated populations against the untied control: a flip-flop ordering in ratio and difference form, in hours and in minutes; equal sigmas across two endpoints at the relation's boundary (`same`, `ge` on the square chart, `gt` on the log chart) with likelihood ratios against chi²(1) and the 50:50 mixture; a sigma factor; a vector theta factor across two groups; and an Omega factor lowered to a scaled replica. Recovery, Wald coverage of each dependent's derived standard error, and convergence, against tolerances declared before the first full run.",
+    "evidence": "Parameter relations (issue #98): `same`, `factor` and the orderings `lt`/`le`/`gt`/`ge` between thetas, sigmas and Omega sub-blocks, fitted by `mantra fit` on NumPy-simulated populations against the untied control: a flip-flop ordering in ratio and difference form, in hours and in minutes; equal sigmas across two endpoints at the relation's boundary (`same`, `ge` on the square chart, `gt` on the log chart) with likelihood ratios against chi\u00b2(1) and the 50:50 mixture; a sigma factor; a vector theta factor across two groups; and an Omega factor lowered to a scaled replica. Recovery, Wald coverage of each dependent's derived standard error, and convergence, against tolerances declared before the first full run.",
     "tier": "every commit",
     "runs": "Tests every commit (`-p mantra-model --lib parameter_relations`, `-p mantra-information --test parameter_relations`, `-p mantra-fit --test parameter_relations_report`); the smoke tier (`README.smoke.md`) in `just validation` (`just parameter-relations-smoke`); the full study (`README.md`) on demand (`just parameter-relations`, revision-stamped)"
   },

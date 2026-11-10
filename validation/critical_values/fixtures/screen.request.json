@@ -1,0 +1,52 @@
+{
+ "schema_version": "mantra.covariate-screening-request/v1alpha1",
+ "information": {
+  "kind": "observed_hessian"
+ },
+ "gate": {
+  "statistic": "information",
+  "alpha": 0.05,
+  "multiplicity": "none",
+  "reference": {
+   "kind": "weighted_chi_square",
+   "bootstrap": {
+    "draws": 50,
+    "seed": 195
+   }
+  }
+ },
+ "candidates": [
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "WT",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 70.0
+    },
+    {
+     "kind": "restricted_cubic_spline",
+     "knots": {
+      "kind": "quantiles",
+      "quantiles": [
+       0.1,
+       0.5,
+       0.9
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "confirm": {
+  "select": {
+   "kind": "top",
+   "count": 12
+  },
+  "optimizer": "rtr",
+  "fit": {
+   "max_iterations": 300
+  }
+ }
+}

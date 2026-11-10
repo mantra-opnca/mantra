@@ -62,6 +62,7 @@ fn request(candidates: Vec<CandidateSpec>, evaluation: Evaluation) -> CovariateS
             statistic: GateStatistic::Information,
             alpha: 0.05,
             multiplicity: Multiplicity::Holm,
+            reference: Default::default(),
         },
         candidates,
         confirm: None,
@@ -547,4 +548,72 @@ fn a_term_on_a_bounded_parameter_is_scored_on_its_chart() {
         refused.candidates[0].refusal.as_ref().unwrap().code,
         "entry_does_not_fit_parameter"
     );
+}
+
+#[test]
+fn a_weighted_reference_changes_only_the_information_gate_and_the_default_is_untouched() {
+    use mantra_information::score_calibration::WeightBootstrap;
+    use mantra_model::weighted_chi_square::WeightedChiSquare;
+    use mantra_screening::covariate_score::GateReference;
+
+    let package = package("validation/covariates/fixtures/initial_naive.model.json");
+    let population = population("validation/covariates/fixtures/population.events.json");
+    let fit = null_fit(&package, &population);
+    let policy = RuntimePolicy::default();
+    let null = NullFit::from(&fit);
+
+    let default = request(weight_candidates(), Evaluation::Envelope);
+    let plain = screen_covariates(&package, &null, &population, &policy, &default).unwrap();
+    let text = serde_json::to_string(&plain.report).unwrap();
+    assert!(!text.contains("weighted_reference") && !text.contains("weighted_chi_square"));
+
+    let mut weighted = default.clone();
+    weighted.gate.reference = GateReference::WeightedChiSquare {
+        bootstrap: Some(WeightBootstrap {
+            draws: 100,
+            seed: 195,
+        }),
+    };
+    let screen = screen_covariates(&package, &null, &population, &policy, &weighted).unwrap();
+    let mut compared = 0;
+    for (a, b) in plain
+        .report
+        .candidates
+        .iter()
+        .zip(&screen.report.candidates)
+    {
+        assert_eq!(a.id, b.id);
+        // The statistic and its information are the screen's own either way.
+        assert_eq!(a.score, b.score);
+        let Some(reference) = &b.weighted_reference else {
+            assert!(a.weighted_reference.is_none());
+            continue;
+        };
+        let score = b.score.as_ref().unwrap();
+        assert_eq!(reference.degrees_of_freedom, score.degrees_of_freedom);
+        if reference.withheld.is_some() {
+            assert!(!b.qualified && b.gate.p_value.is_none());
+            continue;
+        }
+        // The gate's p-value is the weighted law's tail of the same statistic, computed again
+        // here from the reported weights.
+        let law = WeightedChiSquare::new(&reference.weights).unwrap();
+        let expected = law.sf(score.statistic.unwrap());
+        assert!((b.gate.p_value.unwrap() - expected).abs() < 1e-12);
+        assert_eq!(reference.weights.len(), score.degrees_of_freedom);
+        let bootstrap = reference.bootstrap.as_ref().unwrap();
+        assert_eq!(bootstrap.draws, 100);
+        assert_eq!(reference.critical_values.len(), 1);
+        compared += 1;
+    }
+    assert!(
+        compared >= 2,
+        "{compared} candidates had a weighted reference"
+    );
+
+    // The robust statistic has no weighted reference.
+    let mut robust = weighted.clone();
+    robust.gate.statistic = GateStatistic::Robust;
+    let error = robust.validate().unwrap_err().to_string();
+    assert!(error.contains("no weighted reference"), "{error}");
 }

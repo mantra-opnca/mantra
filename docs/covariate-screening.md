@@ -62,8 +62,28 @@ $$
 a null fitted only to its tolerance does not leak its leftover gradient into `T`. The robust
 statistic replaces `I_eff` by `V = sum_i u_i u_i'`, the outer products of the subjects' efficient
 scores (uncentered: their mean is zero under the null). Both are read against the chi-square on as
-many degrees of freedom as coefficients, the first-order asymptotic reference; whether that
-reference holds at a design is issue #195's question.
+many degrees of freedom as coefficients, the first-order asymptotic reference, unless the gate asks
+for the weighted reference below; whether either holds at a design is what
+`validation/critical_values/` measures (issue #195).
+
+### An opt-in weighted reference (issue #195)
+
+`gate.reference: {"kind": "weighted_chi_square", "bootstrap": {"draws": ..., "seed": ...}}` reads the
+information statistic `T` against `sum_j rho_j Z_j^2` instead, `rho` the eigenvalues of
+`I_eff^-1/2 V I_eff^-1/2` (`mantra-information`'s `score_calibration.rs`, the distribution
+`mantra_model::weighted_chi_square`, Ruben's series with a rigorous truncation bound). `V` and `I_eff`
+use the one nuisance projection above, so the adjusted scores' covariance is not an independent Schur
+complement of anything. The reference fixes the *scale* of the statistic's variability where the
+declared information is a misscaled curvature; it does not repair a score bias of the approximate
+objective or a finite-sample departure from the first-order law, and every report states that. The
+optional bootstrap resamples the subjects' efficient scores (information held at its declared
+value) and reports the spread of the weights and of the critical value at `alpha`, with no refit.
+A reference is withheld by name (the candidate is then not decided, as for any unqualified
+statistic) when subjects are fewer than coefficients, when `V` is not of full rank against the
+information, or when the weights' spread is beyond the series. The robust statistic has none (its
+weights are one by construction) and is refused with it. The default is the chi-square, and a
+request that does not ask is byte-identical in report. Whether the weighted reference is better than
+the chi-square at a given design is the study's finding, not a claim here.
 
 The information is declared in the request (`information`). The default is the Laplace expected
 information's score outer product (`laplace_expected` with `form: score_outer_product`): twenty

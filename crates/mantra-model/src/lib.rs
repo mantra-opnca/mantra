@@ -24,6 +24,7 @@ pub mod lanes;
 pub mod linalg;
 mod mammillary_backend;
 pub mod scale_separation;
+pub mod weighted_chi_square;
 pub use mammillary_backend::{
     CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend, ExecutionBackend,
     ANALYTICAL_PERIPHERAL_LIMIT,

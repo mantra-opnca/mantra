@@ -813,7 +813,11 @@ crates/
                        by `mantra-information`'s `score_test.rs` (efficient score, Schur complement from
                        `efficient_information.rs`, robust statistic, chi-square from `mantra_model::chi_square`),
                        refused/failed/unqualified candidates counted, a declared gate over the family, spline
-                       attribution, opt-in post-selection confirmation fits; `validation/covariate_score_screening`
+                       attribution, opt-in post-selection confirmation fits; an opt-in `gate.reference: weighted_chi_square` (#195,
+                       `mantra-information`'s `score_calibration.rs`, the law in `mantra_model::weighted_chi_square`:
+                       the information statistic against `sum rho_j Z_j^2`, `rho` the eigenvalues of `I_eff^-1/2 V I_eff^-1/2`
+                       on the one nuisance projection, a scale fix and never a score-bias fix; default chi-square, evidence
+                       `validation/critical_values`: no clear gain from about 50 subjects, partial below it); `validation/covariate_score_screening`
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

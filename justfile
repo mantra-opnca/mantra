@@ -1328,6 +1328,30 @@ covariate-score-screening-smoke:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_score_evidence.py . --mode smoke
     python3 validation/scripts/render_covariate_score.py . --mode smoke
 
+# Issue #195: hypothesis-specific critical values from score and likelihood geometry, the full tier
+# (on demand, about fifteen minutes): the weighted chi-square law against Imhof's integral, an exact
+# linear-Gaussian fixture, the size study over subjects x sampling x variance (500 replicates per cell,
+# null and alternative fits per replicate), the boundary survey; `validation/critical_values/README.md`.
+# Run it on a clean tree (`just on-demand critical-values`) and commit the reports.
+critical-values:
+    cargo build --release -p mantra-cli
+    cargo build -q --release -p mantra-information --example critical_values_oracle
+    python3 validation/scripts/critical_values_oracle.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/critical_values_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_critical_values.py . --mode full
+    python3 validation/scripts/render_critical_values.py . --mode full
+    python3 validation/scripts/verify_critical_values.py . --mode full
+
+# Issue #195, the every-commit slice: the oracle's smaller tier and four replicates of one cell; writes
+# only the smoke-marked files and validation/critical_values/README.smoke.md. About 40 s.
+critical-values-smoke:
+    cargo build -q --release -p mantra-information --example critical_values_oracle
+    python3 validation/scripts/critical_values_oracle.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/critical_values_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_critical_values.py . --mode smoke
+    python3 validation/scripts/render_critical_values.py . --mode smoke
+    python3 validation/scripts/verify_critical_values.py . --mode smoke
+
 # Simulation-estimation of population designs (issue #49), the every-commit slice: three
 # scenarios, 6 replicates per design; writes validation/design_simest/README.smoke.md. The full
 # study is `just design-simest` (on demand). About 20 s.
@@ -1621,6 +1645,7 @@ validation-serial:
     just design-worlds
     just design-simest-smoke
     just covariate-score-screening-smoke
+    just critical-values-smoke
     just identifiability-design
     just explore
     just decision-uncertainty

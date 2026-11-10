@@ -46,7 +46,7 @@ pub use report::{
 };
 pub use request::{
     default_information, CandidateSpec, ConfirmSelect, ConfirmSpec, CovariateScreeningRequest,
-    Evaluation, FormSpec, GateRule, GateStatistic, KnotSpec, Multiplicity,
+    Evaluation, FormSpec, GateReference, GateRule, GateStatistic, KnotSpec, Multiplicity,
     COVARIATE_SCREENING_REQUEST_SCHEMA, DEFAULT_CONDITIONAL_HESSIAN_FLAG_BELOW, DEFAULT_SEED,
     DEFAULT_VIRTUAL_SUBJECTS,
 };
@@ -367,6 +367,7 @@ pub fn screen_covariates(
         tested: expanded[index].coefficients.clone(),
         excluded,
     };
+    let reference = request.gate.reference.weighted_request(request.gate.alpha);
     let scored: Vec<Option<Scored>> = match request.evaluation {
         Evaluation::PerCandidate => mantra_exec::map_outer(
             Axis::Candidate,
@@ -383,8 +384,12 @@ pub fn screen_covariates(
                         &fit.approximation,
                         None,
                     )
-                    .and_then(|inputs| inputs.test(&partition_of(index, Vec::new())))
-                    {
+                    .and_then(|inputs| {
+                        inputs.test_with_reference(
+                            &partition_of(index, Vec::new()),
+                            reference.as_ref(),
+                        )
+                    }) {
                         Ok(evaluation) => Scored::Evaluated(Box::new(evaluation)),
                         Err(error) => Scored::Failed(error.to_string()),
                     },
@@ -423,7 +428,10 @@ pub fn screen_covariates(
                                 .filter(|&&j| j != index)
                                 .flat_map(|&j| expanded[j].coefficients.clone())
                                 .collect();
-                            match inputs.test(&partition_of(index, excluded)) {
+                            match inputs.test_with_reference(
+                                &partition_of(index, excluded),
+                                reference.as_ref(),
+                            ) {
                                 Ok(evaluation) => Scored::Evaluated(Box::new(evaluation)),
                                 Err(error) => Scored::Failed(error.to_string()),
                             }
@@ -451,6 +459,7 @@ pub fn screen_covariates(
             error: None,
             failed_subjects: Vec::new(),
             score: None,
+            weighted_reference: None,
             efficient_information_spectrum: None,
             block_evaluations: None,
             qualified: false,
@@ -517,7 +526,16 @@ pub fn screen_covariates(
                                 if let Some(reason) = &result.withheld {
                                     because.push(reason.clone());
                                 }
-                                result.p_value
+                                match &evaluation.weighted_reference {
+                                    None => result.p_value,
+                                    Some(weighted) => {
+                                        if let Some(reason) = &weighted.withheld {
+                                            because.push(format!("weighted reference: {reason}"));
+                                        }
+                                        report.weighted_reference = Some(weighted.clone());
+                                        weighted.p_value
+                                    }
+                                }
                             }
                             GateStatistic::Robust => {
                                 if let Some(reason) = &result.robust.withheld {

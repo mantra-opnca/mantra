@@ -152,6 +152,12 @@
   "covariates-time-varying": {
    "class": "core"
   },
+  "critical-values": {
+   "class": "record"
+  },
+  "critical-values-smoke": {
+   "class": "core"
+  },
   "curvature-pkpd-gate": {
    "class": "heavy"
   },

@@ -88,6 +88,7 @@ fn a_maximum_a_posteriori_null_is_refused_by_its_prior_digest() {
             statistic: GateStatistic::Information,
             alpha: 0.05,
             multiplicity: Multiplicity::Holm,
+            reference: Default::default(),
         },
         candidates: vec![CandidateSpec {
             individual_parameter: "CL_i".into(),

@@ -364,6 +364,50 @@
         }
       ]
     },
+    "GateReference": {
+      "description": "The reference distribution the gate reads the information statistic against (issue #195).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The first-order chi-square with as many degrees of freedom as coefficients.",
+          "properties": {
+            "kind": {
+              "const": "chi_square",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The weighted chi-square of the statistic's own variability (`mantra_information::\nscore_calibration`): the eigenvalues of `I_eff^-1/2 V I_eff^-1/2`, `V` the variance of the\nsubjects' efficient scores. It fixes the scale of the statistic's variability, not a score\nbias (`docs/covariate-screening.md`); the robust statistic has no weighted reference (its\nweights are one by construction) and is refused with it.",
+          "properties": {
+            "bootstrap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WeightBootstrap"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A seeded subject bootstrap of the weights, whose spread the report carries."
+            },
+            "kind": {
+              "const": "weighted_chi_square",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "GateRule": {
       "additionalProperties": false,
       "description": "The gate: declared, with no default.",
@@ -374,6 +418,10 @@
         },
         "multiplicity": {
           "$ref": "#/$defs/Multiplicity"
+        },
+        "reference": {
+          "$ref": "#/$defs/GateReference",
+          "description": "The reference the information statistic's p-value is read from; the chi-square when absent."
         },
         "statistic": {
           "$ref": "#/$defs/GateStatistic"
@@ -887,6 +935,27 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "WeightBootstrap": {
+      "additionalProperties": false,
+      "description": "A seeded nonparametric bootstrap over subjects.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "draws",
+        "seed"
+      ],
       "type": "object"
     }
   },

@@ -4,6 +4,7 @@
 use mantra_authoring::{CovariateChart, EffectEntry};
 use mantra_fit::OptimizerKind;
 use mantra_information::laplace_expected::{LaplaceDraws, LaplaceInformationForm};
+use mantra_information::score_calibration::{WeightBootstrap, WeightedReferenceRequest};
 use mantra_information::score_test::ScoreInformationForm;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -95,6 +96,42 @@ pub enum Multiplicity {
     Bonferroni,
 }
 
+/// The reference distribution the gate reads the information statistic against (issue #195).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GateReference {
+    /// The first-order chi-square with as many degrees of freedom as coefficients.
+    #[default]
+    ChiSquare,
+    /// The weighted chi-square of the statistic's own variability (`mantra_information::
+    /// score_calibration`): the eigenvalues of `I_eff^-1/2 V I_eff^-1/2`, `V` the variance of the
+    /// subjects' efficient scores. It fixes the scale of the statistic's variability, not a score
+    /// bias (`docs/covariate-screening.md`); the robust statistic has no weighted reference (its
+    /// weights are one by construction) and is refused with it.
+    WeightedChiSquare {
+        /// A seeded subject bootstrap of the weights, whose spread the report carries.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bootstrap: Option<WeightBootstrap>,
+    },
+}
+
+impl GateReference {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// What `evaluate` is asked for; none for the chi-square.
+    pub fn weighted_request(&self, alpha: f64) -> Option<WeightedReferenceRequest> {
+        match self {
+            Self::ChiSquare => None,
+            Self::WeightedChiSquare { bootstrap } => Some(WeightedReferenceRequest {
+                levels: vec![alpha],
+                bootstrap: *bootstrap,
+            }),
+        }
+    }
+}
+
 /// The gate: declared, with no default.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -102,6 +139,9 @@ pub struct GateRule {
     pub statistic: GateStatistic,
     pub alpha: f64,
     pub multiplicity: Multiplicity,
+    /// The reference the information statistic's p-value is read from; the chi-square when absent.
+    #[serde(default, skip_serializing_if = "GateReference::is_default")]
+    pub reference: GateReference,
 }
 
 /// Terms of one covariate on one individual parameter.
@@ -188,6 +228,18 @@ impl CovariateScreeningRequest {
                 "the gate's alpha must lie in (0, 1), got {}",
                 self.gate.alpha
             ));
+        }
+        if let GateReference::WeightedChiSquare { bootstrap } = self.gate.reference {
+            if self.gate.statistic == GateStatistic::Robust {
+                return refuse(
+                    "the robust statistic has no weighted reference (its weights are one by \
+                     construction): use `statistic: information` with a weighted reference"
+                        .into(),
+                );
+            }
+            if bootstrap.is_some_and(|b| b.draws == 0) {
+                return refuse("a weight bootstrap needs at least one draw".into());
+            }
         }
         if self.candidates.is_empty() {
             return refuse("a covariate screen declares no candidate".into());

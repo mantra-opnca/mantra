@@ -260,6 +260,7 @@ fn the_screen_takes_an_occasion_fit_as_its_null_and_confirms_with_its_fitter() {
             statistic: GateStatistic::Information,
             alpha: 0.05,
             multiplicity: Multiplicity::None,
+            reference: Default::default(),
         },
         candidates: vec![CandidateSpec {
             individual_parameter: "CL_i".into(),

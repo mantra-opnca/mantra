@@ -32,6 +32,7 @@
 use crate::efficient_information::{efficient_information, EfficientInformation};
 use crate::first_order_marginal::FirstOrderInformationVariant;
 use crate::laplace_expected::{LaplaceDraws, LaplaceInformationForm};
+use crate::score_calibration::{weighted_reference, WeightedReference, WeightedReferenceRequest};
 use crate::BlockEvaluationReport;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::SubjectModeCache;
@@ -227,6 +228,45 @@ fn tail(statistic: f64, df: usize) -> (Option<f64>, Option<f64>) {
     )
 }
 
+/// A score test's inputs restricted to the partition's coordinates, the partitioned information
+/// and every efficient score (`u = s_psi - B s_lambda`, the population's and each subject's): the
+/// one place the nuisance projection is applied, read by the statistic, its robust variance and the
+/// weighted reference of [`crate::score_calibration`], so the efficient information and the scores
+/// it is paired with always share one `B`.
+pub(crate) struct PartitionedScores<'a> {
+    pub inputs: std::borrow::Cow<'a, ScoreTestInputs>,
+    pub tested: Vec<usize>,
+    pub information: EfficientInformation,
+    pub efficient_score: Vec<f64>,
+    pub subject_efficient: Vec<Vec<f64>>,
+}
+
+pub(crate) fn partitioned_scores<'a>(
+    inputs: &'a ScoreTestInputs,
+    partition: &ScoreTestPartition,
+) -> Result<PartitionedScores<'a>> {
+    let inputs = if partition.excluded.is_empty() {
+        std::borrow::Cow::Borrowed(inputs)
+    } else {
+        std::borrow::Cow::Owned(without(inputs, &partition.excluded)?)
+    };
+    let tested = tested_indices(&inputs.parameters, partition)?;
+    let information = efficient_information(&inputs.information, &tested)?;
+    let efficient_score = information.project(&inputs.score);
+    let subject_efficient = inputs
+        .subject_scores
+        .iter()
+        .map(|score| information.project(score))
+        .collect();
+    Ok(PartitionedScores {
+        inputs,
+        tested,
+        information,
+        efficient_score,
+        subject_efficient,
+    })
+}
+
 /// The score test of `partition` from a score and an information over the same coordinates.
 pub fn score_test_from(
     inputs: &ScoreTestInputs,
@@ -257,16 +297,14 @@ pub fn score_test_from(
             "the score or the information at the null point is not finite".into(),
         ));
     }
-    let restricted;
-    let inputs = if partition.excluded.is_empty() {
-        inputs
-    } else {
-        restricted = without(inputs, &partition.excluded)?;
-        &restricted
-    };
-    let tested = tested_indices(&inputs.parameters, partition)?;
-    let partitioned: EfficientInformation = efficient_information(&inputs.information, &tested)?;
-    let efficient_score = partitioned.project(&inputs.score);
+    let PartitionedScores {
+        inputs,
+        tested,
+        information: partitioned,
+        efficient_score,
+        subject_efficient,
+    } = partitioned_scores(inputs, partition)?;
+    let inputs = &*inputs;
     let nuisance_score: Vec<f64> = partitioned
         .nuisance
         .iter()
@@ -308,11 +346,6 @@ pub fn score_test_from(
         None => (None, None),
     };
 
-    let subject_efficient: Vec<Vec<f64>> = inputs
-        .subject_scores
-        .iter()
-        .map(|score| partitioned.project(score))
-        .collect();
     let mut covariance = vec![vec![0.0; df]; df];
     for u in &subject_efficient {
         for (a, row) in covariance.iter_mut().enumerate() {
@@ -391,6 +424,10 @@ pub fn score_test_from(
 pub struct ScoreTestEvaluation {
     /// Absent while any subject failed: a statistic is never summed over the survivors.
     pub result: Option<ScoreTestResult>,
+    /// The weighted chi-square reference of the statistic, when one was asked for (issue #195,
+    /// [`crate::score_calibration`]); absent otherwise, and then every output is byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weighted_reference: Option<WeightedReference>,
     pub subjects: usize,
     /// Subjects whose evaluation at the null point failed, by name.
     pub failed_subjects: Vec<String>,
@@ -441,11 +478,29 @@ impl ScoreInputs {
 
     /// The score test of `partition` from these inputs.
     pub fn test(&self, partition: &ScoreTestPartition) -> Result<ScoreTestEvaluation> {
+        self.test_with_reference(partition, None)
+    }
+
+    /// The score test of `partition`, with the weighted reference of its statistic where `reference`
+    /// asks for one.
+    pub fn test_with_reference(
+        &self,
+        partition: &ScoreTestPartition,
+        reference: Option<&WeightedReferenceRequest>,
+    ) -> Result<ScoreTestEvaluation> {
+        let result = match &self.inputs {
+            Some(inputs) => Some(score_test_from(inputs, partition)?),
+            None => None,
+        };
+        let weighted_reference = match (&self.inputs, &result, reference) {
+            (Some(inputs), Some(result), Some(request)) => {
+                Some(weighted_reference(inputs, partition, result, request)?)
+            }
+            _ => None,
+        };
         Ok(ScoreTestEvaluation {
-            result: match &self.inputs {
-                Some(inputs) => Some(score_test_from(inputs, partition)?),
-                None => None,
-            },
+            result,
+            weighted_reference,
             subjects: self.subjects,
             failed_subjects: self.failed_subjects.clone(),
             block_evaluations: self.block_evaluations.clone(),

@@ -126,6 +126,7 @@ fn request() -> CovariateScreeningRequest {
             statistic: GateStatistic::Information,
             alpha: 0.05,
             multiplicity: Multiplicity::None,
+            reference: Default::default(),
         },
         candidates: vec![CandidateSpec {
             individual_parameter: "CL_i".into(),

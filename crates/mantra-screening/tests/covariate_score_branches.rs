@@ -96,6 +96,7 @@ fn request(candidates: Vec<CandidateSpec>) -> CovariateScreeningRequest {
             statistic: GateStatistic::Information,
             alpha: 0.05,
             multiplicity: Multiplicity::Holm,
+            reference: Default::default(),
         },
         candidates,
         confirm: None,
@@ -286,6 +287,7 @@ fn bonferroni_multiplies_by_the_family_and_the_robust_gate_reads_the_robust_p_va
         statistic: GateStatistic::Robust,
         alpha: 0.05,
         multiplicity: Multiplicity::Bonferroni,
+        reference: Default::default(),
     };
     // Every passed candidate is confirmed, by a fit allowed a single iteration.
     screened.confirm = Some(ConfirmSpec {

@@ -113,6 +113,7 @@
   "validation/covariates_time_varying/fixtures/truth.model.json": "c2b1408b386c90c25bf69835985f88f73a52969e3adab16c9f8090aacb40c884",
   "validation/covariates_time_varying/fixtures/truth_generic_ode_smooth.model.json": "662149bd08916c0219b758379a5c838fa998f28189c2fecf2112f4cc8973c3b7",
   "validation/covariates_time_varying/fixtures/truth_smooth.model.json": "c2996cad6d060571b37d098952a5aaa9e6753e4ba160205fdd5990cc68c380b0",
+  "validation/critical_values/fixtures/null.model.json": "d1918a48e4c9f820b7f6bb2c892bd40863f1d0952c9ba162e2cc3bfe61bf3925",
   "validation/curvature_geometry/fixtures/pkpd_irm.model.json": "4174de7a541ebeda30b59c63843d3bf47c12ca2e26d3cb9c5a53041b8c09a8b3",
   "validation/custom_likelihood/fixtures/one_compartment_negative_binomial.model.json": "5a7c6a3a580a9e9c5209a82148535e2830f8bf20abe05e726a78eb780aee7579",
   "validation/custom_likelihood/fixtures/one_compartment_poisson.model.json": "904536059429abf805f9e06cca1f300d4bf4a57fbdd818a1150eb2a3cd289c94",

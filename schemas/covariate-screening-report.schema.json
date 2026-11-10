@@ -310,6 +310,17 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "weighted_reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeightedReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The weighted chi-square reference of the information statistic (issue #195), when the\ngate's reference is one."
         }
       },
       "required": [
@@ -923,6 +934,49 @@
         }
       ]
     },
+    "CriticalValue": {
+      "additionalProperties": false,
+      "description": "One level's critical value against the chi-square's.",
+      "properties": {
+        "bootstrap_interval": {
+          "description": "The bootstrap's percentile interval (2.5%, 97.5%) of the weighted critical value.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "double",
+              "type": "number"
+            },
+            {
+              "format": "double",
+              "type": "number"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "chi_square": {
+          "format": "double",
+          "type": "number"
+        },
+        "level": {
+          "format": "double",
+          "type": "number"
+        },
+        "weighted": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "level",
+        "chi_square",
+        "weighted"
+      ],
+      "type": "object"
+    },
     "DirectionComponent": {
       "additionalProperties": false,
       "description": "One component of a block's widest direction.",
@@ -1345,6 +1399,50 @@
         }
       ]
     },
+    "GateReference": {
+      "description": "The reference distribution the gate reads the information statistic against (issue #195).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The first-order chi-square with as many degrees of freedom as coefficients.",
+          "properties": {
+            "kind": {
+              "const": "chi_square",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The weighted chi-square of the statistic's own variability (`mantra_information::\nscore_calibration`): the eigenvalues of `I_eff^-1/2 V I_eff^-1/2`, `V` the variance of the\nsubjects' efficient scores. It fixes the scale of the statistic's variability, not a score\nbias (`docs/covariate-screening.md`); the robust statistic has no weighted reference (its\nweights are one by construction) and is refused with it.",
+          "properties": {
+            "bootstrap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WeightBootstrap"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A seeded subject bootstrap of the weights, whose spread the report carries."
+            },
+            "kind": {
+              "const": "weighted_chi_square",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "GateRule": {
       "additionalProperties": false,
       "description": "The gate: declared, with no default.",
@@ -1355,6 +1453,10 @@
         },
         "multiplicity": {
           "$ref": "#/$defs/Multiplicity"
+        },
+        "reference": {
+          "$ref": "#/$defs/GateReference",
+          "description": "The reference the information statistic's p-value is read from; the chi-square when absent."
         },
         "statistic": {
           "$ref": "#/$defs/GateStatistic"
@@ -2647,6 +2749,169 @@
         "block",
         "reason",
         "detail"
+      ],
+      "type": "object"
+    },
+    "WeightBootstrap": {
+      "additionalProperties": false,
+      "description": "A seeded nonparametric bootstrap over subjects.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "draws",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "WeightBootstrapSummary": {
+      "additionalProperties": false,
+      "description": "The bootstrap's summary: nothing is dropped, a draw whose weights have no distribution is counted.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "description": "Draws whose resampled variance had no weights (`V` not numerically positive semidefinite,\nor a spread beyond the series' reach).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "p_value_interval": {
+          "description": "Percentile interval of the p-value of the observed statistic.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "double",
+              "type": "number"
+            },
+            {
+              "format": "double",
+              "type": "number"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weight_intervals": {
+          "description": "Percentile interval (2.5%, 97.5%) of each weight, in descending order of weight.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "draws",
+        "seed",
+        "failed",
+        "weight_intervals"
+      ],
+      "type": "object"
+    },
+    "WeightedReference": {
+      "additionalProperties": false,
+      "description": "The weighted reference of one score test.",
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeightBootstrapSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "critical_values": {
+          "items": {
+            "$ref": "#/$defs/CriticalValue"
+          },
+          "type": "array"
+        },
+        "degrees_of_freedom": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "p_value": {
+          "description": "`P(Q > T)` for the information statistic `T`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_distribution": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "truncation_bound": {
+          "description": "Absolute bound on every probability above (the series' unused mass).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weights": {
+          "description": "The weights, descending; absent where there are none.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weights_definition": {
+          "type": "string"
+        },
+        "withheld": {
+          "description": "Why there is no reference.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "reference_distribution",
+        "weights_definition",
+        "scope",
+        "degrees_of_freedom",
+        "critical_values"
       ],
       "type": "object"
     }

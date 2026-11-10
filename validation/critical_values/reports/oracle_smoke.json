@@ -1,0 +1,954 @@
+{
+ "schema": "mantra.critical-values-oracle/v1",
+ "mode": "smoke",
+ "alpha": 0.05,
+ "law": {
+  "draws": 400000,
+  "cases": [
+   {
+    "name": "equal3",
+    "weights": [
+     2.5,
+     2.5,
+     2.5
+    ],
+    "xs": [
+     1.875,
+     3.75,
+     7.5,
+     15.0,
+     22.5,
+     37.5
+    ],
+    "terms": 1,
+    "truncation_bound": 0.0,
+    "sf_production": [
+     0.8613850804045418,
+     0.6822703303362128,
+     0.39162517627108906,
+     0.11161022509471277,
+     0.02929088653488824,
+     0.0018166489665723212
+    ],
+    "sf_imhof": [
+     0.8613850804045416,
+     0.6822703303362125,
+     0.39162517627108895,
+     0.11161022509471256,
+     0.029290886534888233,
+     0.0018166489665723232
+    ],
+    "sf_monte_carlo": [
+     0.8609225,
+     0.680655,
+     0.3900125,
+     0.1111175,
+     0.02936,
+     0.0017925
+    ],
+    "max_abs_error_vs_imhof": 2.220446049250313e-16,
+    "max_z_vs_monte_carlo": 2.1912794454056637,
+    "cdf_plus_sf_error": 0.0,
+    "quantiles": [
+     {
+      "level": 0.1,
+      "value": 15.628471577925819
+     },
+     {
+      "level": 0.05,
+      "value": 19.53681975812794
+     },
+     {
+      "level": 0.01,
+      "value": 28.362166825360923
+     }
+    ],
+    "max_level_error_of_quantiles": 1.942890293094024e-16,
+    "max_abs_error_moment_matched": 5.551115123125783e-16,
+    "max_abs_error_unweighted_chi_square": 0.3925145491428298
+   },
+   {
+    "name": "pair",
+    "weights": [
+     1.0,
+     0.5
+    ],
+    "xs": [
+     0.375,
+     0.75,
+     1.5,
+     3.0,
+     4.5,
+     7.5
+    ],
+    "terms": 41,
+    "truncation_bound": 5.5844218138645374e-14,
+    "sf_production": [
+     0.768702994116963,
+     0.5933608749471304,
+     0.3577677555465744,
+     0.13575623731063222,
+     0.05400335363855599,
+     0.00942556263877245
+    ],
+    "sf_imhof": [
+     0.7687029941170191,
+     0.5933608749471867,
+     0.357767755546631,
+     0.13575623731068814,
+     0.054003353638611834,
+     0.009425562638828287
+    ],
+    "sf_monte_carlo": [
+     0.768965,
+     0.59313,
+     0.357075,
+     0.1360025,
+     0.054135,
+     0.0094575
+    ],
+    "max_abs_error_vs_imhof": 5.6565863104651726e-14,
+    "max_z_vs_monte_carlo": 0.9144292893049699,
+    "cdf_plus_sf_error": 5.6066262743570405e-14,
+    "quantiles": [
+     {
+      "level": 0.1,
+      "value": 3.489925403679486
+     },
+     {
+      "level": 0.05,
+      "value": 4.628283006746168
+     },
+     {
+      "level": 0.01,
+      "value": 7.395561651721016
+     }
+    ],
+    "max_level_error_of_quantiles": 5.5892790395972725e-14,
+    "max_abs_error_moment_matched": 0.013356250667787672,
+    "max_abs_error_unweighted_chi_square": 0.11459879719438393
+   },
+   {
+    "name": "near_equal",
+    "weights": [
+     1.0,
+     1.0,
+     0.1
+    ],
+    "xs": [
+     0.525,
+     1.05,
+     2.1,
+     4.2,
+     6.300000000000001,
+     10.5
+    ],
+    "terms": 285,
+    "truncation_bound": 9.059419880941277e-14,
+    "sf_production": [
+     0.8085764138808049,
+     0.6234312210576115,
+     0.36886628708329033,
+     0.12908040912614552,
+     0.04517010782735623,
+     0.005531370068260227
+    ],
+    "sf_imhof": [
+     0.8085764138808966,
+     0.6234312210577031,
+     0.3688662870833822,
+     0.12908040912623678,
+     0.045170107827447216,
+     0.005531370068351276
+    ],
+    "sf_monte_carlo": [
+     0.8094,
+     0.6242075,
+     0.3689025,
+     0.129045,
+     0.045225,
+     0.005665
+    ],
+    "max_abs_error_vs_imhof": 9.18709552877317e-14,
+    "max_z_vs_monte_carlo": 1.3261601263706218,
+    "cdf_plus_sf_error": 9.126033262418787e-14,
+    "quantiles": [
+     {
+      "level": 0.1,
+      "value": 4.710530701629464
+     },
+     {
+      "level": 0.05,
+      "value": 6.096825062762134
+     },
+     {
+      "level": 0.01,
+      "value": 9.315700887615773
+     }
+    ],
+    "max_level_error_of_quantiles": 9.121869926076442e-14,
+    "max_abs_error_moment_matched": 0.009739630226237916,
+    "max_abs_error_unweighted_chi_square": 0.18304647625632786
+   },
+   {
+    "name": "spread_1e9",
+    "weights": [
+     1.0,
+     1e-09
+    ],
+    "refused": "numerical failure: the weights span a ratio of 1.000e9, which needs more than 5000000 terms of Ruben's series to resolve the distribution to 1e-13"
+   }
+  ],
+  "rust_seconds": 0.04997945809736848
+ },
+ "exact_linear_gaussian": [
+  {
+   "model": "well_specified",
+   "subjects": 20,
+   "tested": 1,
+   "analytic_weights": [
+    0.9999999999999998
+   ],
+   "critical_value": {
+    "chi_square": 3.8414588206941263,
+    "weighted_analytic": 3.841458820694129
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.052,
+     "count": 2000,
+     "monte_carlo_se": 0.004964675215963275
+    },
+    "weighted_analytic": {
+     "rate": 0.052,
+     "count": 2000,
+     "monte_carlo_se": 0.004964675215963275
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "weighted_estimated": {
+     "rate": 0.1,
+     "count": 40,
+     "monte_carlo_se": 0.047434164902525694
+    },
+    "robust": {
+     "rate": 0.1,
+     "count": 40,
+     "monte_carlo_se": 0.047434164902525694
+    }
+   },
+   "mean_estimated_weights": [
+    0.889249577339973
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.75,
+    "count": 40,
+    "monte_carlo_se": 0.06846531968814576
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "well_specified",
+   "subjects": 20,
+   "tested": 2,
+   "analytic_weights": [
+    0.9999999999999999,
+    0.9999999999999998
+   ],
+   "critical_value": {
+    "chi_square": 5.991464547107982,
+    "weighted_analytic": 5.991464547107981
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.0515,
+     "count": 2000,
+     "monte_carlo_se": 0.004942051699446294
+    },
+    "weighted_analytic": {
+     "rate": 0.0515,
+     "count": 2000,
+     "monte_carlo_se": 0.004942051699446294
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    },
+    "weighted_estimated": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    },
+    "robust": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    }
+   },
+   "mean_estimated_weights": [
+    1.2661453671075087,
+    0.5730989080863226
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.95,
+    "count": 40,
+    "monte_carlo_se": 0.03446012188022557
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "well_specified",
+   "subjects": 50,
+   "tested": 1,
+   "analytic_weights": [
+    1.0000000000000002
+   ],
+   "critical_value": {
+    "chi_square": 3.8414588206941263,
+    "weighted_analytic": 3.8414588206941307
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.0485,
+     "count": 2000,
+     "monte_carlo_se": 0.004803527349771208
+    },
+    "weighted_analytic": {
+     "rate": 0.0485,
+     "count": 2000,
+     "monte_carlo_se": 0.004803527349771208
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "weighted_estimated": {
+     "rate": 0.075,
+     "count": 40,
+     "monte_carlo_se": 0.04164582812239421
+    },
+    "robust": {
+     "rate": 0.075,
+     "count": 40,
+     "monte_carlo_se": 0.04164582812239421
+    }
+   },
+   "mean_estimated_weights": [
+    1.0495827651038248
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.875,
+    "count": 40,
+    "monte_carlo_se": 0.05229125165837972
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "well_specified",
+   "subjects": 50,
+   "tested": 2,
+   "analytic_weights": [
+    1.0000000000000002,
+    1.0
+   ],
+   "critical_value": {
+    "chi_square": 5.991464547107982,
+    "weighted_analytic": 5.991464547107983
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.046,
+     "count": 2000,
+     "monte_carlo_se": 0.00468422885862764
+    },
+    "weighted_analytic": {
+     "rate": 0.046,
+     "count": 2000,
+     "monte_carlo_se": 0.00468422885862764
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    },
+    "weighted_estimated": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "robust": {
+     "rate": 0.075,
+     "count": 40,
+     "monte_carlo_se": 0.04164582812239421
+    }
+   },
+   "mean_estimated_weights": [
+    1.3416648158737052,
+    0.6899517664990331
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.95,
+    "count": 40,
+    "monte_carlo_se": 0.03446012188022557
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "ignores_correlation",
+   "subjects": 20,
+   "tested": 1,
+   "analytic_weights": [
+    3.2499999999999996
+   ],
+   "critical_value": {
+    "chi_square": 3.8414588206941263,
+    "weighted_analytic": 12.484741167255919
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.272,
+     "count": 2000,
+     "monte_carlo_se": 0.009950276378071114
+    },
+    "weighted_analytic": {
+     "rate": 0.0505,
+     "count": 2000,
+     "monte_carlo_se": 0.00489641450451246
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.2,
+     "count": 40,
+     "monte_carlo_se": 0.0632455532033676
+    },
+    "weighted_estimated": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    },
+    "robust": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    }
+   },
+   "mean_estimated_weights": [
+    3.039428550042636
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.75,
+    "count": 40,
+    "monte_carlo_se": 0.06846531968814576
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "ignores_correlation",
+   "subjects": 20,
+   "tested": 2,
+   "analytic_weights": [
+    3.250000000000001,
+    0.25000000000000244
+   ],
+   "critical_value": {
+    "chi_square": 5.991464547107982,
+    "weighted_analytic": 12.74779857351822
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.194,
+     "count": 2000,
+     "monte_carlo_se": 0.008842058583836685
+    },
+    "weighted_analytic": {
+     "rate": 0.059,
+     "count": 2000,
+     "monte_carlo_se": 0.0052687284993630104
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.275,
+     "count": 40,
+     "monte_carlo_se": 0.07060010623221469
+    },
+    "weighted_estimated": {
+     "rate": 0.075,
+     "count": 40,
+     "monte_carlo_se": 0.04164582812239421
+    },
+    "robust": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    }
+   },
+   "mean_estimated_weights": [
+    3.139087139546642,
+    0.22847131662275078
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.825,
+    "count": 40,
+    "monte_carlo_se": 0.06007807420348958
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "ignores_correlation",
+   "subjects": 50,
+   "tested": 1,
+   "analytic_weights": [
+    3.25
+   ],
+   "critical_value": {
+    "chi_square": 3.8414588206941263,
+    "weighted_analytic": 12.484741167255923
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.279,
+     "count": 2000,
+     "monte_carlo_se": 0.010028933143659899
+    },
+    "weighted_analytic": {
+     "rate": 0.0495,
+     "count": 2000,
+     "monte_carlo_se": 0.004850244839180801
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.275,
+     "count": 40,
+     "monte_carlo_se": 0.07060010623221469
+    },
+    "weighted_estimated": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "robust": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    }
+   },
+   "mean_estimated_weights": [
+    3.4954712871428795
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.95,
+    "count": 40,
+    "monte_carlo_se": 0.03446012188022557
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "ignores_correlation",
+   "subjects": 50,
+   "tested": 2,
+   "analytic_weights": [
+    3.2499999999999996,
+    0.2499999999999953
+   ],
+   "critical_value": {
+    "chi_square": 5.991464547107982,
+    "weighted_analytic": 12.747798573518203
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.185,
+     "count": 2000,
+     "monte_carlo_se": 0.008682597537603594
+    },
+    "weighted_analytic": {
+     "rate": 0.053,
+     "count": 2000,
+     "monte_carlo_se": 0.005009540897128199
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.2,
+     "count": 40,
+     "monte_carlo_se": 0.0632455532033676
+    },
+    "weighted_estimated": {
+     "rate": 0.0,
+     "count": 40,
+     "monte_carlo_se": 0.0
+    },
+    "robust": {
+     "rate": 0.075,
+     "count": 40,
+     "monte_carlo_se": 0.04164582812239421
+    }
+   },
+   "mean_estimated_weights": [
+    3.063158094069795,
+    0.2242028189347419
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.825,
+    "count": 40,
+    "monte_carlo_se": 0.06007807420348958
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "overstates_correlation",
+   "subjects": 20,
+   "tested": 1,
+   "analytic_weights": [
+    0.5306122448979603
+   ],
+   "critical_value": {
+    "chi_square": 3.8414588206941263,
+    "weighted_analytic": 2.0383250885315833
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.006,
+     "count": 2000,
+     "monte_carlo_se": 0.0017268468374467957
+    },
+    "weighted_analytic": {
+     "rate": 0.056,
+     "count": 2000,
+     "monte_carlo_se": 0.005141206084179081
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.0,
+     "count": 40,
+     "monte_carlo_se": 0.0
+    },
+    "weighted_estimated": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    },
+    "robust": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    }
+   },
+   "mean_estimated_weights": [
+    0.5077395603004276
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.825,
+    "count": 40,
+    "monte_carlo_se": 0.06007807420348958
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "overstates_correlation",
+   "subjects": 20,
+   "tested": 2,
+   "analytic_weights": [
+    2.0,
+    0.5306122448979603
+   ],
+   "critical_value": {
+    "chi_square": 5.991464547107982,
+    "weighted_analytic": 8.33647399657896
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.111,
+     "count": 2000,
+     "monte_carlo_se": 0.007024208140424087
+    },
+    "weighted_analytic": {
+     "rate": 0.052,
+     "count": 2000,
+     "monte_carlo_se": 0.004964675215963275
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "weighted_estimated": {
+     "rate": 0.0,
+     "count": 40,
+     "monte_carlo_se": 0.0
+    },
+    "robust": {
+     "rate": 0.0,
+     "count": 40,
+     "monte_carlo_se": 0.0
+    }
+   },
+   "mean_estimated_weights": [
+    2.1495327801985757,
+    0.3666384672707059
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.875,
+    "count": 40,
+    "monte_carlo_se": 0.05229125165837972
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "overstates_correlation",
+   "subjects": 50,
+   "tested": 1,
+   "analytic_weights": [
+    0.5306122448979604
+   ],
+   "critical_value": {
+    "chi_square": 3.8414588206941263,
+    "weighted_analytic": 2.0383250885315842
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.008,
+     "count": 2000,
+     "monte_carlo_se": 0.0019919839356781974
+    },
+    "weighted_analytic": {
+     "rate": 0.05,
+     "count": 2000,
+     "monte_carlo_se": 0.004873397172404482
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.0,
+     "count": 40,
+     "monte_carlo_se": 0.0
+    },
+    "weighted_estimated": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "robust": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    }
+   },
+   "mean_estimated_weights": [
+    0.5270297928496473
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.875,
+    "count": 40,
+    "monte_carlo_se": 0.05229125165837972
+   },
+   "replicates": 2000
+  },
+  {
+   "model": "overstates_correlation",
+   "subjects": 50,
+   "tested": 2,
+   "analytic_weights": [
+    2.0000000000000004,
+    0.5306122448979604
+   ],
+   "critical_value": {
+    "chi_square": 5.991464547107982,
+    "weighted_analytic": 8.336473996578963
+   },
+   "size": {
+    "chi_square": {
+     "rate": 0.089,
+     "count": 2000,
+     "monte_carlo_se": 0.006367063687446514
+    },
+    "weighted_analytic": {
+     "rate": 0.0395,
+     "count": 2000,
+     "monte_carlo_se": 0.00435544199823623
+    }
+   },
+   "estimated_replicates": 40,
+   "estimated_withheld": 0,
+   "size_estimated": {
+    "chi_square": {
+     "rate": 0.175,
+     "count": 40,
+     "monte_carlo_se": 0.060078074203489575
+    },
+    "weighted_estimated": {
+     "rate": 0.05,
+     "count": 40,
+     "monte_carlo_se": 0.034460121880225555
+    },
+    "robust": {
+     "rate": 0.025,
+     "count": 40,
+     "monte_carlo_se": 0.024685522072664372
+    }
+   },
+   "mean_estimated_weights": [
+    2.169807595495573,
+    0.4981877265398249
+   ],
+   "weight_interval_coverage_of_largest": {
+    "rate": 0.9,
+    "count": 40,
+    "monte_carlo_se": 0.04743416490252569
+   },
+   "replicates": 2000
+  }
+ ],
+ "invariance": {
+  "subjects": 60,
+  "tested_score": 9.152060203889807,
+  "rows": [
+   {
+    "curvature_of_reparameterization": 0.0,
+    "statistic_original": 2.3171123650705217,
+    "statistic_expected_information": 2.3171123650705217,
+    "statistic_observed_hessian": 2.3171123650705217
+   },
+   {
+    "curvature_of_reparameterization": 1.0,
+    "statistic_original": 2.3171123650705217,
+    "statistic_expected_information": 2.3171123650705217,
+    "statistic_observed_hessian": 1.8489870770359549
+   },
+   {
+    "curvature_of_reparameterization": 4.0,
+    "statistic_original": 2.3171123650705217,
+    "statistic_expected_information": 2.3171123650705217,
+    "statistic_observed_hessian": 1.151235891455789
+   }
+  ]
+ },
+ "boundary": {
+  "draws": 20000,
+  "one_component": {
+   "closed_form_weights": [
+    0.5,
+    0.5
+   ],
+   "critical_value_chi_bar": 2.7055434540954133,
+   "critical_value_chi_square_1": 3.8414588206941263
+  },
+  "two_components": [
+   {
+    "information_correlation": 0.0,
+    "closed_form_weights": [
+     0.25,
+     0.5,
+     0.25
+    ],
+    "monte_carlo_weights": [
+     0.2533,
+     0.49705,
+     0.24965
+    ],
+    "max_weight_error": 0.003300000000000025,
+    "critical_value_chi_bar": 4.230599177831497,
+    "critical_value_monte_carlo": 4.159798297425011,
+    "critical_value_chi_square_2": 5.991464547107982,
+    "critical_value_half_half_mixture_of_chi_square_1_and_2": 5.13838078532145
+   },
+   {
+    "information_correlation": 0.5,
+    "closed_form_weights": [
+     0.3333333333333333,
+     0.5,
+     0.16666666666666669
+    ],
+    "monte_carlo_weights": [
+     0.33485,
+     0.49915,
+     0.166
+    ],
+    "max_weight_error": 0.0015166666666666662,
+    "critical_value_chi_bar": 3.820079538787329,
+    "critical_value_monte_carlo": 3.724460657230391,
+    "critical_value_chi_square_2": 5.991464547107982,
+    "critical_value_half_half_mixture_of_chi_square_1_and_2": 5.13838078532145
+   },
+   {
+    "information_correlation": -0.5,
+    "closed_form_weights": [
+     0.16666666666666669,
+     0.49999999999999994,
+     0.3333333333333333
+    ],
+    "monte_carlo_weights": [
+     0.16375,
+     0.5025,
+     0.33375
+    ],
+    "max_weight_error": 0.0029166666666666785,
+    "critical_value_chi_bar": 4.577307622823934,
+    "critical_value_monte_carlo": 4.5371197187394685,
+    "critical_value_chi_square_2": 5.991464547107982,
+    "critical_value_half_half_mixture_of_chi_square_1_and_2": 5.13838078532145
+   },
+   {
+    "information_correlation": 0.9,
+    "closed_form_weights": [
+     0.42821685343564686,
+     0.5,
+     0.07178314656435314
+    ],
+    "monte_carlo_weights": [
+     0.4351,
+     0.4975,
+     0.0674
+    ],
+    "max_weight_error": 0.0068831465643531264,
+    "critical_value_chi_bar": 3.2446948363022416,
+    "critical_value_monte_carlo": 3.0626925039624138,
+    "critical_value_chi_square_2": 5.991464547107982,
+    "critical_value_half_half_mixture_of_chi_square_1_and_2": 5.13838078532145
+   }
+  ]
+ },
+ "seconds": 19.34912116616033,
+ "head": "0f39b51251c91bc5f289c9d4dfcb57b04ad04aac",
+ "working_tree_dirty": true
+}

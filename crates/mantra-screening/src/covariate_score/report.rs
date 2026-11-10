@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use mantra_authoring::EffectEntry;
 use mantra_fit::{ConditionalHessianAudit, MetricSpectrum};
+use mantra_information::score_calibration::WeightedReference;
 use mantra_information::score_test::ScoreTestResult;
 use mantra_information::BlockEvaluationReport;
 use mantra_model::held::HeldParameterRequest;
@@ -136,6 +137,10 @@ pub struct CandidateReport {
     pub failed_subjects: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub score: Option<ScoreTestResult>,
+    /// The weighted chi-square reference of the information statistic (issue #195), when the
+    /// gate's reference is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weighted_reference: Option<WeightedReference>,
     /// The efficient information's spectrum before any ridge (issue #106's rule).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub efficient_information_spectrum: Option<MetricSpectrum>,
