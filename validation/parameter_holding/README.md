@@ -266,7 +266,7 @@ it is compared with: the all-free fit has no held cell and no dependent factor e
 placed at the all-free optimum must reproduce it.
 
 <!-- interior-provenance:start -->
-These tables are rendered from `reports/interior_cell.json`, run at `c09c9e6170`.
+These tables are rendered from `reports/interior_cell.json`, run at `8dc28378ed`.
 <!-- interior-provenance:end -->
 
 **Tolerances, declared before the first run** (`TOLERANCES` in the evidence script, held by
@@ -460,8 +460,8 @@ method through the held chart): unlike `held_fixed`, the cell's value is estimat
 
 <!-- correlation-rejections:start -->
 ```
-# a correlation not with the blocks first effect (exit 1)
-Error: validation error: held correlation of ETA_KA and ETA_V: a held correlation is a global chart only between an effect and the first effect of its group (ETA_CL), because at any later column fixing it makes the factor entry a root of a quadratic whose discriminant is negative for some free coordinates (issue #325); declare the effect first, or hold the covariance instead
+# correlations that share no effect (exit 1)
+Error: validation error: held correlations of block IIV do not share an effect: only one effect can be the first of its group, which is what a held correlation's chart needs (issue #325); hold them one effect at a time, or hold the covariances
 # a correlation and a covariance cell (exit 1)
 Error: validation error: held-parameter request holds a correlation and a covariance cell of one block: the correlation's factor entry reads the whole of its row, which a held cell of that row solves in turn (issue #325)
 # a correlation of an effect with itself (exit 1)
@@ -494,7 +494,15 @@ declared one by an orthogonal decomposition of its rows, never by re-factoring a
 reordered fit must reach the all-free objective, and the same optimum as the model that declares `ETA_V` first.
 
 <!-- correlation-later-column:start -->
-*Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*
+| Optimizer | all-free control | held, reordered by the plan | held, declared first | gap between the two | held correlation off by |
+|---|---:|---:|---:|---:|---:|
+| `rtr` | 88.601068 | 88.601068 | 88.601068 | 0.000e+00 | 3.469e-18 |
+| `bfgs` | 88.601068 | 88.601068 | 88.601068 | 0.000e+00 | 0.000e+00 |
+| `lbfgs` | 88.601068 | 88.601068 | 88.601068 | 0.000e+00 | 0.000e+00 |
+| `rbfgs` | 88.601068 | 88.601069 | 88.601069 | 0.000e+00 | 3.469e-18 |
+| `fisher` | 88.601153 | 88.601154 (not converged) | 88.601154 | *not compared: a side did not converge* | 0.000e+00 |
+| `natural-gradient` | 88.601153 | 88.601154 (not converged) | 88.601154 | *not compared: a side did not converge* | 3.469e-18 |
+| `joint-simultaneous` | 88.607547 (control short of the free optimum) | 88.606114 | 88.606114 | 0.000e+00 | 3.469e-18 |
 <!-- correlation-later-column:end -->
 
 The reorder's own property, that the plan's order is the fit of the model that declares `ETA_V` first, is asserted on
