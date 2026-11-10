@@ -355,8 +355,11 @@ Each view names one comparison:
   check's binning and binless smoothing; its summary is a `mantra.vpc-summary/v1alpha1` whose
   `endpoint` is the view's name. It compares records: the observed records and the same records'
   simulated values; a record after the simulated subject's end of follow-up is not compared
-  (`simulated_unfollowed`, not a failure), and a visit whose derived value is unknown (a censored visit
-  or reference) is not compared and is counted.
+  (`simulated_unfollowed`, not a failure). The endpoint's own values keep their censoring on both
+  sides, at the limit the endpoint group declares (`simulated_lloq`), as in the continuous check. A
+  derived value that is unknown (a censored visit or reference) is not compared and is counted: on the
+  observed side as `unknown_values`, on the simulated side as `simulated_undefined`, never as a failed
+  simulation.
 - **`incidence {event, competing, times, administrative_censoring}`:** the cumulative incidence of
   `event` read at `times`. An event is a derived event-time metric (`first_attainment`,
   `first_sustained_attainment`, `time_to_condition`), the start of the first counted episode of an

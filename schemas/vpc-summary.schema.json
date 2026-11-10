@@ -889,6 +889,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "simulated_undefined": {
+          "description": "Derived series values a replicate has no known value of (a censored visit or reference\nof a derived-metric check's series view): not compared, and not failures.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "simulated_unfollowed": {
           "description": "Simulated values after their subject's follow-up ended (a terminal event of a\nderived-metric check): not compared, and not failures.",
           "format": "uint",
@@ -1075,6 +1081,12 @@
         },
         "simulated_absent": {
           "description": "Simulated values of the stratum's records that are absent, over every replicate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_undefined": {
+          "description": "Derived series values with no known value, over every replicate.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"

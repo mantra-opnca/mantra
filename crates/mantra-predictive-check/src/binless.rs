@@ -20,6 +20,7 @@ pub(crate) struct StratumOut {
     pub smoothing: Smoothing,
     pub simulated_absent: usize,
     pub simulated_unfollowed: usize,
+    pub simulated_undefined: usize,
     pub without_variability: usize,
 }
 
@@ -297,7 +298,7 @@ fn simulated_on_scale(
         SimulatedValue::Value(y) => Some(correct(y)),
         SimulatedValue::Censored => Some(f64::NEG_INFINITY),
         SimulatedValue::CensoredAbove => Some(f64::INFINITY),
-        SimulatedValue::Absent | SimulatedValue::Unfollowed => None,
+        SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => None,
     }
 }
 
@@ -470,6 +471,15 @@ pub(crate) fn stratum(
             inputs.simulated[&r.key()]
                 .iter()
                 .filter(|v| **v == SimulatedValue::Unfollowed)
+                .count()
+        })
+        .sum();
+    let simulated_undefined: usize = kept
+        .iter()
+        .map(|r| {
+            inputs.simulated[&r.key()]
+                .iter()
+                .filter(|v| **v == SimulatedValue::Undefined)
                 .count()
         })
         .sum();
@@ -685,6 +695,7 @@ pub(crate) fn stratum(
             simulated_absent,
             replicates_with_absent_values: replicates_with_absent,
             simulated_unfollowed: 0,
+            simulated_undefined: 0,
         });
     }
     Ok(StratumOut {
@@ -702,6 +713,7 @@ pub(crate) fn stratum(
         },
         simulated_absent,
         simulated_unfollowed,
+        simulated_undefined,
         without_variability,
     })
 }

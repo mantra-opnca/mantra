@@ -127,6 +127,10 @@ pub enum SimulatedValue {
     /// After the simulated subject's follow-up ended (a declared terminal event of a derived-metric
     /// check, `docs/vpc.md`): the record is not in that replicate, which is not a failure.
     Unfollowed,
+    /// A derived series value (a derived-metric check's series view) this replicate has no known
+    /// value of at the record, its visit or reference being censored: not compared, and not a
+    /// failure (issue #324: it was counted absent, as a failed subject simulation).
+    Undefined,
 }
 
 /// The simulated values of the design's records.
@@ -267,6 +271,9 @@ pub fn simulated_event_time(value: SimulatedValue, uloq: Option<f64>) -> Option<
             Some(EventTime::Censored(uloq.expect("censored above its limit")))
         }
         SimulatedValue::Censored => None,
-        SimulatedValue::Absent | SimulatedValue::Unfollowed => Some(EventTime::Absent),
+        // `Undefined` is drawn only by a derived series view, never at an event time.
+        SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => {
+            Some(EventTime::Absent)
+        }
     }
 }

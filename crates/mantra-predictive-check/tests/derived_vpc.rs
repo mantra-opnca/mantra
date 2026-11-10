@@ -905,6 +905,59 @@ fn records_and_replicates_the_check_cannot_read_are_refused_by_name() {
     );
 }
 
+/// A derived value a replicate cannot form (its reference is below the limit) is undefined: not
+/// compared and not a failure (issue #324: it was counted absent, a failed subject simulation).
+#[test]
+fn a_derived_value_with_a_censored_reference_is_undefined_not_absent() {
+    let records = bio_records();
+    let population = population(&QUAD);
+    let mut simulation = bio_simulation(&records);
+    // C's baseline in replicate 1 is drawn below the limit of 5 the request now declares.
+    for r in &mut simulation.records {
+        if r.replicate == 1
+            && r.subject.0 == "C"
+            && r.endpoint.as_ref().is_some_and(|e| e.0 == "BIO")
+            && r.time == 0.0
+        {
+            r.simulated_observation = Some(1.0);
+        }
+    }
+    let request = with(bio_request(), |v| {
+        v["derived"][0]["simulated_lloq"] = json!(5.0)
+    });
+    let summary = run(
+        &request,
+        &records,
+        &population,
+        &BTreeMap::new(),
+        &simulation,
+    )
+    .unwrap();
+    assert_eq!(summary.simulated_absent, 0);
+    let ViewSummary::Series {
+        summary: series,
+        unknown_values,
+        ..
+    } = view(&summary, "cfb")
+    else {
+        panic!()
+    };
+    // Every observed value is known; C's four visits in replicate 1 have no change from baseline.
+    // (D's 8 h draw of 3 is below 5 too, but D's observed follow-up ends at its dropout at 3, so
+    // that visit is compared on neither side.)
+    assert_eq!(*unknown_values, 0);
+    let undefined: usize = series.strata.iter().map(|s| s.simulated_undefined).sum();
+    let absent: usize = series.strata.iter().map(|s| s.simulated_absent).sum();
+    assert_eq!((undefined, absent), (4, 0));
+    assert!(series.notes.iter().any(|n| n
+        == "4 simulated derived values are not known (a censored visit or reference) and are not compared"));
+    assert!(
+        !series.notes.iter().any(|n| n.contains("absent")),
+        "{:?}",
+        series.notes
+    );
+}
+
 /// A failed subject simulation is absent when the check reads no event time too (issue #324: only
 /// an event-time endpoint marked it, and the subject's metrics were counted failed, "no visit").
 #[test]
@@ -934,7 +987,14 @@ fn a_failed_subject_simulation_with_no_event_time_read_is_absent() {
         );
     }
     let refuse = with(cp_request(), |v| v["failure_policy"] = json!("refuse"));
-    let error = run(&refuse, &records, &population, &BTreeMap::new(), &simulation).unwrap_err();
+    let error = run(
+        &refuse,
+        &records,
+        &population,
+        &BTreeMap::new(),
+        &simulation,
+    )
+    .unwrap_err();
     assert!(
         error.starts_with("1 simulated subject-replicates are absent"),
         "{error}"
@@ -1207,8 +1267,10 @@ fn censored_visits_episodes_and_strata_on_a_planned_design() {
     close(low[0].proportion.median, 0.75);
     close(low[1].proportion.median, 1.0);
 
-    // CP itself against time after the dose: a censored visit's value is unknown, counted, and not
-    // compared.
+    // CP itself against time after the dose: its own values keep their censoring on both sides
+    // (issue #324: a censored visit was unknown on the observed side, and a simulated value below
+    // the limit was counted absent, a failed simulation). A bin holding a censored value has no
+    // median of two: type 7 interpolates to the censored one.
     let ViewSummary::Series {
         summary: series,
         unknown_values,
@@ -1217,20 +1279,53 @@ fn censored_visits_episodes_and_strata_on_a_planned_design() {
     else {
         panic!()
     };
-    assert_eq!(*unknown_values, 2);
-    let observed_bins: [[(usize, f64); 5]; 2] = [
-        [(1, 5.0), (2, 4.5), (2, 3.0), (2, 1.5), (2, 1.0)],
-        [(2, 1.0), (1, 1.0), (2, 2.25), (2, 2.25), (1, 1.0)],
+    assert_eq!(*unknown_values, 0);
+    let observed_bins: [[(usize, usize, Option<f64>); 5]; 2] = [
+        [
+            (2, 1, None),
+            (2, 0, Some(4.5)),
+            (2, 0, Some(3.0)),
+            (2, 0, Some(1.5)),
+            (2, 0, Some(1.0)),
+        ],
+        [
+            (2, 0, Some(1.0)),
+            (1, 0, Some(1.0)),
+            (2, 0, Some(2.25)),
+            (2, 0, Some(2.25)),
+            (2, 1, None),
+        ],
     ];
     for (stratum, expected) in series.strata.iter().zip(observed_bins) {
-        for (bin, (records, value)) in stratum.bins.iter().zip(expected) {
-            assert_eq!(bin.records, records, "{} at {}", stratum.name, bin.x);
-            close(bin.observed[0].value, value);
+        for (bin, (records, censored, value)) in stratum.bins.iter().zip(expected) {
+            let at = format!("{} at {}", stratum.name, bin.x);
+            assert_eq!(
+                (bin.records, bin.observed_censored),
+                (records, censored),
+                "{at}"
+            );
+            match value {
+                Some(v) => close(bin.observed[0].value, v),
+                None => assert_eq!(bin.observed[0].value, None, "{at}"),
+            }
         }
     }
     let arm_a = &series.strata[0].bins;
-    close(arm_a[0].simulated[0].median, 0.5 * (5.0 + 2.5));
+    // At 1 h A's draw of 0.1 is below the request's 0.75 in both replicates: censored, so no median.
+    assert_eq!(arm_a[0].simulated[0].median, None);
     close(arm_a[1].simulated[0].median, 0.5 * (4.5 + 2.25));
+    // No simulation failed: nothing absent, nothing undefined, and no note says otherwise.
+    for stratum in &series.strata {
+        assert_eq!(
+            (stratum.simulated_absent, stratum.simulated_undefined),
+            (0, 0)
+        );
+    }
+    assert!(
+        !series.notes.iter().any(|n| n.contains("absent")),
+        "{:?}",
+        series.notes
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

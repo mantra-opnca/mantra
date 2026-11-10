@@ -398,15 +398,27 @@ impl DerivedMetricVpcRequest {
     pub fn series_request(&self, view: &View) -> Option<VpcRequest> {
         let View::Series {
             name,
+            endpoint,
+            series,
             x,
             binning,
             quantiles,
             minimum_records,
-            ..
         } = view
         else {
             return None;
         };
+        // A series of the endpoint's own values keeps their censoring, at the limit the endpoint's
+        // simulated values are censored at; a derived series is known or unknown, never censored.
+        let simulated_lloq = series
+            .is_none()
+            .then(|| {
+                self.derived
+                    .iter()
+                    .find(|g| g.endpoint == *endpoint)
+                    .and_then(|g| g.simulated_lloq)
+            })
+            .flatten();
         Some(VpcRequest {
             schema_version: VPC_REQUEST_SCHEMA.into(),
             endpoint: Some(name.clone()),
@@ -418,7 +430,7 @@ impl DerivedMetricVpcRequest {
             stratify: self.stratify.clone(),
             select: None,
             correction: Correction::None,
-            simulated_lloq: None,
+            simulated_lloq,
             minimum_records: *minimum_records,
             design_assumptions: self.design_assumptions.clone(),
             failure_policy: self.failure_policy,
@@ -499,14 +511,26 @@ impl Computed {
     }
 }
 
+/// A series view's value at a visit. The endpoint's own values keep their censoring, which both
+/// sides of the series VPC then treat alike; a derived value is known or not (issue #324: a censored
+/// value was read as unknown on the observed side and as a failed simulation on the simulated one).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SeriesValue {
+    Known(f64),
+    Below(f64),
+    Above(f64),
+    /// A derived value its visit or reference leaves unknown.
+    Unknown,
+}
+
 /// Everything the views read of one subject on one side.
 #[derive(Debug, Clone, Default)]
 struct SubjectSide {
     /// A failed subject simulation left a value the request reads absent.
     absent: bool,
     metrics: BTreeMap<String, Computed>,
-    /// Per series view: each visit read (time, source row) with its derived value, where known.
-    series: BTreeMap<String, Vec<(f64, usize, Option<f64>)>>,
+    /// Per series view: each visit read (time, source row) with its value.
+    series: BTreeMap<String, Vec<(f64, usize, SeriesValue)>>,
     event_times: BTreeMap<String, EventTime>,
     /// Where a terminal event ended follow-up.
     end: Option<f64>,
@@ -563,7 +587,7 @@ fn simulated_visit(r: &SimulatedRecord, lloq: Option<f64>) -> Result<Option<Visi
             }
         },
         SimulatedValue::CensoredAbove => Some(VisitValue::Above(r.uloq.expect("censored above"))),
-        SimulatedValue::Absent | SimulatedValue::Unfollowed => None,
+        SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => None,
     })
 }
 
@@ -670,12 +694,13 @@ impl Context<'_> {
                 if *endpoint != group.endpoint || visits.is_empty() {
                     continue;
                 }
-                let values: Vec<Option<f64>> = match series {
+                let values: Vec<SeriesValue> = match series {
                     None => visits
                         .iter()
                         .map(|(_, v)| match v {
-                            VisitValue::Known(x) => Some(*x),
-                            _ => None,
+                            VisitValue::Known(x) => SeriesValue::Known(*x),
+                            VisitValue::Below(l) => SeriesValue::Below(*l),
+                            VisitValue::Above(u) => SeriesValue::Above(*u),
                         })
                         .collect(),
                     Some(id) => {
@@ -697,12 +722,15 @@ impl Context<'_> {
                             doses,
                         ) {
                             Ok(results) => match &results[0].output {
-                                Some(MetricOutput::TimeSeries { points }) => {
-                                    points.iter().map(|p| p.value).collect()
-                                }
-                                _ => vec![None; visits.len()],
+                                Some(MetricOutput::TimeSeries { points }) => points
+                                    .iter()
+                                    .map(|p| {
+                                        p.value.map_or(SeriesValue::Unknown, SeriesValue::Known)
+                                    })
+                                    .collect(),
+                                _ => vec![SeriesValue::Unknown; visits.len()],
                             },
-                            Err(_) => vec![None; visits.len()],
+                            Err(_) => vec![SeriesValue::Unknown; visits.len()],
                         }
                     }
                 };
@@ -1263,7 +1291,10 @@ pub fn summarize(
                 } else if let Some(design) = designs.get(s).and_then(|d| d.visits.get(e)) {
                     visits.insert(
                         e.clone(),
-                        design.iter().map(|r| (r.time, r.source_row, None)).collect(),
+                        design
+                            .iter()
+                            .map(|r| (r.time, r.source_row, None))
+                            .collect(),
                     );
                 }
             }
@@ -1455,9 +1486,12 @@ pub fn summarize(
                         .series
                         .get(name)
                         .and_then(|p| p.iter().find(|(_, r, _)| r == row))
-                        .and_then(|(_, _, v)| *v);
+                        .map(|(_, _, v)| *v);
                     slot[rep] = match drawn {
-                        Some(v) => SimulatedValue::Value(v),
+                        Some(SeriesValue::Known(v)) => SimulatedValue::Value(v),
+                        Some(SeriesValue::Below(_)) => SimulatedValue::Censored,
+                        Some(SeriesValue::Above(_)) => SimulatedValue::CensoredAbove,
+                        Some(SeriesValue::Unknown) => SimulatedValue::Undefined,
                         None if !side.absent && side.end.is_some_and(|e| *t > e) => {
                             SimulatedValue::Unfollowed
                         }
@@ -1562,23 +1596,31 @@ pub fn summarize(
                 for (i, s) in subjects.iter().enumerate() {
                     let d = &doses[s.as_str()];
                     for (t, row, value) in observed[i].series.get(name).into_iter().flatten() {
-                        if value.is_none() {
-                            unknown += 1;
-                        }
+                        let (state, value, lloq, uloq) = match *value {
+                            SeriesValue::Known(v) => {
+                                (PredictionRecordState::Observed, Some(v), None, None)
+                            }
+                            SeriesValue::Below(l) => {
+                                (PredictionRecordState::Censored, None, Some(l), None)
+                            }
+                            SeriesValue::Above(u) => {
+                                (PredictionRecordState::Censored, None, None, Some(u))
+                            }
+                            SeriesValue::Unknown => {
+                                unknown += 1;
+                                (PredictionRecordState::Missing, None, None, None)
+                            }
+                        };
                         let record = CheckRecord {
                             subject: s.clone(),
                             source_row: *row,
                             endpoint: name.clone(),
                             time: *t,
                             pred: 0.0,
-                            state: if value.is_some() {
-                                PredictionRecordState::Observed
-                            } else {
-                                PredictionRecordState::Missing
-                            },
-                            value: *value,
-                            lloq: None,
-                            uloq: None,
+                            state,
+                            value,
+                            lloq,
+                            uloq,
                         };
                         let xv = match x {
                             XVariable::Time => Some(*t),
