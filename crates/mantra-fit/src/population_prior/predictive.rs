@@ -94,6 +94,14 @@ fn draw_inverse_wishart(
     density: &super::inverse_wishart::InverseWishartDensity,
     rng: &mut KeyedRng,
 ) -> Result<Vec<f64>> {
+    if !density.held.is_empty() {
+        return Err(MantraError::Validation(
+            "population prior: a prior-predictive draw of an inverse-Wishart over a unit that holds \
+             a covariance cell (issue #209) is refused: the Bartlett draw is of the whole matrix, \
+             which is not on the held slice, and the prior on the slice has no sampler here"
+                .into(),
+        ));
+    }
     let q = density.q;
     let mut a = vec![vec![0.0; q]; q];
     for i in 0..q {

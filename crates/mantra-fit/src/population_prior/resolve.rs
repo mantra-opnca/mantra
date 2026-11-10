@@ -353,6 +353,8 @@ struct Unit {
     declared_order: Vec<usize>,
     addresses: Vec<PriorAddress>,
     labels: Vec<String>,
+    /// The cells the request holds inside the unit, in the unit's own indices (issue #325).
+    held: Vec<mantra_manifolds::HeldCell>,
 }
 
 fn covariance_unit(
@@ -490,24 +492,26 @@ fn covariance_unit(
     // `lower_entries` over the unit's own order.
     let mut addresses = Vec::new();
     let mut labels = Vec::new();
+    let mut held = Vec::new();
+    let held_cells = match key {
+        BlockKey::Omega => plan.free_omega_held_cells(),
+        _ => Vec::new(),
+    };
     for (i, j) in lower_entries(sorted.len()) {
         let (a, b) = (sorted[i], sorted[j]);
         let Some(offset) = entries.iter().position(|&entry| entry == (a, b)) else {
-            let held = matches!(key, BlockKey::Omega)
-                && plan
-                    .free_omega_held_cells()
-                    .iter()
-                    .any(|&(row, column, _)| (row, column) == (a.max(b), a.min(b)));
+            // A held cell is no coordinate: the unit's factor solves it, and the density reads the
+            // slice through the chart's free coordinates (issue #325).
+            if let Some(&(_, _, value)) = held_cells
+                .iter()
+                .find(|&&(row, column, _)| (row, column) == (a.max(b), a.min(b)))
+            {
+                held.push(mantra_manifolds::HeldCell { i, j, value });
+                continue;
+            }
             return Err(refused(format!(
-                "the {} chart has no coordinate for entry ({a}, {b}){}",
-                key.label(),
-                if held {
-                    ": the request holds that covariance cell (issue #209), and a density over a \
-                     unit that contains it is a density on a slice the chart does not cover; \
-                     prior the unit's other parameters, or hold nothing in it"
-                } else {
-                    ""
-                }
+                "the {} chart has no coordinate for entry ({a}, {b})",
+                key.label()
             )));
         };
         addresses.push(PriorAddress {
@@ -527,6 +531,7 @@ fn covariance_unit(
         declared_order,
         addresses,
         labels,
+        held,
     })
 }
 
@@ -756,7 +761,8 @@ impl ResolvedPopulationPrior {
                             .collect()
                     })
                     .collect();
-                let density = InverseWishartDensity::new(input.df(), scale)?;
+                let density =
+                    InverseWishartDensity::new(input.df(), scale)?.with_held_cells(unit.held);
                 Ok((
                     ResolvedFactor::InverseWishart {
                         addresses: unit.addresses,

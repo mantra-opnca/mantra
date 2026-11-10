@@ -341,3 +341,91 @@ fn holding_an_interior_cell_at_the_free_optimum_reaches_it_on_every_marginal_opt
         );
     }
 }
+
+/// Issue #325: an inverse-Wishart over the unit that holds the cell is the density on the slice. The
+/// MAP fit with the cell free has an optimum the slice contains once the cell is held at it, so
+/// every marginal optimizer that converges on both sides must reach the same penalized objective
+/// and variances with the cell untouched; a prior whose gradient missed the dependent entry's chain
+/// term would put the held fit's optimum elsewhere.
+#[test]
+fn an_inverse_wishart_over_the_unit_holding_a_cell_reaches_the_free_map_optimum() {
+    let free_start = iv_model(3.2, 24.0, [[0.02, 0.004], [0.004, 0.02]], 0.4);
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let effects: Vec<String> = free_start.model.random_effects[0]
+        .effects
+        .iter()
+        .map(|id| id.0.clone())
+        .collect();
+    let block = free_start.model.random_effects[0].id.0.clone();
+    let document: crate::population_prior::PopulationPriorDocument =
+        serde_json::from_value(serde_json::json!({
+            "schema_version": crate::population_prior::POPULATION_PRIOR_SCHEMA,
+            "factors": [{"kind": "inverse_wishart", "block": block, "effects": effects,
+                         "input": {"convention": "nwpri",
+                                   "omega_p": [[0.02, 0.0], [0.0, 0.02]], "df": 8.0}}],
+        }))
+        .unwrap();
+    let config = FitConfig {
+        max_iterations: 200,
+        population_prior: Some(Box::new(document)),
+        ..FitConfig::default()
+    };
+    let free = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &free_start,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the free MAP control fits");
+    assert!(free.converged, "the control must converge");
+    let optimum = free.model.random_effects[0].covariance[1][0];
+
+    let start = iv_model(3.2, 24.0, [[0.02, optimum], [optimum, 0.02]], 0.4);
+    let request = mantra_model::held::HeldParameterRequest::new(vec![
+        mantra_model::held::HeldTarget::CovarianceCell {
+            block: start.model.random_effects[0].id.clone(),
+            effects: [
+                start.model.random_effects[0].effects[0].clone(),
+                start.model.random_effects[0].effects[1].clone(),
+            ],
+        },
+    ]);
+    let held = mantra_model::held::resolve_held_parameters(&start.model, &request).unwrap();
+    let initial = start.with_held_parameters(&held).unwrap();
+
+    let mut compared = 0;
+    for optimizer in [
+        OptimizerKind::Rtr,
+        OptimizerKind::Bfgs,
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Rbfgs,
+    ] {
+        let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);
+        let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
+            .unwrap_or_else(|error| panic!("{optimizer:?} fits under the prior: {error}"));
+        let omega = &result.model.random_effects[0].covariance;
+        assert_eq!(omega[1][0], optimum, "{optimizer:?} moved the held cell");
+        assert!(result.population_prior.is_some(), "the prior is recorded");
+        if result.converged {
+            compared += 1;
+            assert!(
+                (result.objective - free.objective).abs() <= 1e-4 * free.objective.abs().max(1.0),
+                "{optimizer:?}: {} against the free MAP optimum {}",
+                result.objective,
+                free.objective
+            );
+            #[allow(clippy::needless_range_loop)]
+            for i in 0..2 {
+                let expected = free.model.random_effects[0].covariance[i][i];
+                assert!(
+                    (omega[i][i] - expected).abs() <= 0.02 * expected,
+                    "{optimizer:?}: variance {i} is {} against {expected}",
+                    omega[i][i]
+                );
+            }
+        }
+    }
+    assert!(compared >= 2, "only {compared} optimizers converged");
+}

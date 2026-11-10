@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::read_coordinates;
+use mantra_manifolds::CovarianceChart;
 use mantra_model::{DistributionFamily, ExecutableModelPlan};
 use mantra_reference::distributions::reference_log_density;
 use mantra_reference::population_prior::{
@@ -319,6 +320,90 @@ fn the_inverse_wishart_agrees_with_the_reference_density_and_its_derivatives() {
         );
         assert_derivatives(&bound, &x, 1e-5);
     }
+}
+
+fn held_cell_plan(a: &str, b: &str) -> ExecutableModelPlan {
+    let plan = oral();
+    plan.with_held_parameters(
+        &mantra_model::held::resolve_held_parameters(
+            &plan.model,
+            &serde_json::from_value(json!({
+                "schema_version": mantra_model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+                "held": [{"kind": "covariance_cell", "block": "IIV", "effects": [a, b]}]
+            }))
+            .unwrap(),
+        )
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+/// Issue #325: an inverse-Wishart over a unit that holds a covariance cell is the same density of
+/// the matrix, read on the slice through the chart's free coordinates: its value is the reference
+/// density at the matrix the plan carries for those coordinates, and its gradient, Hessian and
+/// metric are those of that function of the free coordinates.
+#[test]
+fn an_inverse_wishart_over_a_unit_that_holds_a_cell_is_the_density_on_the_slice() {
+    for (a, b) in [
+        ("ETA_V", "ETA_CL"),
+        ("ETA_KA", "ETA_CL"),
+        ("ETA_KA", "ETA_V"),
+    ] {
+        let plan = held_cell_plan(a, b);
+        let (effects, psi, nu) = iw_case(3);
+        let omega_p: Vec<Vec<f64>> = psi
+            .iter()
+            .map(|row| row.iter().map(|value| value / nu).collect())
+            .collect();
+        let prior = resolve(
+            &plan,
+            json!([{"kind": "inverse_wishart", "block": "IIV", "effects": effects,
+                    "input": {"convention": "nwpri", "omega_p": omega_p, "df": nu}}]),
+        )
+        .unwrap();
+        let (bound, x) = bind(&plan, prior);
+        assert_eq!(bound.covered().len(), 5, "the held cell is no coordinate");
+        // A point off the start, so the dependent entry has moved.
+        let moved: Vec<f64> = x
+            .iter()
+            .enumerate()
+            .map(|(i, v)| v + 0.05 * math::sin(i as f64 + 1.0))
+            .collect();
+        let coordinates: Vec<f64> = bound.covered().iter().map(|&i| moved[i]).collect();
+        let carried = plan.with_free_omega_coordinates(&coordinates).unwrap();
+        let expected = reference_inverse_wishart_nll(&carried.omega, nu, &psi).unwrap();
+        let value = bound.value(&moved).unwrap();
+        assert!(
+            (value - expected).abs() < 1e-10,
+            "{a},{b}: {value} vs {expected}"
+        );
+        assert_derivatives(&bound, &moved, 1e-5);
+        let mut metric = vec![vec![0.0; moved.len()]; moved.len()];
+        bound.add_metric(&moved, &mut metric).unwrap();
+        for &i in &bound.covered() {
+            assert!(metric[i][i] > 0.0, "{a},{b}: metric diagonal {i}");
+        }
+    }
+}
+
+#[test]
+fn a_prior_predictive_draw_over_a_unit_that_holds_a_cell_is_refused() {
+    let plan = held_cell_plan("ETA_V", "ETA_CL");
+    let (effects, psi, nu) = iw_case(3);
+    let omega_p: Vec<Vec<f64>> = psi
+        .iter()
+        .map(|row| row.iter().map(|value| value / nu).collect())
+        .collect();
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "inverse_wishart", "block": "IIV", "effects": effects,
+                "input": {"convention": "nwpri", "omega_p": omega_p, "df": nu}}]),
+    )
+    .unwrap();
+    let message = predictive::draw_population_prior(&Arc::new(prior), &plan, 1, 2)
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("holds a covariance cell"), "{message}");
 }
 
 #[test]

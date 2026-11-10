@@ -13,6 +13,7 @@
 //! (Lebesgue measure on `Omega`), evaluated at the chart's point with no Jacobian, as every
 //! natural-measure factor is.
 
+use mantra_manifolds::{CholeskyPattern, HeldCell};
 use mantra_model::special::ln_gamma;
 use mantra_types::{math, MantraError, Result};
 
@@ -27,6 +28,13 @@ pub(crate) struct InverseWishartDensity {
     pub(crate) scale: Vec<Vec<f64>>,
     /// `-ln` of the normalizing constant: `-(nu/2) ln|Psi| + (nu q / 2) ln 2 + ln Gamma_q(nu/2)`.
     pub(crate) constant: f64,
+    /// The covariance cells the request holds inside this unit (issue #325), in the unit's own
+    /// indices. The density is the same function of the unit's factor; the held cell's entry is
+    /// solved from the others (`mantra_manifolds::CholeskyPattern::with_held_cells`), so the
+    /// chart's coordinates are the unit's, one fewer per cell, and the prior reads the slice the
+    /// fit moves on, measured by the free coordinates (a chart-measure reading, as for every
+    /// factor, with no Jacobian added).
+    pub(crate) held: Vec<HeldCell>,
 }
 
 /// `ln Gamma_q(a)`, the multivariate gamma function.
@@ -128,7 +136,30 @@ impl InverseWishartDensity {
             scale_lower,
             scale,
             constant,
+            held: Vec::new(),
         })
+    }
+
+    /// The density on the slice that holds `cells` (unit indices, covariance values).
+    pub(crate) fn with_held_cells(mut self, cells: Vec<HeldCell>) -> Self {
+        self.held = cells;
+        self
+    }
+
+    /// The factor's jets over the free coordinates `coordinates` of the held slice.
+    fn held_jets(&self, coordinates: &[f64], second: bool) -> mantra_manifolds::FactorJets {
+        CholeskyPattern::dense(self.q)
+            .with_held_cells(&self.held)
+            .and_then(|pattern| pattern.factor_jets(coordinates, second))
+            .expect("a resolved unit's held cells are interior and its coordinates the pattern's")
+    }
+
+    /// The unit's lower entries that are chart coordinates: row-major, a held cell's left out.
+    fn free_entries(&self) -> Vec<(usize, usize)> {
+        lower_entries(self.q)
+            .into_iter()
+            .filter(|&(i, j)| !self.held.iter().any(|cell| (cell.i, cell.j) == (i, j)))
+            .collect()
     }
 
     fn weight(&self) -> f64 {
@@ -137,9 +168,19 @@ impl InverseWishartDensity {
 
     /// `-log p` at the chart coordinates of the unit's factor.
     pub(crate) fn value(&self, coordinates: &[f64]) -> f64 {
-        let lower = lower_from_coordinates(self.q, coordinates);
+        let (lower, entries) = if self.held.is_empty() {
+            (
+                lower_from_coordinates(self.q, coordinates),
+                lower_entries(self.q),
+            )
+        } else {
+            (
+                self.held_jets(coordinates, false).lower,
+                self.free_entries(),
+            )
+        };
         let x = product(&lower_inverse(&lower), &self.scale_lower);
-        let ln_diagonal: f64 = lower_entries(self.q)
+        let ln_diagonal: f64 = entries
             .iter()
             .zip(coordinates)
             .filter(|((i, j), _)| i == j)
@@ -150,6 +191,9 @@ impl InverseWishartDensity {
 
     /// `(-log p, gradient, Hessian)` in the chart coordinates.
     pub(crate) fn term(&self, coordinates: &[f64]) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+        if !self.held.is_empty() {
+            return self.held_term(coordinates);
+        }
         let q = self.q;
         let entries = lower_entries(q);
         let lower = lower_from_coordinates(q, coordinates);
@@ -208,21 +252,95 @@ impl InverseWishartDensity {
         (self.value(coordinates), gradient, hessian)
     }
 
+    /// `(-log p, gradient, Hessian)` over the free coordinates of a unit that holds a cell: the
+    /// same derivatives, with `dL/dc` and `d2L/dc dc'` the factor jets of the held chart instead of
+    /// a unit matrix times a rate.
+    fn held_term(&self, coordinates: &[f64]) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+        let q = self.q;
+        let jets = self.held_jets(coordinates, true);
+        let lower = &jets.lower;
+        let inverse = lower_inverse(lower);
+        let x = product(&inverse, &self.scale_lower);
+        let w = product(&x, &transpose(&x));
+        let gradient_lower: Vec<Vec<f64>> = product(&transpose(&inverse), &w)
+            .into_iter()
+            .map(|row| row.into_iter().map(|value| -value).collect())
+            .collect();
+        let m = coordinates.len();
+        let first = |a: usize| -> Vec<Vec<f64>> {
+            (0..q)
+                .map(|i| (0..q).map(|j| jets.first[i][j][a]).collect())
+                .collect()
+        };
+        let d: Vec<Vec<Vec<f64>>> = (0..m).map(first).collect();
+        let e: Vec<Vec<Vec<f64>>> = d.iter().map(|da| product(&inverse, da)).collect();
+        let ex: Vec<Vec<Vec<f64>>> = e.iter().map(|ea| product(ea, &x)).collect();
+        let contract = |matrix: &[Vec<f64>]| frobenius(&gradient_lower, matrix);
+        let mut gradient = vec![0.0; m];
+        for a in 0..m {
+            let log_det: f64 = (0..q).map(|i| d[a][i][i] / lower[i][i]).sum();
+            gradient[a] = contract(&d[a]) + self.weight() * log_det;
+        }
+        let mut hessian = vec![vec![0.0; m]; m];
+        for a in 0..m {
+            for b in 0..=a {
+                let second: Vec<Vec<f64>> = (0..q)
+                    .map(|i| (0..q).map(|j| jets.second[i][j][a][b]).collect())
+                    .collect();
+                let log_det: f64 = (0..q)
+                    .map(|i| {
+                        second[i][i] / lower[i][i]
+                            - d[a][i][i] * d[b][i][i] / (lower[i][i] * lower[i][i])
+                    })
+                    .sum();
+                let value = frobenius(&ex[a], &ex[b])
+                    + trace(&product(&product(&e[b], &e[a]), &w))
+                    + trace(&product(&product(&e[a], &e[b]), &w))
+                    + contract(&second)
+                    + self.weight() * log_det;
+                hessian[a][b] = value;
+                hessian[b][a] = value;
+            }
+        }
+        (self.value(coordinates), gradient, hessian)
+    }
+
     /// The affine-invariant metric `((nu + q + 1)/2) tr(S_a S_b)`, `S = L^-1 dOmega L^-T`: the
     /// Hessian at the factor's own mode, positive definite at every point.
     pub(crate) fn metric(&self, coordinates: &[f64]) -> Vec<Vec<f64>> {
         let q = self.q;
-        let entries = lower_entries(q);
-        let lower = lower_from_coordinates(q, coordinates);
+        let held = !self.held.is_empty();
+        let jets = held.then(|| self.held_jets(coordinates, false));
+        let entries = if held {
+            self.free_entries()
+        } else {
+            lower_entries(q)
+        };
+        let lower = match &jets {
+            Some(jets) => jets.lower.clone(),
+            None => lower_from_coordinates(q, coordinates),
+        };
         let inverse = lower_inverse(&lower);
         let s: Vec<Vec<Vec<f64>>> = entries
             .iter()
-            .map(|&(i, j)| {
-                let dj = if i == j { lower[i][i] } else { 1.0 };
-                let mut e = vec![vec![0.0; q]; q];
-                for (row, values) in e.iter_mut().enumerate() {
-                    values[j] = dj * inverse[row][i];
-                }
+            .enumerate()
+            .map(|(a, &(i, j))| {
+                let e = match &jets {
+                    Some(jets) => {
+                        let d: Vec<Vec<f64>> = (0..q)
+                            .map(|r| (0..q).map(|c| jets.first[r][c][a]).collect())
+                            .collect();
+                        product(&inverse, &d)
+                    }
+                    None => {
+                        let dj = if i == j { lower[i][i] } else { 1.0 };
+                        let mut e = vec![vec![0.0; q]; q];
+                        for (row, values) in e.iter_mut().enumerate() {
+                            values[j] = dj * inverse[row][i];
+                        }
+                        e
+                    }
+                };
                 let et = transpose(&e);
                 e.iter()
                     .zip(&et)
