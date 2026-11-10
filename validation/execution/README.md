@@ -134,13 +134,13 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-251 event fixtures found, 1 of them unreadable by design or by a load error (listed in the report), 137 with at least 8 subjects. Over those 137, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+252 event fixtures found, 1 of them unreadable by design or by a load error (listed in the report), 138 with at least 8 subjects. Over those 138, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
-| exact | same times, kinds and endpoints | 83% | 81% | 77% | 99 of 137 |
-| topology | same kinds and endpoints | 96% | 94% | 88% | 115 of 137 |
-| length | same lowered record count | 99% | 98% | 93% | 126 of 137 |
+| exact | same times, kinds and endpoints | 83% | 81% | 77% | 100 of 138 |
+| topology | same kinds and endpoints | 96% | 94% | 88% | 116 of 138 |
+| length | same lowered record count | 99% | 98% | 93% | 127 of 138 |
 <!-- generated:census-summary:end -->
 
 ![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
@@ -1740,12 +1740,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 250 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 251 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 266 of 6,037 | 3,407 of 127,358 | 13 of 250 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 4,273 of 6,037 | 103,362 of 127,358 | 211 of 250 |
+| every dose lowered | every kernel but those below | 266 of 6,067 | 3,407 of 127,628 | 13 of 251 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 4,303 of 6,067 | 103,632 of 127,628 | 212 of 251 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1764,7 +1764,7 @@ How to read it:
   kernel that reads an absorption history step through the document's own records, and a subject
   with no declared-value record is that stream as it stands. The row counts every subject that would
   be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
-  stream. It is 211 of 250 fixtures and 4,273 of 6,037 subjects; of the 1,764 subjects that are not,
+  stream. It is 212 of 251 fixtures and 4,303 of 6,067 subjects; of the 1,764 subjects that are not,
   600 are the virtual population of `validation/pediatric_ads`, each subject of which carries
   covariate values.
 <!-- r-pediatric:end -->
