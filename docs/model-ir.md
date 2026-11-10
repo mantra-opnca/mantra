@@ -1413,9 +1413,24 @@ names a block generically by id and needed no grammar change to reach the period
 effect, another held group, a `same` replica) must already be exactly `0` in the model, or the
 request is rejected, mirroring `same`'s own cross-block validation; a group whose named effects
 conflict with a `same` source/replica declaration is rejected too (holding and tying are mutually
-exclusive for one effect). **A single interior (off-diagonal, not-whole-effect) covariance cell has
-no representation here** — there is no chart that can hold just a covariance while leaving its own
-row/column's variances free; #209 tracks this as a follow-up.
+exclusive for one effect). A single interior covariance cell is a third target, `CovarianceCell { block, effects: [a, b] }`
+(issue #209): `Cov(a, b)` held at the block's declared covariance entry while the variances of `a` and
+`b` and every other cell of their rows and columns are fit. It is a slice of the covariance cone,
+`{Omega SPD : Omega_ij = c}`, not an index exclusion, so its chart (`mantra_manifolds::CholeskyPattern::
+with_held_cells`) drops the one log-Cholesky coordinate of `L_ij` and solves it, `L_ij = (c - sum_{k<j}
+L_ik L_jk) / L_jj`: a bijection of the remaining coordinates onto the whole slice, always positive
+definite, several cells solved in row-major order. Its value and first and second derivatives are the
+chart's `FactorJets`, read by the natural Jacobian and Hessian of the covariance and by the moving basis
+(`mantra-information`'s `moving_basis.rs`, a dependent entry of `B`), so every closure that takes the
+single-level chart takes it. The covariance is always the model's own number, to the bit; a held
+**correlation** is refused (`deny_unknown_fields`: there is no `form`), because fixing `rho` makes `L_ij`
+a root of a quadratic with a negative discriminant for some free coordinates, no global chart. The cell
+must be an interior one of the subject-level block (a variance is a group hold; Pi and Rho cells are not
+yet held), between two effects of one group of a declared structure, in no `same` source or replica, in
+no #98 relation and in no held group, with a declared value `c^2 < Omega_ii Omega_jj`. A prior over a
+covariance unit that contains the held cell is refused, and the structured (occasion, group) fitters
+read no `--held-request`, for a cell as for a group. A reported `held_fixed` derivation is the cell's
+alone. `validation/parameter_holding/README.md` (Comparison 4) is the evidence.
 
 A held group's own declared diagonal is tagged, at resolution time, as **held-nonzero** or
 **held-zero** (every named effect's variance exactly `0.0`; a group mixing zero and nonzero entries

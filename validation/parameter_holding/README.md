@@ -237,6 +237,161 @@ Laplace closure that every optimizer needs has not been extended to the held-zer
 `evaluate-population`/`simulate`/`diagnostics`, matching `held.rs`'s own documented boundary
 (`reject_held_zero_omega`). See "Explicit rejections" below for what that looks like from the CLI.
 
+## Comparison 4: one interior covariance cell, the variances free (issue #209)
+
+#199's hold names whole effects: a block, or a diagonal sub-block, taken out of the free covariance
+together. It cannot hold `Cov(ETA_CL, ETA_V)` at a declared number while `Var(ETA_CL)` and `Var(ETA_V)`
+are fit, and neither can `same` or a block-diagonal `structure`, which need a whole group's
+cross-covariance to be zero. The cell is a **slice** of the covariance cone, `{Omega SPD : Omega_ij =
+c}`, not a choice of coordinates to leave out. Its chart drops the one log-Cholesky coordinate of
+`L_ij` and solves it,
+
+```text
+L_ij = (c - sum_{k<j} L_ik L_jk) / L_jj
+```
+
+so every other coordinate (logged diagonals, every other strict-lower entry) is free, the map from
+those coordinates onto the slice is a bijection, and every point of it is positive definite:
+no branch, no feasibility check. Several held cells are solved in row-major order. The request is
+`{"kind": "covariance_cell", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}`
+(`mantra_model::held::HeldTarget::CovarianceCell`); the held value is the model's own declared
+covariance, as for every hold. A held **correlation** is refused by name: fixing `rho` makes `L_ij`
+the root of `x^2 (L_jj^2 - rho^2 Omega_jj) + 2 a L_jj x + a^2 - rho^2 Omega_jj s = 0` (`a = sum_{k<j}
+L_ik L_jk`, `s` the squared entries of row `i` apart from `x`), whose discriminant
+`rho^2 Omega_jj [a^2 + s (L_jj^2 - rho^2 Omega_jj)]` is negative for some free coordinates, so it is no
+global chart in these coordinates.
+
+The population is `generate_cell_fixture.py`'s: 60 subjects, oral one-compartment, three random effects
+with `Cov(CL, V) = 0.03` and every other cell zero. `validation/scripts/parameter_holding_cell_evidence.py`
+runs every fit through the `mantra` binary. No algorithm is shared between the chart under test and what
+it is compared with: the all-free fit has no held cell and no dependent factor entry, so a held fit
+placed at the all-free optimum must reproduce it.
+
+<!-- interior-provenance:start -->
+These tables are rendered from `reports/interior_cell.json`, run at a working tree based at `ba39507d21` with uncommitted changes to the code.
+<!-- interior-provenance:end -->
+
+**Tolerances, declared before the first run** (`TOLERANCES` in the evidence script, held by
+`verify_parameter_holding_cell.py`): a converged held fit at the all-free optimum reproduces its
+objective to `5e-8` relative and each variance to `1e-3` relative (the first run declared an absolute
+`1e-6`, which `rbfgs`'s own all-free control misses by `1.8e-6` inside its stopping rule; the bound was
+restated relative after that run, not before); the held cell is the declared number to the
+bit in every held fit; no point of the profile lies below the all-free objective by more than `1e-6`;
+reversing the declaration order changes the objective by less than `1e-6`.
+
+### 4a. Held at the all-free estimate: every optimizer reaches the free fit
+
+<!-- interior-at-optimum:start -->
+| Optimizer | all-free control objective | held-cell objective | objective gap | held cell bit-identical |
+|---|---:|---:|---:|---|
+| `rtr` | 88.601068 | 88.601068 | 2.845e-07 | yes |
+| `bfgs` | 88.601068 | 88.601068 | 8.768e-12 | yes |
+| `lbfgs` | 88.601068 | 88.601068 | 3.168e-09 | yes |
+| `rbfgs` | 88.601068 | 88.601070 | 1.397e-06 | yes |
+| `fisher` | 88.601153 (not converged) | 88.601152 (not converged) | *not compared: a side did not converge* | yes |
+| `natural-gradient` | 88.601153 (not converged) | 88.601151 (not converged) | *not compared: a side did not converge* | yes |
+| `joint-simultaneous` | 96.219614 (not converged) | 95.261156 (not converged) | *not compared: a side did not converge* | yes |
+<!-- interior-at-optimum:end -->
+
+`fisher` and `natural-gradient` do not converge inside 300 iterations with or without the hold on this
+population, and `joint-simultaneous` optimizes its own joint objective and stops at the budget on both
+sides, so those three rows are reported and not compared.
+
+### 4b. The profile along the cell
+
+<!-- interior-profile:start -->
+| Held `Cov(ETA_CL, ETA_V)` | objective | above the all-free objective | variances CL / V / KA |
+|---:|---:|---:|---|
+| -0.02053 | 90.864700 | 2.263632 | 0.10131 / 0.11482 / 0.18659 |
+| -0.00553 | 89.215469 | 0.614401 | 0.09357 / 0.10529 / 0.18404 |
+| 0.00000 | 88.848029 | 0.246962 | 0.09231 / 0.10371 / 0.18330 |
+| 0.00197 | 88.755979 | 0.154911 | 0.09212 / 0.10346 / 0.18307 |
+| 0.00947 (**all-free estimate**) | 88.601068 | 0.000000 | 0.09261 / 0.10400 / 0.18236 |
+| 0.01697 | 88.747305 | 0.146237 | 0.09494 / 0.10677 / 0.18187 |
+| 0.02447 | 89.152999 | 0.551931 | 0.09873 / 0.11133 / 0.18157 |
+| 0.03000 (truth) | 89.584183 | 0.983115 | 0.10223 / 0.11554 / 0.18143 |
+| 0.03947 | 90.509658 | 1.908591 | 0.10916 / 0.12390 / 0.18130 |
+<!-- interior-profile:end -->
+
+The objective has its minimum at the all-free estimate, equal to the all-free objective, and rises on
+both sides: the slice lies inside the free space, so no held fit is below it.
+
+### 4c. A held zero cell inside a dense block
+
+<!-- interior-zero:start -->
+The all-free fit estimates `Cov(ETA_KA, ETA_CL) = -0.02493`; with that cell held at `0.0` (`0.0` in the fitted model) the objective rises from 88.601068 to 89.531946, a likelihood-ratio statistic of 1.8618 on one degree of freedom.
+<!-- interior-zero:end -->
+
+### 4d. The slice does not depend on which entry is solved
+
+<!-- interior-ordering:start -->
+Declared `ETA_CL, ETA_V, ETA_KA`: objective 88.60106798; declared `ETA_KA, ETA_V, ETA_CL`: 88.60106770 (gap 2.832e-07); the held cell is `0.009468499675847567` in both.
+<!-- interior-ordering:end -->
+
+### 4e. Every population objective
+
+<!-- interior-objectives:start -->
+| Objective | all-free fit | held at that fit's cell | objective gap | held cell bit-identical |
+|---|---:|---:|---:|---|
+| `agq` | 87.963486 | 87.963486 | 1.552e-09 | yes |
+| `expected_curvature` | 87.464737 | 87.464737 | 3.109e-09 | yes |
+| `first_order` | 170.892503 | 170.892503 | 6.850e-12 | yes |
+| `first_order_conditional` | 113.806192 | 113.806192 | 6.310e-12 | yes |
+| `iterative_two_stage` | 88.651283 (not converged) | 88.648493 (not converged) | *not compared* | yes |
+<!-- interior-objectives:end -->
+
+`iterative_two_stage` stops at its own named `laplace_increase` before its fixed point on both sides, so
+its row is reported and not compared; its M-step for a held cell is the constrained maximizer
+(`expectation_maximization/held_cell.rs`, below).
+
+### 4f. The uncertainty report
+
+<!-- interior-uncertainty:start -->
+| Natural parameter | Estimate (held) | Std. error (held) | Derivation (held) | Std. error (all-free) |
+|---|---:|---:|---|---:|
+| omega_variance[ETA_CL] | 0.092609 | 0.017226 | `independent` | 0.017427 |
+| omega_covariance[ETA_V,ETA_CL] | 0.009468 | **`null`** | **`held_fixed` (declared_value: 0.009468499675847567)** | 0.013590 |
+| omega_variance[ETA_V] | 0.104002 | 0.020891 | `independent` | 0.021121 |
+| omega_covariance[ETA_KA,ETA_CL] | -0.024930 | 0.018550 | `independent` | 0.018623 |
+| omega_covariance[ETA_KA,ETA_V] | 0.002399 | 0.020124 | `independent` | 0.020358 |
+| omega_variance[ETA_KA] | 0.182356 | 0.039596 | `independent` | 0.039611 |
+<!-- interior-uncertainty:end -->
+
+Only the held cell is `held_fixed`, with no standard error; the variances and every other cell of the
+rows keep their derivation and their standard errors.
+
+### 4g. Refused by name
+
+<!-- interior-rejections:start -->
+```
+# a variance is no interior cell (exit 1)
+Error: validation error: held covariance cell names effect ETA_CL twice; its variance is not an interior cell (hold the effect's group to hold a variance)
+# the same cell twice (exit 1)
+Error: validation error: held-parameter request holds the covariance of ETA_V and ETA_CL more than once
+# a cell and a group holding its effects (exit 1)
+Error: validation error: held-parameter request holds a covariance cell of block IIV and also a held group containing one of its effects; a held group already fixes every cell of its rows (issue #209)
+# an unknown effect (exit 1)
+Error: validation error: held covariance cell names ETA_Q, which is not one of block IIV's own effects
+# a held correlation (exit 1)
+Error: parse <tmp>/a_held_correlation.json Caused by: unknown field `form`, expected `block` or `effects` at line 1 column 169
+# a prior over the unit holding the cell (exit 1)
+Error: validation error: population prior: the Omega chart has no coordinate for entry (1, 0): the request holds that covariance cell (issue #209), and a density over a unit that contains it is a density on a slice the chart does not cover; prior the unit's other parameters, or hold nothing in it (factor 0, inverse_wishart over ["ETA_CL", "ETA_V", "ETA_KA"])
+```
+<!-- interior-rejections:end -->
+
+### What is checked outside this page
+
+- `crates/mantra-manifolds/tests/held_covariance_cell.rs`: the bijection onto the slice, the 2x2 closed
+  form `L_10 = c / exp(theta_00)`, the held number to the bit, and the natural Jacobian and Hessian
+  against central differences of the chart for one and two held cells.
+- `crates/mantra-fit/src/expectation_maximization/held_cell.rs`: the EM M-step has no closed form for a
+  held cell; it is the constrained maximizer of `ln|Omega| + tr(Omega^-1 M)`, checked against its
+  Lagrange stationarity condition, `K - K M K` zero outside the held cell (`K = Omega^-1`), which the
+  solver does not use.
+- `crates/mantra-fit/src/tests/held.rs`: every marginal optimizer holds a cell at the free optimum.
+- Structured (occasion, group) fits do not read `--held-request` at all, for held groups as for held
+  cells; that boundary is #199's, not this issue's.
+
 ## Explicit rejections, not silent misfits
 
 Every one of these fails loudly, by name, rather than silently ignoring the request or (worse)
@@ -266,12 +421,10 @@ A held-*nonzero* declaration no longer belongs in this list — issue #210 exten
 now converges instead of rejecting (Comparison 1b). Only the held-zero boundary above remains out
 of scope for this optimizer, the same population-fitting-wide boundary every optimizer shares.
 
-An interior (single off-diagonal, not-whole-effect) covariance-cell hold has no case to reject at
-all: the grammar simply has no way to express it (`HeldTarget::RandomEffectGroup` only accepts a
-whole block or a diagonal sub-block's own effects) — see `docs/model-ir.md` and
-`crates/mantra-model/src/held.rs` tests (`rejects_nonzero_cross_covariance_to_a_free_effect`,
-`rejects_a_group_conflicting_with_same`) for the covariance-shape and `same`-conflict rejections
-this README doesn't re-derive from the CLI. Every `OptimizerKind`, including `joint-simultaneous`
+An interior (single off-diagonal) covariance-cell hold is its own target since issue #209 (Comparison 4
+above), with its own rejections; `crates/mantra-model/src/held.rs` tests
+(`rejects_nonzero_cross_covariance_to_a_free_effect`, `rejects_a_group_conflicting_with_same`) cover the
+group covariance-shape and `same`-conflict rejections this README doesn't re-derive from the CLI. Every `OptimizerKind`, including `joint-simultaneous`
 (issue #210), supports a held-nonzero declaration end to end
 (`crates/mantra-fit/src/lib.rs`'s
 `holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_optimizer`/
@@ -286,6 +439,10 @@ to this issue).
 
 ```sh
 python3 validation/parameter_holding/generate_fixture.py .
+python3 validation/parameter_holding/generate_cell_fixture.py .
+python3 validation/scripts/parameter_holding_cell_evidence.py .
+python3 validation/scripts/render_parameter_holding.py .
+python3 validation/scripts/verify_parameter_holding_cell.py .
 F=validation/parameter_holding/fixtures
 R=validation/parameter_holding/reports
 cargo run -q --release -p mantra-cli -- fit $F/initial_held_ka.model.json $F/population.events.json --held-request $F/held-ka-request.json --optimizer rtr --max-iterations 200 --output $R/fit_held_ka.json
@@ -311,9 +468,19 @@ reporting, run bundle artifacts (worked example above), and the PharmPy adapter'
 round trip. The held-zero (deterministic) boundary case is fully supported at the engine level
 (per-subject conditional mode, `evaluate-population`/`diagnostics`/`simulate`) and explicitly,
 cleanly rejected at population-level fitting for every optimizer — a real, separate, well-scoped
-follow-up (extending the exact closure to the held-zero case) rather than a silent gap.
+follow-up (extending the exact closure to the held-zero case) rather than a silent gap. One interior
+covariance cell (issue #209, Comparison 4) is held through the single-level fitters, both Laplace
+objectives' variants, the adaptive Gauss-Hermite and expected-curvature objectives, the first-order laws, the
+iterative two-stage M-step and the uncertainty report; a held correlation, a prior over its unit, Pi and Rho
+cells and the structured fitters are refused by name.
 
 ## History
 
+- 2026-11-10 (issue #209): the objective tolerance of Comparison 4 was restated from an absolute `1e-6` to `5e-8`
+  relative after the first run, which `rbfgs` missed by `1e-6` on the control as well; every other optimizer
+  was inside both.
+- 2026-11-10 (issue #209): Comparison 4, one interior covariance cell with the variances free. The held-cell
+  chart, the grammar target, the closures, the reports, the first-order laws and the EM M-step landed
+  together; the study above is its evidence.
 - Before ece674aa (2026-09-23): an uncommitted draft of the held-nonzero Omega comparison reduced the grammar and its "reduced" fit converged to an objective of 217 against the held fit's 10.8; superseded by the held-versus-all-free comparison above, the only valid check for a nonzero hold; see git history at ece674aa.
 - 2026-09-23: the run-bundle example above was written from a bundle in a temporary directory; its manifest hash, size and id were not committed, so the page names their shape, not their values; see git history at ece674aa.

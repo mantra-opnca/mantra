@@ -97,6 +97,18 @@ comparison ranks only fits under one prior (`CheckRule::PopulationPrior`). `mant
 covariance; caller's degrees of freedom; events reuse refused) complete it.
 `validation/population_prior/` is the evidence.
 
+A **held interior covariance cell** (issue #209, `docs/model-ir.md` "Held parameters",
+`mantra_model::held::HeldTarget::CovarianceCell`) holds one `Cov(a, b)` at its declared number while both
+variances are fit: a slice of the covariance cone, not an index exclusion, so its chart
+(`mantra-manifolds`' `CholeskyPattern::with_held_cells`, `factor_jets.rs`) drops the one coordinate of
+`L_ij` and solves it, `L_ij = (c - sum_{k<j} L_ik L_jk) / L_jj`, a bijection onto the whole slice (always
+positive definite, no branch); the value and its exact first and second derivatives are one primitive read
+by the natural Jacobian/Hessian, the moving basis (a dependent entry of `B`) and the EM M-step (a Newton
+solve of the constrained maximizer, `held_cell.rs`). The matrix carries `c` to the bit; a held correlation is
+refused (its chart has no global solution); `HeldFixed` is tagged on the cell alone; a prior over a unit
+containing it, `same`/relation/group neighbours and the structured fitters (which read no `--held-request`)
+are refused by name. `validation/parameter_holding/` (Comparison 4) is the evidence.
+
 **Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",
 `mantra-model`'s `parameter_relations.rs`) are part of a model package: `same`, `factor` and the
 orderings `lt`/`le`/`gt`/`ge`, each naming dependents, same-length sources and (every kind but `same`)

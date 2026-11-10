@@ -2943,7 +2943,8 @@ occasion-logdet-backend-spike:
     python3 validation/scripts/render_occasion_logdet_backend_spike.py .
 
 # On demand (issues #199, #210): held parameters during population estimation,
-# validation/parameter_holding/README.md "Regenerating". Writes all 11 files under reports/. These
+# validation/parameter_holding/README.md "Regenerating". Writes all 11 files under reports/ and, for
+# issue #209's one-interior-cell comparison, `reports/interior_cell.json` (seconds, about 60 fits). These
 # include held Ka (with `rtr` and with `joint-simultaneous`) against a grammar-reduced Ka model and
 # an all-free fit, held nonzero Omega against all-free, expected-block-product uncertainty on the
 # held-Ka fit, and the held-zero ETA_CL evaluation against a grammar-dropped model. Runtime is not
@@ -2968,6 +2969,10 @@ parameter-holding:
     cargo run -q --release -p mantra-cli -- evaluate-population validation/parameter_holding/fixtures/truth_zero_reduced.model.json validation/parameter_holding/fixtures/population.events.json --output validation/parameter_holding/reports/eval_truth_zero_reduced.json
     cargo run -q --release -p mantra-cli -- simulate validation/parameter_holding/fixtures/truth_zero.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-zero-request.json --output validation/parameter_holding/reports/simulate_truth_zero.json
     cargo run -q --release -p mantra-cli -- simulate validation/parameter_holding/fixtures/truth_zero_reduced.model.json validation/parameter_holding/fixtures/population.events.json --output validation/parameter_holding/reports/simulate_truth_zero_reduced.json
+    python3 validation/parameter_holding/generate_cell_fixture.py .
+    python3 validation/scripts/parameter_holding_cell_evidence.py .
+    python3 validation/scripts/render_parameter_holding.py .
+    python3 validation/scripts/verify_parameter_holding_cell.py .
 
 # Issue #174: the five declared information operators on the oral fixture (diagonals and factorization
 # status), and the README tables rendered from them. Seconds; needs the release CLI. Also a line of

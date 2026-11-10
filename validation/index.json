@@ -751,7 +751,7 @@
   },
   {
     "dir": "parameter_holding",
-    "evidence": "Held population parameters during estimation (issue #199): a held structural parameter fit bit-identical to an independently reduced-grammar oracle; a held Omega group byte-identical against an all-free control; `mantra uncertainty`'s `HeldFixed` derivation with no fabricated standard error; held-zero Omega against a grammar-dropped model at the engine level; explicit rejections.",
+    "evidence": "Held population parameters during estimation (issue #199): a held structural parameter fit bit-identical to an independently reduced-grammar oracle; a held Omega group byte-identical against an all-free control; `mantra uncertainty`'s `HeldFixed` derivation with no fabricated standard error; held-zero Omega against a grammar-dropped model at the engine level; one interior covariance cell held with the variances free (issue #209) against the all-free fit on every converging optimizer, a profile along the cell, a held zero cell, the order of declaration, every population objective and `held_fixed` on the cell alone; explicit rejections.",
     "tier": "on demand",
     "runs": "Unit/CLI tests every commit (`cargo test -p mantra-model --lib held`, `-p mantra-information`, `-p mantra-fit`, `-p mantra-cli --test held_parameter_cli`, `adapters/pharmpy` pytest); worked example `just parameter-holding`"
   },

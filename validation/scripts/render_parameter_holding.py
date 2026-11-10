@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_provenance  # noqa: E402
 from readme_blocks import render, table  # noqa: E402
 
 
@@ -163,6 +164,116 @@ def held_zero_block(zero, reduced):
     )
 
 
+def e(value, places=3):
+    return f"{value:.{places}e}"
+
+
+def interior_at_optimum(report):
+    free = report["free"]
+    rows = []
+    for row in report["at_free_optimum"]:
+        control, held = row["control"], row["held"]
+        both = control["converged"] and held["converged"]
+        gap = abs(control["objective"] - held["objective"])
+        rows.append([
+            f"`{row['optimizer']}`",
+            f"{control['objective']:.6f}" + ("" if control["converged"] else " (not converged)"),
+            f"{held['objective']:.6f}" + ("" if held["converged"] else " (not converged)"),
+            e(gap) if both else "*not compared: a side did not converge*",
+            "yes" if row["held_cell"] == free["cell"] else "**no**",
+        ])
+    return table(
+        ["Optimizer", "all-free control objective", "held-cell objective", "objective gap", "held cell bit-identical"],
+        ["---", "---:", "---:", "---:", "---"],
+        rows,
+    )
+
+
+def interior_profile(report):
+    free = report["free"]
+    rows = []
+    for point in report["profile"]:
+        rows.append([
+            f"{point['cell']:.5f}" + (" (**all-free estimate**)" if abs(point["cell"] - free["cell"]) < 1e-12 else "")
+            + (" (truth)" if abs(point["cell"] - report["truth_cell"]) < 1e-12 else ""),
+            f"{point['objective']:.6f}",
+            f"{point['objective'] - free['objective']:.6f}",
+            f"{point['omega'][0][0]:.5f} / {point['omega'][1][1]:.5f} / {point['omega'][2][2]:.5f}",
+        ])
+    return table(
+        ["Held `Cov(ETA_CL, ETA_V)`", "objective", "above the all-free objective", "variances CL / V / KA"],
+        ["---:", "---:", "---:", "---"],
+        rows,
+    )
+
+
+def interior_zero(report):
+    zero = report["held_zero_cell"]
+    statistic = 2.0 * (zero["held"]["objective"] - zero["free"]["objective"])
+    return (
+        f"The all-free fit estimates `Cov(ETA_KA, ETA_CL) = {zero['free_cell']:.5f}`; with that cell held at `0.0` "
+        f"(`{zero['held_cell']!r}` in the fitted model) the objective rises from {zero['free']['objective']:.6f} to "
+        f"{zero['held']['objective']:.6f}, a likelihood-ratio statistic of {statistic:.4f} on one degree of freedom."
+    )
+
+
+def interior_ordering(report):
+    order = report["ordering"]
+    return (
+        f"Declared `ETA_CL, ETA_V, ETA_KA`: objective {order['declared']['objective']:.8f}; declared "
+        f"`ETA_KA, ETA_V, ETA_CL`: {order['reversed']['objective']:.8f} (gap "
+        f"{e(abs(order['declared']['objective'] - order['reversed']['objective']))}); the held cell is "
+        f"`{order['reversed_cell']!r}` in both."
+    )
+
+
+def interior_objectives(report):
+    rows = []
+    for name, row in report["objectives"].items():
+        both = row["free"]["converged"] and row["held"]["converged"]
+        rows.append([
+            f"`{name}`",
+            f"{row['free']['objective']:.6f}" + ("" if row["free"]["converged"] else " (not converged)"),
+            f"{row['held']['objective']:.6f}" + ("" if row["held"]["converged"] else " (not converged)"),
+            e(abs(row["free"]["objective"] - row["held"]["objective"])) if both else "*not compared*",
+            "yes" if row["free_cell"] == row["held_cell"] else "**no**",
+        ])
+    return table(
+        ["Objective", "all-free fit", "held at that fit's cell", "objective gap", "held cell bit-identical"],
+        ["---", "---:", "---:", "---:", "---"],
+        rows,
+    )
+
+
+def interior_uncertainty(report):
+    unc = report["uncertainty"]
+    free = {u["parameter"]: u for u in unc["free"]}
+    rows = []
+    for u in unc["held"]:
+        kind = u["derivation"]["kind"]
+        derivation = f"**`{kind}` (declared_value: {u['derivation']['declared_value']!r})**" if kind == "held_fixed" else f"`{kind}`"
+        se = "**`null`**" if u["standard_deviation"] is None else f"{u['standard_deviation']:.6f}"
+        rows.append([u["parameter"], f"{u['estimate']:.6f}", se, derivation, f"{free[u['parameter']]['standard_deviation']:.6f}"])
+    return table(
+        ["Natural parameter", "Estimate (held)", "Std. error (held)", "Derivation (held)", "Std. error (all-free)"],
+        ["---", "---:", "---:", "---", "---:"],
+        rows,
+    )
+
+
+def interior_rejections(report):
+    lines = ["```"]
+    for row in report["rejections"]:
+        lines.append(f"# {row['case'].replace('_', ' ')} (exit {row['exit_code']})")
+        lines.append(row["message"])
+    lines.append("```")
+    return "\n".join(lines)
+
+
+def interior_provenance(report):
+    return f"These tables are rendered from `reports/interior_cell.json`, run at {evidence_provenance.describe(report)}."
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -173,9 +284,18 @@ def main():
     held, reduced, free = load("fit_held_ka.json"), load("fit_reduced_ka.json"), load("fit_all_free.json")
     joint = load("fit_held_ka_joint_simultaneous.json")
     held_omega, omega_free = load("fit_held_omega.json"), load("fit_omega_all_free.json")
+    interior = load("interior_cell.json")
     render(
         layer / "README.md",
         {
+            "interior-provenance": interior_provenance(interior),
+            "interior-at-optimum": interior_at_optimum(interior),
+            "interior-profile": interior_profile(interior),
+            "interior-zero": interior_zero(interior),
+            "interior-ordering": interior_ordering(interior),
+            "interior-objectives": interior_objectives(interior),
+            "interior-uncertainty": interior_uncertainty(interior),
+            "interior-rejections": interior_rejections(interior),
             "comparison-1": comparison1(held, reduced, free),
             "comparison-1-reading": comparison1_prose(held, reduced),
             "comparison-1b": comparison1b(held, joint),

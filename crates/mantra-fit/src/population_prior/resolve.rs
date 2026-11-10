@@ -493,9 +493,21 @@ fn covariance_unit(
     for (i, j) in lower_entries(sorted.len()) {
         let (a, b) = (sorted[i], sorted[j]);
         let Some(offset) = entries.iter().position(|&entry| entry == (a, b)) else {
+            let held = matches!(key, BlockKey::Omega)
+                && plan
+                    .free_omega_held_cells()
+                    .iter()
+                    .any(|&(row, column, _)| (row, column) == (a.max(b), a.min(b)));
             return Err(refused(format!(
-                "the {} chart has no coordinate for entry ({a}, {b})",
-                key.label()
+                "the {} chart has no coordinate for entry ({a}, {b}){}",
+                key.label(),
+                if held {
+                    ": the request holds that covariance cell (issue #209), and a density over a \
+                     unit that contains it is a density on a slice the chart does not cover; \
+                     prior the unit's other parameters, or hold nothing in it"
+                } else {
+                    ""
+                }
             )));
         };
         addresses.push(PriorAddress {

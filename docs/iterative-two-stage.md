@@ -160,6 +160,11 @@ log-likelihood separates:
   that group's `L_g chol(S_{w,g})` and every cross-group cell stays zero.
 - **Held groups** (#199/#209): uncorrelated with the free effects by rule, so they are simply not
   part of `S_w`; the free update is the exact constrained maximizer.
+- **A held interior cell** (#209): the constrained maximizer of `ln|Omega| + tr(Omega^-1 M)` subject to
+  `Omega_ij = c` has no closed form (its stationarity is `K - K M K = lambda (E_ij + E_ji)`, `K =
+  Omega^-1`); it is Newton's method on the held chart with exact derivatives from the E-step's own Omega
+  (`expectation_maximization/held_cell.rs`), stopping on the gradient, never a projection. Beside a
+  `same` replica it is refused.
 - **`same` replicas.** A replica's covariance is the principal sub-block of its source, and it is
   uncorrelated with everything else. The source can sit inside a larger dense block (in
   `fixtures/one_compartment_oral_iov_same.model.json` the source `ETA_CL_OCC1` shares a block with
