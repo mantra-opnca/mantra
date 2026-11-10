@@ -1,11 +1,15 @@
 //! Stage 3 (issue #61): the #46 parent/metabolite fit is the first post-fit regression. The fit
-//! reported convergence after 42 iterations, yet its fitted-point geometry has null combinations,
-//! two estimates that ran to a boundary along them, and an endpoint attribution that explains why.
+//! reported convergence, yet its fitted-point geometry has null combinations, two estimates that
+//! ran to a boundary along them, and an endpoint attribution that explains why.
+//!
+//! The fitted point is frozen (`tests/fixtures/parent_metabolite_fitted.model.json`: the starting
+//! package with the fit's model, from `validation/multi_endpoint/reports/fit.json` at issue #324),
+//! since `just validation` refits and rewrites that report.
 
 mod support;
 
 use mantra_data::{compile_event_document, load_event_document};
-use mantra_fit::{compile_fitted_plan, FitResult};
+use mantra_fit::uncertainty::compile_with_held;
 use mantra_identifiability::*;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 
@@ -15,7 +19,7 @@ const MODEL: &str = include_str!(
 const EVENTS: &str = include_str!(
     "../../../validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json"
 );
-const FIT: &str = include_str!("../../../validation/multi_endpoint/reports/fit.json");
+const FITTED: &str = include_str!("fixtures/parent_metabolite_fitted.model.json");
 
 struct Case {
     package: ModelPackage,
@@ -28,8 +32,16 @@ fn case() -> Case {
     let package: ModelPackage = serde_json::from_str(MODEL).unwrap();
     let loaded = load_event_document(EVENTS.as_bytes()).unwrap();
     let population = compile_event_document(&loaded.document).unwrap();
-    let fit: FitResult = serde_json::from_str(FIT).unwrap();
-    let (_, _, fitted) = compile_fitted_plan(&package, &fit, &population).unwrap();
+    let fitted: ModelPackage = serde_json::from_str(FITTED).unwrap();
+    // The fitted model is the starting one with its estimates moved, nothing else.
+    let mut moved = fitted.clone();
+    moved.scientific_model.parameters = package.scientific_model.parameters.clone();
+    moved.scientific_model.random_effects = package.scientific_model.random_effects.clone();
+    assert_eq!(
+        moved.semantic_hash().unwrap(),
+        package.semantic_hash().unwrap()
+    );
+    let fitted = compile_with_held(&fitted, None, &population).unwrap();
     let start = package.compile().unwrap();
     Case {
         package,
