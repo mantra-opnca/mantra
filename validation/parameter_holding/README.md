@@ -395,10 +395,10 @@ so the chart is the covariance cell's: one dropped coordinate, a dependent entry
 the covariance's), a bijection onto `{Omega SPD : Corr(i, j) = rho}`, no branch. At a later column the same
 condition is the quadratic of Comparison 4's earlier note, whose discriminant is negative for some free
 coordinates, and the set of rows at a fixed angle to a given row is a cone, which these coordinates do not
-parametrize (it takes a permuted factor, which every consumer of this one would have to read as one). Such a pair
-is refused by name, and so is a correlation beside a covariance cell (the correlation's entry reads the whole of
-its row, which a cell of that row solves in turn). To hold the correlation of two effects, declare the effect
-the pair shares first: the order is a declaration, and 4d shows the slice does not depend on it. The matrix does
+parametrize. It takes a permuted factor, which every consumer of this one would have to read as one, so the plan
+is compiled with the pair's shared effect first instead (5e2). A correlation beside a covariance cell is refused
+by name (the correlation's entry reads the whole of its row, which a cell of that row solves in turn). A pair whose shared effect is already first needs no
+reorder, and 4d shows the slice does not depend on the order. The matrix does
 not carry the correlation to the bit (it is a ratio of the matrix's own entries); the chart carries it to
 rounding, and the uncertainty report's `held_correlation` derivation, on the covariance cell, keeps the standard
 error the cell has as a function of the variances.
@@ -479,6 +479,23 @@ Jacobian). The iterative two-stage MAP-EM needs nothing further: its conjugate u
 held-cell M-step maximizes over it. A prior-predictive draw over such a unit is refused (the Bartlett draw is of
 the whole matrix, which is not on the slice). The comparison: the all-free MAP fit has an optimum the slice
 contains once the cell is held at it, so the held MAP fit must reproduce it.
+
+### 5e2. A correlation beside a later column
+
+Neither effect of `Corr(ETA_KA, ETA_V)` is first in its group, so the declared order has no chart for it. The plan
+is compiled with `ETA_V` first (`HeldParameters::reorders`, `ExecutableModelPlan::with_held_parameters`): the
+pair's shared effect goes to the first free position of its group, which is the first-column closed form above,
+the same slice in a different coordinate system, and every index the hold carries is in that order. Held
+correlations of one block must share an effect (the one that goes first); a mixture class that overrides the
+block's covariance by position, and a FREM block, refuse a reorder by name. The fitted model lists the effects
+in the order the fit ran in (its covariance and declared factor go with them; the factor is made from the
+declared one by an orthogonal decomposition of its rows, never by re-factoring a product), and
+`validate_fit_structure` compares it with the source in the source's order. Held at the all-free estimate, the
+reordered fit must reach the all-free objective, and the same optimum as the model that declares `ETA_V` first.
+
+<!-- correlation-later-column:start -->
+*Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*
+<!-- correlation-later-column:end -->
 
 ### 5f. Held at the all-free MAP optimum
 
@@ -632,10 +649,17 @@ cleanly rejected at population-level fitting for every optimizer — a real, sep
 follow-up (extending the exact closure to the held-zero case) rather than a silent gap. One interior
 covariance cell (issue #209, Comparison 4) is held through the single-level fitters, both Laplace
 objectives' variants, the adaptive Gauss-Hermite and expected-curvature objectives, the first-order laws, the
-iterative two-stage M-step and the uncertainty report; a held correlation, a prior over its unit, Pi and Rho
-cells and the structured fitters are refused by name.
+iterative two-stage M-step and the uncertainty report. Since issue #325 a held correlation (Comparison 5, beside
+a later column by reordering the block's effects), a prior over the held unit, Pi and Rho cells and the
+occasion, group, group-chain and group-with-occasion fitters read a hold too; a group-level `Sigma` block, a
+held correlation beside a covariance cell and held correlations that share no effect are refused by name.
 
 ## History
+
+- 2026-11-10 (issue #325): Pi and Rho cells and a held correlation beside a later column. The latter is held in
+  the order that puts the pair's shared effect first (5e2); the first-column refusal it replaces is now "share no
+  effect". Crate and CLI tests carry the Pi and Rho cells (listed above); 5e2 is on demand and awaits a run on a
+  clean tree.
 
 - 2026-11-10 (issue #209): the objective tolerance of Comparison 4 was restated from an absolute `1e-6` to `5e-8`
   relative after the first run, which `rbfgs` missed by `1e-6` on the control as well; every other optimizer

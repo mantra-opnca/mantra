@@ -108,7 +108,7 @@ solve of the constrained maximizer, `held_cell.rs`). The matrix carries `c` to t
 tagged on the cell alone. A held **correlation** (issue #325, `HeldTarget::CorrelationCell`) is the same
 chart family where the pair's second effect is its group's first (`L_ij = t sqrt(sum_{l != j} L_il^2)`,
 `t = rho / sqrt(1 - rho^2)`; at a later column no global chart exists, a quadratic with a negative
-discriminant, so it is refused by name, as is a correlation beside a cell), its cell tagged `held_correlation`
+discriminant, so the plan is reordered to put the shared effect first, and a correlation beside a cell is refused by name), its cell tagged `held_correlation`
 with a standard error. An inverse-Wishart over a unit containing a held cell is the same density read on the
 slice (`inverse_wishart.rs`, the factor jets), a held cell works on a mixture and a FREM plan, the PharmPy
 adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours are refused by name. The occasion
@@ -120,7 +120,8 @@ holds every residual and `restrict_to_free_residuals` drops the held rows; a gro
 name), a structured pipeline stage's header naming what it held; an occasion- or period-level (Pi, Rho) cell or
 correlation is the Omega cell's chart on a dense block (`free_pi_pattern`/`free_rho_pattern`,
 `pi_free_coordinate_entries`, the tiers' report through `CovarianceTier`); a held correlation beside a
-later column is not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
+later column is held with the plan compiled in the order that puts the pair's shared effect first
+(`HeldParameters::reorders`; the fitted model lists the effects as the fit ran them). `validation/parameter_holding/` (Comparisons 4 and 5) is
 the evidence.
 
 **Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",

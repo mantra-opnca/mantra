@@ -451,7 +451,9 @@ pub fn validate_fit_structure(
     fitted: &ScientificModel,
     held: Option<&mantra_model::held::HeldParameterRequest>,
 ) -> Result<()> {
-    let mut normalized = fitted.clone();
+    // A fit that held a correlation beside a later column ran with that pair's shared effect first
+    // (issue #325): its blocks are compared in the order the source declares.
+    let mut normalized = fitted.in_effect_order_of(base)?;
     if normalized.parameters.len() != base.parameters.len()
         || normalized.random_effects.len() != base.random_effects.len()
     {

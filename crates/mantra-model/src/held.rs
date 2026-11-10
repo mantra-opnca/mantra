@@ -157,6 +157,18 @@ pub struct CompiledHeldCell {
     pub correlation: bool,
 }
 
+/// A block whose effects the hold reorders (issue #325): `order[new] = old`, the positions of its
+/// declared effects in the order the plan is compiled in. A held correlation beside a later column
+/// has no global chart in the declared order (`CholeskyPattern::with_held_cells`); with the pair's
+/// shared effect first in its group it is the first-column closed form, so the plan is compiled
+/// with that effect first. Every index in the [`HeldParameters`] that carries it is already in the
+/// new order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockReorder {
+    pub block: SemanticId,
+    pub order: Vec<usize>,
+}
+
 /// The fully resolved output of applying a [`HeldParameterRequest`] to a [`ScientificModel`]:
 /// structural/residual ids by [`SemanticId`], and Omega/Pi/Rho groups by index into the compiled
 /// plan's `eta_ids`/occasion `kappa_ids`/period `kappa_ids`.
@@ -184,6 +196,9 @@ pub struct HeldParameters {
     /// Whether the cell table's logits are held (issue #302): all of them or none, since the
     /// cell probabilities are one simplex.
     pub cell_logits: bool,
+    /// The blocks whose effects a held correlation reorders (issue #325), applied by
+    /// [`ExecutableModelPlan::with_held_parameters`] before anything is held.
+    pub reorders: Vec<BlockReorder>,
     /// Held ordinal FREM thresholds (issue #302): all of an ordinal covariate's or none, since
     /// they are one chart (the first and the log gaps).
     pub covariate_threshold: BTreeSet<SemanticId>,
@@ -476,7 +491,8 @@ pub fn resolve_held_parameters(
             &resolved.rho,
         ),
     ];
-    for (level, cells, groups) in tiers {
+    let mut reorders: Vec<(usize, Vec<usize>)> = Vec::new();
+    for (tier, (level, cells, groups)) in tiers.into_iter().enumerate() {
         let Some(block) = model.random_effects.iter().find(|b| level(&b.level)) else {
             continue;
         };
@@ -502,40 +518,114 @@ pub fn resolve_held_parameters(
                         .into(),
                 ));
             }
-            for cell in cells.iter().filter(|cell| cell.correlation) {
-                // The first effect of the cell's group that is a coordinate of the chart: a held
-                // group's effects are no part of the free block.
-                let held_effect = |index: usize| groups.iter().any(|g| g.indices.contains(&index));
-                let group: Vec<usize> = match &block.structure {
-                    Some(crate::CovarianceStructure::BlockDiagonal { blocks }) => blocks
-                        .iter()
-                        .find(|group| group.contains(&block.effects[cell.i]))
-                        .map(|group| {
-                            group
-                                .iter()
-                                .filter_map(|id| block.effects.iter().position(|e| e == id))
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    None => (0..block.effects.len()).collect(),
-                };
-                let first = group.iter().copied().filter(|&k| !held_effect(k)).min();
-                if first != Some(cell.j) {
-                    return Err(MantraError::Validation(format!(
-                        "held correlation of {} and {}: a held correlation is a global chart only \
-                         between an effect and the first effect of its group ({}), because at any \
-                         later column fixing it makes the factor entry a root of a quadratic whose \
-                         discriminant is negative for some free coordinates (issue #325); declare \
-                         the effect first, or hold the covariance instead",
-                        block.effects[cell.i].0,
-                        block.effects[cell.j].0,
-                        first
-                            .map(|k| block.effects[k].0.clone())
-                            .unwrap_or_else(|| "none".into())
+            // Every held correlation of the block shares one effect, which goes first in its group
+            // (issue #325): the pair's second effect is the group's first, the first-column closed
+            // form. The group is the declared structure's group of the first pair's effects, and
+            // the first effect of it that is a coordinate of the chart is where the shared effect
+            // goes; a held group's effects are no part of the free block.
+            let correlated: Vec<&CompiledHeldCell> =
+                cells.iter().filter(|cell| cell.correlation).collect();
+            let mut hubs: BTreeSet<usize> = [correlated[0].i, correlated[0].j].into();
+            for cell in &correlated[1..] {
+                hubs.retain(|&effect| effect == cell.i || effect == cell.j);
+            }
+            let Some(&shared) = hubs.iter().next() else {
+                return Err(MantraError::Validation(format!(
+                    "held correlations of block {} do not share an effect: only one effect can be the \
+                     first of its group, which is what a held correlation's chart needs (issue \
+                     #325); hold them one effect at a time, or hold the covariances",
+                    block.id.0
+                )));
+            };
+            let held_effect = |index: usize| groups.iter().any(|g| g.indices.contains(&index));
+            let group: Vec<usize> = match &block.structure {
+                Some(crate::CovarianceStructure::BlockDiagonal { blocks }) => blocks
+                    .iter()
+                    .find(|group| group.contains(&block.effects[shared]))
+                    .map(|group| {
+                        group
+                            .iter()
+                            .filter_map(|id| block.effects.iter().position(|e| e == id))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                None => (0..block.effects.len()).collect(),
+            };
+            let first = group
+                .iter()
+                .copied()
+                .filter(|&k| !held_effect(k))
+                .min()
+                .expect("the shared effect is a free member of its group");
+            // Where the pair has two candidates, the one already first needs no move.
+            let shared = if hubs.contains(&first) { first } else { shared };
+            if shared != first {
+                if model.frem.is_some() && block.level.is_subject() {
+                    return Err(MantraError::Unsupported(format!(
+                        "held correlation of block {}: its effects would be reordered, which a \
+                         FREM plan's joint block does not allow; declare the shared effect first \
+                         (issue #325)",
+                        block.id.0
                     )));
                 }
+                if model.population_mixture.as_ref().is_some_and(|mixture| {
+                    mixture.classes.iter().any(|class| {
+                        class
+                            .random_effect_covariance_overrides
+                            .contains_key(&block.id)
+                            || class
+                                .random_effect_covariance_cholesky_overrides
+                                .contains_key(&block.id)
+                    })
+                }) {
+                    return Err(MantraError::Unsupported(format!(
+                        "held correlation of block {}: its effects would be reordered, and a mixture \
+                         class overrides its covariance by position; declare the shared effect first \
+                         (issue #325)",
+                        block.id.0
+                    )));
+                }
+                let mut order: Vec<usize> = (0..block.effects.len()).collect();
+                order.swap(first, shared);
+                reorders.push((tier, order));
             }
         }
+    }
+    for (tier, order) in reorders {
+        let (cells, groups, level): (&mut Vec<CompiledHeldCell>, &mut Vec<CompiledHeldGroup>, _) =
+            match tier {
+                0 => (&mut resolved.omega_cells, &mut resolved.omega, 0),
+                1 => (&mut resolved.pi_cells, &mut resolved.pi, 1),
+                _ => (&mut resolved.rho_cells, &mut resolved.rho, 2),
+            };
+        let mut new_of = vec![0; order.len()];
+        for (new, &old) in order.iter().enumerate() {
+            new_of[old] = new;
+        }
+        for cell in cells.iter_mut() {
+            let (a, b) = (new_of[cell.i], new_of[cell.j]);
+            (cell.i, cell.j) = (a.max(b), a.min(b));
+        }
+        cells.sort_by_key(|cell| (cell.i, cell.j));
+        for group in groups.iter_mut() {
+            for index in group.indices.iter_mut() {
+                *index = new_of[*index];
+            }
+            group.indices.sort_unstable();
+        }
+        let block = model
+            .random_effects
+            .iter()
+            .find(|b| match level {
+                0 => matches!(b.level, RandomEffectLevel::Subject),
+                1 => matches!(b.level, RandomEffectLevel::Occasion(_)),
+                _ => matches!(b.level, RandomEffectLevel::Period(_)),
+            })
+            .expect("a reordered tier has its block");
+        resolved.reorders.push(BlockReorder {
+            block: block.id.clone(),
+            order,
+        });
     }
     if !held_logits.is_empty() {
         if held_logits.len() != cell_logit_ids.len() {
@@ -607,6 +697,80 @@ fn refuse_tied_effect(
 /// tied by `same` or a relation, in one group of a declared block-diagonal structure (a cell
 /// across two groups is a structural zero, never held), a nonzero declared variance each, and a
 /// declared value the covariance can hold, `|c| < sqrt(v_i v_j)`.
+impl ScientificModel {
+    /// This model with each random-effect block's effects in the order `base` declares them
+    /// (issue #325): a fit that held a correlation beside a later column ran in a reordered plan, and
+    /// its model lists the shared effect first. Covariance and declared factor go with the effects;
+    /// a block that names other effects than `base`'s is left as it is.
+    pub fn in_effect_order_of(&self, base: &ScientificModel) -> Result<ScientificModel> {
+        let mut model = self.clone();
+        for expected in &base.random_effects {
+            let Some(block) = model.random_effects.iter().find(|b| b.id == expected.id) else {
+                continue;
+            };
+            if block.effects == expected.effects {
+                continue;
+            }
+            let order: Option<Vec<usize>> = expected
+                .effects
+                .iter()
+                .map(|id| block.effects.iter().position(|effect| effect == id))
+                .collect();
+            let Some(order) = order.filter(|order| order.len() == block.effects.len()) else {
+                continue;
+            };
+            reorder_block_effects(
+                &mut model,
+                &BlockReorder {
+                    block: expected.id.clone(),
+                    order,
+                },
+            )?;
+        }
+        Ok(model)
+    }
+}
+
+/// `model` with the effects of `reorder.block` in the order `reorder.order` gives (`order[new] =
+/// old`), its covariance and declared factor permuted with them (issue #325). The factor of the
+/// reordered matrix is the one the declared factor makes by an orthogonal decomposition of its
+/// rows, never a re-factoring of the product.
+fn reorder_block_effects(model: &mut ScientificModel, reorder: &BlockReorder) -> Result<()> {
+    let block = model
+        .random_effects
+        .iter_mut()
+        .find(|block| block.id == reorder.block)
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "no random-effect block {} to reorder",
+                reorder.block.0
+            ))
+        })?;
+    let order = &reorder.order;
+    if order.len() != block.effects.len() {
+        return Err(MantraError::Validation(format!(
+            "a reorder of {} effects for block {}, which has {}",
+            order.len(),
+            block.id.0,
+            block.effects.len()
+        )));
+    }
+    let effects: Vec<SemanticId> = order.iter().map(|&k| block.effects[k].clone()).collect();
+    let covariance: Vec<Vec<f64>> = order
+        .iter()
+        .map(|&r| order.iter().map(|&c| block.covariance[r][c]).collect())
+        .collect();
+    let factor = block
+        .covariance_cholesky
+        .as_ref()
+        .map(|lower| crate::prior_factors::principal_sub_block_factor(lower, order))
+        .transpose()?;
+    block.effects = effects;
+    block.covariance = covariance;
+    block.covariance_cholesky = factor;
+    Ok(())
+}
+
 fn resolve_held_cell(
     block: &RandomEffectBlock,
     effects: &[SemanticId; 2],
@@ -762,6 +926,19 @@ impl ExecutableModelPlan {
     /// bounds/overlap with `omega_replicas` that `resolve_held_parameters` should already have
     /// prevented, as a defense-in-depth invariant check.
     pub fn with_held_parameters(&self, held: &HeldParameters) -> Result<Self> {
+        // A held correlation beside a later column is held in the order that puts its shared effect
+        // first (issue #325): the plan is recompiled in that order, and the indices the hold carries
+        // are already in it.
+        if !held.reorders.is_empty() {
+            let mut model = self.model.clone();
+            for reorder in &held.reorders {
+                reorder_block_effects(&mut model, reorder)?;
+            }
+            let reordered = self.recompile_carrying(model)?;
+            let mut rest = held.clone();
+            rest.reorders.clear();
+            return reordered.with_held_parameters(&rest);
+        }
         let eta_n = self.eta_dimension();
         for group in &held.omega {
             for &index in &group.indices {
@@ -2569,5 +2746,104 @@ mod tests {
             .unwrap_err(),
             "a correlation and a covariance cell",
         );
+    }
+
+    /// Issue #325: a Pi correlation beside a later column reorders the occasion block, as Omega's
+    /// does, and the request is read back by name from the reordered plan.
+    #[test]
+    fn a_held_pi_correlation_beside_a_later_column_reorders_the_occasion_block() {
+        let mut model = dense_occasion_model();
+        model.random_effects[0].covariance[2][1] = 0.004;
+        model.random_effects[0].covariance[1][2] = 0.004;
+        let request = HeldParameterRequest::new(vec![HeldTarget::CorrelationCell {
+            block: SemanticId("OMEGA".into()),
+            effects: [
+                SemanticId("ETA_CL_OCC3".into()),
+                SemanticId("ETA_CL_OCC2".into()),
+            ],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.reorders.len(), 1);
+        assert_eq!(held.reorders[0].order, vec![1, 0, 2]);
+        assert_eq!(held.pi_cells.len(), 1);
+        assert_eq!((held.pi_cells[0].i, held.pi_cells[0].j), (2, 0));
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+        let kappas: Vec<&str> = plan
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .kappa_ids
+            .iter()
+            .map(|id| id.0.as_str())
+            .collect();
+        assert_eq!(kappas, ["ETA_CL_OCC2", "ETA_CL_OCC1", "ETA_CL_OCC3"]);
+        let pi = &plan.occasion_block.as_ref().unwrap().pi;
+        assert_eq!((pi[0][0], pi[1][1], pi[2][0]), (0.03, 0.02, 0.004));
+        let back = plan.held_parameter_request().unwrap();
+        let again = resolve_held_parameters(&plan.model, &back).unwrap();
+        assert!(again.reorders.is_empty());
+        assert_eq!(again.pi_cells, held.pi_cells);
+    }
+
+    #[test]
+    fn a_reorder_is_refused_where_a_mixture_class_overrides_the_block_by_position() {
+        let mut model = base_model();
+        model.random_effects[0].effects = vec![
+            SemanticId("ETA_CL".into()),
+            SemanticId("ETA_V".into()),
+            SemanticId("ETA_KA".into()),
+        ];
+        model.random_effects[0].covariance = vec![
+            vec![0.09, 0.01, 0.0],
+            vec![0.01, 0.09, 0.02],
+            vec![0.0, 0.02, 0.16],
+        ];
+        let request = HeldParameterRequest::new(vec![HeldTarget::CorrelationCell {
+            block: SemanticId("OMEGA".into()),
+            effects: [SemanticId("ETA_KA".into()), SemanticId("ETA_V".into())],
+        }]);
+        // Without a mixture it reorders...
+        assert_eq!(
+            resolve_held_parameters(&model, &request)
+                .unwrap()
+                .reorders
+                .len(),
+            1
+        );
+        // ...and a class that overrides the block's covariance, by position, refuses it by name.
+        model.population_mixture = Some(crate::PopulationMixture {
+            id: SemanticId("MIX".into()),
+            classes: ["A", "B"]
+                .iter()
+                .map(|class| crate::MixtureClass {
+                    id: SemanticId((*class).into()),
+                    random_effect_covariance_overrides: BTreeMap::from([(
+                        SemanticId("OMEGA".into()),
+                        model.random_effects[0].covariance.clone(),
+                    )]),
+                    random_effect_covariance_cholesky_overrides: BTreeMap::new(),
+                })
+                .collect(),
+            weights: crate::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        });
+        assert_names(
+            resolve_held_parameters(&model, &request).unwrap_err(),
+            "overrides its covariance by position",
+        );
+        // A pair that is first already needs no reorder, so the mixture is no obstacle.
+        let first = HeldParameterRequest::new(vec![HeldTarget::CorrelationCell {
+            block: SemanticId("OMEGA".into()),
+            effects: [SemanticId("ETA_V".into()), SemanticId("ETA_CL".into())],
+        }]);
+        assert!(resolve_held_parameters(&model, &first)
+            .unwrap()
+            .reorders
+            .is_empty());
     }
 }

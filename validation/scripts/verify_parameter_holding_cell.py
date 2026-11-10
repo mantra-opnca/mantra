@@ -127,6 +127,23 @@ check(rho["uncertainty_qualified"], "the held-correlation fit's uncertainty repo
 for row in rho["rejections"]:
     check(row["exit_code"] != 0, f"{row['case']} was accepted")
 
+# 5f (issue #325): a correlation beside a later column, held in the order that puts its effect first.
+later = rho["later_column"]
+compared_later = 0
+for row in later["at_free_optimum"]:
+    name = row["optimizer"]
+    check(abs(row["held_correlation"] - later["free_correlation"]) <= tol["correlation_held"],
+          f"{name}: the later-column correlation moved")
+    check(row["reordered"]["effects"][0] == "ETA_V", f"{name}: the fitted model does not list ETA_V first")
+    control, reordered, first = row["control"], row["reordered"], row["declared_first"]
+    if control["converged"] and reordered["converged"] and first["converged"]:
+        compared_later += 1
+        check(abs(reordered["objective"] - control["objective"]) <= tol["at_optimum_objective_relative"] * abs(control["objective"]),
+              f"{name}: later-column objective {reordered['objective']} against its control {control['objective']}")
+        check(abs(reordered["objective"] - first["objective"]) <= tol["at_optimum_objective_relative"] * abs(first["objective"]),
+              f"{name}: the reordered fit {reordered['objective']} is not the declared-first fit {first['objective']}")
+check(compared_later >= 4, f"only {compared_later} optimizers converged on every side of the later-column comparison")
+
 # 6 (issue #325): an inverse-Wishart over the unit that holds the cell.
 prior = report["prior"]
 check(prior["map_free"]["converged"], "the all-free MAP control did not converge")

@@ -315,6 +315,31 @@ def correlation_profile(report):
     )
 
 
+def correlation_later_column(report):
+    later = report["correlation"].get("later_column")
+    if later is None:
+        return "*Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*"
+    rows = []
+    for row in later["at_free_optimum"]:
+        c, r, f = row["control"], row["reordered"], row["declared_first"]
+        done = c["converged"] and r["converged"] and f["converged"]
+        mark = "" if done else " (not converged)"
+        rows.append([
+            f"`{row['optimizer']}`",
+            f"{c['objective']:.6f}",
+            f"{r['objective']:.6f}{mark}",
+            f"{f['objective']:.6f}",
+            e(abs(r["objective"] - f["objective"])) if done else "*not compared: a side did not converge*",
+            e(abs(row["held_correlation"] - later["free_correlation"])),
+        ])
+    return table(
+        ["Optimizer", "all-free control", "held, reordered by the plan", "held, declared first",
+         "gap between the two", "held correlation off by"],
+        ["---", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
 def correlation_zero(report):
     zero = report["correlation"]["zero_equivalence"]
     a, b = zero["by_correlation"], zero["by_covariance"]
@@ -393,6 +418,7 @@ def main():
             "interior-rejections": interior_rejections(interior),
             "correlation-at-optimum": correlation_at_optimum(interior),
             "correlation-profile": correlation_profile(interior),
+            "correlation-later-column": correlation_later_column(interior),
             "correlation-zero": correlation_zero(interior),
             "correlation-uncertainty": correlation_uncertainty(interior),
             "correlation-rejections": correlation_rejections(interior),

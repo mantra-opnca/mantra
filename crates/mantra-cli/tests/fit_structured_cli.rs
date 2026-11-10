@@ -831,3 +831,120 @@ fn an_occasion_fit_reads_a_held_request_and_reports_its_uncertainty() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #325: a correlation held beside a later column. `ETA_KA` and `ETA_V` are neither first in
+/// their group, so the plan is compiled with `ETA_V` first; the fit is the one a model that declares
+/// `ETA_V` first makes of the same request, to the optimum, and its model lists the effects in the
+/// order it ran in, the held correlation preserved and tagged with the standard error it has.
+#[test]
+fn a_correlation_beside_a_later_column_is_the_fit_of_the_order_that_puts_it_first() {
+    let dir = scratch("later-column");
+    let source = root().join("validation/parameter_holding/fixtures");
+    let events = source.join("cell_population.events.json");
+    let mut declared = read(&source.join("cell_initial.model.json"));
+    let block = &mut declared["scientific_model"]["random_effects"][0];
+    // A nonzero covariance between the two later effects, so the held correlation is a number.
+    block["covariance"] =
+        serde_json::json!([[0.07, 0.03, 0.0], [0.03, 0.13, 0.04], [0.0, 0.04, 0.2]]);
+    // The same model with `ETA_V` declared first.
+    let mut first = declared.clone();
+    first["scientific_model"]["random_effects"][0]["effects"] =
+        serde_json::json!(["ETA_V", "ETA_CL", "ETA_KA"]);
+    first["scientific_model"]["random_effects"][0]["covariance"] =
+        serde_json::json!([[0.13, 0.03, 0.04], [0.03, 0.07, 0.0], [0.04, 0.0, 0.2]]);
+    let fit = |name: &str, model: &Value| {
+        let model_path = dir.join(format!("{name}.model.json"));
+        fs::write(&model_path, serde_json::to_vec(model).unwrap()).unwrap();
+        let request = dir.join(format!("{name}.request.json"));
+        fs::write(
+            &request,
+            r#"{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[
+                {"kind":"correlation_cell","block":"IIV","effects":["ETA_KA","ETA_V"]}]}"#,
+        )
+        .unwrap();
+        let out = dir.join(format!("{name}.fit.json"));
+        let output = mantra(&[
+            "fit",
+            model_path.to_str().unwrap(),
+            events.to_str().unwrap(),
+            "--held-request",
+            request.to_str().unwrap(),
+            "--max-iterations",
+            "200",
+            "--output",
+            out.to_str().unwrap(),
+        ]);
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let result = read(&out);
+        result.get("result").cloned().unwrap_or(result)
+    };
+    let later = fit("later", &declared);
+    let early = fit("early", &first);
+    for (name, body) in [("later", &later), ("early", &early)] {
+        assert_eq!(body["converged"], true, "{name}");
+    }
+    let cell = |body: &Value| {
+        let block = &body["model"]["random_effects"][0];
+        let position = |id: &str| {
+            block["effects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .position(|e| e == id)
+                .unwrap()
+        };
+        let (v, k) = (position("ETA_V"), position("ETA_KA"));
+        let c = |i: usize, j: usize| block["covariance"][i][j].as_f64().unwrap();
+        (
+            block["effects"].clone(),
+            c(k, v) / (c(k, k) * c(v, v)).sqrt(),
+        )
+    };
+    let (order, rho) = cell(&later);
+    assert_eq!(order, serde_json::json!(["ETA_V", "ETA_CL", "ETA_KA"]));
+    let declared_rho = 0.04 / (0.13f64 * 0.2).sqrt();
+    assert!(
+        (rho - declared_rho).abs() < 1e-10,
+        "{rho} against {declared_rho}"
+    );
+    // The same slice, so the same optimum.
+    let (objective, other) = (
+        later["objective"].as_f64().unwrap(),
+        early["objective"].as_f64().unwrap(),
+    );
+    assert!(
+        (objective - other).abs() <= 1e-6 * objective.abs().max(1.0),
+        "{objective} against {other}"
+    );
+    let tagged = |body: &Value| -> Vec<(String, String)> {
+        body["uncertainty"]["parameter_summaries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| !p["descriptor"]["derivation"].is_null())
+            .filter(|p| p["descriptor"]["derivation"]["kind"] != "independent")
+            .map(|p| {
+                (
+                    p["descriptor"]["parameter"].as_str().unwrap().to_string(),
+                    p["descriptor"]["derivation"]["kind"]
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        tagged(&later),
+        vec![(
+            "omega_covariance[ETA_KA,ETA_V]".to_string(),
+            "held_correlation".to_string()
+        )]
+    );
+    // The request is carried as the plan named it.
+    assert_eq!(later["held"]["held"].as_array().map(Vec::len), Some(1));
+}

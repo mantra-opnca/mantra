@@ -192,6 +192,68 @@ fn a_held_correlation_keeps_its_ratio_while_the_covariance_follows_the_variances
     );
 }
 
+/// Issue #325: a correlation beside a later column has no global chart in the declared order, so
+/// the plan is compiled with the pair's shared effect first in its group. The ratio then holds at
+/// every coordinate (the first-column closed form), the request that made it is read back, and
+/// resolving that request against the reordered model needs no second reorder.
+#[test]
+fn a_held_correlation_beside_a_later_column_is_held_in_the_order_that_puts_its_effect_first() {
+    let package = package();
+    let request = HeldParameterRequest::new(vec![correlation("ETA_KA", "ETA_V")]);
+    // Omega = [[.09, .01, 0], [.01, .09, 0], [0, 0, .16]], effects CL, V, KA: Corr(KA, V) = 0.
+    let held = resolve_held_parameters(&package.scientific_model, &request).unwrap();
+    assert_eq!(held.reorders.len(), 1);
+    assert_eq!(held.reorders[0].order, vec![1, 0, 2], "V goes first");
+    let plan = package
+        .compile()
+        .unwrap()
+        .with_held_parameters(&held)
+        .unwrap();
+    let ids: Vec<&str> = plan.eta_ids.iter().map(|e| e.0.as_str()).collect();
+    assert_eq!(ids, ["ETA_V", "ETA_CL", "ETA_KA"]);
+    assert_eq!(plan.omega[1][0], 0.01, "the covariance follows its effects");
+    assert_eq!(plan.omega[0][0], 0.09);
+    assert_eq!(plan.omega_coordinate_dimension(), 5);
+    // The ratio holds at every coordinate, whatever the other rows do (the declared order's
+    // quadratic has no solution for some of these).
+    let rho = plan.free_omega_held_cells()[0].value;
+    let mut seed = 0x2545_F491_4F6C_DD1D_u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64 * 6.0 - 3.0
+    };
+    for _ in 0..200 {
+        let coordinates: Vec<f64> = (0..5).map(|_| next()).collect();
+        let moved = plan.with_free_omega_coordinates(&coordinates).unwrap();
+        let o = &moved.omega;
+        let ratio = o[2][0] / (o[2][2] * o[0][0]).sqrt();
+        assert!(
+            (ratio - rho).abs() < 1e-10,
+            "{coordinates:?}: {ratio} vs {rho}"
+        );
+    }
+    // The request is read back by name, and resolves against the reordered model unchanged.
+    let back = plan.held_parameter_request().unwrap();
+    // The pair is named as the plan has it, its first effect first.
+    assert_eq!(back.held, vec![correlation("ETA_V", "ETA_KA")]);
+    let again = resolve_held_parameters(&plan.model, &back).unwrap();
+    assert!(again.reorders.is_empty());
+    assert_eq!(again.omega_cells, held.omega_cells);
+    // A pair that is first already, or shares its effect with the next, moves nothing more.
+    let shared = resolve_held_parameters(
+        &package.scientific_model,
+        &HeldParameterRequest::new(vec![
+            correlation("ETA_KA", "ETA_V"),
+            correlation("ETA_CL", "ETA_V"),
+        ]),
+    )
+    .unwrap();
+    assert_eq!(shared.reorders[0].order, vec![1, 0, 2]);
+    assert_eq!(shared.omega_cells.len(), 2);
+}
+
 #[test]
 fn a_held_correlation_is_refused_by_name_where_the_chart_has_none() {
     let package = package();
@@ -205,10 +267,14 @@ fn a_held_correlation_is_refused_by_name_where_the_chart_has_none() {
         let error = resolve(targets).unwrap_err().to_string();
         assert!(error.contains(needle), "{needle}: {error}");
     };
-    // Not the first effect: the quadratic with a negative discriminant.
+    // Two correlations that share no effect: only one effect can be first.
     refused(
-        vec![correlation("ETA_KA", "ETA_V")],
-        "first effect of its group",
+        vec![
+            correlation("ETA_V", "ETA_CL"),
+            correlation("ETA_KA", "ETA_CL"),
+            correlation("ETA_KA", "ETA_V"),
+        ],
+        "do not share an effect",
     );
     // A variance is no interior cell.
     refused(vec![correlation("ETA_CL", "ETA_CL")], "twice");

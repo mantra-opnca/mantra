@@ -232,6 +232,36 @@ def main():
         "uncertainty_qualified": rho_unc["qualification"]["qualified"],
     }
 
+    # later column (issue #325): `Corr(ETA_KA, ETA_V)` has neither effect first in its group, so the plan
+    # is compiled with ETA_V first. Held at the all-free estimate, the fit must reach the all-free
+    # objective and the same optimum as the model that declares ETA_V first.
+    KA_V = ("ETA_KA", "ETA_V")
+    later_hat = correlation_of(free, *KA_V)
+    later_scale = (0.13 * 0.2) ** 0.5  # cell_initial's own variances for ETA_V and ETA_KA
+    later_request = work / "held-correlation-ka-v-request.json"
+    later_request.write_bytes(json.dumps({
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": [{"kind": "correlation_cell", "block": "IIV", "effects": ["ETA_KA", "ETA_V"]}],
+    }).encode())
+    later_start = model_with("cell_initial.model.json", (KA_V, later_hat * later_scale))
+    first_model = json.loads(later_start.read_text())
+    first_block = first_model["scientific_model"]["random_effects"][0]
+    order = [first_block["effects"].index(name) for name in ("ETA_V", "ETA_CL", "ETA_KA")]
+    first_block["effects"] = [first_block["effects"][k] for k in order]
+    first_block["covariance"] = [[first_block["covariance"][r][c] for c in order] for r in order]
+    counter[0] += 1
+    first_start = work / f"model{counter[0]}.json"
+    first_start.write_bytes(json.dumps(first_model).encode())
+    later_rows = []
+    for optimizer in OPTIMIZERS:
+        control = read(fit(later_start, extra=["--optimizer", optimizer]))
+        reordered = read(fit(later_start, later_request, ["--optimizer", optimizer]))
+        declared_first = read(fit(first_start, later_request, ["--optimizer", optimizer]))
+        later_rows.append({"optimizer": optimizer, "control": control, "reordered": reordered,
+                           "declared_first": declared_first,
+                           "held_correlation": correlation_of(reordered, *KA_V)})
+    report["correlation"]["later_column"] = {"free_correlation": later_hat, "at_free_optimum": later_rows}
+
     # prior (issue #325): an inverse-Wishart over the unit that holds the cell.
     map_prior = work / "inverse_wishart_map.json"
     map_prior.write_bytes(json.dumps({
@@ -274,7 +304,7 @@ def main():
     ]
     correlation = {"kind": "correlation_cell", "block": "IIV"}
     report["correlation"]["rejections"] = [
-        refused("a_correlation_not_with_the_blocks_first_effect", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_KA", "ETA_V"]}]}),
+        refused("correlations_that_share_no_effect", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {**correlation, "effects": ["ETA_KA", "ETA_CL"]}, {**correlation, "effects": ["ETA_KA", "ETA_V"]}]}),
         refused("a_correlation_and_a_covariance_cell", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {**cell, "effects": ["ETA_KA", "ETA_V"]}]}),
         refused("a_correlation_of_an_effect_with_itself", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_CL", "ETA_CL"]}]}),
         refused("a_correlation_beside_a_held_group_holding_its_effects", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}]}),
