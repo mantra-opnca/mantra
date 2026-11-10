@@ -7432,4 +7432,65 @@ s1,1,0,,,0,1,,,1,R\n";
         assert!(message(marker.validate(&ResolvedUnitDefinitions::none()))
             .contains("declares a marker covariate, which has no legal binding"));
     }
+
+    /// A binding orders a row's record by the kind's declared priority; a kind no row of a binding
+    /// writes (a state start, a calendar origin, the runtime markers) takes none.
+    #[test]
+    fn event_priorities_apply_only_to_the_kinds_a_row_writes() {
+        let priorities = EventPriorities {
+            dose: None,
+            bolus_dose: Some(1),
+            extravascular_dose: Some(2),
+            infusion_start: Some(3),
+            infusion_stop: Some(4),
+            observation: Some(5),
+        };
+        let dose = |administration| EventKind::Dose {
+            administration,
+            amount: Some(1.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: BTreeMap::new(),
+        };
+        assert_eq!(priorities.for_event(&dose(DoseAdministration::Iv)), Some(1));
+        assert_eq!(
+            priorities.for_event(&dose(DoseAdministration::Extravascular)),
+            Some(2)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::InfusionStop {
+                rate: 1.0,
+                administration: DoseAdministration::Iv
+            }),
+            Some(4)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::MissingObservation),
+            Some(5)
+        );
+        for event in [
+            EventKind::StateStart,
+            EventKind::CalendarOrigin {
+                instant: "2024-01-01T00:00:00Z".into(),
+                time_zone: "UTC".into(),
+            },
+            EventKind::OccasionSwitch { group: 0 },
+            EventKind::AnalysisProbe {
+                side: AnalysisProbeSide::Before,
+            },
+            EventKind::Reset {
+                compartments: Vec::new(),
+            },
+        ] {
+            assert_eq!(priorities.for_event(&event), None, "{event:?}");
+        }
+        // A declared dose priority overrides the route's legacy one.
+        let declared = EventPriorities {
+            dose: Some(9),
+            ..priorities
+        };
+        assert_eq!(declared.for_event(&dose(DoseAdministration::Iv)), Some(9));
+    }
 }

@@ -274,3 +274,22 @@ fn a_tensor_scan_covers_the_box_with_its_endpoints_and_stable_order() {
         .collect();
     assert_eq!(doses, vec![10.0, 20.0, 30.0, 40.0, 50.0]);
 }
+
+#[test]
+fn a_grid_value_outside_the_fields_natural_domain_is_refused_by_name() {
+    assert_refused(
+        "decision `dose`: value -5 is outside the natural domain of EventAmount",
+        request(
+            json!({}),
+            json!({"kind": "discrete", "values": [-5.0, 20.0]}),
+            json!({"kind": "enumerate"}),
+        ),
+    );
+    let report = run(request(
+        json!({}),
+        json!({"kind": "discrete", "values": [5.0, 20.0]}),
+        json!({"kind": "enumerate"}),
+    ))
+    .unwrap();
+    assert_eq!(report.provenance.candidates_failed, 0);
+}

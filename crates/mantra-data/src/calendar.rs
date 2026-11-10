@@ -311,6 +311,46 @@ mod tests {
     }
 
     #[test]
+    fn a_projection_with_more_changes_than_its_cap_is_refused() {
+        let calendar = new_york();
+        // Two midnights (4, 29) fit a cap of two; the fold transition at 6 is a third.
+        let message = calendar
+            .changes(0.0, 36.0, Projection::TimeOfDay, 2)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            message.contains("would stop one subject's solve more than 2 times"),
+            "{message}"
+        );
+        assert_eq!(
+            calendar
+                .changes(0.0, 36.0, Projection::DayOfWeek, 2)
+                .unwrap(),
+            vec![4.0, 29.0]
+        );
+        // A cap of one is exceeded at the second midnight already.
+        assert!(calendar
+            .changes(0.0, 36.0, Projection::DayOfWeek, 1)
+            .unwrap_err()
+            .to_string()
+            .contains("more than 1 times"));
+        // The event time of an instant inverts the instant of an event time.
+        let instant = calendar.instant(5.5);
+        assert_eq!(calendar.event_time(instant), 5.5);
+    }
+
+    #[test]
+    fn a_local_reading_outside_its_format_is_refused_by_name() {
+        let message = parse_local("03/11/2024 01:30", "%Y-%m-%d %H:%M")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            message.contains("`03/11/2024 01:30` is not a local time in format `%Y-%m-%d %H:%M`"),
+            "{message}"
+        );
+    }
+
+    #[test]
     fn the_epoch_day_count_is_the_civil_one() {
         assert_eq!(days_since_epoch(Date::constant(1970, 1, 1)), 0);
         assert_eq!(days_since_epoch(Date::constant(2000, 3, 1)), 11_017);

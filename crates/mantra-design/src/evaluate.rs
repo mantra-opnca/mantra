@@ -1750,3 +1750,63 @@ pub(crate) fn restricted_time(observation: &EventTimeObservation) -> Option<f64>
         | EventTimeObservation::LeftCensored { .. } => None,
     }
 }
+
+#[cfg(test)]
+mod event_time_reductions {
+    use super::{event_by, restricted_time};
+    use mantra_engine::derived_metrics::EventTimeObservation as O;
+
+    #[test]
+    fn an_event_is_decided_by_a_time_only_where_its_censoring_decides_it() {
+        // Located events (exact, at a visit or imputed) happened by `time` iff they are at or
+        // before it; a prevalent one always has.
+        for observed in [
+            O::ExactEvent { time: 3.0 },
+            O::DetectedAtVisit { time: 3.0 },
+            O::Interpolated { time: 3.0 },
+        ] {
+            assert_eq!(event_by(&observed, 3.0), Some(true), "{observed:?}");
+            assert_eq!(event_by(&observed, 2.9), Some(false), "{observed:?}");
+        }
+        assert_eq!(event_by(&O::AlreadyMetAtStart, 0.0), Some(true));
+        // `(lower, upper]` decides only outside the interval.
+        let interval = O::IntervalCensored {
+            lower: 2.0,
+            upper: 4.0,
+        };
+        assert_eq!(event_by(&interval, 4.0), Some(true));
+        assert_eq!(event_by(&interval, 2.0), Some(false));
+        assert_eq!(event_by(&interval, 3.0), None);
+        // Right-censored at 5: no event by 5 or earlier, unknown after.
+        let right = O::RightCensored { time: 5.0 };
+        assert_eq!(event_by(&right, 5.0), Some(false));
+        assert_eq!(event_by(&right, 5.1), None);
+        // Left-censored by 2: an event by 2 or later, unknown before.
+        let left = O::LeftCensored { upper: 2.0 };
+        assert_eq!(event_by(&left, 2.0), Some(true));
+        assert_eq!(event_by(&left, 1.0), None);
+    }
+
+    #[test]
+    fn a_restricted_time_is_the_event_or_censoring_time_and_undetermined_inside_an_interval() {
+        assert_eq!(restricted_time(&O::ExactEvent { time: 1.5 }), Some(1.5));
+        assert_eq!(
+            restricted_time(&O::DetectedAtVisit { time: 2.0 }),
+            Some(2.0)
+        );
+        assert_eq!(restricted_time(&O::Interpolated { time: 2.5 }), Some(2.5));
+        assert_eq!(
+            restricted_time(&O::RightCensored { time: 12.0 }),
+            Some(12.0)
+        );
+        assert_eq!(restricted_time(&O::AlreadyMetAtStart), Some(0.0));
+        assert_eq!(
+            restricted_time(&O::IntervalCensored {
+                lower: 1.0,
+                upper: 2.0
+            }),
+            None
+        );
+        assert_eq!(restricted_time(&O::LeftCensored { upper: 2.0 }), None);
+    }
+}

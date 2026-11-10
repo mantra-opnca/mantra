@@ -320,3 +320,67 @@ fn a_purely_discrete_request_has_nothing_to_optimize() {
     .to_string();
     assert!(error.contains("discrete"), "{error}");
 }
+
+#[test]
+fn an_absolute_squared_error_recovers_the_least_squares_dose() {
+    // Minimising mean (D a_i - T)^2 over D: D* = T sum(a_i) / sum(a_i^2).
+    let target: f64 = 40.0;
+    let a: Vec<f64> = WTS.iter().map(|w| unit_auc(*w)).collect();
+    let expected = target * a.iter().sum::<f64>() / a.iter().map(|x| x * x).sum::<f64>();
+    let criterion = json!({"id": "auc", "role": "objective",
+        "statistic": {"kind": "target_loss", "metric": metric(json!({"kind": "integral"})),
+                       "error": "absolute", "target": target, "reduction": "mean_squared_error"}});
+    let report = run(request(
+        json!({"kind": "optimize", "metric": {"kind": "objective_gauss_newton"}}),
+        json!([criterion]),
+    ));
+    let start = &report.optimization.as_ref().unwrap().starts[0];
+    assert!(start.converged, "{:?}", start.reason);
+    assert_eq!(start.hessian_model_used, "gauss_newton");
+    let dose = start.final_point["dose"][0];
+    assert!(
+        (dose - expected).abs() < 1e-5 * expected,
+        "{dose} vs closed form {expected}"
+    );
+}
+
+#[test]
+fn a_mean_absolute_error_has_no_gauss_newton_form_and_takes_the_metric_as_its_curvature() {
+    let target: f64 = 40.0;
+    let criterion = json!({"id": "auc", "role": "objective",
+        "statistic": {"kind": "target_loss", "metric": metric(json!({"kind": "integral"})),
+                       "error": "relative", "target": target,
+                       "reduction": "mean_absolute_error"}});
+    let report = run(request(
+        json!({"kind": "optimize", "metric": {"kind": "objective_gauss_newton"},
+               "max_iterations": 20}),
+        json!([criterion]),
+    ));
+    let optimization = report.optimization.as_ref().unwrap();
+    let start = &optimization.starts[0];
+    assert_eq!(
+        start.hessian_model_used,
+        "gauss_newton_with_metric_fallback"
+    );
+    assert!(
+        optimization
+            .note
+            .ends_with("Some objective criterion has no Gauss-Newton form and used the metric as its curvature."),
+        "{}",
+        optimization.note
+    );
+    // The search does not increase the loss from its start (D = 20).
+    let a: Vec<f64> = WTS.iter().map(|w| unit_auc(*w)).collect();
+    let mae = |d: f64| {
+        a.iter()
+            .map(|x| (d * x - target).abs() / target)
+            .sum::<f64>()
+            / 12.0
+    };
+    let cost = start.cost.unwrap();
+    assert!(
+        (cost - mae(start.final_point["dose"][0])).abs() < 1e-6,
+        "the reported cost is the MAE at the final point"
+    );
+    assert!(cost <= mae(20.0) + 1e-12, "{cost} vs start {}", mae(20.0));
+}

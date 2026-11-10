@@ -1520,4 +1520,83 @@ mod tests {
                 .contains("dose tag 'form' has undeclared missing state 'UNRECORDED'")
         );
     }
+
+    /// Every declaration group checks its own numeric unit, bounds and missing states, naming
+    /// the group and the id; one refusal per group, against a declaration set that validates.
+    #[test]
+    fn each_declaration_group_checks_its_values_and_missing_states() {
+        let numeric = |unit: &str, lower, upper| DeclaredValueType::Numeric {
+            unit: unit.into(),
+            lower,
+            upper,
+        };
+        let repeated = || MissingnessDeclaration::ExplicitStates {
+            states: vec!["lost".into(), "lost".into()],
+        };
+        let valid = EventDeclarations {
+            dose_tags: vec![DoseTagDeclaration {
+                id: "form".into(),
+                levels: vec!["tablet".into()],
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            summary_statistics: vec![SummaryStatisticDeclaration {
+                id: "n".into(),
+                value: numeric("1", Some(1.0), None),
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            covariates: vec![categorical_covariate()],
+            measured_covariates: vec![MeasuredCovariateDeclaration {
+                id: "WT".into(),
+                value: numeric("kg", Some(0.0), None),
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..Default::default()
+        };
+        valid.validate().unwrap();
+        let refused = |edit: &dyn Fn(&mut EventDeclarations), expected: &str| {
+            let mut declarations = valid.clone();
+            edit(&mut declarations);
+            let error = declarations.validate().unwrap_err().to_string();
+            assert!(error.contains(expected), "`{error}` lacks `{expected}`");
+        };
+        refused(
+            &|d| d.dose_tags[0].missingness = repeated(),
+            "dose tag 'form' missing states contain duplicate label 'lost'",
+        );
+        refused(
+            &|d| d.summary_statistics[0].value = numeric("1", Some(5.0), Some(2.0)),
+            "summary statistic 'n' numeric",
+        );
+        refused(
+            &|d| d.summary_statistics[0].missingness = repeated(),
+            "summary statistic 'n' missing states contain duplicate label 'lost'",
+        );
+        refused(
+            &|d| d.covariates[0].missingness = repeated(),
+            "covariate 'sex' missing states contain duplicate label 'lost'",
+        );
+        refused(
+            &|d| {
+                d.covariates[0].missingness = MissingnessDeclaration::ExplicitStates {
+                    states: vec!["MALE".into()],
+                }
+            },
+            "covariate 'sex' missing state 'MALE' collides with a declared level",
+        );
+        refused(
+            &|d| {
+                let again = d.measured_covariates[0].clone();
+                d.measured_covariates.push(again);
+            },
+            "measured covariate id 'WT' must be nonempty and unique",
+        );
+        refused(
+            &|d| d.measured_covariates[0].value = numeric(" ", None, None),
+            "measured covariate 'WT' numeric unit cannot be empty",
+        );
+        refused(
+            &|d| d.measured_covariates[0].missingness = repeated(),
+            "measured covariate 'WT' missing states contain duplicate label 'lost'",
+        );
+    }
 }

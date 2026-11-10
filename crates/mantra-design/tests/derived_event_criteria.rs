@@ -223,3 +223,114 @@ fn a_criterion_on_a_declared_series_reads_it() {
         / WTS.len() as f64;
     assert!((value_of(&report, 0, "mean_decrease") - want).abs() < 1e-9);
 }
+
+#[test]
+fn a_count_quantile_interpolates_between_the_sorted_subject_counts() {
+    let c = 3.0;
+    let crossing =
+        || metric(json!({"kind": "crossing_count", "threshold": c, "direction": "either"}));
+    let criteria = vec![
+        json!({"id": "objective", "role": "objective", "direction": "minimize",
+               "statistic": {"kind": "expected_count", "metric": crossing()}}),
+        report_criterion(
+            "q30",
+            json!({"kind": "count_quantile", "probability": 0.3, "metric": crossing()}),
+        ),
+        report_criterion(
+            "q100",
+            json!({"kind": "count_quantile", "probability": 1.0, "metric": crossing()}),
+        ),
+    ];
+    let doses = [20.0, 60.0];
+    let report = run(request(&doses, criteria)).unwrap();
+    for (candidate, &dose) in doses.iter().enumerate() {
+        let mut counts: Vec<f64> = WTS.iter().map(|w| crossings(*w, dose, c) as f64).collect();
+        counts.sort_by(f64::total_cmp);
+        // Type-7 quantile: position p (n - 1) between the order statistics.
+        let position = 0.3 * (counts.len() - 1) as f64;
+        let lo = position.floor() as usize;
+        let want = counts[lo] + (position - lo as f64) * (counts[lo + 1] - counts[lo]);
+        assert!((value_of(&report, candidate, "q30") - want).abs() < 1e-12);
+        assert_eq!(value_of(&report, candidate, "q100"), counts[11]);
+    }
+}
+
+#[test]
+fn each_reduction_reads_only_its_output_type_and_says_which_reduction_fits() {
+    let refusal = |statistic: Value| {
+        run(request(
+            &[100.0],
+            vec![
+                json!({"id": "bad", "role": "objective", "direction": "minimize",
+                        "statistic": statistic}),
+            ],
+        ))
+        .unwrap_err()
+        .to_string()
+    };
+    let count = metric(json!({"kind": "crossing_count", "threshold": 3.0, "direction": "either"}));
+    let auc = metric(json!({"kind": "integral"}));
+    let series = metric(json!({"kind": "series_values", "times": [2.0, 6.0]}));
+    let error = refusal(
+        json!({"kind": "target_loss", "metric": count, "error": "absolute",
+                               "target": 1.0, "reduction": "rmse"}),
+    );
+    assert!(
+        error.contains("target_loss does not read a")
+            && error.contains(
+                "(a count is reduced by expected_count, zero_event_probability or count_quantile)"
+            ),
+        "{error}"
+    );
+    let error = refusal(json!({"kind": "metric_summary", "summary": "mean", "metric": series}));
+    assert!(
+        error.contains("(read one time of a series with value_at_time)"),
+        "{error}"
+    );
+    let error = refusal(json!({"kind": "count_quantile", "probability": 0.5, "metric": auc}));
+    assert!(
+        error.contains("criterion `bad`: a count reduction does not read a"),
+        "{error}"
+    );
+    let error = refusal(json!({"kind": "event_probability", "time": 2.0,
+                               "metric": metric(json!({"kind": "integral"}))}));
+    assert!(
+        error.contains("event_probability does not read a"),
+        "{error}"
+    );
+    let error = refusal(json!({"kind": "restricted_mean_event_time",
+                               "metric": metric(json!({"kind": "integral"}))}));
+    assert!(
+        error.contains("restricted_mean_event_time does not read a"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_count_quantile_probability_and_an_event_probability_time_are_checked() {
+    let ttc = json!({"kind": "time_to_condition", "origin": 0.0, "origin_event_side": "after",
+                     "horizon": 12.0, "horizon_event_side": "before",
+                     "condition": {"comparison": "greater_than_or_equal", "threshold": 3.0}});
+    let count = metric(json!({"kind": "crossing_count", "threshold": 3.0, "direction": "either"}));
+    let refusal = |statistic: Value| {
+        run(request(
+            &[100.0],
+            vec![
+                json!({"id": "bad", "role": "objective", "direction": "minimize",
+                        "statistic": statistic}),
+            ],
+        ))
+        .unwrap_err()
+        .to_string()
+    };
+    let error = refusal(json!({"kind": "count_quantile", "probability": 1.5, "metric": count}));
+    assert!(
+        error.contains("criterion `bad`: a count quantile's probability lies in [0, 1]"),
+        "{error}"
+    );
+    let error = refusal(json!({"kind": "event_probability", "time": -1.0, "metric": metric(ttc)}));
+    assert!(
+        error.contains("criterion `bad`: event_probability's time is a finite time since origin"),
+        "{error}"
+    );
+}

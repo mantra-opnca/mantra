@@ -1,0 +1,370 @@
+//! Requests are refused by name before any work: the directional profile's direction and grid, the
+//! local-sensitivity request's schema, parameters, scales and derived-metric target, and the
+//! surface engine's axes and extra starts. Each case edits a request that is accepted, and the
+//! derived-metric evaluand is run end to end against the closed-form AUC `D / CL`.
+
+use mantra_data::compile_event_document;
+use mantra_explore::*;
+use mantra_model::{load_model_package, RuntimePolicy};
+use serde_json::json;
+
+const DOSE: f64 = 100.0;
+const CL: f64 = 4.2;
+
+fn lineage() -> Lineage {
+    Lineage {
+        model_sha256: "m".into(),
+        events_sha256: "e".into(),
+        request_sha256: "r".into(),
+        runtime_policy_sha256: "p".into(),
+        engine_version: "test".into(),
+    }
+}
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/../../validation/explore/fixtures/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+fn plan_and_population() -> (
+    mantra_model::ExecutableModelPlan,
+    mantra_data::SegmentedPopulation,
+) {
+    let package = load_model_package(&fixture("simple.model.json"))
+        .unwrap()
+        .package;
+    let plan = package.compile().unwrap();
+    let document = mantra_data::load_event_document(&fixture("simple.events.json"))
+        .unwrap()
+        .document;
+    (plan, compile_event_document(&document).unwrap())
+}
+
+// ---------------------------------------------------------------- directional profile request
+
+fn directional() -> DirectionalProfileRequest {
+    DirectionalProfileRequest {
+        schema_version: DIRECTIONAL_PROFILE_REQUEST_SCHEMA.into(),
+        direction: vec![
+            DirectionComponent {
+                coordinate: "x".into(),
+                component: 1.0,
+            },
+            DirectionComponent {
+                coordinate: "y".into(),
+                component: -1.0,
+            },
+        ],
+        half_range: 1.0,
+        points_per_side: 2,
+        profile: ProfilePolicy::default(),
+        marginal_approximation: Default::default(),
+    }
+}
+
+#[test]
+fn a_directional_request_is_refused_by_name_for_each_defect() {
+    directional()
+        .validate()
+        .expect("the base request validates");
+    let refused = |edit: &dyn Fn(&mut DirectionalProfileRequest)| {
+        let mut r = directional();
+        edit(&mut r);
+        r.validate().expect_err("refused")
+    };
+    assert!(
+        refused(&|r| r.schema_version = "v0".into()).contains("unsupported schema_version \"v0\"")
+    );
+    assert_eq!(
+        refused(&|r| r.direction.clear()),
+        "a directional profile needs a non-empty direction"
+    );
+    assert_eq!(
+        refused(&|r| r.direction[1].component = f64::NAN),
+        "direction component \"y\" is not finite"
+    );
+    assert_eq!(
+        refused(&|r| r.direction[1].coordinate = "x".into()),
+        "direction names coordinate \"x\" twice"
+    );
+    for half_range in [0.0, -1.0, f64::INFINITY] {
+        assert_eq!(
+            refused(&|r| r.half_range = half_range),
+            "half_range must be positive and finite"
+        );
+    }
+    assert_eq!(
+        refused(&|r| r.points_per_side = 0),
+        "points_per_side must be positive"
+    );
+    assert!(refused(&|r| r.profile.extra_starts = vec![ProfileStart {
+        label: "a".into(),
+        values: vec![],
+    }])
+    .contains("cannot honour chart-coordinate bounds or extra starts"));
+}
+
+// ---------------------------------------------------------------- local-sensitivity request
+
+fn sensitivity() -> serde_json::Value {
+    json!({
+        "schema_version": "mantra.local-sensitivity-request/v1alpha1",
+        "anchor": {"kind": "model"},
+        "target": {"kind": "derived_metrics", "finite_difference_step": 1e-4, "request": {
+            "schema_version": "mantra.derived-metric-request/v1alpha1",
+            "target": {"endpoint": "DV"},
+            "trajectory": {"kind": "continuous_prediction",
+                           "window": {"start": 0.0, "end": 200.0}, "event_side": "after"},
+            "metrics": [{"id": "auc", "kind": "integral"}],
+            "population": {"kind": "typical"}}},
+        "parameters": ["CL", "V"],
+        "definition": {"kind": "scaled", "scales": {"CL": 2.0, "V": 1.0}},
+        "chart": "model_chart",
+    })
+}
+
+fn sensitivity_refusal(edit: impl Fn(&mut serde_json::Value)) -> String {
+    let mut value = sensitivity();
+    edit(&mut value);
+    let request: SensitivityRequest = serde_json::from_value(value).unwrap();
+    request.validate().expect_err("refused")
+}
+
+#[test]
+fn a_local_sensitivity_request_is_refused_by_name_for_each_defect() {
+    let request: SensitivityRequest = serde_json::from_value(sensitivity()).unwrap();
+    request.validate().expect("the base request validates");
+    assert!(sensitivity_refusal(|r| r["schema_version"] = json!("v0"))
+        .contains("unsupported local-sensitivity request schema_version `v0`"));
+    assert_eq!(
+        sensitivity_refusal(|r| r["parameters"] = json!([])),
+        "`parameters`, when given, must name at least one parameter"
+    );
+    assert_eq!(
+        sensitivity_refusal(|r| r["definition"]["scales"]["V"] = json!(0.0)),
+        "scale for `V` must be finite and positive"
+    );
+    assert!(sensitivity_refusal(|r| {
+        r["target"]["request"]["population"] = json!({"kind": "population", "draws": 10})
+    })
+    .contains("defined for `population: typical` only"));
+    assert!(sensitivity_refusal(|r| {
+        r["target"]["request"]["metrics"] = json!([
+            {"id": "auc", "kind": "integral"},
+            {"id": "n", "kind": "crossing_count", "threshold": 3.0, "direction": "either"}])
+    })
+    .starts_with("metric n is not a real-valued metric"));
+    for step in [0.0, -1e-4] {
+        assert_eq!(
+            sensitivity_refusal(|r| r["target"]["finite_difference_step"] = json!(step)),
+            "`finite_difference_step` must be finite and positive"
+        );
+    }
+}
+
+#[test]
+fn a_parameter_listed_twice_is_refused_at_resolution() {
+    let (plan, population) = plan_and_population();
+    let mut value = sensitivity();
+    value["parameters"] = json!(["CL", "V", "CL"]);
+    let request: SensitivityRequest = serde_json::from_value(value).unwrap();
+    let error = run_sensitivity(
+        &plan,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        lineage(),
+        "model",
+    )
+    .unwrap_err();
+    assert_eq!(error, "parameter `CL` is listed twice");
+}
+
+// ---------------------------------------------------------------- surface engine
+
+fn quad(c: &[f64]) -> Result<f64, String> {
+    Ok(c.iter().map(|x| x * x).sum())
+}
+
+fn surface(request: &ExplorationRequest) -> Result<Exploration, String> {
+    let natural = |c: &[f64]| Ok(c.to_vec());
+    let ctx = SurfaceContext {
+        anchor_kind: "model".into(),
+        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+        anchor: vec![0.0; 3],
+        charts: vec!["identity".into(); 3],
+        evaluand_description: "analytic quadratic".into(),
+        gradient_objective: None,
+        random_effect_treatment: "none".into(),
+        objective: &quad,
+        blocks: None,
+        natural: &natural,
+        gradient: None,
+        metric: None,
+        metric_description: String::new(),
+    };
+    explore_surface(request, &ctx, lineage())
+}
+
+fn axis(coordinate: &str) -> AxisSpec {
+    AxisSpec {
+        coordinate: coordinate.into(),
+        range: Some(AxisRange::ChartAbsolute {
+            min: -1.0,
+            max: 1.0,
+        }),
+    }
+}
+
+fn exploration(axes: Vec<AxisSpec>, nuisance: NuisanceTreatment) -> ExplorationRequest {
+    ExplorationRequest {
+        schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
+        marginal_approximation: Default::default(),
+        anchor: AnchorSpec::Model,
+        axes,
+        nuisance_treatment: nuisance,
+        evaluands: vec![EvaluandSpec {
+            id: "nll".into(),
+            kind: EvaluandKind::LaplaceContinuousObservedNll,
+            metric: None,
+            derived_metric: None,
+        }],
+        design: DesignSpec::TensorGrid {
+            points_per_axis: 3,
+            max_candidates: 1000,
+        },
+        summaries: vec![],
+    }
+}
+
+fn profiled(profile: ProfilePolicy) -> NuisanceTreatment {
+    NuisanceTreatment::Profiled { profile }
+}
+
+#[test]
+fn the_surface_engine_refuses_repeated_axes_and_malformed_starts() {
+    // Accepted: one axis, profiled with the defaults.
+    let out = surface(&exploration(
+        vec![axis("x")],
+        profiled(ProfilePolicy::default()),
+    ))
+    .unwrap();
+    assert_eq!(out.points.len(), 3);
+    for p in &out.points {
+        let x = p.axis_values[0];
+        assert!((p.value.unwrap() - x * x).abs() < 1e-10);
+    }
+
+    assert_eq!(
+        surface(&exploration(
+            vec![axis("x"), axis("x")],
+            NuisanceTreatment::HeldAtAnchor
+        ))
+        .unwrap_err(),
+        "axes must name distinct coordinates"
+    );
+    for tolerance in [-1.0, f64::NAN] {
+        assert_eq!(
+            surface(&exploration(
+                vec![axis("x")],
+                profiled(ProfilePolicy {
+                    start_agreement_tolerance: tolerance,
+                    ..ProfilePolicy::default()
+                })
+            ))
+            .unwrap_err(),
+            "start_agreement_tolerance must be finite and non-negative"
+        );
+    }
+    let start = |values: Vec<(&str, f64)>| ProfileStart {
+        label: "s".into(),
+        values: values
+            .into_iter()
+            .map(|(c, v)| NuisanceValue {
+                coordinate: c.into(),
+                value: v,
+            })
+            .collect(),
+    };
+    for values in [vec![("y", 1.0), ("y", 2.0)], vec![("z", f64::INFINITY)]] {
+        let coordinate = values[0].0;
+        let error = surface(&exploration(
+            vec![axis("x")],
+            profiled(ProfilePolicy {
+                extra_starts: vec![start(values)],
+                ..ProfilePolicy::default()
+            }),
+        ))
+        .unwrap_err();
+        assert_eq!(
+            error,
+            format!("start \"s\": \"{coordinate}\" is repeated or not finite")
+        );
+    }
+}
+
+// ---------------------------------------------------------------- derived-metric evaluand
+
+fn auc_request(metric: &str, points: usize) -> ExplorationRequest {
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&fixture("evaluand_auc.request.json")).unwrap();
+    value["design"]["points_per_axis"] = json!(points);
+    value["evaluands"][0]["derived_metric"]["metric"] = json!(metric);
+    value["evaluands"][0]["derived_metric"]["request"]["metrics"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "never", "kind": "first_crossing",
+                     "threshold": 1.0e6, "direction": "rising"}));
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn a_derived_metric_evaluand_is_the_closed_form_auc_at_every_point() {
+    let (plan, population) = plan_and_population();
+    let out = run_exploration(
+        &plan,
+        &population,
+        &auc_request("auc", 3),
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .unwrap();
+    assert_eq!(out.points.len(), 3);
+    for p in &out.points {
+        // The axis is log CL offset from the anchor: AUC = D / CL at each point, independently.
+        let cl = mantra_types::math::exp(p.axis_values[0]);
+        assert!((cl / CL - 1.0).abs() < 0.5, "axis is the log of CL: {cl}");
+        let want = DOSE / cl;
+        let got = p.value.expect("every point evaluates");
+        assert!((got - want).abs() < 1e-4 * want, "{got} vs {want}");
+    }
+    let description = serde_json::to_string(&out.report).unwrap();
+    assert!(description.contains("#64 derived metric"), "{description}");
+
+    // A metric with no value (a crossing that never happens) is an evaluation_failed row, never a
+    // number, and stays in the denominator.
+    let out = run_exploration(
+        &plan,
+        &population,
+        &auc_request("never", 2),
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .unwrap();
+    assert_eq!(out.points.len(), 2);
+    for p in &out.points {
+        assert_eq!(p.status, PointStatus::EvaluationFailed);
+        assert!(p.value.is_none());
+        let failure = p.failure.as_deref().unwrap();
+        assert!(
+            failure.starts_with("derived metric status ")
+                && failure.ends_with(": no value is reported"),
+            "{failure}"
+        );
+    }
+    assert_eq!(out.report.denominators.failed, 2);
+}

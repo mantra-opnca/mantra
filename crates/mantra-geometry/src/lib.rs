@@ -2156,6 +2156,87 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, load_event_document};
 
+    /// Every unit variant's provenance label is the kind's own serde name, and each parameterized
+    /// kind names its parameters (a non-default grid factor only when it is not the default).
+    #[test]
+    fn information_kind_labels_mirror_the_wire_names_and_name_their_parameters() {
+        use mantra_information::first_order_marginal::FirstOrderInformationVariant;
+        use mantra_information::linearization::LinearizationPoint;
+        use mantra_model::GridFactor;
+        use InformationKind::*;
+        for kind in [
+            IndividualExpectedFimAtEtaZero,
+            ConditionalGaussNewton,
+            PopulationExpectedCurvatureNllObservedHessian,
+            PopulationObservedHessian,
+            SubjectScoreOuterProduct,
+            OmegaExpectedInformationLogCholesky,
+            ResidualExpectedInformationLogPositive,
+            PopulationConditionalNllObservedHessian,
+            PopulationLaplaceNllObservedHessian,
+            MonteCarloExpectedFim,
+            LaplaceExpectedScoreInformation,
+            PopulationMixtureLaplaceNllObservedHessian,
+            FixedEffectExpectedFimAtLatentZero,
+            FixedEffectConditionalGaussNewtonLatentModes,
+            VarianceComponentExpectedInformationLogCholesky,
+        ] {
+            let wire = serde_json::to_value(kind).unwrap();
+            assert_eq!(
+                Some(information_kind_label(kind).as_str()),
+                wire.as_str(),
+                "{kind:?}"
+            );
+        }
+        let five = std::num::NonZeroUsize::new(5).unwrap();
+        for (kind, expected) in [
+            (
+                PopulationAgqNllObservedHessian {
+                    nodes_per_dimension: five,
+                    grid_factor: GridFactor::LowerCholeskyOfInverse,
+                },
+                "population_agq_nll_observed_hessian_5_nodes",
+            ),
+            (
+                PopulationAgqNllObservedHessian {
+                    nodes_per_dimension: five,
+                    grid_factor: GridFactor::InverseTransposeCholesky,
+                },
+                "population_agq_nll_observed_hessian_5_nodes_inverse_transpose_cholesky",
+            ),
+            (
+                PopulationMixtureAgqNllObservedHessian {
+                    nodes_per_dimension: five,
+                    grid_factor: GridFactor::InverseTransposeCholesky,
+                },
+                "population_mixture_agq_nll_observed_hessian_5_nodes_inverse_transpose_cholesky",
+            ),
+            (
+                FirstOrderFisherRao {
+                    variant: FirstOrderInformationVariant::BlockDiagonal,
+                    linearization: LinearizationPoint::Zero,
+                },
+                "first_order_fisher_rao_block_diagonal",
+            ),
+            (
+                FirstOrderFisherRao {
+                    variant: FirstOrderInformationVariant::Full,
+                    linearization: LinearizationPoint::ConditionalMode,
+                },
+                "first_order_conditional_fisher_rao_full",
+            ),
+            (
+                PriorMomentGaussianFisherRao {
+                    variant: FirstOrderInformationVariant::Full,
+                    points_per_dimension: 3,
+                },
+                "prior_moment_gaussian_fisher_rao_full_3_points",
+            ),
+        ] {
+            assert_eq!(information_kind_label(kind), expected, "{kind:?}");
+        }
+    }
+
     /// Issue #52: geometry has no Π block, so an occasion-level model is rejected up front.
     #[test]
     fn geometry_rejects_occasion_level_random_effects() {

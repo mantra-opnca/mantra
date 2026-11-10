@@ -60,6 +60,21 @@ fn analyze_geometry_names_each_information_kind_it_does_not_consume() {
             InformationKind::VarianceComponentExpectedInformationLogCholesky,
             "does not support VarianceComponentExpectedInformationLogCholesky",
         ),
+        (
+            InformationKind::PopulationExpectedCurvatureNllObservedHessian,
+            "does not consume PopulationExpectedCurvatureNllObservedHessian",
+        ),
+        (
+            InformationKind::LaplaceExpectedScoreInformation,
+            "does not consume LaplaceExpectedScoreInformation",
+        ),
+        (
+            InformationKind::PriorMomentGaussianFisherRao {
+                variant: FirstOrderInformationVariant::Full,
+                points_per_dimension: 3,
+            },
+            "does not consume PriorMomentGaussianFisherRao",
+        ),
     ] {
         let message = refusal(kind);
         assert!(message.contains(expected), "{kind:?}: {message}");
@@ -83,6 +98,10 @@ fn the_mixture_s_adaptive_kind_differentiates_its_own_adaptive_objective() {
     assert_eq!(
         objective_approximation(InformationKind::PopulationLaplaceNllObservedHessian),
         MarginalApproximation::LaplaceContinuous
+    );
+    assert_eq!(
+        objective_approximation(InformationKind::PopulationExpectedCurvatureNllObservedHessian),
+        MarginalApproximation::LaplaceExpectedCurvatureContinuous
     );
 }
 
@@ -133,6 +152,95 @@ fn an_unusable_request_is_refused_by_the_setting_it_names() {
     assert!(GeometryRequest {
         profile_probes: Some(ProfileProbeRequest::default()),
         ..GeometryRequest::default()
+    }
+    .validate()
+    .is_ok());
+}
+
+#[test]
+fn an_unusable_curvature_request_is_refused_by_the_setting_it_names() {
+    use mantra_geometry::curvature::{CurvatureRequest, MetricRegularization};
+    let base = CurvatureRequest::default();
+    let cases: Vec<(CurvatureRequest, &str)> = vec![
+        (
+            CurvatureRequest {
+                metric_derivative_step: 0.0,
+                ..base.clone()
+            },
+            "curvature.metric_derivative_step must be positive and finite",
+        ),
+        (
+            CurvatureRequest {
+                stability_tolerance: f64::INFINITY,
+                ..base.clone()
+            },
+            "curvature.stability_tolerance must be positive and finite",
+        ),
+        (
+            CurvatureRequest {
+                stability_absolute_floor: -1.0,
+                ..base.clone()
+            },
+            "curvature.stability_absolute_floor must be positive and finite",
+        ),
+        (
+            CurvatureRequest {
+                refinement_factor: 1.0,
+                ..base.clone()
+            },
+            "curvature.refinement_factor must be finite and greater than 1",
+        ),
+        (
+            CurvatureRequest {
+                direction_count: 0,
+                ..base.clone()
+            },
+            "curvature.direction_count must be positive",
+        ),
+        (
+            CurvatureRequest {
+                geodesic_information_distance: Some(f64::NAN),
+                ..base.clone()
+            },
+            "curvature.geodesic_information_distance must be positive and finite",
+        ),
+        (
+            CurvatureRequest {
+                max_path_samples: 1,
+                ..base.clone()
+            },
+            "max_path_samples >= 2",
+        ),
+        (
+            CurvatureRequest {
+                geodesic_integration_steps: 0,
+                ..base.clone()
+            },
+            "curvature.geodesic_integration_steps must be positive",
+        ),
+        (
+            CurvatureRequest {
+                regularization: MetricRegularization::Ridge { lambda: 0.0 },
+                ..base.clone()
+            },
+            "curvature ridge lambda must be positive and finite",
+        ),
+    ];
+    for (request, expected) in cases {
+        // Through the geometry request, which validates its curvature section.
+        let message = GeometryRequest {
+            curvature: Some(request),
+            ..GeometryRequest::default()
+        }
+        .validate()
+        .unwrap_err()
+        .to_string();
+        assert!(message.contains(expected), "{expected}: {message}");
+    }
+    assert!(CurvatureRequest {
+        geodesic_information_distance: None,
+        regularization: MetricRegularization::Ridge { lambda: 1e-6 },
+        ..base
     }
     .validate()
     .is_ok());

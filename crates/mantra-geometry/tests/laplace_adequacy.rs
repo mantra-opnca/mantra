@@ -235,3 +235,60 @@ fn the_predicted_total_gain_tracks_the_grid_and_degrades_as_the_posterior_depart
         "the relative error should not shrink as the posterior departs from Gaussian: {errors:?}"
     );
 }
+
+fn refusal(plan: &ExecutableModelPlan, people: &SegmentedPopulation) -> String {
+    analyze_laplace_adequacy(plan, people, &policy(), None::<usize>)
+        .expect_err("the request is refused")
+        .to_string()
+}
+
+#[test]
+fn a_population_without_subjects_a_mixture_and_a_held_zero_variance_are_refused_by_name() {
+    let plan = skewed_plan(0.3, 10.0);
+    let people = population(&[("a", &[(2.0, 55.0), (9.0, 22.0)])], 100.0);
+    assert!(analyze_laplace_adequacy(&plan, &people, &policy(), None::<usize>).is_ok());
+
+    let empty = SegmentedPopulation {
+        subjects: Vec::new(),
+        total_records: 0,
+        ..people.clone()
+    };
+    assert!(
+        refusal(&plan, &empty).contains("population contains zero subjects"),
+        "{}",
+        refusal(&plan, &empty)
+    );
+
+    let held = mantra_model::held::HeldParameters {
+        omega: vec![mantra_model::held::CompiledHeldGroup {
+            indices: vec![0],
+            zero: true,
+        }],
+        ..Default::default()
+    };
+    let held_plan = skewed_plan(0.0, 10.0).with_held_parameters(&held).unwrap();
+    let message = refusal(&held_plan, &people);
+    assert!(
+        message.contains(
+            "analyze_laplace_adequacy does not support held-zero random-effect variances"
+        ),
+        "{message}"
+    );
+
+    let mixture = load_model_package(
+        &std::fs::read(format!(
+            "{}/../../validation/population_mixture/fixtures/two_class_recovery.model.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let message = refusal(&mixture, &people);
+    assert!(
+        message.contains("analyze_laplace_adequacy does not support population_mixture"),
+        "{message}"
+    );
+}

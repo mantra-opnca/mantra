@@ -636,3 +636,34 @@ pub(crate) fn simulate_and_estimate(
         ],
     })
 }
+
+#[cfg(test)]
+mod summary_tests {
+    use super::{median, statistics};
+
+    #[test]
+    fn recovery_statistics_are_none_without_replicates_and_hand_computed_with_them() {
+        let empty = statistics(&[]);
+        assert_eq!(empty.count, 0);
+        assert!(empty.bias.is_none() && empty.rmse.is_none() && empty.sd.is_none());
+        assert!(empty.bias_mc_error.is_none());
+        // One replicate: a bias and an RMSE, no spread.
+        let one = statistics(&[-2.0]);
+        assert_eq!((one.bias, one.rmse, one.sd), (Some(-2.0), Some(2.0), None));
+        assert!(one.bias_mc_error.is_none());
+        // Errors 1, 2, 6: mean 3, RMSE sqrt(41/3), SD sqrt(14/2), MC error SD / sqrt(3).
+        let three = statistics(&[1.0, 2.0, 6.0]);
+        assert_eq!(three.count, 3);
+        assert_eq!(three.bias, Some(3.0));
+        assert!((three.rmse.unwrap() - (41.0f64 / 3.0).sqrt()).abs() < 1e-15);
+        assert!((three.sd.unwrap() - 7.0f64.sqrt()).abs() < 1e-15);
+        assert!((three.bias_mc_error.unwrap() - (7.0f64 / 3.0).sqrt()).abs() < 1e-15);
+    }
+
+    #[test]
+    fn the_median_is_the_middle_value_or_the_mean_of_the_middle_two() {
+        assert_eq!(median(Vec::new()), None);
+        assert_eq!(median(vec![5.0, 1.0, 3.0]), Some(3.0));
+        assert_eq!(median(vec![4.0, 1.0, 3.0, 10.0]), Some(3.5));
+    }
+}
