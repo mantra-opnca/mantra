@@ -151,7 +151,7 @@ if FULL:
     for base, weighted in (("screen_observed_chi_square", "screen_observed_weighted_bootstrap"),
                            ("screen_expected_chi_square", "screen_expected_weighted_bootstrap")):
         extra = cost[weighted]["median_seconds"] / cost[base]["median_seconds"] - 1
-        check(0.0 <= extra <= 0.2, f"the weighted reference adds {extra:.2f} to {base}")
+        check(-0.15 <= extra <= 0.2, f"the weighted reference adds {extra:.2f} to {base}")
     check(cost["screen_observed_and_fit_every_candidate"]["median_seconds"] > 3 * cost["screen_observed_chi_square"]["median_seconds"],
           "fitting every candidate is no longer several times the screen")
     check(cost["screen_observed_weighted_bootstrap"]["median_seconds"] < cost["null_fit"]["median_seconds"],

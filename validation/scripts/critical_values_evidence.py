@@ -81,7 +81,7 @@ STATISTICS = ["rao_observed_chi", "rao_observed_weighted", "rao_expected_chi", "
               "robust_chi", "lrt_chi", "lrt_weighted_observed", "lrt_weighted_expected"]
 
 
-def request(information, reference, confirm):
+def request(information, reference, confirm, draws=None):
     spline = {"kind": "restricted_cubic_spline", "knots": {"kind": "quantiles", "quantiles": [0.1, 0.5, 0.9]}}
     document = {
         "schema_version": "mantra.covariate-screening-request/v1alpha1",
@@ -92,7 +92,7 @@ def request(information, reference, confirm):
     }
     if reference:
         document["gate"]["reference"] = {"kind": "weighted_chi_square",
-                                         "bootstrap": {"draws": BOOTSTRAP_DRAWS, "seed": 195}}
+                                         "bootstrap": {"draws": draws or BOOTSTRAP_DRAWS, "seed": 195}}
     if confirm:
         document["confirm"] = {"select": {"kind": "top", "count": 12}, "optimizer": "rtr",
                                "fit": {"max_iterations": 300}}
@@ -412,7 +412,8 @@ def main():
     evidence_provenance.stamp(report, ROOT)
     write_json(evidence_tier.report_path(REP, "study", MODE), report)
     write_json(FIX / "null.model.json", null_model())
-    write_json(FIX / "screen.request.json", request({"kind": "observed_hessian"}, True, True))
+    # The fixture is the full tier's request whichever tier wrote it.
+    write_json(FIX / "screen.request.json", request({"kind": "observed_hessian"}, True, True, draws=200))
     print("wrote", evidence_tier.report_path(REP, "study", MODE))
 
 

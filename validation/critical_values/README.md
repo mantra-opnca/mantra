@@ -378,7 +378,7 @@ statistic already computed; its bootstrap resamples scores and solves nothing.
 | screen observed and fit every candidate | 0.361 | 27.7 | 5 of 5 |
 <!-- cost:end -->
 
-A screen needs the null fit and no alternative fit; the weighted reference adds 3 to 15% to it.
+A screen needs the null fit and no alternative fit; the weighted reference adds at most about 10% to it (nothing measurable for the observed Hessian).
 Fitting every candidate (the conventional control) is several times the screen on this model, and
 the offline benchmark is hundreds of fits per cell.
 
