@@ -30,11 +30,11 @@ All three converged (`mantra fit ... --optimizer rtr --max-iterations 200`):
 | objective | 44.188521 | 44.188521 | (different problem: Ka also free) |
 | Ka | **1.0** (held, unchanged) | *(not a parameter)* | 1.19577 (fitted) |
 | CL | 3.77360600 | **3.77360600** | 3.82032097 |
-| V | 20.86951152 | **20.86951152** | 22.98944941 |
+| V | 20.86951152 | **20.86951152** | 22.98944943 |
 | SIGMA_ADD | 0.05013347 | **0.05013347** | 0.04649601 |
 | SIGMA_PROP | 0.11307420 | **0.11307420** | 0.10330664 |
 | Omega(ETA_CL) (variance) | 0.07221928 | **0.07221928** | 0.07341121 |
-| Omega(ETA_V) (variance) | 0.16889628 | **0.16889628** | 0.16342601 |
+| Omega(ETA_V) (variance) | 0.16889628 | **0.16889628** | 0.16342597 |
 <!-- comparison-1:end -->
 
 <!-- comparison-1-reading:start -->
@@ -99,9 +99,9 @@ alone); `initial_omega_all_free.model.json` is the identical starting point with
 | Quantity | held (`fit_held_omega.json`) | all-free (`fit_omega_all_free.json`) |
 |---|---:|---:|
 | Omega(ETA_CL) (variance) | **0.09** (held, unchanged) | 0.07341119 (fitted) |
-| Omega(ETA_V) (variance) | 0.16344580 | 0.16342600 |
+| Omega(ETA_V) (variance) | 0.16344580 | 0.16342599 |
 | CL | 3.81957765 | 3.82032125 |
-| V | 22.99538705 | 22.98944830 |
+| V | 22.99538705 | 22.98944831 |
 | SIGMA_ADD | 0.04633198 | 0.04649598 |
 | SIGMA_PROP | 0.10334081 | 0.10330665 |
 <!-- comparison-2:end -->
@@ -222,7 +222,7 @@ held-zero-request.json`:
 
 <!-- held-zero:start -->
 - Every subject's `eta[0]` (ETA_CL) is exactly `0.0` in the held-zero evaluation (60 subjects).
-- Predictions agree to `1.78e-15` max absolute difference; per-subject `laplace_nll` to `7.1e-14`.
+- Predictions agree to `0.00e+00` max absolute difference; per-subject `laplace_nll` to `0.0e+00`.
 <!-- held-zero:end -->
 
 These are floating-point-noise-level agreements, not necessarily bit-for-bit: the masked-2-eta path
@@ -268,7 +268,7 @@ it is compared with: the all-free fit has no held cell and no dependent factor e
 placed at the all-free optimum must reproduce it.
 
 <!-- interior-provenance:start -->
-These tables are rendered from `reports/interior_cell.json`, run at a working tree based at `ba39507d21` with uncommitted changes to the code.
+These tables are rendered from `reports/interior_cell.json`, run at a working tree based at `ec1b620d80` with uncommitted changes to the code.
 <!-- interior-provenance:end -->
 
 **Tolerances, declared before the first run** (`TOLERANCES` in the evidence script, held by

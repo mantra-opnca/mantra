@@ -1273,6 +1273,24 @@
    ],
    "seconds": 381.7
   },
+  "parameter-holding": {
+   "head": "ec1b620d80a76b588eccc8a63bb38f0b2882b52f",
+   "reports": [
+    "validation/parameter_holding/reports/eval_truth_zero.json",
+    "validation/parameter_holding/reports/eval_truth_zero_reduced.json",
+    "validation/parameter_holding/reports/fit_all_free.json",
+    "validation/parameter_holding/reports/fit_held_ka.json",
+    "validation/parameter_holding/reports/fit_held_ka_joint_simultaneous.json",
+    "validation/parameter_holding/reports/fit_held_omega.json",
+    "validation/parameter_holding/reports/fit_omega_all_free.json",
+    "validation/parameter_holding/reports/fit_reduced_ka.json",
+    "validation/parameter_holding/reports/interior_cell.json",
+    "validation/parameter_holding/reports/simulate_truth_zero.json",
+    "validation/parameter_holding/reports/simulate_truth_zero_reduced.json",
+    "validation/parameter_holding/reports/uncertainty_held_ka.json"
+   ],
+   "seconds": 16.8
+  },
   "parameter-relations": {
    "head": "4e42f516271a4542b1b9cef88a8f513df481e523",
    "reports": [

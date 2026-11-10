@@ -3,7 +3,7 @@
   "status": "ok",
   "diagnostics": [],
   "source_model_hash": "76ad2d22e7826b6ac1b8ec6ac9a25c0f1cc64db678ba1f2a91a3670170942215",
-  "fitted_model_hash": "04fc9d127c90ad98b1c67dfd8e3673fa7095cd6257ddb26fd0e42aa535a5814b",
+  "fitted_model_hash": "323089fbbc98fb21a60d8c00d0cce49a4861e74b7fbd618cf2df0336c1370ac5",
   "request": {
     "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
     "provider": "geometry",
@@ -22,7 +22,7 @@
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",
-    "laplace_gradient_backend": "full_implicit_closure",
+    "laplace_gradient_backend": "auto",
     "eta_predictor": "off",
     "capture_subject_failures": false,
     "retry_captured_subjects": true,
@@ -31,34 +31,39 @@
     "generic_ode_solver": {
       "value_only": "bdf",
       "first_order": "bdf",
-      "second_order": "bdf",
-      "higher_order": "bdf"
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
     },
     "occasion_latent_treatment": "production"
   },
   "fitted_point": {
     "coordinates": [
-      1.328031042024324,
-      3.038289314972018,
-      -2.9930664156538804,
-      -2.1797110340573167,
-      -1.3140241090827058,
-      0.018179931241814266,
-      -0.8902146250584684
+      1.3280310420256403,
+      3.038289314972559,
+      -2.9930664157001643,
+      -2.1797110340436325,
+      -1.314024108895517,
+      0.018179931232917012,
+      -0.8902146258835313
     ],
     "natural_values": [
-      3.7736059963925577,
-      20.869511520053035,
+      3.773605996397525,
+      20.86951152006432,
       1.0,
-      0.05013347072295035,
-      0.11307420051292666,
-      0.07221928105112521,
-      0.004885610233653589,
-      0.16889628475816162
+      0.05013347072062998,
+      0.11307420051447399,
+      0.0722192810781625,
+      0.004885610232177104,
+      0.1688962844796834
     ],
     "natural_jacobian": [
       [
-        3.7736059963925577,
+        3.773605996397525,
         0.0,
         0.0,
         0.0,
@@ -68,7 +73,7 @@
       ],
       [
         0.0,
-        20.869511520053035,
+        20.86951152006432,
         0.0,
         0.0,
         0.0,
@@ -87,7 +92,7 @@
       [
         0.0,
         0.0,
-        0.05013347072295035,
+        0.05013347072062998,
         0.0,
         0.0,
         0.0,
@@ -97,7 +102,7 @@
         0.0,
         0.0,
         0.0,
-        0.11307420051292666,
+        0.11307420051447399,
         0.0,
         0.0,
         0.0
@@ -107,7 +112,7 @@
         0.0,
         0.0,
         0.0,
-        0.14443856210225042,
+        0.144438562156325,
         0.0,
         0.0
       ],
@@ -116,8 +121,8 @@
         0.0,
         0.0,
         0.0,
-        0.004885610233653589,
-        0.2687364527769264,
+        0.004885610232177104,
+        0.2687364528272309,
         0.0
       ],
       [
@@ -126,11 +131,11 @@
         0.0,
         0.0,
         0.0,
-        0.03635986248362853,
-        0.3371315497164091
+        0.036359862465834024,
+        0.33713154916009963
       ]
     ],
-    "log_abs_natural_jacobian_determinant": -5.142664308960018
+    "log_abs_natural_jacobian_determinant": -5.14266431007932
   },
   "parameters": [
     {
@@ -243,8 +248,8 @@
     ],
     "values": [
       [
-        23072.898178043506,
-        -6354.405676571624,
+        23072.875105366038,
+        -6354.405676836282,
         0.0,
         0.0,
         0.0,
@@ -252,8 +257,8 @@
         0.0
       ],
       [
-        -6354.405676571624,
-        20112.82878343956,
+        -6354.405676836282,
+        20112.80867047788,
         0.0,
         0.0,
         0.0,
@@ -263,8 +268,8 @@
       [
         0.0,
         0.0,
-        100.09785965407005,
-        58.70390055079056,
+        100.09775962504773,
+        58.70390053856469,
         0.0,
         0.0,
         0.0
@@ -272,8 +277,8 @@
       [
         0.0,
         0.0,
-        58.70390055079056,
-        475.04677915455505,
+        58.70390053856469,
+        475.046304065853,
         0.0,
         0.0,
         0.0
@@ -283,30 +288,247 @@
         0.0,
         0.0,
         0.0,
-        110.27887237856105,
-        -7.7525718755384645,
-        0.037774556841018554
+        110.27876210180139,
+        -7.752571885016819,
+        0.0377745568795458
       ],
       [
         0.0,
         0.0,
         0.0,
         0.0,
-        -7.752571875538466,
-        334.6356132762239,
-        -1.6920092427363917
+        -7.752571885016821,
+        334.6352791845542,
+        -1.692009245295212
       ],
       [
         0.0,
         0.0,
         0.0,
         0.0,
-        0.03777455684101874,
-        -1.692009242736392,
-        115.59887802774385
+        0.03777455687954579,
+        -1.6920092452952136,
+        115.5987624210479
       ]
     ],
-    "log_determinant": 45.82330125341873
+    "log_determinant": 45.823293905376566
+  },
+  "metric_spectrum": {
+    "operator": "expected block-product information",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
+    ],
+    "units": [
+      {
+        "parameter": "log_CL",
+        "basis": "chart_unit",
+        "unit_squared": 1.0
+      },
+      {
+        "parameter": "log_V",
+        "basis": "chart_unit",
+        "unit_squared": 1.0
+      },
+      {
+        "parameter": "log_SIGMA_ADD",
+        "basis": "chart_unit",
+        "unit_squared": 1.0
+      },
+      {
+        "parameter": "log_SIGMA_PROP",
+        "basis": "chart_unit",
+        "unit_squared": 1.0
+      },
+      {
+        "parameter": "omega_log_cholesky_0_0",
+        "basis": "chart_unit",
+        "unit_squared": 1.0
+      },
+      {
+        "parameter": "omega_log_cholesky_1_0",
+        "basis": "chart_unit",
+        "unit_squared": 0.1688962844796834
+      },
+      {
+        "parameter": "omega_log_cholesky_1_1",
+        "basis": "chart_unit",
+        "unit_squared": 1.0
+      }
+    ],
+    "unregularized_values": [
+      [
+        23072.875105366038,
+        -6354.405676836282,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        -6354.405676836282,
+        20112.80867047788,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        100.09775962504773,
+        58.70390053856469,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        58.70390053856469,
+        475.046304065853,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        110.27876210180139,
+        -7.752571885016819,
+        0.0377745568795458
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -7.752571885016821,
+        334.6352791845542,
+        -1.692009245295212
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.03777455687954579,
+        -1.6920092452952136,
+        115.5987624210479
+      ]
+    ],
+    "directions": [
+      {
+        "eigenvalue": 56.322415486760256,
+        "sign": "positive",
+        "vector": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0589342677935695,
+          0.9981936249612824,
+          0.01167215345558092
+        ]
+      },
+      {
+        "eigenvalue": 91.12165469383652,
+        "sign": "positive",
+        "vector": [
+          0.0,
+          0.0,
+          0.9885111375339956,
+          -0.1511480432266529,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "eigenvalue": 110.46572039418452,
+        "sign": "positive",
+        "vector": [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          0.9981552217038413,
+          -0.05875303833923241,
+          -0.015304700953097992
+        ]
+      },
+      {
+        "eigenvalue": 115.60804395199726,
+        "sign": "positive",
+        "vector": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.014591280443844128,
+          -0.012552592264687006,
+          0.9998147463217602
+        ]
+      },
+      {
+        "eigenvalue": 484.02240899706425,
+        "sign": "positive",
+        "vector": [
+          0.0,
+          0.0,
+          0.1511480432266529,
+          0.9885111375339956,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "eigenvalue": 15068.3518825233,
+        "sign": "positive",
+        "vector": [
+          0.6217544755699517,
+          0.78321221396805,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "eigenvalue": 28117.331893320625,
+        "sign": "positive",
+        "vector": [
+          0.78321221396805,
+          -0.6217544755699517,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      }
+    ],
+    "rank_tolerance": 2.8117331893320625e-6,
+    "positive": 7,
+    "negative": 0,
+    "numerically_zero": 0,
+    "numerical_rank": 7,
+    "condition_number": 499.220987777596,
+    "factors_unregularized": true,
+    "attempts": 1,
+    "effective_relative_ridge": 0.0,
+    "outcome": "positive_definite"
   },
   "provenance": {
     "provider": "geometry",
@@ -317,7 +539,7 @@
       "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
       "random_effect_treatment": "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric",
       "block_treatment": "block diagonal across fixed, residual, and Omega; within-block dense",
-      "ridge": 1e-6
+      "ridge": 0.0
     },
     "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
     "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -325,7 +547,7 @@
     "draw_approximation": null,
     "sampling_stream": null,
     "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-    "effective_relative_ridge": 1e-6
+    "effective_relative_ridge": 0.0
   },
   "counts": {
     "requested": 0,
@@ -349,24 +571,24 @@
         }
       },
       "coordinate": {
-        "estimate": 1.328031042024324,
-        "variance": 0.0000474714332893713,
-        "standard_deviation": 0.006889951617346185,
+        "estimate": 1.3280310420256403,
+        "variance": 0.00004747148980917769,
+        "standard_deviation": 0.006889955718956232,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 3.7736059963925577,
-        "variance": 0.000675998062381141,
-        "standard_deviation": 0.025999962738072164,
+        "estimate": 3.773605996397525,
+        "variance": 0.0006759988672307407,
+        "standard_deviation": 0.025999978215966658,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
-      "relative_standard_error_percent": 0.6889951617346185,
+      "relative_standard_error_percent": 0.6889955718956233,
       "relative_standard_error_status": "reported_for_natural_ratio_scale"
     },
     {
@@ -383,24 +605,24 @@
         }
       },
       "coordinate": {
-        "estimate": 3.038289314972018,
-        "variance": 0.00005445795608588367,
-        "standard_deviation": 0.007379563407538665,
+        "estimate": 3.038289314972559,
+        "variance": 0.00005445802092477166,
+        "standard_deviation": 0.007379567800675841,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 20.869511520053035,
-        "variance": 0.023718428194500023,
-        "standard_deviation": 0.15400788354658998,
+        "estimate": 20.86951152006432,
+        "variance": 0.023718456434228735,
+        "standard_deviation": 0.15400797522930018,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
-      "relative_standard_error_percent": 0.7379563407538664,
+      "relative_standard_error_percent": 0.737956780067584,
       "relative_standard_error_status": "reported_for_natural_ratio_scale"
     },
     {
@@ -443,24 +665,24 @@
         }
       },
       "coordinate": {
-        "estimate": -2.9930664156538804,
-        "variance": 0.010770810259039868,
-        "standard_deviation": 0.10378251422585535,
+        "estimate": -2.9930664157001643,
+        "variance": 0.010770822704758915,
+        "standard_deviation": 0.10378257418641589,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 0.05013347072295035,
-        "variance": 0.00002707097630669043,
-        "standard_deviation": 0.005202977638496098,
+        "estimate": 0.05013347072062998,
+        "variance": 0.000027071007584817765,
+        "standard_deviation": 0.005202980644286289,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
-      "relative_standard_error_percent": 10.378251422585535,
+      "relative_standard_error_percent": 10.378257418641589,
       "relative_standard_error_status": "reported_for_natural_ratio_scale"
     },
     {
@@ -477,24 +699,24 @@
         }
       },
       "coordinate": {
-        "estimate": -2.1797110340573167,
-        "variance": 0.002269534498452462,
-        "standard_deviation": 0.04763963159442422,
+        "estimate": -2.1797110340436325,
+        "variance": 0.002269537122670695,
+        "standard_deviation": 0.04763965913680213,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 0.11307420051292666,
-        "variance": 0.00002901775704715128,
-        "standard_deviation": 0.00538681325526988,
+        "estimate": 0.11307420051447399,
+        "variance": 0.000029017790600608862,
+        "standard_deviation": 0.005386816369675957,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
-      "relative_standard_error_percent": 4.763963159442421,
+      "relative_standard_error_percent": 4.763965913680213,
       "relative_standard_error_status": "reported_for_natural_ratio_scale"
     },
     {
@@ -511,24 +733,24 @@
         }
       },
       "coordinate": {
-        "estimate": -1.3140241090827058,
-        "variance": 0.009082712608413535,
-        "standard_deviation": 0.09530326651491823,
+        "estimate": -1.314024108895517,
+        "variance": 0.009082721720606576,
+        "standard_deviation": 0.09530331432120594,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 0.07221928105112521,
-        "variance": 0.00018948807564546892,
-        "standard_deviation": 0.01376546677906234,
+        "estimate": 0.0722192810781625,
+        "variance": 0.00018948826589046042,
+        "standard_deviation": 0.013765473689287282,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
-      "relative_standard_error_percent": 19.060653302983646,
+      "relative_standard_error_percent": 19.060662864241188,
       "relative_standard_error_status": "reported_for_natural_ratio_scale"
     },
     {
@@ -545,18 +767,18 @@
         }
       },
       "coordinate": {
-        "estimate": 0.018179931241814266,
-        "variance": 0.0029934211635588913,
-        "standard_deviation": 0.054712166503976895,
+        "estimate": 0.018179931232917012,
+        "variance": 0.00299342416233038,
+        "standard_deviation": 0.05471219390894849,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 0.004885610233653589,
-        "variance": 0.00021695206389638682,
-        "standard_deviation": 0.01472929271541532,
+        "estimate": 0.004885610232177104,
+        "variance": 0.00021695228187044747,
+        "standard_deviation": 0.01472930011475248,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
@@ -579,24 +801,24 @@
         }
       },
       "coordinate": {
-        "estimate": -0.8902146250584684,
-        "variance": 0.008651243254889916,
-        "standard_deviation": 0.09301205972824124,
+        "estimate": -0.8902146258835313,
+        "variance": 0.008651251908008547,
+        "standard_deviation": 0.09301210624434084,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
       "natural": {
-        "estimate": 0.16889628475816162,
-        "variance": 0.0009883101477246444,
-        "standard_deviation": 0.03143740046067175,
+        "estimate": 0.1688962844796834,
+        "variance": 0.0009883111340781728,
+        "standard_deviation": 0.03143741614824878,
         "median": null,
         "quantiles": [],
         "minimum_lower_boundary_distance": null,
         "minimum_upper_boundary_distance": null
       },
-      "relative_standard_error_percent": 18.61343516566168,
+      "relative_standard_error_percent": 18.61344448464193,
       "relative_standard_error_status": "reported_for_natural_ratio_scale"
     }
   ],
@@ -613,8 +835,8 @@
     "method": "inverse selected metric in the declared coordinate chart",
     "covariance": [
       [
-        0.0000474714332893713,
-        0.00001499802680254237,
+        0.00004747148980917769,
+        0.000014998059658076936,
         0.0,
         0.0,
         0.0,
@@ -622,8 +844,8 @@
         0.0
       ],
       [
-        0.000014998026802542371,
-        0.00005445795608588367,
+        0.000014998059658076938,
+        0.00005445802092477166,
         0.0,
         0.0,
         0.0,
@@ -633,8 +855,8 @@
       [
         0.0,
         0.0,
-        0.010770810259039868,
-        -0.0013310027602405825,
+        0.010770822704758915,
+        -0.0013310056290660689,
         0.0,
         0.0,
         0.0
@@ -642,8 +864,8 @@
       [
         0.0,
         0.0,
-        -0.0013310027602405823,
-        0.002269534498452462,
+        -0.0013310056290660687,
+        0.002269537122670695,
         0.0,
         0.0,
         0.0
@@ -653,33 +875,33 @@
         0.0,
         0.0,
         0.0,
-        0.009082712608413535,
-        0.0002104216315539399,
-        1.119379528984497e-7
+        0.009082721720606576,
+        0.00021042205301197443,
+        1.11941257701259e-7
       ],
       [
         0.0,
         0.0,
         0.0,
         0.0,
-        0.00021042163155393987,
-        0.0029934211635588913,
-        0.00004374564683100975
+        0.0002104220530119744,
+        0.00299342416233038,
+        0.0000437457344008911
       ],
       [
         0.0,
         0.0,
         0.0,
         0.0,
-        1.1193795289844968e-7,
-        0.00004374564683100974,
-        0.008651243254889916
+        1.1194125770125891e-7,
+        0.000043745734400891095,
+        0.008651251908008547
       ]
     ],
     "correlation": [
       [
         1.0,
-        0.29497640913162476,
+        0.2949767041201781,
         0.0,
         0.0,
         0.0,
@@ -687,7 +909,7 @@
         0.0
       ],
       [
-        0.2949764091316248,
+        0.2949767041201781,
         1.0,
         0.0,
         0.0,
@@ -699,7 +921,7 @@
         0.0,
         0.0,
         1.0,
-        -0.2692070159625353,
+        -0.26920728503306623,
         0.0,
         0.0,
         0.0
@@ -707,7 +929,7 @@
       [
         0.0,
         0.0,
-        -0.26920701596253527,
+        -0.2692072850330662,
         1.0,
         0.0,
         0.0,
@@ -719,25 +941,25 @@
         0.0,
         0.0,
         1.0,
-        0.04035512389330648,
-        0.000012627876102876713
+        0.04035516426473571,
+        0.000012628236272177347
       ],
       [
         0.0,
         0.0,
         0.0,
         0.0,
-        0.04035512389330648,
+        0.040355164264735705,
         1.0,
-        0.008596302075057566
+        0.008596310678179935
       ],
       [
         0.0,
         0.0,
         0.0,
         0.0,
-        0.00001262787610287671,
-        0.008596302075057564,
+        0.000012628236272177335,
+        0.008596310678179935,
         1.0
       ]
     ]
@@ -756,8 +978,8 @@
     "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
     "covariance": [
       [
-        0.000675998062381141,
-        0.001181144311369238,
+        0.0006759988672307407,
+        0.0011811468988536557,
         0.0,
         0.0,
         0.0,
@@ -766,18 +988,8 @@
         0.0
       ],
       [
-        0.001181144311369238,
-        0.023718428194500023,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
-      ],
-      [
-        0.0,
-        0.0,
+        0.0011811468988536559,
+        0.023718456434228735,
         0.0,
         0.0,
         0.0,
@@ -789,8 +1001,8 @@
         0.0,
         0.0,
         0.0,
-        0.00002707097630669043,
-        -7.545191270223253e-6,
+        0.0,
+        0.0,
         0.0,
         0.0,
         0.0
@@ -799,8 +1011,18 @@
         0.0,
         0.0,
         0.0,
-        -7.545191270223252e-6,
-        0.00002901775704715128,
+        0.000027071007584817765,
+        -7.545207532781284e-6,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        -7.545207532781283e-6,
+        0.000029017790600608862,
         0.0,
         0.0,
         0.0
@@ -811,9 +1033,9 @@
         0.0,
         0.0,
         0.0,
-        0.00018948807564546892,
-        0.000014577108947480838,
-        1.1105360198074912e-6
+        0.00018948826589046042,
+        0.000014577131742011878,
+        1.1105383939992111e-6
       ],
       [
         0.0,
@@ -821,9 +1043,9 @@
         0.0,
         0.0,
         0.0,
-        0.000014577108947480836,
-        0.00021695206389638682,
-        0.000033250277175451775
+        0.000014577131742011878,
+        0.00021695228187044747,
+        0.00003325031447654342
       ],
       [
         0.0,
@@ -831,15 +1053,15 @@
         0.0,
         0.0,
         0.0,
-        1.1105360198074912e-6,
-        0.000033250277175451775,
-        0.0009883101477246444
+        1.1105383939992111e-6,
+        0.00003325031447654342,
+        0.0009883111340781728
       ]
     ],
     "correlation": [
       [
         1.0,
-        0.2949764091316248,
+        0.2949767041201781,
         null,
         0.0,
         0.0,
@@ -848,7 +1070,7 @@
         0.0
       ],
       [
-        0.2949764091316248,
+        0.2949767041201782,
         1.0,
         null,
         0.0,
@@ -872,7 +1094,7 @@
         0.0,
         null,
         1.0,
-        -0.2692070159625353,
+        -0.26920728503306623,
         0.0,
         0.0,
         0.0
@@ -881,7 +1103,7 @@
         0.0,
         0.0,
         null,
-        -0.26920701596253527,
+        -0.2692072850330662,
         1.0,
         0.0,
         0.0,
@@ -894,8 +1116,8 @@
         0.0,
         0.0,
         1.0,
-        0.07189497946571151,
-        0.0025662270550954607
+        0.07189501968144787,
+        0.002566229972563435
       ],
       [
         0.0,
@@ -903,9 +1125,9 @@
         null,
         0.0,
         0.0,
-        0.07189497946571151,
+        0.07189501968144787,
         1.0,
-        0.07180699450702535
+        0.07180700315706827
       ],
       [
         0.0,
@@ -913,8 +1135,8 @@
         null,
         0.0,
         0.0,
-        0.0025662270550954607,
-        0.07180699450702535,
+        0.002566229972563435,
+        0.07180700315706827,
         1.0
       ]
     ]
@@ -934,6 +1156,7 @@
       "failures": [],
       "boundary_diagnostics": []
     },
+    "metric": "positive_definite",
     "draws": null,
     "d_ofv": null
   }
