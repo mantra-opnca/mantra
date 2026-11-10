@@ -104,10 +104,16 @@ variances are fit: a slice of the covariance cone, not an index exclusion, so it
 `L_ij` and solves it, `L_ij = (c - sum_{k<j} L_ik L_jk) / L_jj`, a bijection onto the whole slice (always
 positive definite, no branch); the value and its exact first and second derivatives are one primitive read
 by the natural Jacobian/Hessian, the moving basis (a dependent entry of `B`) and the EM M-step (a Newton
-solve of the constrained maximizer, `held_cell.rs`). The matrix carries `c` to the bit; a held correlation is
-refused (its chart has no global solution); `HeldFixed` is tagged on the cell alone; a prior over a unit
-containing it, `same`/relation/group neighbours and the structured fitters (which read no `--held-request`)
-are refused by name. `validation/parameter_holding/` (Comparison 4) is the evidence.
+solve of the constrained maximizer, `held_cell.rs`). The matrix carries `c` to the bit; `HeldFixed` is
+tagged on the cell alone. A held **correlation** (issue #325, `HeldTarget::CorrelationCell`) is the same
+chart family where the pair's second effect is its group's first (`L_ij = t sqrt(sum_{l != j} L_il^2)`,
+`t = rho / sqrt(1 - rho^2)`; at a later column no global chart exists, a quadratic with a negative
+discriminant, so it is refused by name, as is a correlation beside a cell), its cell tagged `held_correlation`
+with a standard error. An inverse-Wishart over a unit containing a held cell is the same density read on the
+slice (`inverse_wishart.rs`, the factor jets), a held cell works on a mixture and a FREM plan, the PharmPy
+adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours and the structured fitters
+(which read no `--held-request`) are refused by name. `validation/parameter_holding/` (Comparisons 4 and 5) is
+the evidence.
 
 **Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",
 `mantra-model`'s `parameter_relations.rs`) are part of a model package: `same`, `factor` and the

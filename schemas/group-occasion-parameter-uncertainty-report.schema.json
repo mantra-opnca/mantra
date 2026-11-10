@@ -1239,6 +1239,24 @@
           "type": "object"
         },
         {
+          "description": "The covariance cell whose *correlation* a `HeldParameterRequest` holds at\n`declared_correlation` (issue #325): the correlation is the analysis-time choice, not a\nnumber of the covariance, so the cell itself follows the two variances it is a multiple of\nand is estimated through them. Its natural-Jacobian row is the chain rule through the held\nchart, so its variance is the delta method's over the free coordinates, reported (unlike\n`HeldFixed`).",
+          "properties": {
+            "declared_correlation": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "held_correlation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "declared_correlation"
+          ],
+          "type": "object"
+        },
+        {
           "description": "The held-out reference class of a `population_mixture` `MixtureWeights::Fit` simplex\n(issue #175) — `ProbabilitySimplexPoint`'s own additive-log-ratio chart convention holds\none class (the last) out of the `K - 1` free coordinates. Not `Independent` (it owns no\ncoordinate of its own — the chart's `K - 1` coordinates already fully parameterize all `K`\nprobabilities together), and not `TiedTo`/`FixedZero` either (its value is a genuine,\nnonlinear function of *every* other class's coordinate — `w_K = 1 - sum_k w_k`, not a copy\nor a structural constant). Its natural-Jacobian row is fully populated (depends on every\nsimplex coordinate, via `ProbabilitySimplexPoint::coordinate_jacobian`'s own reference-row\nentries), so — unlike `HeldFixed` — its natural-scale variance is reported, not suppressed.",
           "properties": {
             "kind": {

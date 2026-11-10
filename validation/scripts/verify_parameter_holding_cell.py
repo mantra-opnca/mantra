@@ -87,7 +87,65 @@ check(report["uncertainty"]["held_qualified"], "the held fit's uncertainty repor
 for row in report["rejections"]:
     check(row["exit_code"] != 0, f"{row['case']} was accepted")
 
+# 5 (issue #325): a held correlation.
+rho = report["correlation"]
+compared_rho = 0
+for row in rho["at_free_optimum"]:
+    name = row["optimizer"]
+    check(abs(row["held_correlation"] - rho["free_correlation"]) <= tol["correlation_held"],
+          f"{name}: the held correlation moved to {row['held_correlation']}")
+    control, held = row["control"], row["held"]
+    if control["converged"] and held["converged"]:
+        compared_rho += 1
+        check(abs(held["objective"] - control["objective"]) <= tol["at_optimum_objective_relative"] * abs(control["objective"]),
+              f"{name}: held-correlation objective {held['objective']} against its control {control['objective']}")
+check(compared_rho >= 4, f"only {compared_rho} optimizers converged on both sides of the correlation comparison")
+rho_free_objective = min(r["control"]["objective"] for r in rho["at_free_optimum"] if r["control"]["converged"])
+for point in rho["profile"]:
+    check(abs(point["held_correlation"] - point["correlation"]) <= tol["correlation_held"],
+          f"profile {point['correlation']}: the held correlation moved")
+    check(point["converged"], f"profile {point['correlation']}: did not converge")
+    check(point["objective"] >= rho_free_objective - tol["profile_floor"],
+          f"profile {point['correlation']}: below the all-free objective")
+at_rho = min(rho["profile"], key=lambda p: abs(p["correlation"] - rho["free_correlation"]))
+check(abs(at_rho["correlation"] - rho["free_correlation"]) < 1e-12, "the correlation grid has no point at the all-free estimate")
+check(at_rho["objective"] == min(p["objective"] for p in rho["profile"]),
+      "the correlation profile's minimum is not at the all-free estimate")
+zero = rho["zero_equivalence"]
+check(zero["by_correlation"]["converged"] and zero["by_covariance"]["converged"], "a zero-slice fit did not converge")
+check(abs(zero["by_correlation"]["objective"] - zero["by_covariance"]["objective"])
+      <= tol["zero_equivalence_relative"] * abs(zero["by_covariance"]["objective"]),
+      "a zero correlation and a zero covariance are different slices")
+for u in rho["uncertainty"]:
+    cell = u["parameter"] == "omega_covariance[ETA_V,ETA_CL]"
+    check((u["derivation"]["kind"] == "held_correlation") == cell, f"{u['parameter']}: derivation {u['derivation']['kind']}")
+    check(u["standard_deviation"] is not None, f"{u['parameter']}: a held correlation's cell has a standard error")
+    if cell:
+        check(abs(u["derivation"]["declared_correlation"] - rho["free_correlation"]) <= tol["correlation_held"],
+              "the declared correlation in the report is not the held one")
+check(rho["uncertainty_qualified"], "the held-correlation fit's uncertainty report is not qualified")
+for row in rho["rejections"]:
+    check(row["exit_code"] != 0, f"{row['case']} was accepted")
+
+# 6 (issue #325): an inverse-Wishart over the unit that holds the cell.
+prior = report["prior"]
+check(prior["map_free"]["converged"], "the all-free MAP control did not converge")
+compared_prior = 0
+for row in prior["at_map_optimum"]:
+    name = row["optimizer"]
+    check(row["held_cell"] == prior["map_cell"], f"{name}: the held cell moved under the prior")
+    control, held = row["control"], row["held"]
+    if control["converged"] and held["converged"]:
+        compared_prior += 1
+        check(abs(held["objective"] - control["objective"]) <= tol["at_optimum_objective_relative"] * abs(control["objective"]),
+              f"{name}: held MAP objective {held['objective']} against its control {control['objective']}")
+        for i in range(3):
+            expected = control["omega"][i][i]
+            check(abs(held["omega"][i][i] - expected) <= tol["at_optimum_variance"] * expected, f"{name}: MAP variance {i}")
+check(compared_prior >= 3, f"only {compared_prior} optimizers converged on both sides of the prior comparison")
+
 if failures:
     print("\n".join(failures))
     raise SystemExit(1)
-print(f"parameter holding, interior cell: {len(report['rejections'])} rejections, {compared} optimizers compared")
+print(f"parameter holding, interior cell: {len(report['rejections']) + len(rho['rejections'])} rejections, "
+      f"{compared} optimizers compared ({compared_rho} correlation, {compared_prior} prior)")

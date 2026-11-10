@@ -270,6 +270,101 @@ def interior_rejections(report):
     return "\n".join(lines)
 
 
+def correlation_at_optimum(report):
+    rho = report["correlation"]
+    rows = []
+    for row in rho["at_free_optimum"]:
+        control, held = row["control"], row["held"]
+        both = control["converged"] and held["converged"]
+        rows.append([
+            f"`{row['optimizer']}`",
+            f"{control['objective']:.6f}" + ("" if control["converged"] else " (not converged)"),
+            f"{held['objective']:.6f}" + ("" if held["converged"] else " (not converged)"),
+            e(abs(control["objective"] - held["objective"])) if both else "*not compared: a side did not converge*",
+            e(abs(row["held_correlation"] - rho["free_correlation"])),
+        ])
+    return table(
+        ["Optimizer", "all-free control objective", "held-correlation objective", "objective gap", "held correlation off by"],
+        ["---", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def correlation_profile(report):
+    rho = report["correlation"]
+    free = min(r["control"]["objective"] for r in rho["at_free_optimum"] if r["control"]["converged"])
+    rows = []
+    for point in rho["profile"]:
+        label = f"{point['correlation']:.5f}"
+        if abs(point["correlation"] - rho["free_correlation"]) < 1e-12:
+            label += " (**all-free estimate**)"
+        if abs(point["correlation"] - rho["truth_correlation"]) < 1e-12:
+            label += " (truth)"
+        omega = point["omega"]
+        rows.append([
+            label,
+            f"{point['objective']:.6f}",
+            f"{point['objective'] - free:.6f}",
+            f"{omega[0][0]:.5f} / {omega[1][1]:.5f} / {omega[2][2]:.5f}",
+            f"{omega[1][0]:.5f}",
+        ])
+    return table(
+        ["Held `Corr(ETA_CL, ETA_V)`", "objective", "above the all-free objective", "variances CL / V / KA", "`Cov(ETA_CL, ETA_V)` it makes"],
+        ["---:", "---:", "---:", "---", "---:"],
+        rows,
+    )
+
+
+def correlation_zero(report):
+    zero = report["correlation"]["zero_equivalence"]
+    a, b = zero["by_correlation"], zero["by_covariance"]
+    return (
+        f"A held correlation of `0` and a held covariance of `0` are one slice reached through two charts: the "
+        f"objectives are {a['objective']:.8f} (correlation chart, the factor entry `t sqrt(sum L_il^2)`) and "
+        f"{b['objective']:.8f} (covariance chart, `(c - sum L_ik L_jk) / L_jj`), a gap of "
+        f"{e(abs(a['objective'] - b['objective']))}."
+    )
+
+
+def correlation_uncertainty(report):
+    rows = []
+    for u in report["correlation"]["uncertainty"]:
+        d = u["derivation"]
+        derivation = (f"**`held_correlation` (declared_correlation: {d['declared_correlation']!r})**"
+                      if d["kind"] == "held_correlation" else f"`{d['kind']}`")
+        rows.append([u["parameter"], f"{u['estimate']:.6f}", f"{u['standard_deviation']:.6f}", derivation])
+    return table(["Natural parameter", "Estimate", "Std. error", "Derivation"], ["---", "---:", "---:", "---"], rows)
+
+
+def correlation_rejections(report):
+    lines = ["```"]
+    for row in report["correlation"]["rejections"]:
+        lines.append(f"# {row['case'].replace('_', ' ')} (exit {row['exit_code']})")
+        lines.append(row["message"])
+    lines.append("```")
+    return "\n".join(lines)
+
+
+def prior_at_optimum(report):
+    prior = report["prior"]
+    rows = []
+    for row in prior["at_map_optimum"]:
+        control, held = row["control"], row["held"]
+        both = control["converged"] and held["converged"]
+        rows.append([
+            f"`{row['optimizer']}`",
+            f"{control['objective']:.6f}" + ("" if control["converged"] else " (not converged)"),
+            f"{held['objective']:.6f}" + ("" if held["converged"] else " (not converged)"),
+            e(abs(control["objective"] - held["objective"])) if both else "*not compared*",
+            "yes" if row["held_cell"] == prior["map_cell"] else "**no**",
+        ])
+    return table(
+        ["Optimizer", "free MAP control objective", "held-cell MAP objective", "objective gap", "held cell bit-identical"],
+        ["---", "---:", "---:", "---:", "---"],
+        rows,
+    )
+
+
 def interior_provenance(report):
     return f"These tables are rendered from `reports/interior_cell.json`, run at {evidence_provenance.describe(report)}."
 
@@ -296,6 +391,12 @@ def main():
             "interior-objectives": interior_objectives(interior),
             "interior-uncertainty": interior_uncertainty(interior),
             "interior-rejections": interior_rejections(interior),
+            "correlation-at-optimum": correlation_at_optimum(interior),
+            "correlation-profile": correlation_profile(interior),
+            "correlation-zero": correlation_zero(interior),
+            "correlation-uncertainty": correlation_uncertainty(interior),
+            "correlation-rejections": correlation_rejections(interior),
+            "prior-at-optimum": prior_at_optimum(interior),
             "comparison-1": comparison1(held, reduced, free),
             "comparison-1-reading": comparison1_prose(held, reduced),
             "comparison-1b": comparison1b(held, joint),

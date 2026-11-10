@@ -72,6 +72,33 @@
             "effects"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
         }
       ]
     }

@@ -4,7 +4,9 @@
     "at_optimum_objective_relative": 5e-08,
     "at_optimum_variance": 0.001,
     "profile_floor": 1e-06,
-    "ordering_objective": 1e-06
+    "ordering_objective": 1e-06,
+    "correlation_held": 1e-12,
+    "zero_equivalence_relative": 1e-08
   },
   "subjects": 60,
   "truth_cell": 0.03,
@@ -1180,6 +1182,985 @@
     ],
     "held_qualified": true
   },
+  "correlation": {
+    "free_correlation": 0.09647909095020606,
+    "truth_correlation": 0.25,
+    "at_free_optimum": [
+      {
+        "optimizer": "rtr",
+        "control": {
+          "objective": 88.60106769690641,
+          "converged": true,
+          "omega": [
+            [
+              0.0926094579336342,
+              0.009468516043892813,
+              -0.024930241147224825
+            ],
+            [
+              0.009468516043892813,
+              0.10400172762642858,
+              0.0023989044640289566
+            ],
+            [
+              -0.024930241147224825,
+              0.0023989044640289566,
+              0.18235642754943152
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 88.60106807826398,
+          "converged": true,
+          "omega": [
+            [
+              0.09260945008344887,
+              0.009468499530646664,
+              -0.024930230150862157
+            ],
+            [
+              0.009468499530646664,
+              0.10400174184707106,
+              0.0023988768660112626
+            ],
+            [
+              -0.024930230150862157,
+              0.0023988768660112626,
+              0.18235631906075125
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "optimizer": "bfgs",
+        "control": {
+          "objective": 88.60106765341376,
+          "converged": true,
+          "omega": [
+            [
+              0.09260943778761928,
+              0.009468482890110888,
+              -0.024930255874884753
+            ],
+            [
+              0.009468482890110888,
+              0.10400174053646513,
+              0.0023988885941291864
+            ],
+            [
+              -0.024930255874884753,
+              0.0023988885941291864,
+              0.18235636067869684
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 88.60106765354082,
+          "converged": true,
+          "omega": [
+            [
+              0.09260942834543856,
+              0.009468499679618693,
+              -0.02493016983403293
+            ],
+            [
+              0.009468499679618693,
+              0.10400176953178467,
+              0.002398854943465912
+            ],
+            [
+              -0.02493016983403293,
+              0.002398854943465912,
+              0.18235626027487895
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "optimizer": "lbfgs",
+        "control": {
+          "objective": 88.60106765677152,
+          "converged": true,
+          "omega": [
+            [
+              0.09261041906519667,
+              0.009468510760458038,
+              -0.024930499409761196
+            ],
+            [
+              0.009468510760458038,
+              0.10400234204468081,
+              0.0023989225639060602
+            ],
+            [
+              -0.024930499409761196,
+              0.0023989225639060602,
+              0.18235504493385196
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 88.60106765440302,
+          "converged": true,
+          "omega": [
+            [
+              0.0926093689046337,
+              0.009468507187848115,
+              -0.02493008493584222
+            ],
+            [
+              0.009468507187848115,
+              0.10400200122532702,
+              0.0023989657985711683
+            ],
+            [
+              -0.02493008493584222,
+              0.0023989657985711683,
+              0.18235631942800629
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "optimizer": "rbfgs",
+        "control": {
+          "objective": 88.60106858311123,
+          "converged": true,
+          "omega": [
+            [
+              0.09260941464972121,
+              0.009471017882039906,
+              -0.02493062798793926
+            ],
+            [
+              0.009471017882039906,
+              0.10400202382138085,
+              0.002397328448129062
+            ],
+            [
+              -0.02493062798793926,
+              0.002397328448129062,
+              0.18236219860563035
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 88.60106915630051,
+          "converged": true,
+          "omega": [
+            [
+              0.0926074647196757,
+              0.009468475724483632,
+              -0.024932286721752416
+            ],
+            [
+              0.009468475724483632,
+              0.10400344850383574,
+              0.0024001662786827015
+            ],
+            [
+              -0.024932286721752416,
+              0.0024001662786827015,
+              0.18236454808411678
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "optimizer": "fisher",
+        "control": {
+          "objective": 88.60115278254939,
+          "converged": false,
+          "omega": [
+            [
+              0.09261007016423595,
+              0.00946824511776894,
+              -0.024928788402434458
+            ],
+            [
+              0.00946824511776894,
+              0.10400243784591673,
+              0.002395547389296567
+            ],
+            [
+              -0.024928788402434458,
+              0.002395547389296567,
+              0.18234176272554958
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 88.60115108694083,
+          "converged": false,
+          "omega": [
+            [
+              0.09261009801062914,
+              0.009468565360539971,
+              -0.024928757498616352
+            ],
+            [
+              0.009468565360539971,
+              0.10400246036306948,
+              0.0023954965132116307
+            ],
+            [
+              -0.024928757498616352,
+              0.0023954965132116307,
+              0.1823418643533009
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "optimizer": "natural-gradient",
+        "control": {
+          "objective": 88.60115264623421,
+          "converged": false,
+          "omega": [
+            [
+              0.09261006586076163,
+              0.009468246687560421,
+              -0.024928796048941104
+            ],
+            [
+              0.009468246687560421,
+              0.10400242536309,
+              0.00239553302817815
+            ],
+            [
+              -0.024928796048941104,
+              0.00239553302817815,
+              0.1823417649046122
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 88.60115089319993,
+          "converged": false,
+          "omega": [
+            [
+              0.09261009413098739,
+              0.009468564619688301,
+              -0.02492876493853785
+            ],
+            [
+              0.009468564619688301,
+              0.10400244844497407,
+              0.002395485123533492
+            ],
+            [
+              -0.02492876493853785,
+              0.002395485123533492,
+              0.18234187294248672
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "optimizer": "joint-simultaneous",
+        "control": {
+          "objective": 96.19026240739133,
+          "converged": false,
+          "omega": [
+            [
+              0.10104983943513467,
+              0.014485451026993655,
+              -0.0015119908378272114
+            ],
+            [
+              0.014485451026993655,
+              0.12204159995075582,
+              0.022213873662043866
+            ],
+            [
+              -0.0015119908378272114,
+              0.022213873662043866,
+              0.23842933307071293
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 95.59079640251458,
+          "converged": false,
+          "omega": [
+            [
+              0.10339389536096087,
+              0.010588228276037802,
+              -0.015047452723124861
+            ],
+            [
+              0.010588228276037802,
+              0.1164890996243673,
+              0.02994562098187214
+            ],
+            [
+              -0.015047452723124861,
+              0.02994562098187214,
+              0.23753054423463893
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_correlation": 0.09647909095020606
+      }
+    ],
+    "profile": [
+      {
+        "correlation": -0.20352090904979392,
+        "objective": 90.99819793412072,
+        "converged": true,
+        "omega": [
+          [
+            0.09681145528402925,
+            -0.02088947438847137,
+            -0.03137730894366986
+          ],
+          [
+            -0.02088947438847137,
+            0.10882037271252239,
+            0.011414073657018197
+          ],
+          [
+            -0.03137730894366986,
+            0.011414073657018197,
+            0.18599414786980134
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": -0.20352090904979395
+      },
+      {
+        "correlation": -0.05352090904979394,
+        "objective": 89.19595816259715,
+        "converged": true,
+        "omega": [
+          [
+            0.09280111554449057,
+            -0.005264978004564028,
+            -0.027539599701986123
+          ],
+          [
+            -0.005264978004564028,
+            0.10427806481229886,
+            0.006403536027003889
+          ],
+          [
+            -0.027539599701986123,
+            0.006403536027003889,
+            0.1839070134592278
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": -0.05352090904979394
+      },
+      {
+        "correlation": 0.0,
+        "objective": 88.84802928353149,
+        "converged": true,
+        "omega": [
+          [
+            0.0923132216999057,
+            0.0,
+            -0.026489956686960043
+          ],
+          [
+            0.0,
+            0.10371129954022756,
+            0.004889451460062681
+          ],
+          [
+            -0.026489956686960043,
+            0.004889451460062681,
+            0.1833041226006975
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": 0.0
+      },
+      {
+        "correlation": 0.09647909095020606,
+        "objective": 88.60106807826398,
+        "converged": true,
+        "omega": [
+          [
+            0.09260945008344887,
+            0.009468499530646664,
+            -0.024930230150862157
+          ],
+          [
+            0.009468499530646664,
+            0.10400174184707106,
+            0.0023988768660112626
+          ],
+          [
+            -0.024930230150862157,
+            0.0023988768660112626,
+            0.18235631906075125
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": 0.09647909095020604
+      },
+      {
+        "correlation": 0.24647909095020604,
+        "objective": 89.23365528345364,
+        "converged": true,
+        "omega": [
+          [
+            0.09629533892374559,
+            0.025141356963488206,
+            -0.023233926741312045
+          ],
+          [
+            0.025141356963488206,
+            0.10804682150205877,
+            -0.0011014390243811968
+          ],
+          [
+            -0.023233926741312045,
+            -0.0011014390243811968,
+            0.18115906058227352
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": 0.24647909095020604
+      },
+      {
+        "correlation": 0.25,
+        "objective": 89.26460379827985,
+        "converged": true,
+        "omega": [
+          [
+            0.09643562759006195,
+            0.025537337187397046,
+            -0.023204051203200494
+          ],
+          [
+            0.025537337187397046,
+            0.10820160256872026,
+            -0.0011808052100186301
+          ],
+          [
+            -0.023204051203200494,
+            -0.0011808052100186301,
+            0.1811343002370548
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": 0.24999999999999994
+      },
+      {
+        "correlation": 0.39647909095020606,
+        "objective": 91.3248123875175,
+        "converged": true,
+        "omega": [
+          [
+            0.1051435961110925,
+            0.044130923379595136,
+            -0.02238049129820198
+          ],
+          [
+            0.044130923379595136,
+            0.11783183054665733,
+            -0.004504951825644613
+          ],
+          [
+            -0.02238049129820198,
+            -0.004504951825644613,
+            0.1802188707270514
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "held_correlation": 0.3964790909502061
+      }
+    ],
+    "zero_equivalence": {
+      "by_correlation": {
+        "objective": 88.84802928353149,
+        "converged": true,
+        "omega": [
+          [
+            0.0923132216999057,
+            0.0,
+            -0.026489956686960043
+          ],
+          [
+            0.0,
+            0.10371129954022756,
+            0.004889451460062681
+          ],
+          [
+            -0.026489956686960043,
+            0.004889451460062681,
+            0.1833041226006975
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ]
+      },
+      "by_covariance": {
+        "objective": 88.84802928353149,
+        "converged": true,
+        "omega": [
+          [
+            0.0923132216999057,
+            0.0,
+            -0.026489956686960043
+          ],
+          [
+            0.0,
+            0.10371129954022756,
+            0.004889451460062681
+          ],
+          [
+            -0.026489956686960043,
+            0.004889451460062681,
+            0.1833041226006975
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ]
+      }
+    },
+    "uncertainty": [
+      {
+        "parameter": "omega_variance[ETA_CL]",
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.09260945008344887,
+        "standard_deviation": 0.01736186397317769
+      },
+      {
+        "parameter": "omega_covariance[ETA_V,ETA_CL]",
+        "derivation": {
+          "kind": "held_correlation",
+          "declared_correlation": 0.09647909095020604
+        },
+        "estimate": 0.009468499530646662,
+        "standard_deviation": 0.0013120643190535366
+      },
+      {
+        "parameter": "omega_variance[ETA_V]",
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.10400174184707106,
+        "standard_deviation": 0.02105899000367181
+      },
+      {
+        "parameter": "omega_covariance[ETA_KA,ETA_CL]",
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": -0.024930230150862157,
+        "standard_deviation": 0.018522792374575003
+      },
+      {
+        "parameter": "omega_covariance[ETA_KA,ETA_V]",
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.002398876866011263,
+        "standard_deviation": 0.020081331858910582
+      },
+      {
+        "parameter": "omega_variance[ETA_KA]",
+        "derivation": {
+          "kind": "independent"
+        },
+        "estimate": 0.18235631906075125,
+        "standard_deviation": 0.039591923168879786
+      }
+    ],
+    "uncertainty_qualified": true,
+    "rejections": [
+      {
+        "case": "a_correlation_not_with_the_blocks_first_effect",
+        "exit_code": 1,
+        "message": "Error: validation error: held correlation of ETA_KA and ETA_V: a held correlation is a global chart only between an effect and the first effect of its group (ETA_CL), because at any later column fixing it makes the factor entry a root of a quadratic whose discriminant is negative for some free coordinates (issue #325); declare the effect first, or hold the covariance instead"
+      },
+      {
+        "case": "a_correlation_and_a_covariance_cell",
+        "exit_code": 1,
+        "message": "Error: validation error: held-parameter request holds a correlation and a covariance cell of one block: the correlation's factor entry reads the whole of its row, which a held cell of that row solves in turn (issue #325)"
+      },
+      {
+        "case": "a_correlation_of_an_effect_with_itself",
+        "exit_code": 1,
+        "message": "Error: validation error: held covariance cell names effect ETA_CL twice; its variance is not an interior cell (hold the effect's group to hold a variance)"
+      },
+      {
+        "case": "a_correlation_beside_a_held_group_holding_its_effects",
+        "exit_code": 1,
+        "message": "Error: validation error: held-parameter request holds a covariance cell of block IIV and also a held group containing one of its effects; a held group already fixes every cell of its rows (issue #209)"
+      }
+    ]
+  },
+  "prior": {
+    "map_free": {
+      "objective": 75.40037335117312,
+      "converged": true,
+      "omega": [
+        [
+          0.0875659725420273,
+          0.01461766107691728,
+          -0.016620890029729437
+        ],
+        [
+          0.01461766107691728,
+          0.11356028396725815,
+          0.002962577459431539
+        ],
+        [
+          -0.016620890029729437,
+          0.002962577459431539,
+          0.19189858597010587
+        ]
+      ],
+      "effects": [
+        "ETA_CL",
+        "ETA_V",
+        "ETA_KA"
+      ]
+    },
+    "map_cell": 0.01461766107691728,
+    "at_map_optimum": [
+      {
+        "optimizer": "rtr",
+        "control": {
+          "objective": 75.4003732878372,
+          "converged": true,
+          "omega": [
+            [
+              0.08756597431258135,
+              0.014617672901457344,
+              -0.016620894111338085
+            ],
+            [
+              0.014617672901457344,
+              0.11356029109624352,
+              0.002962565477467172
+            ],
+            [
+              -0.016620894111338085,
+              0.002962565477467172,
+              0.19189859800521322
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 75.40037328393248,
+          "converged": true,
+          "omega": [
+            [
+              0.08756597012402047,
+              0.01461766107691728,
+              -0.01662089645226281
+            ],
+            [
+              0.01461766107691728,
+              0.11356028611324749,
+              0.002962591629711279
+            ],
+            [
+              -0.01662089645226281,
+              0.002962591629711279,
+              0.19189861485815018
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_cell": 0.01461766107691728
+      },
+      {
+        "optimizer": "bfgs",
+        "control": {
+          "objective": 75.4003732839501,
+          "converged": true,
+          "omega": [
+            [
+              0.08756596996112831,
+              0.01461766868254577,
+              -0.016620891603351975
+            ],
+            [
+              0.01461766868254577,
+              0.11356028586592536,
+              0.00296258154956635
+            ],
+            [
+              -0.016620891603351975,
+              0.00296258154956635,
+              0.1918986013746896
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 75.40037328402296,
+          "converged": true,
+          "omega": [
+            [
+              0.08756592494711651,
+              0.01461766107691728,
+              -0.016620852468349254
+            ],
+            [
+              0.01461766107691728,
+              0.11356029519190819,
+              0.0029626018110241285
+            ],
+            [
+              -0.016620852468349254,
+              0.0029626018110241285,
+              0.1918985811619693
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_cell": 0.01461766107691728
+      },
+      {
+        "optimizer": "lbfgs",
+        "control": {
+          "objective": 75.40037328476373,
+          "converged": true,
+          "omega": [
+            [
+              0.08756573359072206,
+              0.014617710244899359,
+              -0.016620928878690114
+            ],
+            [
+              0.014617710244899359,
+              0.11356028984370928,
+              0.002962259239194131
+            ],
+            [
+              -0.016620928878690114,
+              0.002962259239194131,
+              0.19189870450268368
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 75.40037328447082,
+          "converged": true,
+          "omega": [
+            [
+              0.08756599707464419,
+              0.01461766107691728,
+              -0.016620814316853097
+            ],
+            [
+              0.01461766107691728,
+              0.11356024853737456,
+              0.0029626789929630398
+            ],
+            [
+              -0.016620814316853097,
+              0.0029626789929630398,
+              0.19189831406025448
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_cell": 0.01461766107691728
+      },
+      {
+        "optimizer": "rbfgs",
+        "control": {
+          "objective": 75.40037624321972,
+          "converged": true,
+          "omega": [
+            [
+              0.08756444114236567,
+              0.014620110523756873,
+              -0.01662397437406093
+            ],
+            [
+              0.014620110523756873,
+              0.11356243851103752,
+              0.0029593390064888902
+            ],
+            [
+              -0.01662397437406093,
+              0.0029593390064888902,
+              0.19190246768429037
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held": {
+          "objective": 75.4003735967165,
+          "converged": true,
+          "omega": [
+            [
+              0.08756595607435474,
+              0.01461766107691728,
+              -0.016621816704801885
+            ],
+            [
+              0.01461766107691728,
+              0.11356073610240283,
+              0.0029605446960825816
+            ],
+            [
+              -0.016621816704801885,
+              0.0029605446960825816,
+              0.19190086885286625
+            ]
+          ],
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ]
+        },
+        "held_cell": 0.01461766107691728
+      }
+    ]
+  },
   "rejections": [
     {
       "case": "a_variance_is_no_interior_cell",
@@ -1202,16 +2183,11 @@
       "message": "Error: validation error: held covariance cell names ETA_Q, which is not one of block IIV's own effects"
     },
     {
-      "case": "a_held_correlation",
+      "case": "a_correlation_is_no_form_of_a_covariance_cell",
       "exit_code": 1,
-      "message": "Error: parse <tmp>/a_held_correlation.json Caused by: unknown field `form`, expected `block` or `effects` at line 1 column 169"
-    },
-    {
-      "case": "a_prior_over_the_unit_holding_the_cell",
-      "exit_code": 1,
-      "message": "Error: validation error: population prior: the Omega chart has no coordinate for entry (1, 0): the request holds that covariance cell (issue #209), and a density over a unit that contains it is a density on a slice the chart does not cover; prior the unit's other parameters, or hold nothing in it (factor 0, inverse_wishart over [\"ETA_CL\", \"ETA_V\", \"ETA_KA\"])"
+      "message": "Error: parse <tmp>/a_correlation_is_no_form_of_a_covariance_cell.json Caused by: unknown field `form`, expected `block` or `effects` at line 1 column 169"
     }
   ],
-  "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
-  "working_tree_dirty": false
+  "head": "cc6184b335ff6389fc513c22e7fdb16c822d0fcb",
+  "working_tree_dirty": true
 }

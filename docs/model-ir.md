@@ -1422,15 +1422,23 @@ L_ik L_jk) / L_jj`: a bijection of the remaining coordinates onto the whole slic
 definite, several cells solved in row-major order. Its value and first and second derivatives are the
 chart's `FactorJets`, read by the natural Jacobian and Hessian of the covariance and by the moving basis
 (`mantra-information`'s `moving_basis.rs`, a dependent entry of `B`), so every closure that takes the
-single-level chart takes it. The covariance is always the model's own number, to the bit; a held
-**correlation** is refused (`deny_unknown_fields`: there is no `form`), because fixing `rho` makes `L_ij`
-a root of a quadratic with a negative discriminant for some free coordinates, no global chart. The cell
-must be an interior one of the subject-level block (a variance is a group hold; Pi and Rho cells are not
+single-level chart takes it, a mixture and a FREM plan's response block included. The covariance is always the model's
+own number, to the bit. A **correlation** is its own target, `CorrelationCell { block, effects: [a, b] }` (issue
+#325): `Corr(a, b)` held at the number the declared covariance has, both variances and the covariance they
+make fit. Where the pair's second effect is the first of its group the cosine of two factor rows is `L_ij` over the
+length of row `i`, so the dependent entry is `t sqrt(sum_{l != j} L_il^2)` with `t = rho / sqrt(1 - rho^2)`
+(the same chart family, one `sqrt` more in the jets); at a later column fixing it makes `L_ij` a root of a
+quadratic with a negative discriminant for some free coordinates, no global chart in these coordinates, so any
+other pair is refused by name (declare the shared effect first), and so is a correlation beside a covariance cell.
+The cell must be an interior one of the subject-level block (a variance is a group hold; Pi and Rho cells are not
 yet held), between two effects of one group of a declared structure, in no `same` source or replica, in
-no #98 relation and in no held group, with a declared value `c^2 < Omega_ii Omega_jj`. A prior over a
-covariance unit that contains the held cell is refused, and the structured (occasion, group) fitters
-read no `--held-request`, for a cell as for a group. A reported `held_fixed` derivation is the cell's
-alone. `validation/parameter_holding/README.md` (Comparison 4) is the evidence.
+no #98 relation and in no held group, with a declared value `c^2 < Omega_ii Omega_jj`. An inverse-Wishart over
+a covariance unit that contains the held cell is the same density read on the slice through the held chart
+(a chart measure, no Jacobian; a prior-predictive draw over it is refused), and the structured (occasion, group)
+fitters read no `--held-request`, for a cell as for a group. A reported `held_fixed` derivation is the cell's
+alone, and a held correlation's cell is `held_correlation`, with its standard error. The PharmPy adapter maps a
+held cell or group to `Parameter(fix=True)` on the covariance parameters and back.
+`validation/parameter_holding/README.md` (Comparisons 4 and 5) is the evidence.
 
 A held group's own declared diagonal is tagged, at resolution time, as **held-nonzero** or
 **held-zero** (every named effect's variance exactly `0.0`; a group mixing zero and nonzero entries

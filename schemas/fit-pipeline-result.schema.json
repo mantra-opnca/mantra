@@ -1951,6 +1951,33 @@
             "effects"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3777,6 +3804,24 @@
           "required": [
             "kind",
             "declared_value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The covariance cell whose *correlation* a `HeldParameterRequest` holds at\n`declared_correlation` (issue #325): the correlation is the analysis-time choice, not a\nnumber of the covariance, so the cell itself follows the two variances it is a multiple of\nand is estimated through them. Its natural-Jacobian row is the chain rule through the held\nchart, so its variance is the delta method's over the free coordinates, reported (unlike\n`HeldFixed`).",
+          "properties": {
+            "declared_correlation": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "held_correlation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "declared_correlation"
           ],
           "type": "object"
         },
