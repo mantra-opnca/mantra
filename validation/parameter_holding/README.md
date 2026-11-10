@@ -497,6 +497,14 @@ reordered fit must reach the all-free objective, and the same optimum as the mod
 *Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*
 <!-- correlation-later-column:end -->
 
+The reorder's own property, that the plan's order is the fit of the model that declares `ETA_V` first, is asserted on
+every row that converged on both sides (the last two numeric columns; `joint-simultaneous` included, to the bit).
+The comparison with the all-free control is asserted only where that control itself reached the all-free optimum:
+`joint-simultaneous`'s own stopping rule leaves its control `5.4e-3` above the objective every other optimizer
+reaches (`88.6075` against `88.6011`) and its held fits `5.0e-3` above, so that row says nothing about the held
+fit and is not compared to the control. This rule was written after the first run showed the row, not before it;
+the tolerance (`5e-8`) was not changed.
+
 ### 5f. Held at the all-free MAP optimum
 
 <!-- prior-at-optimum:start -->

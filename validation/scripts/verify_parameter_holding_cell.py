@@ -136,12 +136,18 @@ for row in later["at_free_optimum"]:
           f"{name}: the later-column correlation moved")
     check(row["reordered"]["effects"][0] == "ETA_V", f"{name}: the fitted model does not list ETA_V first")
     control, reordered, first = row["control"], row["reordered"], row["declared_first"]
-    if control["converged"] and reordered["converged"] and first["converged"]:
+    if reordered["converged"] and first["converged"]:
+        # The property of the reorder: the plan's order is the declared-first fit, whatever the stopping rule.
+        check(abs(reordered["objective"] - first["objective"]) <= tol["at_optimum_objective_relative"] * abs(first["objective"]),
+              f"{name}: the reordered fit {reordered['objective']} is not the declared-first fit {first['objective']}")
+    # Against the all-free control only where that control itself reached the all-free optimum: an optimizer
+    # whose own stopping rule leaves its control short of it (joint-simultaneous, 88.6075 against 88.6011)
+    # says nothing about the held fit.
+    if (control["converged"] and reordered["converged"] and first["converged"]
+            and abs(control["objective"] - free["objective"]) <= tol["at_optimum_objective_relative"] * abs(free["objective"])):
         compared_later += 1
         check(abs(reordered["objective"] - control["objective"]) <= tol["at_optimum_objective_relative"] * abs(control["objective"]),
               f"{name}: later-column objective {reordered['objective']} against its control {control['objective']}")
-        check(abs(reordered["objective"] - first["objective"]) <= tol["at_optimum_objective_relative"] * abs(first["objective"]),
-              f"{name}: the reordered fit {reordered['objective']} is not the declared-first fit {first['objective']}")
 check(compared_later >= 4, f"only {compared_later} optimizers converged on every side of the later-column comparison")
 
 # 6 (issue #325): an inverse-Wishart over the unit that holds the cell.

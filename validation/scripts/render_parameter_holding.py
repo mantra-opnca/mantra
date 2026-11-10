@@ -324,9 +324,11 @@ def correlation_later_column(report):
         c, r, f = row["control"], row["reordered"], row["declared_first"]
         done = c["converged"] and r["converged"] and f["converged"]
         mark = "" if done else " (not converged)"
+        reference = report["free"]["objective"]
+        short = done and abs(c["objective"] - reference) > report["tolerances"]["at_optimum_objective_relative"] * abs(reference)
         rows.append([
             f"`{row['optimizer']}`",
-            f"{c['objective']:.6f}",
+            f"{c['objective']:.6f}" + (" (control short of the free optimum)" if short else ""),
             f"{r['objective']:.6f}{mark}",
             f"{f['objective']:.6f}",
             e(abs(r["objective"] - f["objective"])) if done else "*not compared: a side did not converge*",
