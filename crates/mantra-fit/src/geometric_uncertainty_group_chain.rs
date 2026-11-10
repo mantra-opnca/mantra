@@ -38,7 +38,9 @@ use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::chart_units::{chart_units_in, ChartBlock};
-use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+use crate::geometric_uncertainty::{
+    apply_relative_ridge, determinant, OmegaCellClassifier, ParameterDerivation, ParameterPoint,
+};
 use crate::{CoordinateLayout, ParameterBlockKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -126,9 +128,10 @@ impl<'a> GroupChainMetricField<'a> {
         logdet_step: f64,
         ridge: f64,
     ) -> Result<Self> {
-        // Its residual block is every residual parameter's, which a relation between residual
-        // parameters' dependent (issue #98) is not.
-        model.reject_any_held("GroupChainMetricField::new")?;
+        // A held parameter or group is no coordinate of the metric (issue #325): the chart, the
+        // information blocks and the closures are over the free coordinates, and the natural rows
+        // tag what is held. Residual relations stay refused.
+        model.reject_residual_relations("GroupChainMetricField::new")?;
         if model.group_chain.is_empty() {
             return Err(MantraError::Validation(
                 "GroupChainMetricField needs a group-level random-effect block; use \
@@ -222,7 +225,9 @@ impl<'a> GroupChainMetricField<'a> {
 
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let mut coordinates = self.model.fixed_log_coordinates();
-        coordinates.extend(self.model.free_omega_chart_point()?.coordinates()?);
+        if self.model.omega_free_dimension() > 0 {
+            coordinates.extend(self.model.free_omega_chart_point()?.coordinates()?);
+        }
         for tier_index in 0..self.model.group_chain.len() {
             coordinates.extend(
                 self.model
@@ -230,7 +235,7 @@ impl<'a> GroupChainMetricField<'a> {
                     .coordinates()?,
             );
         }
-        coordinates.extend(self.model.residual_log_coordinates());
+        coordinates.extend(self.model.free_residual_log_coordinates());
         Ok(coordinates)
     }
 
@@ -241,24 +246,7 @@ impl<'a> GroupChainMetricField<'a> {
     }
 
     pub fn parameter_names(&self) -> Vec<String> {
-        let mut names: Vec<String> = self
-            .model
-            .fixed_parameter_ids
-            .iter()
-            .map(|id| id.0.clone())
-            .collect();
-        for i in 0..self.model.eta_dimension() {
-            for j in 0..=i {
-                names.push(if i == j {
-                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
-                } else {
-                    format!(
-                        "omega_covariance[{},{}]",
-                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
-                    )
-                });
-            }
-        }
+        let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
         for tier in &self.model.group_chain {
             for i in 0..tier.group_effect_ids.len() {
                 for j in 0..=i {
@@ -273,12 +261,9 @@ impl<'a> GroupChainMetricField<'a> {
                 }
             }
         }
-        names.extend(
-            self.model
-                .residual_parameter_ids()
-                .iter()
-                .map(|id| id.0.clone()),
-        );
+        names.extend(crate::geometric_uncertainty::free_residual_names(
+            self.model,
+        ));
         names
     }
 
@@ -365,7 +350,7 @@ impl<'a> GroupChainMetricField<'a> {
                 block(ParameterBlockKind::GroupSigma { tier: tier_index }),
             )?;
         }
-        candidate.with_residual_log_coordinates(block(ParameterBlockKind::Residual))
+        candidate.with_free_residual_log_coordinates(block(ParameterBlockKind::Residual))
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
@@ -421,8 +406,9 @@ impl<'a> GroupChainMetricField<'a> {
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
         crate::metric_blocks::record_monte_carlo_blocks(&information);
+        // The closure's theta holds the free coordinates only (issue #325).
         let p = candidate.fixed_parameter_ids.len();
-        let r = candidate.residual_parameter_ids().len();
+        let r = candidate.free_residual_parameter_ids().len();
         let dimension = information.values.len();
         // theta index of each output coordinate: fixed, then omega and every sigma_tier (theta
         // order after the residual block), then residual.
@@ -522,7 +508,8 @@ impl<'a> GroupChainMetricField<'a> {
         &self,
     ) -> Result<Vec<GroupChainNaturalParameterDescriptor>> {
         let mut descriptors = Vec::new();
-        for id in &self.model.fixed_parameter_ids {
+        // Every declared structural parameter, a held one too (issue #325).
+        for id in &crate::relation_rows::natural_fixed_ids(self.model) {
             let parameter = self
                 .model
                 .model
@@ -588,9 +575,14 @@ impl<'a> GroupChainMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
-                derivation: None,
+                derivation: self.model.held_fixed_parameter_ids.contains(id).then_some(
+                    ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    },
+                ),
             });
         }
+        let classifier = OmegaCellClassifier::new(self.model);
         for i in 0..self.model.eta_dimension() {
             for j in 0..=i {
                 let (parameter, kind, meaningful) = if i == j {
@@ -617,7 +609,10 @@ impl<'a> GroupChainMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
-                    derivation: None,
+                    derivation: match classifier.derivation(i, j) {
+                        ParameterDerivation::Independent => None,
+                        held_or_tied => Some(held_or_tied),
+                    },
                 });
             }
         }
@@ -689,7 +684,13 @@ impl<'a> GroupChainMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
-                derivation: None,
+                derivation: self
+                    .model
+                    .held_residual_parameter_ids
+                    .contains(&id)
+                    .then_some(ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    }),
             });
         }
         // A theta relation's dependents (issue #98) follow every coordinate's entry.
@@ -728,40 +729,38 @@ impl<'a> GroupChainMetricField<'a> {
 
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let p = candidate.fixed_parameter_ids.len();
-        let o = candidate.omega_coordinate_dimension();
+        let p_full = crate::relation_rows::natural_fixed_ids(&candidate).len();
+        let r_full = candidate.residual_parameter_ids().len();
+        let q = candidate.eta_dimension();
+        let omega_natural = q * (q + 1) / 2;
+        let omega_coordinates = candidate.omega_coordinate_dimension();
         let tier_dims: Vec<usize> = candidate
             .group_chain
             .iter()
             .map(|tier| tier.group_effect_ids.len())
             .collect();
-        let tier_blocks: Vec<usize> = tier_dims.iter().map(|d| d * (d + 1) / 2).collect();
-        let tiers_total: usize = tier_blocks.iter().sum();
-        let mut natural_values = Vec::with_capacity(coordinates.len());
-        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+        let tiers_total: usize = tier_dims.iter().map(|d| d * (d + 1) / 2).sum();
+        let natural_count = p_full + omega_natural + tiers_total + r_full;
+        let mut natural_values = Vec::with_capacity(natural_count);
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
+        let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
 
-        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            natural_values.push(parameter.value);
-            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
-        }
-
-        let omega = candidate.omega_chart_point()?;
-        let (omega_values, omega_jacobian) =
-            omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(omega_values);
-        for (i, row) in omega_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + i][p + j] = *value;
-            }
-        }
-
-        let mut running = p + o;
+        let free_p = crate::geometric_uncertainty::place_fixed(
+            &candidate,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
+        crate::geometric_uncertainty::place_omega(
+            &candidate,
+            free_p,
+            p_full,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        )?;
+        let mut coordinate_offset = free_p + omega_coordinates;
+        let mut natural_offset = p_full + omega_natural;
         for (tier_index, &dim) in tier_dims.iter().enumerate() {
             let sigma = candidate.sigma_group_chart_point(tier_index)?;
             let (sigma_values, sigma_jacobian) =
@@ -769,28 +768,24 @@ impl<'a> GroupChainMetricField<'a> {
             natural_values.extend(sigma_values);
             for (i, row) in sigma_jacobian.iter().enumerate() {
                 for (j, value) in row.iter().enumerate() {
-                    jacobian[running + i][running + j] = *value;
+                    jacobian[natural_offset + i][coordinate_offset + j] = *value;
+                    square_jacobian[coordinate_offset + i][coordinate_offset + j] = *value;
                 }
             }
-            running += dim * (dim + 1) / 2;
+            coordinate_offset += dim * (dim + 1) / 2;
+            natural_offset += dim * (dim + 1) / 2;
         }
+        crate::geometric_uncertainty::place_residual(
+            &candidate,
+            coordinate_offset,
+            natural_offset,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
+        debug_assert_eq!(tiers_total, natural_offset - p_full - omega_natural);
 
-        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled residual parameter");
-            let index = p + o + tiers_total + offset;
-            natural_values.push(parameter.value);
-            jacobian[index][index] = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-            };
-        }
-
-        let determinant = determinant(&jacobian);
+        let determinant = determinant(&square_jacobian);
         // The determinant is the square block's; a relation's dependents (issue #98) follow it.
         crate::relation_rows::append_dependents(&candidate, &mut natural_values, &mut jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
@@ -891,7 +886,7 @@ pub(crate) fn group_chain_fit_metric_values(
     // `[fixed; residual; omega; sigma tiers]`: theta index `order[k]` is field index `k`'s
     // source, read row and column alike.
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_log_coordinates().len();
+    let r = model.free_residual_log_coordinates().len();
     let dimension = field_order.len();
     let mut order: Vec<usize> = (0..p).collect();
     order.extend(dimension - r..dimension);
@@ -947,7 +942,7 @@ pub(crate) fn group_chain_layout(model: &ExecutableModelPlan) -> Result<Coordina
     }
     chart.push((
         ParameterBlockKind::Residual,
-        model.residual_parameter_ids().len(),
+        model.free_residual_parameter_ids().len(),
     ));
     let mut theta = vec![
         ParameterBlockKind::Fixed,

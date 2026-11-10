@@ -56,8 +56,12 @@ use crate::zero_matrix;
 pub fn group_chain_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     require_connected_group_tree(model, "group_chain_theta_coordinates")?;
     let mut theta = model.fixed_log_coordinates();
-    theta.extend(model.residual_log_coordinates());
-    theta.extend(model.free_omega_chart_point()?.coordinates()?);
+    // The free coordinates (issue #325): a held parameter, or an Omega with every effect held, adds
+    // none.
+    theta.extend(model.free_residual_log_coordinates());
+    if model.omega_free_dimension() > 0 {
+        theta.extend(model.free_omega_chart_point()?.coordinates()?);
+    }
     for tier_index in 0..model.group_chain.len() {
         theta.extend(model.sigma_group_chart_point(tier_index)?.coordinates()?);
     }
@@ -70,11 +74,8 @@ pub fn group_chain_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<
 pub fn group_chain_theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     let mut names = model.free_fixed_coordinate_labels();
     names.extend(model.free_residual_coordinate_labels());
-    let d = model.omega_free_dimension();
-    for a in 0..d {
-        for b in 0..=a {
-            names.push(format!("omega_log_cholesky_{a}_{b}"));
-        }
+    for (a, b) in model.omega_free_coordinate_entries() {
+        names.push(format!("omega_log_cholesky_{a}_{b}"));
     }
     for (tier_index, tier) in model.group_chain.iter().enumerate() {
         let dim = tier.group_effect_ids.len();
@@ -95,7 +96,7 @@ fn tier_theta_offset_and_dim(
     omega_m: usize,
 ) -> (usize, usize) {
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let mut offset = p + s + omega_m;
     for tier in &model.group_chain[..tier_index] {
         let dim = tier.group_effect_ids.len();
@@ -113,7 +114,7 @@ pub fn group_chain_model_at_theta(
 ) -> Result<ExecutableModelPlan> {
     require_connected_group_tree(model, "group_chain_model_at_theta")?;
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let m = model.omega_coordinate_dimension();
     let expected: usize = group_chain_theta_parameter_names(model).len();
     if theta.len() != expected {
@@ -123,12 +124,10 @@ pub fn group_chain_model_at_theta(
         )));
     }
     model.reject_structured_omega("group_chain_population_closure")?;
-    let omega_free =
-        SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
-        .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_free_omega_factor(omega_free.lower())?;
+        .with_free_residual_log_coordinates(&theta[p..p + s])?
+        .with_free_omega_coordinates(&theta[p + s..p + s + m])?;
     let mut running = p + s + m;
     for (tier_index, tier) in model.group_chain.iter().enumerate() {
         let dim = tier.group_effect_ids.len();
@@ -194,7 +193,7 @@ fn group_chain_laplace_closure(
     theta_plans: &PerturbedPlans<'_>,
 ) -> Result<GroupChainLaplaceClosure> {
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let q = model.eta_dimension();
     let hub_dim = unit.hub_dimension;
     let m = members.len();
@@ -223,6 +222,14 @@ fn group_chain_laplace_closure(
         &mode,
         policy.generic_ode_solver,
     )?;
+    // The engine's tensor holds every residual parameter; a held one is no coordinate (issue #325).
+    let (observation_gradient, observation_hessian) =
+        crate::population_conditional_nll_closure::restrict_to_free_residuals(
+            model,
+            p,
+            observation_gradient,
+            observation_hessian,
+        );
     let whitening = PriorWhitening::new(group_chain_prior_blocks(model, unit, m)?, n_x)?;
     let mut instances: Vec<(usize, usize)> = unit
         .offsets
@@ -876,6 +883,167 @@ mod tests {
                 (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
                 "theta[{c}]: exact {exact} vs fd {fd}"
             );
+        }
+    }
+
+    /// Issue #325: the chain closure's gradient over the free theta of a plan holding a structural
+    /// parameter, a residual scale (the first of two) or the subject-level Omega group, against
+    /// central differences of the closure's own objective. A closure that kept the held residual's
+    /// row in its observation tensor would read it as the free scale's, or as a latent row.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_parameter_or_group_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        value["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "SIGMA_PROP", "value": 0.15, "unit": {"symbol": "1"},
+                "domain": "nonnegative", "role": "residual"
+            }));
+        value["endpoints"][0]["likelihood"] = serde_json::json!({
+            "kind": "combined_normal", "sigma_add": "SIGMA", "sigma_prop": "SIGMA_PROP"
+        });
+        let two_residuals = serde_json::from_value::<mantra_model::ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap();
+        for target in [
+            HeldTarget::Parameter { id: id("V") },
+            HeldTarget::Parameter { id: id("SIGMA") },
+            HeldTarget::RandomEffectGroup {
+                block: id("IIV_CL"),
+                effects: vec![id("ETA_CL")],
+            },
+        ] {
+            let label = format!("{target:?}");
+            let request = HeldParameterRequest::new(vec![target]);
+            let model = two_residuals
+                .with_held_parameters(
+                    &resolve_held_parameters(&two_residuals.model, &request).unwrap(),
+                )
+                .unwrap();
+            let policy = policy();
+            let logdet_step = 1e-4;
+            let closure = population_group_chain_laplace_nll_closure(
+                &model,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap();
+            let theta = group_chain_theta_coordinates(&model).unwrap();
+            assert_eq!(
+                theta.len(),
+                group_chain_theta_parameter_names(&model).len(),
+                "{label}"
+            );
+            assert_eq!(closure.gradient.len(), theta.len(), "{label}");
+            let objective_at = |point: &[f64]| -> f64 {
+                let perturbed = group_chain_model_at_theta(&model, point).unwrap();
+                population_group_chain_laplace_nll_closure(
+                    &perturbed,
+                    &population,
+                    &policy,
+                    logdet_step,
+                    None,
+                )
+                .unwrap()
+                .objective
+            };
+            let step = 1e-4;
+            for c in 0..theta.len() {
+                let (mut plus, mut minus) = (theta.clone(), theta.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+                let exact = closure.gradient[c];
+                assert!(
+                    (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                    "{label}: theta[{c}]: exact {exact} vs fd {fd}"
+                );
+            }
+        }
+    }
+
+    /// Issue #325: a held interior covariance cell and a held correlation between two subject-level
+    /// effects on the group-chain closure, against central differences of the closure's own objective
+    /// over the free theta: the moving basis' dependent entry, read through the held chart, must
+    /// carry the chain term the dropped coordinate leaves behind.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_cell_or_correlation_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        value["random_effects"][0]["effects"] = serde_json::json!(["ETA_CL", "ETA_V"]);
+        value["random_effects"][0]["covariance"] = serde_json::json!([[0.09, 0.02], [0.02, 0.06]]);
+        value["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]
+        });
+        let two_effects = serde_json::from_value::<mantra_model::ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap();
+        for correlation in [false, true] {
+            let (block, effects) = (id("IIV_CL"), [id("ETA_CL"), id("ETA_V")]);
+            let request = HeldParameterRequest::new(vec![if correlation {
+                HeldTarget::CorrelationCell { block, effects }
+            } else {
+                HeldTarget::CovarianceCell { block, effects }
+            }]);
+            let label = if correlation { "correlation" } else { "cell" };
+            let model = two_effects
+                .with_held_parameters(
+                    &resolve_held_parameters(&two_effects.model, &request).unwrap(),
+                )
+                .unwrap();
+            let policy = policy();
+            let logdet_step = 1e-4;
+            let closure = population_group_chain_laplace_nll_closure(
+                &model,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap();
+            let theta = group_chain_theta_coordinates(&model).unwrap();
+            assert_eq!(
+                theta.len(),
+                group_chain_theta_parameter_names(&model).len(),
+                "{label}"
+            );
+            assert_eq!(closure.gradient.len(), theta.len(), "{label}");
+            let objective_at = |point: &[f64]| -> f64 {
+                let perturbed = group_chain_model_at_theta(&model, point).unwrap();
+                population_group_chain_laplace_nll_closure(
+                    &perturbed,
+                    &population,
+                    &policy,
+                    logdet_step,
+                    None,
+                )
+                .unwrap()
+                .objective
+            };
+            let step = 1e-4;
+            for c in 0..theta.len() {
+                let (mut plus, mut minus) = (theta.clone(), theta.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+                let exact = closure.gradient[c];
+                assert!(
+                    (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                    "{label}: theta[{c}]: exact {exact} vs fd {fd}"
+                );
+            }
         }
     }
 

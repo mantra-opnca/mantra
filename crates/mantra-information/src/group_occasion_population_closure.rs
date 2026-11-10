@@ -61,13 +61,17 @@ use crate::zero_matrix;
 pub fn group_occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     require_single_group_tier(model, "group_occasion_theta_coordinates")?;
     let mut theta = model.fixed_log_coordinates();
-    theta.extend(model.residual_log_coordinates());
-    theta.extend(model.free_omega_chart_point()?.coordinates()?);
-    if model.occasion_block.is_some() {
-        theta.extend(model.pi_chart_point()?.coordinates()?);
+    // The free coordinates throughout (issue #325): a held parameter, or a block with every effect
+    // held, adds none.
+    theta.extend(model.free_residual_log_coordinates());
+    if model.omega_free_dimension() > 0 {
+        theta.extend(model.free_omega_chart_point()?.coordinates()?);
     }
-    if model.period_block.is_some() {
-        theta.extend(model.rho_chart_point()?.coordinates()?);
+    if model.occasion_block.is_some() && model.pi_free_dimension() > 0 {
+        theta.extend(model.free_pi_chart_point()?.coordinates()?);
+    }
+    if model.period_block.is_some() && model.rho_free_dimension() > 0 {
+        theta.extend(model.free_rho_chart_point()?.coordinates()?);
     }
     theta.extend(model.sigma_group_chart_point(0)?.coordinates()?);
     Ok(theta)
@@ -81,11 +85,11 @@ pub fn group_occasion_model_at_theta(
 ) -> Result<ExecutableModelPlan> {
     require_single_group_tier(model, "group_occasion_model_at_theta")?;
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let m = model.omega_coordinate_dimension();
-    let r = model.kappa_dimension();
+    let r = model.pi_free_dimension();
     let m_pi = r * (r + 1) / 2;
-    let u = model.period_dimension();
+    let u = model.rho_free_dimension();
     let m_rho = u * (u + 1) / 2;
     let t = model.group_dimension();
     let m_group = t * (t + 1) / 2;
@@ -97,20 +101,16 @@ pub fn group_occasion_model_at_theta(
         )));
     }
     model.reject_structured_omega("group_occasion_population_closure")?;
-    let omega_free =
-        SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
-        .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_free_omega_factor(omega_free.lower())?;
+        .with_free_residual_log_coordinates(&theta[p..p + s])?
+        .with_free_omega_coordinates(&theta[p + s..p + s + m])?;
     if m_pi > 0 {
-        let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..p + s + m + m_pi])?;
-        candidate = candidate.with_pi_factor(pi.lower())?;
+        candidate = candidate.with_free_pi_coordinates(&theta[p + s + m..p + s + m + m_pi])?;
     }
     if m_rho > 0 {
-        let rho =
-            SpdPoint::from_coordinates(u, &theta[p + s + m + m_pi..p + s + m + m_pi + m_rho])?;
-        candidate = candidate.with_rho_factor(rho.lower())?;
+        candidate = candidate
+            .with_free_rho_coordinates(&theta[p + s + m + m_pi..p + s + m + m_pi + m_rho])?;
     }
     let sigma_group = SpdPoint::from_coordinates(t, &theta[p + s + m + m_pi + m_rho..])?;
     candidate = candidate.with_sigma_group_factor(sigma_group.lower())?;
@@ -182,7 +182,7 @@ fn group_occasion_laplace_closure(
     theta_plans: &PerturbedPlans<'_>,
 ) -> Result<GroupOccasionLaplaceClosure> {
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let group_r = model.group_dimension();
     let q = model.eta_dimension();
 
@@ -218,6 +218,14 @@ fn group_occasion_laplace_closure(
             &mode,
             policy.generic_ode_solver,
         )?;
+    // The engine's tensor holds every residual parameter; a held one is no coordinate (issue #325).
+    let (observation_gradient, observation_hessian) =
+        crate::population_conditional_nll_closure::restrict_to_free_residuals(
+            model,
+            p,
+            observation_gradient,
+            observation_hessian,
+        );
     let whitening = PriorWhitening::new(group_occasion_prior_blocks(model, schedules)?, n_x)?;
     let mut charts = Vec::new();
     if group_r > 0 {
@@ -361,12 +369,12 @@ pub fn population_group_occasion_laplace_nll_closure(
     let pi_precomputed = model
         .occasion_block
         .as_ref()
-        .map(|block| OmegaPrecomputedDerivatives::new(&block.pi))
+        .map(|_| OmegaPrecomputedDerivatives::for_pi(model))
         .transpose()?;
     let rho_precomputed = model
         .period_block
         .as_ref()
-        .map(|block| OmegaPrecomputedDerivatives::new(&block.rho))
+        .map(|_| OmegaPrecomputedDerivatives::for_rho(model))
         .transpose()?;
     let sigma_group_precomputed =
         OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
@@ -492,12 +500,12 @@ pub fn population_group_occasion_laplace_nll_closure_batched(
     let pi_precomputed = model
         .occasion_block
         .as_ref()
-        .map(|block| OmegaPrecomputedDerivatives::new(&block.pi))
+        .map(|_| OmegaPrecomputedDerivatives::for_pi(model))
         .transpose()?;
     let rho_precomputed = model
         .period_block
         .as_ref()
-        .map(|block| OmegaPrecomputedDerivatives::new(&block.rho))
+        .map(|_| OmegaPrecomputedDerivatives::for_rho(model))
         .transpose()?;
     let sigma_group_precomputed =
         OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
@@ -785,6 +793,167 @@ mod tests {
             group_occasion_theta_coordinates(&model).unwrap().len(),
             names.len()
         );
+    }
+
+    /// Issue #325: the closure's gradient over the free theta of a plan holding a structural
+    /// parameter, the first of two residual scales, the subject-level Omega group or the occasion
+    /// level's Pi group (a block with every effect held has no coordinate), against central
+    /// differences of the closure's own objective.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_parameter_or_group_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        value["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"},
+                "domain": "nonnegative", "role": "residual"
+            }));
+        value["endpoints"][0]["likelihood"] = serde_json::json!({
+            "kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"
+        });
+        let two_residuals = serde_json::from_value::<mantra_model::ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap();
+        for target in [
+            HeldTarget::Parameter { id: id("V") },
+            HeldTarget::Parameter {
+                id: id("SIGMA_ADD"),
+            },
+            HeldTarget::RandomEffectGroup {
+                block: id("IIV"),
+                effects: vec![id("ETA_CL")],
+            },
+            HeldTarget::RandomEffectGroup {
+                block: id("IOV"),
+                effects: vec![id("KAPPA_CL")],
+            },
+        ] {
+            let label = format!("{target:?}");
+            let request = HeldParameterRequest::new(vec![target]);
+            let model = two_residuals
+                .with_held_parameters(
+                    &resolve_held_parameters(&two_residuals.model, &request).unwrap(),
+                )
+                .unwrap();
+            let policy = policy();
+            let logdet_step = 1e-4;
+            let closure = population_group_occasion_laplace_nll_closure(
+                &model,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap();
+            let theta = group_occasion_theta_coordinates(&model).unwrap();
+            assert_eq!(theta.len(), theta_parameter_names(&model).len(), "{label}");
+            assert_eq!(closure.gradient.len(), theta.len(), "{label}");
+            let objective_at = |point: &[f64]| -> f64 {
+                let perturbed = group_occasion_model_at_theta(&model, point).unwrap();
+                population_group_occasion_laplace_nll_closure(
+                    &perturbed,
+                    &population,
+                    &policy,
+                    logdet_step,
+                    None,
+                )
+                .unwrap()
+                .objective
+            };
+            let step = 1e-4;
+            for c in 0..theta.len() {
+                let (mut plus, mut minus) = (theta.clone(), theta.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+                let exact = closure.gradient[c];
+                assert!(
+                    (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                    "{label}: theta[{c}]: exact {exact} vs fd {fd}"
+                );
+            }
+        }
+    }
+
+    /// Issue #325: a held interior covariance cell and a held correlation between two subject-level
+    /// effects on the group+occasion closure, against central differences of the closure's own objective
+    /// over the free theta: the moving basis' dependent entry, read through the held chart, must
+    /// carry the chain term the dropped coordinate leaves behind.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_cell_or_correlation_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        value["random_effects"][0]["effects"] = serde_json::json!(["ETA_CL", "ETA_V"]);
+        value["random_effects"][0]["covariance"] = serde_json::json!([[0.09, 0.02], [0.02, 0.06]]);
+        value["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]
+        });
+        let two_effects = serde_json::from_value::<mantra_model::ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap();
+        for correlation in [false, true] {
+            let (block, effects) = (id("IIV"), [id("ETA_CL"), id("ETA_V")]);
+            let request = HeldParameterRequest::new(vec![if correlation {
+                HeldTarget::CorrelationCell { block, effects }
+            } else {
+                HeldTarget::CovarianceCell { block, effects }
+            }]);
+            let label = if correlation { "correlation" } else { "cell" };
+            let model = two_effects
+                .with_held_parameters(
+                    &resolve_held_parameters(&two_effects.model, &request).unwrap(),
+                )
+                .unwrap();
+            let policy = policy();
+            let logdet_step = 1e-4;
+            let closure = population_group_occasion_laplace_nll_closure(
+                &model,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap();
+            let theta = group_occasion_theta_coordinates(&model).unwrap();
+            assert_eq!(theta.len(), theta_parameter_names(&model).len(), "{label}");
+            assert_eq!(closure.gradient.len(), theta.len(), "{label}");
+            let objective_at = |point: &[f64]| -> f64 {
+                let perturbed = group_occasion_model_at_theta(&model, point).unwrap();
+                population_group_occasion_laplace_nll_closure(
+                    &perturbed,
+                    &population,
+                    &policy,
+                    logdet_step,
+                    None,
+                )
+                .unwrap()
+                .objective
+            };
+            let step = 1e-4;
+            for c in 0..theta.len() {
+                let (mut plus, mut minus) = (theta.clone(), theta.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+                let exact = closure.gradient[c];
+                assert!(
+                    (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                    "{label}: theta[{c}]: exact {exact} vs fd {fd}"
+                );
+            }
+        }
     }
 
     #[test]

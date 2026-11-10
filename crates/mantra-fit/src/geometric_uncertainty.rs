@@ -727,6 +727,205 @@ pub(crate) fn natural_parameter_descriptors_of(
     Ok(descriptors)
 }
 
+/// The structural parameters' natural entries (every declared one, a held one too) and their rows
+/// of the rectangular Jacobian, laid out as the structured reports lay them (issue #325): a held
+/// parameter's row stays all zero, and each free one owns the next coordinate column. Returns the
+/// number of free coordinates written.
+pub(crate) fn place_fixed(
+    candidate: &ExecutableModelPlan,
+    natural_values: &mut Vec<f64>,
+    jacobian: &mut [Vec<f64>],
+    square_jacobian: &mut [Vec<f64>],
+) -> usize {
+    let mut next = 0;
+    for (index, id) in crate::relation_rows::natural_fixed_ids(candidate)
+        .iter()
+        .enumerate()
+    {
+        let parameter = candidate
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled fixed parameter");
+        natural_values.push(parameter.value);
+        if !candidate.held_fixed_parameter_ids.contains(id) {
+            let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
+            jacobian[index][next] = derivative;
+            square_jacobian[next][next] = derivative;
+            next += 1;
+        }
+    }
+    next
+}
+
+/// The residual parameters' natural entries and their rows, as [`place_fixed`] places the structural
+/// ones: `coord_offset` is the first residual coordinate column, `natural_offset` the first residual
+/// natural row.
+pub(crate) fn place_residual(
+    candidate: &ExecutableModelPlan,
+    coord_offset: usize,
+    natural_offset: usize,
+    natural_values: &mut Vec<f64>,
+    jacobian: &mut [Vec<f64>],
+    square_jacobian: &mut [Vec<f64>],
+) {
+    let mut next = coord_offset;
+    for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
+        let parameter = candidate
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled residual parameter");
+        natural_values.push(parameter.value);
+        if !candidate.held_residual_parameter_ids.contains(id) {
+            let derivative = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+            };
+            jacobian[natural_offset + offset][next] = derivative;
+            square_jacobian[next][next] = derivative;
+            next += 1;
+        }
+    }
+}
+
+/// One name per free coordinate of the structural and Omega blocks, the first two of every
+/// structured report's layout (issue #325); the structure's own tiers follow, then
+/// [`free_residual_names`].
+pub(crate) fn free_fixed_and_omega_names(model: &ExecutableModelPlan) -> Vec<String> {
+    let mut names: Vec<String> = model
+        .free_fixed_parameter_ids()
+        .iter()
+        .map(|id| id.0.clone())
+        .collect();
+    let free_omega = model.omega_free_indices();
+    for (a, b) in model.omega_free_coordinate_entries() {
+        let (i, j) = (free_omega[a], free_omega[b]);
+        names.push(if i == j {
+            format!("omega_variance[{}]", model.eta_ids[i].0)
+        } else {
+            format!(
+                "omega_covariance[{},{}]",
+                model.eta_ids[i].0, model.eta_ids[j].0
+            )
+        });
+    }
+    names
+}
+
+/// The free residual coordinates' names.
+pub(crate) fn free_residual_names(model: &ExecutableModelPlan) -> Vec<String> {
+    model
+        .free_residual_parameter_ids()
+        .iter()
+        .map(|id| id.0.clone())
+        .collect()
+}
+
+/// The structural parameters' free coordinates a vector of natural values names (`natural_values`
+/// is `natural_fixed_ids`' own entries, a held one's ignored).
+pub(crate) fn fixed_coordinates_from_natural(
+    model: &ExecutableModelPlan,
+    natural_values: &[f64],
+) -> Result<Vec<f64>> {
+    crate::relation_rows::natural_fixed_ids(model)
+        .iter()
+        .zip(natural_values)
+        .filter(|(id, _)| !model.held_fixed_parameter_ids.contains(id))
+        .map(|(id, value)| {
+            model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter")
+                .domain
+                .to_coordinate(*value)
+        })
+        .collect()
+}
+
+/// Omega's free coordinates a vector of natural values names: `natural_values` is the lower
+/// triangle of the full matrix. Only the free sub-block is read, so what a caller supplied for a
+/// held, replicated or structurally zero cell (an independently perturbed draw, say) is corrected,
+/// never fed through (issues #34/#98/#325).
+#[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
+pub(crate) fn omega_coordinates_from_natural(
+    model: &ExecutableModelPlan,
+    natural_values: &[f64],
+) -> Result<Vec<f64>> {
+    let q = model.eta_dimension();
+    let mut omega = vec![vec![0.0; q]; q];
+    let mut cursor = 0;
+    for i in 0..q {
+        for j in 0..=i {
+            omega[i][j] = natural_values[cursor];
+            omega[j][i] = natural_values[cursor];
+            cursor += 1;
+        }
+    }
+    let free = model.omega_free_indices();
+    if free.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut sub: Vec<Vec<f64>> = free
+        .iter()
+        .map(|&i| free.iter().map(|&j| omega[i][j]).collect())
+        .collect();
+    let pattern = mantra_manifolds::covariance_chart::free_omega_pattern(model)?;
+    if let Some(pattern) = &pattern {
+        for (i, row) in sub.iter_mut().enumerate() {
+            for (j, value) in row.iter_mut().enumerate() {
+                if !pattern.contains(i, j) {
+                    *value = 0.0;
+                }
+            }
+        }
+    }
+    let point = SpdPoint::new(sub)?;
+    let point = match pattern {
+        Some(pattern) => point.with_pattern(pattern)?,
+        None => point,
+    };
+    point.coordinates()
+}
+
+/// The free residual coordinates a vector of natural values names.
+pub(crate) fn residual_coordinates_from_natural(
+    model: &ExecutableModelPlan,
+    natural_values: &[f64],
+) -> Result<Vec<f64>> {
+    let mut coordinates = Vec::new();
+    for (id, value) in model
+        .residual_parameter_ids()
+        .iter()
+        .zip(natural_values)
+        .filter(|(id, _)| !model.held_residual_parameter_ids.contains(id))
+    {
+        let parameter = model
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled residual parameter");
+        coordinates.push(match parameter.domain {
+            ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                if !value.is_finite() || *value <= 0.0 {
+                    return Err(MantraError::Validation(format!(
+                        "residual parameter {} must remain positive",
+                        id.0
+                    )));
+                }
+                math::ln(*value)
+            }
+            _ => parameter.domain.to_coordinate(*value)?,
+        });
+    }
+    Ok(coordinates)
+}
+
 /// Appends Omega's natural cells (every lower cell of the full matrix, read off the recompiled
 /// plan) to `natural_values` and writes their columns of the rectangular Jacobian and the free
 /// entries' rows of the square one (issues #98/#186/#199/#209/#325).

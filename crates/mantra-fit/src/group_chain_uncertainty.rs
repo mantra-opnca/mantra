@@ -238,7 +238,7 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
         "the structured parameter uncertainty",
     )?;
     let (source_model_hash, fitted_model_hash, model) =
-        compile_unheld_fit(package, &fit.model, None, population)?;
+        compile_unheld_fit(package, &fit.model, fit.held.as_ref(), population)?;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "estimate_group_chain_parameter_uncertainty needs a group-level random-effect \
@@ -299,7 +299,7 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
                     likelihood: &unregularized,
                     units: &units,
                     coordinates: &coordinates,
-                    coordinate_names: run.parameter_names.clone(),
+                    coordinate_names: field.parameter_names(),
                     natural_names: run.parameter_names.clone(),
                     natural_jacobian: &run.fitted_point.natural_jacobian,
                     regularization: &request.regularization,
@@ -337,8 +337,10 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
         block_evaluations,
         ..
     } = run;
+    // One name per free coordinate, one per natural entry (issue #325: a held entry has a natural
+    // name and no coordinate).
     let mut matrices = matrix_summaries(
-        parameter_names.clone(),
+        field.parameter_names(),
         parameter_names,
         coordinate_covariance,
         natural_covariance,

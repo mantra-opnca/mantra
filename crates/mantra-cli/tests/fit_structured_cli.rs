@@ -207,13 +207,12 @@ fn what_a_structured_fit_would_not_read_is_refused_by_name() {
     let occasion = [OCCASION_MODEL, OCCASION_EVENTS];
     let group = [GROUP_MODEL, GROUP_EVENTS];
     let single = [SINGLE_MODEL, SINGLE_EVENTS];
-    let cases: [(&[&str; 2], &[&str], &str); 9] = [
+    let cases: [(&[&str; 2], &[&str], &str); 8] = [
         (
             &occasion,
             &["--optimizer", "joint-simultaneous"],
             "joint-simultaneous fits single-level plans only",
         ),
-        (&group, &["--held-request", "x.json"], "--held-request"),
         (
             &occasion,
             &["--eta-predictor", "accepted-step"],
@@ -495,6 +494,138 @@ fn a_population_search_fits_a_structured_plan_and_bundles_its_archive() {
         .collect();
     assert!(kinds.contains(&"global_search_request"), "{kinds:?}");
     assert!(kinds.contains(&"global_search_archive"), "{kinds:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #325: the group, group-chain and group-with-occasion fitters read a held request: a held
+/// structural parameter and a held residual scale stay at their declared numbers, the result
+/// carries the request, and the report tags the held entry with no standard error beside the free
+/// ones'.
+#[test]
+fn the_group_fitters_read_a_held_request_and_report_their_uncertainty() {
+    let dir = scratch("group-held");
+    let structures = [
+        ("group", GROUP_MODEL, GROUP_EVENTS),
+        ("group-chain", CHAIN_MODEL, CHAIN_EVENTS),
+        ("group-occasion", GROUP_OCCASION_MODEL, GROUP_EVENTS),
+    ];
+    for (name, model, events) in structures {
+        for (index, id) in ["V", "SIGMA_ADD"].into_iter().enumerate() {
+            let label = format!("{name}, holding {id}");
+            let request = dir.join(format!("{name}-held{index}.json"));
+            fs::write(
+                &request,
+                format!(
+                    r#"{{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[{{"kind":"parameter","id":"{id}"}}]}}"#
+                ),
+            )
+            .unwrap();
+            let out = dir.join(format!("{name}-fit{index}.json"));
+            let output = mantra(&[
+                "fit",
+                model,
+                events,
+                "--held-request",
+                request.to_str().unwrap(),
+                "--max-iterations",
+                "6",
+                "--output",
+                out.to_str().unwrap(),
+            ]);
+            assert!(
+                output.status.success(),
+                "{label}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let result = read(&out);
+            let body = result.get("result").unwrap_or(&result);
+            assert_eq!(
+                body["held"]["held"].as_array().map(Vec::len),
+                Some(1),
+                "{label}"
+            );
+            assert!(
+                body.get("uncertainty_unavailable").is_none(),
+                "{label}: {}",
+                body["uncertainty_unavailable"]
+            );
+            let declared = read(&root().join(model));
+            let value = |m: &Value| {
+                m["parameters"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|p| p["id"] == id)
+                    .unwrap()["value"]
+                    .clone()
+            };
+            assert_eq!(
+                value(&body["model"]),
+                value(&declared["scientific_model"]),
+                "{label}: the held number moved"
+            );
+            let tagged: Vec<(String, bool)> = body["uncertainty"]["parameter_summaries"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{label}: the fit carries its uncertainty report"))
+                .iter()
+                .filter(|p| !p["descriptor"]["derivation"].is_null())
+                .map(|p| {
+                    (
+                        p["descriptor"]["parameter"].as_str().unwrap().to_string(),
+                        p["natural"]["standard_deviation"].is_null(),
+                    )
+                })
+                .collect();
+            assert_eq!(tagged, vec![(id.to_string(), true)], "{label}");
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #325: a structured pipeline stage fits the plan the caller's held request leaves, and its
+/// header names what it held.
+#[test]
+fn a_structured_pipeline_stage_holds_what_the_request_holds() {
+    let dir = scratch("pipeline-held");
+    let request = dir.join("pipeline.json");
+    fs::write(
+        &request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.fit-pipeline-request/v1alpha1",
+            "stages": [{"id": "laplace", "optimizer": "rtr", "config": {"max_iterations": 5}}]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let held = dir.join("held.json");
+    fs::write(
+        &held,
+        r#"{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[{"kind":"parameter","id":"V"}]}"#,
+    )
+    .unwrap();
+    let bundle = dir.join("bundle");
+    let run = mantra(&[
+        "fit-pipeline",
+        GROUP_MODEL,
+        GROUP_EVENTS,
+        request.to_str().unwrap(),
+        "--held-request",
+        held.to_str().unwrap(),
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let result = read(&bundle.join("pipeline-result.json"));
+    let stage = &result["stages"][0]["outcome"]["result"];
+    assert_eq!(stage["header"]["held"], serde_json::json!(["V"]));
+    assert_eq!(
+        stage["payload"]["result"]["held"]["held"][0]["id"], "V",
+        "the stage's fit carries the request"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

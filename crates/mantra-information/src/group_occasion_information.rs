@@ -706,34 +706,39 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     model.reject_structured_omega("group_occasion_information")?;
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
-    let m_pi = r * (r + 1) / 2;
-    let m_rho = s * (s + 1) / 2;
+    // The free coordinates (issue #325): a held parameter or Pi/Rho group is no coordinate of the
+    // information, as a held Omega group is none; `r` and `s` stay the latent widths.
+    let m_pi = model.pi_coordinate_dimension();
+    let m_rho = model.rho_coordinate_dimension();
     let m_sigma_group = group_dim * (group_dim + 1) / 2;
-    let residual_coordinates = model.residual_log_coordinates();
+    let residual_coordinates = model.free_residual_log_coordinates();
     // Built once for the evaluation, on first use, not once per subject.
     let perturbed = crate::perturbed_plans::PerturbedPlans::new(
         step,
         || Ok(residual_coordinates.clone()),
-        |at| model.with_residual_log_coordinates(at),
+        |at| model.with_free_residual_log_coordinates(at),
     );
     let residual_dim = residual_coordinates.len();
     let dimension = m_omega + m_pi + m_rho + m_sigma_group + residual_dim;
 
-    let omega_point = model.free_omega_chart_point()?;
-    let (_, omega_natural_jacobian) =
-        omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
+    // Every effect held (issue #325): no Omega coordinate, so no derivative slice.
     let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
-    for a in 0..m_omega {
-        let mut derivative = vec![vec![0.0; free_q]; free_q];
-        let mut row = 0;
-        for i in 0..free_q {
-            for j in 0..=i {
-                derivative[i][j] = omega_natural_jacobian[row][a];
-                derivative[j][i] = omega_natural_jacobian[row][a];
-                row += 1;
+    if free_q > 0 {
+        let omega_point = model.free_omega_chart_point()?;
+        let (_, omega_natural_jacobian) =
+            omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
+        for a in 0..m_omega {
+            let mut derivative = vec![vec![0.0; free_q]; free_q];
+            let mut row = 0;
+            for i in 0..free_q {
+                for j in 0..=i {
+                    derivative[i][j] = omega_natural_jacobian[row][a];
+                    derivative[j][i] = omega_natural_jacobian[row][a];
+                    row += 1;
+                }
             }
+            omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
         }
-        omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
     }
 
     model.occasion_block.as_ref().ok_or_else(|| {
@@ -743,41 +748,45 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                 .into(),
         )
     })?;
-    let pi_point = model.pi_chart_point()?;
-    let (_, pi_natural_jacobian) = pi_point.natural_lower_triangle_and_coordinate_jacobian()?;
+    let free_r = model.pi_free_dimension();
     let mut pi_derivatives_natural = Vec::with_capacity(m_pi);
-    for a in 0..m_pi {
-        let mut derivative = vec![vec![0.0; r]; r];
-        let mut row = 0;
-        for i in 0..r {
-            for j in 0..=i {
-                derivative[i][j] = pi_natural_jacobian[row][a];
-                derivative[j][i] = pi_natural_jacobian[row][a];
-                row += 1;
+    if free_r > 0 {
+        let pi_point = model.free_pi_chart_point()?;
+        let (_, pi_natural_jacobian) = pi_point.natural_lower_triangle_and_coordinate_jacobian()?;
+        for a in 0..m_pi {
+            let mut derivative = vec![vec![0.0; free_r]; free_r];
+            let mut row = 0;
+            for i in 0..free_r {
+                for j in 0..=i {
+                    derivative[i][j] = pi_natural_jacobian[row][a];
+                    derivative[j][i] = pi_natural_jacobian[row][a];
+                    row += 1;
+                }
             }
+            pi_derivatives_natural.push(model.expand_pi_derivative_like(&derivative));
         }
-        pi_derivatives_natural.push(derivative);
     }
 
     // The Rho chart, an exact mirror of the Pi chart above one tier deeper. `m_rho == 0` (no
     // period block) leaves this empty, so every loop over it below is a no-op — see the module
     // doc's "known gap" note.
     let mut rho_derivatives_natural = Vec::with_capacity(m_rho);
-    if model.period_block.is_some() {
-        let rho_point = model.rho_chart_point()?;
+    if model.period_block.is_some() && model.rho_free_dimension() > 0 {
+        let rho_point = model.free_rho_chart_point()?;
+        let free_s = model.rho_free_dimension();
         let (_, rho_natural_jacobian) =
             rho_point.natural_lower_triangle_and_coordinate_jacobian()?;
         for a in 0..m_rho {
-            let mut derivative = vec![vec![0.0; s]; s];
+            let mut derivative = vec![vec![0.0; free_s]; free_s];
             let mut row = 0;
-            for i in 0..s {
+            for i in 0..free_s {
                 for j in 0..=i {
                     derivative[i][j] = rho_natural_jacobian[row][a];
                     derivative[j][i] = rho_natural_jacobian[row][a];
                     row += 1;
                 }
             }
-            rho_derivatives_natural.push(derivative);
+            rho_derivatives_natural.push(model.expand_rho_derivative_like(&derivative));
         }
     }
 

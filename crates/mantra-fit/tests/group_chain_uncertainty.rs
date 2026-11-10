@@ -355,3 +355,190 @@ fn connection_aware_draws_produce_a_populated_report() {
         }
     }
 }
+
+/// Issue #325: the chain field over a plan with one parameter or group held is the field of the
+/// plan with nothing held without the held coordinate: its metric the principal sub-matrix (the held
+/// numbers are an index exclusion), its natural entries unchanged, the held entry's row all zero
+/// and every other row the free field's with the held column dropped, the descriptors tagging the
+/// held entry alone.
+#[test]
+fn a_held_chain_field_is_the_free_one_without_the_held_coordinate() {
+    use mantra_fit::geometric_uncertainty::ParameterDerivation;
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    let kind =
+        GroupChainExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
+    let population = chain_fit::generate_population(3);
+    let policy = chain_fit::eta_policy();
+    let plan = chain_fit::group_chain_model(
+        chain_fit::TRUE_CL,
+        chain_fit::TRUE_V,
+        chain_fit::TRUE_SIGMA_ADD,
+        chain_fit::TRUE_OMEGA_VAR,
+        chain_fit::TRUE_SIGMA_SITE_VAR,
+        Some(chain_fit::TRUE_SIGMA_STUDY_VAR),
+    )
+    .compile()
+    .unwrap();
+    let free =
+        GroupChainMetricField::new(&plan, &population, &policy, kind, 1e-4, 1e-4, 0.0).unwrap();
+    let free_names = free.parameter_names();
+    let free_coordinates = free.coordinates().unwrap();
+    let (free_metric, _) = free.unregularized_metric_at(&free_coordinates).unwrap();
+    let free_point = free.parameter_point_at(&free_coordinates).unwrap();
+    let id = |name: &str| SemanticId(name.into());
+    let cases = [
+        (HeldTarget::Parameter { id: id("V") }, "V"),
+        (HeldTarget::Parameter { id: id("SIGMA") }, "SIGMA"),
+        (
+            HeldTarget::RandomEffectGroup {
+                block: id("IIV_CL"),
+                effects: vec![id("ETA_CL")],
+            },
+            "omega_variance[ETA_CL]",
+        ),
+    ];
+    for (target, name) in cases {
+        let request = HeldParameterRequest::new(vec![target]);
+        let held_plan = plan
+            .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+            .unwrap();
+        let held =
+            GroupChainMetricField::new(&held_plan, &population, &policy, kind, 1e-4, 1e-4, 0.0)
+                .unwrap();
+        let dropped = free_names.iter().position(|n| n == name).unwrap();
+        let kept: Vec<usize> = (0..free_names.len()).filter(|c| *c != dropped).collect();
+        let label = format!("holding {name}");
+        assert_eq!(
+            held.parameter_names(),
+            kept.iter()
+                .map(|c| free_names[*c].clone())
+                .collect::<Vec<_>>(),
+            "{label}: the coordinate names"
+        );
+        let coordinates = held.coordinates().unwrap();
+        assert_eq!(coordinates.len(), kept.len(), "{label}");
+        let (metric, _) = held.unregularized_metric_at(&coordinates).unwrap();
+        for (a, &ca) in kept.iter().enumerate() {
+            for (b, &cb) in kept.iter().enumerate() {
+                let want = free_metric[ca][cb];
+                assert!(
+                    (metric[a][b] - want).abs() <= 1e-8 * (1.0 + want.abs()),
+                    "{label}: metric ({a}, {b}): {} against {want}",
+                    metric[a][b]
+                );
+            }
+        }
+        let point = held.parameter_point_at(&coordinates).unwrap();
+        assert_eq!(point.natural_values.len(), free_point.natural_values.len());
+        let descriptors = held.natural_parameter_descriptors().unwrap();
+        let held_row = descriptors
+            .iter()
+            .position(|descriptor| descriptor.parameter == name)
+            .unwrap();
+        for (row, descriptor) in descriptors.iter().enumerate() {
+            match (&descriptor.derivation, row == held_row) {
+                (Some(ParameterDerivation::HeldFixed { declared_value }), true) => {
+                    assert_eq!(*declared_value, point.natural_values[row], "{label}");
+                }
+                (None, false) => {}
+                other => panic!("{label}: row {row} ({}): {other:?}", descriptor.parameter),
+            }
+            for (a, &ca) in kept.iter().enumerate() {
+                let want = if row == held_row {
+                    0.0
+                } else {
+                    free_point.natural_jacobian[row][ca]
+                };
+                assert_eq!(
+                    point.natural_jacobian[row][a], want,
+                    "{label}: ({row}, {a})"
+                );
+            }
+        }
+    }
+}
+
+/// Issue #325: the chain fitter reads a held request and its report tags the held entry with no
+/// standard error.
+#[test]
+fn a_held_chain_fit_keeps_its_number_and_reports_no_standard_error_on_it() {
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    let population = chain_fit::generate_population(0x81_0081_0081_0D51);
+    let start = chain_fit::group_chain_model(4.0, chain_fit::TRUE_V, 0.4, 0.06, 0.04, Some(0.13))
+        .compile()
+        .unwrap();
+    let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+        id: SemanticId("V".into()),
+    }]);
+    let held = start
+        .with_held_parameters(&resolve_held_parameters(&start.model, &request).unwrap())
+        .unwrap();
+    let policy = chain_fit::eta_policy();
+    let config = GroupChainFitConfig {
+        fit: FitConfig {
+            max_iterations: 40,
+            ..chain_fit::fit_config().fit
+        },
+        ..chain_fit::fit_config()
+    };
+    let started = fit_trust_region_group_chain(
+        &start,
+        &population,
+        &policy,
+        &GroupChainFitConfig {
+            fit: FitConfig {
+                max_iterations: 0,
+                ..config.fit.clone()
+            },
+            ..chain_fit::fit_config()
+        },
+    )
+    .expect("the unheld start evaluates");
+    let fit = fit_trust_region_group_chain(&held, &population, &policy, &config)
+        .expect("the held chain fit runs");
+    let v = |model: &mantra_model::ScientificModel| {
+        model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value
+    };
+    assert_eq!(v(&fit.model), chain_fit::TRUE_V, "the held number moved");
+    assert_eq!(fit.held.as_ref().map(|h| h.held.len()), Some(1));
+    assert!(
+        fit.objective <= started.objective,
+        "the fit must not end above its start: {} against {}",
+        fit.objective,
+        started.objective
+    );
+    let report = estimate_group_chain_parameter_uncertainty(
+        &package_for(&start),
+        &fit,
+        &population,
+        &policy,
+        &GroupChainParameterUncertaintyRequest::default(),
+    )
+    .expect("the report of a held chain fit");
+    let tagged: Vec<(&str, bool)> = report
+        .parameter_summaries
+        .iter()
+        .filter(|s| s.descriptor.derivation.is_some())
+        .map(|s| {
+            (
+                s.descriptor.parameter.as_str(),
+                s.natural.standard_deviation.is_none(),
+            )
+        })
+        .collect();
+    assert_eq!(tagged, vec![("V", true)]);
+    assert_eq!(
+        report
+            .coordinate_matrix_summary
+            .covariance
+            .as_ref()
+            .unwrap()
+            .len(),
+        report.parameter_summaries.len() - 1
+    );
+}

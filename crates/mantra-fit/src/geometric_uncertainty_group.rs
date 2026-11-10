@@ -53,7 +53,9 @@ use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::chart_units::{chart_units_in, ChartBlock};
-use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+use crate::geometric_uncertainty::{
+    apply_relative_ridge, determinant, OmegaCellClassifier, ParameterDerivation, ParameterPoint,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -143,9 +145,10 @@ impl<'a> GroupMetricField<'a> {
         logdet_step: f64,
         ridge: f64,
     ) -> Result<Self> {
-        // Its residual block is every residual parameter's, which a relation between residual
-        // parameters' dependent (issue #98) is not.
-        model.reject_any_held("GroupMetricField::new")?;
+        // A held parameter or group is no coordinate of the metric (issue #325): the chart, the
+        // information blocks and the closures are over the free coordinates, and the natural rows
+        // tag what is held. Residual relations stay refused.
+        model.reject_residual_relations("GroupMetricField::new")?;
         if model.group_chain.is_empty() {
             return Err(MantraError::Validation(
                 "GroupMetricField needs a group-level random-effect block; use \
@@ -244,24 +247,7 @@ impl<'a> GroupMetricField<'a> {
     /// `natural_parameter_descriptors()`.
     pub fn parameter_names(&self) -> Vec<String> {
         let group = &self.model.group_chain[0];
-        let mut names: Vec<String> = self
-            .model
-            .fixed_parameter_ids
-            .iter()
-            .map(|id| id.0.clone())
-            .collect();
-        for i in 0..self.model.eta_dimension() {
-            for j in 0..=i {
-                names.push(if i == j {
-                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
-                } else {
-                    format!(
-                        "omega_covariance[{},{}]",
-                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
-                    )
-                });
-            }
-        }
+        let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
         for i in 0..group.group_effect_ids.len() {
             for j in 0..=i {
                 names.push(if i == j {
@@ -274,12 +260,9 @@ impl<'a> GroupMetricField<'a> {
                 });
             }
         }
-        names.extend(
-            self.model
-                .residual_parameter_ids()
-                .iter()
-                .map(|id| id.0.clone()),
-        );
+        names.extend(crate::geometric_uncertainty::free_residual_names(
+            self.model,
+        ));
         names
     }
 
@@ -419,8 +402,9 @@ impl<'a> GroupMetricField<'a> {
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
         crate::metric_blocks::record_monte_carlo_blocks(&information);
+        // The closure's theta holds the free coordinates only (issue #325).
         let p = candidate.fixed_parameter_ids.len();
-        let r = candidate.residual_parameter_ids().len();
+        let r = candidate.free_residual_parameter_ids().len();
         let dimension = information.values.len();
         // theta index of each output coordinate: fixed, then omega and sigma_group (theta order
         // after the residual block), then residual.
@@ -530,7 +514,8 @@ impl<'a> GroupMetricField<'a> {
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<GroupNaturalParameterDescriptor>> {
         let group = &self.model.group_chain[0];
         let mut descriptors = Vec::new();
-        for id in &self.model.fixed_parameter_ids {
+        // Every declared structural parameter, a held one too (issue #325).
+        for id in &crate::relation_rows::natural_fixed_ids(self.model) {
             let parameter = self
                 .model
                 .model
@@ -592,9 +577,14 @@ impl<'a> GroupMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
-                derivation: None,
+                derivation: self.model.held_fixed_parameter_ids.contains(id).then_some(
+                    ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    },
+                ),
             });
         }
+        let classifier = OmegaCellClassifier::new(self.model);
         for i in 0..self.model.eta_dimension() {
             for j in 0..=i {
                 let (parameter, kind, meaningful) = if i == j {
@@ -621,7 +611,10 @@ impl<'a> GroupMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
-                    derivation: None,
+                    derivation: match classifier.derivation(i, j) {
+                        ParameterDerivation::Independent => None,
+                        held_or_tied => Some(held_or_tied),
+                    },
                 });
             }
         }
@@ -689,7 +682,13 @@ impl<'a> GroupMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
-                derivation: None,
+                derivation: self
+                    .model
+                    .held_residual_parameter_ids
+                    .contains(&id)
+                    .then_some(ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    }),
             });
         }
         // A theta relation's dependents (issue #98) follow every coordinate's entry.
@@ -728,60 +727,54 @@ impl<'a> GroupMetricField<'a> {
 
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let p = candidate.fixed_parameter_ids.len();
-        let o = candidate.omega_coordinate_dimension();
+        let p_full = crate::relation_rows::natural_fixed_ids(&candidate).len();
+        let r_full = candidate.residual_parameter_ids().len();
+        let q = candidate.eta_dimension();
+        let omega_natural = q * (q + 1) / 2;
+        let omega_coordinates = candidate.omega_coordinate_dimension();
         let t_dim = candidate.group_dimension();
         let t = t_dim * (t_dim + 1) / 2;
-        let mut natural_values = Vec::with_capacity(coordinates.len());
-        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+        let natural_count = p_full + omega_natural + t + r_full;
+        let mut natural_values = Vec::with_capacity(natural_count);
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
+        let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
 
-        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            natural_values.push(parameter.value);
-            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
-        }
-
-        let omega = candidate.omega_chart_point()?;
-        let (omega_values, omega_jacobian) =
-            omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(omega_values);
-        for (i, row) in omega_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + i][p + j] = *value;
-            }
-        }
-
+        let free_p = crate::geometric_uncertainty::place_fixed(
+            &candidate,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
+        crate::geometric_uncertainty::place_omega(
+            &candidate,
+            free_p,
+            p_full,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        )?;
         let sigma_group = candidate.sigma_group_chart_point(0)?;
         let (sigma_group_values, sigma_group_jacobian) =
             sigma_group.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(sigma_group_values);
+        let sigma_coordinate = free_p + omega_coordinates;
+        let sigma_natural = p_full + omega_natural;
         for (i, row) in sigma_group_jacobian.iter().enumerate() {
             for (j, value) in row.iter().enumerate() {
-                jacobian[p + o + i][p + o + j] = *value;
+                jacobian[sigma_natural + i][sigma_coordinate + j] = *value;
+                square_jacobian[sigma_coordinate + i][sigma_coordinate + j] = *value;
             }
         }
+        crate::geometric_uncertainty::place_residual(
+            &candidate,
+            sigma_coordinate + t,
+            sigma_natural + t,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
 
-        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled residual parameter");
-            let index = p + o + t + offset;
-            natural_values.push(parameter.value);
-            jacobian[index][index] = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-            };
-        }
-
-        let determinant = determinant(&jacobian);
+        let determinant = determinant(&square_jacobian);
         // The determinant is the square block's; a relation's dependents (issue #98) follow it.
         crate::relation_rows::append_dependents(&candidate, &mut natural_values, &mut jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {

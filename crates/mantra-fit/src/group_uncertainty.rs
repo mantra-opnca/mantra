@@ -246,7 +246,7 @@ fn estimate_group_parameter_uncertainty_in_region(
         "the structured parameter uncertainty",
     )?;
     let (source_model_hash, fitted_model_hash, model) =
-        compile_unheld_fit(package, &fit.model, None, population)?;
+        compile_unheld_fit(package, &fit.model, fit.held.as_ref(), population)?;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "estimate_group_parameter_uncertainty needs a group-level random-effect block; use \
@@ -308,7 +308,7 @@ fn estimate_group_parameter_uncertainty_in_region(
                     likelihood: &unregularized,
                     units: &units,
                     coordinates: &coordinates,
-                    coordinate_names: run.parameter_names.clone(),
+                    coordinate_names: field.parameter_names(),
                     natural_names: run.parameter_names.clone(),
                     natural_jacobian: &run.fitted_point.natural_jacobian,
                     regularization: &request.regularization,
@@ -346,8 +346,10 @@ fn estimate_group_parameter_uncertainty_in_region(
         block_evaluations,
         ..
     } = run;
+    // One name per free coordinate, one per natural entry (issue #325: a held entry has a natural
+    // name and no coordinate).
     let mut matrices = matrix_summaries(
-        parameter_names.clone(),
+        field.parameter_names(),
         parameter_names,
         coordinate_covariance,
         natural_covariance,
@@ -838,5 +840,177 @@ mod tests {
                 "diagonal {i} not positive finite"
             );
         }
+    }
+
+    /// The group field's metric, natural entries and descriptors over a plan with one parameter or
+    /// group held (issue #325), against the same field over the plan with nothing held, at one
+    /// point: the held coordinate leaves the metric (its principal sub-matrix, since the held
+    /// numbers are an index exclusion), the natural entries are unchanged, the held entry's row is
+    /// all zero and every other row is the free field's with the held column dropped, and the
+    /// descriptors tag the held entry alone.
+    #[test]
+    fn a_held_group_field_is_the_free_one_without_the_held_coordinate() {
+        use crate::geometric_uncertainty::ParameterDerivation;
+        use crate::geometric_uncertainty_group::{GroupExperimentalMetricKind, GroupMetricField};
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        let (plan, population) = fixture();
+        let policy = policy();
+        let kind = GroupExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
+        let (step, logdet) = (
+            group_default_finite_difference_step(),
+            group_default_logdet_finite_difference_step(),
+        );
+        let free =
+            GroupMetricField::new(&plan, &population, &policy, kind, step, logdet, 0.0).unwrap();
+        let free_names = free.parameter_names();
+        let free_coordinates = free.coordinates().unwrap();
+        let (free_metric, _) = free.unregularized_metric_at(&free_coordinates).unwrap();
+        let free_point = free.parameter_point_at(&free_coordinates).unwrap();
+        let id = |name: &str| SemanticId(name.into());
+        let cases = [
+            (HeldTarget::Parameter { id: id("V") }, "V"),
+            (HeldTarget::Parameter { id: id("SIGMA") }, "SIGMA"),
+            (
+                HeldTarget::RandomEffectGroup {
+                    block: id("IIV_CL"),
+                    effects: vec![id("ETA_CL")],
+                },
+                "omega_variance[ETA_CL]",
+            ),
+        ];
+        for (target, name) in cases {
+            let request = HeldParameterRequest::new(vec![target]);
+            let held_plan = plan
+                .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+                .unwrap();
+            let held =
+                GroupMetricField::new(&held_plan, &population, &policy, kind, step, logdet, 0.0)
+                    .unwrap();
+            let dropped = free_names.iter().position(|n| n == name).unwrap();
+            let kept: Vec<usize> = (0..free_names.len()).filter(|c| *c != dropped).collect();
+            let label = format!("holding {name}");
+            assert_eq!(
+                held.parameter_names(),
+                kept.iter()
+                    .map(|c| free_names[*c].clone())
+                    .collect::<Vec<_>>(),
+                "{label}: the coordinate names"
+            );
+            let coordinates = held.coordinates().unwrap();
+            assert_eq!(coordinates.len(), kept.len(), "{label}");
+            let (metric, _) = held.unregularized_metric_at(&coordinates).unwrap();
+            for (a, &ca) in kept.iter().enumerate() {
+                for (b, &cb) in kept.iter().enumerate() {
+                    let want = free_metric[ca][cb];
+                    assert!(
+                        (metric[a][b] - want).abs() <= 1e-8 * (1.0 + want.abs()),
+                        "{label}: metric ({a}, {b}): {} against {want}",
+                        metric[a][b]
+                    );
+                }
+            }
+            let point = held.parameter_point_at(&coordinates).unwrap();
+            assert_eq!(point.natural_values.len(), free_point.natural_values.len());
+            for (a, b) in point.natural_values.iter().zip(&free_point.natural_values) {
+                assert!(
+                    (a - b).abs() <= 1e-12 * (1.0 + b.abs()),
+                    "{label}: {a} vs {b}"
+                );
+            }
+            let descriptors = held.natural_parameter_descriptors().unwrap();
+            let held_row = descriptors
+                .iter()
+                .position(|descriptor| descriptor.parameter == name)
+                .unwrap();
+            for (row, descriptor) in descriptors.iter().enumerate() {
+                match (&descriptor.derivation, row == held_row) {
+                    (Some(ParameterDerivation::HeldFixed { declared_value }), true) => {
+                        assert_eq!(*declared_value, point.natural_values[row], "{label}");
+                    }
+                    (None, false) => {}
+                    other => panic!("{label}: row {row} ({}): {other:?}", descriptor.parameter),
+                }
+                for (a, &ca) in kept.iter().enumerate() {
+                    let want = if row == held_row {
+                        0.0
+                    } else {
+                        free_point.natural_jacobian[row][ca]
+                    };
+                    assert_eq!(
+                        point.natural_jacobian[row][a], want,
+                        "{label}: ({row}, {a})"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #325: the group fit's parameter-uncertainty report of a fit holding a structural
+    /// parameter and the subject-level Omega group: a held entry reports its declared number and no
+    /// standard error, the free ones report theirs, and the covariance is over the free coordinates.
+    #[test]
+    fn a_held_group_fit_reports_no_standard_error_on_what_it_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        let (start, population) = fixture();
+        let policy = policy();
+        let held_request = HeldParameterRequest::new(vec![
+            HeldTarget::Parameter {
+                id: SemanticId("V".into()),
+            },
+            HeldTarget::RandomEffectGroup {
+                block: SemanticId("IIV_CL".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+            },
+        ]);
+        let held_plan = start
+            .with_held_parameters(&resolve_held_parameters(&start.model, &held_request).unwrap())
+            .unwrap();
+        let fit = fit_trust_region_group(
+            &held_plan,
+            &population,
+            &policy,
+            &GroupFitConfig {
+                fit: FitConfig {
+                    max_iterations: 100,
+                    ..FitConfig::default()
+                },
+                logdet_step: 1e-4,
+            },
+        )
+        .expect("the held group fit");
+        let report = estimate_group_parameter_uncertainty(
+            &package_for(&start),
+            &fit,
+            &population,
+            &policy,
+            &GroupParameterUncertaintyRequest::default(),
+        )
+        .expect("the report of a held group fit");
+        let mut held_rows = 0;
+        for summary in &report.parameter_summaries {
+            let name = &summary.descriptor.parameter;
+            if name == "V" || name == "omega_variance[ETA_CL]" {
+                held_rows += 1;
+                assert!(
+                    matches!(
+                        summary.descriptor.derivation,
+                        Some(crate::geometric_uncertainty::ParameterDerivation::HeldFixed { .. })
+                    ),
+                    "{name}"
+                );
+                assert!(summary.natural.standard_deviation.is_none(), "{name}");
+                assert!(summary.coordinate.is_none(), "{name}");
+            } else {
+                let sd = summary.natural.standard_deviation.expect(name);
+                assert!(sd > 0.0 && sd.is_finite(), "{name}");
+            }
+        }
+        assert_eq!(held_rows, 2);
+        let coordinates = report
+            .coordinate_matrix_summary
+            .covariance
+            .as_ref()
+            .unwrap();
+        assert_eq!(coordinates.len(), report.parameter_summaries.len() - 2);
     }
 }

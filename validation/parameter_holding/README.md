@@ -529,9 +529,17 @@ PharmPy parameter, which fixes covariances.
   The parameter-uncertainty report of a held occasion fit (`crates/mantra-fit/src/occasion_uncertainty.rs`
   tests) is the all-free field without the held coordinate: its metric the principal sub-matrix, its natural rows
   the free field's with the held column dropped and the held row zero, a held cell's rows against central
-  differences of the recompiled plan, and draws never moving a held number. The group, group-chain and
-  group-with-occasion fitters do not read
-  `--held-request` yet, and Pi and Rho cells are not held yet.
+  differences of the recompiled plan, and draws never moving a held number.
+- The group, group-chain and group-with-occasion fitters read `--held-request` too (issue #325): each closure's
+  gradient over the free theta against central differences of its own objective with a parameter, the first of
+  two residual scales, the subject-level Omega group, a cell, a correlation and (group-with-occasion) a Pi group
+  held (`group_population_closure.rs`, `group_chain_population_closure.rs`,
+  `group_occasion_population_closure.rs` tests; the first-of-two-scales case fails without
+  `restrict_to_free_residuals`), each held fit reaching the free optimum with the number untouched
+  (`crates/mantra-fit/tests/group_held.rs`), each report the free field without the held coordinate
+  (`group_uncertainty.rs`, `group_occasion_uncertainty.rs`, `tests/group_chain_uncertainty.rs`), and the CLI and
+  a pipeline stage (`fit_structured_cli.rs`). A group-level `Sigma` is not holdable and is refused by name.
+  Pi and Rho cells are not held yet.
 
 ## Explicit rejections, not silent misfits
 

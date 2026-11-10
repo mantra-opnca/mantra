@@ -46,7 +46,9 @@ use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::chart_units::{chart_units_in, ChartBlock};
-use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+use crate::geometric_uncertainty::{
+    apply_relative_ridge, determinant, OmegaCellClassifier, ParameterDerivation, ParameterPoint,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -133,9 +135,10 @@ impl<'a> GroupOccasionMetricField<'a> {
         logdet_step: f64,
         ridge: f64,
     ) -> Result<Self> {
-        // Its residual block is every residual parameter's, which a relation between residual
-        // parameters' dependent (issue #98) is not.
-        model.reject_any_held("GroupOccasionMetricField::new")?;
+        // A held parameter or group is no coordinate of the metric (issue #325): the chart, the
+        // information blocks and the closures are over the free coordinates, and the natural rows
+        // tag what is held. Residual relations stay refused.
+        model.reject_residual_relations("GroupOccasionMetricField::new")?;
         if model.group_chain.is_empty() {
             return Err(MantraError::Validation(
                 "GroupOccasionMetricField needs a group-level random-effect block; use \
@@ -233,26 +236,11 @@ impl<'a> GroupOccasionMetricField<'a> {
             .as_ref()
             .expect("occasion block validated in GroupOccasionMetricField::new");
         let group = &self.model.group_chain[0];
-        let mut names: Vec<String> = self
-            .model
-            .fixed_parameter_ids
-            .iter()
-            .map(|id| id.0.clone())
-            .collect();
-        for i in 0..self.model.eta_dimension() {
-            for j in 0..=i {
-                names.push(if i == j {
-                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
-                } else {
-                    format!(
-                        "omega_covariance[{},{}]",
-                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
-                    )
-                });
-            }
-        }
-        for i in 0..occasion.kappa_ids.len() {
-            for j in 0..=i {
+        let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
+        let free_pi = self.model.pi_free_indices();
+        for a in 0..free_pi.len() {
+            for b in 0..=a {
+                let (i, j) = (free_pi[a], free_pi[b]);
                 names.push(if i == j {
                     format!("pi_variance[{}]", occasion.kappa_ids[i].0)
                 } else {
@@ -264,8 +252,10 @@ impl<'a> GroupOccasionMetricField<'a> {
             }
         }
         if let Some(period) = &self.model.period_block {
-            for i in 0..period.kappa_ids.len() {
-                for j in 0..=i {
+            let free_rho = self.model.rho_free_indices();
+            for a in 0..free_rho.len() {
+                for b in 0..=a {
+                    let (i, j) = (free_rho[a], free_rho[b]);
                     names.push(if i == j {
                         format!("rho_variance[{}]", period.kappa_ids[i].0)
                     } else {
@@ -289,12 +279,9 @@ impl<'a> GroupOccasionMetricField<'a> {
                 });
             }
         }
-        names.extend(
-            self.model
-                .residual_parameter_ids()
-                .iter()
-                .map(|id| id.0.clone()),
-        );
+        names.extend(crate::geometric_uncertainty::free_residual_names(
+            self.model,
+        ));
         names
     }
 
@@ -442,8 +429,9 @@ impl<'a> GroupOccasionMetricField<'a> {
             crate::MONTE_CARLO_METRIC_SEED,
         )?;
         crate::metric_blocks::record_monte_carlo_blocks(&information);
+        // The closure's theta holds the free coordinates only (issue #325).
         let p = candidate.fixed_parameter_ids.len();
-        let r = candidate.residual_parameter_ids().len();
+        let r = candidate.free_residual_parameter_ids().len();
         let dimension = information.values.len();
         let mut order: Vec<usize> = (0..p).collect();
         order.extend(p + r..dimension);
@@ -499,14 +487,10 @@ impl<'a> GroupOccasionMetricField<'a> {
     pub fn natural_parameter_descriptors(
         &self,
     ) -> Result<Vec<GroupOccasionNaturalParameterDescriptor>> {
-        let occasion = self
-            .model
-            .occasion_block
-            .as_ref()
-            .expect("occasion block validated in GroupOccasionMetricField::new");
         let group = &self.model.group_chain[0];
         let mut descriptors = Vec::new();
-        for id in &self.model.fixed_parameter_ids {
+        // Every declared structural parameter, a held one too (issue #325).
+        for id in &crate::relation_rows::natural_fixed_ids(self.model) {
             let parameter = self
                 .model
                 .model
@@ -568,9 +552,14 @@ impl<'a> GroupOccasionMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
-                derivation: None,
+                derivation: self.model.held_fixed_parameter_ids.contains(id).then_some(
+                    ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    },
+                ),
             });
         }
+        let classifier = OmegaCellClassifier::new(self.model);
         for i in 0..self.model.eta_dimension() {
             for j in 0..=i {
                 let (parameter, kind, meaningful) = if i == j {
@@ -597,70 +586,35 @@ impl<'a> GroupOccasionMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
-                    derivation: None,
+                    derivation: match classifier.derivation(i, j) {
+                        ParameterDerivation::Independent => None,
+                        held_or_tied => Some(held_or_tied),
+                    },
                 });
             }
         }
-        for i in 0..occasion.kappa_ids.len() {
-            for j in 0..=i {
-                let (parameter, kind, meaningful) = if i == j {
-                    (
-                        format!("pi_variance[{}]", occasion.kappa_ids[i].0),
-                        GroupOccasionNaturalParameterKind::PiVariance,
-                        true,
-                    )
-                } else {
-                    (
-                        format!(
-                            "pi_covariance[{},{}]",
-                            occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
-                        ),
-                        GroupOccasionNaturalParameterKind::PiCovariance,
-                        false,
-                    )
-                };
+        // Pi's and Rho's cells, held ones tagged as Omega's are (issue #325): the shared tier listing.
+        for tier in crate::geometric_uncertainty::covariance_tiers(self.model) {
+            for descriptor in tier.descriptors() {
+                use crate::geometric_uncertainty::NaturalParameterKind as Natural;
                 descriptors.push(GroupOccasionNaturalParameterDescriptor {
-                    parameter,
-                    coordinate_parameter: format!("pi_log_cholesky_{i}_{j}"),
-                    kind,
-                    chart: "row_major_log_cholesky_to_pi_lower_triangle".into(),
-                    lower_bound: (i == j).then_some(0.0),
-                    upper_bound: None,
-                    percent_rse_meaningful: meaningful,
-                    derivation: None,
+                    parameter: descriptor.parameter,
+                    coordinate_parameter: descriptor.coordinate_parameter,
+                    kind: match descriptor.kind {
+                        Natural::PiVariance => GroupOccasionNaturalParameterKind::PiVariance,
+                        Natural::PiCovariance => GroupOccasionNaturalParameterKind::PiCovariance,
+                        Natural::RhoVariance => GroupOccasionNaturalParameterKind::RhoVariance,
+                        _ => GroupOccasionNaturalParameterKind::RhoCovariance,
+                    },
+                    chart: descriptor.chart,
+                    lower_bound: descriptor.lower_bound,
+                    upper_bound: descriptor.upper_bound,
+                    percent_rse_meaningful: descriptor.percent_rse_meaningful,
+                    derivation: match descriptor.derivation {
+                        ParameterDerivation::Independent => None,
+                        held => Some(held),
+                    },
                 });
-            }
-        }
-        if let Some(period) = &self.model.period_block {
-            for i in 0..period.kappa_ids.len() {
-                for j in 0..=i {
-                    let (parameter, kind, meaningful) = if i == j {
-                        (
-                            format!("rho_variance[{}]", period.kappa_ids[i].0),
-                            GroupOccasionNaturalParameterKind::RhoVariance,
-                            true,
-                        )
-                    } else {
-                        (
-                            format!(
-                                "rho_covariance[{},{}]",
-                                period.kappa_ids[i].0, period.kappa_ids[j].0
-                            ),
-                            GroupOccasionNaturalParameterKind::RhoCovariance,
-                            false,
-                        )
-                    };
-                    descriptors.push(GroupOccasionNaturalParameterDescriptor {
-                        parameter,
-                        coordinate_parameter: format!("rho_log_cholesky_{i}_{j}"),
-                        kind,
-                        chart: "row_major_log_cholesky_to_rho_lower_triangle".into(),
-                        lower_bound: (i == j).then_some(0.0),
-                        upper_bound: None,
-                        percent_rse_meaningful: meaningful,
-                        derivation: None,
-                    });
-                }
             }
         }
         for i in 0..group.group_effect_ids.len() {
@@ -727,7 +681,13 @@ impl<'a> GroupOccasionMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
-                derivation: None,
+                derivation: self
+                    .model
+                    .held_residual_parameter_ids
+                    .contains(&id)
+                    .then_some(ParameterDerivation::HeldFixed {
+                        declared_value: parameter.value,
+                    }),
             });
         }
         // A theta relation's dependents (issue #98) follow every coordinate's entry.
@@ -766,89 +726,67 @@ impl<'a> GroupOccasionMetricField<'a> {
 
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let p = candidate.fixed_parameter_ids.len();
-        let o = candidate.omega_coordinate_dimension();
-        let k_dim = candidate.kappa_dimension();
-        let k = k_dim * (k_dim + 1) / 2;
-        let u_dim = candidate.period_dimension();
-        let u = u_dim * (u_dim + 1) / 2;
+        let p_full = crate::relation_rows::natural_fixed_ids(&candidate).len();
+        let r_full = candidate.residual_parameter_ids().len();
+        let q = candidate.eta_dimension();
+        let omega_natural = q * (q + 1) / 2;
+        let omega_coordinates = candidate.omega_coordinate_dimension();
+        let tiers = crate::geometric_uncertainty::covariance_tiers(&candidate);
+        let tier_natural: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
         let t_dim = candidate.group_dimension();
         let t = t_dim * (t_dim + 1) / 2;
-        let mut natural_values = Vec::with_capacity(coordinates.len());
-        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+        let natural_count = p_full + omega_natural + tier_natural + t + r_full;
+        let mut natural_values = Vec::with_capacity(natural_count);
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
+        let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
 
-        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            natural_values.push(parameter.value);
-            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
+        let free_p = crate::geometric_uncertainty::place_fixed(
+            &candidate,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
+        crate::geometric_uncertainty::place_omega(
+            &candidate,
+            free_p,
+            p_full,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        )?;
+        let mut coordinate_offset = free_p + omega_coordinates;
+        let mut natural_offset = p_full + omega_natural;
+        for tier in &tiers {
+            tier.place(
+                coordinate_offset,
+                natural_offset,
+                &mut natural_values,
+                &mut jacobian,
+                &mut square_jacobian,
+            )?;
+            coordinate_offset += tier.coordinate_count();
+            natural_offset += tier.natural_count();
         }
-
-        let omega = candidate.omega_chart_point()?;
-        let (omega_values, omega_jacobian) =
-            omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(omega_values);
-        for (i, row) in omega_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + i][p + j] = *value;
-            }
-        }
-
-        candidate
-            .occasion_block
-            .as_ref()
-            .expect("occasion block validated in GroupOccasionMetricField::new");
-        let pi = candidate.pi_chart_point()?;
-        let (pi_values, pi_jacobian) = pi.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(pi_values);
-        for (i, row) in pi_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + o + i][p + o + j] = *value;
-            }
-        }
-
-        if candidate.period_block.is_some() {
-            let rho = candidate.rho_chart_point()?;
-            let (rho_values, rho_jacobian) =
-                rho.natural_lower_triangle_and_coordinate_jacobian()?;
-            natural_values.extend(rho_values);
-            for (i, row) in rho_jacobian.iter().enumerate() {
-                for (j, value) in row.iter().enumerate() {
-                    jacobian[p + o + k + i][p + o + k + j] = *value;
-                }
-            }
-        }
-
         let sigma_group = candidate.sigma_group_chart_point(0)?;
         let (sigma_group_values, sigma_group_jacobian) =
             sigma_group.natural_lower_triangle_and_coordinate_jacobian()?;
         natural_values.extend(sigma_group_values);
         for (i, row) in sigma_group_jacobian.iter().enumerate() {
             for (j, value) in row.iter().enumerate() {
-                jacobian[p + o + k + u + i][p + o + k + u + j] = *value;
+                jacobian[natural_offset + i][coordinate_offset + j] = *value;
+                square_jacobian[coordinate_offset + i][coordinate_offset + j] = *value;
             }
         }
+        crate::geometric_uncertainty::place_residual(
+            &candidate,
+            coordinate_offset + t,
+            natural_offset + t,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
 
-        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled residual parameter");
-            let index = p + o + k + u + t + offset;
-            natural_values.push(parameter.value);
-            jacobian[index][index] = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-            };
-        }
-
-        let determinant = determinant(&jacobian);
+        let determinant = determinant(&square_jacobian);
         // The determinant is the square block's; a relation's dependents (issue #98) follow it.
         crate::relation_rows::append_dependents(&candidate, &mut natural_values, &mut jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {

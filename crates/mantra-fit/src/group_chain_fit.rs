@@ -90,6 +90,11 @@ pub struct GroupChainFitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// Which parameters and random-effect groups this fit held at their declared value (issue #199,
+    /// read under issue #325), reconstructed from the fitted plan's own held annotations; `None`
+    /// for a fit that held nothing, so such a result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
     /// The audit of every top-level unit's conditional Hessian at the fitted point (issue #271): the
     /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
     /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
@@ -295,7 +300,9 @@ fn fit_group_chain_in_region(
         initial,
         "fit_trust_region_group_chain",
     )?;
-    initial.reject_any_held("fit_trust_region_group_chain")?;
+    // A held parameter, scale, Omega group, cell or correlation is read (issue #325): the closures
+    // and information are over the free coordinates. Residual relations stay refused.
+    initial.reject_residual_relations("fit_trust_region_group_chain")?;
     initial.reject_structured_omega("fit_trust_region_group_chain")?;
     // Issue #81 axis 3 phase 9d: no guard needed any more, mirroring `fit_trust_region_group_
     // experimental`'s identical phase 9d change — this fitter's identity metric uses gradient/
@@ -446,6 +453,7 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
                     .into()
             }),
         model: model.model.clone(),
+        held: model.held_parameter_request(),
         objective: population_prior
             .as_ref()
             .map_or(current_obj, |record| record.components.total),

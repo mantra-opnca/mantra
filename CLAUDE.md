@@ -115,8 +115,10 @@ adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours a
 fitter reads a held request (issue #325, free-coordinate closures: `OmegaPrecomputedDerivatives::for_pi`/`for_rho`,
 the engine tensor's held residuals dropped, a fully held block a zero-dimension point), and its uncertainty report
 tags every held entry as the single-level report does (`OmegaCellClassifier`, `place_omega` and the Pi tier are
-shared with it); the group, group-chain and group-with-occasion fitters (which read no
-`--held-request`) and Pi/Rho cells are not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
+shared with it), as do the group, group-chain and group-with-occasion fitters (the engine's observation tensor
+holds every residual and `restrict_to_free_residuals` drops the held rows; a group-level `Sigma` is refused by
+name), a structured pipeline stage's header naming what it held; Pi/Rho cells and a held correlation beside a
+later column are not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
 the evidence.
 
 **Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",
@@ -134,8 +136,7 @@ higher-order passes composing duals; residual scales relate by ratio only. An Om
 (`block`, `form: variance|sd`) is a scaled replica: the latent dependent sub-block a `same` replica of
 the source, every read `sqrt(s) eta'`, evaluations listing `latent_effects`, and the auxiliary
 informed on the fixed-effect metric as a covariance coordinate. Reports tag a dependent `derived`
-(or `tied_to`) with its chained Jacobian row. The occasion and group fitters refuse sigma relations as
-they refuse held parameters. `validation/parameter_relations/` is the evidence.
+(or `tied_to`) with its chained Jacobian row. The occasion and group fitters refuse sigma relations (they read held parameters, issue #325). `validation/parameter_relations/` is the evidence.
 
 ## Scientific constraints
 

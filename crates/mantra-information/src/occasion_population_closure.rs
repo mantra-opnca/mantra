@@ -301,32 +301,6 @@ pub(crate) fn add_spd_prior_block(
     Ok(())
 }
 
-/// The engine's `[fixed; residual; latent]` joint gradient and Hessian restricted to the free
-/// residual parameters (issue #325): the rows and columns of a held residual parameter are dropped,
-/// and nothing else moves. With none held it is the identity.
-fn restrict_to_free_residuals(
-    model: &ExecutableModelPlan,
-    fixed: usize,
-    gradient: Vec<f64>,
-    hessian: Vec<Vec<f64>>,
-) -> (Vec<f64>, Vec<Vec<f64>>) {
-    let all = model.residual_parameter_ids().len();
-    let free = model.free_residual_indices();
-    if free.len() == all {
-        return (gradient, hessian);
-    }
-    let keep: Vec<usize> = (0..fixed)
-        .chain(free.iter().map(|&index| fixed + index))
-        .chain(fixed + all..gradient.len())
-        .collect();
-    let gradient = keep.iter().map(|&i| gradient[i]).collect();
-    let hessian = keep
-        .iter()
-        .map(|&i| keep.iter().map(|&j| hessian[i][j]).collect())
-        .collect();
-    (gradient, hessian)
-}
-
 /// One subject's closure (see the module doc). `seed` warm-starts the mode search.
 /// `rho_precomputed` is `None` when the model has no period-level block (issue #81 Stage 2a
 /// phase 4), mirroring how `pi_precomputed` degenerates when there is no occasion block.
@@ -446,7 +420,12 @@ fn subject_occasion_laplace_closure_sharing(
     // The engine's tensor holds every residual parameter between the fixed effects and the latent
     // vector; a held one is no coordinate (issue #325).
     let (observation_gradient, observation_hessian) =
-        restrict_to_free_residuals(model, p, observation_gradient, observation_hessian);
+        crate::population_conditional_nll_closure::restrict_to_free_residuals(
+            model,
+            p,
+            observation_gradient,
+            observation_hessian,
+        );
     let whitening = &detailed.whitening;
     let mut charts = Vec::with_capacity(1 + k + period_group_count);
     if q > 0 {

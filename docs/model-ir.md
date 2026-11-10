@@ -1439,8 +1439,11 @@ request (issue #325: held parameters, Omega, Pi and Rho groups, a cell and a cor
 closures and information, a block with every effect held having no coordinate), and the parameter-uncertainty
 report of a held occasion fit lays its natural-parameter rows over every declared parameter and cell, a held one
 tagged and with no standard error, and its Jacobian over the free coordinates alone (rectangular, as the
-single-level report's); the group, group-chain and group-with-occasion fitters read no `--held-request`, for a
-cell as for a group. A reported `held_fixed` derivation is the cell's
+single-level report's). The group, group-chain and group-with-occasion fitters read it too (a held structural
+parameter, residual scale, subject-level Omega group, cell or correlation, and on a group-with-occasion plan
+Pi and Rho groups; their closures, information and reports are over the free coordinates, a held residual
+scale's row dropped from the engine's observation tensor), while a group-level `Sigma` block is refused by
+name as unholdable. A reported `held_fixed` derivation is the cell's
 alone, and a held correlation's cell is `held_correlation`, with its standard error. The PharmPy adapter maps a
 held cell or group to `Parameter(fix=True)` on the covariance parameters and back.
 `validation/parameter_holding/README.md` (Comparisons 4 and 5) is the evidence.
@@ -1942,7 +1945,7 @@ every engine site that differentiates the residual scales folds what it computed
 the dependent's own coordinate onto its source and auxiliary (`ResidualFold`: `J^T g`, `J^T H J`
 with each term's curvature, `J^T I J`; the higher-order passes compose the dependent's dual from
 theirs). The occasion, group, group-occasion and group-chain fitters, whose residual block is every
-residual parameter's, refuse a residual relation by name, as they refuse a held parameter; a
+residual parameter's, refuse a residual relation by name (they read a held parameter, issue #325); a
 `sigma` leaf naming a residual dependent is refused.
 
 **Omega.** A relation with `block` relates two same-length sub-blocks of one subject-level block:

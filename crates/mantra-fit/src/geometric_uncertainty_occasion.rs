@@ -240,23 +240,7 @@ impl<'a> OccasionMetricField<'a> {
             .occasion_block
             .as_ref()
             .expect("occasion block validated in OccasionMetricField::new");
-        let mut names: Vec<String> = model
-            .free_fixed_parameter_ids()
-            .iter()
-            .map(|id| id.0.clone())
-            .collect();
-        let free_omega = model.omega_free_indices();
-        for (a, b) in model.omega_free_coordinate_entries() {
-            let (i, j) = (free_omega[a], free_omega[b]);
-            names.push(if i == j {
-                format!("omega_variance[{}]", model.eta_ids[i].0)
-            } else {
-                format!(
-                    "omega_covariance[{},{}]",
-                    model.eta_ids[i].0, model.eta_ids[j].0
-                )
-            });
-        }
+        let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(model);
         let free_pi = model.pi_free_indices();
         for a in 0..free_pi.len() {
             for b in 0..=a {
@@ -271,12 +255,7 @@ impl<'a> OccasionMetricField<'a> {
                 });
             }
         }
-        names.extend(
-            model
-                .free_residual_parameter_ids()
-                .iter()
-                .map(|id| id.0.clone()),
-        );
+        names.extend(crate::geometric_uncertainty::free_residual_names(model));
         names
     }
 
@@ -655,8 +634,7 @@ impl<'a> OccasionMetricField<'a> {
             .occasion_block
             .as_ref()
             .expect("occasion block validated in OccasionMetricField::new");
-        let natural_fixed = crate::relation_rows::natural_fixed_ids(&candidate);
-        let p_full = natural_fixed.len();
+        let p_full = crate::relation_rows::natural_fixed_ids(&candidate).len();
         let r_full = candidate.residual_parameter_ids().len();
         let q = candidate.eta_dimension();
         let omega_natural = q * (q + 1) / 2;
@@ -666,40 +644,17 @@ impl<'a> OccasionMetricField<'a> {
             .filter(|tier| tier.is_occasion())
             .collect();
         let pi_natural: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
-        let pi_coordinates: usize = tiers.iter().map(|tier| tier.coordinate_count()).sum();
-        let free_fixed: Vec<bool> = natural_fixed
-            .iter()
-            .map(|id| !candidate.held_fixed_parameter_ids.contains(id))
-            .collect();
-        let free_residual: Vec<bool> = candidate
-            .residual_parameter_ids()
-            .iter()
-            .map(|id| !candidate.held_residual_parameter_ids.contains(id))
-            .collect();
-        let free_p = free_fixed.iter().filter(|free| **free).count();
-        let free_r = free_residual.iter().filter(|free| **free).count();
         let natural_count = p_full + omega_natural + pi_natural + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
         let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
         let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
 
-        let mut next = 0;
-        for (index, id) in natural_fixed.iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            natural_values.push(parameter.value);
-            if free_fixed[index] {
-                let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
-                jacobian[index][next] = derivative;
-                square_jacobian[next][next] = derivative;
-                next += 1;
-            }
-        }
-
+        let free_p = crate::geometric_uncertainty::place_fixed(
+            &candidate,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        );
         crate::geometric_uncertainty::place_omega(
             &candidate,
             free_p,
@@ -721,32 +676,14 @@ impl<'a> OccasionMetricField<'a> {
             coordinate_offset += tier.coordinate_count();
             natural_offset += tier.natural_count();
         }
-        debug_assert_eq!(
+        crate::geometric_uncertainty::place_residual(
+            &candidate,
             coordinate_offset,
-            free_p + omega_coordinates + pi_coordinates
+            natural_offset,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
         );
-
-        let mut next = coordinate_offset;
-        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
-            let parameter = candidate
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled residual parameter");
-            natural_values.push(parameter.value);
-            if free_residual[offset] {
-                let derivative = match parameter.domain {
-                    ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                    _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-                };
-                jacobian[natural_offset + offset][next] = derivative;
-                square_jacobian[next][next] = derivative;
-                next += 1;
-            }
-        }
-        debug_assert_eq!(next, coordinates.len());
-        debug_assert_eq!(coordinate_offset + free_r, coordinates.len());
 
         let determinant = determinant(&square_jacobian);
         // The determinant is the square block's; a relation's dependents (issue #98) follow it.
@@ -769,14 +706,12 @@ impl<'a> OccasionMetricField<'a> {
     /// whatever a caller supplied there (an independently perturbed draw, say) is corrected rather
     /// than fed through, as it is for the single-level chart.
     pub fn coordinates_from_natural_values(&self, natural_values: &[f64]) -> Result<Vec<f64>> {
-        let natural_fixed = crate::relation_rows::natural_fixed_ids(self.model);
-        let p = natural_fixed.len();
+        let p = crate::relation_rows::natural_fixed_ids(self.model).len();
         let q = self.model.eta_dimension();
         let o = q * (q + 1) / 2;
         let k_dim = self.model.kappa_dimension();
         let k = k_dim * (k_dim + 1) / 2;
-        let residual_ids = self.model.residual_parameter_ids();
-        let r = residual_ids.len();
+        let r = self.model.residual_parameter_ids().len();
         // A relation's dependents (issue #98) are trailing entries with no coordinate.
         let dependents = crate::relation_rows::dependent_ids(self.model).len();
         if natural_values.len() != p + o + k + r + dependents {
@@ -786,60 +721,26 @@ impl<'a> OccasionMetricField<'a> {
                 natural_values.len()
             )));
         }
-        let mut coordinates = Vec::with_capacity(natural_values.len());
-        for (id, value) in natural_fixed
-            .iter()
-            .zip(&natural_values[..p])
-            .filter(|(id, _)| !self.model.held_fixed_parameter_ids.contains(id))
-        {
-            let parameter = self
-                .model
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled fixed parameter");
-            coordinates.push(parameter.domain.to_coordinate(*value)?);
-        }
-        let lower_triangle = |size: usize, at: usize| -> Vec<Vec<f64>> {
-            let mut matrix = vec![vec![0.0; size]; size];
-            let mut cursor = at;
-            for i in 0..size {
-                for j in 0..=i {
-                    matrix[i][j] = natural_values[cursor];
-                    matrix[j][i] = natural_values[cursor];
-                    cursor += 1;
-                }
+        let mut coordinates = crate::geometric_uncertainty::fixed_coordinates_from_natural(
+            self.model,
+            &natural_values[..p],
+        )?;
+        coordinates.extend(
+            crate::geometric_uncertainty::omega_coordinates_from_natural(
+                self.model,
+                &natural_values[p..p + o],
+            )?,
+        );
+        // Pi's free sub-block.
+        let mut pi = vec![vec![0.0; k_dim]; k_dim];
+        let mut cursor = p + o;
+        for i in 0..k_dim {
+            for j in 0..=i {
+                pi[i][j] = natural_values[cursor];
+                pi[j][i] = natural_values[cursor];
+                cursor += 1;
             }
-            matrix
-        };
-        // Omega's free sub-block on the chart of its structure and held cell, a structural zero
-        // corrected as the single-level chart corrects it (issue #34).
-        let omega = lower_triangle(q, p);
-        let free_omega = self.model.omega_free_indices();
-        if !free_omega.is_empty() {
-            let mut sub: Vec<Vec<f64>> = free_omega
-                .iter()
-                .map(|&i| free_omega.iter().map(|&j| omega[i][j]).collect())
-                .collect();
-            let pattern = mantra_manifolds::covariance_chart::free_omega_pattern(self.model)?;
-            if let Some(pattern) = &pattern {
-                for (i, row) in sub.iter_mut().enumerate() {
-                    for (j, value) in row.iter_mut().enumerate() {
-                        if !pattern.contains(i, j) {
-                            *value = 0.0;
-                        }
-                    }
-                }
-            }
-            let point = SpdPoint::new(sub)?;
-            let point = match pattern {
-                Some(pattern) => point.with_pattern(pattern)?,
-                None => point,
-            };
-            coordinates.extend(point.coordinates()?);
         }
-        let pi = lower_triangle(k_dim, p + o);
         let free_pi = self.model.pi_free_indices();
         if !free_pi.is_empty() {
             let sub: Vec<Vec<f64>> = free_pi
@@ -848,31 +749,12 @@ impl<'a> OccasionMetricField<'a> {
                 .collect();
             coordinates.extend(SpdPoint::new(sub)?.coordinates()?);
         }
-        for (id, value) in residual_ids
-            .iter()
-            .zip(&natural_values[p + o + k..p + o + k + r])
-            .filter(|(id, _)| !self.model.held_residual_parameter_ids.contains(id))
-        {
-            let parameter = self
-                .model
-                .model
-                .parameters
-                .iter()
-                .find(|parameter| parameter.id == *id)
-                .expect("compiled residual parameter");
-            coordinates.push(match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
-                    if !value.is_finite() || *value <= 0.0 {
-                        return Err(MantraError::Validation(format!(
-                            "residual parameter {} must remain positive",
-                            id.0
-                        )));
-                    }
-                    math::ln(*value)
-                }
-                _ => parameter.domain.to_coordinate(*value)?,
-            });
-        }
+        coordinates.extend(
+            crate::geometric_uncertainty::residual_coordinates_from_natural(
+                self.model,
+                &natural_values[p + o + k..p + o + k + r],
+            )?,
+        );
         Ok(coordinates)
     }
 }

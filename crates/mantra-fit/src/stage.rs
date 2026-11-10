@@ -439,7 +439,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
 /// The header of a structured marginal fit (issue #315): what `header_of` states of a
 /// single-level one, read from the structured fitter's own result.
 fn structured_header(stage_id: &str, fit: &AnyFitResult, wall_seconds: f64) -> StageHeader {
-    let (active, held) = identities(fit.model(), None);
+    let (active, held) = identities(fit.model(), fit.held());
     let (total_subjects, failed_subjects, groups, objective_evaluations, gradient_evaluations) =
         match fit {
             AnyFitResult::SingleLevel(r) => (

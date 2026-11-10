@@ -92,6 +92,11 @@ pub struct GroupOccasionFitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// Which parameters and random-effect groups this fit held at their declared value (issue #199,
+    /// read under issue #325), reconstructed from the fitted plan's own held annotations; `None`
+    /// for a fit that held nothing, so such a result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
     /// The audit of every group's conditional Hessian at the fitted point (issue #271): the
     /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
     /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
@@ -318,7 +323,9 @@ block; a group-only plan is fitted by fit_trust_region_group"
                 .into(),
         ));
     }
-    initial.reject_any_held("fit_trust_region_group_occasion")?;
+    // A held parameter, scale, Omega group, cell or correlation is read (issue #325): the closures
+    // and information are over the free coordinates. Residual relations stay refused.
+    initial.reject_residual_relations("fit_trust_region_group_occasion")?;
     initial.reject_structured_omega("fit_trust_region_group_occasion")?;
     // Issue #81 axis 3 phase 10: no guard needed any more — `conditional_nll_occasion_aware_with_
     // group_joint_gradient_hessian` resolves a Subject/Occasion/Period/Group-level residual-effect
@@ -454,6 +461,7 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
                     .into()
             }),
         model: model.model.clone(),
+        held: model.held_parameter_request(),
         objective: population_prior
             .as_ref()
             .map_or(current_obj, |record| record.components.total),

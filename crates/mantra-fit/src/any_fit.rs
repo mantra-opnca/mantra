@@ -695,12 +695,14 @@ impl AnyFitResult {
         each!(self, r => r.population_prior.as_deref())
     }
 
-    /// The held-parameter request of a single-level or occasion fit (issue #325); the other structured fitters refuse one.
+    /// The held-parameter request of a fit of any structure (issue #325).
     pub fn held(&self) -> Option<&HeldParameterRequest> {
         match self {
             Self::SingleLevel(r) => r.held.as_ref(),
             Self::Occasion(r) => r.held.as_ref(),
-            _ => None,
+            Self::Group(r) => r.held.as_ref(),
+            Self::GroupChain(r) => r.held.as_ref(),
+            Self::GroupOccasion(r) => r.held.as_ref(),
         }
     }
 

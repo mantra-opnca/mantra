@@ -160,6 +160,32 @@ pub struct PopulationGradientDecomposition {
     pub subjects: Vec<SubjectGradientContribution>,
 }
 
+/// The engine's `[fixed; residual; latent]` joint gradient and Hessian restricted to the free
+/// residual parameters (issue #325): the rows and columns of a held residual parameter are dropped,
+/// and nothing else moves. With none held it is the identity.
+pub(crate) fn restrict_to_free_residuals(
+    model: &ExecutableModelPlan,
+    fixed: usize,
+    gradient: Vec<f64>,
+    hessian: Vec<Vec<f64>>,
+) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let all = model.residual_parameter_ids().len();
+    let free = model.free_residual_indices();
+    if free.len() == all {
+        return (gradient, hessian);
+    }
+    let keep: Vec<usize> = (0..fixed)
+        .chain(free.iter().map(|&index| fixed + index))
+        .chain(fixed + all..gradient.len())
+        .collect();
+    let gradient = keep.iter().map(|&i| gradient[i]).collect();
+    let hessian = keep
+        .iter()
+        .map(|&i| keep.iter().map(|&j| hessian[i][j]).collect())
+        .collect();
+    (gradient, hessian)
+}
+
 /// Names every `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky;
 /// rho_log_cholesky]` coordinate from the compiled plan's own semantic ids (fixed/residual, each
 /// labeled by its own domain chart via `ParameterDomain::coordinate_label`) and the Omega/Pi/Rho
