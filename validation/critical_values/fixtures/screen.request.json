@@ -10,7 +10,7 @@
   "reference": {
    "kind": "weighted_chi_square",
    "bootstrap": {
-    "draws": 50,
+    "draws": 200,
     "seed": 195
    }
   }

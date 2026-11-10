@@ -370,12 +370,12 @@ statistic already computed; its bootstrap resamples scores and solves nothing.
 <!-- cost:start -->
 | command | median seconds | median peak MB | runs |
 |---|---:|---:|---:|
-| null fit | 0.162 | 22.8 | 5 of 5 |
-| screen observed chi square | 0.088 | 24.7 | 5 of 5 |
-| screen observed weighted bootstrap | 0.096 | 24.8 | 5 of 5 |
-| screen expected chi square | 0.381 | 37.2 | 5 of 5 |
-| screen expected weighted bootstrap | 0.400 | 37.5 | 5 of 5 |
-| screen observed and fit every candidate | 0.361 | 27.7 | 5 of 5 |
+| null fit | 0.167 | 22.7 | 5 of 5 |
+| screen observed chi square | 0.072 | 24.7 | 5 of 5 |
+| screen observed weighted bootstrap | 0.085 | 24.8 | 5 of 5 |
+| screen expected chi square | 0.402 | 37.7 | 5 of 5 |
+| screen expected weighted bootstrap | 0.383 | 37.2 | 5 of 5 |
+| screen observed and fit every candidate | 0.363 | 27.8 | 5 of 5 |
 <!-- cost:end -->
 
 A screen needs the null fit and no alternative fit; the weighted reference adds at most about 10% to it (nothing measurable for the observed Hessian).

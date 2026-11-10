@@ -268,6 +268,14 @@
    ],
    "seconds": 28.1
   },
+  "critical-values": {
+   "head": "15101e75ac2243302d135b856839167744623d67",
+   "reports": [
+    "validation/critical_values/reports/oracle.json",
+    "validation/critical_values/reports/study.json"
+   ],
+   "seconds": 663.4
+  },
   "curvature-pkpd-gate": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
    "reports": [
