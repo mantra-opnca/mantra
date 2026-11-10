@@ -111,20 +111,29 @@ fn an_observed_record_reads_as_an_event_time_only_where_it_has_one() {
     );
     assert_eq!(
         simulated_event_time(SimulatedValue::Value(3.0), None),
-        Some(EventTime::Event(3.0))
+        Ok(Some(EventTime::Event(3.0)))
     );
     assert_eq!(
         simulated_event_time(SimulatedValue::CensoredAbove, Some(8.0)),
-        Some(EventTime::Censored(8.0))
+        Ok(Some(EventTime::Censored(8.0)))
     );
-    assert_eq!(simulated_event_time(SimulatedValue::Censored, None), None);
+    // Censored above a limit the record does not have: another design's simulation.
+    assert_eq!(
+        simulated_event_time(SimulatedValue::CensoredAbove, None).unwrap_err(),
+        "the simulated event time is censored above a limit, and its record declares no upper \
+         limit: the simulation is not of the record's events"
+    );
+    assert_eq!(
+        simulated_event_time(SimulatedValue::Censored, None),
+        Ok(None)
+    );
     assert_eq!(
         simulated_event_time(SimulatedValue::Unfollowed, None),
-        Some(EventTime::Absent)
+        Ok(Some(EventTime::Absent))
     );
     assert_eq!(
         simulated_event_time(SimulatedValue::Absent, None),
-        Some(EventTime::Absent)
+        Ok(Some(EventTime::Absent))
     );
 }
 

@@ -263,17 +263,22 @@ pub fn observed_event_time(r: &CheckRecord) -> Result<Option<EventTime>, String>
 }
 
 /// A simulated value's event time, `uloq` its record's limit; `None` for a value censored below
-/// a limit, which has no event-time treatment.
-pub fn simulated_event_time(value: SimulatedValue, uloq: Option<f64>) -> Option<EventTime> {
-    match value {
+/// a limit, which has no event-time treatment. A value censored above a limit its record does not
+/// declare (a simulation of other events than the record's) is refused.
+pub fn simulated_event_time(
+    value: SimulatedValue,
+    uloq: Option<f64>,
+) -> Result<Option<EventTime>, String> {
+    Ok(match value {
         SimulatedValue::Value(t) => Some(EventTime::Event(t)),
-        SimulatedValue::CensoredAbove => {
-            Some(EventTime::Censored(uloq.expect("censored above its limit")))
-        }
+        SimulatedValue::CensoredAbove => Some(EventTime::Censored(uloq.ok_or(
+            "the simulated event time is censored above a limit, and its record declares no \
+             upper limit: the simulation is not of the record's events",
+        )?)),
         SimulatedValue::Censored => None,
         // `Undefined` is drawn only by a derived series view, never at an event time.
         SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => {
             Some(EventTime::Absent)
         }
-    }
+    })
 }

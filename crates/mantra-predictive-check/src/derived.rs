@@ -597,12 +597,14 @@ fn observed_event_time(r: &CheckRecord) -> Result<EventTime, String> {
 }
 
 fn simulated_event_time(r: &SimulatedRecord) -> Result<EventTime, String> {
-    crate::records::simulated_event_time(simulated_value(r), r.uloq).ok_or_else(|| {
-        format!(
-            "the simulated event time of {} is censored below a limit, which has no treatment here",
-            sim_where(r)
-        )
-    })
+    crate::records::simulated_event_time(simulated_value(r), r.uloq)
+        .map_err(|e| format!("{}: {e}", sim_where(r)))?
+        .ok_or_else(|| {
+            format!(
+                "the simulated event time of {} is censored below a limit, which has no treatment here",
+                sim_where(r)
+            )
+        })
 }
 
 /// What one side of one subject reads: visits per endpoint and event times, before follow-up is

@@ -246,6 +246,16 @@ fn records_without_an_event_time_treatment_are_refused_or_counted_by_name() {
         error.starts_with("the simulated event time of subject b source row 1 in replicate 2 is censored below a limit"),
         "{error}"
     );
+    // A draw censored above a limit its record does not declare (another design's simulation)
+    // has no censoring time: refused by name, where it was a panic.
+    let mut c = case();
+    c.simulated.get_mut(&c.records[0].key()).unwrap()[1] = CensoredAbove;
+    assert_eq!(
+        c.run(&request(vec![1.0])).unwrap_err(),
+        "subject a source row 1 in replicate 1: the simulated event time is censored above a \
+         limit, and its record declares no upper limit: the simulation is not of the record's \
+         events"
+    );
     // A left-censored observed record neither.
     let mut c = case();
     c.records[3] = below("d", 1, E, 0.0, 3.0);

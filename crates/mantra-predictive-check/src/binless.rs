@@ -568,29 +568,58 @@ pub(crate) fn stratum(
         }
         BinlessMethod::AdditiveQuantileRegression { lambda } => {
             // Censored records enter at their limit; a percentile at or below the limit is not
-            // identified by them, and is undefined.
+            // identified by them, and is undefined. A value censored below a limit no one declares,
+            // or above a limit (a simulation of other events than the records'), is refused.
             let limit = request.simulated_lloq;
-            let entered = |values: &[Option<f64>], own: &dyn Fn(usize) -> Option<f64>| {
+            let entered = |values: &[Option<f64>],
+                           own: &dyn Fn(usize) -> Option<f64>,
+                           replicate: Option<usize>|
+             -> Result<(Vec<f64>, Vec<f64>), String> {
                 let mut x = Vec::new();
                 let mut y = Vec::new();
                 for (i, v) in values.iter().enumerate() {
+                    let at = || match replicate {
+                        None => format!(
+                            "the observed value of subject {} source row {}",
+                            kept[i].subject, kept[i].source_row
+                        ),
+                        Some(k) => format!(
+                            "the simulated value of subject {} source row {} in replicate {k}",
+                            kept[i].subject, kept[i].source_row
+                        ),
+                    };
                     match v {
                         Some(v) if v.is_finite() => {
                             x.push(xs[i]);
                             y.push(*v);
                         }
-                        Some(_) => {
+                        Some(v) if *v == f64::NEG_INFINITY => {
+                            let l = own(i).ok_or_else(|| {
+                                format!(
+                                    "{} is censored below a limit that neither the record nor the \
+                                     request (simulated_lloq) declares",
+                                    at()
+                                )
+                            })?;
                             x.push(xs[i]);
-                            y.push(own(i).expect("a censored record has its limit"));
+                            y.push(l);
+                        }
+                        Some(_) => {
+                            return Err(format!(
+                                "{} is censored above a limit; binless additive \
+                                 quantile regression takes records censored below a limit only \
+                                 (use kernel_quantile)",
+                                at()
+                            ))
                         }
                         None => {}
                     }
                 }
-                (x, y)
+                Ok((x, y))
             };
             let observed_limit = |i: usize| kept[i].lloq.or(limit);
             let simulated_limit = |i: usize| limit.or(kept[i].lloq);
-            let (ox, oy) = entered(&observed, &observed_limit);
+            let (ox, oy) = entered(&observed, &observed_limit, None)?;
             let undefined_at = |v: f64| censoring && limit.is_some_and(|l| v <= l);
             for (i, p) in request.quantiles.iter().enumerate() {
                 let (l, criterion) = choose_lambda(lambda, &ox, &oy, *p)?;
@@ -619,7 +648,7 @@ pub(crate) fn stratum(
                     }
                 }
                 for (k, values) in replicates.iter().enumerate() {
-                    let (sx, sy) = entered(values, &simulated_limit);
+                    let (sx, sy) = entered(values, &simulated_limit, Some(k))?;
                     if sy.len() < request.minimum_records {
                         record.replicate_objectives.push(None);
                         continue;

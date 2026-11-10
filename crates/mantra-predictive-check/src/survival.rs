@@ -315,7 +315,13 @@ pub fn summarize(
             let mut sims = Vec::with_capacity(members.len());
             for (r, _) in &members {
                 // A Kaplan-Meier check reads no terminal event: `Unfollowed` is never drawn here.
-                let o = match simulated_event_time(inputs.simulated[&r.key()][rep], r.uloq) {
+                let o = match simulated_event_time(inputs.simulated[&r.key()][rep], r.uloq)
+                    .map_err(|e| {
+                        format!(
+                            "subject {} source row {} in replicate {rep}: {e}",
+                            r.subject, r.source_row
+                        )
+                    })? {
                     Some(EventTime::Event(t)) => Observation {
                         time: t,
                         event: true,

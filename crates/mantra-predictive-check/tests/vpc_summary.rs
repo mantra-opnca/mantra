@@ -825,4 +825,26 @@ fn the_regression_refuses_right_censoring_and_a_corrected_check_with_censoring()
         error.contains("defined for an uncorrected check, not a pcvpc"),
         "{error}"
     );
+    // A simulation whose records are censored where the observed ones are not (another design's
+    // simulation): below a limit no one declares, or above one, is refused by name, never
+    // entered at a made-up limit.
+    let mut case = Case::new(&[0.0, 1.0, 2.0], &[1.0, 2.0, 3.0], 2);
+    case.set(1, 1, SimulatedValue::Censored);
+    let r = aqr(Lambda::Value { lambda: 1.0 }, 3);
+    assert_eq!(
+        case.run(&r).unwrap_err(),
+        "the simulated value of subject s1 source row 1 in replicate 1 is censored below a limit \
+         that neither the record nor the request (simulated_lloq) declares"
+    );
+    let mut declared = r.clone();
+    declared.simulated_lloq = Some(0.5);
+    assert!(case.run(&declared).is_ok());
+    let mut case = Case::new(&[0.0, 1.0, 2.0], &[1.0, 2.0, 3.0], 2);
+    case.set(2, 0, SimulatedValue::CensoredAbove);
+    assert_eq!(
+        case.run(&r).unwrap_err(),
+        "the simulated value of subject s2 source row 2 in replicate 0 is censored above a limit; \
+         binless additive quantile regression takes records censored below a limit only (use \
+         kernel_quantile)"
+    );
 }
