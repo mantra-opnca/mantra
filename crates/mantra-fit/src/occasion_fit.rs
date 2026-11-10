@@ -2305,6 +2305,66 @@ pub(crate) mod tests {
         }
     }
 
+    /// Issue #325: a held period-level (Rho) group on the occasion fit, as the occasion-level one
+    /// above: held at the free fit's estimate it leaves the optimum where it was.
+    #[test]
+    fn a_held_rho_group_leaves_the_period_optimum_where_the_free_fit_found_it() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let truth = period_iov_plan(
+            PERIOD_TRUTH.0,
+            PERIOD_TRUTH.1,
+            PERIOD_TRUTH.2,
+            PERIOD_TRUTH.3,
+            PERIOD_TRUTH.4,
+            PERIOD_TRUTH.5,
+        );
+        let population = period_synthetic_cohort(&truth, 8);
+        let config = OccasionFitConfig {
+            fit: FitConfig {
+                max_iterations: 300,
+                gradient_tolerance: 1e-3,
+                ..fit_config(OccasionInnerTreatment::WarmStart).fit
+            },
+            ..fit_config(OccasionInnerTreatment::WarmStart)
+        };
+        let start = |rho: f64| {
+            period_iov_plan(
+                PERIOD_START.0,
+                PERIOD_START.1,
+                PERIOD_START.2,
+                PERIOD_START.3,
+                rho,
+                PERIOD_START.5,
+            )
+        };
+        let free =
+            fit_trust_region_occasion(&start(PERIOD_START.4), &population, &policy(), &config)
+                .unwrap();
+        assert!(free.converged, "the control must converge");
+        let rho = free.model.random_effects[2].covariance[0][0];
+        let held_start = start(rho);
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("IOP".into()),
+            effects: vec![SemanticId("KAPPA_PERIOD".into())],
+        }]);
+        let held = held_start
+            .with_held_parameters(&resolve_held_parameters(&held_start.model, &request).unwrap())
+            .unwrap();
+        let result = fit_trust_region_occasion(&held, &population, &policy(), &config)
+            .expect("the occasion fit reads a held Rho group");
+        assert!(result.converged);
+        assert_eq!(result.model.random_effects[2].covariance[0][0], rho);
+        // The gradient tolerance of this fit is the looser `1e-3`, so the objective is to its
+        // order, not to rounding.
+        assert!(
+            (result.objective - free.objective).abs() <= 1e-3 * free.objective.abs().max(1.0),
+            "{} against the free optimum {}",
+            result.objective,
+            free.objective
+        );
+    }
+
     /// `assemble_occasion_metric` places each block at the offset `JointCoordinates::block_lengths`
     /// (`p, o, k, r` — fixed, omega, pi, residual) implies, and every cross-block cell stays exactly
     /// zero — catches an indexing bug that overlaps two blocks or silently smuggles a cross term in.
