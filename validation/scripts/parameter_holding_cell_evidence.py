@@ -28,6 +28,12 @@ Comparisons, with what each one measures:
 - **uncertainty**: the natural-parameter derivations of a held fit (`held_fixed` on the cell alone)
   and the standard errors of the free variances against the all-free fit's.
 - **rejections**: what is refused by name.
+
+Issue #325 adds, in the same report: **correlation** (`Corr(ETA_CL, ETA_V)` held at the all-free
+estimate's own correlation, at every optimizer, along a profile in the correlation, against a held
+covariance of zero through the other chart, and its uncertainty derivation), **prior** (an
+inverse-Wishart over the unit that holds the cell: the all-free MAP optimum against the held fit) and
+the correlation's rejections.
 """
 
 import argparse
@@ -54,6 +60,11 @@ TOLERANCES = {
     "profile_floor": 1e-6,
     # The ordering comparison, objective (absolute).
     "ordering_objective": 1e-6,
+    # The held correlation, as the fit reports it (absolute): the chart holds a ratio, so it is the
+    # declared one to rounding rather than to the bit.
+    "correlation_held": 1e-12,
+    # A held correlation of zero and a held covariance of zero are one slice (objective, relative).
+    "zero_equivalence_relative": 1e-8,
 }
 OPTIMIZERS = ["rtr", "bfgs", "lbfgs", "rbfgs", "fisher", "natural-gradient", "joint-simultaneous"]
 OBJECTIVES = {
@@ -184,6 +195,61 @@ def main():
     report["uncertainty"] = {"held": summary(held_unc), "free": summary(free_unc),
                              "held_qualified": held_unc["qualification"]["qualified"]}
 
+
+    # correlation (issue #325): the chart holds a ratio, the cell follows the variances.
+    def correlation_of(summary, a, b):
+        i, j = summary["effects"].index(a), summary["effects"].index(b)
+        return summary["omega"][i][j] / (summary["omega"][i][i] * summary["omega"][j][j]) ** 0.5
+
+    rho_hat = correlation_of(free, *CL_V)
+    start_variances = (0.07, 0.13)  # cell_initial's own variances for ETA_CL and ETA_V
+    scale = (start_variances[0] * start_variances[1]) ** 0.5
+    rho_request = "held-correlation-cl-v-request.json"
+    rho_start = model_with("cell_initial.model.json", (CL_V, rho_hat * scale))
+    rho_rows = []
+    for optimizer in OPTIMIZERS:
+        control = read(fit(rho_start, extra=["--optimizer", optimizer]))
+        held = read(fit(rho_start, rho_request, ["--optimizer", optimizer]))
+        rho_rows.append({"optimizer": optimizer, "control": control, "held": held,
+                         "held_correlation": correlation_of(held, *CL_V)})
+    truth_rho = report["truth_cell"] / (0.09 * 0.16) ** 0.5
+    rho_grid = sorted({rho_hat + d for d in (-0.3, -0.15, 0.0, 0.15, 0.3)} | {0.0, truth_rho})
+    rho_profile = []
+    for value in rho_grid:
+        held = read(fit(model_with("cell_initial.model.json", (CL_V, value * scale)), rho_request))
+        rho_profile.append({"correlation": value, **held, "held_correlation": correlation_of(held, *CL_V)})
+    zero_start = model_with("cell_initial.model.json", (CL_V, 0.0))
+    by_correlation = read(fit(zero_start, rho_request))
+    by_covariance = read(fit(zero_start, "held-cell-cl-v-request.json"))
+    rho_unc = fit(rho_start, rho_request, unc=True)["uncertainty"]
+    report["correlation"] = {
+        "free_correlation": rho_hat,
+        "truth_correlation": truth_rho,
+        "at_free_optimum": rho_rows,
+        "profile": rho_profile,
+        "zero_equivalence": {"by_correlation": by_correlation, "by_covariance": by_covariance},
+        "uncertainty": summary(rho_unc),
+        "uncertainty_qualified": rho_unc["qualification"]["qualified"],
+    }
+
+    # prior (issue #325): an inverse-Wishart over the unit that holds the cell.
+    map_prior = work / "inverse_wishart_map.json"
+    map_prior.write_bytes(json.dumps({
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "factors": [{"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                     "input": {"convention": "nwpri", "omega_p": [[0.09, 0.03, 0.0], [0.03, 0.16, 0.0], [0.0, 0.0, 0.25]], "df": 20}}],
+    }).encode())
+    prior_flags = ["--population-prior", map_prior]
+    map_free = read(fit(base_model, extra=prior_flags))
+    c_map = cell_of(map_free, *CL_V)
+    map_start = model_with("cell_initial.model.json", (CL_V, c_map))
+    prior_rows = []
+    for optimizer in ["rtr", "bfgs", "lbfgs", "rbfgs"]:
+        control = read(fit(map_start, extra=["--optimizer", optimizer, *prior_flags]))
+        held = read(fit(map_start, "held-cell-cl-v-request.json", ["--optimizer", optimizer, *prior_flags]))
+        prior_rows.append({"optimizer": optimizer, "control": control, "held": held, "held_cell": cell_of(held, *CL_V)})
+    report["prior"] = {"map_free": map_free, "map_cell": c_map, "at_map_optimum": prior_rows}
+
     # rejections, by name.
     def refused(label, held_name=None, held_doc=None, extra=(), model=base_model, command="fit"):
         path = fixtures / held_name if held_name else None
@@ -199,19 +265,19 @@ def main():
 
     schema = "mantra.held-parameter-request/v1alpha1"
     cell = {"kind": "covariance_cell", "block": "IIV"}
-    prior = work / "inverse_wishart.json"
-    prior.write_bytes(json.dumps({
-        "schema_version": "mantra.population-prior/v1alpha1",
-        "factors": [{"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
-                     "input": {"convention": "nwpri", "omega_p": [[0.09, 0.03, 0.0], [0.03, 0.16, 0.0], [0.0, 0.0, 0.25]], "df": 20}}],
-    }).encode())
     report["rejections"] = [
         refused("a_variance_is_no_interior_cell", held_doc={"schema_version": schema, "held": [{**cell, "effects": ["ETA_CL", "ETA_CL"]}]}),
         refused("the_same_cell_twice", held_doc={"schema_version": schema, "held": [{**cell, "effects": ["ETA_CL", "ETA_V"]}, {**cell, "effects": ["ETA_V", "ETA_CL"]}]}),
         refused("a_cell_and_a_group_holding_its_effects", held_doc={"schema_version": schema, "held": [{**cell, "effects": ["ETA_CL", "ETA_V"]}, {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}]}),
         refused("an_unknown_effect", held_doc={"schema_version": schema, "held": [{**cell, "effects": ["ETA_CL", "ETA_Q"]}]}),
-        refused("a_held_correlation", held_doc={"schema_version": schema, "held": [{**cell, "effects": ["ETA_CL", "ETA_V"], "form": "correlation"}]}),
-        refused("a_prior_over_the_unit_holding_the_cell", "held-cell-cl-v-request.json", extra=["--population-prior", prior]),
+        refused("a_correlation_is_no_form_of_a_covariance_cell", held_doc={"schema_version": schema, "held": [{**cell, "effects": ["ETA_CL", "ETA_V"], "form": "correlation"}]}),
+    ]
+    correlation = {"kind": "correlation_cell", "block": "IIV"}
+    report["correlation"]["rejections"] = [
+        refused("a_correlation_not_with_the_blocks_first_effect", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_KA", "ETA_V"]}]}),
+        refused("a_correlation_and_a_covariance_cell", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {**cell, "effects": ["ETA_KA", "ETA_V"]}]}),
+        refused("a_correlation_of_an_effect_with_itself", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_CL", "ETA_CL"]}]}),
+        refused("a_correlation_beside_a_held_group_holding_its_effects", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}]}),
     ]
 
     evidence_provenance.stamp(report, root)

@@ -1,0 +1,13 @@
+{
+  "schema_version": "mantra.held-parameter-request/v1alpha1",
+  "held": [
+    {
+      "kind": "correlation_cell",
+      "block": "IIV",
+      "effects": [
+        "ETA_CL",
+        "ETA_V"
+      ]
+    }
+  ]
+}

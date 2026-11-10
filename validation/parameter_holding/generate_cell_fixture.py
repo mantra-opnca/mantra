@@ -55,6 +55,15 @@ def request(*cells):
     }
 
 
+def correlation_request(*cells):
+    """The held-correlation request (issue #325): each cell a pair whose second effect is the
+    block's first (the chart's one global form)."""
+    return {
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": [{"kind": "correlation_cell", "block": "IIV", "effects": list(cell)} for cell in cells],
+    }
+
+
 def write(name, value):
     (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
 
@@ -68,6 +77,7 @@ def main():
     write("cell_initial_permuted.model.json", permuted)
     write("held-cell-cl-v-request.json", request(["ETA_CL", "ETA_V"]))
     write("held-cell-ka-cl-request.json", request(["ETA_KA", "ETA_CL"]))
+    write("held-correlation-cl-v-request.json", correlation_request(["ETA_CL", "ETA_V"]))
 
     template = base.events_template()
     template_path = FIXTURES / "cell_template.events.json"
