@@ -8,18 +8,37 @@
 //! charts is therefore the dense chart with the cross-group strict-lower coordinates held at zero,
 //! and its derivatives are the dense ones restricted to the coordinates that are free. A
 //! [`CholeskyPattern`] names those coordinates.
+//!
+//! A pattern may also **hold a cell** (issue #209): one interior covariance `Omega_ij = c` held at
+//! a declared value while the variances of its own row and column stay free. That is a slice of
+//! the covariance cone, not a choice of coordinates to leave out, and its chart drops the one
+//! coordinate of `L_ij` and solves it, `L_ij = (c - sum_{k<j} L_ik L_jk) / L_jj`. Every other
+//! coordinate (logged diagonals, direct strict-lower entries) is free, so the chart is a bijection
+//! onto every SPD matrix with `Omega_ij = c`: always positive definite, never a branch. Several
+//! held cells are solved in row-major order, which reads only entries already known. The solved
+//! entry's value and derivatives are [`crate::factor_jets`]'.
 
 use mantra_types::{MantraError, Result};
 
 /// The free entries of a lower Cholesky factor: every `(i, j)` with `j <= i` whose effects share a
 /// group. Entries are in the dense chart's row-major order, `(0,0), (1,0), (1,1), ...`, so a
 /// patterned coordinate vector is the dense one with the structural entries left out.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CholeskyPattern {
     dimension: usize,
     group_of: Vec<usize>,
     entries: Vec<(usize, usize)>,
     dense_positions: Vec<usize>,
+    held: Vec<HeldCell>,
+}
+
+/// One interior covariance cell held at a declared value (issue #209): `Omega[i][j] = value`,
+/// `i > j`, in the covariance's own units (a covariance, never a correlation).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeldCell {
+    pub i: usize,
+    pub j: usize,
+    pub value: f64,
 }
 
 impl CholeskyPattern {
@@ -80,7 +99,85 @@ impl CholeskyPattern {
             group_of,
             entries,
             dense_positions,
+            held: Vec::new(),
         }
+    }
+
+    /// This pattern with `cells` held (issue #209). A cell is an interior one (`i > j`) between
+    /// two effects of one group, named once; its coordinate leaves the free ones. A cell across a
+    /// group boundary is a structural zero already and is refused, as is a value that is not a
+    /// number.
+    pub fn with_held_cells(mut self, cells: &[HeldCell]) -> Result<Self> {
+        let mut cells = cells.to_vec();
+        for cell in &mut cells {
+            if cell.i < cell.j {
+                std::mem::swap(&mut cell.i, &mut cell.j);
+            }
+            if cell.i == cell.j || cell.i >= self.dimension {
+                return Err(MantraError::Validation(format!(
+                    "held covariance cell ({}, {}) is not an interior cell of a {}-dimensional \
+                     covariance",
+                    cell.i, cell.j, self.dimension
+                )));
+            }
+            if !cell.value.is_finite() {
+                return Err(MantraError::Validation(format!(
+                    "held covariance cell ({}, {}) is {}, which is not a number",
+                    cell.i, cell.j, cell.value
+                )));
+            }
+            if !self.contains(cell.i, cell.j) {
+                return Err(MantraError::Validation(format!(
+                    "held covariance cell ({}, {}) lies across a group of the declared structure, \
+                     where the covariance is a structural zero",
+                    cell.i, cell.j
+                )));
+            }
+        }
+        cells.sort_by_key(|cell| (cell.i, cell.j));
+        if cells
+            .windows(2)
+            .any(|w| (w[0].i, w[0].j) == (w[1].i, w[1].j))
+        {
+            return Err(MantraError::Validation(
+                "a covariance cell is held more than once".into(),
+            ));
+        }
+        let kept: Vec<usize> = (0..self.entries.len())
+            .filter(|&c| {
+                let (i, j) = self.entries[c];
+                !cells.iter().any(|cell| (cell.i, cell.j) == (i, j))
+            })
+            .collect();
+        self.dense_positions = kept.iter().map(|&c| self.dense_positions[c]).collect();
+        self.entries = kept.iter().map(|&c| self.entries[c]).collect();
+        self.held = cells;
+        Ok(self)
+    }
+
+    /// The held cells, in row-major order (issue #209).
+    pub fn held_cells(&self) -> &[HeldCell] {
+        &self.held
+    }
+
+    /// Whether any cell is held.
+    pub fn has_held_cells(&self) -> bool {
+        !self.held.is_empty()
+    }
+
+    /// The held cell at `(i, j)` (either order), if it is held.
+    pub fn held_cell(&self, i: usize, j: usize) -> Option<&HeldCell> {
+        let (i, j) = if i >= j { (i, j) } else { (j, i) };
+        self.held.iter().find(|cell| (cell.i, cell.j) == (i, j))
+    }
+
+    /// The factor entry the held cell `(i, j)` solves for, given the entries of rows `i` and `j`
+    /// before column `j` and the pivot `L_jj`: `(value - sum_{k<j} L_ik L_jk) / L_jj`.
+    pub(crate) fn solve_held_entry(cell: &HeldCell, lower: &[Vec<f64>]) -> f64 {
+        let reach: f64 = (0..cell.j)
+            .map(|k| lower[cell.i][k] * lower[cell.j][k])
+            .sum();
+        (cell.value - reach) / lower[cell.j][cell.j]
     }
 
     pub fn dimension(&self) -> usize {

@@ -7,6 +7,7 @@ pub mod connection;
 pub mod covariance_chart;
 pub mod curvature;
 pub mod eigen;
+pub mod factor_jets;
 pub mod operator;
 pub mod ordered_simplex;
 pub mod probability_simplex;
@@ -14,7 +15,7 @@ pub mod product;
 pub mod transport;
 
 pub use boundary::{BoundaryDiagnostics, BoundaryThreatLevel, FactorBoundaryStatus};
-pub use cholesky_pattern::CholeskyPattern;
+pub use cholesky_pattern::{CholeskyPattern, HeldCell};
 pub use connection::{
     exponential_map, finite_difference_metric_jet, levi_civita_connection, GeodesicConfig,
     GeodesicResult, LeviCivitaConnection, MetricJet, MetricTensor,
@@ -25,6 +26,7 @@ pub use curvature::{
     GeodesicTermination, PathSample, SectionalCurvature,
 };
 pub use eigen::{symmetric_eigen, symmetric_eigenvalues, EigenSystem};
+pub use factor_jets::FactorJets;
 pub use operator::MatrixFreeOperator;
 pub use ordered_simplex::OrderedSimplexPoint;
 pub mod windowed_sequence;
@@ -130,9 +132,32 @@ impl SpdPoint {
 
     /// This point on the chart of `pattern`: an error unless the factor and the matrix are exactly
     /// zero in every structural cell. A dense pattern leaves the point dense.
+    ///
+    /// A pattern that holds cells (issue #209) also needs the point to be on the slice: the matrix
+    /// and the product of the factor both hold each cell's value to the covariance-cell
+    /// tolerance, and the matrix is then made to carry the declared number to the bit.
     pub fn with_pattern(mut self, pattern: Arc<CholeskyPattern>) -> Result<Self> {
         pattern.check_structural_zeros(&self.lower, "Cholesky factor")?;
         pattern.check_structural_zeros(&self.matrix, "covariance")?;
+        if pattern.has_held_cells() {
+            let product = mantra_model::covariance_from_lower(&self.lower);
+            for cell in pattern.held_cells() {
+                let (vi, vj) = (self.matrix[cell.i][cell.i], self.matrix[cell.j][cell.j]);
+                for (what, value) in [
+                    ("covariance", self.matrix[cell.i][cell.j]),
+                    ("factor product", product[cell.i][cell.j]),
+                ] {
+                    if !mantra_model::covariance_cells_agree(value, cell.value, vi, vj) {
+                        return Err(MantraError::Validation(format!(
+                            "the {what} entry ({}, {}) is {value}, but the chart holds it at {}",
+                            cell.i, cell.j, cell.value
+                        )));
+                    }
+                }
+                self.matrix[cell.i][cell.j] = cell.value;
+                self.matrix[cell.j][cell.i] = cell.value;
+            }
+        }
         self.pattern = (!pattern.is_dense()).then_some(pattern);
         Ok(self)
     }
@@ -153,6 +178,10 @@ impl SpdPoint {
             } else {
                 dense[position]
             };
+        }
+        // A held cell's entry is solved from the entries before it (issue #209).
+        for cell in pattern.held_cells() {
+            lower[cell.i][cell.j] = CholeskyPattern::solve_held_entry(cell, &lower);
         }
         Self::from_lower(lower)?.with_pattern(Arc::clone(pattern))
     }
@@ -251,6 +280,9 @@ impl SpdPoint {
     pub fn natural_lower_triangle_and_coordinate_jacobian(
         &self,
     ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        if let Some(pattern) = self.pattern.as_ref().filter(|p| p.has_held_cells()) {
+            return self.held_natural_jacobian(pattern);
+        }
         let dimension = self.matrix.len();
         let lower = &self.lower;
         let coordinate_count = dimension * (dimension + 1) / 2;
@@ -296,6 +328,9 @@ impl SpdPoint {
     pub fn natural_lower_triangle_second_coordinate_derivatives(
         &self,
     ) -> Result<(Vec<f64>, Vec<Vec<Vec<f64>>>)> {
+        if let Some(pattern) = self.pattern.as_ref().filter(|p| p.has_held_cells()) {
+            return self.held_natural_hessians(pattern);
+        }
         let dimension = self.matrix.len();
         let lower = &self.lower;
         let mut coordinate_entries = Vec::new();
@@ -340,6 +375,67 @@ impl SpdPoint {
                 hessians.push(match &self.pattern {
                     None => hessian,
                     Some(pattern) => self.restrict_columns(pattern.restrict(&hessian)?)?,
+                });
+            }
+        }
+        Ok((values, hessians))
+    }
+
+    /// The factor entries' values and derivatives over this point's free coordinates (issue
+    /// #209), for a chart that holds cells; `None` for any other chart, whose coordinates each
+    /// write one entry.
+    pub fn factor_jets(&self, second: bool) -> Result<Option<FactorJets>> {
+        match self
+            .pattern
+            .as_ref()
+            .filter(|pattern| pattern.has_held_cells())
+        {
+            None => Ok(None),
+            Some(pattern) => pattern.factor_jets(&self.coordinates()?, second).map(Some),
+        }
+    }
+
+    /// The natural lower triangle and its coordinate Jacobian on a chart that holds cells: the
+    /// covariance's derivative through every factor entry's own derivative, a held cell's row
+    /// exactly zero (its value is the declared number, whatever the coordinates).
+    fn held_natural_jacobian(
+        &self,
+        pattern: &CholeskyPattern,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        let jets = pattern.factor_jets(&self.coordinates()?, false)?;
+        let dimension = self.matrix.len();
+        let mut values = Vec::new();
+        let mut jacobian = Vec::new();
+        for a in 0..dimension {
+            for b in 0..=a {
+                values.push(self.matrix[a][b]);
+                jacobian.push(if pattern.held_cell(a, b).is_some() {
+                    vec![0.0; pattern.coordinate_count()]
+                } else {
+                    jets.covariance_gradient(&self.lower, a, b)
+                });
+            }
+        }
+        Ok((values, jacobian))
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn held_natural_hessians(
+        &self,
+        pattern: &CholeskyPattern,
+    ) -> Result<(Vec<f64>, Vec<Vec<Vec<f64>>>)> {
+        let jets = pattern.factor_jets(&self.coordinates()?, true)?;
+        let dimension = self.matrix.len();
+        let count = pattern.coordinate_count();
+        let mut values = Vec::new();
+        let mut hessians = Vec::new();
+        for a in 0..dimension {
+            for b in 0..=a {
+                values.push(self.matrix[a][b]);
+                hessians.push(if pattern.held_cell(a, b).is_some() {
+                    vec![vec![0.0; count]; count]
+                } else {
+                    jets.covariance_hessian(&self.lower, a, b)
                 });
             }
         }

@@ -25787,7 +25787,7 @@ const COVARIANCE_CELL_TOLERANCE: f64 = 1e-12;
 /// be an absolute `1e-12`, which a covariance in small units always met and one in large units
 /// missed on rounding.) Where a variance is zero the cells must be equal, and a value that is not
 /// a number agrees with nothing.
-pub(crate) fn covariance_cells_agree(a: f64, b: f64, variance_i: f64, variance_j: f64) -> bool {
+pub fn covariance_cells_agree(a: f64, b: f64, variance_i: f64, variance_j: f64) -> bool {
     (a - b).abs() <= COVARIANCE_CELL_TOLERANCE * variance_i.abs().sqrt() * variance_j.abs().sqrt()
 }
 
