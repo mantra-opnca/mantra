@@ -48,7 +48,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "One interior covariance cell of a subject-level block (issue #209): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "description": "One interior covariance cell of a subject-, occasion- or period-level block (issues #209,\n#325): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
           "properties": {
             "block": {
               "type": "string"

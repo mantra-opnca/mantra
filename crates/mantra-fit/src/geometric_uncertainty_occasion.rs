@@ -30,7 +30,7 @@ use mantra_information::{
 };
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
-    MetricTensor, SpdPoint,
+    MetricTensor,
 };
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -236,24 +236,9 @@ impl<'a> OccasionMetricField<'a> {
     /// in `natural_parameter_descriptors()` instead.
     pub fn parameter_names(&self) -> Vec<String> {
         let model = self.model;
-        let occasion = model
-            .occasion_block
-            .as_ref()
-            .expect("occasion block validated in OccasionMetricField::new");
         let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(model);
-        let free_pi = model.pi_free_indices();
-        for a in 0..free_pi.len() {
-            for b in 0..=a {
-                let (i, j) = (free_pi[a], free_pi[b]);
-                names.push(if i == j {
-                    format!("pi_variance[{}]", occasion.kappa_ids[i].0)
-                } else {
-                    format!(
-                        "pi_covariance[{},{}]",
-                        occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
-                    )
-                });
-            }
+        for tier in crate::geometric_uncertainty::covariance_tiers(model) {
+            names.extend(tier.coordinate_names());
         }
         names.extend(crate::geometric_uncertainty::free_residual_names(model));
         names
@@ -732,22 +717,11 @@ impl<'a> OccasionMetricField<'a> {
             )?,
         );
         // Pi's free sub-block.
-        let mut pi = vec![vec![0.0; k_dim]; k_dim];
-        let mut cursor = p + o;
-        for i in 0..k_dim {
-            for j in 0..=i {
-                pi[i][j] = natural_values[cursor];
-                pi[j][i] = natural_values[cursor];
-                cursor += 1;
-            }
-        }
-        let free_pi = self.model.pi_free_indices();
-        if !free_pi.is_empty() {
-            let sub: Vec<Vec<f64>> = free_pi
-                .iter()
-                .map(|&i| free_pi.iter().map(|&j| pi[i][j]).collect())
-                .collect();
-            coordinates.extend(SpdPoint::new(sub)?.coordinates()?);
+        for tier in crate::geometric_uncertainty::covariance_tiers(self.model)
+            .into_iter()
+            .filter(|tier| tier.is_occasion())
+        {
+            coordinates.extend(tier.coordinates_from_natural(&natural_values[p + o..p + o + k])?);
         }
         coordinates.extend(
             crate::geometric_uncertainty::residual_coordinates_from_natural(

@@ -539,7 +539,19 @@ PharmPy parameter, which fixes covariances.
   (`crates/mantra-fit/tests/group_held.rs`), each report the free field without the held coordinate
   (`group_uncertainty.rs`, `group_occasion_uncertainty.rs`, `tests/group_chain_uncertainty.rs`), and the CLI and
   a pipeline stage (`fit_structured_cli.rs`). A group-level `Sigma` is not holdable and is refused by name.
-  Pi and Rho cells are not held yet.
+- An occasion- or period-level (Pi, Rho) interior cell and a Pi correlation are held on the Omega cell's chart
+  (issue #325): the occasion closure's gradient over the free theta against central differences with a Pi cell,
+  a Rho cell and a Pi correlation held (`occasion_population_closure.rs`) and with a Pi cell and correlation on
+  the group-with-occasion closure; the occasion fit with a Pi cell and a Rho cell, each held at a number off the
+  free optimum, converging with the number untouched, an objective above the free optimum's and a gradient of
+  the all-free closure along the slice's tangents (central differences of the chart) at the fit's tolerance
+  (`occasion_fit.rs`); the report's natural Jacobian over the free coordinates against central differences, the
+  cell tagged `held_fixed` (a correlation `held_correlation`) and only it (`occasion_uncertainty.rs`, and the
+  period tier in `occasion_fit.rs`); an inverse-Wishart over a Pi unit holding a cell (`population_prior/tests.rs`);
+  the first-order fit and the CLI (`fit_structured_cli.rs`). The unheld `for_pi`/`for_rho` chart is now on the
+  factor the plan carries, where it had re-factored the block's matrix: a block of two effects or more moved on its
+  chart has a declared factor that is not the Cholesky factor of its product to the bit, which the latent
+  elimination refuses by name.
 
 ## Explicit rejections, not silent misfits
 

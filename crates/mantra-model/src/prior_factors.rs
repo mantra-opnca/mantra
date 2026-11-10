@@ -324,7 +324,14 @@ impl ExecutableModelPlan {
             &self.pi_held,
             |indices| self.pi_sub_block_lower(indices),
         )?;
-        let covariance = self.expand_pi_like(&covariance_from_lower(free_lower));
+        let mut free_covariance = covariance_from_lower(free_lower);
+        // A held cell (issue #325) is the declared number to the bit, as Omega's (issue #209); a
+        // held correlation follows the variances, from the factor.
+        for cell in self.free_pi_held_cells().iter().filter(|c| !c.correlation) {
+            free_covariance[cell.i][cell.j] = cell.value;
+            free_covariance[cell.j][cell.i] = cell.value;
+        }
+        let covariance = self.expand_pi_like(&free_covariance);
         self.with_pi_factor_beside(&lower, Some(covariance))
     }
 
@@ -338,7 +345,14 @@ impl ExecutableModelPlan {
             &self.rho_held,
             |indices| self.rho_sub_block_lower(indices),
         )?;
-        let covariance = self.expand_rho_like(&covariance_from_lower(free_lower));
+        let mut free_covariance = covariance_from_lower(free_lower);
+        // A held cell (issue #325) is the declared number to the bit, as Omega's (issue #209); a
+        // held correlation follows the variances, from the factor.
+        for cell in self.free_rho_held_cells().iter().filter(|c| !c.correlation) {
+            free_covariance[cell.i][cell.j] = cell.value;
+            free_covariance[cell.j][cell.i] = cell.value;
+        }
+        let covariance = self.expand_rho_like(&free_covariance);
         self.with_rho_factor_beside(&lower, Some(covariance))
     }
 

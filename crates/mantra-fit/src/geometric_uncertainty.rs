@@ -2527,6 +2527,8 @@ pub(crate) struct CovarianceTier<'a> {
     ids: Vec<String>,
     matrix: Vec<Vec<f64>>,
     free: Vec<usize>,
+    /// The held interior cells (issue #325), indices into the whole tier, as the plan carries them.
+    cells: &'a [mantra_model::held::CompiledHeldCell],
     /// The free sub-block's chart point; `None` where every index is held.
     point: Option<SpdPoint>,
 }
@@ -2550,6 +2552,7 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
             covariance: NaturalParameterKind::PiCovariance,
             ids: block.kappa_ids.iter().map(|id| id.0.clone()).collect(),
             matrix: block.pi.clone(),
+            cells: &model.pi_held_cells,
             point: free_point(&free, model.free_pi_chart_point()),
             free,
         });
@@ -2563,6 +2566,7 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
             covariance: NaturalParameterKind::RhoCovariance,
             ids: block.kappa_ids.iter().map(|id| id.0.clone()).collect(),
             matrix: block.rho.clone(),
+            cells: &model.rho_held_cells,
             point: free_point(&free, model.free_rho_chart_point()),
             free,
         });
@@ -2582,8 +2586,72 @@ impl CovarianceTier<'_> {
     }
 
     pub(crate) fn coordinate_count(&self) -> usize {
-        let n = self.free.len();
-        n * (n + 1) / 2
+        if self.is_occasion() {
+            self.plan.pi_coordinate_dimension()
+        } else {
+            self.plan.rho_coordinate_dimension()
+        }
+    }
+
+    /// The lower entries of the free sub-block that own a coordinate (a held cell has none).
+    fn coordinate_entries(&self) -> Vec<(usize, usize)> {
+        if self.is_occasion() {
+            self.plan.pi_free_coordinate_entries()
+        } else {
+            self.plan.rho_free_coordinate_entries()
+        }
+    }
+
+    /// One name per chart coordinate, in coordinate order: the free sub-block's entries that own
+    /// one (issue #325: a held cell or group has none, and a row in the descriptors instead).
+    pub(crate) fn coordinate_names(&self) -> Vec<String> {
+        self.coordinate_entries()
+            .into_iter()
+            .map(|(a, b)| {
+                let (i, j) = (self.free[a], self.free[b]);
+                if i == j {
+                    format!("{}_variance[{}]", self.name, self.ids[i])
+                } else {
+                    format!("{}_covariance[{},{}]", self.name, self.ids[i], self.ids[j])
+                }
+            })
+            .collect()
+    }
+
+    /// The tier's free coordinates a vector of natural values names (its whole lower triangle,
+    /// row-major): only the free sub-block is read, and a held cell is solved by the chart, so
+    /// what a caller supplied there is corrected, never fed through (issue #325).
+    #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
+    pub(crate) fn coordinates_from_natural(&self, natural_values: &[f64]) -> Result<Vec<f64>> {
+        if self.free.is_empty() {
+            return Ok(Vec::new());
+        }
+        let n = self.ids.len();
+        let mut matrix = vec![vec![0.0; n]; n];
+        let mut cursor = 0;
+        for i in 0..n {
+            for j in 0..=i {
+                matrix[i][j] = natural_values[cursor];
+                matrix[j][i] = natural_values[cursor];
+                cursor += 1;
+            }
+        }
+        let sub: Vec<Vec<f64>> = self
+            .free
+            .iter()
+            .map(|&i| self.free.iter().map(|&j| matrix[i][j]).collect())
+            .collect();
+        let pattern = if self.is_occasion() {
+            mantra_manifolds::covariance_chart::free_pi_pattern(self.plan)?
+        } else {
+            mantra_manifolds::covariance_chart::free_rho_pattern(self.plan)?
+        };
+        let point = SpdPoint::new(sub)?;
+        match pattern {
+            Some(pattern) => point.with_pattern(pattern)?,
+            None => point,
+        }
+        .coordinates()
     }
 
     pub(crate) fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
@@ -2601,7 +2669,20 @@ impl CovarianceTier<'_> {
                         self.covariance,
                     )
                 };
-                let derivation = if self.free.contains(&i) && self.free.contains(&j) {
+                let held_cell = self.cells.iter().find(|cell| (cell.i, cell.j) == (i, j));
+                let derivation = if let Some(cell) = held_cell {
+                    // A held cell is `HeldFixed` by itself, never its row; a held correlation is
+                    // estimated through the variances (issue #325).
+                    if cell.correlation {
+                        ParameterDerivation::HeldCorrelation {
+                            declared_correlation: cell.value,
+                        }
+                    } else {
+                        ParameterDerivation::HeldFixed {
+                            declared_value: self.matrix[i][j],
+                        }
+                    }
+                } else if self.free.contains(&i) && self.free.contains(&j) {
                     ParameterDerivation::Independent
                 } else {
                     ParameterDerivation::HeldFixed {
@@ -2646,9 +2727,10 @@ impl CovarianceTier<'_> {
         };
         let free_dim = self.free.len();
         let (_, free_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
-        // Free coordinate `k` is the free sub-block's lower cell `k` in row-major order.
-        for (k, row) in free_jacobian.iter().enumerate() {
-            for (c, value) in row.iter().enumerate() {
+        // The square block's rows are the natural entries that own a coordinate, at the
+        // coordinate's own place (a held cell has none, issue #325).
+        for (k, (a, b)) in self.coordinate_entries().into_iter().enumerate() {
+            for (c, value) in free_jacobian[a * (a + 1) / 2 + b].iter().enumerate() {
                 square_jacobian[coord_offset + k][coord_offset + c] = *value;
             }
         }

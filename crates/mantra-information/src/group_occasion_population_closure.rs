@@ -87,10 +87,8 @@ pub fn group_occasion_model_at_theta(
     let p = model.fixed_parameter_ids.len();
     let s = model.free_residual_parameter_ids().len();
     let m = model.omega_coordinate_dimension();
-    let r = model.pi_free_dimension();
-    let m_pi = r * (r + 1) / 2;
-    let u = model.rho_free_dimension();
-    let m_rho = u * (u + 1) / 2;
+    let m_pi = model.pi_coordinate_dimension();
+    let m_rho = model.rho_coordinate_dimension();
     let t = model.group_dimension();
     let m_group = t * (t + 1) / 2;
     if theta.len() != p + s + m + m_pi + m_rho + m_group {
@@ -927,6 +925,85 @@ mod tests {
             )
             .unwrap();
             let theta = group_occasion_theta_coordinates(&model).unwrap();
+            assert_eq!(theta.len(), theta_parameter_names(&model).len(), "{label}");
+            assert_eq!(closure.gradient.len(), theta.len(), "{label}");
+            let objective_at = |point: &[f64]| -> f64 {
+                let perturbed = group_occasion_model_at_theta(&model, point).unwrap();
+                population_group_occasion_laplace_nll_closure(
+                    &perturbed,
+                    &population,
+                    &policy,
+                    logdet_step,
+                    None,
+                )
+                .unwrap()
+                .objective
+            };
+            let step = 1e-4;
+            for c in 0..theta.len() {
+                let (mut plus, mut minus) = (theta.clone(), theta.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+                let exact = closure.gradient[c];
+                assert!(
+                    (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                    "{label}: theta[{c}]: exact {exact} vs fd {fd}"
+                );
+            }
+        }
+    }
+
+    /// Issue #325: the group+occasion closure's gradient with an interior Pi cell, or a Pi
+    /// correlation, held between two occasion-level effects, against central differences of the
+    /// closure's own objective over the free theta.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_pi_cell_or_correlation_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        value["random_effects"][1]["effects"] = serde_json::json!(["KAPPA_CL", "KAPPA_V"]);
+        value["random_effects"][1]["covariance"] =
+            serde_json::json!([[0.04, 0.012], [0.012, 0.03]]);
+        value["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_V"}}]
+        });
+        let two_effects = serde_json::from_value::<mantra_model::ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap();
+        let free_dimension = group_occasion_theta_coordinates(&two_effects)
+            .unwrap()
+            .len();
+        for correlation in [false, true] {
+            let (block, effects) = (id("IOV"), [id("KAPPA_CL"), id("KAPPA_V")]);
+            let request = HeldParameterRequest::new(vec![if correlation {
+                HeldTarget::CorrelationCell { block, effects }
+            } else {
+                HeldTarget::CovarianceCell { block, effects }
+            }]);
+            let label = if correlation { "correlation" } else { "cell" };
+            let model = two_effects
+                .with_held_parameters(
+                    &resolve_held_parameters(&two_effects.model, &request).unwrap(),
+                )
+                .unwrap();
+            let policy = policy();
+            let logdet_step = 1e-4;
+            let closure = population_group_occasion_laplace_nll_closure(
+                &model,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap();
+            let theta = group_occasion_theta_coordinates(&model).unwrap();
+            assert_eq!(theta.len(), free_dimension - 1, "{label}");
             assert_eq!(theta.len(), theta_parameter_names(&model).len(), "{label}");
             assert_eq!(closure.gradient.len(), theta.len(), "{label}");
             let objective_at = |point: &[f64]| -> f64 {

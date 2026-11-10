@@ -393,7 +393,7 @@ fn covariance_unit(
             ids(&occasion.kappa_ids),
             free,
             vec![(0..n).collect()],
-            lower_entries(n),
+            plan.pi_free_coordinate_entries(),
         ));
     }
     if let Some(period) = &plan.period_block {
@@ -404,7 +404,7 @@ fn covariance_unit(
             ids(&period.kappa_ids),
             free,
             vec![(0..n).collect()],
-            lower_entries(n),
+            plan.rho_free_coordinate_entries(),
         ));
     }
     for (tier, group) in plan.group_chain.iter().enumerate() {
@@ -495,6 +495,8 @@ fn covariance_unit(
     let mut held = Vec::new();
     let held_cells = match key {
         BlockKey::Omega => plan.free_omega_held_cells(),
+        BlockKey::Pi => plan.free_pi_held_cells(),
+        BlockKey::Rho => plan.free_rho_held_cells(),
         _ => Vec::new(),
     };
     for (i, j) in lower_entries(sorted.len()) {

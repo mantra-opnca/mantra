@@ -629,6 +629,90 @@ fn a_structured_pipeline_stage_holds_what_the_request_holds() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Issue #325: the occasion level's own interior cell. A model with two occasion-level effects (the
+/// fixture's `KAPPA_CL` and a `KAPPA_V` on the volume) fit with their covariance held keeps the
+/// declared number to the bit in its fitted model, and its report tags that entry held with no
+/// standard error, the variances beside it free.
+#[test]
+fn an_occasion_fit_holds_a_pi_cell_and_reports_it() {
+    let dir = scratch("occasion-held-pi");
+    let mut model = read(&root().join(OCCASION_MODEL));
+    let scientific = &mut model["scientific_model"];
+    scientific["random_effects"][1]["effects"] = serde_json::json!(["KAPPA_CL", "KAPPA_V"]);
+    scientific["random_effects"][1]["covariance"] =
+        serde_json::json!([[0.04, 0.012], [0.012, 0.03]]);
+    scientific["individual_parameters"][1]["expression"] = serde_json::json!({
+        "op": "multiply", "args": [
+            {"op": "fixed", "id": "V"},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": "ETA_V"},
+                {"op": "random_effect", "id": "KAPPA_V"}]}}]
+    });
+    let model_path = dir.join("two_kappa.model.json");
+    fs::write(&model_path, serde_json::to_vec(&model).unwrap()).unwrap();
+    let request = dir.join("held.json");
+    fs::write(
+        &request,
+        r#"{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[
+            {"kind":"covariance_cell","block":"IOV","effects":["KAPPA_CL","KAPPA_V"]}]}"#,
+    )
+    .unwrap();
+    let out = dir.join("fit.json");
+    let output = mantra(&[
+        "fit",
+        model_path.to_str().unwrap(),
+        OCCASION_EVENTS,
+        "--held-request",
+        request.to_str().unwrap(),
+        "--max-iterations",
+        "6",
+        "--output",
+        out.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result = read(&out);
+    let body = result.get("result").unwrap_or(&result);
+    assert_eq!(body["held"]["held"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        body["model"]["random_effects"][1]["covariance"][1][0],
+        serde_json::json!(0.012),
+        "the held number moved"
+    );
+    assert!(
+        body.get("uncertainty_unavailable").is_none(),
+        "{}",
+        body["uncertainty_unavailable"]
+    );
+    let tagged: Vec<(String, String, bool)> = body["uncertainty"]["parameter_summaries"]
+        .as_array()
+        .expect("the fit carries its uncertainty report")
+        .iter()
+        .filter(|p| !p["descriptor"]["derivation"].is_null())
+        .map(|p| {
+            (
+                p["descriptor"]["parameter"].as_str().unwrap().to_string(),
+                p["descriptor"]["derivation"]["kind"]
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
+                p["natural"]["standard_deviation"].is_null(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tagged,
+        vec![(
+            "pi_covariance[KAPPA_V,KAPPA_CL]".to_string(),
+            "held_fixed".to_string(),
+            true
+        )]
+    );
+}
+
 /// Issue #325: the occasion fitter reads a held request. A held structural parameter, a held
 /// covariance cell and a held correlation stay at their declared numbers in the fitted model, the
 /// result carries the request, and its uncertainty report tags the held entry (a held number gets

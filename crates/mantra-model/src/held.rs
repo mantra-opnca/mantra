@@ -47,7 +47,8 @@ pub enum HeldTarget {
         block: SemanticId,
         effects: Vec<SemanticId>,
     },
-    /// One interior covariance cell of a subject-level block (issue #209): `Cov(effects[0],
+    /// One interior covariance cell of a subject-, occasion- or period-level block (issues #209,
+    /// #325): `Cov(effects[0],
     /// effects[1])` held at the block's declared `covariance` entry while the variances of the two
     /// effects, and every other cell of their rows and columns, are fit. Always a *covariance*,
     /// the model's own number: a held correlation is refused (`docs/model-ir.md`, "Held
@@ -142,8 +143,8 @@ pub struct CompiledHeldGroup {
     pub zero: bool,
 }
 
-/// One resolved interior covariance cell of the subject-level block (issue #209): `i > j`,
-/// indices into the compiled plan's `eta_ids`, held at `value`, the model's declared
+/// One resolved interior covariance cell of a subject-, occasion- or period-level block (issues #209,
+/// #325): `i > j`, indices into the compiled plan's `eta_ids` (or the occasion or period block's `kappa_ids`), held at `value`, the model's declared
 /// `covariance[i][j]` (or its correlation, issue #325). The value is carried here, not read back from the plan's Omega, which is
 /// replaced on every trial iterate.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -167,8 +168,14 @@ pub struct HeldParameters {
     /// Interior Omega cells held while their variances are fit (issue #209).
     pub omega_cells: Vec<CompiledHeldCell>,
     pub pi: Vec<CompiledHeldGroup>,
+    /// Interior Pi cells held while their variances are fit (issue #325), indices into the
+    /// occasion block's `kappa_ids`.
+    pub pi_cells: Vec<CompiledHeldCell>,
     /// Period-level (Rho) held groups (issue #81 Stage 2a phase 5e).
     pub rho: Vec<CompiledHeldGroup>,
+    /// Interior Rho cells held while their variances are fit (issue #325), indices into the
+    /// period block's `kappa_ids`.
+    pub rho_cells: Vec<CompiledHeldCell>,
     /// Held FREM covariate means (issue #212): their chart coordinates are not free.
     pub covariate_mean: BTreeSet<SemanticId>,
     /// Held categorical FREM shifts of covariate coordinates (issue #302); a held shift of a
@@ -331,18 +338,32 @@ pub fn resolve_held_parameters(
                             block.0
                         ))
                     })?;
-                if !random_effect_block.level.is_subject() {
+                if matches!(random_effect_block.level, RandomEffectLevel::Group { .. }) {
                     return Err(MantraError::Unsupported(format!(
-                        "held covariance cell on block {}: only the subject-level block (Omega) \
-                         can hold a single cell so far (issue #209)",
+                        "held covariance cell on block {}: a group-level covariance is not \
+                         holdable (issue #81 axis 1)",
                         block.0
                     )));
                 }
-                if let Some(effect) = model.frem.as_ref().and_then(|frem| {
-                    effects
-                        .iter()
-                        .find(|effect| frem.covariates.iter().any(|c| c.effect == **effect))
-                }) {
+                if !random_effect_block.level.is_subject()
+                    && random_effect_block.structure.is_some()
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "held covariance cell on block {}: an occasion- or period-level block with \
+                         a declared structure has no chart for a cell (issue #325)",
+                        block.0
+                    )));
+                }
+                if let Some(effect) = model
+                    .frem
+                    .as_ref()
+                    .filter(|_| random_effect_block.level.is_subject())
+                    .and_then(|frem| {
+                        effects
+                            .iter()
+                            .find(|effect| frem.covariates.iter().any(|c| c.effect == **effect))
+                    })
+                {
                     return Err(MantraError::Unsupported(format!(
                         "held covariance cell names FREM covariate coordinate {}; the FREM \
                          block's covariate rows are not Omega cells and cannot be held",
@@ -352,6 +373,7 @@ pub fn resolve_held_parameters(
                 let response_view = model
                     .frem
                     .as_ref()
+                    .filter(|_| random_effect_block.level.is_subject())
                     .map(|frem| crate::frem::response_view(random_effect_block, frem));
                 let cell = resolve_held_cell(
                     response_view.as_ref().unwrap_or(random_effect_block),
@@ -370,7 +392,12 @@ pub fn resolve_held_parameters(
                         effects[0].0, effects[1].0
                     )));
                 }
-                resolved.omega_cells.push(cell);
+                match &random_effect_block.level {
+                    RandomEffectLevel::Subject => resolved.omega_cells.push(cell),
+                    RandomEffectLevel::Occasion(_) => resolved.pi_cells.push(cell),
+                    RandomEffectLevel::Period(_) => resolved.rho_cells.push(cell),
+                    RandomEffectLevel::Group { .. } => unreachable!("refused above"),
+                }
             }
             HeldTarget::RandomEffectGroup { block, effects } => {
                 let random_effect_block = model
@@ -430,72 +457,83 @@ pub fn resolve_held_parameters(
     }
 
     // A cell is a coordinate-by-coordinate slice of the free block; an effect already held as a
-    // group is no part of it (issue #209).
-    for cell in &resolved.omega_cells {
-        let inside = resolved
-            .omega
-            .iter()
-            .find(|group| group.indices.contains(&cell.i) || group.indices.contains(&cell.j));
-        if inside.is_some() {
-            let block = model
-                .random_effects
+    // group is no part of it (issue #209). The same on each level that holds one (issue #325).
+    type LevelPredicate = fn(&RandomEffectLevel) -> bool;
+    let tiers: [(LevelPredicate, &[CompiledHeldCell], &[CompiledHeldGroup]); 3] = [
+        (
+            |level| matches!(level, RandomEffectLevel::Subject),
+            &resolved.omega_cells,
+            &resolved.omega,
+        ),
+        (
+            |level| matches!(level, RandomEffectLevel::Occasion(_)),
+            &resolved.pi_cells,
+            &resolved.pi,
+        ),
+        (
+            |level| matches!(level, RandomEffectLevel::Period(_)),
+            &resolved.rho_cells,
+            &resolved.rho,
+        ),
+    ];
+    for (level, cells, groups) in tiers {
+        let Some(block) = model.random_effects.iter().find(|b| level(&b.level)) else {
+            continue;
+        };
+        for cell in cells {
+            let inside = groups
                 .iter()
-                .find(|b| b.level.is_subject())
-                .map(|b| b.id.0.as_str())
-                .unwrap_or("");
-            return Err(MantraError::Validation(format!(
-                "held-parameter request holds a covariance cell of block {block} and also a held \
-                 group containing one of its effects; a held group already fixes every cell of its \
-                 rows (issue #209)"
-            )));
-        }
-    }
-    if resolved.omega_cells.iter().any(|cell| cell.correlation) {
-        if resolved.omega_cells.iter().any(|cell| !cell.correlation) {
-            return Err(MantraError::Validation(
-                "held-parameter request holds a correlation and a covariance cell of one block: \
-                 the correlation's factor entry reads the whole of its row, which a held cell of \
-                 that row solves in turn (issue #325)"
-                    .into(),
-            ));
-        }
-        let block = model
-            .random_effects
-            .iter()
-            .find(|b| b.level.is_subject())
-            .expect("a held cell resolved against a subject-level block");
-        for cell in resolved.omega_cells.iter().filter(|cell| cell.correlation) {
-            // The first effect of the cell's group that is a coordinate of the chart: a held
-            // group's effects are no part of the free block.
-            let held_effect =
-                |index: usize| resolved.omega.iter().any(|g| g.indices.contains(&index));
-            let group: Vec<usize> = match &block.structure {
-                Some(crate::CovarianceStructure::BlockDiagonal { blocks }) => blocks
-                    .iter()
-                    .find(|group| group.contains(&block.effects[cell.i]))
-                    .map(|group| {
-                        group
-                            .iter()
-                            .filter_map(|id| block.effects.iter().position(|e| e == id))
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                None => (0..block.effects.len()).collect(),
-            };
-            let first = group.iter().copied().filter(|&k| !held_effect(k)).min();
-            if first != Some(cell.j) {
+                .find(|group| group.indices.contains(&cell.i) || group.indices.contains(&cell.j));
+            if inside.is_some() {
                 return Err(MantraError::Validation(format!(
-                    "held correlation of {} and {}: a held correlation is a global chart only \
-                     between an effect and the first effect of its group ({}), because at any \
-                     later column fixing it makes the factor entry a root of a quadratic whose \
-                     discriminant is negative for some free coordinates (issue #325); declare the \
-                     effect first, or hold the covariance instead",
-                    block.effects[cell.i].0,
-                    block.effects[cell.j].0,
-                    first
-                        .map(|k| block.effects[k].0.clone())
-                        .unwrap_or_else(|| "none".into())
+                    "held-parameter request holds a covariance cell of block {} and also a held \
+                     group containing one of its effects; a held group already fixes every cell of \
+                     its rows (issue #209)",
+                    block.id.0
                 )));
+            }
+        }
+        if cells.iter().any(|cell| cell.correlation) {
+            if cells.iter().any(|cell| !cell.correlation) {
+                return Err(MantraError::Validation(
+                    "held-parameter request holds a correlation and a covariance cell of one block: \
+                     the correlation's factor entry reads the whole of its row, which a held cell of \
+                     that row solves in turn (issue #325)"
+                        .into(),
+                ));
+            }
+            for cell in cells.iter().filter(|cell| cell.correlation) {
+                // The first effect of the cell's group that is a coordinate of the chart: a held
+                // group's effects are no part of the free block.
+                let held_effect = |index: usize| groups.iter().any(|g| g.indices.contains(&index));
+                let group: Vec<usize> = match &block.structure {
+                    Some(crate::CovarianceStructure::BlockDiagonal { blocks }) => blocks
+                        .iter()
+                        .find(|group| group.contains(&block.effects[cell.i]))
+                        .map(|group| {
+                            group
+                                .iter()
+                                .filter_map(|id| block.effects.iter().position(|e| e == id))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    None => (0..block.effects.len()).collect(),
+                };
+                let first = group.iter().copied().filter(|&k| !held_effect(k)).min();
+                if first != Some(cell.j) {
+                    return Err(MantraError::Validation(format!(
+                        "held correlation of {} and {}: a held correlation is a global chart only \
+                         between an effect and the first effect of its group ({}), because at any \
+                         later column fixing it makes the factor entry a root of a quadratic whose \
+                         discriminant is negative for some free coordinates (issue #325); declare \
+                         the effect first, or hold the covariance instead",
+                        block.effects[cell.i].0,
+                        block.effects[cell.j].0,
+                        first
+                            .map(|k| block.effects[k].0.clone())
+                            .unwrap_or_else(|| "none".into())
+                    )));
+                }
             }
         }
     }
@@ -826,7 +864,9 @@ impl ExecutableModelPlan {
         plan.omega_held = held.omega.clone();
         plan.omega_held_cells = held.omega_cells.clone();
         plan.pi_held = held.pi.clone();
+        plan.pi_held_cells = held.pi_cells.clone();
         plan.rho_held = held.rho.clone();
+        plan.rho_held_cells = held.rho_cells.clone();
         if !held.covariate_mean.is_empty()
             || !held.covariate_level_shift.is_empty()
             || held.cell_logits
@@ -876,7 +916,9 @@ impl ExecutableModelPlan {
         recompiled.omega_held = self.omega_held.clone();
         recompiled.omega_held_cells = self.omega_held_cells.clone();
         recompiled.pi_held = self.pi_held.clone();
+        recompiled.pi_held_cells = self.pi_held_cells.clone();
         recompiled.rho_held = self.rho_held.clone();
+        recompiled.rho_held_cells = self.rho_held_cells.clone();
         // A fresh `model.compile()` always starts with no resolved covariates (issue #60, Stage
         // 1) — carry the subject's own values across, exactly like the held-parameter fields
         // above, so a perturbed-coordinate plan built from `with_fixed_coordinates`/
@@ -1336,6 +1378,70 @@ impl ExecutableModelPlan {
                 });
             }
         }
+        let cells = |level: fn(&RandomEffectLevel) -> bool,
+                     cells: &[CompiledHeldCell],
+                     ids: &[SemanticId],
+                     held: &mut Vec<HeldTarget>| {
+            if cells.is_empty() {
+                return;
+            }
+            let block_id = self
+                .model
+                .random_effects
+                .iter()
+                .find(|block| level(&block.level))
+                .map(|block| block.id.clone())
+                .expect("a held cell requires its level's random-effect block");
+            for cell in cells {
+                let effects = [ids[cell.j].clone(), ids[cell.i].clone()];
+                held.push(if cell.correlation {
+                    HeldTarget::CorrelationCell {
+                        block: block_id.clone(),
+                        effects,
+                    }
+                } else {
+                    HeldTarget::CovarianceCell {
+                        block: block_id.clone(),
+                        effects,
+                    }
+                });
+            }
+        };
+        if let Some(occasion_block) = self.occasion_block.as_ref() {
+            cells(
+                |level| matches!(level, RandomEffectLevel::Occasion(_)),
+                &self.pi_held_cells,
+                &occasion_block.kappa_ids,
+                &mut held,
+            );
+        }
+        if let Some(period_block) = self.period_block.as_ref() {
+            if !self.rho_held.is_empty() {
+                let block_id = self
+                    .model
+                    .random_effects
+                    .iter()
+                    .find(|block| matches!(block.level, RandomEffectLevel::Period(_)))
+                    .map(|block| block.id.clone())
+                    .expect("a held Rho group requires a period-level random-effect block");
+                for group in &self.rho_held {
+                    held.push(HeldTarget::RandomEffectGroup {
+                        block: block_id.clone(),
+                        effects: group
+                            .indices
+                            .iter()
+                            .map(|&index| period_block.kappa_ids[index].clone())
+                            .collect(),
+                    });
+                }
+            }
+            cells(
+                |level| matches!(level, RandomEffectLevel::Period(_)),
+                &self.rho_held_cells,
+                &period_block.kappa_ids,
+                &mut held,
+            );
+        }
         Some(HeldParameterRequest::new(held))
     }
 
@@ -1347,7 +1453,9 @@ impl ExecutableModelPlan {
             || !self.omega_held.is_empty()
             || !self.omega_held_cells.is_empty()
             || !self.pi_held.is_empty()
+            || !self.pi_held_cells.is_empty()
             || !self.rho_held.is_empty()
+            || !self.rho_held_cells.is_empty()
             || self
                 .frem
                 .as_ref()
@@ -2316,5 +2424,150 @@ mod tests {
             .unwrap()
             .reject_structured_omega("the occasion fitter")
             .is_ok());
+    }
+
+    fn cell(block: &str, a: &str, b: &str) -> HeldTarget {
+        HeldTarget::CovarianceCell {
+            block: SemanticId(block.into()),
+            effects: [SemanticId(a.into()), SemanticId(b.into())],
+        }
+    }
+
+    /// `occasion_model()` with a dense Pi, so a cell has a declared number.
+    fn dense_occasion_model() -> ScientificModel {
+        let mut model = occasion_model();
+        model.random_effects[0].covariance = vec![
+            vec![0.02, 0.006, 0.0],
+            vec![0.006, 0.03, 0.0],
+            vec![0.0, 0.0, 0.02],
+        ];
+        model
+    }
+
+    /// Issue #325: a Pi cell is held beside free variances, on the chart's own coordinates: the
+    /// plan has one coordinate fewer, the cell is the declared number to the bit at every
+    /// coordinate, and the request that made it is read back.
+    #[test]
+    fn a_held_pi_cell_has_no_coordinate_and_keeps_its_number() {
+        let model = dense_occasion_model();
+        let request = HeldParameterRequest::new(vec![cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC2")]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.pi_cells.len(), 1);
+        assert_eq!((held.pi_cells[0].i, held.pi_cells[0].j), (1, 0));
+        assert_eq!(held.pi_cells[0].value, 0.006);
+        assert!(held.pi.is_empty() && held.omega_cells.is_empty());
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+        // Every effect stays free; only the cell has no coordinate.
+        assert_eq!(plan.pi_free_dimension(), 3);
+        assert_eq!(plan.pi_coordinate_dimension(), 5);
+        assert_eq!(
+            plan.pi_free_coordinate_entries(),
+            vec![(0, 0), (1, 1), (2, 0), (2, 1), (2, 2)]
+        );
+        assert_eq!(plan.held_parameter_request().unwrap(), request);
+        // A recompiling mutator carries the cell.
+        let moved = plan
+            .with_free_fixed_coordinates(&[math::ln(31.0), math::ln(5.0)])
+            .unwrap();
+        assert_eq!(moved.pi_held_cells, plan.pi_held_cells);
+    }
+
+    #[test]
+    fn a_held_rho_cell_is_the_same_on_the_period_block() {
+        let mut model = period_model();
+        let rho = model.random_effects.len() - 1;
+        model.random_effects[rho].covariance = vec![vec![0.05, 0.01], vec![0.01, 0.04]];
+        let request =
+            HeldParameterRequest::new(vec![cell("RHO", "KAPPA_PERIOD1", "KAPPA_PERIOD2")]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.rho_cells.len(), 1);
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+        assert_eq!(plan.rho_coordinate_dimension(), 2);
+        assert_eq!(plan.rho_free_coordinate_entries(), vec![(0, 0), (1, 1)]);
+        assert_eq!(plan.held_parameter_request().unwrap(), request);
+        // The Pi tier is untouched.
+        assert_eq!(plan.pi_coordinate_dimension(), 6);
+    }
+
+    #[test]
+    fn a_held_pi_cell_is_refused_where_it_has_no_chart() {
+        let model = dense_occasion_model();
+        // Inside a held group of the same block.
+        let error = resolve_held_parameters(
+            &model,
+            &HeldParameterRequest::new(vec![
+                cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC2"),
+                group("OMEGA", &["ETA_CL_OCC2"]),
+            ]),
+        )
+        .unwrap_err();
+        assert_names(error, "held group");
+        // Twice.
+        assert_names(
+            resolve_held_parameters(
+                &model,
+                &HeldParameterRequest::new(vec![
+                    cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC2"),
+                    cell("OMEGA", "ETA_CL_OCC2", "ETA_CL_OCC1"),
+                ]),
+            )
+            .unwrap_err(),
+            "more than once",
+        );
+        // A variance is not an interior cell.
+        assert!(
+            HeldParameterRequest::new(vec![cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC1")])
+                .validate()
+                .is_err()
+        );
+        // A pair that is not positive definite.
+        let mut wide = dense_occasion_model();
+        wide.random_effects[0].covariance[1][0] = 0.05;
+        wide.random_effects[0].covariance[0][1] = 0.05;
+        assert_names(
+            resolve_held_parameters(
+                &wide,
+                &HeldParameterRequest::new(vec![cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC2")]),
+            )
+            .unwrap_err(),
+            "not a positive definite pair",
+        );
+    }
+
+    #[test]
+    fn a_held_pi_correlation_is_the_same_rule_as_omegas() {
+        let model = dense_occasion_model();
+        let correlation = |a: &str, b: &str| HeldTarget::CorrelationCell {
+            block: SemanticId("OMEGA".into()),
+            effects: [SemanticId(a.into()), SemanticId(b.into())],
+        };
+        // Beside the group's first effect: held, at the correlation the declaration has.
+        let held = resolve_held_parameters(
+            &model,
+            &HeldParameterRequest::new(vec![correlation("ETA_CL_OCC1", "ETA_CL_OCC2")]),
+        )
+        .unwrap();
+        assert!(held.pi_cells[0].correlation);
+        assert!((held.pi_cells[0].value - 0.006 / (0.02f64 * 0.03).sqrt()).abs() < 1e-15);
+        // And beside a cell, refused.
+        assert_names(
+            resolve_held_parameters(
+                &model,
+                &HeldParameterRequest::new(vec![
+                    correlation("ETA_CL_OCC1", "ETA_CL_OCC2"),
+                    cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC3"),
+                ]),
+            )
+            .unwrap_err(),
+            "a correlation and a covariance cell",
+        );
     }
 }

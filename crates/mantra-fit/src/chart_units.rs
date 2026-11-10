@@ -132,6 +132,26 @@ pub fn covariance_chart_units(covariance: &[Vec<f64>]) -> Vec<ChartUnit> {
     units
 }
 
+/// The units of a covariance's chart coordinates over `entries` (a held cell has none, issue
+/// #325): [`covariance_chart_units`] restricted to them.
+pub(crate) fn tier_chart_units(
+    covariance: &[Vec<f64>],
+    entries: Vec<(usize, usize)>,
+) -> Vec<ChartUnit> {
+    entries
+        .into_iter()
+        .map(|(i, j)| {
+            if i == j {
+                ChartUnit::ONE
+            } else {
+                ChartUnit::Scale {
+                    squared: covariance[i][i],
+                }
+            }
+        })
+        .collect()
+}
+
 /// The units of Omega's chart coordinates ([`covariance_chart_units`] of its free sub-block),
 /// restricted to the cells its declared structure leaves free (issue #34).
 pub fn omega_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
@@ -247,8 +267,14 @@ pub(crate) fn chart_units_in(
             ChartBlock::Fixed => units.extend(fixed_chart_units(plan)),
             ChartBlock::Omega => units.extend(omega_chart_units(plan)),
             ChartBlock::Frem => units.extend(frem_chart_units(plan)),
-            ChartBlock::Pi => units.extend(covariance_chart_units(&plan.free_pi_matrix())),
-            ChartBlock::Rho => units.extend(covariance_chart_units(&plan.free_rho_matrix())),
+            ChartBlock::Pi => units.extend(tier_chart_units(
+                &plan.free_pi_matrix(),
+                plan.pi_free_coordinate_entries(),
+            )),
+            ChartBlock::Rho => units.extend(tier_chart_units(
+                &plan.free_rho_matrix(),
+                plan.rho_free_coordinate_entries(),
+            )),
             ChartBlock::GroupSigma { tier } => {
                 let tier = plan.group_chain.get(tier).ok_or_else(|| {
                     MantraError::Validation("the plan has no such group tier".into())

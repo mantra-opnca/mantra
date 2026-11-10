@@ -834,14 +834,59 @@ mod tests {
     /// tags it.
     #[test]
     fn a_held_occasion_cell_has_the_natural_jacobian_of_its_chart() {
-        use crate::geometric_uncertainty::ParameterDerivation;
-        use mantra_model::held::{HeldParameterRequest, HeldTarget};
-        use mantra_model::SemanticId;
         let package = load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
         ))
         .unwrap()
         .package;
+        assert_held_cell_jacobian(
+            &package,
+            "IIV",
+            ["ETA_CL", "ETA_V"],
+            "omega_covariance[ETA_V,ETA_CL]",
+        );
+    }
+
+    /// The same on Pi (issue #325): the occasion level's two effects, `KAPPA_CL` and `KAPPA_V`,
+    /// each reaching its individual parameter, their covariance held, or their correlation.
+    #[test]
+    fn a_held_pi_cell_has_the_natural_jacobian_of_its_chart() {
+        let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap();
+        let model = &mut value["scientific_model"];
+        model["random_effects"][1]["effects"] = serde_json::json!(["KAPPA_CL", "KAPPA_V"]);
+        model["random_effects"][1]["covariance"] =
+            serde_json::json!([[0.04, 0.012], [0.012, 0.03]]);
+        model["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "add", "args": [
+                    {"op": "random_effect", "id": "ETA_V"},
+                    {"op": "random_effect", "id": "KAPPA_V"}]}}]
+        });
+        let package = load_model_package(&serde_json::to_vec(&value).unwrap())
+            .unwrap()
+            .package;
+        assert_held_cell_jacobian(
+            &package,
+            "IOV",
+            ["KAPPA_CL", "KAPPA_V"],
+            "pi_covariance[KAPPA_V,KAPPA_CL]",
+        );
+    }
+
+    fn assert_held_cell_jacobian(
+        package: &ModelPackage,
+        block_id: &str,
+        pair: [&str; 2],
+        cell_parameter: &str,
+    ) {
+        use crate::geometric_uncertainty::ParameterDerivation;
+        use mantra_model::held::{HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let package = package.clone();
         let document = mantra_data::load_event_document(include_bytes!(
             "../../../fixtures/one_compartment_oral_iov.events.json"
         ))
@@ -853,8 +898,8 @@ mod tests {
             OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
         let id = |name: &str| SemanticId(name.into());
         for correlation in [false, true] {
-            let effects = [id("ETA_CL"), id("ETA_V")];
-            let block = id("IIV");
+            let effects = [id(pair[0]), id(pair[1])];
+            let block = id(block_id);
             let request = HeldParameterRequest::new(vec![if correlation {
                 HeldTarget::CorrelationCell { block, effects }
             } else {
@@ -913,7 +958,7 @@ mod tests {
             let descriptors = field.natural_parameter_descriptors().unwrap();
             let cell = descriptors
                 .iter()
-                .find(|d| d.parameter == "omega_covariance[ETA_V,ETA_CL]")
+                .find(|d| d.parameter == cell_parameter)
                 .unwrap();
             match (&cell.derivation, correlation) {
                 (Some(ParameterDerivation::HeldCorrelation { .. }), true)

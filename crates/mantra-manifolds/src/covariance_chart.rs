@@ -15,19 +15,41 @@ use mantra_types::{MantraError, Result};
 use crate::{CholeskyPattern, HeldCell, SpdPoint};
 
 /// The chart structure of Omega's free sub-block under a declared block-diagonal structure
-/// (issue #34); `None` where that sub-block is dense.
+/// (issue #34); `None` where that sub-block is dense and holds no cell.
 pub fn free_omega_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<CholeskyPattern>>> {
     let structure = plan
         .free_omega_structure()
         .map(|groups| CholeskyPattern::block_diagonal(plan.omega_free_dimension(), &groups))
         .transpose()?;
-    let cells = plan.free_omega_held_cells();
+    with_held_cells(
+        structure,
+        plan.omega_free_dimension(),
+        plan.free_omega_held_cells(),
+    )
+}
+
+/// The chart structure of Pi's free sub-block (issue #325): `None` where it holds no cell, a dense
+/// pattern with the held cells otherwise.
+pub fn free_pi_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<CholeskyPattern>>> {
+    with_held_cells(None, plan.pi_free_dimension(), plan.free_pi_held_cells())
+}
+
+/// The chart structure of Rho's free sub-block, as [`free_pi_pattern`].
+pub fn free_rho_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<CholeskyPattern>>> {
+    with_held_cells(None, plan.rho_free_dimension(), plan.free_rho_held_cells())
+}
+
+/// `structure` with the held interior cells (issue #209) riding on it: dense where nothing else is
+/// structured, the structure's own otherwise.
+fn with_held_cells(
+    structure: Option<CholeskyPattern>,
+    dimension: usize,
+    cells: Vec<mantra_model::held::CompiledHeldCell>,
+) -> Result<Option<Arc<CholeskyPattern>>> {
     if cells.is_empty() {
         return Ok(structure.map(Arc::new));
     }
-    // A held interior cell (issue #209) rides on the pattern: dense where nothing else is
-    // structured, the structure's own otherwise.
-    let pattern = structure.unwrap_or_else(|| CholeskyPattern::dense(plan.omega_free_dimension()));
+    let pattern = structure.unwrap_or_else(|| CholeskyPattern::dense(dimension));
     let cells: Vec<HeldCell> = cells
         .into_iter()
         .map(|cell| {
@@ -135,7 +157,10 @@ impl CovarianceChart for ExecutableModelPlan {
     }
 
     fn free_pi_chart_point(&self) -> Result<SpdPoint> {
-        SpdPoint::from_matrix_and_lower(self.free_pi_matrix(), self.free_pi_lower()?.to_vec())
+        patterned(
+            SpdPoint::from_matrix_and_lower(self.free_pi_matrix(), self.free_pi_lower()?.to_vec())?,
+            free_pi_pattern(self)?,
+        )
     }
 
     fn rho_chart_point(&self) -> Result<SpdPoint> {
@@ -148,7 +173,13 @@ impl CovarianceChart for ExecutableModelPlan {
     }
 
     fn free_rho_chart_point(&self) -> Result<SpdPoint> {
-        SpdPoint::from_matrix_and_lower(self.free_rho_matrix(), self.free_rho_lower()?.to_vec())
+        patterned(
+            SpdPoint::from_matrix_and_lower(
+                self.free_rho_matrix(),
+                self.free_rho_lower()?.to_vec(),
+            )?,
+            free_rho_pattern(self)?,
+        )
     }
 
     fn sigma_group_chart_point(&self, tier: usize) -> Result<SpdPoint> {
@@ -172,7 +203,10 @@ impl CovarianceChart for ExecutableModelPlan {
         if coordinates.is_empty() && self.pi_free_dimension() == 0 {
             return Ok(self.clone());
         }
-        let point = SpdPoint::from_coordinates(self.pi_free_dimension(), coordinates)?;
+        let point = match free_pi_pattern(self)? {
+            Some(pattern) => SpdPoint::from_pattern_coordinates(&pattern, coordinates)?,
+            None => SpdPoint::from_coordinates(self.pi_free_dimension(), coordinates)?,
+        };
         self.with_free_pi_factor(point.lower())
     }
 
@@ -180,7 +214,10 @@ impl CovarianceChart for ExecutableModelPlan {
         if coordinates.is_empty() && self.rho_free_dimension() == 0 {
             return Ok(self.clone());
         }
-        let point = SpdPoint::from_coordinates(self.rho_free_dimension(), coordinates)?;
+        let point = match free_rho_pattern(self)? {
+            Some(pattern) => SpdPoint::from_pattern_coordinates(&pattern, coordinates)?,
+            None => SpdPoint::from_coordinates(self.rho_free_dimension(), coordinates)?,
+        };
         self.with_free_rho_factor(point.lower())
     }
 

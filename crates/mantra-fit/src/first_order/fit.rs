@@ -164,13 +164,15 @@ fn theta_units(plan: &ExecutableModelPlan, layout: &FirstOrderParameterLayout) -
     units.extend(omega_chart_units(plan));
     // An occasion-level plan's Pi and Rho (issue #315), in units of their own variances.
     if !layout.span(FirstOrderBlock::Pi).is_empty() {
-        units.extend(crate::chart_units::covariance_chart_units(
+        units.extend(crate::chart_units::tier_chart_units(
             &plan.free_pi_matrix(),
+            plan.pi_free_coordinate_entries(),
         ));
     }
     if !layout.span(FirstOrderBlock::Rho).is_empty() {
-        units.extend(crate::chart_units::covariance_chart_units(
+        units.extend(crate::chart_units::tier_chart_units(
             &plan.free_rho_matrix(),
+            plan.rho_free_coordinate_entries(),
         ));
     }
     units

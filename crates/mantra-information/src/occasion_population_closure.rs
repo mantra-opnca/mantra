@@ -226,10 +226,8 @@ pub fn occasion_model_at_theta(
     let p = model.fixed_parameter_ids.len();
     let s = model.free_residual_parameter_ids().len();
     let m = model.omega_coordinate_dimension();
-    let r = model.pi_free_dimension();
-    let m_pi = r * (r + 1) / 2;
-    let u = model.rho_free_dimension();
-    let m_rho = u * (u + 1) / 2;
+    let m_pi = model.pi_coordinate_dimension();
+    let m_rho = model.rho_coordinate_dimension();
     if theta.len() != p + s + m + m_pi + m_rho {
         return Err(MantraError::Validation(format!(
             "theta has {} coordinates; the plan needs {}",
@@ -1411,6 +1409,123 @@ mod tests {
                 "{}: {exact} vs fd {fd}",
                 closure.gradient.gradient.parameters[c]
             );
+        }
+    }
+
+    /// `period_fixture()` with two effects on each of the occasion and period levels, both reaching
+    /// `CL_i` and `V_i`, and a covariance between them to hold (issue #325).
+    fn two_effect_period_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let (base, population) = period_fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        let blocks = value["random_effects"].as_array_mut().unwrap();
+        for block in blocks.iter_mut() {
+            match block["id"].as_str().unwrap() {
+                "IOV" => {
+                    block["effects"] = serde_json::json!(["KAPPA_CL", "KAPPA_V"]);
+                    block["covariance"] = serde_json::json!([[0.04, 0.012], [0.012, 0.03]]);
+                }
+                "IOP" => {
+                    block["effects"] = serde_json::json!(["KAPPA_PERIOD", "KAPPA_PERIOD_V"]);
+                    block["covariance"] = serde_json::json!([[0.05, 0.01], [0.01, 0.04]]);
+                }
+                _ => {}
+            }
+        }
+        let v_inner = value["individual_parameters"][1]["expression"]["args"][1]["arg"].clone();
+        value["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "add", "args": [
+                    v_inner,
+                    {"op": "random_effect", "id": "KAPPA_V"},
+                    {"op": "random_effect", "id": "KAPPA_PERIOD_V"}]}}]
+        });
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        (model.compile().unwrap(), population)
+    }
+
+    /// Issue #325: the closure's gradient over the free theta of a plan holding one interior Pi
+    /// cell, one Rho cell or a Pi correlation, against central differences of the closure's own
+    /// objective. The cell's factor entry is a function of the chart's other coordinates, and the
+    /// occasion and period priors are chained through that dependence.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_pi_or_rho_cell_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = two_effect_period_fixture();
+        let cases = [
+            (
+                "a Pi cell",
+                HeldTarget::CovarianceCell {
+                    block: id("IOV"),
+                    effects: [id("KAPPA_CL"), id("KAPPA_V")],
+                },
+            ),
+            (
+                "a Rho cell",
+                HeldTarget::CovarianceCell {
+                    block: id("IOP"),
+                    effects: [id("KAPPA_PERIOD"), id("KAPPA_PERIOD_V")],
+                },
+            ),
+            (
+                "a Pi correlation",
+                HeldTarget::CorrelationCell {
+                    block: id("IOV"),
+                    effects: [id("KAPPA_CL"), id("KAPPA_V")],
+                },
+            ),
+        ];
+        let free_dimension = occasion_theta_coordinates(&base).unwrap().len();
+        for (label, target) in cases {
+            let request = HeldParameterRequest::new(vec![target]);
+            let model = base
+                .with_held_parameters(&resolve_held_parameters(&base.model, &request).unwrap())
+                .unwrap();
+            let policy = policy();
+            let settings = OccasionClosureSettings::default();
+            let closure = population_occasion_laplace_nll_closure(
+                &model,
+                &population,
+                &policy,
+                &settings,
+                None,
+            )
+            .unwrap();
+            let theta = occasion_theta_coordinates(&model).unwrap();
+            // Only the cell's own coordinate is gone.
+            assert_eq!(theta.len(), free_dimension - 1, "{label}");
+            assert_eq!(
+                closure.gradient.gradient.values.len(),
+                theta.len(),
+                "{label}"
+            );
+            let objective_at = |point: &[f64]| -> f64 {
+                population_occasion_laplace_nll_closure(
+                    &occasion_model_at_theta(&model, point).unwrap(),
+                    &population,
+                    &policy,
+                    &settings,
+                    None,
+                )
+                .unwrap_or_else(|error| panic!("{label}: {error}"))
+                .objective
+                .unwrap()
+            };
+            let step = 1e-4;
+            for c in 0..theta.len() {
+                let (mut plus, mut minus) = (theta.clone(), theta.clone());
+                plus[c] += step;
+                minus[c] -= step;
+                let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+                let exact = closure.gradient.gradient.values[c];
+                assert!(
+                    (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                    "{label}: {}: {exact} vs fd {fd}",
+                    closure.gradient.gradient.parameters[c]
+                );
+            }
         }
     }
 

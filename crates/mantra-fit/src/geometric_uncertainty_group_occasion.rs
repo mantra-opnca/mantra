@@ -230,42 +230,10 @@ impl<'a> GroupOccasionMetricField<'a> {
     /// In the same `[fixed; omega; pi; rho; sigma_group; residual]` order as `coordinates()`/
     /// `natural_parameter_descriptors()`.
     pub fn parameter_names(&self) -> Vec<String> {
-        let occasion = self
-            .model
-            .occasion_block
-            .as_ref()
-            .expect("occasion block validated in GroupOccasionMetricField::new");
         let group = &self.model.group_chain[0];
         let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
-        let free_pi = self.model.pi_free_indices();
-        for a in 0..free_pi.len() {
-            for b in 0..=a {
-                let (i, j) = (free_pi[a], free_pi[b]);
-                names.push(if i == j {
-                    format!("pi_variance[{}]", occasion.kappa_ids[i].0)
-                } else {
-                    format!(
-                        "pi_covariance[{},{}]",
-                        occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
-                    )
-                });
-            }
-        }
-        if let Some(period) = &self.model.period_block {
-            let free_rho = self.model.rho_free_indices();
-            for a in 0..free_rho.len() {
-                for b in 0..=a {
-                    let (i, j) = (free_rho[a], free_rho[b]);
-                    names.push(if i == j {
-                        format!("rho_variance[{}]", period.kappa_ids[i].0)
-                    } else {
-                        format!(
-                            "rho_covariance[{},{}]",
-                            period.kappa_ids[i].0, period.kappa_ids[j].0
-                        )
-                    });
-                }
-            }
+        for tier in crate::geometric_uncertainty::covariance_tiers(self.model) {
+            names.extend(tier.coordinate_names());
         }
         for i in 0..group.group_effect_ids.len() {
             for j in 0..=i {

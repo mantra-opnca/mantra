@@ -117,8 +117,10 @@ the engine tensor's held residuals dropped, a fully held block a zero-dimension 
 tags every held entry as the single-level report does (`OmegaCellClassifier`, `place_omega` and the Pi tier are
 shared with it), as do the group, group-chain and group-with-occasion fitters (the engine's observation tensor
 holds every residual and `restrict_to_free_residuals` drops the held rows; a group-level `Sigma` is refused by
-name), a structured pipeline stage's header naming what it held; Pi/Rho cells and a held correlation beside a
-later column are not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
+name), a structured pipeline stage's header naming what it held; an occasion- or period-level (Pi, Rho) cell or
+correlation is the Omega cell's chart on a dense block (`free_pi_pattern`/`free_rho_pattern`,
+`pi_free_coordinate_entries`, the tiers' report through `CovarianceTier`); a held correlation beside a
+later column is not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
 the evidence.
 
 **Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",

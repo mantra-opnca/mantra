@@ -213,17 +213,11 @@ pub fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     names.extend(model.frem_coordinate_labels());
     // Pi's and Rho's free sub-blocks (issue #325): a held group is no coordinate, and with none held
     // the free dimension is the whole.
-    let r = model.pi_free_dimension();
-    for a in 0..r {
-        for b in 0..=a {
-            names.push(format!("pi_log_cholesky_{a}_{b}"));
-        }
+    for (a, b) in model.pi_free_coordinate_entries() {
+        names.push(format!("pi_log_cholesky_{a}_{b}"));
     }
-    let s = model.rho_free_dimension();
-    for a in 0..s {
-        for b in 0..=a {
-            names.push(format!("rho_log_cholesky_{a}_{b}"));
-        }
+    for (a, b) in model.rho_free_coordinate_entries() {
+        names.push(format!("rho_log_cholesky_{a}_{b}"));
     }
     // Issue #81 axis 1 phase 4b-ii-C: `sigma_group_log_cholesky_*`, empty for a plan without a
     // group-level block (`group_dimension() == 0`), the same "empty when absent" convention
@@ -551,9 +545,10 @@ impl OmegaPrecomputedDerivatives {
             .occasion_block
             .as_ref()
             .ok_or_else(|| MantraError::Validation("plan has no occasion-level block".into()))?;
-        if model.pi_held.is_empty() {
-            return Self::new(&block.pi);
-        }
+        // Always on the factor the plan carries, never a re-factoring of its matrix: a latent
+        // elimination compares this chart's factor with the one the latent vector is whitened by,
+        // and a block of two effects or more moved on its chart has a declared factor that is not
+        // the Cholesky factor of its product to the bit.
         model.reject_held_zero_pi("the occasion closure's Pi chart derivatives")?;
         Self::new_with_free_chart(
             &block.pi,
@@ -572,9 +567,6 @@ impl OmegaPrecomputedDerivatives {
             .period_block
             .as_ref()
             .ok_or_else(|| MantraError::Validation("plan has no period-level block".into()))?;
-        if model.rho_held.is_empty() {
-            return Self::new(&block.rho);
-        }
         model.reject_held_zero_rho("the occasion closure's Rho chart derivatives")?;
         Self::new_with_free_chart(
             &block.rho,

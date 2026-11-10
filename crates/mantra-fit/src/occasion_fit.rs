@@ -1566,6 +1566,45 @@ pub(crate) mod tests {
             .unwrap()
     }
 
+    /// [`period_iov_plan`] with two effects on each of the occasion and period levels, both reaching
+    /// `CL_i` and `V_i`, so that Pi and Rho each have an interior cell to hold (issue #325). `pi`
+    /// and `rho` are `[variance_1, covariance, variance_2]`.
+    pub(crate) fn two_effect_period_iov_plan(
+        cl: f64,
+        v: f64,
+        omega_variance: f64,
+        pi: [f64; 3],
+        rho: [f64; 3],
+        sigma_add: f64,
+    ) -> ExecutableModelPlan {
+        let base = period_iov_plan(cl, v, omega_variance, pi[0], rho[0], sigma_add);
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        for block in value["random_effects"].as_array_mut().unwrap() {
+            match block["id"].as_str().unwrap() {
+                "IOV" => {
+                    block["effects"] = json!(["KAPPA_CL", "KAPPA_V"]);
+                    block["covariance"] = json!([[pi[0], pi[1]], [pi[1], pi[2]]]);
+                }
+                "IOP" => {
+                    block["effects"] = json!(["KAPPA_PERIOD", "KAPPA_PERIOD_V"]);
+                    block["covariance"] = json!([[rho[0], rho[1]], [rho[1], rho[2]]]);
+                }
+                _ => {}
+            }
+        }
+        value["individual_parameters"][1]["expression"] = json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "add", "args": [
+                    {"op": "random_effect", "id": "KAPPA_V"},
+                    {"op": "random_effect", "id": "KAPPA_PERIOD_V"}]}}]
+        });
+        serde_json::from_value::<ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap()
+    }
+
     pub(crate) const PERIOD_TRUTH: (f64, f64, f64, f64, f64, f64) =
         (4.0, 20.0, 0.09, 0.04, 0.05, 0.2);
     pub(crate) const PERIOD_START: (f64, f64, f64, f64, f64, f64) =
@@ -1608,6 +1647,26 @@ pub(crate) mod tests {
             (-0.02, 0.09),
             (0.07, 0.00),
         ];
+        period_synthetic_cohort_with(truth, n, |i| {
+            vec![
+                etas[i % etas.len()],
+                kappas[i % kappas.len()].0,
+                kappas[i % kappas.len()].1,
+                period_kappas[i % period_kappas.len()].0,
+                period_kappas[i % period_kappas.len()].1,
+                period_kappas[(i + 1) % period_kappas.len()].0,
+                period_kappas[(i + 1) % period_kappas.len()].1,
+            ]
+        })
+    }
+
+    /// [`period_synthetic_cohort`] with the latent vector of subject `i` given by `latent_of`:
+    /// `[eta; occasion 1; occasion 2; period 1..4]`, each effect block at the plan's width.
+    pub(crate) fn period_synthetic_cohort_with(
+        truth: &ExecutableModelPlan,
+        n: usize,
+        latent_of: impl Fn(usize) -> Vec<f64>,
+    ) -> SegmentedPopulation {
         let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
         let sigma = PERIOD_TRUTH.5;
         let rule = &truth.occasion_block.as_ref().unwrap().rule;
@@ -1663,15 +1722,7 @@ pub(crate) mod tests {
             )
             .unwrap();
             assert_eq!(period_schedule.group_count(), 4);
-            let latent = vec![
-                etas[i % etas.len()],
-                kappas[i % kappas.len()].0,
-                kappas[i % kappas.len()].1,
-                period_kappas[i % period_kappas.len()].0,
-                period_kappas[i % period_kappas.len()].1,
-                period_kappas[(i + 1) % period_kappas.len()].0,
-                period_kappas[(i + 1) % period_kappas.len()].1,
-            ];
+            let latent = latent_of(i);
             let predictions =
                 mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period(
                     truth,
@@ -2363,6 +2414,290 @@ pub(crate) mod tests {
             result.objective,
             free.objective
         );
+    }
+
+    /// Issue #325: a held interior Pi cell, a held Rho cell and a held Pi correlation on the occasion
+    /// fit. Held at the number the all-free fit estimates, each leaves the optimum on the slice, so
+    /// the held fit reaches the free fit's objective with the number untouched; a closure that
+    /// read the dropped coordinate, or sized a block by the whole of its dimension, would not.
+    #[test]
+    fn a_held_pi_or_rho_cell_leaves_the_occasion_optimum_where_the_free_fit_found_it() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let id = |name: &str| SemanticId(name.into());
+        let truth = two_effect_period_iov_plan(
+            PERIOD_TRUTH.0,
+            PERIOD_TRUTH.1,
+            PERIOD_TRUTH.2,
+            [0.04, 0.015, 0.03],
+            [0.05, 0.02, 0.04],
+            PERIOD_TRUTH.5,
+        );
+        // Two correlated effects per occasion and per period: the second is the first scaled plus
+        // an independent draw, so each covariance is informed, not a boundary.
+        let draws = [
+            (0.10, -0.20),
+            (-0.15, 0.25),
+            (0.05, 0.05),
+            (-0.25, 0.10),
+            (0.20, -0.05),
+            (-0.10, -0.15),
+            (0.30, 0.15),
+            (0.00, -0.30),
+            (-0.05, 0.20),
+            (0.15, 0.00),
+            (-0.20, 0.10),
+            (0.25, -0.25),
+        ];
+        let pair = |k: usize| {
+            let (x, z) = draws[k % draws.len()];
+            [x, 0.7 * x + 0.6 * z]
+        };
+        let data = period_synthetic_cohort_with(&truth, 12, |i| {
+            let mut latent = vec![[-0.3, -0.15, -0.05, 0.05, 0.1, 0.2][i % 6]];
+            for k in [i, i + 5, i + 1, i + 3, i + 7, i + 2] {
+                latent.extend(pair(k));
+            }
+            latent
+        });
+        let config = OccasionFitConfig {
+            fit: FitConfig {
+                max_iterations: 300,
+                gradient_tolerance: 1e-3,
+                ..fit_config(OccasionInnerTreatment::WarmStart).fit
+            },
+            ..fit_config(OccasionInnerTreatment::WarmStart)
+        };
+        let start = |pi: [f64; 3], rho: [f64; 3]| {
+            two_effect_period_iov_plan(
+                PERIOD_TRUTH.0,
+                PERIOD_TRUTH.1,
+                PERIOD_TRUTH.2,
+                pi,
+                rho,
+                PERIOD_TRUTH.5,
+            )
+        };
+        let pi0 = [0.04, 0.015, 0.03];
+        let rho0 = [0.05, 0.02, 0.04];
+        // Twelve subjects with four records each carry thirteen random effects apiece, so the
+        // residual scale collapses on this design (the fit's own boundary diagnostics say so):
+        // every fit below holds it, the free control too, and the covariances are what is fit.
+        let sigma = HeldTarget::Parameter {
+            id: id("SIGMA_ADD"),
+        };
+        let fit_with =
+            |plan: &ExecutableModelPlan, targets: Vec<HeldTarget>, config: &OccasionFitConfig| {
+                let mut targets = targets;
+                targets.push(sigma.clone());
+                let request = HeldParameterRequest::new(targets);
+                let held = plan
+                    .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+                    .unwrap();
+                fit_trust_region_occasion(&held, &data, &policy(), config).unwrap()
+            };
+        let fit =
+            |plan: &ExecutableModelPlan, targets: Vec<HeldTarget>| fit_with(plan, targets, &config);
+        let mut tight = config.clone();
+        tight.fit.gradient_tolerance = 1e-5;
+        let free = fit(&start(pi0, rho0), Vec::new());
+        assert!(
+            free.converged,
+            "the control must converge: {} iterations, objective {}, {:?}",
+            free.iterations.len(),
+            free.objective,
+            free.boundary_diagnostics
+        );
+        let block = |name: &str| {
+            free.model
+                .random_effects
+                .iter()
+                .find(|b| b.id.0 == name)
+                .unwrap()
+                .covariance
+                .clone()
+        };
+        let (pi, rho) = (block("IOV"), block("IOP"));
+        let cases = [
+            (
+                "a Pi cell",
+                HeldTarget::CovarianceCell {
+                    block: id("IOV"),
+                    effects: [id("KAPPA_CL"), id("KAPPA_V")],
+                },
+                "IOV",
+                pi[1][0],
+            ),
+            (
+                "a Rho cell",
+                HeldTarget::CovarianceCell {
+                    block: id("IOP"),
+                    effects: [id("KAPPA_PERIOD"), id("KAPPA_PERIOD_V")],
+                },
+                "IOP",
+                rho[1][0],
+            ),
+        ];
+        let closure_settings = OccasionClosureSettings::default();
+        let gradient_of = |plan: &ExecutableModelPlan| {
+            population_occasion_laplace_nll_closure(plan, &data, &policy(), &closure_settings, None)
+                .unwrap()
+                .gradient
+                .gradient
+                .values
+        };
+        for (label, target, block_id, free_cell) in cases {
+            // The cell held at 0.6 of what the free fit estimates, the rest of the fit's model
+            // where the free fit left it: a start off the slice's own optimum.
+            let held_value = 0.6 * free_cell;
+            let mut model = free.model.clone();
+            let block = model
+                .random_effects
+                .iter_mut()
+                .find(|b| b.id.0 == block_id)
+                .unwrap();
+            block.covariance[1][0] = held_value;
+            block.covariance[0][1] = held_value;
+            block.covariance_cholesky = None;
+            let held_start = model.compile().unwrap();
+            let result = fit_with(&held_start, vec![target.clone()], &tight);
+            assert!(result.converged, "{label}: did not converge");
+            let after = result
+                .model
+                .random_effects
+                .iter()
+                .find(|b| b.id.0 == block_id)
+                .unwrap();
+            assert_eq!(
+                after.covariance[1][0], held_value,
+                "{label}: the number moved"
+            );
+            assert!(
+                result.objective > free.objective + 1e-6,
+                "{label}: the held cell binds, so the objective {} is above the free optimum {}",
+                result.objective,
+                free.objective
+            );
+            // Stationary on the slice, by a route that does not use the fit's chart: the all-free
+            // closure's gradient at the result, against the tangents of the slice, which are
+            // central differences of the free coordinates the held plan's coordinates write.
+            let held_plan = {
+                let request = HeldParameterRequest::new(vec![target, sigma.clone()]);
+                let plan = result.model.compile().unwrap();
+                plan.with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+                    .unwrap()
+            };
+            let unheld_gradient = gradient_of(&result.model.compile().unwrap());
+            let theta = mantra_information::occasion_theta_coordinates(&held_plan).unwrap();
+            let free_theta_at = |held_theta: &[f64]| {
+                let moved =
+                    mantra_information::occasion_model_at_theta(&held_plan, held_theta).unwrap();
+                mantra_information::occasion_theta_coordinates(&moved.model.compile().unwrap())
+                    .unwrap()
+            };
+            let h = 1e-6;
+            for k in 0..theta.len() {
+                let (mut up, mut down) = (theta.clone(), theta.clone());
+                up[k] += h;
+                down[k] -= h;
+                let (up, down) = (free_theta_at(&up), free_theta_at(&down));
+                let along: f64 = (0..up.len())
+                    .map(|c| unheld_gradient[c] * (up[c] - down[c]) / (2.0 * h))
+                    .sum();
+                assert!(
+                    along.abs() <= 1e-3,
+                    "{label}: the gradient along the slice's tangent {k} is {along} at the held optimum"
+                );
+            }
+        }
+    }
+
+    /// Issue #325: the period tier's report of a held Rho cell, on the same `CovarianceTier` the
+    /// occasion tier is: its natural Jacobian over the free coordinates against central
+    /// differences of the natural cells the chart writes, its square block's rows the entries that
+    /// own a coordinate, and the cell tagged held (a correlation, held-correlation) beside free
+    /// variances.
+    #[test]
+    fn a_held_rho_cell_has_the_natural_jacobian_of_its_chart_on_the_period_tier() {
+        use crate::geometric_uncertainty::{covariance_tiers, ParameterDerivation};
+        use mantra_manifolds::CovarianceChart;
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let id = |name: &str| SemanticId(name.into());
+        let base = two_effect_period_iov_plan(
+            PERIOD_TRUTH.0,
+            PERIOD_TRUTH.1,
+            PERIOD_TRUTH.2,
+            [0.04, 0.015, 0.03],
+            [0.05, 0.02, 0.04],
+            PERIOD_TRUTH.5,
+        );
+        for correlation in [false, true] {
+            let effects = [id("KAPPA_PERIOD"), id("KAPPA_PERIOD_V")];
+            let block = id("IOP");
+            let request = HeldParameterRequest::new(vec![if correlation {
+                HeldTarget::CorrelationCell { block, effects }
+            } else {
+                HeldTarget::CovarianceCell { block, effects }
+            }]);
+            let plan = base
+                .with_held_parameters(&resolve_held_parameters(&base.model, &request).unwrap())
+                .unwrap();
+            let tiers = covariance_tiers(&plan);
+            let tier = tiers.iter().find(|tier| !tier.is_occasion()).unwrap();
+            let coordinates = plan.free_rho_chart_point().unwrap().coordinates().unwrap();
+            assert_eq!(coordinates.len(), 2, "the cell has no coordinate");
+            assert_eq!(tier.coordinate_count(), 2);
+            assert_eq!(
+                tier.coordinate_names(),
+                vec![
+                    "rho_variance[KAPPA_PERIOD]".to_string(),
+                    "rho_variance[KAPPA_PERIOD_V]".to_string()
+                ]
+            );
+            let natural_at = |at: &[f64]| {
+                let moved = plan.with_free_rho_coordinates(at).unwrap();
+                let rho = &moved.period_block.as_ref().unwrap().rho;
+                vec![rho[0][0], rho[1][0], rho[1][1]]
+            };
+            let (mut natural, mut jacobian, mut square) =
+                (Vec::new(), vec![vec![0.0; 2]; 3], vec![vec![0.0; 2]; 2]);
+            tier.place(0, 0, &mut natural, &mut jacobian, &mut square)
+                .unwrap();
+            let h = 1e-6;
+            for c in 0..2 {
+                let (mut up, mut down) = (coordinates.clone(), coordinates.clone());
+                up[c] += h;
+                down[c] -= h;
+                let (up, down) = (natural_at(&up), natural_at(&down));
+                for row in 0..3 {
+                    let fd = (up[row] - down[row]) / (2.0 * h);
+                    assert!(
+                        (fd - jacobian[row][c]).abs() <= 1e-6 * (1.0 + fd.abs()),
+                        "correlation {correlation}: d natural[{row}] / d c{c}: {fd} against {}",
+                        jacobian[row][c]
+                    );
+                }
+                // The square block's rows are the variances, which own the two coordinates.
+                assert_eq!(square[0][c], jacobian[0][c]);
+                assert_eq!(square[1][c], jacobian[2][c]);
+            }
+            let descriptors = tier.descriptors();
+            let tags: Vec<&ParameterDerivation> = descriptors
+                .iter()
+                .map(|descriptor| &descriptor.derivation)
+                .collect();
+            match (tags[1], correlation) {
+                (ParameterDerivation::HeldCorrelation { .. }, true)
+                | (ParameterDerivation::HeldFixed { .. }, false) => {}
+                other => panic!("correlation {correlation}: the cell is tagged {other:?}"),
+            }
+            assert!(
+                matches!(tags[0], ParameterDerivation::Independent)
+                    && matches!(tags[2], ParameterDerivation::Independent),
+                "the variances stay free"
+            );
+        }
     }
 
     /// `assemble_occasion_metric` places each block at the offset `JointCoordinates::block_lengths`

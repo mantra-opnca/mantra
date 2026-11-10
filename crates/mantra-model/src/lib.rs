@@ -5783,10 +5783,17 @@ pub struct PlanBody {
     /// does not reach occasion-level blocks at all, so there is no replica case to be disjoint
     /// from here.
     pub pi_held: Vec<held::CompiledHeldGroup>,
+    /// Interior Pi covariance cells held while their variances are fit (issue #325), `i > j` into
+    /// the occasion block's `kappa_ids`: the Omega cell's analogue, on Pi's chart
+    /// (`pi_free_coordinate_entries`).
+    pub pi_held_cells: Vec<held::CompiledHeldCell>,
     /// Period-level (Rho) random-effect groups held at their declared covariance during
     /// estimation (issue #81 Stage 2a phase 5e). Same shape and no-op-when-empty precedent as
     /// `pi_held`; `same` does not reach period-level blocks either.
     pub rho_held: Vec<held::CompiledHeldGroup>,
+    /// Interior Rho covariance cells held while their variances are fit (issue #325), as
+    /// `pi_held_cells` for the period block.
+    pub rho_held_cells: Vec<held::CompiledHeldCell>,
     /// Values of every `Expression::Omega` cell the model reads, keyed by
     /// `omega_leaf_synthetic_id` (issue #97). Computed by `compile()` from the plan's own Omega, so
     /// `with_omega` (which recompiles) keeps it current. Constants (zero derivative row) in every
@@ -5990,6 +5997,37 @@ impl Clone for SharedBody {
             derived: Derived::default(),
         }
     }
+}
+
+/// A tier's held cells as positions within its free sub-block (`free` the free indices, ascending),
+/// `a > b`, row-major (issue #325).
+fn free_tier_held_cells(
+    free: &[usize],
+    cells: &[held::CompiledHeldCell],
+) -> Vec<held::CompiledHeldCell> {
+    let position = |index: usize| free.iter().position(|&f| f == index);
+    let mut free_cells: Vec<held::CompiledHeldCell> = cells
+        .iter()
+        .filter_map(|cell| {
+            let (a, b) = (position(cell.i)?, position(cell.j)?);
+            Some(held::CompiledHeldCell {
+                i: a.max(b),
+                j: a.min(b),
+                ..*cell
+            })
+        })
+        .collect();
+    free_cells.sort_by_key(|cell| (cell.i, cell.j));
+    free_cells
+}
+
+/// The lower entries of a dense `d x d` covariance that are chart coordinates, row-major, a held
+/// cell having none (issue #325).
+fn dense_coordinate_entries(d: usize, held: &[held::CompiledHeldCell]) -> Vec<(usize, usize)> {
+    (0..d)
+        .flat_map(|a| (0..=a).map(move |b| (a, b)))
+        .filter(|&(a, b)| !held.iter().any(|cell| (cell.i, cell.j) == (a, b)))
+        .collect()
 }
 
 /// A compiled model: a shared, immutable-by-default [`PlanBody`] and the [`SubjectBinding`] of
@@ -6560,7 +6598,21 @@ was supplied to resolve it against",
     /// The occasion-level analogue of `omega_coordinate_dimension` (issue #199).
     pub fn pi_coordinate_dimension(&self) -> usize {
         let n = self.pi_free_dimension();
-        n * (n + 1) / 2
+        n * (n + 1) / 2 - self.pi_held_cells.len()
+    }
+
+    /// The held interior Pi cells (issue #325) as positions within Pi's free sub-block
+    /// ([`Self::pi_free_indices`]), `a > b`, row-major: [`Self::free_omega_held_cells`] for the
+    /// occasion block.
+    pub fn free_pi_held_cells(&self) -> Vec<held::CompiledHeldCell> {
+        free_tier_held_cells(&self.pi_free_indices(), &self.pi_held_cells)
+    }
+
+    /// The lower entries `(a, b)`, `b <= a`, of Pi's free sub-block that are log-Cholesky
+    /// coordinates, row-major: every entry but a held cell (issue #325). Its length is
+    /// [`Self::pi_coordinate_dimension`].
+    pub fn pi_free_coordinate_entries(&self) -> Vec<(usize, usize)> {
+        dense_coordinate_entries(self.pi_free_dimension(), &self.free_pi_held_cells())
     }
 
     /// The occasion-level analogue of `expand_omega_like` (issue #199), simpler because there is
@@ -6658,7 +6710,18 @@ was supplied to resolve it against",
     /// The period-level analogue of `pi_coordinate_dimension` (issue #81 Stage 2a phase 5e).
     pub fn rho_coordinate_dimension(&self) -> usize {
         let n = self.rho_free_dimension();
-        n * (n + 1) / 2
+        n * (n + 1) / 2 - self.rho_held_cells.len()
+    }
+
+    /// The held interior Rho cells (issue #325) as positions within Rho's free sub-block, as
+    /// [`Self::free_pi_held_cells`].
+    pub fn free_rho_held_cells(&self) -> Vec<held::CompiledHeldCell> {
+        free_tier_held_cells(&self.rho_free_indices(), &self.rho_held_cells)
+    }
+
+    /// The coordinate entries of Rho's free sub-block, as [`Self::pi_free_coordinate_entries`].
+    pub fn rho_free_coordinate_entries(&self) -> Vec<(usize, usize)> {
+        dense_coordinate_entries(self.rho_free_dimension(), &self.free_rho_held_cells())
     }
 
     /// The period-level analogue of `expand_pi_like` (issue #81 Stage 2a phase 5e). **Values
@@ -19216,7 +19279,9 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             omega_held: Vec::new(),
             omega_held_cells: Vec::new(),
             pi_held: Vec::new(),
+            pi_held_cells: Vec::new(),
             rho_held: Vec::new(),
+            rho_held_cells: Vec::new(),
             omega_leaf_values,
             // Set by `compile()` from the authored model: by here `sigma` has desugared into a
             // plain `fixed` read.

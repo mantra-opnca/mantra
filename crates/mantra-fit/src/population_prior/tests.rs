@@ -386,6 +386,73 @@ fn an_inverse_wishart_over_a_unit_that_holds_a_cell_is_the_density_on_the_slice(
     }
 }
 
+/// Issue #325: the same on the occasion level: an inverse-Wishart over Pi's two effects, one cell
+/// held, is the density at the Pi the chart carries for the free coordinates, derivatives and
+/// metric of that function; the held cell is no coordinate the prior reads.
+#[test]
+fn an_inverse_wishart_over_a_pi_unit_that_holds_a_cell_is_the_density_on_the_slice() {
+    let mut package: Value = serde_json::from_slice(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+    ))
+    .unwrap();
+    let model = &mut package["scientific_model"];
+    model["random_effects"][1]["effects"] = json!(["KAPPA_CL", "KAPPA_V"]);
+    model["random_effects"][1]["covariance"] = json!([[0.04, 0.012], [0.012, 0.03]]);
+    model["individual_parameters"][1]["expression"] = json!({
+        "op": "multiply", "args": [
+            {"op": "fixed", "id": "V"},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": "ETA_V"},
+                {"op": "random_effect", "id": "KAPPA_V"}]}}]
+    });
+    let base = mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let plan = base
+        .with_held_parameters(
+            &mantra_model::held::resolve_held_parameters(
+                &base.model,
+                &serde_json::from_value(json!({
+                    "schema_version": mantra_model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+                    "held": [{"kind": "covariance_cell", "block": "IOV",
+                              "effects": ["KAPPA_CL", "KAPPA_V"]}]
+                }))
+                .unwrap(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let (psi, nu) = (vec![vec![1.2, 0.3], vec![0.3, 0.9]], 8.0);
+    let omega_p: Vec<Vec<f64>> = psi
+        .iter()
+        .map(|row| row.iter().map(|value| value / nu).collect())
+        .collect();
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "inverse_wishart", "block": "IOV", "effects": ["KAPPA_CL", "KAPPA_V"],
+                "input": {"convention": "nwpri", "omega_p": omega_p, "df": nu}}]),
+    )
+    .unwrap();
+    let (bound, x) = bind(&plan, prior);
+    assert_eq!(bound.covered().len(), 2, "the held cell is no coordinate");
+    let moved: Vec<f64> = x
+        .iter()
+        .enumerate()
+        .map(|(i, v)| v + 0.05 * math::sin(i as f64 + 1.0))
+        .collect();
+    // Pi's coordinates are the covered ones, in the plan's order.
+    let coordinates: Vec<f64> = bound.covered().iter().map(|&i| moved[i]).collect();
+    let carried = plan.with_free_pi_coordinates(&coordinates).unwrap();
+    let pi = &carried.occasion_block.as_ref().unwrap().pi;
+    assert_eq!(pi[1][0], 0.012);
+    let expected = reference_inverse_wishart_nll(pi, nu, &psi).unwrap();
+    let value = bound.value(&moved).unwrap();
+    assert!((value - expected).abs() < 1e-10, "{value} vs {expected}");
+    assert_derivatives(&bound, &moved, 1e-5);
+}
+
 #[test]
 fn a_prior_predictive_draw_over_a_unit_that_holds_a_cell_is_refused() {
     let plan = held_cell_plan("ETA_V", "ETA_CL");

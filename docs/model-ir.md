@@ -1430,8 +1430,9 @@ length of row `i`, so the dependent entry is `t sqrt(sum_{l != j} L_il^2)` with 
 (the same chart family, one `sqrt` more in the jets); at a later column fixing it makes `L_ij` a root of a
 quadratic with a negative discriminant for some free coordinates, no global chart in these coordinates, so any
 other pair is refused by name (declare the shared effect first), and so is a correlation beside a covariance cell.
-The cell must be an interior one of the subject-level block (a variance is a group hold; Pi and Rho cells are not
-yet held), between two effects of one group of a declared structure, in no `same` source or replica, in
+The cell must be an interior one of a subject-, occasion- or period-level block (a variance is a group hold;
+issue #325 gave Pi and Rho the Omega cell's chart, `free_pi_pattern`/`free_rho_pattern`, dense blocks only, a
+declared structure on them refused; a group-level block is refused by name), between two effects of one group of a declared structure, in no `same` source or replica, in
 no #98 relation and in no held group, with a declared value `c^2 < Omega_ii Omega_jj`. An inverse-Wishart over
 a covariance unit that contains the held cell is the same density read on the slice through the held chart
 (a chart measure, no Jacobian; a prior-predictive draw over it is refused). The occasion fitter reads a held
