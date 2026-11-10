@@ -350,3 +350,57 @@ fn a_subject_block_must_be_single_and_hold_the_associated_effects() {
         "{message}"
     );
 }
+
+/// The rest of the form check, in the same binary as the refusals above so its every branch is
+/// counted together (issue #324): a rate or Emax slot off the positive domain, a clock that is not
+/// a clock leaf, an Emax curve in the event time before zero, and an effect on no parameter.
+#[test]
+fn a_slot_domain_a_clock_an_emax_window_and_an_effects_parameter_are_checked() {
+    let emax = || {
+        let mut op = linear();
+        op["form"] = json!({"kind": "emax"});
+        op["parameters"] = json!([
+            parameter("BW0", 3.2, "kg", "positive"),
+            parameter("BWMAX", 5.0, "kg", "positive"),
+            parameter("BWT50", 200.0, "h", "positive"),
+            parameter("BWHILL", 1.5, "1", "positive"),
+        ]);
+        op
+    };
+    let mut op = emax();
+    op["parameters"][3]["domain"] = json!("real");
+    let message = refusal(&pk(), op);
+    assert!(
+        message.contains(
+            "the emax trajectory's hill `BWHILL` must have domain `positive`, not `real`"
+        ),
+        "{message}"
+    );
+
+    let mut op = linear();
+    op["clock"] = json!({"op": "fixed", "id": "BW0"});
+    let message = refusal(&pk(), op);
+    assert!(
+        message.contains("a trajectory's clock is a clock leaf (time, time_since, time_until")
+            && message.ends_with("not `fixed`"),
+        "{message}"
+    );
+
+    let mut op = emax();
+    op["window"]["start"] = json!(-24.0);
+    let message = refusal(&pk(), op);
+    assert!(
+        message.contains("an emax trajectory in the event time is not defined before time zero, but its window starts at -24"),
+        "{message}"
+    );
+
+    let mut op = linear();
+    op["random_effects"][0]["parameter"] = json!("BWCL");
+    let message = refusal(&pk(), op);
+    assert!(
+        message.contains(
+            "random effect `ETA_BW0` names `BWCL`, which is not one of the trajectory's parameters"
+        ),
+        "{message}"
+    );
+}
