@@ -386,6 +386,18 @@ impl MovingBasis {
             self.logged.push(false);
             self.log_determinant_gradient.push(0.0);
         }
+        // A held cell's entry (issue #209) does not depend on them either: its derivatives over
+        // the extra coordinates are zero, which `partial` indexes by chart coordinate.
+        for entry in &mut self.dependent {
+            entry.first.extend(std::iter::repeat_n(0.0, extra));
+            for row in &mut entry.second {
+                row.extend(std::iter::repeat_n(0.0, extra));
+            }
+            let width = entry.first.len();
+            entry
+                .second
+                .extend(std::iter::repeat_n(vec![0.0; width], extra));
+        }
         self
     }
 

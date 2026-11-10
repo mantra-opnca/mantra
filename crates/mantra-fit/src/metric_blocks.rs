@@ -187,11 +187,10 @@ pub(crate) fn monte_carlo_metric(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<MonteCarloMetricBlocks> {
-    // Issue #199: `mantra_information::monte_carlo_metric_blocks` sizes/indexes its fixed and
-    // residual blocks by the full parameter counts, not the free ones — unlike the Fisher-type
-    // metric blocks this function's callers fall back to otherwise, this path has not been
-    // extended. Reject explicitly rather than silently misalign.
-    model.reject_any_held("the Monte Carlo score-outer-product metric")?;
+    // The score is read through the closures, whose theta holds the free coordinates only, and
+    // `monte_carlo_metric_blocks` slices it by the free counts (issues #199, #325), so a held
+    // parameter or covariance cell reaches this metric as a coordinate it does not have. An
+    // occasion plan's score comes through a closure that still refuses a held request by name.
     let mut key: Vec<u64> = model
         .fixed_log_coordinates()
         .into_iter()

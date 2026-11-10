@@ -336,3 +336,58 @@ fn every_optimizer_gives_the_same_fit_whatever_unit_the_covariate_coordinate_is_
         );
     }
 }
+
+/// Issue #325: a held covariance cell of the response block of a FREM plan. The joint likelihood is
+/// exact here, so the held fit's objective at its own point is `mantra-reference`'s dense
+/// elimination of the stacked vector, whatever the held chart did to the factor; and held at the
+/// cell the all-free fit estimates it reaches that fit's objective with the cell untouched.
+#[test]
+fn a_held_response_cell_keeps_the_exact_joint_likelihood_and_the_free_optimum() {
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    use mantra_model::SemanticId;
+
+    let subjects = subjects(120);
+    let (plan, population) = setup("a", 1.0, &subjects);
+    let free =
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config()).unwrap();
+    assert!(free.converged);
+    let effects = free.model.random_effects[0].effects.clone();
+    let (i, j) = (
+        effects.iter().position(|e| e.0 == "ETA1").unwrap(),
+        effects.iter().position(|e| e.0 == "ETA2").unwrap(),
+    );
+    let optimum = free.model.random_effects[0].covariance[j][i];
+
+    let mut document = model("a", 1.0);
+    document["scientific_model"]["random_effects"][0]["covariance"][0][1] = json!(optimum);
+    document["scientific_model"]["random_effects"][0]["covariance"][1][0] = json!(optimum);
+    let start = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let start = bind_series_backed_covariates(start, &population.declarations).unwrap();
+    let request = HeldParameterRequest::new(vec![HeldTarget::CovarianceCell {
+        block: SemanticId("IIV".into()),
+        effects: [SemanticId("ETA1".into()), SemanticId("ETA2".into())],
+    }]);
+    let held = start
+        .with_held_parameters(&resolve_held_parameters(&start.model, &request).unwrap())
+        .unwrap();
+    let result =
+        fit_with_optimizer(OptimizerKind::Rtr, &held, &population, &policy(), &config()).unwrap();
+    assert!(result.converged, "{:?}", result.boundary_diagnostics);
+    assert_eq!(result.model.random_effects[0].covariance[j][i], optimum);
+    let exact = oracle_objective(&result.model, &subjects);
+    assert!(
+        (result.objective - exact).abs() < 1e-8 * exact.abs(),
+        "held fit {} vs the exact joint likelihood {exact}",
+        result.objective
+    );
+    assert!(
+        (result.objective - free.objective).abs() < 1e-6 * free.objective.abs(),
+        "held at the free optimum: {} vs {}",
+        result.objective,
+        free.objective
+    );
+}
