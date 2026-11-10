@@ -582,7 +582,17 @@ pub(crate) fn natural_parameter_descriptors_of(
                 .omega_structure
                 .as_ref()
                 .is_some_and(|group_of| group_of[i] != group_of[j]);
-            let derivation = if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
+            // Issue #209: a held interior cell is `HeldFixed` by itself, never its row: both
+            // variances and every other cell of its rows are fit.
+            let held_cell = model
+                .omega_held_cells
+                .iter()
+                .any(|cell| (cell.i, cell.j) == (i, j));
+            let derivation = if held_cell {
+                ParameterDerivation::HeldFixed {
+                    declared_value: model.omega[i][j],
+                }
+            } else if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
                 ParameterDerivation::HeldFixed {
                     declared_value: model.omega[i][j],
                 }

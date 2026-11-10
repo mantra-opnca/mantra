@@ -522,6 +522,25 @@ pub fn validate_fit_structure(
                         )));
                     }
                 }
+                HeldTarget::CovarianceCell { block, effects } => {
+                    // Only the held cell is compared (issue #209): its variances are fit.
+                    let cell = |model: &ScientificModel| -> Option<f64> {
+                        let found = model.random_effects.iter().find(|b| b.id == *block)?;
+                        let at = |id: &mantra_model::SemanticId| {
+                            found.effects.iter().position(|e| e == id)
+                        };
+                        Some(found.covariance[at(&effects[0])?][at(&effects[1])?])
+                    };
+                    let (declared, reported) = (cell(base), cell(fitted));
+                    if declared.is_none() || declared != reported {
+                        return Err(MantraError::Validation(format!(
+                            "held covariance cell of {} and {} (block {}) drifted from its \
+                             declared value between the source model and the fitted result \
+                             ({declared:?} vs {reported:?})",
+                            effects[0].0, effects[1].0, block.0
+                        )));
+                    }
+                }
                 HeldTarget::RandomEffectGroup { block, effects } => {
                     let base_block = base
                         .random_effects

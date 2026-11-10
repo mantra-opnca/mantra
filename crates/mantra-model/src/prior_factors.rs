@@ -293,7 +293,14 @@ impl ExecutableModelPlan {
         )?;
         // The matrix is the one the chart has always written: the free block's product, with
         // each replica a copy of its source and each held cell the declared number.
-        let covariance = self.expand_omega_like(&covariance_from_lower(free_lower));
+        let mut free_covariance = covariance_from_lower(free_lower);
+        // A held cell (issue #209) is the declared number to the bit, where the product of its
+        // factor is that number to rounding.
+        for (a, b, value) in self.free_omega_held_cells() {
+            free_covariance[a][b] = value;
+            free_covariance[b][a] = value;
+        }
+        let covariance = self.expand_omega_like(&free_covariance);
         self.with_omega_factor_beside(&lower, Some(covariance))
     }
 

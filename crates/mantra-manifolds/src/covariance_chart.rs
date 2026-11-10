@@ -12,16 +12,27 @@ use std::sync::Arc;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
 
-use crate::{CholeskyPattern, SpdPoint};
+use crate::{CholeskyPattern, HeldCell, SpdPoint};
 
 /// The chart structure of Omega's free sub-block under a declared block-diagonal structure
 /// (issue #34); `None` where that sub-block is dense.
 pub fn free_omega_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<CholeskyPattern>>> {
-    plan.free_omega_structure()
-        .map(|groups| {
-            CholeskyPattern::block_diagonal(plan.omega_free_dimension(), &groups).map(Arc::new)
-        })
-        .transpose()
+    let structure = plan
+        .free_omega_structure()
+        .map(|groups| CholeskyPattern::block_diagonal(plan.omega_free_dimension(), &groups))
+        .transpose()?;
+    let cells = plan.free_omega_held_cells();
+    if cells.is_empty() {
+        return Ok(structure.map(Arc::new));
+    }
+    // A held interior cell (issue #209) rides on the pattern: dense where nothing else is
+    // structured, the structure's own otherwise.
+    let pattern = structure.unwrap_or_else(|| CholeskyPattern::dense(plan.omega_free_dimension()));
+    let cells: Vec<HeldCell> = cells
+        .into_iter()
+        .map(|(i, j, value)| HeldCell { i, j, value })
+        .collect();
+    pattern.with_held_cells(&cells).map(Arc::new).map(Some)
 }
 
 /// The chart structure of the whole of Omega (issue #34); `None` where Omega is dense.

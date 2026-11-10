@@ -67,6 +67,20 @@ pub struct MovingBasis {
     /// The plan's own square factor `L`, where a search's whitened coordinates `z = L^-1 eta` are
     /// not this basis's (a plan with replicas, whose `B` is not square).
     plan_lower: Option<Vec<Vec<f64>>>,
+    /// The entries of `B` that no chart coordinate writes but that move with several of them
+    /// (issue #209): a held covariance cell's factor entry, solved from the others. Their index in
+    /// [`Self::entry_cells`] is `cells.len() + position`.
+    dependent: Vec<DependentEntry>,
+}
+
+/// A factor entry that is a function of the chart coordinates (issue #209): the cells of `B` it
+/// fills, and its first and second derivatives over the chart, from
+/// `mantra_manifolds::CholeskyPattern::factor_jets`.
+#[derive(Debug, Clone)]
+struct DependentEntry {
+    cells: Vec<(usize, usize)>,
+    first: Vec<f64>,
+    second: Vec<Vec<f64>>,
 }
 
 /// The indices of one kind in a slot: at most four, kept on the stack (a slot is evaluated for
@@ -134,7 +148,7 @@ impl MovingBasis {
     pub fn of_factor(lower: &[Vec<f64>]) -> Self {
         let q = lower.len();
         let free: Vec<usize> = (0..q).collect();
-        Self::from_structure(q, &free, lower, &[], &[], lower, None)
+        Self::from_structure(q, &free, lower, &[], &[], lower, None, &[])
             .expect("a factor with no replica has no sub-block to factor")
     }
 
@@ -171,13 +185,34 @@ impl MovingBasis {
                 "a covariance replica's source is not a free effect".into(),
             ));
         }
-        let kept: Option<Vec<usize>> = model.free_omega_structure().map(|_| {
-            model
-                .omega_free_coordinate_entries()
-                .into_iter()
-                .map(|(i, j)| i * (i + 1) / 2 + j)
-                .collect()
-        });
+        let held_cells = model.free_omega_held_cells();
+        let kept: Option<Vec<usize>> =
+            (model.free_omega_structure().is_some() || !held_cells.is_empty()).then(|| {
+                model
+                    .omega_free_coordinate_entries()
+                    .into_iter()
+                    .map(|(i, j)| i * (i + 1) / 2 + j)
+                    .collect()
+            });
+        // A held cell's factor entry (issue #209) is a function of the chart coordinates: its
+        // derivatives are the chart's own, from the point the plan's coordinates name.
+        let mut dependent = Vec::new();
+        if !held_cells.is_empty() {
+            use mantra_manifolds::CovarianceChart;
+            let jets = model
+                .free_omega_chart_point()?
+                .factor_jets(true)?
+                .ok_or_else(|| {
+                    MantraError::Validation("a held covariance cell has no chart jets".into())
+                })?;
+            for &(i, j, _) in &held_cells {
+                dependent.push((
+                    i * (i + 1) / 2 + j,
+                    jets.first[i][j].clone(),
+                    jets.second[i][j].clone(),
+                ));
+            }
+        }
         Self::from_structure(
             model.eta_dimension(),
             &free,
@@ -186,12 +221,14 @@ impl MovingBasis {
             &held,
             model.omega_lower()?,
             kept.as_deref(),
+            &dependent,
         )
     }
 
     /// `kept`, where given, names the dense row-major positions of the free block's lower
     /// triangle that are chart coordinates (issue #34); every other entry of that factor is a
     /// structural zero, written into `B` as zero and never a coordinate.
+    #[allow(clippy::too_many_arguments)]
     fn from_structure(
         q: usize,
         free: &[usize],
@@ -200,6 +237,7 @@ impl MovingBasis {
         held: &[(Vec<usize>, Vec<Vec<f64>>)],
         plan_lower: &[Vec<f64>],
         kept: Option<&[usize]>,
+        dependent: &[(usize, Vec<f64>, Vec<Vec<f64>>)],
     ) -> Result<Self> {
         let free_dimension = free.len();
         let coordinate = |i: usize, j: usize| i * (i + 1) / 2 + j;
@@ -296,11 +334,13 @@ impl MovingBasis {
         let same = latent == q
             && plan_lower.len() == q
             && (0..q).all(|i| (0..q).all(|j| factor[i][j] == plan_lower[i][j]));
+        let dense_cells = cells.clone();
         let (cells, rate, logged, log_determinant_gradient) = match kept {
             None => (cells, rate, logged, log_determinant_gradient),
             Some(kept) => {
                 for (position, cell) in cells.iter().enumerate() {
                     if !kept.contains(&position)
+                        && !dependent.iter().any(|(at, _, _)| *at == position)
                         && cell.iter().any(|&(row, column)| factor[row][column] != 0.0)
                     {
                         return Err(MantraError::Validation(
@@ -316,6 +356,14 @@ impl MovingBasis {
                 )
             }
         };
+        let dependent = dependent
+            .iter()
+            .map(|(at, first, second)| DependentEntry {
+                cells: dense_cells[*at].clone(),
+                first: first.clone(),
+                second: second.clone(),
+            })
+            .collect();
         Ok(Self {
             factor,
             latent,
@@ -324,6 +372,7 @@ impl MovingBasis {
             logged,
             log_determinant_gradient,
             plan_lower: (!same).then(|| plan_lower.to_vec()),
+            dependent,
         })
     }
 
@@ -429,6 +478,16 @@ impl MovingBasis {
         for (a, cells) in self.cells.iter().enumerate() {
             for &(row, column) in cells {
                 out[row][chart_offset + a] += self.rate[a] * w[column];
+            }
+        }
+        // A held cell's entry moves with several coordinates (issue #209).
+        for entry in &self.dependent {
+            for (a, &slope) in entry.first.iter().enumerate() {
+                if slope != 0.0 {
+                    for &(row, column) in &entry.cells {
+                        out[row][chart_offset + a] += slope * w[column];
+                    }
+                }
             }
         }
         out
@@ -756,7 +815,18 @@ impl MovingBasis {
         }
         match *chart.as_slice() {
             [] => mixed.at(own.as_slice(), latent.as_slice()),
-            [a] => self.rate[a] * self.entry_first(mixed, theta_count, w, a, own, latent),
+            [a] => {
+                let mut value =
+                    self.rate[a] * self.entry_first(mixed, theta_count, w, a, own, latent);
+                for (d, entry) in self.dependent.iter().enumerate() {
+                    if entry.first[a] != 0.0 {
+                        let at = self.cells.len() + d;
+                        value += entry.first[a]
+                            * self.entry_first(mixed, theta_count, w, at, own, latent);
+                    }
+                }
+                value
+            }
             [a, b] => {
                 let mut value = self.rate[a]
                     * self.rate[b]
@@ -764,9 +834,64 @@ impl MovingBasis {
                 if a == b && self.logged[a] {
                     value += self.rate[a] * self.entry_first(mixed, theta_count, w, a, own, latent);
                 }
+                if !self.dependent.is_empty() {
+                    value += self.dependent_second(mixed, theta_count, w, a, b, own, latent);
+                }
                 value
             }
             _ => 0.0,
+        }
+    }
+
+    /// The terms of the second chart derivative a held cell's entry adds (issue #209): `beta_d`
+    /// moves with `c_a`, so a pair `(a, b)` reaches it through `d beta_d / d c_a` against every
+    /// entry the other coordinate writes, through the pair of dependent entries, and through
+    /// `d^2 beta_d / d c_a d c_b` against the first derivative.
+    #[allow(clippy::too_many_arguments)]
+    fn dependent_second(
+        &self,
+        mixed: &Mixed,
+        theta_count: usize,
+        w: &[f64],
+        a: usize,
+        b: usize,
+        own: Indices,
+        latent: Indices,
+    ) -> f64 {
+        let m = self.cells.len();
+        let mut value = 0.0;
+        for (d, entry) in self.dependent.iter().enumerate() {
+            let at = m + d;
+            if entry.first[a] != 0.0 {
+                value += entry.first[a]
+                    * self.rate[b]
+                    * self.entry_second(mixed, theta_count, w, at, b, latent);
+            }
+            if entry.first[b] != 0.0 {
+                value += entry.first[b]
+                    * self.rate[a]
+                    * self.entry_second(mixed, theta_count, w, a, at, latent);
+            }
+            for (e, other) in self.dependent.iter().enumerate() {
+                if entry.first[a] != 0.0 && other.first[b] != 0.0 {
+                    value += entry.first[a]
+                        * other.first[b]
+                        * self.entry_second(mixed, theta_count, w, at, m + e, latent);
+                }
+            }
+            if entry.second[a][b] != 0.0 {
+                value +=
+                    entry.second[a][b] * self.entry_first(mixed, theta_count, w, at, own, latent);
+            }
+        }
+        value
+    }
+
+    /// The cells of `B` entry `a` writes: a chart coordinate's, or (past them) a held cell's.
+    fn entry_cells(&self, entry: usize) -> &[(usize, usize)] {
+        match self.cells.get(entry) {
+            Some(cells) => cells,
+            None => &self.dependent[entry - self.cells.len()].cells,
         }
     }
 
@@ -781,7 +906,7 @@ impl MovingBasis {
         latent: Indices,
     ) -> f64 {
         let mut value = 0.0;
-        for &(row, column) in &self.cells[a] {
+        for &(row, column) in self.entry_cells(a) {
             let with_row = own.with(theta_count + row);
             if w[column] != 0.0 {
                 value += w[column] * mixed.at(with_row.as_slice(), latent.as_slice());
@@ -811,8 +936,8 @@ impl MovingBasis {
     ) -> f64 {
         let mut value = 0.0;
         let slots = latent.as_slice();
-        for &(row_a, column_a) in &self.cells[a] {
-            for &(row_b, column_b) in &self.cells[b] {
+        for &(row_a, column_a) in self.entry_cells(a) {
+            for &(row_b, column_b) in self.entry_cells(b) {
                 let rows = [theta_count + row_a, theta_count + row_b];
                 if w[column_a] != 0.0 && w[column_b] != 0.0 {
                     value += w[column_a] * w[column_b] * mixed.at(&rows, slots);
@@ -1109,6 +1234,7 @@ mod tests {
             &held,
             &plan_lower,
             None,
+            &[],
         )
         .unwrap();
         assert_eq!(basis.latent_dimension(), 5);

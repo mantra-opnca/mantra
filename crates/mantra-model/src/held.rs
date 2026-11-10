@@ -15,8 +15,9 @@
 //! same access to `RandomEffectBlock` internals (`effects`, `covariance`, `same`) to validate that
 //! a held group's cross-covariance to everything outside it is already exactly zero — the same
 //! shape of check `same` already makes for its own source/replica sub-blocks. Only whole blocks or
-//! diagonal sub-blocks are supported; an individual interior covariance cell has no representation
-//! here (see `docs/model-ir.md`).
+//! diagonal sub-blocks are index exclusions; an individual interior covariance cell (issue #209) is
+//! its own target, [`HeldTarget::CovarianceCell`], a slice of the covariance cone rather than an
+//! exclusion (see `docs/model-ir.md`).
 
 use crate::{
     CompiledComponent, ExecutableModelPlan, ParameterRole, RandomEffectBlock, RandomEffectLevel,
@@ -31,9 +32,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const HELD_PARAMETER_REQUEST_SCHEMA: &str = "mantra.held-parameter-request/v1alpha1";
 
 /// One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal
-/// sub-block (the named `effects`' own covariance among themselves) — never a single interior
-/// covariance cell independent of its row/column, which has no chart representation (see
-/// `docs/model-ir.md`, "held-parameter request").
+/// sub-block (the named `effects`' own covariance among themselves); a single interior covariance
+/// cell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its
+/// own chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum HeldTarget {
@@ -45,6 +46,15 @@ pub enum HeldTarget {
     RandomEffectGroup {
         block: SemanticId,
         effects: Vec<SemanticId>,
+    },
+    /// One interior covariance cell of a subject-level block (issue #209): `Cov(effects[0],
+    /// effects[1])` held at the block's declared `covariance` entry while the variances of the two
+    /// effects, and every other cell of their rows and columns, are fit. Always a *covariance*,
+    /// the model's own number: a held correlation is refused (`docs/model-ir.md`, "Held
+    /// parameters"). Not a group: the effects are one pair, never a sub-block.
+    CovarianceCell {
+        block: SemanticId,
+        effects: [SemanticId; 2],
     },
 }
 
@@ -79,6 +89,15 @@ impl HeldParameterRequest {
             ));
         }
         for target in &self.held {
+            if let HeldTarget::CovarianceCell { effects, .. } = target {
+                if effects[0] == effects[1] {
+                    return Err(MantraError::Validation(format!(
+                        "held covariance cell names effect {} twice; its variance is not an \
+                         interior cell (hold the effect's group to hold a variance)",
+                        effects[0].0
+                    )));
+                }
+            }
             if let HeldTarget::RandomEffectGroup { effects, .. } = target {
                 if effects.is_empty() {
                     return Err(MantraError::Validation(
@@ -111,14 +130,27 @@ pub struct CompiledHeldGroup {
     pub zero: bool,
 }
 
+/// One resolved interior covariance cell of the subject-level block (issue #209): `i > j`,
+/// indices into the compiled plan's `eta_ids`, held at `value`, the model's declared
+/// `covariance[i][j]`. The value is carried here, not read back from the plan's Omega, which is
+/// replaced on every trial iterate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CompiledHeldCell {
+    pub i: usize,
+    pub j: usize,
+    pub value: f64,
+}
+
 /// The fully resolved output of applying a [`HeldParameterRequest`] to a [`ScientificModel`]:
 /// structural/residual ids by [`SemanticId`], and Omega/Pi/Rho groups by index into the compiled
 /// plan's `eta_ids`/occasion `kappa_ids`/period `kappa_ids`.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct HeldParameters {
     pub structural: BTreeSet<SemanticId>,
     pub residual: BTreeSet<SemanticId>,
     pub omega: Vec<CompiledHeldGroup>,
+    /// Interior Omega cells held while their variances are fit (issue #209).
+    pub omega_cells: Vec<CompiledHeldCell>,
     pub pi: Vec<CompiledHeldGroup>,
     /// Period-level (Rho) held groups (issue #81 Stage 2a phase 5e).
     pub rho: Vec<CompiledHeldGroup>,
@@ -220,6 +252,9 @@ pub fn resolve_held_parameters(
     let mut resolved = HeldParameters::default();
     let mut claimed_scalar: BTreeSet<SemanticId> = BTreeSet::new();
     let mut claimed_effect: BTreeSet<SemanticId> = BTreeSet::new();
+    // Effect pairs held as cells (issue #209), by block, to keep each pair once and to keep every
+    // cell out of a held group.
+    let mut claimed_cells: BTreeSet<(SemanticId, SemanticId, SemanticId)> = BTreeSet::new();
 
     for target in &request.held {
         match target {
@@ -267,6 +302,57 @@ pub fn resolve_held_parameters(
                         id.0
                     )));
                 }
+            }
+            HeldTarget::CovarianceCell { block, effects } => {
+                let random_effect_block = model
+                    .random_effects
+                    .iter()
+                    .find(|b| b.id == *block)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "held-parameter request names random-effect block {}, which this model does not declare",
+                            block.0
+                        ))
+                    })?;
+                if !random_effect_block.level.is_subject() {
+                    return Err(MantraError::Unsupported(format!(
+                        "held covariance cell on block {}: only the subject-level block (Omega) \
+                         can hold a single cell so far (issue #209)",
+                        block.0
+                    )));
+                }
+                if let Some(effect) = model.frem.as_ref().and_then(|frem| {
+                    effects
+                        .iter()
+                        .find(|effect| frem.covariates.iter().any(|c| c.effect == **effect))
+                }) {
+                    return Err(MantraError::Unsupported(format!(
+                        "held covariance cell names FREM covariate coordinate {}; the FREM \
+                         block's covariate rows are not Omega cells and cannot be held",
+                        effect.0
+                    )));
+                }
+                let response_view = model
+                    .frem
+                    .as_ref()
+                    .map(|frem| crate::frem::response_view(random_effect_block, frem));
+                let cell = resolve_held_cell(
+                    response_view.as_ref().unwrap_or(random_effect_block),
+                    effects,
+                    &model.parameter_relations,
+                )?;
+                let key = (
+                    block.clone(),
+                    effects[0].clone().min(effects[1].clone()),
+                    effects[0].clone().max(effects[1].clone()),
+                );
+                if !claimed_cells.insert(key) {
+                    return Err(MantraError::Validation(format!(
+                        "held-parameter request holds the covariance of {} and {} more than once",
+                        effects[0].0, effects[1].0
+                    )));
+                }
+                resolved.omega_cells.push(cell);
             }
             HeldTarget::RandomEffectGroup { block, effects } => {
                 let random_effect_block = model
@@ -325,6 +411,27 @@ pub fn resolve_held_parameters(
         }
     }
 
+    // A cell is a coordinate-by-coordinate slice of the free block; an effect already held as a
+    // group is no part of it (issue #209).
+    for cell in &resolved.omega_cells {
+        let inside = resolved
+            .omega
+            .iter()
+            .find(|group| group.indices.contains(&cell.i) || group.indices.contains(&cell.j));
+        if inside.is_some() {
+            let block = model
+                .random_effects
+                .iter()
+                .find(|b| b.level.is_subject())
+                .map(|b| b.id.0.as_str())
+                .unwrap_or("");
+            return Err(MantraError::Validation(format!(
+                "held-parameter request holds a covariance cell of block {block} and also a held \
+                 group containing one of its effects; a held group already fixes every cell of its \
+                 rows (issue #209)"
+            )));
+        }
+    }
     if !held_logits.is_empty() {
         if held_logits.len() != cell_logit_ids.len() {
             return Err(MantraError::Unsupported(format!(
@@ -354,6 +461,99 @@ pub fn resolve_held_parameters(
     Ok(resolved)
 }
 
+/// An error where `id` is tied in `block` by `same` or a #98 relation: holding and tying are
+/// mutually exclusive for one effect.
+fn refuse_tied_effect(
+    block: &RandomEffectBlock,
+    id: &SemanticId,
+    relations: &[crate::parameter_relations::ParameterRelation],
+) -> Result<()> {
+    for same_group in &block.same {
+        let touches = |ids: &[SemanticId]| ids.iter().any(|x| x == id);
+        if touches(&same_group.source) || same_group.replicas.iter().any(|r| touches(r)) {
+            return Err(MantraError::Validation(format!(
+                "held-parameter request names effect {}, which block {} already ties via `same`; holding and tying are mutually exclusive for one effect",
+                id.0, block.id.0
+            )));
+        }
+    }
+    // A relation between effects (issue #98) ties its members as `same` does.
+    if let Some(relation) = relations.iter().find(|relation| {
+        relation.block.as_ref() == Some(&block.id)
+            && (relation.dependent.contains(id) || relation.source.contains(id))
+    }) {
+        return Err(MantraError::Validation(format!(
+            "held-parameter request names effect {}, a member of parameter relation {}; \
+             holding and relating are mutually exclusive for one effect (hold its auxiliary \
+             {} to fix the scale)",
+            id.0,
+            relation.id.0,
+            relation
+                .auxiliary
+                .as_ref()
+                .map(|a| a.0.as_str())
+                .unwrap_or("")
+        )));
+    }
+    Ok(())
+}
+
+/// Resolves one held covariance cell (issue #209) against `block`: both effects its own, neither
+/// tied by `same` or a relation, in one group of a declared block-diagonal structure (a cell
+/// across two groups is a structural zero, never held), a nonzero declared variance each, and a
+/// declared value the covariance can hold, `|c| < sqrt(v_i v_j)`.
+fn resolve_held_cell(
+    block: &RandomEffectBlock,
+    effects: &[SemanticId; 2],
+    relations: &[crate::parameter_relations::ParameterRelation],
+) -> Result<CompiledHeldCell> {
+    let mut at = [0usize; 2];
+    for (slot, id) in effects.iter().enumerate() {
+        at[slot] = block
+            .effects
+            .iter()
+            .position(|effect| effect == id)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "held covariance cell names {}, which is not one of block {}'s own effects",
+                    id.0, block.id.0
+                ))
+            })?;
+        refuse_tied_effect(block, id, relations)?;
+    }
+    if let Some(crate::CovarianceStructure::BlockDiagonal { blocks }) = &block.structure {
+        if !blocks
+            .iter()
+            .any(|group| group.contains(&effects[0]) && group.contains(&effects[1]))
+        {
+            return Err(MantraError::Validation(format!(
+                "held covariance cell of {} and {} lies across two groups of block {}'s \
+                 block-diagonal structure, where the covariance is a structural zero and is \
+                 never estimated",
+                effects[0].0, effects[1].0, block.id.0
+            )));
+        }
+    }
+    let (i, j) = (at[0].max(at[1]), at[0].min(at[1]));
+    let (vi, vj) = (block.covariance[i][i], block.covariance[j][j]);
+    if vi <= 0.0 || vj <= 0.0 {
+        return Err(MantraError::Validation(format!(
+            "held covariance cell of {} and {} needs a positive declared variance for each; \
+             hold the zero-variance effect's group instead",
+            effects[0].0, effects[1].0
+        )));
+    }
+    let value = block.covariance[i][j];
+    if !value.is_finite() || value * value >= vi * vj {
+        return Err(MantraError::Validation(format!(
+            "held covariance cell of {} and {} is {value} against variances {vi} and {vj}, which \
+             is not a positive definite pair",
+            effects[0].0, effects[1].0
+        )));
+    }
+    Ok(CompiledHeldCell { i, j, value })
+}
+
 fn resolve_held_group(
     block: &RandomEffectBlock,
     effects: &[SemanticId],
@@ -381,33 +581,7 @@ fn resolve_held_group(
                 id.0
             )));
         }
-        for same_group in &block.same {
-            let touches = |ids: &[SemanticId]| ids.iter().any(|x| x == id);
-            if touches(&same_group.source) || same_group.replicas.iter().any(|r| touches(r)) {
-                return Err(MantraError::Validation(format!(
-                    "held-parameter request names effect {}, which block {} already ties via `same`; holding and tying are mutually exclusive for one effect",
-                    id.0, block.id.0
-                )));
-            }
-        }
-        // A relation between effects (issue #98) ties its members as `same` does.
-        if let Some(relation) = relations.iter().find(|relation| {
-            relation.block.as_ref() == Some(&block.id)
-                && (relation.dependent.contains(id) || relation.source.contains(id))
-        }) {
-            return Err(MantraError::Validation(format!(
-                "held-parameter request names effect {}, a member of parameter relation {}; \
-                 holding and relating are mutually exclusive for one effect (hold its auxiliary \
-                 {} to fix the scale)",
-                id.0,
-                relation.id.0,
-                relation
-                    .auxiliary
-                    .as_ref()
-                    .map(|a| a.0.as_str())
-                    .unwrap_or("")
-            )));
-        }
+        refuse_tied_effect(block, id, relations)?;
         indices.push(index);
     }
 
@@ -486,6 +660,18 @@ impl ExecutableModelPlan {
                 "held Omega group overlaps a `same`-replicated index".into(),
             ));
         }
+        for cell in &held.omega_cells {
+            if cell.i >= eta_n || cell.j >= cell.i {
+                return Err(MantraError::Validation(
+                    "held Omega cell index out of bounds".into(),
+                ));
+            }
+            if replicated.contains(&cell.i) || replicated.contains(&cell.j) {
+                return Err(MantraError::Validation(
+                    "held Omega cell overlaps a `same`-replicated index".into(),
+                ));
+            }
+        }
         let kappa_n = self.kappa_dimension();
         for group in &held.pi {
             for &index in &group.indices {
@@ -549,6 +735,7 @@ impl ExecutableModelPlan {
         plan.held_fixed_parameter_ids = held.structural.clone();
         plan.held_residual_parameter_ids = held.residual.clone();
         plan.omega_held = held.omega.clone();
+        plan.omega_held_cells = held.omega_cells.clone();
         plan.pi_held = held.pi.clone();
         plan.rho_held = held.rho.clone();
         if !held.covariate_mean.is_empty()
@@ -598,6 +785,7 @@ impl ExecutableModelPlan {
             .retain(|id| !self.held_fixed_parameter_ids.contains(id));
         recompiled.held_residual_parameter_ids = self.held_residual_parameter_ids.clone();
         recompiled.omega_held = self.omega_held.clone();
+        recompiled.omega_held_cells = self.omega_held_cells.clone();
         recompiled.pi_held = self.pi_held.clone();
         recompiled.rho_held = self.rho_held.clone();
         // A fresh `model.compile()` always starts with no resolved covariates (issue #60, Stage
@@ -992,6 +1180,21 @@ impl ExecutableModelPlan {
                 });
             }
         }
+        if !self.omega_held_cells.is_empty() {
+            let block_id = self
+                .model
+                .random_effects
+                .iter()
+                .find(|block| matches!(block.level, RandomEffectLevel::Subject))
+                .map(|block| block.id.clone())
+                .expect("a held Omega cell requires a subject-level random-effect block");
+            for cell in &self.omega_held_cells {
+                held.push(HeldTarget::CovarianceCell {
+                    block: block_id.clone(),
+                    effects: [self.eta_ids[cell.j].clone(), self.eta_ids[cell.i].clone()],
+                });
+            }
+        }
         if !self.pi_held.is_empty() {
             let block_id = self
                 .model
@@ -1024,6 +1227,7 @@ impl ExecutableModelPlan {
         !self.held_fixed_parameter_ids.is_empty()
             || !self.held_residual_parameter_ids.is_empty()
             || !self.omega_held.is_empty()
+            || !self.omega_held_cells.is_empty()
             || !self.pi_held.is_empty()
             || !self.rho_held.is_empty()
             || self

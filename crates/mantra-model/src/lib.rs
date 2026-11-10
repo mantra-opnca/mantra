@@ -5772,6 +5772,12 @@ pub struct PlanBody {
     /// every `omega_replicas` entry's `replica_indices` (`with_held_parameters` enforces this) —
     /// holding and `same`-tying are mutually exclusive for one effect.
     pub omega_held: Vec<held::CompiledHeldGroup>,
+    /// Interior Omega covariance cells held at their declared value while their variances are fit
+    /// (issue #209), `i > j` into `eta_ids` with the number carried. Set only by
+    /// `with_held_parameters`; empty is a provable no-op everywhere. Not an index exclusion: both
+    /// effects stay free, and the chart (`omega_free_coordinate_entries`) simply has no coordinate
+    /// for the cell, its factor entry being solved (`mantra_manifolds::CholeskyPattern`).
+    pub omega_held_cells: Vec<held::CompiledHeldCell>,
     /// Occasion-level (Pi) random-effect groups held at their declared covariance during
     /// estimation (issue #199). Same shape and no-op-when-empty precedent as `omega_held`; `same`
     /// does not reach occasion-level blocks at all, so there is no replica case to be disjoint
@@ -6318,7 +6324,9 @@ was supplied to resolve it against",
     /// this method is a provable no-op on every model without replication/holding (issues
     /// #98/#186/#199).
     pub fn omega_coordinate_dimension(&self) -> usize {
-        match self.free_omega_structure() {
+        // A held cell (issue #209) has no coordinate of its own.
+        let held_cells = self.omega_held_cells.len();
+        let dense = match self.free_omega_structure() {
             Some(groups) => groups
                 .iter()
                 .map(|group| group.len() * (group.len() + 1) / 2)
@@ -6327,7 +6335,24 @@ was supplied to resolve it against",
                 let n = self.omega_free_dimension();
                 n * (n + 1) / 2
             }
-        }
+        };
+        dense - held_cells
+    }
+
+    /// The held interior cells (issue #209) as positions within Omega's free sub-block
+    /// ([`Self::omega_free_indices`]), `a > b`, with their declared values, in row-major order:
+    /// the cells `mantra_manifolds::CholeskyPattern::with_held_cells` is given.
+    pub fn free_omega_held_cells(&self) -> Vec<(usize, usize, f64)> {
+        let free = self.omega_free_indices();
+        let position = |index: usize| free.iter().position(|&f| f == index);
+        let mut cells: Vec<(usize, usize, f64)> = self
+            .omega_held_cells
+            .iter()
+            .filter_map(|cell| Some((position(cell.i)?, position(cell.j)?, cell.value)))
+            .map(|(a, b, value)| (a.max(b), a.min(b), value))
+            .collect();
+        cells.sort_by_key(|&(a, b, _)| (a, b));
+        cells
     }
 
     /// The lower entries `(a, b)`, `b <= a`, of Omega's free sub-block that are log-Cholesky
@@ -6336,6 +6361,7 @@ was supplied to resolve it against",
     /// one list every consumer enumerating Omega's chart coordinates reads; its length is
     /// [`Self::omega_coordinate_dimension`].
     pub fn omega_free_coordinate_entries(&self) -> Vec<(usize, usize)> {
+        let held_cells = self.free_omega_held_cells();
         let d = self.omega_free_dimension();
         let mut group_of = vec![0; d];
         if let Some(groups) = self.free_omega_structure() {
@@ -6348,6 +6374,7 @@ was supplied to resolve it against",
         (0..d)
             .flat_map(|a| (0..=a).map(move |b| (a, b)))
             .filter(|&(a, b)| group_of[a] == group_of[b])
+            .filter(|&(a, b)| !held_cells.iter().any(|&(i, j, _)| (i, j) == (a, b)))
             .collect()
     }
 
@@ -19181,6 +19208,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             held_fixed_parameter_ids: BTreeSet::new(),
             held_residual_parameter_ids: BTreeSet::new(),
             omega_held: Vec::new(),
+            omega_held_cells: Vec::new(),
             pi_held: Vec::new(),
             rho_held: Vec::new(),
             omega_leaf_values,

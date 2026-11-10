@@ -143,9 +143,18 @@ fn identities(
     let held_targets = held.map(|request| request.held.as_slice()).unwrap_or(&[]);
     let mut held_ids = Vec::new();
     let mut held_blocks = Vec::new();
+    // Held interior cells (issue #209): the block stays active, its variances are fit; the cell
+    // is held out by name.
+    let mut held_cells = Vec::new();
     for target in held_targets {
         match target {
             HeldTarget::Parameter { id } => held_ids.push(id.0.clone()),
+            HeldTarget::CovarianceCell { block, effects } => {
+                held_cells.push((
+                    block.0.clone(),
+                    format!("{},{}", effects[0].0, effects[1].0),
+                ));
+            }
             HeldTarget::RandomEffectGroup { block, effects } => {
                 let effects: Vec<&str> = effects.iter().map(|e| e.0.as_str()).collect();
                 held_blocks.push((block.0.clone(), effects.join(",")));
@@ -167,6 +176,9 @@ fn identities(
             .iter()
             .filter(|(b, _)| *b == block.id.0)
             .collect();
+        for (_, effects) in held_cells.iter().filter(|(b, _)| *b == block.id.0) {
+            held_out.push(format!("omega({}: cov {effects})", block.id.0));
+        }
         if held_here.is_empty() {
             active.push(name);
         } else {
