@@ -111,8 +111,11 @@ chart family where the pair's second effect is its group's first (`L_ij = t sqrt
 discriminant, so it is refused by name, as is a correlation beside a cell), its cell tagged `held_correlation`
 with a standard error. An inverse-Wishart over a unit containing a held cell is the same density read on the
 slice (`inverse_wishart.rs`, the factor jets), a held cell works on a mixture and a FREM plan, the PharmPy
-adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours and the structured fitters
-(which read no `--held-request`) are refused by name. `validation/parameter_holding/` (Comparisons 4 and 5) is
+adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours are refused by name. The occasion
+fitter reads a held request (issue #325, free-coordinate closures: `OmegaPrecomputedDerivatives::for_pi`/`for_rho`,
+the engine tensor's held residuals dropped, a fully held block a zero-dimension point), with the uncertainty report
+of a held occasion fit refused by name; the group, group-chain and group-with-occasion fitters (which read no
+`--held-request`) and Pi/Rho cells are not built yet. `validation/parameter_holding/` (Comparisons 4 and 5) is
 the evidence.
 
 **Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",

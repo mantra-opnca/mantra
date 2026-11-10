@@ -1434,8 +1434,11 @@ The cell must be an interior one of the subject-level block (a variance is a gro
 yet held), between two effects of one group of a declared structure, in no `same` source or replica, in
 no #98 relation and in no held group, with a declared value `c^2 < Omega_ii Omega_jj`. An inverse-Wishart over
 a covariance unit that contains the held cell is the same density read on the slice through the held chart
-(a chart measure, no Jacobian; a prior-predictive draw over it is refused), and the structured (occasion, group)
-fitters read no `--held-request`, for a cell as for a group. A reported `held_fixed` derivation is the cell's
+(a chart measure, no Jacobian; a prior-predictive draw over it is refused). The occasion fitter reads a held
+request (issue #325: held parameters, Omega, Pi and Rho groups, a cell and a correlation, through free-coordinate
+closures and information, a block with every effect held having no coordinate); its parameter-uncertainty report
+of a held fit is refused by name until the report's natural-parameter rows are laid over the free coordinates, and
+the group, group-chain and group-with-occasion fitters read no `--held-request`, for a cell as for a group. A reported `held_fixed` derivation is the cell's
 alone, and a held correlation's cell is `held_correlation`, with its standard error. The PharmPy adapter maps a
 held cell or group to `Parameter(fix=True)` on the covariance parameters and back.
 `validation/parameter_holding/README.md` (Comparisons 4 and 5) is the evidence.

@@ -522,8 +522,13 @@ PharmPy parameter, which fixes covariances.
 - `crates/mantra-manifolds/tests/held_correlation_cell.rs` and `held_covariance_cell_plan.rs`: the correlation's
   bijection onto its slice, its 2x2 closed form, its natural Jacobian and Hessian against central differences, and
   every refusal; `held_cell.rs`: the correlation-constrained M-step's gradient is parallel to the constraint's own.
-- Structured (occasion, group) fits do not read `--held-request` at all, for held groups as for held
-  cells; that boundary is #199's, not this issue's.
+- The occasion fitter reads `--held-request` since issue #325 (`crates/mantra-fit/src/occasion_fit.rs` tests:
+  a held structural parameter, residual scale, Pi group and Rho group, each held at the all-free estimate,
+  reproduce the all-free objective with the number untouched; `crates/mantra-cli/tests/fit_structured_cli.rs`:
+  the CLI, with a held parameter, covariance cell and correlation). The parameter-uncertainty report of a held
+  occasion fit is refused by name (the fit is kept, `uncertainty_unavailable`), since its natural-parameter rows
+  are laid over every parameter. The group, group-chain and group-with-occasion fitters do not read
+  `--held-request` yet, and Pi and Rho cells are not held yet.
 
 ## Explicit rejections, not silent misfits
 
