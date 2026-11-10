@@ -210,3 +210,47 @@ fn what_a_structured_search_cannot_read_is_refused_by_name() {
     .unwrap_err();
     assert!(error.to_string().contains("scale_profile"), "{error}");
 }
+
+#[test]
+fn a_structured_search_without_its_own_request_is_refused_by_name() {
+    let case = cases().remove(0);
+    let fit = |optimizer, config: &FitConfig| {
+        fit_any(
+            optimizer,
+            &case.plan,
+            &case.population,
+            &policy(),
+            config,
+            &LatentStructureSettings::default(),
+        )
+    };
+    // The unmutated probe request runs; each mutation below is what is refused.
+    let config = probe_config(OptimizerKind::CmaEs, &case.plan, &base());
+    let error = fit(OptimizerKind::Gage, &config).unwrap_err().to_string();
+    assert!(
+        error.contains(
+            "the fit names the gage optimizer but its search request declares the \
+             cma_es algorithm"
+        ),
+        "{error}"
+    );
+    let mut without = config.clone();
+    without.global_search = None;
+    let error = fit(OptimizerKind::CmaEs, &without).unwrap_err().to_string();
+    assert!(
+        error.contains("the cma-es optimizer is a population search and needs a search request"),
+        "{error}"
+    );
+    let mut invalid = config.clone();
+    invalid
+        .global_search
+        .as_deref_mut()
+        .unwrap()
+        .budget
+        .evaluations = 0;
+    let error = fit(OptimizerKind::CmaEs, &invalid).unwrap_err().to_string();
+    assert!(
+        error.contains("the evaluation budget must be positive"),
+        "{error}"
+    );
+}
