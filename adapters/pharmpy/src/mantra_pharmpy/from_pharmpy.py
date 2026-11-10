@@ -103,6 +103,7 @@ def from_pharmpy(
         for idx, dist in enumerate(iiv):
             if isinstance(dist, NormalDistribution):
                 eff_name = dist.names[0]
+                fixed_here: list[tuple[str, str]] = []
                 symbol_types[eff_name] = "random_effect"
                 var_expr = dist.variance
                 # Get numerical variance
@@ -111,6 +112,8 @@ def from_pharmpy(
                 if hasattr(var_expr, "name") and var_expr.name in model.parameters:
                     cov_val = float(model.parameters[var_expr.name].init)
                     iiv_param_names.add(var_expr.name)
+                    if model.parameters[var_expr.name].fix:
+                        fixed_here.append((eff_name, eff_name))
                     # A statement that reads this variance parameter reads the covariance cell.
                     symbol_types[var_expr.name] = _omega_leaf(block_id, eff_name, eff_name)
                 elif isinstance(var_expr, (int, float)):
@@ -121,6 +124,7 @@ def from_pharmpy(
                         id=block_id,
                         effects=[eff_name],
                         covariance=[[cov_val]],
+                        fixed_covariances=fixed_here,
                     )
                 )
                 source_map["random_effects"][eff_name] = eff_name
@@ -131,6 +135,7 @@ def from_pharmpy(
                     source_map["random_effects"][eff] = eff
 
                 cov_mat: list[list[float]] = []
+                fixed_here = []
                 n_eff = len(effects)
                 for r in range(n_eff):
                     row: list[float] = []
@@ -141,6 +146,8 @@ def from_pharmpy(
                         if hasattr(elem_sympy, "name") and elem_sympy.name in model.parameters:
                             val = float(model.parameters[elem_sympy.name].init)
                             iiv_param_names.add(elem_sympy.name)
+                            if model.parameters[elem_sympy.name].fix and r <= c:
+                                fixed_here.append((effects[r], effects[c]))
                             symbol_types.setdefault(
                                 elem_sympy.name,
                                 _omega_leaf(
@@ -161,6 +168,7 @@ def from_pharmpy(
                         id=f"IIV_{idx+1}" if len(iiv) > 1 else "IIV",
                         effects=effects,
                         covariance=cov_mat,
+                        fixed_covariances=fixed_here,
                     )
                 )
 
@@ -187,6 +195,7 @@ def from_pharmpy(
                 effects=effects_all,
                 covariance=merged,
                 structure=[list(block.effects) for block in re_blocks],
+                fixed_covariances=[pair for block in re_blocks for pair in block.fixed_covariances],
             )
         ]
 

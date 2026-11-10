@@ -214,6 +214,18 @@ def to_pharmpy(
                 }
             )
         position = {eff: i for i, eff in enumerate(effects)}
+        fixed = {frozenset(pair) for pair in re_block.fixed_covariances}
+        if fixed:
+            certificate_entries.append(
+                {
+                    "construct": f"random_effects.{re_block.id}.fix",
+                    "class": "exact",
+                    "explanation": (
+                        "held covariance cells (issues #199, #209) mapped to PharmPy "
+                        "Parameter(fix=True) on each cell's own covariance parameter"
+                    ),
+                }
+            )
         group_of = {eff: g for g, group in enumerate(groups) for eff in group}
         for eff in effects:
             for other in effects:
@@ -225,7 +237,12 @@ def to_pharmpy(
                 omega_name = f"OMEGA_{eff}"
                 omega_names[(re_block.id, eff, eff)] = omega_name
                 param_objects.append(
-                    Parameter(name=omega_name, init=cov[position[eff]][position[eff]], lower=0.0)
+                    Parameter(
+                        name=omega_name,
+                        init=cov[position[eff]][position[eff]],
+                        lower=0.0,
+                        fix=frozenset((eff,)) in fixed,
+                    )
                 )
                 rv_distributions.append(
                     NormalDistribution.create(eff, "iiv", 0, sympy.Symbol(omega_name))
@@ -238,10 +255,14 @@ def to_pharmpy(
                     a, b = position[first], position[second]
                     if i == j:
                         p_name = f"OMEGA_{first}"
-                        param_objects.append(Parameter(name=p_name, init=cov[a][a], lower=0.0))
+                        param_objects.append(
+                            Parameter(name=p_name, init=cov[a][a], lower=0.0, fix=frozenset((first,)) in fixed)
+                        )
                     elif i < j:
                         p_name = f"OMEGA_{first}_{second}"
-                        param_objects.append(Parameter(name=p_name, init=cov[a][b]))
+                        param_objects.append(
+                            Parameter(name=p_name, init=cov[a][b], fix=frozenset((first, second)) in fixed)
+                        )
                     else:
                         p_name = f"OMEGA_{second}_{first}"
                     omega_names[(re_block.id, first, second)] = p_name

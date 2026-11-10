@@ -1250,3 +1250,79 @@ def test_an_unknown_symbol_stops_translation_instead_of_becoming_a_parameter():
     assert sympy_to_mantra_ast(sympy.Symbol("CL"), known) == {"op": "fixed", "id": "CL"}
     with pytest.raises(ValueError, match="symbol WGT is not a parameter"):
         sympy_to_mantra_ast(sympy.Symbol("CL") * sympy.Symbol("WGT"), known)
+
+
+def _cell_package():
+    root = Path(__file__).parents[3]
+    path = root / "validation" / "parameter_holding" / "fixtures" / "cell_initial.model.json"
+    return json.loads(path.read_text())
+
+
+def _held(*targets):
+    return {"schema_version": "mantra.held-parameter-request/v1alpha1", "held": list(targets)}
+
+
+def _fixed_omegas(model):
+    return sorted(p.name for p in model.parameters if p.name.startswith("OMEGA") and p.fix)
+
+
+def test_a_held_covariance_cell_is_that_cells_pharmpy_fix_and_round_trips():
+    """Issue #209: a held cell fixes the one covariance parameter PharmPy keeps for it and no
+    variance, and the fixed parameter reads back as the same `covariance_cell` target."""
+    cell = {"kind": "covariance_cell", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}
+    model, cert = to_pharmpy(_cell_package(), held_request=_held(cell))
+    assert _fixed_omegas(model) == ["OMEGA_ETA_CL_ETA_V"]
+    assert any(e["construct"] == "random_effects.IIV.fix" and e["class"] == "exact" for e in cert["entries"])
+
+    reconstructed, back = from_pharmpy(model)
+    assert back["held_parameter_request"] == _held(cell)
+    # The package carries no hold, and re-exporting with the companion document fixes the same cell.
+    again, _ = to_pharmpy(reconstructed, held_request=back["held_parameter_request"])
+    assert _fixed_omegas(again) == ["OMEGA_ETA_CL_ETA_V"]
+
+
+def test_a_held_group_fixes_its_variances_and_covariances_and_round_trips():
+    group = {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_KA"]}
+    model, _ = to_pharmpy(_cell_package(), held_request=_held(group))
+    assert _fixed_omegas(model) == ["OMEGA_ETA_KA"]
+    _, back = from_pharmpy(model)
+    assert back["held_parameter_request"] == _held(group)
+
+    pair = {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}
+    model, _ = to_pharmpy(_cell_package(), held_request=_held(pair))
+    assert _fixed_omegas(model) == ["OMEGA_ETA_CL", "OMEGA_ETA_CL_ETA_V", "OMEGA_ETA_V"]
+    _, back = from_pharmpy(model)
+    assert back["held_parameter_request"] == _held(pair)
+
+
+def test_a_held_cell_beside_a_held_variance_stays_a_cell():
+    cell = {"kind": "covariance_cell", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}
+    variance = {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_CL"]}
+    model, _ = to_pharmpy(_cell_package(), held_request=_held(variance, cell))
+    assert _fixed_omegas(model) == ["OMEGA_ETA_CL", "OMEGA_ETA_CL_ETA_V"]
+    _, back = from_pharmpy(model)
+    assert back["held_parameter_request"] == _held(variance, cell)
+
+
+def test_a_covariance_target_naming_nothing_of_the_package_is_refused():
+    with pytest.raises(ValueError, match="ETA_Q"):
+        to_pharmpy(
+            _cell_package(),
+            held_request=_held({"kind": "covariance_cell", "block": "IIV", "effects": ["ETA_CL", "ETA_Q"]}),
+        )
+    with pytest.raises(ValueError, match="NOPE"):
+        to_pharmpy(
+            _cell_package(),
+            held_request=_held({"kind": "covariance_cell", "block": "NOPE", "effects": ["ETA_CL", "ETA_V"]}),
+        )
+
+
+def test_fixed_variances_joined_through_a_partial_set_of_fixed_covariances_are_refused():
+    """All three variances fixed and CL-V and V-KA fixed (so the three join) but CL-KA free: no
+    target says that, and dropping it would run a different fit."""
+    import pharmpy.modeling as pm
+
+    model, _ = to_pharmpy(_cell_package())
+    fixed = pm.fix_parameters(model, ["OMEGA_ETA_CL", "OMEGA_ETA_V", "OMEGA_ETA_KA", "OMEGA_ETA_CL_ETA_V", "OMEGA_ETA_V_ETA_KA"])
+    with pytest.raises(ValueError, match="no held target says"):
+        from_pharmpy(fixed)

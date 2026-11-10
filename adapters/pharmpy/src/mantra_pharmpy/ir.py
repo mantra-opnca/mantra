@@ -42,6 +42,10 @@ class RandomEffectBlockIR:
     # covariances are structural zeros. `None` when the package declares none, and then every
     # covariance of the block is estimated, the zero ones included.
     structure: list[list[str]] | None = None
+    # The covariance cells held at their declared values (issue #199 groups, issue #209 cells), as
+    # unordered effect-name pairs, a variance being `(a, a)`: PharmPy keeps each as a covariance
+    # parameter of its own, so a hold is that parameter's `fix`, never a field of the package.
+    fixed_covariances: list[tuple[str, str]] = field(default_factory=list)
 
 
 # The keys of a scientific model this adapter translates (`frem` is refused by name below). Any
@@ -170,7 +174,8 @@ def load_mantra_ir(
     sidecar analysis-request artifact, never part of the model package itself), so this is how a
     scalar-parameter hold reaches `ParameterIR.fix` — and, downstream, `to_pharmpy`'s PharmPy
     `Parameter(fix=...)` — without inventing an unrepresentable wire-format field. A
-    `random_effect_group` target has no scalar-parameter analogue and is not applied here.
+    covariance target (a `random_effect_group` or a `covariance_cell`) reaches the block's
+    `fixed_covariances` instead (`apply_held_covariances`).
     """
     schema_version = package.get("schema_version", "")
     if not (schema_version.startswith("mantra.model-package/") or schema_version == ""):
@@ -258,6 +263,8 @@ def load_mantra_ir(
             )
         )
 
+    random_effects = apply_held_covariances(random_effects, held_request)
+
     # Individual parameters
     individual_parameters: list[IndividualParameterIR] = []
     for ip in scientific_model.get("individual_parameters", []):
@@ -323,9 +330,8 @@ def apply_held_parameter_request(
     """Marks each `ParameterIR` named by a held-parameter-request's scalar `parameter` targets as
     `fix=True` (issue #199) — the inverse of `held_parameter_request_from_ir`, used by
     `load_mantra_ir` so a MANTRA model package plus its companion held-request document round-trips
-    a PharmPy `FIX` flag through `to_pharmpy` correctly. A `random_effect_group` target has no
-    scalar-parameter analogue and is left unapplied here, not silently misapplied to a parameter it
-    does not name.
+    a PharmPy `FIX` flag through `to_pharmpy` correctly. A covariance target names no scalar
+    parameter and is applied to the blocks by `apply_held_covariances`, never misapplied here.
     """
     if not held_request:
         return parameters
@@ -337,6 +343,94 @@ def apply_held_parameter_request(
     return [replace(p, fix=p.fix or p.id in held_ids) for p in parameters]
 
 
+def apply_held_covariances(
+    blocks: list[RandomEffectBlockIR], held_request: dict[str, Any] | None
+) -> list[RandomEffectBlockIR]:
+    """Marks the covariance cells a held-parameter-request names as fixed (issues #199, #209): a
+    `random_effect_group` fixes the variances and every covariance among its effects, a
+    `covariance_cell` fixes that one covariance and no variance. PharmPy keeps each cell as a
+    parameter of its own, so both are exactly its `fix`. A target naming no block or effect of the
+    package is refused by name, never skipped."""
+    if not held_request:
+        return blocks
+    by_id = {block.id: block for block in blocks}
+    marked: dict[str, list[tuple[str, str]]] = {block.id: [] for block in blocks}
+    for target in held_request.get("held", []):
+        kind = target.get("kind")
+        if kind not in ("random_effect_group", "covariance_cell"):
+            continue
+        block = by_id.get(target["block"])
+        if block is None:
+            raise ValueError(f"a held {kind} names block {target['block']!r}, which the package does not declare")
+        effects = list(target["effects"])
+        unknown = [e for e in effects if e not in block.effects]
+        if unknown:
+            raise ValueError(
+                f"a held {kind} names {', '.join(map(repr, unknown))}, not an effect of block {block.id!r}"
+            )
+        if kind == "covariance_cell":
+            marked[block.id].append((effects[0], effects[1]))
+        else:
+            marked[block.id] += [(a, effects[j]) for i, a in enumerate(effects) for j in range(i, len(effects))]
+    return [
+        replace(block, fixed_covariances=_merged_pairs(block.fixed_covariances + marked[block.id]))
+        for block in blocks
+    ]
+
+
+def _merged_pairs(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The distinct unordered pairs, in first-seen order."""
+    seen: dict[frozenset[str], tuple[str, str]] = {}
+    for a, b in pairs:
+        seen.setdefault(frozenset((a, b)), (a, b))
+    return list(seen.values())
+
+
+def covariance_targets(block: RandomEffectBlockIR) -> list[dict[str, Any]]:
+    """The held targets a block's fixed covariance cells say, the inverse of
+    `apply_held_covariances`: effects whose variance is fixed are joined through their fixed
+    covariances, and a component must have every covariance among its effects fixed to be one
+    `random_effect_group` (a held variance alone is a group of one); a fixed covariance with a free
+    variance at either end is a `covariance_cell`. A pattern no target says is refused by name,
+    since dropping it would run a different fit."""
+    fixed = {frozenset(pair) for pair in block.fixed_covariances}
+    variances = [e for e in block.effects if frozenset((e,)) in fixed]
+    parent = {e: e for e in variances}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    cells = [pair for pair in fixed if len(pair) == 2]
+    for pair in cells:
+        a, b = sorted(pair)
+        if a in parent and b in parent:
+            parent[find(a)] = find(b)
+    targets: list[dict[str, Any]] = []
+    components: dict[str, list[str]] = {}
+    for e in variances:
+        components.setdefault(find(e), []).append(e)
+    for members in components.values():
+        ordered = [e for e in block.effects if e in members]
+        for i, a in enumerate(ordered):
+            for b in ordered[i + 1 :]:
+                if frozenset((a, b)) not in fixed:
+                    raise ValueError(
+                        f"block {block.id!r}: the variances of {a!r} and {b!r} are fixed through "
+                        "other fixed covariances but their own covariance is not, which no held "
+                        "target says (a group holds every covariance among its effects)"
+                    )
+        targets.append({"kind": "random_effect_group", "block": block.id, "effects": ordered})
+    for pair in sorted(cells, key=lambda p: [block.effects.index(e) for e in sorted(p, key=block.effects.index)]):
+        a, b = sorted(pair, key=block.effects.index)
+        if a in parent and b in parent:
+            continue
+        targets.append({"kind": "covariance_cell", "block": block.id, "effects": [a, b]})
+    return targets
+
+
 def held_parameter_request_from_ir(ir: MantraModelIR) -> dict[str, Any] | None:
     """Builds a `mantra.held-parameter-request/v1alpha1` document from `ir.parameters[].fix`
     (issue #199) — MANTRA's own `PopulationParameter` has no `fix` field (holding lives outside
@@ -346,6 +440,8 @@ def held_parameter_request_from_ir(ir: MantraModelIR) -> dict[str, Any] | None:
     (no companion document needed) — the inverse of `apply_held_parameter_request`.
     """
     held = [{"kind": "parameter", "id": p.id} for p in ir.parameters if p.fix]
+    for block in ir.random_effects:
+        held += covariance_targets(block)
     if not held:
         return None
     return {"schema_version": HELD_PARAMETER_REQUEST_SCHEMA, "held": held}
