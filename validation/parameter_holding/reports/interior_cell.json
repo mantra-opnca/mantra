@@ -1212,6 +1212,6 @@
       "message": "Error: validation error: population prior: the Omega chart has no coordinate for entry (1, 0): the request holds that covariance cell (issue #209), and a density over a unit that contains it is a density on a slice the chart does not cover; prior the unit's other parameters, or hold nothing in it (factor 0, inverse_wishart over [\"ETA_CL\", \"ETA_V\", \"ETA_KA\"])"
     }
   ],
-  "head": "ec1b620d80a76b588eccc8a63bb38f0b2882b52f",
-  "working_tree_dirty": true
+  "head": "133d5298c3879692112c2ead7eaa84c4ed8e882e",
+  "working_tree_dirty": false
 }
