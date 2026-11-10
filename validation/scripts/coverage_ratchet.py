@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The coverage floor and its ratchet (issue #174).
 
-    coverage_ratchet.py ROOT              fail when a crate is below its floor
-    coverage_ratchet.py ROOT --update     raise each crate's floor to what the report measures
+    coverage_ratchet.py ROOT                 fail when a crate is below its floor
+    coverage_ratchet.py ROOT --update        raise each crate's floor to what the report measures
+    coverage_ratchet.py ROOT --check-crates  fail when a crate under crates/ has no floor (`just check`)
 
 `validation/coverage/floors.json` holds a line-coverage floor for every crate, never below
 `MINIMUM` (90%, the floor the user chose at issue #174). The report is
@@ -11,6 +12,11 @@ passes when its measured line coverage is at least its floor less `SLACK` (a ten
 refactor moves a few lines). `--update` only raises floors, so a gain is kept; a floor is lowered by
 editing the file, which a reviewer sees. A crate in the report with no floor fails until `--update`
 gives it one, so a new crate cannot start below the minimum.
+
+`--check-crates` reads no report and builds nothing, so `just check` runs it (issue #324): every crate
+directory with a `Cargo.toml` has a floor, or is listed under `no_executable_lines` with the reason it
+has no line to measure. Three crates once landed with no floor because `just coverage` is not part of
+`just check`; this catches the next one at the commit that adds it.
 """
 
 import argparse
@@ -22,6 +28,21 @@ FLOORS = "validation/coverage/floors.json"
 REPORT = "validation/coverage/reports/coverage.json"
 MINIMUM = 90.0
 SLACK = 0.1
+NO_LINES = "no_executable_lines"
+
+
+def workspace_crates(root):
+    """The crate directories under `crates/`: each one with a `Cargo.toml` (`crates/support` has none)."""
+    return sorted(path.parent.name for path in (root / "crates").glob("*/Cargo.toml"))
+
+
+def unfloored(crates, floors):
+    """The crates with neither a floor nor a stated reason to have none, and the listed reasons that
+    name no crate (a crate renamed or removed)."""
+    exempt = floors.get(NO_LINES, {})
+    missing = [crate for crate in crates if crate not in floors["crates"] and crate not in exempt]
+    stale = sorted(crate for crate in exempt if crate not in crates)
+    return missing, stale
 
 
 def unmeasured(report, floors):
@@ -49,18 +70,32 @@ def updated(report, floors):
     for crate, block in report["crates"].items():
         measured = int(block["lines"]["percent"] * 100) / 100
         out[crate] = max(MINIMUM, floors["crates"].get(crate, 0.0), measured)
-    return {"minimum": MINIMUM, "crates": dict(sorted(out.items()))}
+    new = {"minimum": MINIMUM, "crates": dict(sorted(out.items()))}
+    if NO_LINES in floors:
+        new[NO_LINES] = floors[NO_LINES]
+    return new
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root")
     parser.add_argument("--update", action="store_true")
+    parser.add_argument("--check-crates", action="store_true")
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
-    report = json.loads((root / REPORT).read_text())
     path = root / FLOORS
     floors = json.loads(path.read_text()) if path.exists() else {"minimum": MINIMUM, "crates": {}}
+    if arguments.check_crates:
+        missing, stale = unfloored(workspace_crates(root), floors)
+        for crate in missing:
+            print(f"coverage: crate {crate} has no floor in {FLOORS}; run `just coverage` and "
+                  f"`coverage_ratchet.py . --update`, or list it under `{NO_LINES}` with the reason")
+        for crate in stale:
+            print(f"coverage: `{NO_LINES}` names {crate}, which is not a crate under crates/")
+        if missing or stale:
+            sys.exit(1)
+        return
+    report = json.loads((root / REPORT).read_text())
     if arguments.update:
         new = updated(report, floors)
         under = [crate for crate, block in report["crates"].items() if block["lines"]["percent"] < MINIMUM]

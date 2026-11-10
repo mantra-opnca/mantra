@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The coverage ratchet holds a floor, raises it and never lowers it (issue #174). Run by `just check`."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import coverage_ratchet as ratchet
 
@@ -33,6 +35,29 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(ratchet.unmeasured(report(a=93.0), floors), ["gone"])
         new = ratchet.updated(report(a=93.0), floors)
         self.assertEqual(new["crates"], {"a": 93.0, "gone": 99.0})
+
+    def test_a_crate_directory_with_no_floor_and_no_reason_is_named(self):
+        floors = {"crates": {"a": 95.0}, ratchet.NO_LINES: {"api": "re-exports only"}}
+        self.assertEqual(ratchet.unfloored(["a", "api", "new"], floors), (["new"], []))
+
+    def test_a_reason_that_names_no_crate_is_named(self):
+        floors = {"crates": {"a": 95.0}, ratchet.NO_LINES: {"gone": "re-exports only"}}
+        self.assertEqual(ratchet.unfloored(["a"], floors), ([], ["gone"]))
+
+    def test_the_workspace_crates_are_the_directories_with_a_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ["mantra-b", "mantra-a"]:
+                (root / "crates" / name).mkdir(parents=True)
+                (root / "crates" / name / "Cargo.toml").write_bytes(b"")
+            (root / "crates" / "support").mkdir()
+            (root / "crates" / "support" / "shared.rs").write_bytes(b"")
+            self.assertEqual(ratchet.workspace_crates(root), ["mantra-a", "mantra-b"])
+
+    def test_update_keeps_the_reasons(self):
+        floors = {"crates": {"a": 92.0}, ratchet.NO_LINES: {"api": "re-exports only"}}
+        new = ratchet.updated(report(a=93.0), floors)
+        self.assertEqual(new[ratchet.NO_LINES], {"api": "re-exports only"})
 
     def test_the_floor_is_never_below_the_minimum(self):
         new = ratchet.updated(report(a=80.0), {"crates": {}})
