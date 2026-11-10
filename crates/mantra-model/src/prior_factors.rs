@@ -186,6 +186,10 @@ impl ExecutableModelPlan {
         matrix: &[Vec<f64>],
         positions: &[usize],
     ) -> Result<Factor> {
+        // No position: every effect of the block is held (issue #325), and its free part is empty.
+        if positions.is_empty() {
+            return Ok(Vec::new());
+        }
         match declared {
             Some(lower) => principal_sub_block_factor(lower, positions),
             None => cholesky(

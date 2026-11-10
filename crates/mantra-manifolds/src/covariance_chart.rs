@@ -157,6 +157,10 @@ impl CovarianceChart for ExecutableModelPlan {
     }
 
     fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        // Every effect held (issue #325): there is no chart to move on, and the plan stays.
+        if coordinates.is_empty() && self.omega_free_dimension() == 0 {
+            return Ok(self.clone());
+        }
         let point = match free_omega_pattern(self)? {
             Some(pattern) => SpdPoint::from_pattern_coordinates(&pattern, coordinates)?,
             None => SpdPoint::from_coordinates(self.omega_free_dimension(), coordinates)?,
@@ -165,11 +169,17 @@ impl CovarianceChart for ExecutableModelPlan {
     }
 
     fn with_free_pi_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        if coordinates.is_empty() && self.pi_free_dimension() == 0 {
+            return Ok(self.clone());
+        }
         let point = SpdPoint::from_coordinates(self.pi_free_dimension(), coordinates)?;
         self.with_free_pi_factor(point.lower())
     }
 
     fn with_free_rho_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        if coordinates.is_empty() && self.rho_free_dimension() == 0 {
+            return Ok(self.clone());
+        }
         let point = SpdPoint::from_coordinates(self.rho_free_dimension(), coordinates)?;
         self.with_free_rho_factor(point.lower())
     }

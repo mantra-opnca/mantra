@@ -1170,8 +1170,7 @@ pub fn monte_carlo_metric_blocks(
     let p = model.fixed_parameter_ids.len();
     let r = model.free_residual_parameter_ids().len();
     let o = model.omega_coordinate_dimension();
-    let k = model.kappa_dimension();
-    let pi_dim = k * (k + 1) / 2;
+    let pi_dim = model.pi_coordinate_dimension();
     let block = |start: usize, len: usize| -> Vec<Vec<f64>> {
         (0..len)
             .map(|i| {

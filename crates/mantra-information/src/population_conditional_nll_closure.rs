@@ -185,13 +185,15 @@ pub fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     // A FREM plan's covariate block (issue #212), after Omega: the moving basis carries these
     // as chart coordinates, so the closures' theta order puts them here.
     names.extend(model.frem_coordinate_labels());
-    let r = model.kappa_dimension();
+    // Pi's and Rho's free sub-blocks (issue #325): a held group is no coordinate, and with none held
+    // the free dimension is the whole.
+    let r = model.pi_free_dimension();
     for a in 0..r {
         for b in 0..=a {
             names.push(format!("pi_log_cholesky_{a}_{b}"));
         }
     }
-    let s = model.period_dimension();
+    let s = model.rho_free_dimension();
     for a in 0..s {
         for b in 0..=a {
             names.push(format!("rho_log_cholesky_{a}_{b}"));
@@ -498,7 +500,9 @@ impl OmegaPrecomputedDerivatives {
         // and those of the matrices otherwise.
         // On the chart of Omega's declared structure (issue #34): its coordinates, and so the
         // columns of every derivative below, are the free ones only.
-        let free_point = model.free_omega_chart_point()?;
+        let free_point = (model.omega_free_dimension() > 0)
+            .then(|| model.free_omega_chart_point())
+            .transpose()?;
         // A FREM plan's covariate-block coordinates (issue #212) are chart coordinates of the
         // moving basis that write no cell of `B`: the taught closures add the covariate term over
         // them, and `m` stays Omega's own count.
@@ -509,6 +513,51 @@ impl OmegaPrecomputedDerivatives {
             MovingBasis::for_omega(model)?
                 .with_extra_coordinates(model.frem_coordinate_dimension()),
             |free| model.expand_omega_derivative_like(free),
+        )
+    }
+
+    /// Pi's chart derivatives (issue #325): [`Self::new`] on the whole block where nothing in it is
+    /// held, and where a group is, the chart of Pi's free sub-block with each natural row read over
+    /// the whole matrix (a held cell's derivative exactly zero), as [`Self::for_omega`] reads
+    /// Omega's. A held-zero group has no factor and is refused.
+    pub fn for_pi(model: &ExecutableModelPlan) -> Result<Self> {
+        let block = model
+            .occasion_block
+            .as_ref()
+            .ok_or_else(|| MantraError::Validation("plan has no occasion-level block".into()))?;
+        if model.pi_held.is_empty() {
+            return Self::new(&block.pi);
+        }
+        model.reject_held_zero_pi("the occasion closure's Pi chart derivatives")?;
+        Self::new_with_free_chart(
+            &block.pi,
+            model.pi_lower()?,
+            (model.pi_free_dimension() > 0)
+                .then(|| model.free_pi_chart_point())
+                .transpose()?,
+            MovingBasis::of_factor(model.pi_lower()?),
+            |free| model.expand_pi_derivative_like(free),
+        )
+    }
+
+    /// Rho's chart derivatives, as [`Self::for_pi`] reads Pi's.
+    pub fn for_rho(model: &ExecutableModelPlan) -> Result<Self> {
+        let block = model
+            .period_block
+            .as_ref()
+            .ok_or_else(|| MantraError::Validation("plan has no period-level block".into()))?;
+        if model.rho_held.is_empty() {
+            return Self::new(&block.rho);
+        }
+        model.reject_held_zero_rho("the occasion closure's Rho chart derivatives")?;
+        Self::new_with_free_chart(
+            &block.rho,
+            model.rho_lower()?,
+            (model.rho_free_dimension() > 0)
+                .then(|| model.free_rho_chart_point())
+                .transpose()?,
+            MovingBasis::of_factor(model.rho_lower()?),
+            |free| model.expand_rho_derivative_like(free),
         )
     }
 
@@ -524,21 +573,30 @@ impl OmegaPrecomputedDerivatives {
         let free_point = SpdPoint::new(omega.to_vec())?;
         let lower = cholesky(omega)?;
         let basis = MovingBasis::of_factor(&lower);
-        Self::new_with_free_chart(omega, &lower, free_point, basis, |free| free.to_vec())
+        Self::new_with_free_chart(omega, &lower, Some(free_point), basis, |free| free.to_vec())
     }
 
     #[allow(clippy::needless_range_loop)]
     fn new_with_free_chart(
         omega: &[Vec<f64>],
         omega_lower: &[Vec<f64>],
-        free_point: SpdPoint,
+        free_point: Option<SpdPoint>,
         basis: MovingBasis,
         expand: impl Fn(&[Vec<f64>]) -> Vec<Vec<f64>>,
     ) -> Result<Self> {
         let q = omega.len();
-        let free_dim = free_point.matrix().len();
-        let (_, free_jacobian) = free_point.natural_lower_triangle_and_coordinate_jacobian()?;
-        let (_, free_second) = free_point.natural_lower_triangle_second_coordinate_derivatives()?;
+        // No free point: every effect of the block is held (issue #325), a block with no
+        // coordinate, whose derivatives have no columns.
+        let free_dim = free_point.as_ref().map_or(0, |point| point.matrix().len());
+        let (free_jacobian, free_second) = match &free_point {
+            Some(point) => (
+                point.natural_lower_triangle_and_coordinate_jacobian()?.1,
+                point
+                    .natural_lower_triangle_second_coordinate_derivatives()?
+                    .1,
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
         let m = free_jacobian.first().map_or(0, |row| row.len());
         let omega_rows = q * (q + 1) / 2;
 

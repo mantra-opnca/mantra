@@ -49,6 +49,14 @@ pub(crate) fn omega_chart_point(model: &ExecutableModelPlan) -> Result<SpdPoint>
     model.free_omega_chart_point()
 }
 
+/// Omega's free coordinates: none where every effect is held (issue #325), a block with no chart.
+fn omega_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    if model.omega_free_dimension() == 0 {
+        return Ok(Vec::new());
+    }
+    omega_chart_point(model)?.coordinates()
+}
+
 /// The occasion-level (Pi) analogue of [`omega_chart_point`] (issue #199): the log-Cholesky chart
 /// built on `pi_free_dimension()` rather than the full `kappa_dimension()`, so a held Pi group is
 /// excluded from the fitting chart exactly like a held Omega group. A no-op on every model without
@@ -56,7 +64,8 @@ pub(crate) fn omega_chart_point(model: &ExecutableModelPlan) -> Result<SpdPoint>
 /// `pi_held` is empty. Returns `None` for a model with no occasion block, matching
 /// `read_coordinates`'s existing `coordinates.pi.is_empty()` convention.
 pub(crate) fn pi_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
-    if model.occasion_block.is_none() {
+    // A block with every effect held has no chart (issue #325): it reads as no coordinates.
+    if model.occasion_block.is_none() || model.pi_free_dimension() == 0 {
         return Ok(None);
     }
     Ok(Some(model.free_pi_chart_point()?))
@@ -67,7 +76,7 @@ pub(crate) fn pi_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPo
 /// `pi_free_dimension`) is now real, mirroring `pi_chart_point` exactly. Returns `None` for a
 /// model with no period block, matching `pi_chart_point`'s convention.
 pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
-    if model.period_block.is_none() {
+    if model.period_block.is_none() || model.rho_free_dimension() == 0 {
         return Ok(None);
     }
     Ok(Some(model.free_rho_chart_point()?))
@@ -123,10 +132,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
     };
     JointCoordinates::from_blocks(vec![
         (ParameterBlockKind::Fixed, model.free_fixed_coordinates()),
-        (
-            ParameterBlockKind::Omega,
-            omega_chart_point(model)?.coordinates()?,
-        ),
+        (ParameterBlockKind::Omega, omega_coordinates(model)?),
         (ParameterBlockKind::Frem, model.frem_coordinates()),
         (ParameterBlockKind::Pi, pi),
         (ParameterBlockKind::Rho, rho),

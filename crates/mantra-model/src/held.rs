@@ -1212,6 +1212,27 @@ impl ExecutableModelPlan {
         )))
     }
 
+    /// The occasion-level analogue of [`Self::reject_held_zero_omega`] (issue #325): a held-zero Pi
+    /// group has no factor, so a closure that factors the whole of Pi refuses it by name.
+    pub fn reject_held_zero_pi(&self, context: &str) -> Result<()> {
+        if !self.pi_held.iter().any(|group| group.zero) {
+            return Ok(());
+        }
+        Err(MantraError::Unsupported(format!(
+            "{context} does not yet support a held-zero (deterministic) Pi group (issue #325)"
+        )))
+    }
+
+    /// The period-level analogue of [`Self::reject_held_zero_pi`].
+    pub fn reject_held_zero_rho(&self, context: &str) -> Result<()> {
+        if !self.rho_held.iter().any(|group| group.zero) {
+            return Ok(());
+        }
+        Err(MantraError::Unsupported(format!(
+            "{context} does not yet support a held-zero (deterministic) Rho group (issue #325)"
+        )))
+    }
+
     /// An explicit error naming `context` where Omega declares a block-diagonal structure (issue
     /// #34): for the consumers that build Omega's chart themselves and have not learnt its
     /// structural zeros (the occasion-, group-, group-occasion- and group-chain-aware paths). A

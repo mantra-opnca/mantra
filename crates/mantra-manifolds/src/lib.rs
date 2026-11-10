@@ -122,6 +122,15 @@ impl SpdPoint {
                 "SPD matrix and factor dimensions differ".into(),
             ));
         }
+        // A block with every effect held (issue #325) has no free sub-block: the point of zero
+        // dimension, with no coordinate.
+        if lower.is_empty() {
+            return Ok(Self {
+                matrix,
+                lower,
+                pattern: None,
+            });
+        }
         mantra_model::validate_covariance_factor(&lower, lower.len(), false)?;
         Ok(Self {
             matrix,

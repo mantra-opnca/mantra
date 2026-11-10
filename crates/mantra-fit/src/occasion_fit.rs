@@ -1178,7 +1178,6 @@ fn fit_occasion_in_region(
                 .into(),
         ));
     }
-    initial.reject_any_held("fit_trust_region_occasion")?;
     initial.reject_structured_omega("fit_trust_region_occasion")?;
     // Issue #81 axis 3 phase 8d: `occasion_expected_information_blocks_cached`/
     // `conditional_nll_occasion_aware_joint_gradient_hessian_and_period`/
@@ -2210,6 +2209,92 @@ pub(crate) mod tests {
         assert!(result
             .metric
             .contains("secant estimate of the Laplace log-determinant curvature"));
+    }
+
+    /// Issue #325: an occasion fit reads a held request. Held at the value the all-free fit
+    /// estimates, each of a structural parameter, the residual scale, an Omega group and a Pi group
+    /// leaves the optimum on the slice, so the held fit must reach the free fit's objective with the
+    /// held number untouched; a closure that still differentiated the held coordinate, or sized a
+    /// block by the whole dimension, would misalign a slice and fail one of the two.
+    #[test]
+    fn a_held_parameter_leaves_the_occasion_optimum_where_the_free_fit_found_it() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let config = OccasionFitConfig {
+            fit: FitConfig {
+                max_iterations: 120,
+                gradient_tolerance: 1e-5,
+                ..FitConfig::default()
+            },
+            ..fit_config(OccasionInnerTreatment::WarmStart)
+        };
+        let free_start = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let free = fit_trust_region_occasion(&free_start, &population, &policy(), &config)
+            .expect("the all-free control fits");
+        assert!(free.converged, "the control must converge");
+        let id = |name: &str| SemanticId(name.into());
+        let value = |name: &str| parameter(&free.model, name);
+        let omega = free.model.random_effects[0].covariance[0][0];
+        let pi = free.model.random_effects[1].covariance[0][0];
+        // (what is held, the start with that number at the free optimum, where the fit reports it)
+        type Reader = fn(&OccasionFitResult) -> f64;
+        let read_v: Reader = |r| parameter(&r.model, "V");
+        let read_sigma: Reader = |r| parameter(&r.model, "SIGMA_ADD");
+        let read_omega: Reader = |r| r.model.random_effects[0].covariance[0][0];
+        let read_pi: Reader = |r| r.model.random_effects[1].covariance[0][0];
+        let cases: [(HeldTarget, ExecutableModelPlan, Reader, f64); 4] = [
+            (
+                HeldTarget::Parameter { id: id("V") },
+                iov_plan(START.0, value("V"), START.2, START.3, START.4),
+                read_v,
+                value("V"),
+            ),
+            (
+                HeldTarget::Parameter { id: id("SIGMA_ADD") },
+                iov_plan(START.0, START.1, START.2, START.3, value("SIGMA_ADD")),
+                read_sigma,
+                value("SIGMA_ADD"),
+            ),
+            (
+                HeldTarget::RandomEffectGroup {
+                    block: id("IIV"),
+                    effects: vec![id("ETA_CL")],
+                },
+                iov_plan(START.0, START.1, omega, START.3, START.4),
+                read_omega,
+                omega,
+            ),
+            (
+                HeldTarget::RandomEffectGroup {
+                    block: id("IOV"),
+                    effects: vec![id("KAPPA_CL")],
+                },
+                iov_plan(START.0, START.1, START.2, pi, START.4),
+                read_pi,
+                pi,
+            ),
+        ];
+        for (target, start, read, declared) in cases {
+            let label = format!("{target:?}");
+            let request = HeldParameterRequest::new(vec![target]);
+            let held = start
+                .with_held_parameters(&resolve_held_parameters(&start.model, &request).unwrap())
+                .unwrap();
+            let result = fit_trust_region_occasion(&held, &population, &policy(), &config)
+                .unwrap_or_else(|error| {
+                    panic!("{label}: the occasion fit must read the hold: {error}")
+                });
+            assert!(result.converged, "{label}: did not converge");
+            assert_eq!(read(&result), declared, "{label}: the held number moved");
+            assert!(
+                (result.objective - free.objective).abs() <= 1e-6 * free.objective.abs().max(1.0),
+                "{label}: objective {} against the free optimum {}",
+                result.objective,
+                free.objective
+            );
+        }
     }
 
     /// `assemble_occasion_metric` places each block at the offset `JointCoordinates::block_lengths`

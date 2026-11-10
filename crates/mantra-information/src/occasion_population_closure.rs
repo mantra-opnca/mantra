@@ -48,7 +48,6 @@ use mantra_engine::occasions::{
 };
 use mantra_engine::{eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian};
 use mantra_manifolds::CovarianceChart;
-use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -201,15 +200,17 @@ impl OccasionPopulationClosure {
 /// the plan's current parameters.
 pub fn occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     let mut theta = model.fixed_log_coordinates();
-    theta.extend(model.residual_log_coordinates());
+    theta.extend(model.free_residual_log_coordinates());
     // Issues #98/#186: the free (non-replica) Omega sub-matrix only — see `read_coordinates` in
     // `mantra-fit` for the eta-only analogue of this same reduction.
-    theta.extend(model.free_omega_chart_point()?.coordinates()?);
-    if model.occasion_block.is_some() {
-        theta.extend(model.pi_chart_point()?.coordinates()?);
+    if model.omega_free_dimension() > 0 {
+        theta.extend(model.free_omega_chart_point()?.coordinates()?);
     }
-    if model.period_block.is_some() {
-        theta.extend(model.rho_chart_point()?.coordinates()?);
+    if model.occasion_block.is_some() && model.pi_free_dimension() > 0 {
+        theta.extend(model.free_pi_chart_point()?.coordinates()?);
+    }
+    if model.period_block.is_some() && model.rho_free_dimension() > 0 {
+        theta.extend(model.free_rho_chart_point()?.coordinates()?);
     }
     Ok(theta)
 }
@@ -220,12 +221,14 @@ pub fn occasion_model_at_theta(
     model: &ExecutableModelPlan,
     theta: &[f64],
 ) -> Result<ExecutableModelPlan> {
+    // The free coordinates throughout (issue #325): a held parameter, or the held group of Pi or
+    // Rho, is no coordinate of the plan's theta.
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let m = model.omega_coordinate_dimension();
-    let r = model.kappa_dimension();
+    let r = model.pi_free_dimension();
     let m_pi = r * (r + 1) / 2;
-    let u = model.period_dimension();
+    let u = model.rho_free_dimension();
     let m_rho = u * (u + 1) / 2;
     if theta.len() != p + s + m + m_pi + m_rho {
         return Err(MantraError::Validation(format!(
@@ -235,19 +238,15 @@ pub fn occasion_model_at_theta(
         )));
     }
     model.reject_structured_omega("occasion_population_closure")?;
-    let omega_free =
-        SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
-        .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_free_omega_factor(omega_free.lower())?;
+        .with_free_residual_log_coordinates(&theta[p..p + s])?
+        .with_free_omega_coordinates(&theta[p + s..p + s + m])?;
     if m_pi > 0 {
-        let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..p + s + m + m_pi])?;
-        candidate = candidate.with_pi_factor(pi.lower())?;
+        candidate = candidate.with_free_pi_coordinates(&theta[p + s + m..p + s + m + m_pi])?;
     }
     if m_rho > 0 {
-        let rho = SpdPoint::from_coordinates(u, &theta[p + s + m + m_pi..])?;
-        candidate = candidate.with_rho_factor(rho.lower())?;
+        candidate = candidate.with_free_rho_coordinates(&theta[p + s + m + m_pi..])?;
     }
     Ok(candidate)
 }
@@ -300,6 +299,32 @@ pub(crate) fn add_spd_prior_block(
         }
     }
     Ok(())
+}
+
+/// The engine's `[fixed; residual; latent]` joint gradient and Hessian restricted to the free
+/// residual parameters (issue #325): the rows and columns of a held residual parameter are dropped,
+/// and nothing else moves. With none held it is the identity.
+fn restrict_to_free_residuals(
+    model: &ExecutableModelPlan,
+    fixed: usize,
+    gradient: Vec<f64>,
+    hessian: Vec<Vec<f64>>,
+) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let all = model.residual_parameter_ids().len();
+    let free = model.free_residual_indices();
+    if free.len() == all {
+        return (gradient, hessian);
+    }
+    let keep: Vec<usize> = (0..fixed)
+        .chain(free.iter().map(|&index| fixed + index))
+        .chain(fixed + all..gradient.len())
+        .collect();
+    let gradient = keep.iter().map(|&i| gradient[i]).collect();
+    let hessian = keep
+        .iter()
+        .map(|&i| keep.iter().map(|&j| hessian[i][j]).collect())
+        .collect();
+    (gradient, hessian)
 }
 
 /// One subject's closure (see the module doc). `seed` warm-starts the mode search.
@@ -378,7 +403,6 @@ fn subject_occasion_laplace_closure_sharing(
     // held-nonzero) would silently misalign rather than error. `fit_trust_region_occasion`
     // already rejects any held model before reaching this function; this guard is defense in depth
     // for any other caller.
-    model.reject_any_held("subject_occasion_laplace_closure")?;
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "subject_occasion_laplace_closure needs an occasion-level block".into(),
@@ -396,7 +420,7 @@ fn subject_occasion_laplace_closure_sharing(
     )?;
     let mode = detailed.result.mode.clone();
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.free_residual_parameter_ids().len();
     let q = model.eta_dimension();
     let k = schedule.group_count();
     let period_group_count = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
@@ -419,6 +443,10 @@ fn subject_occasion_laplace_closure_sharing(
             &mode,
             policy.generic_ode_solver,
         )?;
+    // The engine's tensor holds every residual parameter between the fixed effects and the latent
+    // vector; a held one is no coordinate (issue #325).
+    let (observation_gradient, observation_hessian) =
+        restrict_to_free_residuals(model, p, observation_gradient, observation_hessian);
     let whitening = &detailed.whitening;
     let mut charts = Vec::with_capacity(1 + k + period_group_count);
     if q > 0 {
@@ -625,13 +653,14 @@ the default LinearizedModeCentralFiniteDifference candidate instead"
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
-    let pi_precomputed = OmegaPrecomputedDerivatives::new(&block.pi)?;
+    let _ = block;
+    let pi_precomputed = OmegaPrecomputedDerivatives::for_pi(model)?;
     // Issue #81 Stage 2a phase 4: `None` for a model with no period-level block, mirroring
     // `pi_precomputed`'s own degeneration when there is no occasion block.
     let rho_precomputed = model
         .period_block
         .as_ref()
-        .map(|period_block| OmegaPrecomputedDerivatives::new(&period_block.rho))
+        .map(|_| OmegaPrecomputedDerivatives::for_rho(model))
         .transpose()?;
 
     let theta_plans = theta_perturbations(model, settings);
@@ -843,11 +872,12 @@ pub fn population_occasion_laplace_nll_closure_batched(
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
-    let pi_precomputed = OmegaPrecomputedDerivatives::new(&block.pi)?;
+    let _ = block;
+    let pi_precomputed = OmegaPrecomputedDerivatives::for_pi(model)?;
     let rho_precomputed = model
         .period_block
         .as_ref()
-        .map(|period_block| OmegaPrecomputedDerivatives::new(&period_block.rho))
+        .map(|_| OmegaPrecomputedDerivatives::for_rho(model))
         .transpose()?;
 
     let theta_plans = theta_perturbations(model, settings);
