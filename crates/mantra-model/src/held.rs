@@ -56,6 +56,16 @@ pub enum HeldTarget {
         block: SemanticId,
         effects: [SemanticId; 2],
     },
+    /// The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],
+    /// effects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii
+    /// Omega_jj)`, while both variances and the covariance they make are fit. A global chart
+    /// exists only between an effect and the *first* effect of its group (declare that one first,
+    /// or hold the covariance), and not beside a held covariance cell; anything else is refused by
+    /// name at resolution (`docs/model-ir.md`, "Held parameters").
+    CorrelationCell {
+        block: SemanticId,
+        effects: [SemanticId; 2],
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -89,7 +99,9 @@ impl HeldParameterRequest {
             ));
         }
         for target in &self.held {
-            if let HeldTarget::CovarianceCell { effects, .. } = target {
+            if let HeldTarget::CovarianceCell { effects, .. }
+            | HeldTarget::CorrelationCell { effects, .. } = target
+            {
                 if effects[0] == effects[1] {
                     return Err(MantraError::Validation(format!(
                         "held covariance cell names effect {} twice; its variance is not an \
@@ -132,13 +144,16 @@ pub struct CompiledHeldGroup {
 
 /// One resolved interior covariance cell of the subject-level block (issue #209): `i > j`,
 /// indices into the compiled plan's `eta_ids`, held at `value`, the model's declared
-/// `covariance[i][j]`. The value is carried here, not read back from the plan's Omega, which is
+/// `covariance[i][j]` (or its correlation, issue #325). The value is carried here, not read back from the plan's Omega, which is
 /// replaced on every trial iterate.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CompiledHeldCell {
     pub i: usize,
     pub j: usize,
     pub value: f64,
+    /// Whether `value` is the cell's correlation (issue #325), derived from the declared
+    /// covariance at resolution, and not the covariance itself.
+    pub correlation: bool,
 }
 
 /// The fully resolved output of applying a [`HeldParameterRequest`] to a [`ScientificModel`]:
@@ -303,7 +318,9 @@ pub fn resolve_held_parameters(
                     )));
                 }
             }
-            HeldTarget::CovarianceCell { block, effects } => {
+            HeldTarget::CovarianceCell { block, effects }
+            | HeldTarget::CorrelationCell { block, effects } => {
+                let correlation = matches!(target, HeldTarget::CorrelationCell { .. });
                 let random_effect_block = model
                     .random_effects
                     .iter()
@@ -340,6 +357,7 @@ pub fn resolve_held_parameters(
                     response_view.as_ref().unwrap_or(random_effect_block),
                     effects,
                     &model.parameter_relations,
+                    correlation,
                 )?;
                 let key = (
                     block.clone(),
@@ -432,6 +450,55 @@ pub fn resolve_held_parameters(
             )));
         }
     }
+    if resolved.omega_cells.iter().any(|cell| cell.correlation) {
+        if resolved.omega_cells.iter().any(|cell| !cell.correlation) {
+            return Err(MantraError::Validation(
+                "held-parameter request holds a correlation and a covariance cell of one block: \
+                 the correlation's factor entry reads the whole of its row, which a held cell of \
+                 that row solves in turn (issue #325)"
+                    .into(),
+            ));
+        }
+        let block = model
+            .random_effects
+            .iter()
+            .find(|b| b.level.is_subject())
+            .expect("a held cell resolved against a subject-level block");
+        for cell in resolved.omega_cells.iter().filter(|cell| cell.correlation) {
+            // The first effect of the cell's group that is a coordinate of the chart: a held
+            // group's effects are no part of the free block.
+            let held_effect =
+                |index: usize| resolved.omega.iter().any(|g| g.indices.contains(&index));
+            let group: Vec<usize> = match &block.structure {
+                Some(crate::CovarianceStructure::BlockDiagonal { blocks }) => blocks
+                    .iter()
+                    .find(|group| group.contains(&block.effects[cell.i]))
+                    .map(|group| {
+                        group
+                            .iter()
+                            .filter_map(|id| block.effects.iter().position(|e| e == id))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                None => (0..block.effects.len()).collect(),
+            };
+            let first = group.iter().copied().filter(|&k| !held_effect(k)).min();
+            if first != Some(cell.j) {
+                return Err(MantraError::Validation(format!(
+                    "held correlation of {} and {}: a held correlation is a global chart only \
+                     between an effect and the first effect of its group ({}), because at any \
+                     later column fixing it makes the factor entry a root of a quadratic whose \
+                     discriminant is negative for some free coordinates (issue #325); declare the \
+                     effect first, or hold the covariance instead",
+                    block.effects[cell.i].0,
+                    block.effects[cell.j].0,
+                    first
+                        .map(|k| block.effects[k].0.clone())
+                        .unwrap_or_else(|| "none".into())
+                )));
+            }
+        }
+    }
     if !held_logits.is_empty() {
         if held_logits.len() != cell_logit_ids.len() {
             return Err(MantraError::Unsupported(format!(
@@ -506,6 +573,7 @@ fn resolve_held_cell(
     block: &RandomEffectBlock,
     effects: &[SemanticId; 2],
     relations: &[crate::parameter_relations::ParameterRelation],
+    correlation: bool,
 ) -> Result<CompiledHeldCell> {
     let mut at = [0usize; 2];
     for (slot, id) in effects.iter().enumerate() {
@@ -544,6 +612,22 @@ fn resolve_held_cell(
         )));
     }
     let value = block.covariance[i][j];
+    if correlation {
+        // The correlation of the declared covariance (issue #325), the number held.
+        if !value.is_finite() || value * value >= vi * vj {
+            return Err(MantraError::Validation(format!(
+                "held correlation of {} and {} is declared by the covariance {value} against \
+                 variances {vi} and {vj}, which is not a positive definite pair",
+                effects[0].0, effects[1].0
+            )));
+        }
+        return Ok(CompiledHeldCell {
+            i,
+            j,
+            value: value / (vi * vj).sqrt(),
+            correlation: true,
+        });
+    }
     if !value.is_finite() || value * value >= vi * vj {
         return Err(MantraError::Validation(format!(
             "held covariance cell of {} and {} is {value} against variances {vi} and {vj}, which \
@@ -551,7 +635,12 @@ fn resolve_held_cell(
             effects[0].0, effects[1].0
         )));
     }
-    Ok(CompiledHeldCell { i, j, value })
+    Ok(CompiledHeldCell {
+        i,
+        j,
+        value,
+        correlation: false,
+    })
 }
 
 fn resolve_held_group(
@@ -1189,9 +1278,17 @@ impl ExecutableModelPlan {
                 .map(|block| block.id.clone())
                 .expect("a held Omega cell requires a subject-level random-effect block");
             for cell in &self.omega_held_cells {
-                held.push(HeldTarget::CovarianceCell {
-                    block: block_id.clone(),
-                    effects: [self.eta_ids[cell.j].clone(), self.eta_ids[cell.i].clone()],
+                let effects = [self.eta_ids[cell.j].clone(), self.eta_ids[cell.i].clone()];
+                held.push(if cell.correlation {
+                    HeldTarget::CorrelationCell {
+                        block: block_id.clone(),
+                        effects,
+                    }
+                } else {
+                    HeldTarget::CovarianceCell {
+                        block: block_id.clone(),
+                        effects,
+                    }
                 });
             }
         }

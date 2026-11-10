@@ -502,11 +502,15 @@ fn covariance_unit(
         let Some(offset) = entries.iter().position(|&entry| entry == (a, b)) else {
             // A held cell is no coordinate: the unit's factor solves it, and the density reads the
             // slice through the chart's free coordinates (issue #325).
-            if let Some(&(_, _, value)) = held_cells
+            if let Some(cell) = held_cells
                 .iter()
-                .find(|&&(row, column, _)| (row, column) == (a.max(b), a.min(b)))
+                .find(|cell| (cell.i, cell.j) == (a.max(b), a.min(b)))
             {
-                held.push(mantra_manifolds::HeldCell { i, j, value });
+                held.push(if cell.correlation {
+                    mantra_manifolds::HeldCell::correlation(i, j, cell.value)
+                } else {
+                    mantra_manifolds::HeldCell::covariance(i, j, cell.value)
+                });
                 continue;
             }
             return Err(refused(format!(

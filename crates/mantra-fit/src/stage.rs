@@ -149,7 +149,8 @@ fn identities(
     for target in held_targets {
         match target {
             HeldTarget::Parameter { id } => held_ids.push(id.0.clone()),
-            HeldTarget::CovarianceCell { block, effects } => {
+            HeldTarget::CovarianceCell { block, effects }
+            | HeldTarget::CorrelationCell { block, effects } => {
                 held_cells.push((
                     block.0.clone(),
                     format!("{},{}", effects[0].0, effects[1].0),

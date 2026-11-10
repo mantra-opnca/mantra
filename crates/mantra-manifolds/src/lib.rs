@@ -15,7 +15,7 @@ pub mod product;
 pub mod transport;
 
 pub use boundary::{BoundaryDiagnostics, BoundaryThreatLevel, FactorBoundaryStatus};
-pub use cholesky_pattern::{CholeskyPattern, HeldCell};
+pub use cholesky_pattern::{CholeskyPattern, HeldCell, HeldKind};
 pub use connection::{
     exponential_map, finite_difference_metric_jet, levi_civita_connection, GeodesicConfig,
     GeodesicResult, LeviCivitaConnection, MetricJet, MetricTensor,
@@ -143,6 +143,24 @@ impl SpdPoint {
             let product = mantra_model::covariance_from_lower(&self.lower);
             for cell in pattern.held_cells() {
                 let (vi, vj) = (self.matrix[cell.i][cell.i], self.matrix[cell.j][cell.j]);
+                if cell.kind == HeldKind::Correlation {
+                    // A held correlation (issue #325) is the cosine of two rows of the factor: the
+                    // matrix's own ratio and the product's must hold it to rounding, and no cell of
+                    // the matrix is overwritten, its covariance following the variances.
+                    for (what, matrix) in
+                        [("covariance", &self.matrix), ("factor product", &product)]
+                    {
+                        let rho = matrix[cell.i][cell.j]
+                            / (matrix[cell.i][cell.i] * matrix[cell.j][cell.j]).sqrt();
+                        if (rho - cell.value).abs() > 1e-12 {
+                            return Err(MantraError::Validation(format!(
+                                "the {what} correlation ({}, {}) is {rho}, but the chart holds it at {}",
+                                cell.i, cell.j, cell.value
+                            )));
+                        }
+                    }
+                    continue;
+                }
                 for (what, value) in [
                     ("covariance", self.matrix[cell.i][cell.j]),
                     ("factor product", product[cell.i][cell.j]),
@@ -409,11 +427,16 @@ impl SpdPoint {
         for a in 0..dimension {
             for b in 0..=a {
                 values.push(self.matrix[a][b]);
-                jacobian.push(if pattern.held_cell(a, b).is_some() {
-                    vec![0.0; pattern.coordinate_count()]
-                } else {
-                    jets.covariance_gradient(&self.lower, a, b)
-                });
+                jacobian.push(
+                    if pattern
+                        .held_cell(a, b)
+                        .is_some_and(|c| c.kind == HeldKind::Covariance)
+                    {
+                        vec![0.0; pattern.coordinate_count()]
+                    } else {
+                        jets.covariance_gradient(&self.lower, a, b)
+                    },
+                );
             }
         }
         Ok((values, jacobian))
@@ -432,11 +455,16 @@ impl SpdPoint {
         for a in 0..dimension {
             for b in 0..=a {
                 values.push(self.matrix[a][b]);
-                hessians.push(if pattern.held_cell(a, b).is_some() {
-                    vec![vec![0.0; count]; count]
-                } else {
-                    jets.covariance_hessian(&self.lower, a, b)
-                });
+                hessians.push(
+                    if pattern
+                        .held_cell(a, b)
+                        .is_some_and(|c| c.kind == HeldKind::Covariance)
+                    {
+                        vec![vec![0.0; count]; count]
+                    } else {
+                        jets.covariance_hessian(&self.lower, a, b)
+                    },
+                );
             }
         }
         Ok((values, hessians))

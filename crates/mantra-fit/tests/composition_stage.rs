@@ -135,7 +135,8 @@ fn every_mode_holds_excludes_and_adds_what_it_says() {
                     .iter()
                     .map(|t| match t {
                         HeldTarget::Parameter { id } => id.0.clone(),
-                        HeldTarget::CovarianceCell { effects, .. } => {
+                        HeldTarget::CovarianceCell { effects, .. }
+                        | HeldTarget::CorrelationCell { effects, .. } => {
                             format!("cell:{},{}", effects[0].0, effects[1].0)
                         }
                         HeldTarget::RandomEffectGroup { effects, .. } => format!(

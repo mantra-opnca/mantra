@@ -17,10 +17,22 @@ use serde_json::json;
 use support::{balanced_truth_population, two_class_mixture_model, CL_FAST, CL_SLOW};
 
 fn held(plan: &ExecutableModelPlan, a: usize, b: usize) -> ExecutableModelPlan {
+    held_as(plan, a, b, false)
+}
+
+fn held_as(
+    plan: &ExecutableModelPlan,
+    a: usize,
+    b: usize,
+    correlation: bool,
+) -> ExecutableModelPlan {
     let block = &plan.model.random_effects[0];
-    let request = HeldParameterRequest::new(vec![HeldTarget::CovarianceCell {
-        block: block.id.clone(),
-        effects: [block.effects[a].clone(), block.effects[b].clone()],
+    let effects = [block.effects[a].clone(), block.effects[b].clone()];
+    let block = block.id.clone();
+    let request = HeldParameterRequest::new(vec![if correlation {
+        HeldTarget::CorrelationCell { block, effects }
+    } else {
+        HeldTarget::CovarianceCell { block, effects }
     }]);
     plan.with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
         .unwrap()
@@ -38,8 +50,14 @@ fn mixture() -> ExecutableModelPlan {
 fn the_mixture_laplace_gradient_follows_the_held_chart() {
     let population = balanced_truth_population();
     let policy = RuntimePolicy::default();
-    for (a, b) in [(1, 0), (2, 0), (2, 1)] {
-        let plan = held(&mixture(), a, b);
+    for (a, b, correlation) in [
+        (1, 0, false),
+        (2, 0, false),
+        (2, 1, false),
+        (1, 0, true),
+        (2, 0, true),
+    ] {
+        let plan = held_as(&mixture(), a, b, correlation);
         let coordinates: Vec<f64> = plan
             .free_omega_chart_point()
             .unwrap()
@@ -80,7 +98,7 @@ fn the_mixture_laplace_gradient_follows_the_held_chart() {
             let exact = gradient[offset + c];
             assert!(
                 (fd - exact).abs() <= 1e-5 * (1.0 + exact.abs()),
-                "cell ({a}, {b}), coordinate {c}: finite difference {fd} against {exact}"
+                "cell ({a}, {b}) correlation {correlation}, coordinate {c}: finite difference {fd} against {exact}"
             );
         }
     }

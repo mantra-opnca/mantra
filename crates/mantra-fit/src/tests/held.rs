@@ -429,3 +429,124 @@ fn an_inverse_wishart_over_the_unit_holding_a_cell_reaches_the_free_map_optimum(
     }
     assert!(compared >= 2, "only {compared} optimizers converged");
 }
+
+/// Issue #325: one correlation held while both variances are fit. Held at the correlation the
+/// all-free fit estimates, every marginal optimizer that converges on both sides reaches that fit
+/// (the slice contains its optimum), with the correlation untouched and the covariance following the
+/// variances; and a held correlation of zero is the slice a held covariance of zero is, reached
+/// through a different chart, so the two fits agree.
+#[test]
+fn holding_a_correlation_reaches_the_free_optimum_and_a_zero_one_is_the_zero_cell() {
+    let free_start = iv_model(3.2, 24.0, [[0.02, 0.004], [0.004, 0.02]], 0.4);
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 200,
+        ..FitConfig::default()
+    };
+    let free = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &free_start,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the all-free control fits");
+    assert!(free.converged, "the control must converge");
+    let omega = &free.model.random_effects[0].covariance;
+    let rho = omega[1][0] / (omega[0][0] * omega[1][1]).sqrt();
+
+    let block = free_start.model.random_effects[0].id.clone();
+    let effects = [
+        free_start.model.random_effects[0].effects[0].clone(),
+        free_start.model.random_effects[0].effects[1].clone(),
+    ];
+    let hold = |plan: &mantra_model::ExecutableModelPlan, correlation: bool| {
+        let target = if correlation {
+            mantra_model::held::HeldTarget::CorrelationCell {
+                block: block.clone(),
+                effects: effects.clone(),
+            }
+        } else {
+            mantra_model::held::HeldTarget::CovarianceCell {
+                block: block.clone(),
+                effects: effects.clone(),
+            }
+        };
+        let request = mantra_model::held::HeldParameterRequest::new(vec![target]);
+        plan.with_held_parameters(
+            &mantra_model::held::resolve_held_parameters(&plan.model, &request).unwrap(),
+        )
+        .unwrap()
+    };
+
+    // A start whose declared correlation is the optimum's, at the start's own variances.
+    let declared = rho * (0.02f64 * 0.02).sqrt();
+    let start = iv_model(3.2, 24.0, [[0.02, declared], [declared, 0.02]], 0.4);
+    let initial = hold(&start, true);
+    assert_eq!(initial.omega_coordinate_dimension(), 2);
+    let mut compared = 0;
+    for optimizer in [
+        OptimizerKind::Rtr,
+        OptimizerKind::Bfgs,
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Rbfgs,
+    ] {
+        let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);
+        let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
+            .unwrap_or_else(|error| {
+                panic!("{optimizer:?} must accept a held correlation: {error}")
+            });
+        let fitted = &result.model.random_effects[0].covariance;
+        let held_rho = fitted[1][0] / (fitted[0][0] * fitted[1][1]).sqrt();
+        assert!(
+            (held_rho - rho).abs() < 1e-12,
+            "{optimizer:?} moved the held correlation: {held_rho} against {rho}"
+        );
+        assert_eq!(
+            result.held.as_ref().map(|request| request.held.clone()),
+            Some(vec![mantra_model::held::HeldTarget::CorrelationCell {
+                block: block.clone(),
+                effects: effects.clone(),
+            }]),
+            "the result carries the request"
+        );
+        if result.converged {
+            compared += 1;
+            assert!(
+                (result.objective - free.objective).abs() <= 1e-4 * free.objective.abs().max(1.0),
+                "{optimizer:?}: {} against the free optimum {}",
+                result.objective,
+                free.objective
+            );
+        }
+    }
+    assert!(compared >= 2, "only {compared} optimizers converged");
+
+    // A zero correlation is a zero covariance: the same slice through the other chart.
+    let zero = iv_model(3.2, 24.0, [[0.02, 0.0], [0.0, 0.02]], 0.4);
+    let by_correlation = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &hold(&zero, true),
+        &population,
+        &policy,
+        &config,
+    )
+    .unwrap();
+    let by_covariance = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &hold(&zero, false),
+        &population,
+        &policy,
+        &config,
+    )
+    .unwrap();
+    assert!(by_correlation.converged && by_covariance.converged);
+    assert!(
+        (by_correlation.objective - by_covariance.objective).abs()
+            <= 1e-8 * by_covariance.objective.abs().max(1.0),
+        "{} through the correlation chart against {} through the covariance chart",
+        by_correlation.objective,
+        by_covariance.objective
+    );
+}

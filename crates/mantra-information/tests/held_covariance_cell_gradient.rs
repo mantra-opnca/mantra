@@ -13,11 +13,18 @@ use mantra_manifolds::CovarianceChart;
 use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy, SemanticId};
 
-fn held_plan(plan: &ExecutableModelPlan, a: &str, b: &str) -> ExecutableModelPlan {
+fn held_plan(
+    plan: &ExecutableModelPlan,
+    a: &str,
+    b: &str,
+    correlation: bool,
+) -> ExecutableModelPlan {
     let block = plan.model.random_effects[0].id.clone();
-    let request = HeldParameterRequest::new(vec![HeldTarget::CovarianceCell {
-        block,
-        effects: [SemanticId(a.into()), SemanticId(b.into())],
+    let effects = [SemanticId(a.into()), SemanticId(b.into())];
+    let request = HeldParameterRequest::new(vec![if correlation {
+        HeldTarget::CorrelationCell { block, effects }
+    } else {
+        HeldTarget::CovarianceCell { block, effects }
     }]);
     plan.with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
         .unwrap()
@@ -111,12 +118,15 @@ fn cell_study() -> (ExecutableModelPlan, SegmentedPopulation) {
 #[test]
 fn the_single_level_laplace_gradient_and_hessian_follow_the_held_chart() {
     let (plan, population) = cell_study();
-    for (a, b) in [
-        ("ETA_V", "ETA_CL"),
-        ("ETA_KA", "ETA_CL"),
-        ("ETA_KA", "ETA_V"),
+    // A correlation needs the group's first effect in its pair (issue #325).
+    for (a, b, correlation) in [
+        ("ETA_V", "ETA_CL", false),
+        ("ETA_KA", "ETA_CL", false),
+        ("ETA_KA", "ETA_V", false),
+        ("ETA_V", "ETA_CL", true),
+        ("ETA_KA", "ETA_CL", true),
     ] {
-        let (point, coordinates) = moved(&held_plan(&plan, a, b));
+        let (point, coordinates) = moved(&held_plan(&plan, a, b, correlation));
         let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(
             &point,
             &population,
@@ -128,7 +138,7 @@ fn the_single_level_laplace_gradient_and_hessian_follow_the_held_chart() {
             &population,
             &coordinates,
             &gradient.gradient.values,
-            &format!("{a},{b}"),
+            &format!("{a},{b} correlation {correlation}"),
         );
         // The Hessian's Omega block against differences of the gradient.
         let m = coordinates.len();
@@ -155,7 +165,7 @@ fn the_single_level_laplace_gradient_and_hessian_follow_the_held_chart() {
                 let exact = hessian.information.values[offset + c][offset + e];
                 assert!(
                     (fd - exact).abs() <= 1e-4 * (1.0 + exact.abs()),
-                    "{a},{b}: Hessian ({c}, {e}): finite difference {fd} against {exact}"
+                    "{a},{b} correlation {correlation}: Hessian ({c}, {e}): finite difference {fd} against {exact}"
                 );
             }
         }

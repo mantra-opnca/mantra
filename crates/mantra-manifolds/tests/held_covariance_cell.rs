@@ -17,11 +17,7 @@ fn matrix() -> Vec<Vec<f64>> {
 fn pattern(cells: &[(usize, usize)], matrix: &[Vec<f64>]) -> Arc<CholeskyPattern> {
     let cells: Vec<HeldCell> = cells
         .iter()
-        .map(|&(i, j)| HeldCell {
-            i,
-            j,
-            value: matrix[i][j],
-        })
+        .map(|&(i, j)| HeldCell::covariance(i, j, matrix[i][j]))
         .collect();
     Arc::new(
         CholeskyPattern::dense(matrix.len())
@@ -179,7 +175,7 @@ fn the_jacobian_and_hessian_match_finite_differences_of_the_chart() {
 
 #[test]
 fn a_cell_is_refused_where_it_is_not_an_interior_one_of_a_group() {
-    let cell = |i, j, value| HeldCell { i, j, value };
+    let cell = HeldCell::covariance;
     let dense = CholeskyPattern::dense(3);
     assert!(dense.clone().with_held_cells(&[cell(1, 1, 0.1)]).is_err());
     assert!(dense.clone().with_held_cells(&[cell(3, 0, 0.1)]).is_err());

@@ -6339,19 +6339,25 @@ was supplied to resolve it against",
         dense - held_cells
     }
 
-    /// The held interior cells (issue #209) as positions within Omega's free sub-block
+    /// The held interior cells (issue #209, and the correlations of issue #325) as positions within Omega's free sub-block
     /// ([`Self::omega_free_indices`]), `a > b`, with their declared values, in row-major order:
     /// the cells `mantra_manifolds::CholeskyPattern::with_held_cells` is given.
-    pub fn free_omega_held_cells(&self) -> Vec<(usize, usize, f64)> {
+    pub fn free_omega_held_cells(&self) -> Vec<held::CompiledHeldCell> {
         let free = self.omega_free_indices();
         let position = |index: usize| free.iter().position(|&f| f == index);
-        let mut cells: Vec<(usize, usize, f64)> = self
+        let mut cells: Vec<held::CompiledHeldCell> = self
             .omega_held_cells
             .iter()
-            .filter_map(|cell| Some((position(cell.i)?, position(cell.j)?, cell.value)))
-            .map(|(a, b, value)| (a.max(b), a.min(b), value))
+            .filter_map(|cell| {
+                let (a, b) = (position(cell.i)?, position(cell.j)?);
+                Some(held::CompiledHeldCell {
+                    i: a.max(b),
+                    j: a.min(b),
+                    ..*cell
+                })
+            })
             .collect();
-        cells.sort_by_key(|&(a, b, _)| (a, b));
+        cells.sort_by_key(|cell| (cell.i, cell.j));
         cells
     }
 
@@ -6374,7 +6380,7 @@ was supplied to resolve it against",
         (0..d)
             .flat_map(|a| (0..=a).map(move |b| (a, b)))
             .filter(|&(a, b)| group_of[a] == group_of[b])
-            .filter(|&(a, b)| !held_cells.iter().any(|&(i, j, _)| (i, j) == (a, b)))
+            .filter(|&(a, b)| !held_cells.iter().any(|cell| (cell.i, cell.j) == (a, b)))
             .collect()
     }
 

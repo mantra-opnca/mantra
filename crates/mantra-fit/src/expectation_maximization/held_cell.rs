@@ -282,11 +282,7 @@ mod tests {
         ] {
             let pattern = Arc::new(
                 CholeskyPattern::dense(3)
-                    .with_held_cells(&[HeldCell {
-                        i: cell.0,
-                        j: cell.1,
-                        value,
-                    }])
+                    .with_held_cells(&[HeldCell::covariance(cell.0, cell.1, value)])
                     .unwrap(),
             );
             // A start on the slice: the identity with the cell's value shrunk to fit.
@@ -328,16 +324,65 @@ mod tests {
         }
     }
 
+    /// A held correlation (issue #325): the constrained maximizer's gradient `G = K - K M K` is
+    /// parallel to the constraint's own, `Gamma` with `d rho = tr(Gamma d Omega)`, which has the
+    /// off-diagonal pair `1/(2 sqrt(v_i v_j))` and the two variances `-rho / (2 v)`. Written from
+    /// the constraint's formula, so a chart that moved off the slice, or a Newton step on a wrong
+    /// derivative, fails it; the unconstrained average does not satisfy it.
+    #[test]
+    fn the_correlation_constrained_maximizer_has_a_gradient_parallel_to_the_constraint() {
+        let m = moments();
+        for (cell, rho) in [((1, 0), 0.5), ((2, 0), -0.4), ((1, 0), 0.0)] {
+            let pattern = Arc::new(
+                CholeskyPattern::dense(3)
+                    .with_held_cells(&[HeldCell::correlation(cell.0, cell.1, rho)])
+                    .unwrap(),
+            );
+            // A start on the slice: unit variances, the held correlation.
+            let mut start = vec![vec![0.0; 3]; 3];
+            for (a, row) in start.iter_mut().enumerate() {
+                row[a] = 0.5;
+            }
+            start[cell.0][cell.1] = rho * 0.5;
+            start[cell.1][cell.0] = rho * 0.5;
+            let start = SpdPoint::new(start)
+                .unwrap()
+                .with_pattern(Arc::clone(&pattern))
+                .unwrap();
+            let factor = held_cell_factor(&pattern, &start, &m).unwrap();
+            let omega = mantra_model::covariance_from_lower(&factor);
+            let (vi, vj) = (omega[cell.0][cell.0], omega[cell.1][cell.1]);
+            assert!(
+                (omega[cell.0][cell.1] / (vi * vj).sqrt() - rho).abs() < 1e-12,
+                "{cell:?}: the correlation moved"
+            );
+            let k = inverse(&omega).unwrap();
+            let kmk = multiply(&multiply(&k, &m), &k);
+            let mut gamma = vec![vec![0.0; 3]; 3];
+            gamma[cell.0][cell.1] = 0.5 / (vi * vj).sqrt();
+            gamma[cell.1][cell.0] = gamma[cell.0][cell.1];
+            gamma[cell.0][cell.0] = -0.5 * rho / vi;
+            gamma[cell.1][cell.1] = -0.5 * rho / vj;
+            let lambda = (k[cell.0][cell.1] - kmk[cell.0][cell.1]) / gamma[cell.0][cell.1];
+            for a in 0..3 {
+                for b in 0..3 {
+                    let gradient = k[a][b] - kmk[a][b];
+                    assert!(
+                        (gradient - lambda * gamma[a][b]).abs() < 1e-8,
+                        "{cell:?} rho {rho} at ({a},{b}): {gradient} against {}",
+                        lambda * gamma[a][b]
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn holding_the_average_s_own_cell_returns_the_average() {
         let m = moments();
         let pattern = Arc::new(
             CholeskyPattern::dense(3)
-                .with_held_cells(&[HeldCell {
-                    i: 2,
-                    j: 0,
-                    value: m[2][0],
-                }])
+                .with_held_cells(&[HeldCell::covariance(2, 0, m[2][0])])
                 .unwrap(),
         );
         let start = SpdPoint::new(vec![

@@ -140,3 +140,85 @@ fn a_held_cell_is_refused_by_name_where_it_is_no_interior_cell_of_the_block() {
     .to_string();
     assert!(error.contains("structural zero"), "{error}");
 }
+
+fn correlation(a: &str, b: &str) -> HeldTarget {
+    HeldTarget::CorrelationCell {
+        block: id("IIV"),
+        effects: [id(a), id(b)],
+    }
+}
+
+/// Issue #325: a held correlation resolves to the number the declared covariance has, leaves its
+/// coordinate, lets the covariance follow the variances through a move, and is carried back out as
+/// the request that made it.
+#[test]
+fn a_held_correlation_keeps_its_ratio_while_the_covariance_follows_the_variances() {
+    // Omega = [[.09, .01, 0], [.01, .09, 0], [0, 0, .16]]: hold Corr(CL, V) = .01 / .09.
+    let plan = held_plan(vec![correlation("ETA_V", "ETA_CL")]);
+    assert_eq!(plan.omega_coordinate_dimension(), 5);
+    let held = plan.free_omega_held_cells();
+    assert_eq!(held.len(), 1);
+    assert!(held[0].correlation);
+    assert!((held[0].value - 0.01 / 0.09).abs() < 1e-15);
+
+    let point = plan.free_omega_chart_point().unwrap();
+    let coordinates = point.coordinates().unwrap();
+    let moved: Vec<f64> = coordinates
+        .iter()
+        .enumerate()
+        .map(|(c, x)| x + 0.07 * (c as f64 + 1.0))
+        .collect();
+    let after = plan.with_free_omega_coordinates(&moved).unwrap();
+    let rho = after.omega[1][0] / (after.omega[0][0] * after.omega[1][1]).sqrt();
+    assert!(
+        (rho - 0.01 / 0.09).abs() < 1e-12,
+        "the ratio is held: {rho}"
+    );
+    assert_ne!(after.omega[1][0], plan.omega[1][0], "the covariance moved");
+    // A recompiling mutator keeps it, and a move on the chart reads back.
+    let written = after.with_omega(&after.omega).unwrap();
+    assert_eq!(written.omega_held_cells, plan.omega_held_cells);
+    let read_back = after
+        .free_omega_chart_point()
+        .unwrap()
+        .coordinates()
+        .unwrap();
+    for (read, written) in read_back.iter().zip(&moved) {
+        assert!((read - written).abs() <= 1e-12 * written.abs().max(1.0));
+    }
+    assert_eq!(
+        plan.held_parameter_request().unwrap().held,
+        vec![correlation("ETA_CL", "ETA_V")]
+    );
+}
+
+#[test]
+fn a_held_correlation_is_refused_by_name_where_the_chart_has_none() {
+    let package = package();
+    let resolve = |targets: Vec<HeldTarget>| {
+        resolve_held_parameters(
+            &package.scientific_model,
+            &HeldParameterRequest::new(targets),
+        )
+    };
+    let refused = |targets: Vec<HeldTarget>, needle: &str| {
+        let error = resolve(targets).unwrap_err().to_string();
+        assert!(error.contains(needle), "{needle}: {error}");
+    };
+    // Not the first effect: the quadratic with a negative discriminant.
+    refused(
+        vec![correlation("ETA_KA", "ETA_V")],
+        "first effect of its group",
+    );
+    // A variance is no interior cell.
+    refused(vec![correlation("ETA_CL", "ETA_CL")], "twice");
+    // Beside a held covariance cell, whose solve reads the same row.
+    refused(
+        vec![correlation("ETA_V", "ETA_CL"), cell("ETA_KA", "ETA_V")],
+        "correlation and a covariance cell",
+    );
+    refused(
+        vec![correlation("ETA_V", "ETA_CL"), cell("ETA_V", "ETA_CL")],
+        "more than once",
+    );
+}

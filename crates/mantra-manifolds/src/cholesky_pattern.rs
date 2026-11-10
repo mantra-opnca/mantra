@@ -32,13 +32,46 @@ pub struct CholeskyPattern {
     held: Vec<HeldCell>,
 }
 
-/// One interior covariance cell held at a declared value (issue #209): `Omega[i][j] = value`,
-/// `i > j`, in the covariance's own units (a covariance, never a correlation).
+/// What a held cell fixes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldKind {
+    /// `Omega[i][j] = value`: the covariance (issue #209).
+    Covariance,
+    /// `Omega[i][j] / sqrt(Omega[i][i] Omega[j][j]) = value`: the correlation (issue #325), a
+    /// chart only where `j` is the first effect of the group (see [`CholeskyPattern::with_held_cells`]).
+    Correlation,
+}
+
+/// One interior covariance cell held at a declared value (issue #209), or the correlation of one
+/// (issue #325): `Omega[i][j] = value` for a covariance, `i > j`, in the covariance's own units.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HeldCell {
     pub i: usize,
     pub j: usize,
     pub value: f64,
+    pub kind: HeldKind,
+}
+
+impl HeldCell {
+    /// The covariance `Omega[i][j] = value` held.
+    pub fn covariance(i: usize, j: usize, value: f64) -> Self {
+        Self {
+            i,
+            j,
+            value,
+            kind: HeldKind::Covariance,
+        }
+    }
+
+    /// The correlation of effects `i` and `j` held at `value`.
+    pub fn correlation(i: usize, j: usize, value: f64) -> Self {
+        Self {
+            i,
+            j,
+            value,
+            kind: HeldKind::Correlation,
+        }
+    }
 }
 
 impl CholeskyPattern {
@@ -133,6 +166,41 @@ impl CholeskyPattern {
                     cell.i, cell.j
                 )));
             }
+            if cell.kind == HeldKind::Correlation {
+                // The correlation of rows `i` and `j` of the factor is the cosine of the angle
+                // between them. With `j` the first column of the group it is `L_ij` over the length
+                // of row `i`, a ratio the entry solves in closed form for every value of the other
+                // coordinates; at any later column it is a quadratic in `L_ij` whose discriminant
+                // is negative for some free coordinates, so no chart of these coordinates covers it
+                // (it takes a permuted factor, which no consumer of this one reads).
+                let first = (0..self.dimension)
+                    .find(|&k| self.group_of[k] == self.group_of[cell.i])
+                    .expect("the group of an effect has a first member");
+                if cell.j != first {
+                    return Err(MantraError::Validation(format!(
+                        "a held correlation is a global chart only between an effect and the first \
+                         effect of its group (effect {first}); effects {} and {} are not that pair: \
+                         fixing the correlation at a later column makes the factor entry a root of \
+                         a quadratic whose discriminant is negative for some free coordinates. \
+                         Declare the effect first, or hold the covariance",
+                        cell.i, cell.j
+                    )));
+                }
+                if !(cell.value.abs() < 1.0) {
+                    return Err(MantraError::Validation(format!(
+                        "held correlation ({}, {}) is {}, which is not strictly between -1 and 1",
+                        cell.i, cell.j, cell.value
+                    )));
+                }
+            }
+        }
+        if cells.iter().any(|cell| cell.kind == HeldKind::Correlation)
+            && cells.iter().any(|cell| cell.kind == HeldKind::Covariance)
+        {
+            return Err(MantraError::Validation(
+                "a held correlation and a held covariance cell in one covariance: the correlation's \
+                 entry reads the whole of its row, which a held cell of that row solves in turn".into(),
+            ));
         }
         cells.sort_by_key(|cell| (cell.i, cell.j));
         if cells
@@ -171,13 +239,26 @@ impl CholeskyPattern {
         self.held.iter().find(|cell| (cell.i, cell.j) == (i, j))
     }
 
-    /// The factor entry the held cell `(i, j)` solves for, given the entries of rows `i` and `j`
-    /// before column `j` and the pivot `L_jj`: `(value - sum_{k<j} L_ik L_jk) / L_jj`.
+    /// The factor entry the held cell `(i, j)` solves for. A covariance, given the entries of rows
+    /// `i` and `j` before column `j` and the pivot `L_jj`: `(value - sum_{k<j} L_ik L_jk) / L_jj`. A
+    /// correlation (`j` the group's first column), given the rest of row `i`:
+    /// `t sqrt(sum_{l != j} L_il^2)` with `t = rho / sqrt(1 - rho^2)`.
     pub(crate) fn solve_held_entry(cell: &HeldCell, lower: &[Vec<f64>]) -> f64 {
-        let reach: f64 = (0..cell.j)
-            .map(|k| lower[cell.i][k] * lower[cell.j][k])
-            .sum();
-        (cell.value - reach) / lower[cell.j][cell.j]
+        match cell.kind {
+            HeldKind::Covariance => {
+                let reach: f64 = (0..cell.j)
+                    .map(|k| lower[cell.i][k] * lower[cell.j][k])
+                    .sum();
+                (cell.value - reach) / lower[cell.j][cell.j]
+            }
+            HeldKind::Correlation => {
+                let rest: f64 = (0..=cell.i)
+                    .filter(|&l| l != cell.j)
+                    .map(|l| lower[cell.i][l] * lower[cell.i][l])
+                    .sum();
+                correlation_ratio(cell.value) * rest.sqrt()
+            }
+        }
     }
 
     pub fn dimension(&self) -> usize {
@@ -311,4 +392,9 @@ mod tests {
         let dense = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         assert_eq!(pattern.restrict(&dense).unwrap(), dense.to_vec());
     }
+}
+
+/// `rho / sqrt(1 - rho^2)`: the length of `L_ij` in rows of unit remainder.
+pub(crate) fn correlation_ratio(rho: f64) -> f64 {
+    rho / (1.0 - rho * rho).sqrt()
 }

@@ -296,9 +296,15 @@ impl ExecutableModelPlan {
         let mut free_covariance = covariance_from_lower(free_lower);
         // A held cell (issue #209) is the declared number to the bit, where the product of its
         // factor is that number to rounding.
-        for (a, b, value) in self.free_omega_held_cells() {
-            free_covariance[a][b] = value;
-            free_covariance[b][a] = value;
+        // A held correlation (issue #325) is no number of the covariance: its cell follows the
+        // variances, from the factor.
+        for cell in self
+            .free_omega_held_cells()
+            .iter()
+            .filter(|c| !c.correlation)
+        {
+            free_covariance[cell.i][cell.j] = cell.value;
+            free_covariance[cell.j][cell.i] = cell.value;
         }
         let covariance = self.expand_omega_like(&free_covariance);
         self.with_omega_factor_beside(&lower, Some(covariance))

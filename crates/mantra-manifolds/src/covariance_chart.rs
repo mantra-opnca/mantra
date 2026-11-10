@@ -30,7 +30,13 @@ pub fn free_omega_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<Chole
     let pattern = structure.unwrap_or_else(|| CholeskyPattern::dense(plan.omega_free_dimension()));
     let cells: Vec<HeldCell> = cells
         .into_iter()
-        .map(|(i, j, value)| HeldCell { i, j, value })
+        .map(|cell| {
+            if cell.correlation {
+                HeldCell::correlation(cell.i, cell.j, cell.value)
+            } else {
+                HeldCell::covariance(cell.i, cell.j, cell.value)
+            }
+        })
         .collect();
     pattern.with_held_cells(&cells).map(Arc::new).map(Some)
 }

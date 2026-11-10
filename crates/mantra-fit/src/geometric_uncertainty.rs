@@ -108,6 +108,13 @@ pub enum ParameterDerivation {
     /// all-zero natural-Jacobian row (it depends on no free coordinate) — the issue's own explicit
     /// requirement is to report `None`, never a fabricated data-derived zero SE.
     HeldFixed { declared_value: f64 },
+    /// The covariance cell whose *correlation* a `HeldParameterRequest` holds at
+    /// `declared_correlation` (issue #325): the correlation is the analysis-time choice, not a
+    /// number of the covariance, so the cell itself follows the two variances it is a multiple of
+    /// and is estimated through them. Its natural-Jacobian row is the chain rule through the held
+    /// chart, so its variance is the delta method's over the free coordinates, reported (unlike
+    /// `HeldFixed`).
+    HeldCorrelation { declared_correlation: f64 },
     /// The held-out reference class of a `population_mixture` `MixtureWeights::Fit` simplex
     /// (issue #175) — `ProbabilitySimplexPoint`'s own additive-log-ratio chart convention holds
     /// one class (the last) out of the `K - 1` free coordinates. Not `Independent` (it owns no
@@ -584,16 +591,22 @@ pub(crate) fn natural_parameter_descriptors_of(
                 .is_some_and(|group_of| group_of[i] != group_of[j]);
             // Issue #209: a held interior cell is `HeldFixed` by itself, never its row: both
             // variances and every other cell of its rows are fit.
-            let held_cell = model
+            let held_cell_kind = model
                 .omega_held_cells
                 .iter()
-                .any(|cell| (cell.i, cell.j) == (i, j));
+                .find(|cell| (cell.i, cell.j) == (i, j));
+            let held_cell = held_cell_kind.is_some_and(|cell| !cell.correlation);
             let derivation = if held_cell
                 || held_omega_indices.contains(&i)
                 || held_omega_indices.contains(&j)
             {
                 ParameterDerivation::HeldFixed {
                     declared_value: model.omega[i][j],
+                }
+            } else if let Some(cell) = held_cell_kind {
+                // A held correlation (issue #325): the cell is estimated through its variances.
+                ParameterDerivation::HeldCorrelation {
+                    declared_correlation: cell.value,
                 }
             } else if structural_zero {
                 // Issue #34: a cross-group cell of a declared block-diagonal structure.

@@ -522,17 +522,31 @@ pub fn validate_fit_structure(
                         )));
                     }
                 }
-                HeldTarget::CovarianceCell { block, effects } => {
-                    // Only the held cell is compared (issue #209): its variances are fit.
+                HeldTarget::CovarianceCell { block, effects }
+                | HeldTarget::CorrelationCell { block, effects } => {
+                    // Only the held cell is compared (issue #209): its variances are fit. A held
+                    // covariance is compared to the bit; a held correlation (issue #325) is the
+                    // ratio the chart holds to rounding, its covariance following the variances.
+                    let correlation = matches!(target, HeldTarget::CorrelationCell { .. });
                     let cell = |model: &ScientificModel| -> Option<f64> {
                         let found = model.random_effects.iter().find(|b| b.id == *block)?;
                         let at = |id: &mantra_model::SemanticId| {
                             found.effects.iter().position(|e| e == id)
                         };
-                        Some(found.covariance[at(&effects[0])?][at(&effects[1])?])
+                        let (i, j) = (at(&effects[0])?, at(&effects[1])?);
+                        Some(if correlation {
+                            found.covariance[i][j]
+                                / (found.covariance[i][i] * found.covariance[j][j]).sqrt()
+                        } else {
+                            found.covariance[i][j]
+                        })
                     };
                     let (declared, reported) = (cell(base), cell(fitted));
-                    if declared.is_none() || declared != reported {
+                    let drifted = match (declared, reported) {
+                        (Some(a), Some(b)) if correlation => (a - b).abs() > 1e-12,
+                        (a, b) => a != b,
+                    };
+                    if declared.is_none() || drifted {
                         return Err(MantraError::Validation(format!(
                             "held covariance cell of {} and {} (block {}) drifted from its \
                              declared value between the source model and the fitted result \

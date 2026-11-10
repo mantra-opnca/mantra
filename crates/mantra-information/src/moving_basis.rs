@@ -205,7 +205,8 @@ impl MovingBasis {
                 .ok_or_else(|| {
                     MantraError::Validation("a held covariance cell has no chart jets".into())
                 })?;
-            for &(i, j, _) in &held_cells {
+            for cell in &held_cells {
+                let (i, j) = (cell.i, cell.j);
                 dependent.push((
                     i * (i + 1) / 2 + j,
                     jets.first[i][j].clone(),

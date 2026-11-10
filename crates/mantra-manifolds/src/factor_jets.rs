@@ -16,7 +16,8 @@
 
 use mantra_types::{math, MantraError, Result};
 
-use crate::CholeskyPattern;
+use crate::cholesky_pattern::correlation_ratio;
+use crate::{CholeskyPattern, HeldKind};
 
 /// Values and derivatives of every entry of `L` over the free coordinates of a pattern.
 #[derive(Debug, Clone)]
@@ -115,6 +116,38 @@ impl Jet {
         out
     }
 
+    /// `sqrt(self)` (the value positive).
+    fn square_root(&self) -> Self {
+        let root = self.value.sqrt();
+        let mut out = self.clone();
+        out.value = root;
+        for a in &mut out.gradient {
+            *a /= 2.0 * root;
+        }
+        for (c, row) in out.hessian.iter_mut().enumerate() {
+            for (e, a) in row.iter_mut().enumerate() {
+                *a = self.hessian[c][e] / (2.0 * root)
+                    - self.gradient[c] * self.gradient[e] / (4.0 * root * root * root);
+            }
+        }
+        out
+    }
+
+    /// `self * factor`.
+    fn scaled(&self, factor: f64) -> Self {
+        let mut out = self.clone();
+        out.value *= factor;
+        for a in &mut out.gradient {
+            *a *= factor;
+        }
+        for row in &mut out.hessian {
+            for a in row {
+                *a *= factor;
+            }
+        }
+        out
+    }
+
     fn reciprocal(&self) -> Self {
         let r = 1.0 / self.value;
         let mut out = self.clone();
@@ -175,13 +208,24 @@ impl CholeskyPattern {
         }
         for cell in self.held_cells() {
             let (i, j) = (cell.i, cell.j);
-            let mut reach = Jet::constant(count, second, 0.0);
-            for k in 0..j {
-                reach = reach.sum(&jets[i][k].product(&jets[j][k]));
-            }
-            jets[i][j] = reach
-                .subtracted_from(cell.value)
-                .product(&jets[j][j].reciprocal());
+            jets[i][j] = match cell.kind {
+                HeldKind::Covariance => {
+                    let mut reach = Jet::constant(count, second, 0.0);
+                    for k in 0..j {
+                        reach = reach.sum(&jets[i][k].product(&jets[j][k]));
+                    }
+                    reach
+                        .subtracted_from(cell.value)
+                        .product(&jets[j][j].reciprocal())
+                }
+                HeldKind::Correlation => {
+                    let mut rest = Jet::constant(count, second, 0.0);
+                    for l in (0..=i).filter(|&l| l != j) {
+                        rest = rest.sum(&jets[i][l].product(&jets[i][l]));
+                    }
+                    rest.square_root().scaled(correlation_ratio(cell.value))
+                }
+            };
         }
         let mut out = FactorJets {
             lower: vec![vec![0.0; n]; n],
