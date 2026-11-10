@@ -4,6 +4,7 @@
 //! The iterative two-stage stage is the first provider; SAEM (#54) and importance-sampling EM
 //! (#304) add their own providers and call this M-step unchanged.
 
+pub mod held_cell;
 pub mod m_step;
 pub mod statistics;
 pub mod surrogate;

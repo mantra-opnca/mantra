@@ -252,3 +252,92 @@ fn a_held_rho_coordinate_is_excluded_from_the_chart_and_stays_at_its_declared_va
     // KAPPA_PERIOD2 (index 1) is free: moved by the chart.
     assert!((applied_rho[1][1] - declared_rho[1][1] * math::exp(0.6_f64)).abs() < 1e-9);
 }
+
+/// Issue #209: one interior covariance cell held while both variances are fit. Held at the value
+/// the all-free fit finds, every marginal optimizer must reach that fit's optimum on the slice
+/// (the constraint is satisfied by it, so the constrained and unconstrained optima coincide) and
+/// leave the held number byte-identical; a hold that moved the cell, or a chart whose derivative
+/// was off by the dependent entry's chain term, fails one of the two.
+#[test]
+fn holding_an_interior_cell_at_the_free_optimum_reaches_it_on_every_marginal_optimizer() {
+    let free_start = iv_model(3.2, 24.0, [[0.02, 0.004], [0.004, 0.02]], 0.4);
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 200,
+        ..FitConfig::default()
+    };
+    let free = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &free_start,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the all-free control fits");
+    assert!(free.converged, "the control must converge");
+    let optimum = free.model.random_effects[0].covariance[1][0];
+
+    let start = iv_model(3.2, 24.0, [[0.02, optimum], [optimum, 0.02]], 0.4);
+    let block = start.model.random_effects[0].id.clone();
+    let effects = &start.model.random_effects[0].effects;
+    let request = mantra_model::held::HeldParameterRequest::new(vec![
+        mantra_model::held::HeldTarget::CovarianceCell {
+            block,
+            effects: [effects[0].clone(), effects[1].clone()],
+        },
+    ]);
+    let held = mantra_model::held::resolve_held_parameters(&start.model, &request).unwrap();
+    let initial = start.with_held_parameters(&held).unwrap();
+    assert_eq!(initial.omega_coordinate_dimension(), 2);
+
+    for optimizer in OptimizerKind::ALL {
+        if !optimizer.fits_marginal_objective() {
+            continue;
+        }
+        let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);
+        let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
+            .unwrap_or_else(|error| {
+                panic!("optimizer {optimizer:?} must accept a held covariance cell: {error}")
+            });
+        let omega = &result.model.random_effects[0].covariance;
+        assert_eq!(omega[1][0], optimum, "{optimizer:?} moved the held cell");
+        assert_eq!(omega[0][1], optimum, "{optimizer:?} moved the held cell");
+        // The slice contains the free optimum, so no point of it beats that optimum.
+        assert!(
+            result.objective >= free.objective - 1e-6 * free.objective.abs().max(1.0),
+            "{optimizer:?}: objective {} below the free optimum {}",
+            result.objective,
+            free.objective
+        );
+        // The same optimizer from the same start with the cell free: a slower optimizer need not
+        // reach the optimum in this budget, so the two are compared where both converged.
+        let control_config =
+            crate::global_search::polished_probe_config(optimizer, &start, &config);
+        let control = fit_with_optimizer(optimizer, &start, &population, &policy, &control_config)
+            .unwrap_or_else(|error| panic!("optimizer {optimizer:?} fits the control: {error}"));
+        if result.converged && control.converged {
+            // Converged on both sides: the optimum, to the stopping tolerance.
+            assert!(
+                (result.objective - free.objective).abs() <= 1e-4 * free.objective.abs().max(1.0),
+                "{optimizer:?}: converged to {} against the free optimum {}",
+                result.objective,
+                free.objective
+            );
+            #[allow(clippy::needless_range_loop)]
+            for i in 0..2 {
+                let expected = free.model.random_effects[0].covariance[i][i];
+                assert!(
+                    (omega[i][i] - expected).abs() <= 0.02 * expected,
+                    "{optimizer:?}: variance {i} is {} against {expected}",
+                    omega[i][i]
+                );
+            }
+        }
+        assert_eq!(
+            result.held.as_ref().map(|request| request.held.len()),
+            Some(1),
+            "the result carries the request"
+        );
+    }
+}

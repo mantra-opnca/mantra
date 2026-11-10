@@ -588,11 +588,10 @@ pub(crate) fn natural_parameter_descriptors_of(
                 .omega_held_cells
                 .iter()
                 .any(|cell| (cell.i, cell.j) == (i, j));
-            let derivation = if held_cell {
-                ParameterDerivation::HeldFixed {
-                    declared_value: model.omega[i][j],
-                }
-            } else if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
+            let derivation = if held_cell
+                || held_omega_indices.contains(&i)
+                || held_omega_indices.contains(&j)
+            {
                 ParameterDerivation::HeldFixed {
                     declared_value: model.omega[i][j],
                 }

@@ -1,7 +1,7 @@
 {
   "$defs": {
     "HeldTarget": {
-      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves) — never a single interior\ncovariance cell independent of its row/column, which has no chart representation (see\n`docs/model-ir.md`, \"held-parameter request\").",
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves); a single interior covariance\ncell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its\nown chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -36,6 +36,33 @@
             },
             "kind": {
               "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One interior covariance cell of a subject-level block (issue #209): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_cell",
               "type": "string"
             }
           },

@@ -337,7 +337,40 @@ pub(crate) fn closed_form_m_step_with_prior(
     if let Some(prior) = prior {
         conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?;
     }
-    let free_factor = if plan.omega_replicas.is_empty() {
+    let free_factor = if !plan.omega_held_cells.is_empty() {
+        if !plan.omega_replicas.is_empty() {
+            return Err(MantraError::Unsupported(
+                "a held covariance cell beside a `same` replica has no derived joint M-step \
+                 (issue #209)"
+                    .into(),
+            ));
+        }
+        // The constrained maximizer of a held interior cell has no closed form: it is solved on
+        // the held chart (issue #209), with the structure's cross-group moments left out as above.
+        if let Some(groups) = plan.free_omega_structure() {
+            let mut group_of = vec![0usize; free.len()];
+            for (g, members) in groups.iter().enumerate() {
+                for &position in members {
+                    group_of[position] = g;
+                }
+            }
+            for (i, row) in free_moments.iter_mut().enumerate() {
+                for (j, cell) in row.iter_mut().enumerate() {
+                    if group_of[i] != group_of[j] {
+                        *cell = 0.0;
+                    }
+                }
+            }
+        }
+        let pattern = mantra_manifolds::covariance_chart::free_omega_pattern(plan)?
+            .ok_or_else(|| MantraError::Validation("a held cell has no chart".into()))?;
+        use mantra_manifolds::CovarianceChart;
+        super::held_cell::held_cell_factor(
+            &pattern,
+            &plan.free_omega_chart_point()?,
+            &congruence(&free_basis, &free_moments),
+        )?
+    } else if plan.omega_replicas.is_empty() {
         // The constrained maximizer of a block-diagonal structure is each group's own average: the
         // cross-group moments are not part of it.
         if let Some(groups) = plan.free_omega_structure() {
