@@ -36,7 +36,9 @@ a run of its own; `mantra vpc` reads it and runs nothing.
   (`simulate --sample-grid`) are left out and counted in a note: the design's records draw what they
   draw without the grid, so a gridded simulation gives the same check.
 - **A continuous endpoint.** A check of quantiles compares a continuous variable. A discrete endpoint
-  (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one, a
+  (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one
+  (`exponential_tte`, or the library's event-time-only `weibull_ph`, `gompertz` and `log_logistic`;
+  `exponential`, `weibull` and `lognormal` also model continuous variables and are compared as such), a
   mixture with point masses, an observed-lag or hidden-Markov likelihood is refused by name, with the
   check it needs: a categorical check (below) for a discrete endpoint, a Kaplan-Meier check (below)
   for an event time; a check of decoded states, and one for mixtures with point masses, are not built.

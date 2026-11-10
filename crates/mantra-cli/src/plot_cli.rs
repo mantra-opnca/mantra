@@ -906,9 +906,11 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 EffectView::Qq => effects::qq_figure(&samples, &views),
                 EffectView::Covariate => {
                     let path = events.as_deref().unwrap_or(&source);
-                    let events_read = read_source(path, &["events"], "event document")
-                        .with_context(|| "--view covariate reads the covariate from an event document: pass --events, or a run bundle")?;
-                    let document = events_of(&events_read)?;
+                    // The hint covers both failures: a file that cannot be read, and one that is
+                    // read but is not an event document (issue #324: only the first had it).
+                    let hint = "--view covariate reads the covariate from an event document: pass --events, or a run bundle";
+                    let events_read = read_source(path, &["events"], "event document").context(hint)?;
+                    let document = events_of(&events_read).context(hint)?;
                     let declared = effects::baseline_covariate(
                         &document,
                         covariate.as_deref().unwrap_or_default(),

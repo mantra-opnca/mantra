@@ -1,0 +1,1405 @@
+{
+ "schema_version": "mantra.derived-metric-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+  "derived": [
+   {
+    "endpoint": "BIO",
+    "series": [
+     {
+      "id": "cfb",
+      "transform": {
+       "kind": "absolute_change_from_reference",
+       "reference": {
+        "kind": "observed_schedule_value",
+        "time": 0.0
+       },
+       "direction": "increase"
+      }
+     },
+     {
+      "id": "pct",
+      "transform": {
+       "kind": "percent_change_from_reference",
+       "reference": {
+        "kind": "observed_schedule_value",
+        "time": 0.0
+       },
+       "direction": "increase"
+      }
+     }
+    ],
+    "metrics": [
+     {
+      "id": "fall_25",
+      "kind": "first_sustained_attainment",
+      "condition": {
+       "series": "pct",
+       "comparison": "less_than_or_equal",
+       "threshold": -25.0
+      },
+      "sustained_for": 4.0,
+      "detection": "visit_time"
+     },
+     {
+      "id": "responder_8h",
+      "kind": "condition_at_time",
+      "condition": {
+       "series": "cfb",
+       "comparison": "less_than_or_equal",
+       "threshold": -30.0
+      },
+      "time": 8.0
+     }
+    ],
+    "interpolation": "linear_trapezoid"
+   },
+   {
+    "endpoint": "CP",
+    "metrics": [
+     {
+      "id": "cp_episode",
+      "kind": "episodes",
+      "condition": {
+       "comparison": "greater_than_or_equal",
+       "threshold": 3.0
+      },
+      "events": {
+       "exit_threshold": 2.4,
+       "minimum_dwell": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+     },
+     {
+      "id": "cmax",
+      "kind": "maximum"
+     },
+     {
+      "id": "time_above_2",
+      "kind": "duration_above",
+      "threshold": 2.0,
+      "boundary": "strict"
+     }
+    ],
+    "interpolation": "linear_trapezoid",
+    "simulated_lloq": 0.2
+   },
+   {
+    "endpoint": "GRADE",
+    "metrics": [
+     {
+      "id": "grade_3",
+      "kind": "first_attainment",
+      "condition": {
+       "comparison": "greater_than_or_equal",
+       "threshold": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+     },
+     {
+      "id": "grade_episodes",
+      "kind": "episode_count",
+      "condition": {
+       "comparison": "greater_than_or_equal",
+       "threshold": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+     }
+    ],
+    "interpolation": "linear_trapezoid"
+   }
+  ],
+  "views": [
+   {
+    "kind": "series",
+    "name": "cfb",
+    "endpoint": "BIO",
+    "series": "cfb",
+    "x": {
+     "kind": "time"
+    },
+    "binning": {
+     "kind": "distinct_x",
+     "maximum": 10
+    },
+    "quantiles": [
+     0.05,
+     0.5,
+     0.95
+    ],
+    "minimum_records": 5
+   },
+   {
+    "kind": "incidence",
+    "name": "fall_25",
+    "event": {
+     "name": "25% fall held 4 h",
+     "source": {
+      "kind": "metric",
+      "metric": "fall_25"
+     }
+    },
+    "competing": [
+     {
+      "name": "dropout",
+      "source": {
+       "kind": "endpoint_event_time",
+       "endpoint": "DROP"
+      }
+     }
+    ],
+    "times": [
+     0.0,
+     1.0,
+     2.0,
+     3.0,
+     4.0,
+     5.0,
+     6.0,
+     7.0,
+     8.0,
+     9.0,
+     10.0,
+     11.0,
+     12.0,
+     13.0,
+     14.0,
+     15.0,
+     16.0,
+     17.0,
+     18.0,
+     19.0,
+     20.0,
+     21.0,
+     22.0,
+     23.0,
+     24.0
+    ],
+    "administrative_censoring": 24.0
+   }
+  ],
+  "follow_up_ends_at": [
+   "DROP"
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "stratify": {
+   "covariate": "DOSEGRP"
+  },
+  "design_assumptions": "visits as recorded to each subject's dropout; dropout drawn by the model",
+  "failure_policy": "keep_in_denominator"
+ },
+ "request_digest": "sha256:9ea1ae8ec3beb5cbb267f1ca1f0ea4ce937828e564a5f9ef56ea0dc854a2a744",
+ "resolved_metrics": [
+  {
+   "id": "fall_25",
+   "kind": "first_sustained_attainment",
+   "condition": {
+    "series": "pct",
+    "comparison": "less_than_or_equal",
+    "threshold": -25.0
+   },
+   "sustained_for": 4.0,
+   "prevalent": "already_met",
+   "detection": "visit_time"
+  },
+  {
+   "id": "responder_8h",
+   "kind": "condition_at_time",
+   "condition": {
+    "series": "cfb",
+    "comparison": "less_than_or_equal",
+    "threshold": -30.0
+   },
+   "time": 8.0
+  },
+  {
+   "id": "cp_episode",
+   "kind": "episodes",
+   "condition": {
+    "comparison": "greater_than_or_equal",
+    "threshold": 3.0
+   },
+   "events": {
+    "exit_threshold": 2.4,
+    "minimum_dwell": 3.0
+   },
+   "prevalent": "count_as_incident",
+   "detection": "visit_time"
+  },
+  {
+   "id": "cmax",
+   "kind": "maximum"
+  },
+  {
+   "id": "time_above_2",
+   "kind": "duration_above",
+   "threshold": 2.0,
+   "boundary": "strict"
+  },
+  {
+   "id": "grade_3",
+   "kind": "first_attainment",
+   "condition": {
+    "comparison": "greater_than_or_equal",
+    "threshold": 3.0
+   },
+   "prevalent": "count_as_incident",
+   "detection": "visit_time"
+  },
+  {
+   "id": "grade_episodes",
+   "kind": "episode_count",
+   "condition": {
+    "comparison": "greater_than_or_equal",
+    "threshold": 3.0
+   },
+   "prevalent": "count_as_incident",
+   "detection": "visit_time"
+  }
+ ],
+ "time_unit": "h",
+ "replicates": 200,
+ "views": [
+  {
+   "kind": "series",
+   "name": "cfb",
+   "unknown_values": 0,
+   "summary": {
+    "schema_version": "mantra.vpc-summary/v1alpha1",
+    "kind": "vpc",
+    "request": {
+     "schema_version": "mantra.vpc-request/v1alpha1",
+     "endpoint": "cfb",
+     "x": {
+      "kind": "time"
+     },
+     "binning": {
+      "kind": "distinct_x",
+      "maximum": 10
+     },
+     "quantiles": [
+      0.05,
+      0.5,
+      0.95
+     ],
+     "quantile_type": "type7",
+     "interval": 0.9,
+     "stratify": {
+      "covariate": "DOSEGRP"
+     },
+     "correction": {
+      "kind": "none"
+     },
+     "minimum_records": 5,
+     "design_assumptions": "visits as recorded to each subject's dropout; dropout drawn by the model",
+     "failure_policy": "keep_in_denominator"
+    },
+    "request_digest": "sha256:7e90edab2631ccfd2080be9f5ebd279387eba0da5853235506ac2bd37d880733",
+    "endpoint": "cfb",
+    "time_unit": "h",
+    "replicates": 200,
+    "strata": [
+     {
+      "name": "DOSEGRP = 50 mg",
+      "bins": [
+       {
+        "lower": 0.0,
+        "upper": 0.0,
+        "x": 0.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": 0.0
+         },
+         {
+          "probability": 0.5,
+          "value": 0.0
+         },
+         {
+          "probability": 0.95,
+          "value": 0.0
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0
+       },
+       {
+        "lower": 2.0,
+        "upper": 2.0,
+        "x": 2.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -21.676855000000003
+         },
+         {
+          "probability": 0.5,
+          "value": -13.911249999999995
+         },
+         {
+          "probability": 0.95,
+          "value": 0.08886500000000452
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -21.307159783411677,
+          "lower": -27.776517228006067,
+          "upper": -16.57663584248579,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -10.200839840310394,
+          "lower": -13.850091038451446,
+          "upper": -6.748376918128048,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -0.003580031117821389,
+          "lower": -4.052038781096026,
+          "upper": 5.121148553985657,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 26
+       },
+       {
+        "lower": 4.0,
+        "upper": 4.0,
+        "x": 4.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -38.3674
+         },
+         {
+          "probability": 0.5,
+          "value": -22.617900000000002
+         },
+         {
+          "probability": 0.95,
+          "value": -11.861715
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -31.706172556009907,
+          "lower": -38.46083970613408,
+          "upper": -26.568416415450603,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -19.443339777996673,
+          "lower": -23.85982006056708,
+          "upper": -15.543161893493853,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -7.771286983774898,
+          "lower": -12.905283577588309,
+          "upper": -2.516253762816429,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 73
+       }
+      ],
+      "points": [
+       {
+        "subject": "s01",
+        "source_row": 0,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s04",
+        "source_row": 81,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s07",
+        "source_row": 162,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s10",
+        "source_row": 243,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s13",
+        "source_row": 324,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       }
+      ],
+      "simulated_absent": 0,
+      "simulated_unfollowed": 1295
+     },
+     {
+      "name": "DOSEGRP = 100 mg",
+      "bins": [
+       {
+        "lower": 0.0,
+        "upper": 0.0,
+        "x": 0.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": 0.0
+         },
+         {
+          "probability": 0.5,
+          "value": 0.0
+         },
+         {
+          "probability": 0.95,
+          "value": 0.0
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0
+       },
+       {
+        "lower": 2.0,
+        "upper": 2.0,
+        "x": 2.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -25.42960499999999
+         },
+         {
+          "probability": 0.5,
+          "value": -13.666549999999994
+         },
+         {
+          "probability": 0.95,
+          "value": -0.143264999999999
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -25.885376735177694,
+          "lower": -32.0985892688156,
+          "upper": -21.390763724154542,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -14.64034842348764,
+          "lower": -18.259413829414317,
+          "upper": -11.21373182284783,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -3.954082103510143,
+          "lower": -8.685760203570837,
+          "upper": 1.4046128982234944,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 26
+       },
+       {
+        "lower": 4.0,
+        "upper": 4.0,
+        "x": 4.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -43.86498
+         },
+         {
+          "probability": 0.5,
+          "value": -22.844949999999997
+         },
+         {
+          "probability": 0.95,
+          "value": -14.589995000000005
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -40.77630633825797,
+          "lower": -47.547003499717256,
+          "upper": -34.50441199928666,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -27.102886847574137,
+          "lower": -31.11697754919337,
+          "upper": -22.83110167091587,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -14.318839475263076,
+          "lower": -19.577288947043606,
+          "upper": -7.963758312033632,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 73
+       }
+      ],
+      "points": [
+       {
+        "subject": "s02",
+        "source_row": 27,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s05",
+        "source_row": 108,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s08",
+        "source_row": 189,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s11",
+        "source_row": 270,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s14",
+        "source_row": 351,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       }
+      ],
+      "simulated_absent": 0,
+      "simulated_unfollowed": 1606
+     },
+     {
+      "name": "DOSEGRP = 200 mg",
+      "bins": [
+       {
+        "lower": 0.0,
+        "upper": 0.0,
+        "x": 0.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": 0.0
+         },
+         {
+          "probability": 0.5,
+          "value": 0.0
+         },
+         {
+          "probability": 0.95,
+          "value": 0.0
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0
+       },
+       {
+        "lower": 2.0,
+        "upper": 2.0,
+        "x": 2.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -29.724615
+         },
+         {
+          "probability": 0.5,
+          "value": -17.121499999999997
+         },
+         {
+          "probability": 0.95,
+          "value": -7.786619999999998
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -30.364224599792497,
+          "lower": -35.974881197579926,
+          "upper": -25.035070599201532,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -18.54035891470078,
+          "lower": -22.779636990010836,
+          "upper": -15.364248797481562,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -6.8053729076309555,
+          "lower": -11.05218556345777,
+          "upper": -2.1920809986214467,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 80
+       },
+       {
+        "lower": 4.0,
+        "upper": 4.0,
+        "x": 4.0,
+        "records": 20,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -53.384890000000006
+         },
+         {
+          "probability": 0.5,
+          "value": -36.459649999999996
+         },
+         {
+          "probability": 0.95,
+          "value": -22.508674999999993
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -48.37811053501967,
+          "lower": -55.85338338877062,
+          "upper": -41.480940579060594,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -33.41759808649584,
+          "lower": -37.6593340631975,
+          "upper": -29.669369990326814,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -20.030802853965234,
+          "lower": -25.173982742364412,
+          "upper": -13.253793178206488,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 4000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 187
+       }
+      ],
+      "points": [
+       {
+        "subject": "s03",
+        "source_row": 54,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s06",
+        "source_row": 135,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s09",
+        "source_row": 216,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s12",
+        "source_row": 297,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s15",
+        "source_row": 378,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       }
+      ],
+      "simulated_absent": 0,
+      "simulated_unfollowed": 2417
+     }
+    ],
+    "other_states": {},
+    "notes": [
+     "5318 simulated values come after their subject's follow-up ended (a terminal event) and are not compared",
+     "design assumptions: visits as recorded to each subject's dropout; dropout drawn by the model"
+    ],
+    "sources": {}
+   }
+  },
+  {
+   "kind": "incidence",
+   "name": "fall_25",
+   "estimator": "aalen_johansen",
+   "causes": [
+    "25% fall held 4 h",
+    "dropout"
+   ],
+   "strata": [
+    {
+     "name": "DOSEGRP = 50 mg",
+     "observed": {
+      "subjects": 20,
+      "events": [
+       10,
+       2
+      ],
+      "censored": 8,
+      "prevalent": 0
+     },
+     "simulated": {
+      "subjects": 4000,
+      "events": [
+       1738,
+       574
+      ],
+      "censored": 1688,
+      "prevalent": 0,
+      "follow_up_ended": 852
+     },
+     "observed_curve": [
+      {
+       "time": 4.0,
+       "at_risk": 20,
+       "events": [
+        8,
+        0
+       ],
+       "incidence": [
+        0.4,
+        0.0
+       ],
+       "event_free": 0.6
+      },
+      {
+       "time": 8.0,
+       "at_risk": 12,
+       "events": [
+        2,
+        0
+       ],
+       "incidence": [
+        0.5,
+        0.0
+       ],
+       "event_free": 0.5
+      },
+      {
+       "time": 14.5663,
+       "at_risk": 10,
+       "events": [
+        0,
+        1
+       ],
+       "incidence": [
+        0.5,
+        0.05
+       ],
+       "event_free": 0.45
+      }
+     ],
+     "observed_last": 20.0,
+     "points": [
+      {
+       "time": 0.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 1.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.05,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.05,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.05,
+         "defined_replicates": 200
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "DOSEGRP = 100 mg",
+     "observed": {
+      "subjects": 20,
+      "events": [
+       16,
+       0
+      ],
+      "censored": 4,
+      "prevalent": 0
+     },
+     "simulated": {
+      "subjects": 4000,
+      "events": [
+       3461,
+       368
+      ],
+      "censored": 171,
+      "prevalent": 0,
+      "follow_up_ended": 1078
+     },
+     "observed_curve": [
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "events": [
+        1,
+        0
+       ],
+       "incidence": [
+        0.05,
+        0.0
+       ],
+       "event_free": 0.95
+      },
+      {
+       "time": 4.0,
+       "at_risk": 19,
+       "events": [
+        8,
+        0
+       ],
+       "incidence": [
+        0.44999999999999996,
+        0.0
+       ],
+       "event_free": 0.55
+      },
+      {
+       "time": 8.0,
+       "at_risk": 11,
+       "events": [
+        7,
+        0
+       ],
+       "incidence": [
+        0.8,
+        0.0
+       ],
+       "event_free": 0.2
+      }
+     ],
+     "observed_last": 20.0,
+     "points": [
+      {
+       "time": 0.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 1.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.05,
+         "median": 0.05,
+         "lower": 0.0,
+         "upper": 0.15,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.05,
+         "defined_replicates": 200
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "DOSEGRP = 200 mg",
+     "observed": {
+      "subjects": 20,
+      "events": [
+       20,
+       0
+      ],
+      "censored": 0,
+      "prevalent": 0
+     },
+     "simulated": {
+      "subjects": 4000,
+      "events": [
+       3478,
+       516
+      ],
+      "censored": 6,
+      "prevalent": 0,
+      "follow_up_ended": 1731
+     },
+     "observed_curve": [
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "events": [
+        3,
+        0
+       ],
+       "incidence": [
+        0.15,
+        0.0
+       ],
+       "event_free": 0.85
+      },
+      {
+       "time": 4.0,
+       "at_risk": 17,
+       "events": [
+        14,
+        0
+       ],
+       "incidence": [
+        0.8500000000000001,
+        0.0
+       ],
+       "event_free": 0.15000000000000002
+      },
+      {
+       "time": 8.0,
+       "at_risk": 3,
+       "events": [
+        3,
+        0
+       ],
+       "incidence": [
+        1.0,
+        0.0
+       ],
+       "event_free": 0.0
+      }
+     ],
+     "observed_last": 8.0,
+     "points": [
+      {
+       "time": 0.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 1.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.05,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.15,
+         "median": 0.1,
+         "lower": 0.0,
+         "upper": 0.25,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.1,
+         "defined_replicates": 200
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "metrics": [
+  {
+   "metric": "fall_25",
+   "endpoint": "BIO",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "ok": 12000
+    }
+   }
+  },
+  {
+   "metric": "responder_8h",
+   "endpoint": "BIO",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 906,
+     "ok": 11094
+    },
+    "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+   }
+  },
+  {
+   "metric": "cp_episode",
+   "endpoint": "CP",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 14,
+     "ok": 11986
+    },
+    "first_failure": "no visit of `CP`"
+   }
+  },
+  {
+   "metric": "cmax",
+   "endpoint": "CP",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "empty_window": 33,
+     "failed": 14,
+     "ok": 11953
+    },
+    "first_failure": "no visit of `CP`"
+   }
+  },
+  {
+   "metric": "time_above_2",
+   "endpoint": "CP",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "empty_window": 33,
+     "failed": 14,
+     "ok": 11953
+    },
+    "first_failure": "no visit of `CP`"
+   }
+  },
+  {
+   "metric": "grade_3",
+   "endpoint": "GRADE",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 14,
+     "ok": 11986
+    },
+    "first_failure": "no visit of `GRADE`"
+   }
+  },
+  {
+   "metric": "grade_episodes",
+   "endpoint": "GRADE",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 14,
+     "ok": 11986
+    },
+    "first_failure": "no visit of `GRADE`"
+   }
+  }
+ ],
+ "subjects": 60,
+ "simulated_absent": 0,
+ "follow_up_ended": {
+  "observed": 0,
+  "simulated": 3661
+ },
+ "visits": {
+  "observed": 1363,
+  "simulated_first_replicate": 1440
+ },
+ "other_states": {},
+ "notes": [
+  "the replicates are simulated on a design of 1440 visits (the first replicate) where the observed data hold 1363: subject-level metrics read each simulated subject's own visits, a series view the observed records",
+  "follow-up ends at an event of `DROP`: no visit after it is read, observed or simulated (0 observed subjects, 3661 simulated subject-replicates had a later visit)",
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "67c0319620c9f857b60f8c38247dd77c77cf8d72d74f9c73b10e372de6b1788a",
+  "model_hash": "1548711db2a08f4030a7a540342837da7312854ff19902782949bf8513fbc1c3",
+  "simulation_seed": "287"
+ }
+}

@@ -95,6 +95,9 @@ pub fn derived_figure(
                 },
             );
             figure.title = format!("Derived-metric VPC · {name}");
+            // The series summary is an inner VPC with no sources of its own: the check's
+            // provenance and notes are the derived summary's, as for every other view (issue #324).
+            common_notes(&mut figure, summary, name);
             if *unknown_values > 0 {
                 figure.notes.push(format!(
                     "{unknown_values} observed visits have no known derived value (a censored visit or reference) and are not compared"

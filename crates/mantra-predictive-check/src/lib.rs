@@ -111,11 +111,14 @@ fn resolve_endpoint(requested: Option<&String>, endpoints: &[String]) -> Result<
 /// quantiles compares; a discrete, time-to-event or state-space endpoint is refused by name. A
 /// user-written `custom` likelihood is taken as continuous, and the note says so.
 fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Option<String>, String> {
-    use mantra_model::{LikelihoodFamily as F, ResidualError};
+    use mantra_model::{DistributionFamily as D, LikelihoodFamily as F, ResidualError};
     let endpoint = &plan.endpoints[index];
     let ResidualError::Custom(custom) = &endpoint.residual else {
         return Ok(None);
     };
+    // The families that exist only for event times (docs/likelihood-library.md); `exponential`,
+    // `weibull` and `lognormal` also model a continuous variable and stay one (issue #324).
+    let event_time_only = |d: D| matches!(d, D::WeibullPh | D::Gompertz | D::LogLogistic);
     let refused = |what: &str| {
         Err(format!(
             "endpoint `{}` has a {} likelihood ({what}): a VPC of quantiles compares a continuous \
@@ -124,6 +127,9 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
             custom.family.name(),
             match custom.family {
                 F::ExponentialTte => "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`",
+                F::Distribution(d) if event_time_only(d) => {
+                    "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
+                }
                 F::HiddenMarkovLikelihood => "a check of the decoded states, not built yet",
                 F::Poisson | F::NegativeBinomial | F::BernoulliLogit => {
                     "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
@@ -139,6 +145,7 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
         F::Poisson | F::NegativeBinomial | F::BernoulliLogit => refused("discrete"),
         F::Distribution(d) if d.is_discrete() => refused("discrete"),
         F::ExponentialTte => refused("time to event"),
+        F::Distribution(d) if event_time_only(d) => refused("time to event"),
         F::MixedLikelihood => refused("a mixture with point masses"),
         F::ObservedLagLikelihood => refused("conditional on the previous observation"),
         F::HiddenMarkovLikelihood => refused("a latent state chain"),
@@ -463,7 +470,8 @@ pub fn nca_check(
     }
     if absent > 0 {
         notes.push(format!(
-            "{absent} simulated profiles have no value at some record (a failed subject simulation) and stay              in the denominators as `simulation_absent`"
+            "{absent} simulated profiles have no value at some record (a failed subject simulation) and stay \
+             in the denominators as `simulation_absent`"
         ));
     }
     let mut sources = BTreeMap::new();

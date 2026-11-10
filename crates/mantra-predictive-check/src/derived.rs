@@ -1254,10 +1254,17 @@ pub fn summarize(
         let mut visits: BTreeMap<String, Vec<(f64, usize, Option<VisitValue>)>> = BTreeMap::new();
         let mut times = BTreeMap::new();
         let Some(records) = simulated.get(&(s, rep)) else {
-            // A failed subject simulation: nothing of the subject in this replicate.
+            // A failed subject simulation: nothing of the subject in this replicate. Each visit
+            // its design has is absent, as each event time is, so the subject-replicate is absent
+            // and never read as one with no visit (issue #324: only an event time marked it).
             for (e, as_time) in &endpoints {
                 if *as_time {
                     times.insert(e.clone(), EventTime::Absent);
+                } else if let Some(design) = designs.get(s).and_then(|d| d.visits.get(e)) {
+                    visits.insert(
+                        e.clone(),
+                        design.iter().map(|r| (r.time, r.source_row, None)).collect(),
+                    );
                 }
             }
             return Ok((visits, times));

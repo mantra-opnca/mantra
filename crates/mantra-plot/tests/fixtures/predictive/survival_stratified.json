@@ -1,0 +1,193 @@
+{
+ "schema_version": "mantra.survival-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.survival-vpc-request/v1alpha1",
+  "times": [
+   0.0,
+   0.5,
+   1.0,
+   1.5,
+   2.0,
+   2.5,
+   3.0,
+   3.5,
+   4.0,
+   4.5,
+   5.0,
+   5.5,
+   6.0,
+   6.5,
+   7.0,
+   7.5,
+   8.0
+  ],
+  "administrative_censoring": 8.0,
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "stratify": {
+   "covariate": "DOSEGRP"
+  },
+  "design_assumptions": "every subject followed for 8 h; no other dropout",
+  "failure_policy": "keep_in_denominator"
+ },
+ "request_digest": "sha256:4accf2c75e0fb8bfac9c3d012cc14cb98c414fb773b5310d30ff6e58d56e833c",
+ "endpoint": "T",
+ "time_unit": "h",
+ "replicates": 200,
+ "strata": [
+  {
+   "name": "DOSEGRP = 1 mg",
+   "subjects": 30,
+   "events": 25,
+   "censored": 5,
+   "observed_curve": [
+    {
+     "time": 0.14851,
+     "at_risk": 30,
+     "events": 1,
+     "survival": 0.9666666666666667
+    },
+    {
+     "time": 0.558334,
+     "at_risk": 29,
+     "events": 1,
+     "survival": 0.9333333333333333
+    },
+    {
+     "time": 0.834621,
+     "at_risk": 28,
+     "events": 1,
+     "survival": 0.9
+    },
+    {
+     "time": 1.10379,
+     "at_risk": 27,
+     "events": 1,
+     "survival": 0.8666666666666667
+    }
+   ],
+   "observed_last": 8.0,
+   "points": [
+    {
+     "time": 0.0,
+     "observed": 1.0,
+     "at_risk": 30,
+     "median": 1.0,
+     "lower": 1.0,
+     "upper": 1.0,
+     "defined_replicates": 200
+    },
+    {
+     "time": 0.5,
+     "observed": 0.9666666666666667,
+     "at_risk": 29,
+     "median": 1.0,
+     "lower": 0.9333333333333333,
+     "upper": 1.0,
+     "defined_replicates": 200
+    },
+    {
+     "time": 1.0,
+     "observed": 0.9,
+     "at_risk": 27,
+     "median": 0.9333333333333333,
+     "lower": 0.8666666666666667,
+     "upper": 1.0,
+     "defined_replicates": 200
+    },
+    {
+     "time": 1.5,
+     "observed": 0.8666666666666667,
+     "at_risk": 26,
+     "median": 0.9,
+     "lower": 0.7666666666666667,
+     "upper": 0.9666666666666667,
+     "defined_replicates": 200
+    }
+   ],
+   "simulated_absent": 0
+  },
+  {
+   "name": "DOSEGRP = 2 mg",
+   "subjects": 30,
+   "events": 28,
+   "censored": 2,
+   "observed_curve": [
+    {
+     "time": 0.308965,
+     "at_risk": 30,
+     "events": 1,
+     "survival": 0.9666666666666667
+    },
+    {
+     "time": 0.53251,
+     "at_risk": 29,
+     "events": 1,
+     "survival": 0.9333333333333333
+    },
+    {
+     "time": 0.74758,
+     "at_risk": 28,
+     "events": 1,
+     "survival": 0.9
+    },
+    {
+     "time": 0.86404,
+     "at_risk": 27,
+     "events": 1,
+     "survival": 0.8666666666666667
+    }
+   ],
+   "observed_last": 8.0,
+   "points": [
+    {
+     "time": 0.0,
+     "observed": 1.0,
+     "at_risk": 30,
+     "median": 1.0,
+     "lower": 1.0,
+     "upper": 1.0,
+     "defined_replicates": 200
+    },
+    {
+     "time": 0.5,
+     "observed": 0.9666666666666667,
+     "at_risk": 29,
+     "median": 0.9666666666666667,
+     "lower": 0.9,
+     "upper": 1.0,
+     "defined_replicates": 200
+    },
+    {
+     "time": 1.0,
+     "observed": 0.8666666666666667,
+     "at_risk": 26,
+     "median": 0.9,
+     "lower": 0.8,
+     "upper": 0.9666666666666667,
+     "defined_replicates": 200
+    },
+    {
+     "time": 1.5,
+     "observed": 0.7333333333333334,
+     "at_risk": 22,
+     "median": 0.8,
+     "lower": 0.6666666666666667,
+     "upper": 0.9016666666666662,
+     "defined_replicates": 200
+    }
+   ],
+   "simulated_absent": 0
+  }
+ ],
+ "other_states": {},
+ "notes": [
+  "event times beyond 8 censored at 8, observed and simulated alike",
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "b4576eb7664de615f1a967130cce86f852fc0f879afb666a4215e45ea03cdac1",
+  "model_hash": "fdbf8c65ef59aac13005772b0b35d30fbc658c149a6130b2b92c07679e075362",
+  "simulation_seed": "87"
+ }
+}

@@ -1,0 +1,903 @@
+//! The predictive checks of issue #87 (`docs/vpc.md`, `docs/nca-check.md`) end to end through the
+//! binary: `mantra vpc` on a count, an event-time and a derived-metric endpoint and with a
+//! reference correction, `mantra nca-check`, and `mantra plot vpc` / `plot nca-check` on what they
+//! write. Each summary's observed side is recomputed here from the event document, and a
+//! replicate's statistic from the simulation's records; every refusal is held to its phrase.
+//!
+//! Requests and the event-time design are written into a temporary directory; the models and the
+//! other designs are committed fixtures that `just validation` does not rewrite.
+
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const BASIC_MODEL: &str = "validation/basic/fixtures/simple_truth.model.json";
+const BASIC_EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
+const COUNT_MODEL: &str =
+    "validation/custom_likelihood/fixtures/one_compartment_poisson.model.json";
+const COUNT_EVENTS: &str =
+    "validation/custom_likelihood/fixtures/one_compartment_poisson.events.json";
+const EVENT_MODEL: &str = "validation/tte/fixtures/weibull_ph_right_censored.model.json";
+const ORAL_MODEL: &str = "fixtures/one_compartment_oral.model.json";
+const ORAL_EVENTS: &str = "fixtures/one_compartment_oral.events.json";
+const FIT: &str = "validation/plotting/fixtures/golden_bundle";
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn scratch(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "mantra-predictive-checks-{label}-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn s(path: &Path) -> String {
+    path.display().to_string()
+}
+
+fn mantra(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn ok(args: &[&str]) -> Value {
+    let output = mantra(args);
+    assert!(
+        output.status.success(),
+        "mantra {}: {}",
+        args.join(" "),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap_or(Value::Null)
+}
+
+fn refused(args: &[&str]) -> String {
+    let output = mantra(args);
+    assert!(
+        !output.status.success(),
+        "mantra {} succeeded",
+        args.join(" ")
+    );
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn read(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(root().join(path)).unwrap()).unwrap()
+}
+
+fn write(path: &Path, value: &Value) -> String {
+    fs::write(path, serde_json::to_vec_pretty(value).unwrap()).unwrap();
+    s(path)
+}
+
+/// `mantra simulate MODEL EVENTS --replicates 10 --seed 87` into `out` (a report, or a bundle
+/// where `bundle`).
+fn simulate(model: &str, events: &str, out: &Path, bundle: bool, extra: &[&str]) -> String {
+    let target = s(out);
+    let mut args = vec![
+        "simulate",
+        model,
+        events,
+        "--replicates",
+        "10",
+        "--seed",
+        "87",
+        if bundle { "--bundle" } else { "--output" },
+        &target,
+    ];
+    args.extend(extra);
+    let output = mantra(&args);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    target
+}
+
+fn notes(figure: &Value) -> Vec<String> {
+    figure["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| {
+            n.get("text")
+                .and_then(Value::as_str)
+                .or_else(|| n.as_str())
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+/// Hyndman–Fan type 7, written out.
+fn q7(values: &[f64], p: f64) -> f64 {
+    let mut v = values.to_vec();
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let h = (v.len() - 1) as f64 * p;
+    let lo = h.floor() as usize;
+    let hi = (lo + 1).min(v.len() - 1);
+    v[lo] + (h - lo as f64) * (v[hi] - v[lo])
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1.0)
+}
+
+/// Each subject's observed values, in record order.
+fn observed_by_subject(events: &Value) -> BTreeMap<String, Vec<(f64, f64)>> {
+    let mut out: BTreeMap<String, Vec<(f64, f64)>> = BTreeMap::new();
+    for r in events["records"].as_array().unwrap() {
+        if r["kind"] == "observation" {
+            out.entry(r["subject"].as_str().unwrap().to_string())
+                .or_default()
+                .push((r["time"].as_f64().unwrap(), r["value"].as_f64().unwrap()));
+        }
+    }
+    out
+}
+
+fn categorical_request() -> Value {
+    json!({
+        "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+        "x": {"kind": "time"},
+        "binning": {"kind": "distinct_x", "maximum": 20},
+        "categories": {"kind": "counts", "maximum": 3},
+        "quantile_type": "type7",
+        "interval": 0.9,
+        "minimum_records": 1,
+        "design_assumptions": "doses and sampling as recorded",
+        "failure_policy": "keep_in_denominator"
+    })
+}
+
+#[test]
+fn a_count_check_reads_its_bins_from_the_records_and_its_proportions_from_the_replicates() {
+    let dir = scratch("counts");
+    let simulation = simulate(COUNT_MODEL, COUNT_EVENTS, &dir.join("sim"), true, &[]);
+    let request = write(&dir.join("request.json"), &categorical_request());
+    let out = dir.join("summary.json");
+    let output = mantra(&[
+        "vpc",
+        COUNT_MODEL,
+        COUNT_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+        "--output",
+        &s(&out),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let summary: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+    assert_eq!(
+        summary["schema_version"],
+        "mantra.categorical-vpc-summary/v1alpha1"
+    );
+    assert_eq!(summary["categories"], json!(["0", "1", "2", ">= 3"]));
+    assert_eq!(summary["replicates"], 10);
+    // Read from a bundle: the bundle is named.
+    let manifest = read(&Path::new(&simulation).join("manifest.json"));
+    assert_eq!(
+        summary["sources"]["simulation_bundle"],
+        manifest["bundle_id"]
+    );
+    assert!(summary["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n == "fixed-estimate check: every replicate simulates the package's own values"));
+
+    // One subject, so each bin is one record: its observed count is the category of the value,
+    // and each replicate's proportion is 0 or 1 by its simulated value's category.
+    let events = read(Path::new(COUNT_EVENTS));
+    let observed = observed_by_subject(&events);
+    let (_, records) = observed.iter().next().unwrap();
+    let sim = read(&Path::new(&simulation).join("simulation.json"));
+    let category = |v: f64| (v as usize).min(3);
+    let bins = summary["strata"][0]["bins"].as_array().unwrap();
+    assert_eq!(bins.len(), records.len());
+    for (bin, (time, value)) in bins.iter().zip(records) {
+        assert_eq!(bin["x"].as_f64().unwrap(), *time);
+        let mut counts = [0u64; 4];
+        counts[category(*value)] += 1;
+        assert_eq!(bin["observed_counts"], json!(counts), "bin at {time}");
+        let simulated: Vec<f64> = sim["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["time"].as_f64() == Some(*time))
+            .map(|r| r["simulated_observation"].as_f64().unwrap())
+            .collect();
+        assert_eq!(simulated.len(), 10);
+        for (k, proportion) in bin["proportions"].as_array().unwrap().iter().enumerate() {
+            let per_replicate: Vec<f64> = simulated
+                .iter()
+                .map(|v| f64::from(u8::from(category(*v) == k)))
+                .collect();
+            assert!(close(
+                proportion["median"].as_f64().unwrap(),
+                q7(&per_replicate, 0.5)
+            ));
+            assert!(close(
+                proportion["upper"].as_f64().unwrap(),
+                q7(&per_replicate, 0.95)
+            ));
+            assert_eq!(
+                proportion["observed"].as_f64().unwrap(),
+                f64::from(u8::from(category(*value) == k))
+            );
+        }
+    }
+
+    // Drawn, and the continuous-only arguments refused.
+    let figure = ok(&["plot", "vpc", &s(&out), "--layout", "overlay"]);
+    assert_eq!(figure["schema_version"], "mantra.plot-spec/v1alpha2");
+    assert_eq!(figure["provenance"]["sources"][0]["kind"], "vpc_summary");
+    for flag in ["--points", "--censored-fraction"] {
+        let error = refused(&["plot", "vpc", &s(&out), flag]);
+        assert!(
+            error.contains("draw a continuous VPC; this summary is mantra.categorical-vpc-summary"),
+            "{flag}: {error}"
+        );
+    }
+    let error = refused(&["plot", "vpc", &s(&out), "--view", "cmax"]);
+    assert!(
+        error.contains("--view names a view of a derived-metric check"),
+        "{error}"
+    );
+    // A reference dataset corrects a continuous check only.
+    let error = refused(&[
+        "vpc",
+        COUNT_MODEL,
+        COUNT_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+        "--reference-events",
+        COUNT_EVENTS,
+    ]);
+    assert!(
+        error.contains("a reference dataset corrects a continuous VPC only"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_event_time_check_draws_the_kaplan_meier_curve_of_the_records() {
+    let dir = scratch("survival");
+    // Eight subjects, one IV dose each, six events and two right-censored at the follow-up.
+    let times = [
+        Some(2.1),
+        Some(5.4),
+        None,
+        Some(3.3),
+        Some(1.2),
+        None,
+        Some(6.0),
+        Some(0.8),
+    ];
+    let mut records = Vec::new();
+    for (i, t) in times.iter().enumerate() {
+        let subject = format!("S{i}");
+        records.push(
+            json!({"subject": subject, "time": 0.0, "order": 0, "source_row": 0,
+                            "kind": "dose", "administration": "iv", "amount": 1.0}),
+        );
+        records.push(match t {
+            Some(t) => json!({"subject": subject, "time": 0.0, "order": 1, "source_row": 1,
+                              "kind": "observation", "value": t}),
+            None => json!({"subject": subject, "time": 0.0, "order": 1, "source_row": 1,
+                           "kind": "censored_observation", "direction": "right", "uloq": 8.0}),
+        });
+    }
+    let events = write(
+        &dir.join("events.json"),
+        &json!({"schema_version": "mantra.events/v1alpha5",
+                "units": {"time": "h", "amount": "mg", "concentration": "1"},
+                "records": records}),
+    );
+    let simulation = simulate(EVENT_MODEL, &events, &dir.join("sim.json"), false, &[]);
+    let request = write(
+        &dir.join("request.json"),
+        &json!({"schema_version": "mantra.survival-vpc-request/v1alpha1",
+                "times": [0.0, 1.0, 2.0, 4.0, 6.0, 8.0], "administrative_censoring": 8.0,
+                "quantile_type": "type7", "interval": 0.9,
+                "design_assumptions": "every subject followed for 8 h",
+                "failure_policy": "keep_in_denominator"}),
+    );
+    let summary = ok(&[
+        "vpc",
+        EVENT_MODEL,
+        &events,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+    ]);
+    assert_eq!(
+        summary["schema_version"],
+        "mantra.survival-vpc-summary/v1alpha1"
+    );
+    let stratum = &summary["strata"][0];
+    assert_eq!(stratum["subjects"], 8);
+    assert_eq!(stratum["events"], 6);
+    assert_eq!(stratum["censored"], 2);
+    // The product-limit estimate, written out over the sorted event times.
+    let mut events_sorted: Vec<f64> = times.iter().flatten().copied().collect();
+    events_sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mut at_risk = 8.0;
+    let mut survival = 1.0;
+    let curve = stratum["observed_curve"].as_array().unwrap();
+    assert_eq!(curve.len(), events_sorted.len());
+    for (point, t) in curve.iter().zip(&events_sorted) {
+        survival *= (at_risk - 1.0) / at_risk;
+        assert_eq!(point["time"].as_f64().unwrap(), *t);
+        assert_eq!(point["at_risk"].as_f64().unwrap(), at_risk);
+        assert!(close(point["survival"].as_f64().unwrap(), survival));
+        at_risk -= 1.0;
+    }
+    let out = dir.join("summary.json");
+    write(&out, &summary);
+    let figure = ok(&["plot", "vpc", &s(&out)]);
+    assert_eq!(figure["provenance"]["sources"][0]["kind"], "vpc_summary");
+    let error = refused(&["plot", "vpc", &s(&out), "--unit", "h"]);
+    assert!(
+        error.contains("this summary is mantra.survival-vpc-summary/v1alpha1"),
+        "{error}"
+    );
+    let error = refused(&[
+        "vpc",
+        EVENT_MODEL,
+        &events,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+        "--reference-events",
+        &events,
+    ]);
+    assert!(
+        error.contains("a reference dataset corrects a continuous VPC only"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_derived_metric_check_summarizes_each_subjects_metric_on_both_sides() {
+    let dir = scratch("derived");
+    let simulation = simulate(BASIC_MODEL, BASIC_EVENTS, &dir.join("sim.json"), false, &[]);
+    let request = write(
+        &dir.join("request.json"),
+        &json!({
+            "schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+            "derived": [{"endpoint": "DV", "interpolation": "linear_trapezoid", "metrics": [
+                {"id": "cmax", "kind": "maximum"},
+                {"id": "above_2", "kind": "condition_at_time", "time": 2.0,
+                 "condition": {"comparison": "greater_than_or_equal", "threshold": 2.0}}]}],
+            "views": [
+                {"kind": "distribution", "name": "cmax", "metric": "cmax", "quantiles": [0.1, 0.5, 0.9]},
+                {"kind": "proportion", "name": "above_2", "metric": "above_2"}],
+            "quantile_type": "type7", "interval": 0.9,
+            "design_assumptions": "visits as recorded", "failure_policy": "keep_in_denominator"
+        }),
+    );
+    let out = dir.join("summary.json");
+    let output = mantra(&[
+        "vpc",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+        "--output",
+        &s(&out),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let summary: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+    assert_eq!(
+        summary["schema_version"],
+        "mantra.derived-metric-vpc-summary/v1alpha1"
+    );
+    let events = read(Path::new(BASIC_EVENTS));
+    let observed = observed_by_subject(&events);
+    assert_eq!(summary["subjects"], observed.len());
+    // Observed: each subject's largest value, then its type-7 quantiles over subjects.
+    let maxima: Vec<f64> = observed
+        .values()
+        .map(|v| v.iter().map(|(_, y)| *y).fold(f64::MIN, f64::max))
+        .collect();
+    let cmax = &summary["views"][0]["strata"][0];
+    assert_eq!(cmax["values"], observed.len());
+    for q in cmax["quantiles"].as_array().unwrap() {
+        let p = q["p"].as_f64().unwrap();
+        assert!(
+            close(q["observed"].as_f64().unwrap(), q7(&maxima, p)),
+            "p {p}"
+        );
+    }
+    // Observed: the share of subjects whose value at 2 h is at least 2.
+    let held = observed
+        .values()
+        .filter(|v| v.iter().any(|(t, y)| *t == 2.0 && *y >= 2.0))
+        .count();
+    let above = &summary["views"][1]["strata"][0];
+    assert_eq!(above["held"], held);
+    assert!(close(
+        above["proportion"]["observed"].as_f64().unwrap(),
+        held as f64 / observed.len() as f64
+    ));
+
+    let figure = ok(&["plot", "vpc", &s(&out), "--view", "above_2"]);
+    let first = ok(&["plot", "vpc", &s(&out)]);
+    assert_ne!(figure["tables"], first["tables"]);
+    assert!(refused(&["plot", "vpc", &s(&out), "--view", "nowhere"]).contains("nowhere"));
+    let error = refused(&["plot", "vpc", &s(&out), "--points"]);
+    assert!(
+        error.contains("this summary is mantra.derived-metric-vpc-summary"),
+        "{error}"
+    );
+    let error = refused(&[
+        "vpc",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+        "--reference-events",
+        BASIC_EVENTS,
+    ]);
+    assert!(
+        error.contains("a reference dataset corrects a continuous VPC only"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_reference_correction_on_its_own_design_is_the_identity_and_censoring_is_drawn() {
+    let dir = scratch("continuous");
+    let simulation = simulate(BASIC_MODEL, BASIC_EVENTS, &dir.join("sim.json"), false, &[]);
+    let base = json!({
+        "schema_version": "mantra.vpc-request/v1alpha1", "x": {"kind": "time"},
+        "binning": {"kind": "distinct_x", "maximum": 20}, "quantiles": [0.05, 0.5, 0.95],
+        "quantile_type": "type7", "interval": 0.9, "correction": {"kind": "none"},
+        "minimum_records": 5, "design_assumptions": "as recorded",
+        "failure_policy": "keep_in_denominator"
+    });
+    let mut corrected = base.clone();
+    corrected["correction"] = json!({"kind": "reference",
+        "reference_description": "the analysis design itself", "variability": true});
+    let plain = write(&dir.join("plain.json"), &base);
+    let reference = write(&dir.join("reference.json"), &corrected);
+    let uncorrected = ok(&[
+        "vpc",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &plain,
+    ]);
+    let out = dir.join("rcvpc.json");
+    let output = mantra(&[
+        "vpc",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &reference,
+        "--reference-events",
+        BASIC_EVENTS,
+        "--reference-simulation",
+        &simulation,
+        "--output",
+        &s(&out),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let rcvpc: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+    assert_eq!(rcvpc["kind"], "rcvpc");
+    assert_eq!(uncorrected["kind"], "vpc");
+    // Corrected against itself, every observed and simulated percentile is the uncorrected one.
+    let a = rcvpc["strata"][0]["bins"].as_array().unwrap();
+    let b = uncorrected["strata"][0]["bins"].as_array().unwrap();
+    assert_eq!(a.len(), 8);
+    for (x, y) in a.iter().zip(b) {
+        for side in ["observed", "simulated"] {
+            let key = if side == "observed" {
+                "value"
+            } else {
+                "median"
+            };
+            for (p, q) in x[side]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(y[side].as_array().unwrap())
+            {
+                let (p, q) = (p[key].as_f64().unwrap(), q[key].as_f64().unwrap());
+                assert!(
+                    (p - q).abs() <= 1e-9 * q.abs().max(1.0),
+                    "{side}: {p} vs {q}"
+                );
+            }
+        }
+    }
+    let figure = ok(&[
+        "plot",
+        "vpc",
+        &s(&out),
+        "--points",
+        "--layout",
+        "overlay",
+        "--unit",
+        "mg/L",
+    ]);
+    assert!(notes(&figure)
+        .iter()
+        .any(|n| n == "reference: the analysis design itself; variability corrected"));
+    let error = refused(&["plot", "vpc", &s(&out), "--censored-fraction"]);
+    assert!(
+        error.contains("nothing in the check is censored"),
+        "{error}"
+    );
+    let error = refused(&[
+        "vpc",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &reference,
+        "--reference-simulation",
+        &simulation,
+    ]);
+    assert!(error.contains("give --reference-events too"), "{error}");
+
+    // A record censored below its limit: the fraction per bin, observed against simulated.
+    let oral = simulate(ORAL_MODEL, ORAL_EVENTS, &dir.join("oral.json"), false, &[]);
+    let mut censored = base.clone();
+    censored["binning"] = json!({"kind": "edges", "edges": [0.0, 3.0, 30.0], "closed": "left"});
+    censored["quantiles"] = json!([0.5]);
+    censored["simulated_lloq"] = json!(0.5);
+    censored["minimum_records"] = json!(2);
+    let censored = write(&dir.join("censored.json"), &censored);
+    let summary = dir.join("censored.summary.json");
+    let output = mantra(&[
+        "vpc",
+        ORAL_MODEL,
+        ORAL_EVENTS,
+        "--simulation",
+        &oral,
+        "--request",
+        &censored,
+        "--output",
+        &s(&summary),
+    ]);
+    assert!(output.status.success());
+    let check: Value = serde_json::from_slice(&fs::read(&summary).unwrap()).unwrap();
+    // The later bin holds subject-1's three records from 4 h (the 24 h one censored) and
+    // subject-2's two (its 24 h record is missing, counted elsewhere).
+    let late = &check["strata"][0]["bins"][1];
+    assert_eq!(late["records"], 5);
+    assert_eq!(late["observed_censored"], 1);
+    assert_eq!(late["censored_fraction"]["observed"], 0.2);
+    assert_eq!(check["other_states"]["missing"], 1);
+    let figure = ok(&["plot", "vpc", &s(&summary), "--censored-fraction"]);
+    assert_eq!(figure["title"], "Censored fraction · DV");
+}
+
+#[test]
+fn an_nca_check_computes_each_profiles_metric_and_each_replicates_statistic() {
+    let dir = scratch("nca");
+    let simulation = simulate(BASIC_MODEL, BASIC_EVENTS, &dir.join("sim.json"), false, &[]);
+    let request = json!({
+        "schema_version": "mantra.nca-check-request/v1alpha1", "time": "actual",
+        "profiles": {"doses": "first", "end": {"kind": "last_record"}},
+        "metrics": [{"metric": "cmax", "provider": "mantra"}, {"metric": "tmax", "provider": "mantra"},
+                    {"metric": "auclast", "provider": "mantra"}],
+        "integration": "linear_trapezoid",
+        "blq": {"predose": "zero", "postdose": "exclude", "terminal": "exclude"},
+        "simulated_lloq": 0.01, "iv_bolus_c0": "none",
+        "statistics": [{"kind": "quantile", "probability": 0.5}, {"kind": "mean"},
+                       {"kind": "geometric_mean"}],
+        "quantile_type": "type7", "interval": 0.9, "minimum_profiles": 5,
+        "design_assumptions": "one dose as recorded", "failure_policy": "keep_in_denominator"
+    });
+    let request_path = write(&dir.join("request.json"), &request);
+    let out = dir.join("summary.json");
+    let output = mantra(&[
+        "nca-check",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request_path,
+        "--output",
+        &s(&out),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let summary: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+    assert_eq!(
+        summary["schema_version"],
+        "mantra.nca-check-summary/v1alpha1"
+    );
+    assert_eq!(summary["endpoint"], "DV");
+    assert_eq!(summary["time_unit"], "h");
+    assert_eq!(summary["sources"]["simulation_seed"], "87");
+    assert_eq!(summary["providers"][0]["provider"], "mantra");
+    assert!(summary["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n == "fixed-estimate check: every replicate simulates the package's own values"));
+
+    let events = read(Path::new(BASIC_EVENTS));
+    let observed = observed_by_subject(&events);
+    let cmax = &summary["metrics"][0];
+    assert_eq!(cmax["metric"], "cmax");
+    assert_eq!(cmax["observed_estimable"], observed.len());
+    // Each profile's Cmax and Tmax are its largest observed value and when it was taken.
+    let tmax = &summary["metrics"][1];
+    for (profile, tprofile) in cmax["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(tmax["profiles"].as_array().unwrap())
+    {
+        let subject = profile["profile"]
+            .as_str()
+            .unwrap()
+            .split('#')
+            .next()
+            .unwrap();
+        let (t, y) = observed[subject]
+            .iter()
+            .copied()
+            .fold((f64::NAN, f64::MIN), |a, b| if b.1 > a.1 { b } else { a });
+        assert_eq!(profile["observed"]["value"].as_f64().unwrap(), y);
+        assert_eq!(tprofile["observed"]["value"].as_f64().unwrap(), t);
+    }
+    let maxima: Vec<f64> = observed
+        .values()
+        .map(|v| v.iter().map(|(_, y)| *y).fold(f64::MIN, f64::max))
+        .collect();
+    assert!(close(
+        cmax["observed"][0]["value"].as_f64().unwrap(),
+        q7(&maxima, 0.5)
+    ));
+    let mean = maxima.iter().sum::<f64>() / maxima.len() as f64;
+    assert!(close(cmax["observed"][1]["value"].as_f64().unwrap(), mean));
+    // Replicate 0's median Cmax, from the simulation's own records.
+    let sim = read(&dir.join("sim.json"));
+    let mut by_subject: BTreeMap<&str, f64> = BTreeMap::new();
+    for r in sim["records"].as_array().unwrap() {
+        if r["replicate"] == 0 {
+            let v = r["simulated_observation"].as_f64().unwrap();
+            let e = by_subject
+                .entry(r["subject"].as_str().unwrap())
+                .or_insert(f64::MIN);
+            *e = e.max(v);
+        }
+    }
+    let replicate0: Vec<f64> = by_subject.values().copied().collect();
+    assert!(close(
+        cmax["simulated"][0]["replicate_values"][0]
+            .as_f64()
+            .unwrap(),
+        q7(&replicate0, 0.5)
+    ));
+
+    // Both views, and their arguments.
+    let statistics = ok(&["plot", "nca-check", &s(&out), "--statistic", "mean"]);
+    assert_eq!(statistics["title"], "NCA check · Mean across profiles · DV");
+    let percentile = cmax["simulated"][1]["observed_percentile"]
+        .as_f64()
+        .unwrap();
+    assert!(
+        notes(&statistics).iter().any(|n| n
+            == &format!(
+                "Cmax: observed mean at the {}th percentile of 10 replicates",
+                (percentile * 100.0).round()
+            )),
+        "{:?}",
+        notes(&statistics)
+    );
+    let percentiles = ok(&[
+        "plot",
+        "nca-check",
+        &s(&out),
+        "--view",
+        "percentiles",
+        "--bins",
+        "5",
+    ]);
+    assert_eq!(
+        percentiles["title"],
+        "NCA check · each profile against its simulations · DV"
+    );
+    let outside = cmax["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        // Outside by the profile's percentile among its own simulations.
+        .filter(|p| {
+            let q = p["percentile"].as_f64().unwrap();
+            !(0.05..=0.95).contains(&q)
+        })
+        .count();
+    assert!(
+        notes(&percentiles).iter().any(|n| n.starts_with(&format!(
+            "Cmax: {} profiles, {outside} with a percentile outside the central 90% of their simulations",
+            observed.len()
+        ))),
+        "{:?}",
+        notes(&percentiles)
+    );
+    for (args, phrase) in [
+        (
+            vec!["--view", "percentiles", "--statistic", "mean"],
+            "the percentiles view has none",
+        ),
+        (
+            vec!["--view", "percentiles", "--bins", "0"],
+            "--bins: at least one",
+        ),
+        (
+            vec!["--statistic", "p99"],
+            "the check has no statistic `p99` (it has p50, mean, geometric mean)",
+        ),
+    ] {
+        let path = s(&out);
+        let mut full = vec!["plot", "nca-check", path.as_str()];
+        full.extend(args);
+        let error = refused(&full);
+        assert!(error.contains(phrase), "{full:?}: {error}");
+    }
+    assert!(refused(&["plot", "nca-check", &request_path]).contains("is not an NCA check summary"));
+
+    // Of the fitted model, from its bundle: the fitted estimates are named.
+    let fitted = simulate(
+        &format!("{FIT}/model/package.json"),
+        &format!("{FIT}/events.json"),
+        &dir.join("fitted.json"),
+        false,
+        &["--fit", FIT],
+    );
+    let check = ok(&[
+        "nca-check",
+        &format!("{FIT}/model/package.json"),
+        &format!("{FIT}/events.json"),
+        "--fit",
+        FIT,
+        "--simulation",
+        &fitted,
+        "--request",
+        &request_path,
+    ]);
+    assert!(check["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n == "fixed-estimate check: every replicate simulates the fitted estimates"));
+    let mut broken = request.clone();
+    broken.as_object_mut().unwrap().remove("integration");
+    let broken = write(&dir.join("broken.json"), &broken);
+    let error = refused(&[
+        "nca-check",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &broken,
+    ]);
+    assert!(error.contains("integration"), "{error}");
+}
+
+#[test]
+fn a_check_refuses_a_simulation_it_cannot_read_and_a_request_it_cannot_parse() {
+    let dir = scratch("refusals");
+    let simulation = simulate(COUNT_MODEL, COUNT_EVENTS, &dir.join("sim.json"), false, &[]);
+    let request = write(&dir.join("request.json"), &categorical_request());
+    let check = |simulation: &str, request: &str| {
+        refused(&[
+            "vpc",
+            COUNT_MODEL,
+            COUNT_EVENTS,
+            "--simulation",
+            simulation,
+            "--request",
+            request,
+        ])
+    };
+    // A fit's bundle holds no simulation.
+    let error = check(FIT, &request);
+    assert!(
+        error.contains("holds no simulation (an artifact of kind simulation_report or"),
+        "{error}"
+    );
+    // A directory that is no bundle.
+    let empty = dir.join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    let error = check(&s(&empty), &request);
+    assert!(error.contains("empty"), "{error}");
+    // A wrapped simulation without its source, and one whose wrapper does not parse.
+    let report = read(Path::new(&simulation));
+    let unwrapped = write(&dir.join("unwrapped.json"), &json!({"simulation": report}));
+    let error = check(&unwrapped, &request);
+    assert!(
+        error.contains("of a kind a VPC does not read yet"),
+        "{error}"
+    );
+    let wrapped = write(
+        &dir.join("wrapped.json"),
+        &json!({"simulation": report, "source": {"qualified": "yes"}}),
+    );
+    let error = check(&wrapped, &request);
+    assert!(
+        error.contains("as a simulation with parameter uncertainty"),
+        "{error}"
+    );
+    let error = check(&request, &request);
+    assert!(error.contains("as a simulation report"), "{error}");
+    let error = check("no/such/simulation.json", &request);
+    assert!(error.contains("read no/such/simulation.json"), "{error}");
+
+    // Each request kind is parsed by its schema, and a field it lacks named.
+    for (schema, what) in [
+        (
+            "mantra.categorical-vpc-request/v1alpha1",
+            "categorical VPC request",
+        ),
+        (
+            "mantra.survival-vpc-request/v1alpha1",
+            "Kaplan-Meier VPC request",
+        ),
+        (
+            "mantra.derived-metric-vpc-request/v1alpha1",
+            "derived-metric VPC request",
+        ),
+        ("mantra.vpc-request/v1alpha1", "VPC request"),
+    ] {
+        let path = write(
+            &dir.join("bad.json"),
+            &json!({"schema_version": schema, "interval": 0.9}),
+        );
+        let error = check(&simulation, &path);
+        assert!(
+            error.contains(&format!("is not a {what} (`schema_version` {schema})")),
+            "{schema}: {error}"
+        );
+    }
+}

@@ -1,0 +1,1234 @@
+{
+ "schema_version": "mantra.derived-metric-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+  "derived": [
+   {
+    "endpoint": "BIO",
+    "series": [
+     {
+      "id": "cfb",
+      "transform": {
+       "kind": "absolute_change_from_reference",
+       "reference": {
+        "kind": "observed_schedule_value",
+        "time": 0.0
+       },
+       "direction": "increase"
+      }
+     },
+     {
+      "id": "pct",
+      "transform": {
+       "kind": "percent_change_from_reference",
+       "reference": {
+        "kind": "observed_schedule_value",
+        "time": 0.0
+       },
+       "direction": "increase"
+      }
+     }
+    ],
+    "metrics": [
+     {
+      "id": "fall_25",
+      "kind": "first_sustained_attainment",
+      "condition": {
+       "series": "pct",
+       "comparison": "less_than_or_equal",
+       "threshold": -25.0
+      },
+      "sustained_for": 4.0,
+      "detection": "visit_time"
+     },
+     {
+      "id": "responder_8h",
+      "kind": "condition_at_time",
+      "condition": {
+       "series": "cfb",
+       "comparison": "less_than_or_equal",
+       "threshold": -30.0
+      },
+      "time": 8.0
+     }
+    ],
+    "interpolation": "linear_trapezoid"
+   },
+   {
+    "endpoint": "CP",
+    "metrics": [
+     {
+      "id": "cp_episode",
+      "kind": "episodes",
+      "condition": {
+       "comparison": "greater_than_or_equal",
+       "threshold": 3.0
+      },
+      "events": {
+       "exit_threshold": 2.4,
+       "minimum_dwell": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+     },
+     {
+      "id": "cmax",
+      "kind": "maximum"
+     },
+     {
+      "id": "time_above_2",
+      "kind": "duration_above",
+      "threshold": 2.0,
+      "boundary": "strict"
+     }
+    ],
+    "interpolation": "linear_trapezoid",
+    "simulated_lloq": 0.2
+   },
+   {
+    "endpoint": "GRADE",
+    "metrics": [
+     {
+      "id": "grade_3",
+      "kind": "first_attainment",
+      "condition": {
+       "comparison": "greater_than_or_equal",
+       "threshold": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+     },
+     {
+      "id": "grade_episodes",
+      "kind": "episode_count",
+      "condition": {
+       "comparison": "greater_than_or_equal",
+       "threshold": 3.0
+      },
+      "prevalent": "count_as_incident",
+      "detection": "visit_time"
+     }
+    ],
+    "interpolation": "linear_trapezoid"
+   }
+  ],
+  "views": [
+   {
+    "kind": "series",
+    "name": "cfb",
+    "endpoint": "BIO",
+    "series": "cfb",
+    "x": {
+     "kind": "time"
+    },
+    "binning": {
+     "kind": "distinct_x",
+     "maximum": 10
+    },
+    "quantiles": [
+     0.05,
+     0.5,
+     0.95
+    ],
+    "minimum_records": 5
+   },
+   {
+    "kind": "incidence",
+    "name": "fall_25",
+    "event": {
+     "name": "25% fall held 4 h",
+     "source": {
+      "kind": "metric",
+      "metric": "fall_25"
+     }
+    },
+    "competing": [
+     {
+      "name": "dropout",
+      "source": {
+       "kind": "endpoint_event_time",
+       "endpoint": "DROP"
+      }
+     }
+    ],
+    "times": [
+     0.0,
+     1.0,
+     2.0,
+     3.0,
+     4.0,
+     5.0,
+     6.0,
+     7.0,
+     8.0,
+     9.0,
+     10.0,
+     11.0,
+     12.0,
+     13.0,
+     14.0,
+     15.0,
+     16.0,
+     17.0,
+     18.0,
+     19.0,
+     20.0,
+     21.0,
+     22.0,
+     23.0,
+     24.0
+    ],
+    "administrative_censoring": 24.0
+   },
+   {
+    "kind": "incidence",
+    "name": "grade_3_or_dropout",
+    "event": {
+     "name": "grade 3 or dropout",
+     "source": {
+      "kind": "first_of",
+      "sources": [
+       {
+        "kind": "metric",
+        "metric": "grade_3"
+       },
+       {
+        "kind": "endpoint_event_time",
+        "endpoint": "DROP"
+       }
+      ]
+     }
+    },
+    "times": [
+     0.0,
+     1.0,
+     2.0,
+     3.0,
+     4.0,
+     5.0,
+     6.0,
+     7.0,
+     8.0,
+     9.0,
+     10.0,
+     11.0,
+     12.0,
+     13.0,
+     14.0,
+     15.0,
+     16.0,
+     17.0,
+     18.0,
+     19.0,
+     20.0,
+     21.0,
+     22.0,
+     23.0,
+     24.0
+    ],
+    "administrative_censoring": 24.0
+   },
+   {
+    "kind": "incidence",
+    "name": "cp_episode",
+    "event": {
+     "name": "CP >= 3 episode",
+     "source": {
+      "kind": "metric",
+      "metric": "cp_episode"
+     }
+    },
+    "times": [
+     0.0,
+     1.0,
+     2.0,
+     3.0,
+     4.0,
+     5.0,
+     6.0,
+     7.0,
+     8.0,
+     9.0,
+     10.0,
+     11.0,
+     12.0,
+     13.0,
+     14.0,
+     15.0,
+     16.0,
+     17.0,
+     18.0,
+     19.0,
+     20.0,
+     21.0,
+     22.0,
+     23.0,
+     24.0
+    ],
+    "administrative_censoring": 24.0
+   },
+   {
+    "kind": "proportion",
+    "name": "responder_8h",
+    "metric": "responder_8h"
+   },
+   {
+    "kind": "distribution",
+    "name": "cmax",
+    "metric": "cmax",
+    "quantiles": [
+     0.1,
+     0.5,
+     0.9
+    ]
+   },
+   {
+    "kind": "distribution",
+    "name": "time_above_2",
+    "metric": "time_above_2",
+    "quantiles": [
+     0.1,
+     0.5,
+     0.9
+    ]
+   },
+   {
+    "kind": "distribution",
+    "name": "grade_episodes",
+    "metric": "grade_episodes",
+    "quantiles": [
+     0.5,
+     0.9
+    ]
+   }
+  ],
+  "follow_up_ends_at": [
+   "DROP"
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "visits as recorded to each subject's dropout; dropout drawn by the model",
+  "failure_policy": "keep_in_denominator"
+ },
+ "request_digest": "sha256:7f951636ab2d99fbdb3555a405a93e4a17239dfd15ebb8732b1f0cacde5bb7b6",
+ "resolved_metrics": [
+  {
+   "id": "fall_25",
+   "kind": "first_sustained_attainment",
+   "condition": {
+    "series": "pct",
+    "comparison": "less_than_or_equal",
+    "threshold": -25.0
+   },
+   "sustained_for": 4.0,
+   "prevalent": "already_met",
+   "detection": "visit_time"
+  },
+  {
+   "id": "responder_8h",
+   "kind": "condition_at_time",
+   "condition": {
+    "series": "cfb",
+    "comparison": "less_than_or_equal",
+    "threshold": -30.0
+   },
+   "time": 8.0
+  },
+  {
+   "id": "cp_episode",
+   "kind": "episodes",
+   "condition": {
+    "comparison": "greater_than_or_equal",
+    "threshold": 3.0
+   },
+   "events": {
+    "exit_threshold": 2.4,
+    "minimum_dwell": 3.0
+   },
+   "prevalent": "count_as_incident",
+   "detection": "visit_time"
+  },
+  {
+   "id": "cmax",
+   "kind": "maximum"
+  },
+  {
+   "id": "time_above_2",
+   "kind": "duration_above",
+   "threshold": 2.0,
+   "boundary": "strict"
+  },
+  {
+   "id": "grade_3",
+   "kind": "first_attainment",
+   "condition": {
+    "comparison": "greater_than_or_equal",
+    "threshold": 3.0
+   },
+   "prevalent": "count_as_incident",
+   "detection": "visit_time"
+  },
+  {
+   "id": "grade_episodes",
+   "kind": "episode_count",
+   "condition": {
+    "comparison": "greater_than_or_equal",
+    "threshold": 3.0
+   },
+   "prevalent": "count_as_incident",
+   "detection": "visit_time"
+  }
+ ],
+ "time_unit": "h",
+ "replicates": 200,
+ "views": [
+  {
+   "kind": "series",
+   "name": "cfb",
+   "unknown_values": 0,
+   "summary": {
+    "schema_version": "mantra.vpc-summary/v1alpha1",
+    "kind": "vpc",
+    "request": {
+     "schema_version": "mantra.vpc-request/v1alpha1",
+     "endpoint": "cfb",
+     "x": {
+      "kind": "time"
+     },
+     "binning": {
+      "kind": "distinct_x",
+      "maximum": 10
+     },
+     "quantiles": [
+      0.05,
+      0.5,
+      0.95
+     ],
+     "quantile_type": "type7",
+     "interval": 0.9,
+     "correction": {
+      "kind": "none"
+     },
+     "minimum_records": 5,
+     "design_assumptions": "visits as recorded to each subject's dropout; dropout drawn by the model",
+     "failure_policy": "keep_in_denominator"
+    },
+    "request_digest": "sha256:f65acca0ec28de3fd694c622f4d867ce54e5ac8ea9c8a917194ef9f19a39befe",
+    "endpoint": "cfb",
+    "time_unit": "h",
+    "replicates": 200,
+    "strata": [
+     {
+      "name": "all",
+      "bins": [
+       {
+        "lower": 0.0,
+        "upper": 0.0,
+        "x": 0.0,
+        "records": 60,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": 0.0
+         },
+         {
+          "probability": 0.5,
+          "value": 0.0
+         },
+         {
+          "probability": 0.95,
+          "value": 0.0
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": 0.0,
+          "lower": 0.0,
+          "upper": 0.0,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 12000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0
+       },
+       {
+        "lower": 2.0,
+        "upper": 2.0,
+        "x": 2.0,
+        "records": 60,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -26.918724999999988
+         },
+         {
+          "probability": 0.5,
+          "value": -14.680000000000007
+         },
+         {
+          "probability": 0.95,
+          "value": -0.2680500000000016
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -28.232326886384957,
+          "lower": -32.074656466993446,
+          "upper": -24.81383946449678,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -14.320181466159088,
+          "lower": -16.499093203730805,
+          "upper": -12.466853230707386,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -1.4378672105441788,
+          "lower": -4.4501278993734354,
+          "upper": 1.6662744279825266,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 12000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 132
+       },
+       {
+        "lower": 4.0,
+        "upper": 4.0,
+        "x": 4.0,
+        "records": 60,
+        "observed_censored": 0,
+        "observed": [
+         {
+          "probability": 0.05,
+          "value": -45.75735
+         },
+         {
+          "probability": 0.5,
+          "value": -26.79575
+         },
+         {
+          "probability": 0.95,
+          "value": -12.446414999999995
+         }
+        ],
+        "simulated": [
+         {
+          "probability": 0.05,
+          "median": -44.75959117756251,
+          "lower": -48.64745990030876,
+          "upper": -39.97762854791881,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.5,
+          "median": -26.477194088349975,
+          "lower": -29.10667406991658,
+          "upper": -23.829881981124267,
+          "defined_replicates": 200
+         },
+         {
+          "probability": 0.95,
+          "median": -10.306451953610136,
+          "lower": -13.83201755647309,
+          "upper": -6.0748432596994055,
+          "defined_replicates": 200
+         }
+        ],
+        "simulated_expected": 12000,
+        "simulated_absent": 0,
+        "replicates_with_absent_values": 0,
+        "simulated_unfollowed": 333
+       }
+      ],
+      "points": [
+       {
+        "subject": "s01",
+        "source_row": 0,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s02",
+        "source_row": 27,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s03",
+        "source_row": 54,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s04",
+        "source_row": 81,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       },
+       {
+        "subject": "s05",
+        "source_row": 108,
+        "x": 0.0,
+        "value": 0.0,
+        "censored": false
+       }
+      ],
+      "simulated_absent": 0,
+      "simulated_unfollowed": 5318
+     }
+    ],
+    "other_states": {},
+    "notes": [
+     "5318 simulated values come after their subject's follow-up ended (a terminal event) and are not compared",
+     "design assumptions: visits as recorded to each subject's dropout; dropout drawn by the model"
+    ],
+    "sources": {}
+   }
+  },
+  {
+   "kind": "incidence",
+   "name": "fall_25",
+   "estimator": "aalen_johansen",
+   "causes": [
+    "25% fall held 4 h",
+    "dropout"
+   ],
+   "strata": [
+    {
+     "name": "all",
+     "observed": {
+      "subjects": 60,
+      "events": [
+       46,
+       2
+      ],
+      "censored": 12,
+      "prevalent": 0
+     },
+     "simulated": {
+      "subjects": 12000,
+      "events": [
+       8677,
+       1458
+      ],
+      "censored": 1865,
+      "prevalent": 0,
+      "follow_up_ended": 3661
+     },
+     "observed_curve": [
+      {
+       "time": 2.0,
+       "at_risk": 60,
+       "events": [
+        4,
+        0
+       ],
+       "incidence": [
+        0.06666666666666667,
+        0.0
+       ],
+       "event_free": 0.9333333333333333
+      },
+      {
+       "time": 4.0,
+       "at_risk": 56,
+       "events": [
+        30,
+        0
+       ],
+       "incidence": [
+        0.5666666666666667,
+        0.0
+       ],
+       "event_free": 0.43333333333333335
+      },
+      {
+       "time": 8.0,
+       "at_risk": 26,
+       "events": [
+        12,
+        0
+       ],
+       "incidence": [
+        0.7666666666666666,
+        0.0
+       ],
+       "event_free": 0.23333333333333334
+      }
+     ],
+     "observed_last": 20.0,
+     "points": [
+      {
+       "time": 0.0,
+       "at_risk": 60,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 1.0,
+       "at_risk": 60,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.016666666666666666,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 2.0,
+       "at_risk": 60,
+       "causes": [
+        {
+         "cause": "25% fall held 4 h",
+         "observed": 0.06666666666666667,
+         "median": 0.058333333333333334,
+         "lower": 0.016666666666666666,
+         "upper": 0.13333333333333333,
+         "defined_replicates": 200
+        },
+        {
+         "cause": "dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.03333333333333333,
+         "defined_replicates": 200
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "incidence",
+   "name": "grade_3_or_dropout",
+   "estimator": "kaplan_meier",
+   "causes": [
+    "grade 3 or dropout"
+   ],
+   "strata": [
+    {
+     "name": "all",
+     "observed": {
+      "subjects": 60,
+      "events": [
+       55
+      ],
+      "censored": 5,
+      "prevalent": 0
+     },
+     "simulated": {
+      "subjects": 12000,
+      "events": [
+       11104
+      ],
+      "censored": 896,
+      "prevalent": 0,
+      "follow_up_ended": 3661
+     },
+     "observed_curve": [
+      {
+       "time": 0.5,
+       "at_risk": 60,
+       "events": [
+        20
+       ],
+       "incidence": [
+        0.3333333333333333
+       ],
+       "event_free": 0.6666666666666667
+      },
+      {
+       "time": 1.0,
+       "at_risk": 40,
+       "events": [
+        20
+       ],
+       "incidence": [
+        0.6666666666666667
+       ],
+       "event_free": 0.33333333333333337
+      },
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "events": [
+        8
+       ],
+       "incidence": [
+        0.8
+       ],
+       "event_free": 0.2
+      }
+     ],
+     "observed_last": 24.0,
+     "points": [
+      {
+       "time": 0.0,
+       "at_risk": 60,
+       "causes": [
+        {
+         "cause": "grade 3 or dropout",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 1.0,
+       "at_risk": 40,
+       "causes": [
+        {
+         "cause": "grade 3 or dropout",
+         "observed": 0.6666666666666667,
+         "median": 0.6166666666666667,
+         "lower": 0.5333333333333333,
+         "upper": 0.7166666666666666,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 2.0,
+       "at_risk": 20,
+       "causes": [
+        {
+         "cause": "grade 3 or dropout",
+         "observed": 0.8,
+         "median": 0.7833333333333332,
+         "lower": 0.7,
+         "upper": 0.85,
+         "defined_replicates": 200
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "incidence",
+   "name": "cp_episode",
+   "estimator": "kaplan_meier",
+   "causes": [
+    "CP >= 3 episode"
+   ],
+   "strata": [
+    {
+     "name": "all",
+     "observed": {
+      "subjects": 60,
+      "events": [
+       39
+      ],
+      "censored": 21,
+      "prevalent": 0
+     },
+     "simulated": {
+      "subjects": 12000,
+      "events": [
+       7159
+      ],
+      "censored": 4715,
+      "prevalent": 126,
+      "follow_up_ended": 3661
+     },
+     "observed_curve": [
+      {
+       "time": 0.5,
+       "at_risk": 60,
+       "events": [
+        14
+       ],
+       "incidence": [
+        0.23333333333333334
+       ],
+       "event_free": 0.7666666666666666
+      },
+      {
+       "time": 1.0,
+       "at_risk": 46,
+       "events": [
+        16
+       ],
+       "incidence": [
+        0.5
+       ],
+       "event_free": 0.49999999999999994
+      },
+      {
+       "time": 2.0,
+       "at_risk": 30,
+       "events": [
+        6
+       ],
+       "incidence": [
+        0.6
+       ],
+       "event_free": 0.39999999999999997
+      }
+     ],
+     "observed_last": 24.0,
+     "points": [
+      {
+       "time": 0.0,
+       "at_risk": 60,
+       "causes": [
+        {
+         "cause": "CP >= 3 episode",
+         "observed": 0.0,
+         "median": 0.0,
+         "lower": 0.0,
+         "upper": 0.0,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 1.0,
+       "at_risk": 46,
+       "causes": [
+        {
+         "cause": "CP >= 3 episode",
+         "observed": 0.5,
+         "median": 0.4666666666666667,
+         "lower": 0.40330466717801644,
+         "upper": 0.55,
+         "defined_replicates": 200
+        }
+       ]
+      },
+      {
+       "time": 2.0,
+       "at_risk": 30,
+       "causes": [
+        {
+         "cause": "CP >= 3 episode",
+         "observed": 0.6,
+         "median": 0.576271186440678,
+         "lower": 0.5084745762711865,
+         "upper": 0.6436976427040717,
+         "defined_replicates": 200
+        }
+       ]
+      }
+     ],
+     "prevalent": {
+      "observed": 0.0,
+      "median": 0.0,
+      "lower": 0.0,
+      "upper": 0.03333333333333333
+     }
+    }
+   ]
+  },
+  {
+   "kind": "proportion",
+   "name": "responder_8h",
+   "metric": "responder_8h",
+   "strata": [
+    {
+     "name": "all",
+     "held": 44,
+     "not_held": 16,
+     "undecided": 0,
+     "proportion": {
+      "observed": 0.7333333333333333,
+      "median": 0.6964285714285714,
+      "lower": 0.5890667115902966,
+      "upper": 0.7857142857142857,
+      "defined_replicates": 200
+     }
+    }
+   ]
+  },
+  {
+   "kind": "distribution",
+   "name": "cmax",
+   "metric": "cmax",
+   "strata": [
+    {
+     "name": "all",
+     "values": 60,
+     "without_value": 0,
+     "quantiles": [
+      {
+       "p": 0.1,
+       "observed": 1.914664,
+       "median": 1.7779797069454732,
+       "lower": 1.514010963021618,
+       "upper": 1.996042862379754,
+       "defined_replicates": 200
+      },
+      {
+       "p": 0.5,
+       "observed": 3.9680850000000003,
+       "median": 3.9767082075515447,
+       "lower": 3.53798385755231,
+       "upper": 4.54729781782359,
+       "defined_replicates": 200
+      },
+      {
+       "p": 0.9,
+       "observed": 8.648164999999999,
+       "median": 9.04180330028058,
+       "lower": 8.15017381867274,
+       "upper": 10.397314593826968,
+       "defined_replicates": 200
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "distribution",
+   "name": "time_above_2",
+   "metric": "time_above_2",
+   "strata": [
+    {
+     "name": "all",
+     "values": 60,
+     "without_value": 0,
+     "quantiles": [
+      {
+       "p": 0.1,
+       "observed": 0.0,
+       "median": 0.0,
+       "lower": 0.0,
+       "upper": 0.11423058438454677,
+       "defined_replicates": 200
+      },
+      {
+       "p": 0.5,
+       "observed": 8.884872956065099,
+       "median": 7.5,
+       "lower": 6.359189802766304,
+       "upper": 8.762292865292276,
+       "defined_replicates": 200
+      },
+      {
+       "p": 0.9,
+       "observed": 16.839821949194477,
+       "median": 15.5,
+       "lower": 14.096370130658489,
+       "upper": 17.841081881854958,
+       "defined_replicates": 200
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "distribution",
+   "name": "grade_episodes",
+   "metric": "grade_episodes",
+   "strata": [
+    {
+     "name": "all",
+     "values": 60,
+     "without_value": 0,
+     "quantiles": [
+      {
+       "p": 0.5,
+       "observed": 2.0,
+       "median": 1.0,
+       "lower": 1.0,
+       "upper": 1.0,
+       "defined_replicates": 200
+      },
+      {
+       "p": 0.9,
+       "observed": 2.0,
+       "median": 2.0,
+       "lower": 2.0,
+       "upper": 3.0,
+       "defined_replicates": 200
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "metrics": [
+  {
+   "metric": "fall_25",
+   "endpoint": "BIO",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "ok": 12000
+    }
+   }
+  },
+  {
+   "metric": "responder_8h",
+   "endpoint": "BIO",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 906,
+     "ok": 11094
+    },
+    "first_failure": "validation error: condition_at_time t=8 is not one of the scheduled times; a sampled trajectory has no value between its samples"
+   }
+  },
+  {
+   "metric": "cp_episode",
+   "endpoint": "CP",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 14,
+     "ok": 11986
+    },
+    "first_failure": "no visit of `CP`"
+   }
+  },
+  {
+   "metric": "cmax",
+   "endpoint": "CP",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "empty_window": 33,
+     "failed": 14,
+     "ok": 11953
+    },
+    "first_failure": "no visit of `CP`"
+   }
+  },
+  {
+   "metric": "time_above_2",
+   "endpoint": "CP",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "empty_window": 33,
+     "failed": 14,
+     "ok": 11953
+    },
+    "first_failure": "no visit of `CP`"
+   }
+  },
+  {
+   "metric": "grade_3",
+   "endpoint": "GRADE",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 14,
+     "ok": 11986
+    },
+    "first_failure": "no visit of `GRADE`"
+   }
+  },
+  {
+   "metric": "grade_episodes",
+   "endpoint": "GRADE",
+   "statuses": {
+    "observed": {
+     "ok": 60
+    },
+    "simulated": {
+     "failed": 14,
+     "ok": 11986
+    },
+    "first_failure": "no visit of `GRADE`"
+   }
+  }
+ ],
+ "subjects": 60,
+ "simulated_absent": 0,
+ "follow_up_ended": {
+  "observed": 0,
+  "simulated": 3661
+ },
+ "visits": {
+  "observed": 1363,
+  "simulated_first_replicate": 1440
+ },
+ "other_states": {},
+ "notes": [
+  "the replicates are simulated on a design of 1440 visits (the first replicate) where the observed data hold 1363: subject-level metrics read each simulated subject's own visits, a series view the observed records",
+  "follow-up ends at an event of `DROP`: no visit after it is read, observed or simulated (0 observed subjects, 3661 simulated subject-replicates had a later visit)",
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "67c0319620c9f857b60f8c38247dd77c77cf8d72d74f9c73b10e372de6b1788a",
+  "model_hash": "1548711db2a08f4030a7a540342837da7312854ff19902782949bf8513fbc1c3",
+  "simulation_seed": "287"
+ }
+}

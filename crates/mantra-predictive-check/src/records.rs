@@ -40,6 +40,7 @@ pub fn observed_records(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<Vec<CheckRecord>, String> {
+    population_prediction_is_defined(plan)?;
     let zero = vec![0.0; plan.eta_dimension()];
     let mut out = Vec::new();
     for subject in &population.subjects {
@@ -66,6 +67,31 @@ pub fn observed_records(
         }
     }
     Ok(out)
+}
+
+/// The refusal [`observed_records`] states: PRED is the prediction with the subject-level random
+/// effects at zero only on a single-level plan with no population mixture or FREM covariate block.
+/// An occasion plan once passed here, its kappas silently at zero (issue #324).
+fn population_prediction_is_defined(plan: &ExecutableModelPlan) -> Result<(), String> {
+    let structure =
+        mantra_engine::latent_structure(plan, "a predictive check").map_err(|e| e.to_string())?;
+    let refused = |what: &str| {
+        Err(format!(
+            "a predictive check is defined for single-level plans, whose population prediction is \
+             every random effect at zero; this plan has {what}, where PRED would need a declared \
+             definition this check does not make"
+        ))
+    };
+    if structure != mantra_engine::LatentStructure::SingleLevel {
+        return refused(&format!("{} random effects", structure.name()));
+    }
+    if plan.population_mixture.is_some() {
+        return refused("a population mixture");
+    }
+    if plan.frem().is_some() {
+        return refused("a FREM covariate block");
+    }
+    Ok(())
 }
 
 /// The dose times of a subject, ascending.

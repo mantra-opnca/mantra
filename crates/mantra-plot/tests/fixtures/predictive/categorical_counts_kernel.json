@@ -1,0 +1,255 @@
+{
+ "schema_version": "mantra.categorical-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "x": {
+   "kind": "time"
+  },
+  "binning": {
+   "kind": "binless",
+   "method": {
+    "kind": "kernel_proportion",
+    "bandwidth": {
+     "kind": "silverman"
+    }
+   },
+   "grid_points": 25
+  },
+  "categories": {
+   "kind": "counts",
+   "maximum": 4
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "doses and sampling as recorded; no dropout",
+  "failure_policy": "keep_in_denominator"
+ },
+ "request_digest": "sha256:6c14019f8d459461b599f8a7f516c6226bbc9f08c5dea1ca443a93d4f33ea142",
+ "endpoint": "DV",
+ "time_unit": "h",
+ "replicates": 200,
+ "categories": [
+  "0",
+  "1",
+  "2",
+  "3",
+  ">= 4"
+ ],
+ "strata": [
+  {
+   "name": "all",
+   "binless": {
+    "records": 315,
+    "observed_counts": [
+     207,
+     55,
+     25,
+     14,
+     14
+    ],
+    "points": [
+     {
+      "x": 0.29,
+      "effective_records": 50.977474274624036,
+      "proportions": [
+       {
+        "category": "0",
+        "observed": 0.1951061690411348,
+        "median": 0.283434644377806,
+        "lower": 0.1901027325183053,
+        "upper": 0.3904185734669767,
+        "defined_replicates": 200
+       },
+       {
+        "category": "1",
+        "observed": 0.3565215840622028,
+        "median": 0.2579884701581616,
+        "lower": 0.1652302619721959,
+        "upper": 0.3601443968684081,
+        "defined_replicates": 200
+       },
+       {
+        "category": "2",
+        "observed": 0.16743324173227436,
+        "median": 0.1880738301982322,
+        "lower": 0.08499078205854435,
+        "upper": 0.27039429735753157,
+        "defined_replicates": 200
+       },
+       {
+        "category": "3",
+        "observed": 0.18447155104775323,
+        "median": 0.11223332699898586,
+        "lower": 0.048747360417296,
+        "upper": 0.1861852408167433,
+        "defined_replicates": 200
+       },
+       {
+        "category": ">= 4",
+        "observed": 0.09646745411663492,
+        "median": 0.15740331991697665,
+        "lower": 0.08888480170154273,
+        "upper": 0.24712671426462296,
+        "defined_replicates": 200
+       }
+      ]
+     },
+     {
+      "x": 1.27625,
+      "effective_records": 63.12123594920944,
+      "proportions": [
+       {
+        "category": "0",
+        "observed": 0.18922946210834593,
+        "median": 0.2734156921685133,
+        "lower": 0.19595101532659817,
+        "upper": 0.3659170654664171,
+        "defined_replicates": 200
+       },
+       {
+        "category": "1",
+        "observed": 0.36778339265697807,
+        "median": 0.26022353761676015,
+        "lower": 0.18075741990156866,
+        "upper": 0.3513112778276307,
+        "defined_replicates": 200
+       },
+       {
+        "category": "2",
+        "observed": 0.16815564272664937,
+        "median": 0.18967510895167405,
+        "lower": 0.09800871972186267,
+        "upper": 0.26760778936602425,
+        "defined_replicates": 200
+       },
+       {
+        "category": "3",
+        "observed": 0.17557215261833434,
+        "median": 0.11412770142310905,
+        "lower": 0.054604686494650556,
+        "upper": 0.18087767725616385,
+        "defined_replicates": 200
+       },
+       {
+        "category": ">= 4",
+        "observed": 0.09925934988969166,
+        "median": 0.1555505575665212,
+        "lower": 0.08999851306158584,
+        "upper": 0.23943854468555673,
+        "defined_replicates": 200
+       }
+      ]
+     },
+     {
+      "x": 2.2625,
+      "effective_records": 77.1648769916627,
+      "proportions": [
+       {
+        "category": "0",
+        "observed": 0.19989946873418443,
+        "median": 0.2742205665692066,
+        "lower": 0.20414507486608371,
+        "upper": 0.361167153260008,
+        "defined_replicates": 200
+       },
+       {
+        "category": "1",
+        "observed": 0.3625400494714512,
+        "median": 0.2643992886240844,
+        "lower": 0.19233076108814032,
+        "upper": 0.3393765519938124,
+        "defined_replicates": 200
+       },
+       {
+        "category": "2",
+        "observed": 0.16948733360021226,
+        "median": 0.19258083649916752,
+        "lower": 0.10686970118365814,
+        "upper": 0.2544738195664702,
+        "defined_replicates": 200
+       },
+       {
+        "category": "3",
+        "observed": 0.16371767142535606,
+        "median": 0.11176146235980275,
+        "lower": 0.05974510808808828,
+        "upper": 0.1785460801836575,
+        "defined_replicates": 200
+       },
+       {
+        "category": ">= 4",
+        "observed": 0.10435547676879603,
+        "median": 0.1465096602280464,
+        "lower": 0.09292276461972782,
+        "upper": 0.223676625245823,
+        "defined_replicates": 200
+       }
+      ]
+     },
+     {
+      "x": 3.2487500000000002,
+      "effective_records": 88.88031169171794,
+      "proportions": [
+       {
+        "category": "0",
+        "observed": 0.23418815845417726,
+        "median": 0.29157710281823945,
+        "lower": 0.22069367358337472,
+        "upper": 0.3696704595420245,
+        "defined_replicates": 200
+       },
+       {
+        "category": "1",
+        "observed": 0.3319898186017943,
+        "median": 0.27503839018318527,
+        "lower": 0.21172390164429555,
+        "upper": 0.3457438822147426,
+        "defined_replicates": 200
+       },
+       {
+        "category": "2",
+        "observed": 0.17393013663378143,
+        "median": 0.18539017538693675,
+        "lower": 0.10961962838728294,
+        "upper": 0.25403789954003164,
+        "defined_replicates": 200
+       },
+       {
+        "category": "3",
+        "observed": 0.14800361533564388,
+        "median": 0.10652986724383887,
+        "lower": 0.05968072306794254,
+        "upper": 0.17272387926721844,
+        "defined_replicates": 200
+       },
+       {
+        "category": ">= 4",
+        "observed": 0.11188827097460319,
+        "median": 0.1322954115893809,
+        "lower": 0.0809305924870505,
+        "upper": 0.19871184133885547,
+        "defined_replicates": 200
+       }
+      ]
+     }
+    ],
+    "smoothing": {
+     "method": "kernel_proportion",
+     "bandwidth": 1.9701513070913292
+    },
+    "simulated_expected": 63000,
+    "simulated_absent": 0
+   }
+  }
+ ],
+ "other_states": {},
+ "notes": [
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "8e5f52c9715a277a780c22754b9106230ae5e00fab83347c83759da1846cdb70",
+  "model_hash": "904536059429abf805f9e06cca1f300d4bf4a57fbdd818a1150eb2a3cd289c94",
+  "simulation_seed": "87"
+ }
+}

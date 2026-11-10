@@ -516,7 +516,7 @@ pub fn percentiles_figure(summary: &NcaCheckSummary, bins: usize) -> Result<Figu
             })
             .count();
         figure.notes.push(format!(
-            "{name}: {} profiles, {outside} outside their {}% simulated interval (expected about {:.1})",
+            "{name}: {} profiles, {outside} with a percentile outside the central {}% of their simulations (expected about {:.1})",
             values.len(),
             percent(summary.request.interval),
             values.len() as f64 * (1.0 - summary.request.interval)

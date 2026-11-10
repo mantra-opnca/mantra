@@ -299,7 +299,8 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
         let id = stage.header.stage_id.clone();
         return from_stage(path, &stage, Some(id));
     }
-    if value.get("stages").is_some() && value.get("authoritative_stage").is_some() {
+    // By schema: `authoritative_stage` is left out of a pipeline that has none (issue #324).
+    if schema == fit::pipeline::FIT_PIPELINE_RESULT_SCHEMA {
         let pipeline: fit::pipeline::PipelineResult = serde_json::from_value(value)?;
         let ran: Vec<(&str, &fit::stage::StageResult)> = pipeline
             .stages

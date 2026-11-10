@@ -242,6 +242,10 @@ impl VpcRequest {
         if self.design_assumptions.trim().is_empty() {
             out.push("design_assumptions: say what the simulations assume of dosing, sampling and dropout".into());
         }
+        // As the categorical request holds it: a bin of no record has no percentile (issue #324).
+        if self.minimum_records == 0 {
+            out.push("minimum_records: at least one".into());
+        }
         match &self.binning {
             Binning::Edges { edges, .. } => {
                 if edges.len() < 2
