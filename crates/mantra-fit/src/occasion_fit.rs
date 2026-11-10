@@ -410,6 +410,11 @@ pub struct OccasionFitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// Which parameters and random-effect groups this fit held at their declared value (issue #199,
+    /// read by the occasion fitter under issue #325), reconstructed from the fitted plan's own held
+    /// annotations; `None` for a fit that held nothing, so such a result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
     /// The audit of every subject's conditional Hessian at the fitted point (issue #271): the
     /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
     /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.
@@ -1406,6 +1411,7 @@ default; omega/pi fallback step {fallback_step:e})"
                 config.inner.label()
             )
         }),
+        held: model.held_parameter_request(),
         model: model.model.clone(),
         objective: current_obj,
         converged,
@@ -2252,7 +2258,9 @@ pub(crate) mod tests {
                 value("V"),
             ),
             (
-                HeldTarget::Parameter { id: id("SIGMA_ADD") },
+                HeldTarget::Parameter {
+                    id: id("SIGMA_ADD"),
+                },
                 iov_plan(START.0, START.1, START.2, START.3, value("SIGMA_ADD")),
                 read_sigma,
                 value("SIGMA_ADD"),

@@ -213,7 +213,7 @@ fn what_a_structured_fit_would_not_read_is_refused_by_name() {
             &["--optimizer", "joint-simultaneous"],
             "joint-simultaneous fits single-level plans only",
         ),
-        (&occasion, &["--held-request", "x.json"], "--held-request"),
+        (&group, &["--held-request", "x.json"], "--held-request"),
         (
             &occasion,
             &["--eta-predictor", "accepted-step"],
@@ -495,5 +495,98 @@ fn a_population_search_fits_a_structured_plan_and_bundles_its_archive() {
         .collect();
     assert!(kinds.contains(&"global_search_request"), "{kinds:?}");
     assert!(kinds.contains(&"global_search_archive"), "{kinds:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #325: the occasion fitter reads a held request. A held structural parameter and a held
+/// covariance cell stay at their declared numbers in the fitted model, the result carries the
+/// request, and the uncertainty step the fit would run is refused by name rather than putting a
+/// standard error on a held number (the fit is kept, issue #323).
+#[test]
+fn an_occasion_fit_reads_a_held_request_and_names_the_uncertainty_it_cannot_report() {
+    let dir = scratch("occasion-held");
+    let cases = [
+        (
+            r#"{"kind":"parameter","id":"V"}"#,
+            "V is held at its declared value",
+        ),
+        (
+            r#"{"kind":"covariance_cell","block":"IIV","effects":["ETA_CL","ETA_V"]}"#,
+            "the cell is held at its declared value",
+        ),
+        (
+            r#"{"kind":"correlation_cell","block":"IIV","effects":["ETA_CL","ETA_V"]}"#,
+            "the correlation is held",
+        ),
+    ];
+    for (index, (target, what)) in cases.iter().enumerate() {
+        let request = dir.join(format!("held{index}.json"));
+        fs::write(
+            &request,
+            format!(
+                r#"{{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[{target}]}}"#
+            ),
+        )
+        .unwrap();
+        let out = dir.join(format!("fit{index}.json"));
+        let output = mantra(&[
+            "fit",
+            OCCASION_MODEL,
+            OCCASION_EVENTS,
+            "--held-request",
+            request.to_str().unwrap(),
+            "--max-iterations",
+            "6",
+            "--output",
+            out.to_str().unwrap(),
+        ]);
+        assert!(
+            output.status.success(),
+            "{what}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let result = read(&out);
+        let body = result.get("result").unwrap_or(&result);
+        assert_eq!(
+            body["held"]["held"].as_array().map(Vec::len),
+            Some(1),
+            "{what}"
+        );
+        let unavailable = body["uncertainty_unavailable"].as_str().unwrap_or("");
+        assert!(
+            unavailable.contains("holds parameters"),
+            "{what}: the uncertainty step's own error names the gap: {unavailable:?}"
+        );
+        let model = &body["model"];
+        let declared = read(&root().join(OCCASION_MODEL));
+        let cov = |m: &Value| m["random_effects"][0]["covariance"].clone();
+        if target.contains("covariance_cell") {
+            assert_eq!(
+                cov(model)[1][0],
+                cov(&declared["scientific_model"])[1][0],
+                "{what}"
+            );
+        } else if target.contains("\"parameter\"") {
+            let value = |m: &Value| {
+                m["parameters"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|p| p["id"] == "V")
+                    .unwrap()["value"]
+                    .clone()
+            };
+            assert_eq!(value(model), value(&declared["scientific_model"]), "{what}");
+        } else {
+            let omega = cov(model);
+            let rho = omega[1][0].as_f64().unwrap()
+                / (omega[0][0].as_f64().unwrap() * omega[1][1].as_f64().unwrap()).sqrt();
+            let declared_omega = cov(&declared["scientific_model"]);
+            let declared_rho = declared_omega[1][0].as_f64().unwrap()
+                / (declared_omega[0][0].as_f64().unwrap() * declared_omega[1][1].as_f64().unwrap())
+                    .sqrt();
+            assert!((rho - declared_rho).abs() < 1e-12, "{what}: {rho}");
+        }
+    }
     let _ = fs::remove_dir_all(&dir);
 }

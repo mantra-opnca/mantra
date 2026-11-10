@@ -233,7 +233,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         "the structured parameter uncertainty",
     )?;
     let (source_model_hash, fitted_model_hash, model) =
-        compile_unheld_fit(package, &fit.model, population)?;
+        compile_unheld_fit(package, &fit.model, fit.held.as_ref(), population)?;
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "estimate_occasion_parameter_uncertainty needs an occasion-level random-effect \

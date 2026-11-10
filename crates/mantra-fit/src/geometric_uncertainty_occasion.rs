@@ -137,6 +137,15 @@ impl<'a> OccasionMetricField<'a> {
     ) -> Result<Self> {
         // Its residual block is every residual parameter's, which a relation between residual
         // parameters' dependent (issue #98) is not.
+        if model.has_any_held_parameters() {
+            return Err(MantraError::Unsupported(
+                "the occasion parameter-uncertainty report of a fit that holds parameters is not \
+                 built yet (issue #325): its natural-parameter rows and Jacobian are laid over \
+                 every parameter, and a report with a held parameter free would put a standard \
+                 error on a number nothing estimated; fit with --no-uncertainty, or hold nothing"
+                    .into(),
+            ));
+        }
         model.reject_any_held("OccasionMetricField::new")?;
         if model.occasion_block.is_none() {
             return Err(MantraError::Validation(

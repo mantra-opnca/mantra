@@ -6966,8 +6966,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 None => flag_latent_settings,
             };
             if structure != engine::LatentStructure::SingleLevel {
+                // The occasion fitter reads a held request (issue #325); the others do not yet.
+                let held_given =
+                    held_request.is_some() && structure != engine::LatentStructure::Occasion;
                 for (given, flag) in [
-                    (held_request.is_some(), "--held-request"),
+                    (held_given, "--held-request"),
                     (output_trace_request.is_some(), "--output-trace-request"),
                     (latent_seed.is_some(), "--latent-seed"),
                 ] {

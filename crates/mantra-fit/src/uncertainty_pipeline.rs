@@ -248,19 +248,21 @@ pub(crate) fn escalate_ridge_shaped<F: MetricFieldAdapter>(
     })
 }
 
-/// Recompiles a fitted model that carries no held declaration (every structured fitter rejects
-/// one explicitly, so its result has none to re-apply): validates the package and that the fit
-/// has its structure, and returns the source and fitted semantic hashes with the fitted plan.
+/// Recompiles a fitted model with the held declaration its result carries re-applied (`None` for
+/// a structured fitter that reads none: the group fitters so far, issue #325): validates the
+/// package and that the fit has its structure, and returns the source and fitted semantic hashes
+/// with the fitted plan.
 ///
 /// Issue #60, Stage 2: the recompiled plan needs its own classify-then-bind pass for
 /// series-backed covariates, a provable no-op for every model that reads no covariate.
 pub(crate) fn compile_unheld_fit(
     package: &ModelPackage,
     fitted: &ScientificModel,
+    held: Option<&mantra_model::held::HeldParameterRequest>,
     population: &SegmentedPopulation,
 ) -> Result<(String, String, ExecutableModelPlan)> {
     package.validate()?;
-    validate_fit_structure(&package.scientific_model, fitted, None)?;
+    validate_fit_structure(&package.scientific_model, fitted, held)?;
 
     let source_model_hash = package.semantic_hash()?;
     let mut fitted_package = package.clone();
@@ -269,6 +271,18 @@ pub(crate) fn compile_unheld_fit(
     let model = fitted_package.compile()?;
     let model =
         mantra_engine::covariates::bind_series_backed_covariates(model, &population.declarations)?;
+    // The hold the fit ran under is re-applied, never dropped: a report of the held fit with its
+    // held parameters free would put a standard error on a number nothing estimated.
+    let model = match held {
+        Some(request) => {
+            let resolved = mantra_model::held::resolve_held_parameters(
+                &fitted_package.scientific_model,
+                request,
+            )?;
+            model.with_held_parameters(&resolved)?
+        }
+        None => model,
+    };
     Ok((source_model_hash, fitted_model_hash, model))
 }
 

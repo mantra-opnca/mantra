@@ -238,7 +238,7 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
         "the structured parameter uncertainty",
     )?;
     let (source_model_hash, fitted_model_hash, model) =
-        compile_unheld_fit(package, &fit.model, population)?;
+        compile_unheld_fit(package, &fit.model, None, population)?;
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "estimate_group_chain_parameter_uncertainty needs a group-level random-effect \
