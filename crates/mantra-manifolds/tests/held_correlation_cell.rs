@@ -58,7 +58,11 @@ fn two_by_two_closed_form() {
             .unwrap(),
     );
     let (l00, l11): (f64, f64) = (0.9, 0.7);
-    let point = SpdPoint::from_pattern_coordinates(&pattern, &[l00.ln(), l11.ln()]).unwrap();
+    let point = SpdPoint::from_pattern_coordinates(
+        &pattern,
+        &[mantra_types::math::ln(l00), mantra_types::math::ln(l11)],
+    )
+    .unwrap();
     let t = rho / (1.0f64 - rho * rho).sqrt();
     assert!((point.lower()[1][0] - t * l11).abs() < 1e-15);
     assert!((correlation(point.matrix(), 1, 0) - rho).abs() < 1e-15);

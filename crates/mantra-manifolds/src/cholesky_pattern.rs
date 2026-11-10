@@ -186,7 +186,7 @@ impl CholeskyPattern {
                         cell.i, cell.j
                     )));
                 }
-                if !(cell.value.abs() < 1.0) {
+                if cell.value.is_nan() || cell.value.abs() >= 1.0 {
                     return Err(MantraError::Validation(format!(
                         "held correlation ({}, {}) is {}, which is not strictly between -1 and 1",
                         cell.i, cell.j, cell.value
@@ -349,6 +349,11 @@ impl CholeskyPattern {
     }
 }
 
+/// `rho / sqrt(1 - rho^2)`: the length of `L_ij` in rows of unit remainder.
+pub(crate) fn correlation_ratio(rho: f64) -> f64 {
+    rho / (1.0 - rho * rho).sqrt()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,9 +397,4 @@ mod tests {
         let dense = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         assert_eq!(pattern.restrict(&dense).unwrap(), dense.to_vec());
     }
-}
-
-/// `rho / sqrt(1 - rho^2)`: the length of `L_ij` in rows of unit remainder.
-pub(crate) fn correlation_ratio(rho: f64) -> f64 {
-    rho / (1.0 - rho * rho).sqrt()
 }
