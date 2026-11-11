@@ -52,6 +52,7 @@ pub mod matrix_exponential;
 mod matrix_exponential_lanes;
 mod michaelis_menten;
 pub mod mixture_classification;
+pub mod model_events;
 pub mod objective_decomposition;
 pub mod observation_law;
 pub mod observed_lag;
@@ -883,6 +884,12 @@ pub fn reject_leaf_reads_without_derivative_support(
 /// decision probes solve every segment with the subject's initial `fixed` map, so such a plan would
 /// silently read its first values throughout. An explicit, path-named error instead.
 pub fn reject_time_varying_inputs(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if !model.model_events.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not carry model-triggered events (issue #194): their generated \
+instants are stops of the subject-level generic_ode solves, which this entry point does not make"
+        )));
+    }
     let clocks;
     let what = if let Some(value) = model.processed.first() {
         clocks = format!(

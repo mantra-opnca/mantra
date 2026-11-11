@@ -711,6 +711,14 @@ pub(crate) struct AnchorReader {
 }
 
 impl AnchorReader {
+    /// A reader that is a model event rule (issue #194).
+    pub(crate) fn for_model_events(describe: &str) -> Self {
+        Self {
+            op: "model_events".into(),
+            describe: describe.into(),
+        }
+    }
+
     fn of(compiled: &CompiledClock) -> Self {
         Self {
             op: compiled.leaf.op().to_string(),
@@ -727,14 +735,30 @@ pub(crate) fn anchor_instants(
     selection: AnchorSelect,
     compiled: &AnchorReader,
 ) -> Result<Vec<f64>> {
-    let mut instants = Vec::new();
+    Ok(anchor_matches(plan, subject, anchor, selection, compiled)?
+        .into_iter()
+        .map(|(instant, _)| instant)
+        .collect())
+}
+
+/// The instants of every record of `subject` that `anchor` matches, each with the source row of
+/// the record that makes it (`None` for the state start, which no record carries), in the order
+/// `selection` counts them (issue #194 reads the row as a generated event's provenance).
+pub(crate) fn anchor_matches(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    anchor: &TimeAnchor,
+    selection: AnchorSelect,
+    compiled: &AnchorReader,
+) -> Result<Vec<(f64, Option<usize>)>> {
+    let mut instants: Vec<(f64, Option<usize>)> = Vec::new();
     match anchor {
-        TimeAnchor::StateStart => instants.push(subject.state_start()),
+        TimeAnchor::StateStart => instants.push((subject.state_start(), None)),
         TimeAnchor::Marker { series } => {
             for record in &subject.events {
                 if let EventKind::SeriesEvent { series: id, .. } = &record.event {
                     if id == series {
-                        instants.push(record.time);
+                        instants.push((record.time, Some(record.source_row)));
                     }
                 }
             }
@@ -753,7 +777,7 @@ pub(crate) fn anchor_instants(
                     .occasions
                     .iter()
                     .filter(|occasion| occasion.trigger_source_row.is_some())
-                    .map(|occasion| occasion.start_time),
+                    .map(|occasion| (occasion.start_time, occasion.trigger_source_row)),
             );
         }
         TimeAnchor::PeriodStart => {
@@ -772,7 +796,7 @@ pub(crate) fn anchor_instants(
                         .occasions
                         .iter()
                         .filter(|period| period.trigger_source_row.is_some())
-                        .map(|period| period.start_time),
+                        .map(|period| (period.start_time, period.trigger_source_row)),
                 );
             }
         }
@@ -803,7 +827,7 @@ declare (issue #303)",
                     }
                 };
                 if matches {
-                    instants.push(record.time);
+                    instants.push((record.time, Some(record.source_row)));
                 }
             }
         }
@@ -825,12 +849,15 @@ declare (issue #303)",
                 if !route_matches(*administration, *route) || !tag_matches(anchor, tags) {
                     continue;
                 }
-                instants.push(match basis {
-                    DoseAnchorBasis::Record => record.time,
-                    DoseAnchorBasis::Administration => {
-                        record.time + data_lag(plan, record, *lag, compiled)?
-                    }
-                });
+                instants.push((
+                    match basis {
+                        DoseAnchorBasis::Record => record.time,
+                        DoseAnchorBasis::Administration => {
+                            record.time + data_lag(plan, record, *lag, compiled)?
+                        }
+                    },
+                    Some(record.source_row),
+                ));
             }
         }
         TimeAnchor::InfusionStart { administration, .. }
@@ -873,7 +900,10 @@ declare (issue #303)",
                     continue;
                 };
                 let begin = record.time + data_lag(plan, record, *lag, compiled)?;
-                instants.push(if end { begin + span } else { begin });
+                instants.push((
+                    if end { begin + span } else { begin },
+                    Some(record.source_row),
+                ));
             }
         }
         TimeAnchor::PreviousRecord | TimeAnchor::PreviousObservation { .. } => {}
@@ -885,7 +915,7 @@ declare (issue #303)",
         AnchorSelect::Index { .. } | AnchorSelect::Named(AnchorSelectName::First)
     );
     if !positional {
-        instants.sort_by(f64::total_cmp);
+        instants.sort_by(|a, b| f64::total_cmp(&a.0, &b.0));
     }
     Ok(instants)
 }

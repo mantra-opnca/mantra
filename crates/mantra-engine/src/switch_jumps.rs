@@ -38,6 +38,24 @@ use crate::covariates::SeriesCovariateBreakpoint;
 const SWITCH_STOP: &str = "__switch::";
 const DOSE_STOP: &str = "__dose::";
 const SPREAD_STOP: &str = "__spread::";
+const GENERATED_STOP: &str = "__generated::";
+/// Generated stops sort after every other stop at one time, in the schedule's own order, by an
+/// explicit row rather than by the stability of a sort (issue #194).
+const GENERATED_ROW_BASE: usize = usize::MAX / 2;
+
+/// A generated event's effect on the state (issue #194).
+#[derive(Debug, Clone)]
+enum GeneratedJump<T> {
+    Dose { index: usize, amount: T },
+    Reset { to: Vec<(usize, T)> },
+    Breakpoint,
+}
+
+#[derive(Debug, Clone)]
+struct GeneratedStop<T> {
+    time: T,
+    jump: GeneratedJump<T>,
+}
 
 /// A dose whose arrival is spread around its shifted time (`lag_spread`): `amount` into
 /// compartment `index` as a triangular input of total `width` centred on `center`, with corners at
@@ -100,6 +118,8 @@ pub(crate) struct Jumps<T> {
     switches: Vec<MovingSwitchInstant<T>>,
     doses: Vec<DelayedDose<T>>,
     spreads: Vec<SpreadDose<T>>,
+    /// The subject's generated events (issue #194) that reach the solve, in the schedule's order.
+    generated: Vec<GeneratedStop<T>>,
     /// Every deferred dose's administration instant, by its record's source row, including one
     /// that falls after the last record (issue #317: a processed window's edge may be cut there).
     administered: Vec<(usize, T)>,
@@ -151,6 +171,7 @@ impl<T: DualNumber> Jumps<T> {
             switches: Vec::new(),
             doses: Vec::new(),
             spreads: Vec::new(),
+            generated: Vec::new(),
             administered: Vec::new(),
             inputs,
             last,
@@ -173,42 +194,110 @@ impl<T: DualNumber> Jumps<T> {
                 T::constant(0.0, dimension),
             );
         }
-        if !model.has_moving_switches() {
-            return Ok(jumps);
-        }
-        let clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
-        let start = subject.state_start();
-        let side = |positive: bool| if positive { 1.0 } else { 0.0 };
-        for change in model.moving_switch_schedule(fixed, random, &clocks.pieces())? {
-            let id = mantra_model::switch_side_id(change.switch);
-            if change.time <= start {
-                // In force at the state start.
-                fixed.insert(id, T::constant(side(change.positive), dimension));
-                continue;
-            }
-            if change.time >= last {
-                continue;
-            }
-            breakpoints.push(SeriesCovariateBreakpoint {
-                time: change.time,
-                order: None,
-                source_row: usize::MAX,
-                id,
-                value: side(change.positive),
-                stop_only: false,
-            });
-            if let Some(instant) = change.instant {
-                let at = instant.time.value();
-                jumps.check_alone(at, "a switch")?;
-                if jumps.switches.iter().any(|other| other.time.value() == at) {
-                    return Err(jumps.one_sided(at, "a switch", "another switch"));
+        if model.has_moving_switches() {
+            let clocks = crate::clocks::SubjectClocks::resolve(model, subject)?;
+            let start = subject.state_start();
+            let side = |positive: bool| if positive { 1.0 } else { 0.0 };
+            for change in model.moving_switch_schedule(fixed, random, &clocks.pieces())? {
+                let id = mantra_model::switch_side_id(change.switch);
+                if change.time <= start {
+                    // In force at the state start.
+                    fixed.insert(id, T::constant(side(change.positive), dimension));
+                    continue;
                 }
-                push_stop(breakpoints, at, SWITCH_STOP, jumps.switches.len());
-                jumps.switches.push(instant);
+                if change.time >= last {
+                    continue;
+                }
+                breakpoints.push(SeriesCovariateBreakpoint {
+                    time: change.time,
+                    order: None,
+                    source_row: usize::MAX,
+                    id,
+                    value: side(change.positive),
+                    stop_only: false,
+                });
+                if let Some(instant) = change.instant {
+                    let at = instant.time.value();
+                    jumps.check_alone(at, "a switch")?;
+                    if jumps.switches.iter().any(|other| other.time.value() == at) {
+                        return Err(jumps.one_sided(at, "a switch", "another switch"));
+                    }
+                    push_stop(breakpoints, at, SWITCH_STOP, jumps.switches.len());
+                    jumps.switches.push(instant);
+                }
             }
+        }
+        if !model.model_events.is_empty() {
+            let schedule = crate::model_events::resolve_schedule(model, subject, fixed, random)?;
+            jumps.admit_generated(model, schedule, fixed, random, breakpoints)?;
         }
         crate::covariates::sort_breakpoints(breakpoints);
         Ok(jumps)
+    }
+
+    /// Adds the stops of the generated events (issue #194) that fall inside the subject's span:
+    /// each is a stop in `breakpoints` and a jump `cross_due` carries the state across, exactly
+    /// at every derivative order. A generated instant at a moving switch's instant is refused by
+    /// name; ties with supplied records were refused when the schedule was resolved.
+    fn admit_generated(
+        &mut self,
+        model: &ExecutableModelPlan,
+        schedule: crate::model_events::GeneratedSchedule<T>,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    ) -> Result<()> {
+        use crate::model_events::{GeneratedEffect, GeneratedStatus};
+        let dimension = fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension);
+        for event in schedule.events {
+            if event.status == GeneratedStatus::BeyondHorizon {
+                continue;
+            }
+            let at = event.time.value();
+            if self.switches.iter().any(|other| other.time.value() == at) {
+                return Err(self.one_sided(at, "a generated event", "a moving switch"));
+            }
+            let jump = match event.effect {
+                GeneratedEffect::Dose { index, amount, .. } => {
+                    GeneratedJump::Dose { index, amount }
+                }
+                GeneratedEffect::Reset { indices } => {
+                    let initial = model.initial_state_forward(fixed, random, dimension, at)?;
+                    GeneratedJump::Reset {
+                        to: indices
+                            .into_iter()
+                            .map(|index| {
+                                (
+                                    index,
+                                    crate::initial_state::amount_or_zero(
+                                        &initial, index, dimension,
+                                    ),
+                                )
+                            })
+                            .collect(),
+                    }
+                }
+                GeneratedEffect::Breakpoint => GeneratedJump::Breakpoint,
+            };
+            let number = self.generated.len();
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: at,
+                order: None,
+                source_row: GENERATED_ROW_BASE + number,
+                id: SemanticId(format!("{GENERATED_STOP}{number}")),
+                value: number as f64,
+                stop_only: true,
+            });
+            self.generated.push(GeneratedStop {
+                time: event.time,
+                jump,
+            });
+        }
+        Ok(())
     }
 
     /// Queues a dose resolved at its nominal record (at source row `row`) to be applied at its
@@ -232,6 +321,17 @@ impl<T: DualNumber> Jumps<T> {
             return Ok(());
         }
         let time = shifted;
+        if self
+            .generated
+            .iter()
+            .any(|event| event.time.value() == time.value())
+        {
+            return Err(self.one_sided(
+                time.value(),
+                "a dose at its shifted time",
+                "a generated event (issue #194)",
+            ));
+        }
         if time.has_derivatives() {
             self.check_alone(time.value(), "a dose whose lag is a model parameter")?;
             if self.switches.iter().any(|s| s.time.value() == time.value())
@@ -272,7 +372,10 @@ impl<T: DualNumber> Jumps<T> {
         if let Some(index) = id.0.strip_prefix(DOSE_STOP) {
             return Some(index.parse::<usize>().ok().map(|k| &self.doses[k].time));
         }
-        (id.0.starts_with(SWITCH_STOP) || id.0.starts_with(SPREAD_STOP)).then_some(None)
+        (id.0.starts_with(SWITCH_STOP)
+            || id.0.starts_with(SPREAD_STOP)
+            || id.0.starts_with(GENERATED_STOP))
+        .then_some(None)
     }
 
     /// Queues a dose resolved at its nominal record (at `record_time`) whose arrival is spread
@@ -381,7 +484,11 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
         fixed: &mut BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
     ) -> Result<()> {
-        if self.switches.is_empty() && self.doses.is_empty() && self.spreads.is_empty() {
+        if self.switches.is_empty()
+            && self.doses.is_empty()
+            && self.spreads.is_empty()
+            && self.generated.is_empty()
+        {
             return Ok(());
         }
         let dimension = compartments.first().map_or(0, DualNumber::dimension);
@@ -415,6 +522,38 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                             out[dose.index] = out[dose.index].add(&dose.amount);
                             out
                         })?;
+                } else if breakpoint.id.0.starts_with(GENERATED_STOP) {
+                    let event = &self.generated[index];
+                    match &event.jump {
+                        // A stop of the solver and nothing else: the state is the flow's.
+                        GeneratedJump::Breakpoint => {}
+                        GeneratedJump::Dose { index, amount } => {
+                            *compartments = sides.cross(
+                                &event.time,
+                                compartments,
+                                [Side::AS_IS, Side::AS_IS],
+                                |x| {
+                                    let mut out = x.to_vec();
+                                    out[*index] = out[*index].add(amount);
+                                    out
+                                },
+                            )?;
+                        }
+                        GeneratedJump::Reset { to } => {
+                            *compartments = sides.cross(
+                                &event.time,
+                                compartments,
+                                [Side::AS_IS, Side::AS_IS],
+                                |x| {
+                                    let mut out = x.to_vec();
+                                    for (index, value) in to {
+                                        out[*index] = value.clone();
+                                    }
+                                    out
+                                },
+                            )?;
+                        }
+                    }
                 } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
                     spread_due = true;
                     let corner = self.spreads[index / 3].corner(index % 3);
@@ -529,6 +668,12 @@ generic_ode solves carry",
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not carry a generic_ode switch whose instant moves with the \
 parameters (issue #303)"
+        )));
+    }
+    if !model.model_events.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not carry model-triggered events (issue #194), which only the \
+subject-level generic_ode solves carry"
         )));
     }
     Ok(())

@@ -172,11 +172,11 @@ fn every_unsupported_shape_is_refused_by_name() {
     // Triggers a model cannot start a rule on.
     let mut previous = rescue_rule();
     previous["trigger"] = json!({"kind": "record", "anchor": {"kind": "previous_record"},
-                                 "select": "each", "side": "after"});
+                                 "select": "each"});
     refused(with_events(json!([previous])), "previous_record");
     let mut start = rescue_rule();
     start["trigger"] = json!({"kind": "record", "anchor": {"kind": "state_start"},
-                              "select": "first", "side": "after"});
+                              "select": "first"});
     refused(with_events(json!([start])), "use the `state_start` trigger");
     // Duplicate ids.
     refused(

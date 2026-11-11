@@ -1,0 +1,605 @@
+//! Model-triggered events at execution (issue #194): the generated schedule of one subject.
+//!
+//! A plan's `model_events` rules (`mantra_model::model_events`) are resolved here, for one subject
+//! and one set of parameters, into a [`GeneratedSchedule`]: every event a rule emits, at a time
+//! that carries the parameters' derivatives, in one total order. The schedule is a pure function of
+//! the plan, the subject's canonical events and the parameters, so it is materialised before the
+//! solve and the same function drives execution, the trace and the tests.
+//!
+//! # Order
+//!
+//! Events are ordered by the key `(time, priority, rule position, ordinal, firing)`:
+//!
+//! - an earlier time first;
+//! - at one time a smaller `priority` first; two *different* rules at one time and one priority are
+//!   refused by name for the subject (an order nobody declared is an accident);
+//! - within a rule, events of one firing apply in declared order (`ordinal`), and the firings of a
+//!   rule that is triggered more than once apply in the order of their triggers;
+//! - equal-time identical doses are kept, never deduplicated: two doses are two doses.
+//!
+//! A generated event that falls at the time of any supplied record (an observation, a dose, a
+//! reset, a marker, a computed infusion end or a dose's data-lagged administration) is refused by
+//! name: whether the record sees the state before or after the event is not something the data or
+//! the model has said. A generated event after the subject's last record is traced as
+//! `beyond_horizon` and applied to nothing. A generated entry never carries a `source_row` of its
+//! own; its provenance names the trigger's record, when the trigger is one.
+
+use std::collections::BTreeMap;
+
+use mantra_data::SubjectEvents;
+use mantra_model::clocks::{AnchorSelect, AnchorSelectName, DoseAnchorBasis, TimeAnchor};
+use mantra_model::model_events::{
+    CompiledModelEvent, CompiledRule, CompiledTrigger, DelaySource, EventValueSource,
+    ModelEventAction, RecordSelect, RecordSelectName, RuleLifecycle,
+};
+use mantra_model::{DualNumber, ExecutableModelPlan, SemanticId};
+use mantra_types::{DoseAdministration, MantraError, Result};
+use serde::Serialize;
+
+use crate::clocks::{anchor_matches, AnchorReader};
+
+/// What a generated event does to the state, resolved to the component's own addressing.
+#[derive(Debug, Clone)]
+pub(crate) enum GeneratedEffect<T> {
+    /// An instantaneous dose of `amount` (already scaled by its bioavailability) into the
+    /// compartment `index`.
+    Dose {
+        administration: DoseAdministration,
+        index: usize,
+        amount: T,
+        bioavailability: Option<f64>,
+    },
+    /// Returns the compartments `indices` to their declared starting amounts.
+    Reset { indices: Vec<usize> },
+    /// A stop of the solver, with no change to the state.
+    Breakpoint,
+}
+
+/// Where a generated event came from.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TriggerIdentity {
+    /// `state_start`, `record` or `event`.
+    pub kind: &'static str,
+    /// The triggering record's source row, when the trigger is a record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_row: Option<usize>,
+    /// The instant the rule was triggered at.
+    pub time: f64,
+    /// The generated event that triggered it, when the trigger is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<ParentEvent>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ParentEvent {
+    pub rule: String,
+    pub ordinal: u32,
+    pub firing: u32,
+}
+
+/// Whether a generated event reaches the solve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeneratedStatus {
+    /// Applied at its time.
+    Applied,
+    /// After the subject's last record: traced, applied to nothing.
+    BeyondHorizon,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct GeneratedEvent<T> {
+    pub rule: usize,
+    pub rule_id: String,
+    pub ordinal: u32,
+    pub firing: u32,
+    pub priority: i32,
+    /// The instant, carrying the parameters' derivatives at every order of the solve.
+    pub time: T,
+    pub effect: GeneratedEffect<T>,
+    pub trigger: TriggerIdentity,
+    pub status: GeneratedStatus,
+}
+
+/// One subject's generated events, in the total order.
+#[derive(Debug, Clone)]
+pub(crate) struct GeneratedSchedule<T> {
+    pub subject: String,
+    pub events: Vec<GeneratedEvent<T>>,
+}
+
+/// The firing of a rule: the instant it was triggered at and where that came from.
+struct Firing<T> {
+    time: T,
+    identity: TriggerIdentity,
+}
+
+fn refuse_subject(subject: &SubjectEvents, rule: &str, why: impl std::fmt::Display) -> MantraError {
+    MantraError::Validation(format!(
+        "subject {}: model event rule {rule}: {why} (issue #194)",
+        subject.subject.0
+    ))
+}
+
+/// Resolves the plan's model events for `subject` at the parameters `fixed` and `random`.
+pub(crate) fn resolve_schedule<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<GeneratedSchedule<T>> {
+    let rules = &plan.model_events.rules;
+    let dimension = fixed
+        .values()
+        .chain(random.values())
+        .next()
+        .map_or(0, DualNumber::dimension);
+    let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
+    let start = subject.state_start();
+    let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel else {
+        return Err(MantraError::Unsupported(
+            "model events execute on a generic_ode component only (issue #194)".into(),
+        ));
+    };
+    let no_state = BTreeMap::new();
+    let value_of = |id: &SemanticId| -> Result<T> {
+        plan.evaluate_individual_with_state(id, fixed, random, &no_state)
+    };
+    let mut generated: Vec<GeneratedEvent<T>> = Vec::new();
+    // The firings each rule's events cause, by rule position, for a rule triggered by an event.
+    let mut emitted: Vec<Vec<GeneratedEvent<T>>> = Vec::new();
+    for rule in rules {
+        let firings = firings_of(plan, subject, rule, &emitted, dimension, start)?;
+        let mut mine: Vec<GeneratedEvent<T>> = Vec::new();
+        for (firing_index, firing) in firings.iter().enumerate() {
+            for spec in &rule.events {
+                let delay = delay_of(rule, spec, &value_of, dimension, subject)?;
+                let time = firing.time.add(&delay);
+                if !time.value().is_finite() || time.value() <= firing.time.value() {
+                    return Err(refuse_subject(
+                        subject,
+                        &rule.id.0,
+                        format!(
+                            "event {} evaluates to a delay of {} after its trigger at {}: a \
+                             generated event is strictly after its trigger",
+                            spec.ordinal,
+                            time.value() - firing.time.value(),
+                            firing.time.value()
+                        ),
+                    ));
+                }
+                let effect = effect_of(plan, ode, rule, spec, &value_of, dimension, subject)?;
+                let status = if time.value() > last {
+                    GeneratedStatus::BeyondHorizon
+                } else {
+                    GeneratedStatus::Applied
+                };
+                mine.push(GeneratedEvent {
+                    rule: rule.position,
+                    rule_id: rule.id.0.clone(),
+                    ordinal: spec.ordinal,
+                    firing: firing_index as u32,
+                    priority: rule.priority,
+                    time,
+                    effect,
+                    trigger: firing.identity.clone(),
+                    status,
+                });
+            }
+        }
+        generated.extend(mine.iter().cloned());
+        emitted.push(mine);
+    }
+    let supplied = supplied_instants(plan, subject)?;
+    // Total order.
+    generated.sort_by(|a, b| {
+        a.time
+            .value()
+            .total_cmp(&b.time.value())
+            .then(a.priority.cmp(&b.priority))
+            .then(a.rule.cmp(&b.rule))
+            .then(a.ordinal.cmp(&b.ordinal))
+            .then(a.firing.cmp(&b.firing))
+    });
+    for event in &generated {
+        let at = event.time.value();
+        if event.time.value() < start {
+            return Err(refuse_subject(
+                subject,
+                &event.rule_id,
+                format!(
+                    "event {} falls at {at}, before the state start {start}",
+                    event.ordinal
+                ),
+            ));
+        }
+        if let Some(what) = supplied.iter().find(|(time, _)| *time == at) {
+            return Err(refuse_subject(
+                subject,
+                &event.rule_id,
+                format!(
+                    "event {} falls at {at}, together with {}; whether that record sees the state \
+                     before or after a generated event is not declared, so the tie is refused \
+                     (move the event or the record)",
+                    event.ordinal, what.1
+                ),
+            ));
+        }
+    }
+    for pair in generated.windows(2) {
+        let (a, b) = (&pair[0], &pair[1]);
+        if a.time.value() == b.time.value() && a.rule != b.rule && a.priority == b.priority {
+            return Err(refuse_subject(
+                subject,
+                &b.rule_id,
+                format!(
+                    "event {} falls at {}, the instant of event {} of rule {}, and the two rules \
+                     share priority {}: the order of two rules at one time and priority is \
+                     refused rather than left to declaration order; give them different \
+                     priorities",
+                    b.ordinal,
+                    b.time.value(),
+                    a.ordinal,
+                    a.rule_id,
+                    a.priority
+                ),
+            ));
+        }
+        // Two generated instants that coincide while moving differently: one is not the other's
+        // image under a parameter change, so the derivative there is one-sided.
+        if a.time.value() == b.time.value()
+            && a.time.subtract(&b.time).has_derivatives()
+            && (a.time.has_derivatives() || b.time.has_derivatives())
+        {
+            return Err(refuse_subject(
+                subject,
+                &b.rule_id,
+                format!(
+                    "events of rules {} and {} coincide at {} while moving differently with the \
+                     parameters; the derivative there is one-sided",
+                    a.rule_id,
+                    b.rule_id,
+                    a.time.value()
+                ),
+            ));
+        }
+    }
+    Ok(GeneratedSchedule {
+        subject: subject.subject.0.clone(),
+        events: generated,
+    })
+}
+
+/// The instants of the supplied records that a generated event may not share, each with what it is.
+fn supplied_instants(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<(f64, String)>> {
+    let mut instants: Vec<(f64, String)> = subject
+        .events
+        .iter()
+        .map(|record| {
+            (
+                record.time,
+                format!("the record at source row {}", record.source_row),
+            )
+        })
+        .collect();
+    let reader = AnchorReader::for_model_events("a model event's tie check");
+    let each = AnchorSelect::Named(AnchorSelectName::Last);
+    for (anchor, what) in [
+        (
+            TimeAnchor::Dose {
+                administration: None,
+                basis: DoseAnchorBasis::Administration,
+                tag: None,
+                level: None,
+            },
+            "the data-lagged administration of the dose at source row",
+        ),
+        (
+            TimeAnchor::InfusionEnd {
+                administration: None,
+                tag: None,
+                level: None,
+            },
+            "the end of the infusion of the dose at source row",
+        ),
+    ] {
+        for (time, row) in anchor_matches(plan, subject, &anchor, each, &reader)? {
+            instants.push((time, format!("{what} {}", row.map_or(0, |r| r))));
+        }
+    }
+    Ok(instants)
+}
+
+/// The firings of `rule`: one per matching occurrence of its trigger.
+fn firings_of<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    rule: &CompiledRule,
+    emitted: &[Vec<GeneratedEvent<T>>],
+    dimension: usize,
+    start: f64,
+) -> Result<Vec<Firing<T>>> {
+    match &rule.trigger {
+        CompiledTrigger::StateStart => Ok(vec![Firing {
+            time: T::constant(start, dimension),
+            identity: TriggerIdentity {
+                kind: "state_start",
+                source_row: None,
+                time: start,
+                parent: None,
+            },
+        }]),
+        CompiledTrigger::Record { anchor, select } => {
+            let positional = !matches!(select, RecordSelect::Named(RecordSelectName::Each));
+            let selection = if positional {
+                select
+                    .as_anchor_select()
+                    .expect("a positional selection has an anchor selector")
+            } else {
+                AnchorSelect::Named(AnchorSelectName::Last)
+            };
+            let reader = AnchorReader::for_model_events(&format!("rule {}", rule.id.0));
+            let mut matches = anchor_matches(plan, subject, anchor, selection, &reader)?;
+            matches = match select {
+                RecordSelect::Named(RecordSelectName::Each) => matches,
+                RecordSelect::Named(RecordSelectName::First) => {
+                    matches.into_iter().take(1).collect()
+                }
+                RecordSelect::Index { index } => matches
+                    .into_iter()
+                    .skip((*index as usize).saturating_sub(1))
+                    .take(1)
+                    .collect(),
+            };
+            if rule.lifecycle == RuleLifecycle::Once {
+                matches.truncate(1);
+            }
+            Ok(matches
+                .into_iter()
+                .map(|(time, row)| Firing {
+                    time: T::constant(time, dimension),
+                    identity: TriggerIdentity {
+                        kind: "record",
+                        source_row: row,
+                        time,
+                        parent: None,
+                    },
+                })
+                .collect())
+        }
+        CompiledTrigger::Event {
+            rule: parent,
+            ordinal,
+        } => {
+            let mut firings: Vec<Firing<T>> = emitted[*parent]
+                .iter()
+                .filter(|event| event.ordinal == *ordinal)
+                .map(|event| Firing {
+                    time: event.time.clone(),
+                    identity: TriggerIdentity {
+                        kind: "event",
+                        source_row: None,
+                        time: event.time.value(),
+                        parent: Some(ParentEvent {
+                            rule: event.rule_id.clone(),
+                            ordinal: event.ordinal,
+                            firing: event.firing,
+                        }),
+                    },
+                })
+                .collect();
+            if rule.lifecycle == RuleLifecycle::Once {
+                firings.truncate(1);
+            }
+            Ok(firings)
+        }
+    }
+}
+
+/// The delay of `spec` after its trigger: the sum of its terms, each a literal or an individual
+/// parameter carrying its derivatives.
+fn delay_of<T: DualNumber>(
+    rule: &CompiledRule,
+    spec: &CompiledModelEvent,
+    value_of: &dyn Fn(&SemanticId) -> Result<T>,
+    dimension: usize,
+    subject: &SubjectEvents,
+) -> Result<T> {
+    let mut total = T::constant(0.0, dimension);
+    for term in &spec.delay {
+        let value = match &term.source {
+            DelaySource::Literal { value } => T::constant(*value, dimension),
+            DelaySource::Individual { id } => {
+                let value = value_of(id)?;
+                if !value.value().is_finite() {
+                    return Err(refuse_subject(
+                        subject,
+                        &rule.id.0,
+                        format!("delay parameter {} is {}", id.0, value.value()),
+                    ));
+                }
+                value
+            }
+        };
+        total = total.add(&value.scale(term.coefficient));
+    }
+    Ok(total)
+}
+
+fn value_source<T: DualNumber>(
+    source: &EventValueSource,
+    value_of: &dyn Fn(&SemanticId) -> Result<T>,
+    dimension: usize,
+) -> Result<T> {
+    match source {
+        EventValueSource::Literal { value } => Ok(T::constant(*value, dimension)),
+        EventValueSource::Individual { id } => value_of(id),
+    }
+}
+
+/// What the event does, in the component's own addressing: the landing compartment of a dose, the
+/// compartments a reset returns to their starting amounts.
+fn effect_of<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    ode: &mantra_model::CompiledOdeComponent,
+    rule: &CompiledRule,
+    spec: &CompiledModelEvent,
+    value_of: &dyn Fn(&SemanticId) -> Result<T>,
+    dimension: usize,
+    subject: &SubjectEvents,
+) -> Result<GeneratedEffect<T>> {
+    match &spec.action {
+        ModelEventAction::Breakpoint => Ok(GeneratedEffect::Breakpoint),
+        ModelEventAction::Reset { compartments } => {
+            let named: Vec<String> = match compartments {
+                mantra_model::clocks::ResetCompartments::Every(_) => Vec::new(),
+                mantra_model::clocks::ResetCompartments::Named(names) => {
+                    names.iter().map(|id| id.0.clone()).collect()
+                }
+            };
+            let indices = crate::initial_state::reset_indices(plan, &named)?
+                .into_iter()
+                .filter(|index| *index < ode.compartments.len() - ode.quadratures)
+                .collect();
+            Ok(GeneratedEffect::Reset { indices })
+        }
+        ModelEventAction::Dose {
+            administration,
+            amount,
+            bioavailability,
+        } => {
+            let mut value = value_source(amount, value_of, dimension)?;
+            let mut fraction = None;
+            if let Some(bioavailability) = bioavailability {
+                let factor = value_source(bioavailability, value_of, dimension)?;
+                if !(factor.value().is_finite() && factor.value() >= 0.0) {
+                    return Err(refuse_subject(
+                        subject,
+                        &rule.id.0,
+                        format!("bioavailability is {}", factor.value()),
+                    ));
+                }
+                fraction = Some(factor.value());
+                value = value.multiply(&factor);
+            }
+            if !(value.value().is_finite() && value.value() >= 0.0) {
+                return Err(refuse_subject(
+                    subject,
+                    &rule.id.0,
+                    format!("a generated dose of {}", value.value()),
+                ));
+            }
+            let shape = match administration {
+                DoseAdministration::Iv => mantra_model::DoseShape::IvBolus,
+                DoseAdministration::Extravascular => {
+                    mantra_model::DoseShape::ExtravascularInstantaneous
+                }
+            };
+            match crate::ode::instantaneous_effect(ode, shape, value)? {
+                crate::ode::OdeDoseEffect::Jump { index, amount } => Ok(GeneratedEffect::Dose {
+                    administration: *administration,
+                    index,
+                    amount,
+                    bioavailability: fraction,
+                }),
+                _ => Err(MantraError::Unsupported(
+                    "a generated dose into a transit input is not supported (issue #194)".into(),
+                )),
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The trace
+// ---------------------------------------------------------------------------------------------
+
+/// One generated event as the trace states it.
+#[derive(Debug, Clone, Serialize)]
+pub struct GeneratedEventRecord {
+    pub subject: String,
+    pub time: f64,
+    pub kind: &'static str,
+    pub rule: String,
+    pub ordinal: u32,
+    pub firing: u32,
+    /// The position in the subject's total order of generated events.
+    pub rank: usize,
+    pub priority: i32,
+    pub trigger: TriggerIdentity,
+    pub status: GeneratedStatus,
+    /// The partial derivatives of the event time with respect to the evaluation's parameter
+    /// coordinates (first order), empty for a time that moves with none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub time_gradient: Vec<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub administration: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amount: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bioavailability: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compartment: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compartments: Option<Vec<usize>>,
+}
+
+impl<T: DualNumber> GeneratedSchedule<T> {
+    /// The trace of this schedule: one record per generated event in the total order.
+    pub(crate) fn report(&self) -> Vec<GeneratedEventRecord> {
+        self.events
+            .iter()
+            .enumerate()
+            .map(|(rank, event)| {
+                let mut record = GeneratedEventRecord {
+                    subject: self.subject.clone(),
+                    time: event.time.value(),
+                    kind: "breakpoint",
+                    rule: event.rule_id.clone(),
+                    ordinal: event.ordinal,
+                    firing: event.firing,
+                    rank,
+                    priority: event.priority,
+                    trigger: event.trigger.clone(),
+                    status: event.status,
+                    time_gradient: if event.time.has_derivatives() {
+                        event.time.gradient_vector()
+                    } else {
+                        Vec::new()
+                    },
+                    administration: None,
+                    amount: None,
+                    bioavailability: None,
+                    compartment: None,
+                    compartments: None,
+                };
+                match &event.effect {
+                    GeneratedEffect::Dose {
+                        administration,
+                        index,
+                        amount,
+                        bioavailability,
+                    } => {
+                        record.kind = "dose";
+                        record.administration = Some(match administration {
+                            DoseAdministration::Iv => "iv",
+                            DoseAdministration::Extravascular => "extravascular",
+                        });
+                        record.amount = Some(amount.value());
+                        record.bioavailability = *bioavailability;
+                        record.compartment = Some(*index);
+                    }
+                    GeneratedEffect::Reset { indices } => {
+                        record.kind = "reset";
+                        record.compartments = Some(indices.clone());
+                    }
+                    GeneratedEffect::Breakpoint => {}
+                }
+                record
+            })
+            .collect()
+    }
+}

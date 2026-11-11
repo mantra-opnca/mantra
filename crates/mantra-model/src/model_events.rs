@@ -6,7 +6,7 @@
 //!
 //! - **`state_start`**: the subject's state start;
 //! - **`record`**: an occurrence of a supplied record (a dose, marker, reset, infusion boundary),
-//!   selected and sided exactly as a #303 anchored clock selects one;
+//!   selected exactly as a #303 anchored clock selects one (`first`, the `index`th, or `each`);
 //! - **`event`**: a previous generated event of another rule (`rule`, `ordinal`), under a declared
 //!   causal order and finite termination (a rule may only name an earlier rule).
 //!
@@ -19,7 +19,7 @@ use mantra_types::{SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::clocks::{AnchorSelect, AnchorSide, ResetCompartments, TimeAnchor};
+use crate::clocks::{AnchorSelect, ResetCompartments, TimeAnchor};
 
 /// One declared rule.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -56,7 +56,6 @@ pub enum ModelEventTrigger {
     Record {
         anchor: TimeAnchor,
         select: RecordSelect,
-        side: AnchorSide,
     },
     /// Event `ordinal` of an earlier rule.
     Event {
@@ -198,7 +197,6 @@ pub enum CompiledTrigger {
     Record {
         anchor: TimeAnchor,
         select: RecordSelect,
-        side: AnchorSide,
     },
     Event {
         rule: usize,
@@ -337,11 +335,7 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         }
         let trigger = match &rule.trigger {
             ModelEventTrigger::StateStart => CompiledTrigger::StateStart,
-            ModelEventTrigger::Record {
-                anchor,
-                select,
-                side,
-            } => {
+            ModelEventTrigger::Record { anchor, select } => {
                 match anchor {
                     TimeAnchor::Dose { .. }
                     | TimeAnchor::InfusionStart { .. }
@@ -374,7 +368,6 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                 CompiledTrigger::Record {
                     anchor: anchor.clone(),
                     select: *select,
-                    side: *side,
                 }
             }
             ModelEventTrigger::Event { rule: parent, .. } if *parent == rule.id => {
