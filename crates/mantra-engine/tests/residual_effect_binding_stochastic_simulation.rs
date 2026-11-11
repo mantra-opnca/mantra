@@ -97,6 +97,7 @@ fn subject_level_model() -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
         id: SemanticId("residual-subject-binding-test".into()),
         parameters: vec![
             PopulationParameter {
@@ -286,6 +287,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
         id: SemanticId("residual-group-binding-test".into()),
         parameters: vec![
             PopulationParameter {

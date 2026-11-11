@@ -53,6 +53,7 @@ fn group_only_model() -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
         id: SemanticId("group-only-stochastic-test".into()),
         parameters: vec![
             PopulationParameter {

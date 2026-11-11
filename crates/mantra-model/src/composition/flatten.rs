@@ -1487,6 +1487,7 @@ pub fn flatten(
             .then_some(ModelInterface { inputs, outputs }),
         unit_definitions: unit_definitions.document().cloned(),
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
     };
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),

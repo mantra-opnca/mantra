@@ -69,6 +69,7 @@ fn group_model(
     ScientificModel {
         unit_definitions: None,
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
         id: SemanticId("group-fit-test".into()),
         parameters: vec![
             PopulationParameter {

@@ -41,6 +41,7 @@ fn group_model() -> ExecutableModelPlan {
     let model = ScientificModel {
         unit_definitions: None,
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
         id: SemanticId("group-joint-hessian-test".into()),
         parameters: vec![
             PopulationParameter {

@@ -1456,6 +1456,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             id: SemanticId("monte-carlo-group-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1665,6 +1666,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             id: SemanticId("monte-carlo-group-chain-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -2024,6 +2026,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             id: SemanticId("monte-carlo-group-occasion-test".into()),
             parameters: vec![
                 PopulationParameter {

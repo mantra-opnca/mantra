@@ -376,6 +376,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             id: SemanticId("group-membership-test".into()),
             parameters: vec![
                 PopulationParameter {

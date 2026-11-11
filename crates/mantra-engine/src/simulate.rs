@@ -1860,6 +1860,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -2029,6 +2030,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

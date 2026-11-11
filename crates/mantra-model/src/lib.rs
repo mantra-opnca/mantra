@@ -31,6 +31,7 @@ pub use mammillary_backend::{
 };
 pub mod mbma;
 pub mod metric_contract;
+pub mod model_events;
 pub mod mu_reference;
 pub mod parameter_relations;
 #[cfg(test)]
@@ -3060,6 +3061,12 @@ pub struct ScientificModel {
     /// the field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parameter_relations: Vec<parameter_relations::ParameterRelation>,
+    /// Rules that emit breakpoints, finite batches of future doses and state resets at times the
+    /// model computes (issue #194, [`model_events`]). Omitted by every package without one, whose
+    /// canonical form and semantic hash are unchanged; a reader that predates them refuses the
+    /// field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub model_events: Vec<model_events::ModelEventRule>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -27932,6 +27939,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
         scientific_model: ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30639,6 +30647,7 @@ got {a1}"
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30824,6 +30833,7 @@ got {a1}"
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31724,6 +31734,7 @@ got {a1}"
         let generic_model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31955,6 +31966,7 @@ got {a1}"
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -34560,6 +34572,7 @@ got {a1}"
         ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38437,6 +38450,7 @@ but the order-{} entry is {}",
         ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -39303,6 +39317,7 @@ but the order-{} entry is {}",
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

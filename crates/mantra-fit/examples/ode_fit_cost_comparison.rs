@@ -65,6 +65,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
     ScientificModel {
         unit_definitions: None,
         parameter_relations: Vec::new(),
+        model_events: Vec::new(),
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),

@@ -797,6 +797,46 @@
       ],
       "type": "object"
     },
+    "DelaySource": {
+      "description": "A delay: a literal in the spec's unit, or an individual parameter in that unit.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DepotCompartment": {
       "additionalProperties": false,
       "description": "One depot compartment of a `StructuralComponent::MammillaryLinear` component's absorption\ngraph, decaying first-order into `Central` — the generalization of the single first-order\n\"gut\" absorption compartment (still expressible as one `DepotCompartment` with\n`dosing: Bolus`) to multiple parallel depots (dual/multi-depot absorption, dose split by\n`dose_fraction`). `rate_constant` is the first-order outflow rate into `Central`.\n`dose_fraction` is required whenever more than one depot is eligible for the same\nadministered-dose event kind; it is not statically checked to sum to 1 across eligible\ntargets, since these are individual-parameter expressions that may vary by subject — see\n`validation/mammillary/`. Depots never target each other (no transit chains): see\n`StructuralComponent::MammillaryLinear`'s doc comment.",
@@ -1187,6 +1227,46 @@
         "after"
       ],
       "type": "string"
+    },
+    "EventValueSource": {
+      "description": "A value an emitted dose or reset reads.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "EveryCompartment": {
       "enum": [
@@ -5634,6 +5714,218 @@
         }
       ]
     },
+    "ModelEventAction": {
+      "description": "What an emitted event does.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An instantaneous dose into the model's declared dose compartment.",
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "$ref": "#/$defs/EventValueSource"
+            },
+            "bioavailability": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "administration",
+            "amount"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Returns compartments to their declared starting amounts.",
+          "properties": {
+            "compartments": {
+              "$ref": "#/$defs/ResetCompartments"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartments"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A stop of the solver where the model's piecewise dynamics are reevaluated, with no dose, no\nreset and no likelihood row.",
+          "properties": {
+            "kind": {
+              "const": "breakpoint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ModelEventRule": {
+      "additionalProperties": false,
+      "description": "One declared rule.",
+      "properties": {
+        "events": {
+          "description": "The events one firing emits, in declared order (a ordinal is the position in this list).",
+          "items": {
+            "$ref": "#/$defs/ModelEventSpec"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLifecycle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the rule fires. Omitted means once per matching trigger occurrence."
+        },
+        "priority": {
+          "description": "Breaks a tie between rules at one time: the smaller applies first. Two rules at one time and\none priority are refused for the subject.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "trigger": {
+          "$ref": "#/$defs/ModelEventTrigger"
+        }
+      },
+      "required": [
+        "id",
+        "trigger",
+        "events"
+      ],
+      "type": "object"
+    },
+    "ModelEventSpec": {
+      "additionalProperties": false,
+      "description": "One emitted event: a delay after the trigger and what happens there.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ModelEventAction"
+        },
+        "delay": {
+          "$ref": "#/$defs/DelaySource"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepeatSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many copies at `delay`, `2 * delay` ... when the batch is a regular series\n(`repeat` times, the spacing `interval` after the first). Expanded at compile time."
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "delay",
+        "unit",
+        "action"
+      ],
+      "type": "object"
+    },
+    "ModelEventTrigger": {
+      "description": "What starts a rule.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/TimeAnchor"
+            },
+            "kind": {
+              "const": "record",
+              "type": "string"
+            },
+            "select": {
+              "$ref": "#/$defs/RecordSelect"
+            },
+            "side": {
+              "$ref": "#/$defs/AnchorSide"
+            }
+          },
+          "required": [
+            "kind",
+            "anchor",
+            "select",
+            "side"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Event `ordinal` of an earlier rule.",
+          "properties": {
+            "kind": {
+              "const": "event",
+              "type": "string"
+            },
+            "ordinal": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "ordinal"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ModelInterface": {
       "additionalProperties": false,
       "description": "A model package's interface (issue #34): what a composition (`mantra.model-composition`) may\nconnect, and nothing else. A composition reaches a child only through these ports, never into\nits states or parameters directly, so a child keeps its meaning whatever it is composed with.",
@@ -7581,6 +7873,34 @@
       ],
       "type": "object"
     },
+    "RecordSelect": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordSelectName"
+        },
+        {
+          "properties": {
+            "index": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "index"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Which occurrences of a record anchor trigger a rule: the first, the `index`th (from 1), or each."
+    },
+    "RecordSelectName": {
+      "enum": [
+        "first",
+        "each"
+      ],
+      "type": "string"
+    },
     "ReferenceDose": {
       "description": "One dose of a reference cycle, at `offset` into the cycle.",
       "oneOf": [
@@ -7843,6 +8163,25 @@
       ],
       "type": "string"
     },
+    "RepeatSpec": {
+      "additionalProperties": false,
+      "description": "A regular series: `count` events, the `k`th at `delay + k * interval` (`k` from 0).",
+      "properties": {
+        "count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "interval": {
+          "$ref": "#/$defs/DelaySource"
+        }
+      },
+      "required": [
+        "count",
+        "interval"
+      ],
+      "type": "object"
+    },
     "ResetCompartments": {
       "anyOf": [
         {
@@ -7894,6 +8233,21 @@
         "finite"
       ],
       "type": "object"
+    },
+    "RuleLifecycle": {
+      "description": "How often a rule fires.",
+      "oneOf": [
+        {
+          "const": "once",
+          "description": "At the first matching occurrence only.",
+          "type": "string"
+        },
+        {
+          "const": "per_anchor",
+          "description": "At every matching occurrence of a `record` trigger (the default for `select: each`).",
+          "type": "string"
+        }
+      ]
     },
     "ScientificModel": {
       "additionalProperties": false,
@@ -7981,6 +8335,13 @@
           "description": "Lumped-eta IOV declarations (issue #183): empty for every model that doesn't use it,\nincluding every pre-existing fixture, so `random_effects`-only code paths and the\nsemantic hash are unaffected — same zero-cost-when-unused precedent as\n`RandomEffectBlock.same`.",
           "items": {
             "$ref": "#/$defs/IovLumpedDeclaration"
+          },
+          "type": "array"
+        },
+        "model_events": {
+          "description": "Rules that emit breakpoints, finite batches of future doses and state resets at times the\nmodel computes (issue #194, [`model_events`]). Omitted by every package without one, whose\ncanonical form and semantic hash are unchanged; a reader that predates them refuses the\nfield.",
+          "items": {
+            "$ref": "#/$defs/ModelEventRule"
           },
           "type": "array"
         },

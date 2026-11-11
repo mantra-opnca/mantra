@@ -982,6 +982,7 @@ mod tests {
         let model = ScientificModel {
             unit_definitions: None,
             parameter_relations: Vec::new(),
+            model_events: Vec::new(),
             id: SemanticId("group-metric-field-test".into()),
             parameters,
             random_effects: vec![
