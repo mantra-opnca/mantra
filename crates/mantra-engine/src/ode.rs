@@ -5411,6 +5411,18 @@ per occasion group, not per (occasion, period) pair"
     let mut active_group = lowered.groups.first().copied().unwrap_or(0);
     let mut active_period_group = periods.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group, active_period_group);
+    // The model's generated events (issue #194), each resolved under the occasion and period of
+    // its trigger's record, and carried as stops and exact jumps.
+    let jumps = occasion_generated_jumps(
+        model,
+        subject,
+        &lowered,
+        &periods,
+        &fixed,
+        &random,
+        &seed_random,
+        &mut breakpoints,
+    )?;
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105), never carried from an earlier occasion or period.
     let initial = model.initial_state_forward(&fixed, &random, 0, subject.state_start())?;
@@ -5442,6 +5454,18 @@ per occasion group, not per (occasion, period) pair"
                 solver.tolerances,
                 &smooth,
             )?;
+            if let Some(jumps) = &jumps {
+                jumps.cross_due(
+                    model,
+                    &ode.compartments,
+                    &breakpoints,
+                    state.time,
+                    &mut state.compartments,
+                    &state.infusion_rates,
+                    &mut fixed,
+                    &random,
+                )?;
+            }
             crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
                 &mut fixed,
@@ -5579,6 +5603,46 @@ per occasion group, not per (occasion, period) pair"
         .into_iter()
         .map(|(prediction, _)| prediction)
         .collect())
+}
+
+/// The jumps of a subject's generated events under an occasion-aware loop (issue #194), or `None`
+/// for a model that declares no rule: each event is resolved under the occasion and period of the
+/// record that triggers its chain, and reaches the solve as a stop and an exact jump. A tie of a
+/// generated event with a supplied record, which is where an occasion boundary falls, is refused
+/// by name when the schedule is resolved.
+#[allow(clippy::too_many_arguments)]
+fn occasion_generated_jumps<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    lowered: &crate::occasions::GroupedStream<'_>,
+    periods: &[usize],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    seed_random: &dyn Fn(usize, usize) -> BTreeMap<SemanticId, T>,
+    breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+) -> Result<Option<crate::switch_jumps::Jumps<T>>> {
+    if model.model_events.is_empty() {
+        return Ok(None);
+    }
+    let context: BTreeMap<usize, (usize, usize)> = lowered
+        .events
+        .events
+        .iter()
+        .zip(lowered.groups.iter().zip(periods.iter()))
+        .map(|(record, (group, period))| (record.source_row, (*group, *period)))
+        .collect();
+    let first = (
+        lowered.groups.first().copied().unwrap_or(0),
+        periods.first().copied().unwrap_or(0),
+    );
+    let schedule = crate::model_events::resolve_schedule_in(model, subject, fixed, &|row| {
+        let (group, period) = row
+            .and_then(|row| context.get(&row).copied())
+            .unwrap_or(first);
+        seed_random(group, period)
+    })?;
+    crate::switch_jumps::Jumps::from_generated(model, subject, schedule, fixed, random, breakpoints)
+        .map(Some)
 }
 
 /// Queues a dose that a `generic_ode` resolved at its nominal record with a positive lag to be
@@ -10185,6 +10249,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
     debug_assert!(probes.is_none() || matches!(scope, DerivativeScope::Full));
+    if !model.model_events.is_empty() && matches!(scope, DerivativeScope::Truncated { .. }) {
+        return Err(MantraError::Unsupported(
+            "a truncated derivative scope (block elimination, washout, lookahead) does not carry \
+model-triggered events (issue #194): a generated instant moves with parameters outside the \
+window; use the full scope"
+                .into(),
+        ));
+    }
     // A period-block model reaching this function without a period schedule at all is rejected by
     // `split_latent`, which `occasion_execution::occasion_aware_second_order_pass_with_fixed` (this
     // function's only caller) runs before dispatch — that invariant holds here already. Truncated
@@ -10383,6 +10455,18 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     let mut active_group = lowered.groups.first().copied().unwrap_or(0);
     let mut active_period_group = periods.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group, active_period_group);
+    // The model's generated events (issue #194): resolved under the occasion and period of each
+    // trigger's record, at the pass's own width, and carried as stops and exact jumps.
+    let jumps = occasion_generated_jumps(
+        model,
+        subject,
+        &lowered,
+        &periods,
+        &fixed,
+        &random,
+        &seed_random,
+        &mut breakpoints,
+    )?;
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105). `random` is already at the pass's global width, so no
     // embedding is needed.
@@ -10441,6 +10525,18 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &smooth,
             )?;
             carry_over.observe(&state.compartments);
+            if let Some(jumps) = &jumps {
+                jumps.cross_due(
+                    model,
+                    &ode.compartments,
+                    &breakpoints,
+                    state.time,
+                    &mut state.compartments,
+                    &state.infusion_rates,
+                    &mut fixed,
+                    &random,
+                )?;
+            }
             crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
                 &mut fixed,

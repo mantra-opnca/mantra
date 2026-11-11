@@ -218,3 +218,42 @@ fn the_matrix_exponential_backend_is_refused_by_name() {
         .to_string();
     assert!(error.contains("model-triggered events"), "{error}");
 }
+
+#[test]
+fn transit_dosing_is_refused_by_name() {
+    let path = format!(
+        "{}/../../fixtures/generic_ode_transit_fixed_n.model.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut model: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    model["scientific_model"]["model_events"] = json!([{
+        "id": "rescue",
+        "trigger": {"kind": "state_start"},
+        "events": [{"delay": {"source": "literal", "value": 24.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "breakpoint"}}]
+    }]);
+    refused(model, "transit dosing");
+}
+
+#[test]
+fn a_value_read_from_the_state_is_refused_by_name() {
+    let mut model = base();
+    let scientific = &mut model["scientific_model"];
+    scientific["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "FROM_STATE", "unit": {"symbol": "h"},
+            "expression": {"op": "state", "id": "Central"}
+        }));
+    scientific["model_events"] = json!([{
+        "id": "rescue",
+        "trigger": {"kind": "state_start"},
+        "events": [{"delay": {"source": "individual", "id": "FROM_STATE"},
+                    "unit": {"symbol": "h"}, "action": {"kind": "breakpoint"}}]
+    }]);
+    // The compiler refuses a state-reading individual parameter that nothing consumes (issue #99)
+    // before any rule is checked, so a rule cannot read the state either.
+    let error = compile(&model).expect_err("must be refused");
+    assert!(error.contains("read compartment state"), "{error}");
+}

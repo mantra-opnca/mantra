@@ -284,20 +284,12 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         Err(refuse(
             first,
             format!(
-                "not supported together with {what}; model-triggered events are single-level \
-                 deterministic in this increment"
+                "not supported together with {what}; model-triggered events run on a generic_ode \
+                 component with group-, occasion- or period-level random effects, and refuse this \
+                 combination by name"
             ),
         ))
     };
-    if plan.occasion_block.is_some() {
-        return unsupported("an occasion-level random-effect block");
-    }
-    if plan.period_block.is_some() {
-        return unsupported("a period-level random-effect block");
-    }
-    if !plan.group_chain.is_empty() {
-        return unsupported("group-level random effects");
-    }
     if !plan.model.iov_lumped.is_empty() {
         return unsupported("lumped interoccasion variability (`iov_lumped`)");
     }

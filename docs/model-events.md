@@ -72,9 +72,9 @@ A generated event after the subject's last record is traced as `beyond_horizon`,
 to nothing. A trigger with no matching occurrence (a rule that selects the third dose of a subject
 with two) emits nothing for that subject.
 
-## What is supported in this increment
+## What is supported
 
-- `generic_ode` components only, single-level and deterministic; every other kernel refuses a
+- `generic_ode` components only; every other kernel refuses a
   declared rule by name (`model_events_supported`).
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
@@ -97,9 +97,20 @@ with two) emits nothing for that subject.
   (`validate_model_events_request`); `mantra fit-pipeline` and its stages, the iterative two-stage
   stage, screening and predictive checks are refused with every command outside the list below.
 
+- Group-, occasion- and period-level random effects. The generated schedule is resolved with the
+  effects in force at the record that triggers each chain (an event of a rule triggered by an earlier
+  event reads its chain's root's occasion and period; a `state_start` rule the first record's), so a
+  rescue dose that follows a dose in occasion 2 is timed by occasion 2's draw, and its derivatives
+  join that occasion's coordinates (`an_occasion_effect_moves_each_occasions_generated_dose...`,
+  `a_period_effect_moves_...`, `a_group_effect_moves_...`). An occasion boundary is the time of the record
+  that triggers it, so a generated event at a boundary is a tie with a supplied record and is refused.
+  Only the **full derivative scope** carries events: block elimination, washout and lookahead
+  (`DerivativeScope::Truncated`) drop the sensitivities of a generated instant that moves with
+  parameters outside their window and are refused by name. A structured plan is not fitted with events:
+  `AnyFitConfig::resolve` refuses it by name.
+
 Refused by name, each with its own test: transit dosing and `lag_spread`, `processed_values`,
-model-level `dose_values`, `population_mixture`, `iov_lumped`, occasion-, period- and group-level
-random effects, an individual parameter that reads the compartment state or the event time (a value
+model-level `dose_values`, `population_mixture`, `iov_lumped`, an individual parameter that reads the compartment state or the event time (a value
 read from the state is not supported until the state-read context lands), and every command except
 `simulate`, `evaluate-population`, `fit`, `uncertainty` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
 solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,

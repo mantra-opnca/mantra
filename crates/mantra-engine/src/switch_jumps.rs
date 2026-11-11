@@ -255,6 +255,35 @@ impl<T: DualNumber> Jumps<T> {
         Ok(jumps)
     }
 
+    /// The jumps of an execution path that carries generated events only (issue #194): the
+    /// occasion-aware loops, which carry no moving switch, lagged dose or spread dose. Each event
+    /// that reaches the solve is a stop in `breakpoints` and a jump `cross_due` carries the state
+    /// across.
+    pub(crate) fn from_generated(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: crate::model_events::GeneratedSchedule<T>,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    ) -> Result<Self> {
+        let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
+        let mut jumps = Self {
+            switches: Vec::new(),
+            doses: Vec::new(),
+            spreads: Vec::new(),
+            generated: Vec::new(),
+            administered: Vec::new(),
+            inputs: 0,
+            last,
+            fixed_jumps: Vec::new(),
+            subject: subject.subject.0.clone(),
+        };
+        jumps.admit_generated(model, schedule, fixed, random, breakpoints)?;
+        crate::covariates::sort_breakpoints(breakpoints);
+        Ok(jumps)
+    }
+
     /// Adds the stops of the generated events (issue #194) that fall inside the subject's span:
     /// each is a stop in `breakpoints` and a jump `cross_due` carries the state across, exactly
     /// at every derivative order. A generated instant at a moving switch's instant is refused by
@@ -695,12 +724,6 @@ generic_ode solves carry",
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not carry a generic_ode switch whose instant moves with the \
 parameters (issue #303)"
-        )));
-    }
-    if !model.model_events.is_empty() {
-        return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not carry model-triggered events (issue #194), which only the \
-subject-level generic_ode solves carry"
         )));
     }
     Ok(())

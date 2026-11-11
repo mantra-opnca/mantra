@@ -662,7 +662,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, every
-  kernel but `generic_ode`, occasion/period/group structures, transit dosing, `processed_values`,
+  kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing, `processed_values`,
   model-level `dose_values`, state-reading values, every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
   `AnyFitConfig::resolve`'s `validate_model_events_request`). `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent

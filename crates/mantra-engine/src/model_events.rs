@@ -99,6 +99,9 @@ pub(crate) struct GeneratedEvent<T> {
     pub time: T,
     pub effect: GeneratedEffect<T>,
     pub trigger: TriggerIdentity,
+    /// The source row of the record at the root of this event's trigger chain (`None` for the
+    /// state start): whose occasion and period the event's parameters are read in.
+    pub root_row: Option<usize>,
     pub status: GeneratedStatus,
 }
 
@@ -113,6 +116,7 @@ pub(crate) struct GeneratedSchedule<T> {
 struct Firing<T> {
     time: T,
     identity: TriggerIdentity,
+    root_row: Option<usize>,
 }
 
 fn refuse_subject(subject: &SubjectEvents, rule: &str, why: impl std::fmt::Display) -> MantraError {
@@ -129,10 +133,25 @@ pub(crate) fn resolve_schedule<T: DualNumber>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
 ) -> Result<GeneratedSchedule<T>> {
+    resolve_schedule_in(plan, subject, fixed, &|_| random.clone())
+}
+
+/// [`resolve_schedule`] where the random effects a firing reads depend on where its trigger sits:
+/// `random_at(Some(row))` is the map in force at the record of source row `row` (its occasion and
+/// period under an occasion-level plan), `random_at(None)` the one at the state start. A firing
+/// triggered by an earlier generated event reads the map of the firing at the root of its chain, so
+/// a chain is evaluated under one occasion's parameters (issue #194, stage 3).
+pub(crate) fn resolve_schedule_in<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
+) -> Result<GeneratedSchedule<T>> {
     let rules = &plan.model_events.rules;
+    let initial_random = random_at(None);
     let dimension = fixed
         .values()
-        .chain(random.values())
+        .chain(initial_random.values())
         .next()
         .map_or(0, DualNumber::dimension);
     let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
@@ -143,9 +162,6 @@ pub(crate) fn resolve_schedule<T: DualNumber>(
         ));
     };
     let no_state = BTreeMap::new();
-    let value_of = |id: &SemanticId| -> Result<T> {
-        plan.evaluate_individual_with_state(id, fixed, random, &no_state)
-    };
     let mut generated: Vec<GeneratedEvent<T>> = Vec::new();
     // The firings each rule's events cause, by rule position, for a rule triggered by an event.
     let mut emitted: Vec<Vec<GeneratedEvent<T>>> = Vec::new();
@@ -153,6 +169,10 @@ pub(crate) fn resolve_schedule<T: DualNumber>(
         let firings = firings_of(plan, subject, rule, &emitted, dimension, start)?;
         let mut mine: Vec<GeneratedEvent<T>> = Vec::new();
         for (firing_index, firing) in firings.iter().enumerate() {
+            let random = random_at(firing.root_row);
+            let value_of = |id: &SemanticId| -> Result<T> {
+                plan.evaluate_individual_with_state(id, fixed, &random, &no_state)
+            };
             for spec in &rule.events {
                 let delay = delay_of(rule, spec, &value_of, dimension, subject)?;
                 let time = firing.time.add(&delay);
@@ -184,6 +204,7 @@ pub(crate) fn resolve_schedule<T: DualNumber>(
                     time,
                     effect,
                     trigger: firing.identity.clone(),
+                    root_row: firing.root_row,
                     status,
                 });
             }
@@ -332,6 +353,7 @@ fn firings_of<T: DualNumber>(
                 time: start,
                 parent: None,
             },
+            root_row: None,
         }]),
         CompiledTrigger::Record { anchor, select } => {
             let positional = !matches!(select, RecordSelect::Named(RecordSelectName::Each));
@@ -368,6 +390,7 @@ fn firings_of<T: DualNumber>(
                         time,
                         parent: None,
                     },
+                    root_row: row,
                 })
                 .collect())
         }
@@ -390,6 +413,7 @@ fn firings_of<T: DualNumber>(
                             firing: event.firing,
                         }),
                     },
+                    root_row: event.root_row,
                 })
                 .collect();
             if rule.lifecycle == RuleLifecycle::Once {

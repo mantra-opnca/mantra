@@ -903,3 +903,525 @@ fn third_and_fourth_order_timing_derivatives_are_exact() {
         );
     }
 }
+
+// ---- Group-level random effects (stage 3) ----
+
+/// The rescue model with one group-level effect `KAPPA_SITE` added to the rescue time, `tau = TRES
+/// exp(ETA_T + KAPPA_SITE)`: every subject of a site shares the draw, the schedule is resolved with
+/// it, and its derivative joins the joint `[fixed_log; residual_log; eta; group]` coordinate.
+fn group_plan() -> ExecutableModelPlan {
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    let scientific = &mut model["scientific_model"];
+    scientific["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "IOG_SITE", "effects": ["KAPPA_SITE"], "covariance": [[0.04]],
+            "level": {"group": {"covariate": "SITE", "parent": null}}
+        }));
+    let individuals = scientific["individual_parameters"].as_array_mut().unwrap();
+    for individual in individuals.iter_mut() {
+        if individual["id"] == "TRES_i" {
+            individual["expression"] = json!({"op": "multiply", "args": [
+                {"op": "fixed", "id": "TRES"},
+                {"op": "exp", "arg": {"op": "add", "args": [
+                    {"op": "random_effect", "id": "ETA_T"},
+                    {"op": "random_effect", "id": "KAPPA_SITE"}]}}]});
+        }
+    }
+    load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+#[test]
+fn a_group_effect_moves_the_generated_time_and_its_gradient_is_exact() {
+    use mantra_engine::{conditional_nll_with_group, simulate_subject_with_group};
+    let plan = group_plan();
+    let subject = subject();
+    let kappa = 0.15;
+    let tau = 6.0 * math::exp(ETA[1] + kappa);
+    let (k, _) = rates(ETA);
+    let predictions =
+        simulate_subject_with_group(&plan, &subject, &ETA, &[kappa], integrator()).unwrap();
+    for prediction in &predictions {
+        let t = prediction.time;
+        let mut exact = 10.0 * math::exp(-k * t);
+        if t >= tau {
+            exact += 5.0 * math::exp(-k * (t - tau));
+        }
+        assert!(
+            (prediction.prediction - exact).abs() <= 2e-6 * exact,
+            "A({t}) = {} against {exact}",
+            prediction.prediction
+        );
+    }
+    // The joint gradient in the group coordinate against central differences of the value.
+    let (_, gradient, _) = mantra_engine::conditional_nll_with_group_joint_gradient_hessian(
+        &plan,
+        &subject,
+        &ETA,
+        &[kappa],
+        integrator(),
+    )
+    .unwrap();
+    let last = gradient.len() - 1;
+    let h = 1e-5;
+    let up = conditional_nll_with_group(&plan, &subject, &ETA, &[kappa + h], integrator()).unwrap();
+    let down =
+        conditional_nll_with_group(&plan, &subject, &ETA, &[kappa - h], integrator()).unwrap();
+    let fd = (up - down) / (2.0 * h);
+    assert!(
+        (gradient[last] - fd).abs() <= 1e-4 * (1.0 + fd.abs()),
+        "d nll / d KAPPA_SITE: {} against {fd}",
+        gradient[last]
+    );
+}
+
+// ---- Occasion-level random effects (stage 3) ----
+
+/// The rescue model with an occasion-level effect on the rescue time: `tau = TRES exp(ETA_T +
+/// KAPPA_T)`, a new occasion at each dose, and a rule that follows every dose with a 5 mg rescue
+/// dose `tau` hours later (each under its own dose's occasion).
+fn occasion_plan() -> ExecutableModelPlan {
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    let scientific = &mut model["scientific_model"];
+    scientific["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "IOV", "effects": ["KAPPA_T"], "covariance": [[0.04]],
+            "level": {"occasion": {"trigger": {"kind": "dose"},
+                                   "sharing": {"mode": "independent"},
+                                   "before_first_boundary": "own_occasion"}}
+        }));
+    for individual in scientific["individual_parameters"].as_array_mut().unwrap() {
+        if individual["id"] == "TRES_i" {
+            individual["expression"] = json!({"op": "multiply", "args": [
+                {"op": "fixed", "id": "TRES"},
+                {"op": "exp", "arg": {"op": "add", "args": [
+                    {"op": "random_effect", "id": "ETA_T"},
+                    {"op": "random_effect", "id": "KAPPA_T"}]}}]});
+        }
+    }
+    scientific["model_events"] = json!([{
+        "id": "rescue",
+        "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                    "select": "each"},
+        "events": [{"delay": {"source": "individual", "id": "TRES_i"}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv",
+                               "amount": {"source": "literal", "value": 5.0}}}]
+    }]);
+    load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn occasion_subject() -> SubjectEvents {
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    let mut records = vec![dose_record(0.0, 10.0, 0), dose_record(12.0, 10.0, 100)];
+    for (row, time) in [1.0, 3.0, 5.0, 8.0, 14.0, 16.0, 20.0, 24.0]
+        .iter()
+        .enumerate()
+    {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+/// `A(t)` for the two occasions' doses and their rescues under `latent = [ETA_K, ETA_T, KAPPA_1,
+/// KAPPA_2]`.
+fn occasion_amount(t: f64, latent: [f64; 4]) -> f64 {
+    let k = 0.3 * math::exp(latent[0]);
+    let tau = |kappa: f64| 6.0 * math::exp(latent[1] + kappa);
+    let doses = [
+        (0.0, 10.0),
+        (12.0, 10.0),
+        (tau(latent[2]), 5.0),
+        (12.0 + tau(latent[3]), 5.0),
+    ];
+    doses
+        .iter()
+        .filter(|(at, _)| *at <= t)
+        .map(|(at, a)| a * math::exp(-k * (t - at)))
+        .sum()
+}
+
+#[test]
+fn an_occasion_effect_moves_each_occasions_generated_dose_and_the_derivatives_are_exact() {
+    use mantra_engine::occasion_execution::{
+        simulate_subject_occasion_aware,
+        simulate_subject_occasion_aware_with_second_order_sensitivities,
+    };
+    use mantra_engine::occasions::build_subject_schedule;
+    let plan = occasion_plan();
+    let subject = occasion_subject();
+    let schedule =
+        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    assert_eq!(schedule.group_count(), 2);
+    let latent = [0.1, 0.1, 0.1, -0.2];
+    let predictions =
+        simulate_subject_occasion_aware(&plan, &subject, &schedule, &latent, integrator()).unwrap();
+    for prediction in &predictions {
+        let exact = occasion_amount(prediction.time, latent);
+        assert!(
+            (prediction.prediction - exact).abs() <= 2e-6 * exact,
+            "A({}) = {} against {exact}",
+            prediction.time,
+            prediction.prediction
+        );
+    }
+    let rows = simulate_subject_occasion_aware_with_second_order_sensitivities(
+        &plan,
+        &subject,
+        &schedule,
+        &latent,
+        integrator(),
+    )
+    .unwrap();
+    assert_eq!(rows.len(), predictions.len());
+    for row in rows {
+        let t = row.prediction.time;
+        let h = 1e-5;
+        for index in 0..4 {
+            let mut up = latent;
+            up[index] += h;
+            let mut down = latent;
+            down[index] -= h;
+            let fd = (occasion_amount(t, up) - occasion_amount(t, down)) / (2.0 * h);
+            let got = row.eta_gradient[index];
+            assert!(
+                (got - fd).abs() <= 5e-5 * (1.0 + fd.abs()),
+                "dA/dlatent[{index}] at {t}: {got} against {fd}"
+            );
+        }
+        // The occasion-2 timing's second derivative and its mixed derivative with the rate.
+        let h2 = 1e-3;
+        let mut up = latent;
+        up[3] += h2;
+        let mut down = latent;
+        down[3] -= h2;
+        let fd2 = (occasion_amount(t, up) - 2.0 * occasion_amount(t, latent)
+            + occasion_amount(t, down))
+            / (h2 * h2);
+        assert!(
+            (row.eta_hessian[3][3] - fd2).abs() <= 5e-4 * (1.0 + fd2.abs()),
+            "d2A/dKAPPA_2^2 at {t}: {} against {fd2}",
+            row.eta_hessian[3][3]
+        );
+    }
+}
+
+// ---- Period-level random effects nested in occasions (stage 3) ----
+
+#[test]
+fn a_period_effect_moves_each_periods_generated_dose_and_the_derivatives_are_exact() {
+    use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_second_order_sensitivities_and_period;
+    use mantra_engine::occasions::{build_subject_period_schedule, build_subject_schedule};
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    let scientific = &mut model["scientific_model"];
+    scientific["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .extend([
+            json!({"id": "IOV", "effects": ["KAPPA_O"], "covariance": [[0.04]],
+               "level": {"occasion": {"trigger": {"every_nth": 2, "kind": "dose"},
+                                      "sharing": {"mode": "independent"},
+                                      "before_first_boundary": "own_occasion"}}}),
+            json!({"id": "IOP", "effects": ["KAPPA_P"], "covariance": [[0.04]],
+               "level": {"period": {"trigger": {"kind": "dose"},
+                                    "sharing": {"mode": "independent"},
+                                    "before_first_boundary": "own_occasion"}}}),
+        ]);
+    for individual in scientific["individual_parameters"].as_array_mut().unwrap() {
+        if individual["id"] == "TRES_i" {
+            individual["expression"] = json!({"op": "multiply", "args": [
+                {"op": "fixed", "id": "TRES"},
+                {"op": "exp", "arg": {"op": "add", "args": [
+                    {"op": "random_effect", "id": "ETA_T"},
+                    {"op": "random_effect", "id": "KAPPA_O"},
+                    {"op": "random_effect", "id": "KAPPA_P"}]}}]});
+        }
+    }
+    scientific["model_events"] = json!([{
+        "id": "rescue",
+        "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                    "select": "each"},
+        "events": [{"delay": {"source": "individual", "id": "TRES_i"}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv",
+                               "amount": {"source": "literal", "value": 5.0}}}]
+    }]);
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let subject = occasion_subject();
+    let schedule =
+        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let periods = build_subject_period_schedule(
+        &schedule,
+        &plan.period_block.as_ref().unwrap().rule,
+        &subject,
+    )
+    .unwrap();
+    assert_eq!(schedule.group_count(), 1);
+    assert_eq!(periods.group_count(), 2);
+    // [ETA_K, ETA_T, KAPPA_O, KAPPA_P1, KAPPA_P2]
+    let amount = |t: f64, l: [f64; 5]| -> f64 {
+        let k = 0.3 * math::exp(l[0]);
+        let tau = |p: f64| 6.0 * math::exp(l[1] + l[2] + p);
+        [
+            (0.0, 10.0),
+            (12.0, 10.0),
+            (tau(l[3]), 5.0),
+            (12.0 + tau(l[4]), 5.0),
+        ]
+        .iter()
+        .filter(|(at, _)| *at <= t)
+        .map(|(at, a)| a * math::exp(-k * (t - at)))
+        .sum()
+    };
+    let latent = [0.1, 0.1, 0.05, 0.1, -0.2];
+    let rows = simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
+        &plan,
+        &subject,
+        &schedule,
+        Some(&periods),
+        &latent,
+        integrator(),
+    )
+    .unwrap();
+    for row in rows {
+        let t = row.prediction.time;
+        let exact = amount(t, latent);
+        assert!(
+            (row.prediction.prediction - exact).abs() <= 2e-6 * exact,
+            "A({t}) = {} against {exact}",
+            row.prediction.prediction
+        );
+        let h = 1e-5;
+        for index in 0..5 {
+            let mut up = latent;
+            up[index] += h;
+            let mut down = latent;
+            down[index] -= h;
+            let fd = (amount(t, up) - amount(t, down)) / (2.0 * h);
+            let got = row.eta_gradient[index];
+            assert!(
+                (got - fd).abs() <= 5e-5 * (1.0 + fd.abs()),
+                "dA/dlatent[{index}] at {t}: {got} against {fd}"
+            );
+        }
+    }
+}
+
+// ---- The occasion-aware entry-point sweep ----
+
+/// An occasion-aware entry either carries the generated events or refuses a plan with rules by
+/// name. None may run and ignore them: its result must change when the rule's events are moved
+/// beyond the last record (which removes them), and must be finite.
+#[test]
+fn every_occasion_aware_entry_point_carries_the_events_or_refuses_by_name() {
+    use mantra_engine::occasion_execution as occ;
+    use mantra_engine::occasions::build_subject_schedule;
+    let with_events = occasion_plan();
+    let removed = {
+        let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+        // The same model with the rescue time moved far past the last record.
+        let scientific = &mut model["scientific_model"];
+        scientific["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id": "IOV", "effects": ["KAPPA_T"], "covariance": [[0.04]],
+                "level": {"occasion": {"trigger": {"kind": "dose"},
+                                       "sharing": {"mode": "independent"},
+                                       "before_first_boundary": "own_occasion"}}
+            }));
+        for parameter in scientific["parameters"].as_array_mut().unwrap() {
+            if parameter["id"] == "TRES" {
+                parameter["value"] = json!(900.0);
+            }
+        }
+        for individual in scientific["individual_parameters"].as_array_mut().unwrap() {
+            if individual["id"] == "TRES_i" {
+                individual["expression"] = json!({"op": "multiply", "args": [
+                    {"op": "fixed", "id": "TRES"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "random_effect", "id": "ETA_T"},
+                        {"op": "random_effect", "id": "KAPPA_T"}]}}]});
+            }
+        }
+        scientific["model_events"] = json!([{
+            "id": "rescue",
+            "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                        "select": "each"},
+            "events": [{"delay": {"source": "individual", "id": "TRES_i"},
+                        "unit": {"symbol": "h"},
+                        "action": {"kind": "dose", "administration": "iv",
+                                   "amount": {"source": "literal", "value": 5.0}}}]
+        }]);
+        load_model_package(&serde_json::to_vec(&model).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    };
+    let subject = occasion_subject();
+    let schedule =
+        build_subject_schedule(&with_events.occasion_block.as_ref().unwrap().rule, &subject)
+            .unwrap();
+    let latent = [0.1, 0.1, 0.1, -0.2];
+    let solver = integrator();
+    type Run = Box<
+        dyn Fn(
+            &ExecutableModelPlan,
+            &mantra_engine::occasions::SubjectOccasionSchedule,
+        ) -> mantra_types::Result<Vec<f64>>,
+    >;
+    let subject_for = subject.clone();
+    let entries: Vec<(&str, Run)> = vec![
+        (
+            "simulate_subject_occasion_aware",
+            Box::new({
+                let subject = subject_for.clone();
+                move |p, s| {
+                    Ok(
+                        occ::simulate_subject_occasion_aware(p, &subject, s, &latent, solver)?
+                            .iter()
+                            .map(|r| r.prediction)
+                            .collect(),
+                    )
+                }
+            }),
+        ),
+        (
+            "simulate_subject_occasion_aware_with_second_order_sensitivities",
+            Box::new({
+                let subject = subject_for.clone();
+                move |p, s| {
+                    Ok(
+                        occ::simulate_subject_occasion_aware_with_second_order_sensitivities(
+                            p, &subject, s, &latent, solver,
+                        )?
+                        .iter()
+                        .flat_map(|r| {
+                            std::iter::once(r.prediction.prediction)
+                                .chain(r.eta_gradient.iter().copied())
+                        })
+                        .collect(),
+                    )
+                }
+            }),
+        ),
+        (
+            "simulate_subject_occasion_aware_with_joint_sensitivities",
+            Box::new({
+                let subject = subject_for.clone();
+                move |p, s| {
+                    Ok(
+                        occ::simulate_subject_occasion_aware_with_joint_sensitivities(
+                            p, &subject, s, &latent, solver,
+                        )?
+                        .iter()
+                        .map(|r| r.prediction.prediction)
+                        .collect(),
+                    )
+                }
+            }),
+        ),
+        (
+            "conditional_nll_occasion_aware_joint_gradient_hessian",
+            Box::new({
+                let subject = subject_for.clone();
+                move |p, s| {
+                    let (value, gradient, _) =
+                        occ::conditional_nll_occasion_aware_joint_gradient_hessian(
+                            p, &subject, s, &latent, solver,
+                        )?;
+                    Ok(std::iter::once(value).chain(gradient).collect())
+                }
+            }),
+        ),
+        (
+            "evaluate_subject_occasion_aware_laplace",
+            Box::new({
+                let subject = subject_for.clone();
+                move |p, s| {
+                    let result = occ::evaluate_subject_occasion_aware_laplace(
+                        p, &subject, s, 1e-8, 50, solver,
+                    )?;
+                    Ok(vec![result.laplace_nll])
+                }
+            }),
+        ),
+    ];
+    let mut carried = 0;
+    for (name, run) in &entries {
+        let with = run(&with_events, &schedule);
+        let without = run(&removed, &schedule);
+        match (with, without) {
+            (Err(error), _) => {
+                assert!(
+                    error.to_string().contains("model-triggered events"),
+                    "{name} failed without naming model-triggered events: {error}"
+                );
+            }
+            (Ok(with), Ok(without)) => {
+                assert!(with.iter().all(|v| v.is_finite()), "{name}: {with:?}");
+                assert_eq!(with.len(), without.len(), "{name}");
+                let moved = with
+                    .iter()
+                    .zip(&without)
+                    .any(|(a, b)| (a - b).abs() > 1e-6 * (1.0 + b.abs()));
+                assert!(moved, "{name} ran and ignored the generated events");
+                carried += 1;
+            }
+            (Ok(_), Err(error)) => panic!("{name}: the removed twin failed: {error}"),
+        }
+    }
+    assert!(
+        carried >= 3,
+        "only {carried} occasion-aware entries carry events"
+    );
+}
+
+#[test]
+fn the_truncated_derivative_scope_is_refused_by_name() {
+    use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
+    use mantra_engine::occasions::build_subject_schedule;
+    let plan = occasion_plan();
+    let subject = occasion_subject();
+    let schedule =
+        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let error = evaluate_subject_occasion_aware_block_elimination(
+        &plan,
+        &subject,
+        &schedule,
+        None,
+        mantra_engine::block_elimination::BlockSearchDirection::TruncatedHessian,
+        1e-8,
+        50,
+        integrator(),
+    )
+    .err()
+    .map(|e| e.to_string())
+    .expect("block elimination must refuse");
+    assert!(
+        error.contains("truncated derivative scope") && error.contains("#194"),
+        "{error}"
+    );
+}

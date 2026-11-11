@@ -107,6 +107,16 @@ impl AnyFitConfig {
     ) -> Result<Self> {
         let structure = mantra_engine::latent_structure(plan, "mantra fit")?;
         validate_model_events_request(optimizer, plan, config)?;
+        if !plan.model_events.is_empty() && structure != LatentStructure::SingleLevel {
+            return Err(MantraError::Unsupported(format!(
+                "the fit of {} plans is not verified with model-triggered events (issue #194): a \
+                 plan with `model_events` rules is fitted as a single-level plan only; its \
+                 subject solves are evaluated under {} random effects, but no structured fitter \
+                 has been run with generated events (docs/model-events.md)",
+                structure.name(),
+                structure.name()
+            )));
+        }
         if structure == LatentStructure::SingleLevel {
             if !settings.is_default() {
                 return Err(MantraError::Validation(format!(

@@ -2264,8 +2264,8 @@ individual parameter, in a declared `unit` that equals the events' time unit in 
 "ordinal": N}` is 1 once that event has been reached and 0 before it; it is lowered at compile time to
 the anchored moving switch (a `select` on a `time_since` clock, guarded by `has_time_anchor`) of the
 event's trigger and cumulative delay, so its instant is exact at every derivative order and no
-evaluator sees it. Single-level deterministic `generic_ode` only; every other combination is refused by
-name.
+evaluator sees it. `generic_ode` only, with group-, occasion- and period-level random effects at the full derivative
+scope; every other combination is refused by name.
 
 ## Processed values (issue #317)
 
