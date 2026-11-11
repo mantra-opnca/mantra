@@ -412,3 +412,133 @@ fn a_delay_that_evaluates_to_zero_or_less_is_refused_for_the_subject() {
     let error = refused(&plan, &subject());
     assert!(error.contains("strictly after its trigger"), "{error}");
 }
+
+// ---- The independent oracle (`mantra_reference::model_events`) ----
+
+use mantra_model::model_events::ModelEventRule;
+use mantra_reference::model_events as oracle;
+
+fn rules_of(rules: &Value) -> Vec<ModelEventRule> {
+    serde_json::from_value(rules.clone()).unwrap()
+}
+
+#[test]
+fn the_oracle_matches_the_engine_in_value_and_timing_derivatives() {
+    let declared: Value =
+        serde_json::from_slice::<Value>(MODEL).unwrap()["scientific_model"]["model_events"].clone();
+    let rules = rules_of(&declared);
+    let (k, tau) = rates(ETA);
+    // TRES_i = 6 exp(ETA_T): value, d/dETA_T and d2/dETA_T2 are all tau.
+    let individual = |id: &str| {
+        assert_eq!(id, "TRES_i");
+        oracle::Jet {
+            value: tau,
+            d1: tau,
+            d2: tau,
+        }
+    };
+    let subject = subject();
+    let supplied: Vec<f64> = subject.events.iter().map(|r| r.time).collect();
+    let no_anchors = |_: &mantra_model::clocks::TimeAnchor| Vec::new();
+    let generated = oracle::schedule(
+        &rules,
+        &oracle::Inputs {
+            state_start: 0.0,
+            anchors: &no_anchors,
+            individual: &individual,
+            supplied: &supplied,
+            last_record: 20.0,
+        },
+    )
+    .unwrap();
+    assert_eq!(generated.len(), 1);
+    let plan = compile(MODEL);
+    let rows = simulate_subject_with_second_order_sensitivities(
+        &plan,
+        &subject,
+        &ETA,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let values = std::collections::BTreeMap::new();
+    for row in rows {
+        let t = row.prediction.time;
+        let expected = oracle::decay(
+            k,
+            0.0,
+            0.0,
+            &[oracle::Supplied::Dose {
+                time: 0.0,
+                amount: 10.0,
+            }],
+            &generated,
+            &values,
+            t,
+        );
+        let got = row.prediction.prediction;
+        assert!(
+            (got - expected.value).abs() <= 2e-6 * expected.value,
+            "value at {t}"
+        );
+        // The oracle's derivative is that of the dose term only (K is not moved here), which is
+        // the engine's derivative in ETA_T because ETA_K enters nothing else in this direction.
+        let g1 = row.eta_gradient[1];
+        let g2 = row.eta_hessian[1][1];
+        assert!(
+            (g1 - expected.d1).abs() <= 2e-5 * (1.0 + expected.d1.abs()),
+            "dA/dETA_T at {t}: {g1} against oracle {}",
+            expected.d1
+        );
+        assert!(
+            (g2 - expected.d2).abs() <= 2e-4 * (1.0 + expected.d2.abs()),
+            "d2A/dETA_T2 at {t}: {g2} against oracle {}",
+            expected.d2
+        );
+    }
+}
+
+#[test]
+fn the_oracle_refuses_what_the_engine_refuses() {
+    let rules = rules_of(&json!([
+        rule(
+            "a",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(7.5, 1.0)])
+        ),
+        rule(
+            "b",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(7.5, 2.0)])
+        ),
+    ]));
+    let individual = |_: &str| oracle::Jet::constant(1.0);
+    let no_anchors = |_: &mantra_model::clocks::TimeAnchor| Vec::new();
+    let error = oracle::schedule(
+        &rules,
+        &oracle::Inputs {
+            state_start: 0.0,
+            anchors: &no_anchors,
+            individual: &individual,
+            supplied: &[],
+            last_record: 20.0,
+        },
+    )
+    .unwrap_err();
+    assert!(error.contains("one priority"), "{error}");
+    let tied = oracle::schedule(
+        &rules_of(&json!([rule(
+            "a",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(8.0, 1.0)])
+        )])),
+        &oracle::Inputs {
+            state_start: 0.0,
+            anchors: &no_anchors,
+            individual: &individual,
+            supplied: &[8.0],
+            last_record: 20.0,
+        },
+    )
+    .unwrap_err();
+    assert!(tied.contains("ties with a supplied record"), "{tied}");
+}
