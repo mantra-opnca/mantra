@@ -4295,21 +4295,16 @@ impl Ctx<'_> {
     /// Issue #194: a command not taught model-triggered events refuses a model that declares
     /// rules by name ([`MODEL_EVENT_COMMANDS`]).
     fn refuse_unsupported_model_events(&self, model: &model::ScientificModel) -> Result<()> {
-        // A threshold trigger's crossing is located on the flow (stage 4); it is evaluated and
-        // simulated, and no fit has been verified with it.
-        if model.model_events.iter().any(|rule| {
-            matches!(
-                rule.trigger,
-                model::model_events::ModelEventTrigger::Threshold { .. }
-            )
-        }) && ["fit", "uncertainty"].contains(&self.command)
-        {
-            anyhow::bail!(
-                "`mantra {}` does not support a model whose `model_events` rules include a \
-                 threshold trigger (issue #194): the located crossing's derivatives are verified \
-                 in simulation and evaluation, and no fit of one is (docs/model-events.md)",
-                self.command
-            );
+        // Which fits are verified is one table (`mantra_fit::model_events_support`).
+        if ["fit", "uncertainty"].contains(&self.command) {
+            if let Some(why) =
+                fit::model_events_support::unverified_fit_trigger(&model.model_events)
+            {
+                anyhow::bail!(
+                    "`mantra {}` does not support this model: {why} (docs/model-events.md)",
+                    self.command
+                );
+            }
         }
         if !model.model_events.is_empty() && !MODEL_EVENT_COMMANDS.contains(&self.command) {
             anyhow::bail!(

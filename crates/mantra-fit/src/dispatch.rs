@@ -134,6 +134,12 @@ pub fn fit_with_optimizer(
         )));
     }
     crate::first_order::validate_population_objective(optimizer, config)?;
+    crate::model_events_support::check_model_events_fit_on(
+        optimizer,
+        initial,
+        config,
+        "mantra fit",
+    )?;
     let bound = bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default

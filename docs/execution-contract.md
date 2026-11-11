@@ -225,5 +225,5 @@ just execution-scaling               # the scaling sweep and both relaxed audits
 A generated schedule is a function of the plan, the subject's canonical events and the parameters
 only; it never reads a thread count, a lane, a batch or a solver step, so a result with model events is
 bitwise the same under any thread request. Entry points that solve segments without carrying a
-generated stop (the checkpointed adjoint, the directional primitive, the decision probes, the
-occasion-aware loops) refuse a plan with rules by name (`docs/model-events.md`).
+generated stop (the checkpointed adjoint, the directional primitive, the decision probes) refuse a
+plan with rules by name (`docs/model-events.md`).

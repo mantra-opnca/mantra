@@ -146,10 +146,13 @@ with two) emits nothing for that subject.
   not), so a subject whose conditional mode sits there is at a discontinuity, not a stationary point;
   keep the observations away from the generated instants, and note that a tie in value is refused,
   not smoothed. An integrator fit is resolved only to the solver's tolerance.
-  `AnyFitConfig::resolve` refuses every other optimizer, AGQ, the expected-curvature approximation,
-  both first-order laws, the prior-moment law, a population search and a population prior by name
-  (`validate_model_events_request`); `mantra fit-pipeline` and its stages, the iterative two-stage
-  stage, screening and predictive checks are refused with every command outside the list below.
+  Which fits are verified is one table, `mantra_fit::model_events_support` (issue #326), read by
+  every fit entry point: the library's direct fit (`fit_with_optimizer`), the first-order and
+  iterative two-stage stages, the fit pipeline (every stage before any runs), `AnyFitConfig::resolve`
+  and the CLI. It refuses every other optimizer, AGQ, the expected-curvature approximation, both
+  first-order laws, the prior-moment law, the iterative two-stage stage, a population search, a
+  population prior and the saddle audit by name; `mantra fit-pipeline`, screening and predictive
+  checks are refused with every command outside the list below.
 
 - Group-, occasion- and period-level random effects. The generated schedule is resolved with the
   effects in force at the record that triggers each chain (an event of a rule triggered by an earlier
@@ -168,7 +171,7 @@ model-level `dose_values`, `population_mixture`, `iov_lumped`, an individual par
 read from the state is not supported until the state-read context lands), and every command except
 `simulate`, `evaluate-population`, `fit`, `uncertainty` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
 solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,
-the decision probes, the occasion-aware loops) refuse a plan with rules by name.
+the decision probes) refuse a plan with rules by name; the occasion-aware loops carry them (stage 3).
 
 No NONMEM/FOCEI compatibility is claimed from MTIME-like behavior: a rule is a declared part of a
 MANTRA model, evaluated by MANTRA's own flow composition, not a translation of any other tool's

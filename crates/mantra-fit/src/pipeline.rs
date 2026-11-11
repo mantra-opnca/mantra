@@ -496,8 +496,19 @@ pub fn run_pipeline(
     request.validate()?;
     // Every stage runs on the package's own structure, which a transfer never changes; a stage
     // not defined for it is refused before any stage runs (issue #315).
-    let structure = mantra_engine::latent_structure(&compile(package)?, "the fit pipeline")?;
+    let plan = compile(package)?;
+    let structure = mantra_engine::latent_structure(&plan, "the fit pipeline")?;
     request.validate_for(structure)?;
+    // A plan with `model_events` rules: every stage is checked before any runs (issue #326).
+    for stage in &request.stages {
+        crate::model_events_support::check_model_events_fit(
+            stage.optimizer,
+            &plan,
+            structure,
+            &stage.config,
+        )
+        .map_err(|error| MantraError::Unsupported(format!("stage `{}`: {error}", stage.id)))?;
+    }
     let started = std::time::Instant::now();
     let mut stages: Vec<PipelineStage> = Vec::with_capacity(request.stages.len());
     let mut skip_until: Option<String> = None;

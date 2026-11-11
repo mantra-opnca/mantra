@@ -665,7 +665,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing, `processed_values`,
   model-level `dose_values`, state-reading values, every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
-  `AnyFitConfig::resolve`'s `validate_model_events_request`). A `threshold` trigger (stage 4) fires where a
+  one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). A `threshold` trigger (stage 4) fires where a
   function of the amounts crosses a number in a direction (hysteresis, `resolution`): located on the flow
   by a probed bisection in a nested value-only solve (`model_events_locate.rs`), its timing derivatives
   found exactly at every order when the solve reaches it (`Sides::locate`, a chord iteration in the

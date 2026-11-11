@@ -554,6 +554,12 @@ pub fn fit_iterative_two_stage(
     config: &FitConfig,
 ) -> Result<IterativeTwoStageFitResult> {
     crate::population_prior::require_read_by(config, "fit_iterative_two_stage")?;
+    crate::model_events_support::check_model_events_fit_on(
+        OptimizerKind::IterativeTwoStage,
+        initial,
+        config,
+        "fit_iterative_two_stage",
+    )?;
     // The policy's thread count and the population's prepared streams, as every fitter runs in.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)

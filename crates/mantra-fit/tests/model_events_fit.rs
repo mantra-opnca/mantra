@@ -1,8 +1,12 @@
 //! What a plan with `model_events` rules (issue #194) is fitted by: `LaplaceContinuous` through
 //! `rtr`, and nothing else until it is verified with generated events. Each refusal names what it
-//! refuses.
+//! refuses, at every entry point (issue #326: the library's direct fit, the first-order and
+//! iterative two-stage stages and the pipeline read the same table as `AnyFitConfig::resolve`).
 
-use mantra_fit::{AnyFitConfig, FitConfig, LatentStructureSettings, OptimizerKind};
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_fit::{
+    AnyFitConfig, FitConfig, LatentStructureSettings, OptimizerKind, PopulationObjective,
+};
 use mantra_model::{load_model_package, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use std::num::NonZeroUsize;
 
@@ -35,7 +39,7 @@ fn the_default_laplace_rtr_fit_is_accepted() {
 fn every_other_optimizer_is_refused_by_name() {
     let error = resolve(OptimizerKind::Lbfgs, &FitConfig::default()).unwrap_err();
     assert!(
-        error.contains("the `lbfgs` optimizer") && error.contains("issue #194"),
+        error.contains("the `lbfgs` optimizer") && error.contains("#194"),
         "{error}"
     );
 }
@@ -98,7 +102,123 @@ fn a_fit_with_a_threshold_trigger_is_refused_by_name() {
     .unwrap_err()
     .to_string();
     assert!(
-        error.contains("threshold trigger") && error.contains("issue #194"),
+        error.contains("threshold trigger") && error.contains("#194"),
+        "{error}"
+    );
+}
+
+fn population() -> SegmentedPopulation {
+    let bytes = include_bytes!("../../../validation/model_events/fixtures/rescue.events.json");
+    compile_event_document(&load_event_document(bytes).unwrap().document).unwrap()
+}
+
+/// Issue #326: the library's direct fit read no table, so an optimizer other than `rtr`, a
+/// population search or a population prior ran on a plan with rules.
+#[test]
+fn the_direct_fit_reads_the_same_table() {
+    for optimizer in [
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Bfgs,
+        OptimizerKind::NaturalGradient,
+    ] {
+        let error = mantra_fit::fit_with_optimizer(
+            optimizer,
+            &plan(),
+            &population(),
+            &RuntimePolicy::default(),
+            &FitConfig::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains(&format!("the `{}` optimizer", optimizer.name()))
+                && error.contains("#326"),
+            "{error}"
+        );
+    }
+    let saddle = FitConfig {
+        saddle_audit: serde_json::from_value(serde_json::json!({"policy": "audit"})).unwrap(),
+        ..FitConfig::default()
+    };
+    let error = mantra_fit::fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan(),
+        &population(),
+        &RuntimePolicy::default(),
+        &saddle,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("the saddle audit"), "{error}");
+}
+
+#[test]
+fn the_first_order_and_iterative_two_stage_stages_read_the_same_table() {
+    let first_order = FitConfig {
+        population_objective: PopulationObjective::FirstOrderGaussianContinuous {
+            information: Default::default(),
+        },
+        ..FitConfig::default()
+    };
+    let error = mantra_fit::fit_first_order_gaussian(
+        &plan(),
+        &population(),
+        &RuntimePolicy::default(),
+        &first_order,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("not verified with model-triggered events"),
+        "{error}"
+    );
+    let iterative = FitConfig {
+        population_objective: PopulationObjective::IterativeTwoStageGaussian,
+        ..FitConfig::default()
+    };
+    let error = mantra_fit::fit_iterative_two_stage(
+        &plan(),
+        &population(),
+        &RuntimePolicy::default(),
+        &iterative,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("not verified with model-triggered events"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_pipeline_checks_every_stage_before_any_runs() {
+    let package = load_model_package(include_bytes!(
+        "../../../validation/model_events/fixtures/rescue.model.json"
+    ))
+    .unwrap()
+    .package;
+    let request: mantra_fit::pipeline::PipelineRequest =
+        serde_json::from_value(serde_json::json!({
+            "schema_version": mantra_fit::pipeline::FIT_PIPELINE_REQUEST_SCHEMA,
+            "stages": [
+                {"id": "fo", "optimizer": "full-fisher-rao-trust-region",
+                 "config": {"population_objective": {"kind": "first_order_gaussian_continuous"}},
+                 "continuation": "allow_finite_seed"},
+                {"id": "laplace", "optimizer": "rtr", "from": "fo"}
+            ]
+        }))
+        .unwrap();
+    let error = mantra_fit::pipeline::run_pipeline(
+        &package,
+        &population(),
+        &RuntimePolicy::default(),
+        &request,
+        &|package| package.compile(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("stage `fo`") && error.contains("not verified with model-triggered events"),
         "{error}"
     );
 }
