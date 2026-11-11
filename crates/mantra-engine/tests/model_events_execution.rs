@@ -1795,3 +1795,63 @@ fn a_tie_with_an_infusion_end_or_a_data_lagged_administration_is_refused_by_name
     let lagged = refused(&plan, &with_dose(json!({"lag": 2.0})));
     assert!(lagged.contains("data-lagged administration"), "{lagged}");
 }
+
+#[test]
+fn a_generated_event_at_an_occasion_boundary_is_refused_by_name() {
+    use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
+    use mantra_engine::occasions::build_subject_schedule;
+    // The second occasion starts at the dose at 12 h; a rescue 12 h after the first dose lands on
+    // it.
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    {
+        let scientific = &mut model["scientific_model"];
+        scientific["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id": "IOV", "effects": ["KAPPA_T"], "covariance": [[0.04]],
+                "level": {"occasion": {"trigger": {"kind": "dose"},
+                                       "sharing": {"mode": "independent"},
+                                       "before_first_boundary": "own_occasion"}}
+            }));
+        for individual in scientific["individual_parameters"].as_array_mut().unwrap() {
+            if individual["id"] == "TRES_i" {
+                individual["expression"] = json!({"op": "multiply", "args": [
+                    {"op": "fixed", "id": "TRES"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "random_effect", "id": "ETA_T"},
+                        {"op": "random_effect", "id": "KAPPA_T"}]}}]});
+            }
+        }
+        scientific["model_events"] = json!([{
+            "id": "rescue",
+            "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                        "select": "first"},
+            "events": [{"delay": {"source": "literal", "value": 12.0},
+                        "unit": {"symbol": "h"},
+                        "action": {"kind": "dose", "administration": "iv",
+                                   "amount": {"source": "literal", "value": 5.0}}}]
+        }]);
+    }
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let subject = occasion_subject();
+    let schedule =
+        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let error = simulate_subject_occasion_aware(
+        &plan,
+        &subject,
+        &schedule,
+        &[0.1, 0.1, 0.1, -0.2],
+        integrator(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("is not declared") && error.contains("source row 100"),
+        "{error}"
+    );
+}

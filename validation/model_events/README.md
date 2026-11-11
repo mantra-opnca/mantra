@@ -143,6 +143,12 @@ observation. The table is the recovery against the truth, not a calibration stud
 cannot say whether a 95% interval covers 95% of the time.
 
 <!-- generated:model-events-recovery:begin -->
+| parameter | truth | start | mean relative error | max \|z\| | inside the 95% interval |
+|---|---:|---:|---:|---:|---:|
+| K | 0.3 | 0.24 | -1.12% | 1.03 | 8 / 8 |
+| TRES | 6 | 5 | -0.02% | 1.84 | 8 / 8 |
+
+8 replicates of 40 subjects. Every fit converged: True; uncertainty reports qualified: 6 of 8 (the others stopped at the trust region's plateau with the gradient above its tolerance, which a fit resolved only to an integrator's tolerance can do, and are unqualified by name). The control without the rescue rule has an objective 718.6 higher on the first replicate's data. Bounds: |z| at most 3, mean relative error at most 3% (K) and 2% (TRES), control gap at least 50.
 <!-- generated:model-events-recovery:end -->
 
 ## What is not claimed

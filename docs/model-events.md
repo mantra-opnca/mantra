@@ -117,7 +117,7 @@ What is **refused by name**, for the subject, rather than ordered by accident:
   marker, a dose's computed infusion end or data-lagged administration), because whether that record
   sees the state before or after the event is not something the data or the model has said;
 - a delay that evaluates to zero, a negative number or a non-finite value (an event is strictly after
-  its trigger);
+  its trigger, except that a threshold's event may be at the crossing itself);
 - two generated instants that coincide while moving differently with the parameters (the derivative
   there is one-sided);
 - a generated instant at a moving clock switch, or at a dose whose lag the model supplies.
@@ -128,8 +128,8 @@ with two) emits nothing for that subject.
 
 ## What is supported
 
-- `generic_ode` components only; every other kernel refuses a
-  declared rule by name (`model_events_supported`).
+- `generic_ode` components only; every other kernel refuses a declared rule by name
+  (`model_events_supported`).
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
   (`switch_jumps.rs`): a delay that depends on a model
