@@ -107,6 +107,70 @@ def reached_closed_form(t, eta):
     return before * (-(k * (1.0 + c)) * (Jet(t) - tau)).exp()
 
 
+def threshold_falling_amount(t, eta_k):
+    """`dA/dt = -k A`, 100 at 0 and a 60 mg dose each time `A` falls to 20."""
+    k = K0 * math.exp(eta_k)
+    first = math.log(100.0 / 20.0) / k
+    if t < first:
+        return 100.0 * math.exp(-k * t)
+    period = math.log(80.0 / 20.0) / k
+    n = math.floor((t - first) / period)
+    return 80.0 * math.exp(-k * (t - first - n * period))
+
+
+def threshold_rising_amount(t, eta_k):
+    """The central amount of a depot-central course (100 mg into the depot, `ka = 1.2`, `ke = 0.3
+    exp(eta_k)`) with 10 mg given into the central compartment each time it rises through 20."""
+    ka, ke = 1.2, K0 * math.exp(eta_k)
+
+    def central(x):
+        return 100.0 * ka / (ka - ke) * (math.exp(-ke * x) - math.exp(-ka * x))
+
+    lo, hi = 0.0, math.log(ka / ke) / (ka - ke)
+    for _ in range(200):
+        middle = 0.5 * (lo + hi)
+        if central(middle) < 20.0:
+            lo = middle
+        else:
+            hi = middle
+    crossing = 0.5 * (lo + hi)
+    value = central(t)
+    if t >= crossing:
+        value += 10.0 * math.exp(-ke * (t - crossing))
+    return value
+
+
+def central_differences(f, x, h=1e-3):
+    """First and second derivatives by Richardson-extrapolated central differences."""
+    def d1(step):
+        return (f(x + step) - f(x - step)) / (2.0 * step)
+
+    def d2(step):
+        return (f(x + step) - 2.0 * f(x) + f(x - step)) / (step * step)
+
+    first = (4.0 * d1(h / 2.0) - d1(h)) / 3.0
+    second = (4.0 * d2(h / 2.0) - d2(h)) / 3.0
+    return first, second
+
+
+def threshold_firings(k, delay, hysteresis, horizon=20.0):
+    """The rescue events of a falling threshold of 20 answered by 60 mg after `delay`: the crossing
+    is `t_last + ln(S / 20) / k`, the amount at the rescue is `20 exp(-k delay) + 60`, and a rule
+    that has fired rearms only if that is at least `20 + hysteresis` (a decay never rises again)."""
+    events, at, amount = [], 0.0, 100.0
+    while amount > 20.0:
+        crossing = at + math.log(amount / 20.0) / k
+        if crossing > horizon:
+            break
+        if crossing + delay <= horizon:
+            events.append(crossing + delay)
+        rescued = 20.0 * math.exp(-k * delay) + 60.0
+        if rescued < 20.0 + hysteresis:
+            break
+        at, amount = crossing + delay, rescued
+    return events
+
+
 def decay(k, doses, t):
     """A sum of decaying doses `(time, amount)` that have occurred by `t`."""
     return sum(a * math.exp(-k * (t - td)) for td, a in doses if td <= t)
@@ -145,6 +209,34 @@ def compare(engine):
     agreement = {}
     agreement["timing"] = compare_jets(engine["timing"], rescue_closed_form, eta)
     agreement["reached"] = compare_jets(engine["reached"], reached_closed_form, eta)
+
+    for name, key, closed in (("threshold_falling", "threshold_falling", threshold_falling_amount),
+                              ("threshold_rising", "threshold_rising", threshold_rising_amount)):
+        block = engine[key]
+        errors = {"value": 0.0, "d1": 0.0, "d2": 0.0}
+        scale = {"value": 0.0, "d1": 1e-300, "d2": 1e-300}
+        for index, t in enumerate(block["time"]):
+            first, second = central_differences(lambda x: closed(t, x), eta[0])
+            want = {"value": closed(t, eta[0]), "d1": first, "d2": second}
+            got = {"value": block["value"][index], "d1": block["gradient"][index][0],
+                   "d2": block["hessian"][index][0][0]}
+            for field in errors:
+                scale[field] = max(scale[field], abs(want[field]))
+                errors[field] = max(errors[field], abs(got[field] - want[field]))
+        agreement[name] = {"max_abs_error": errors, "scale": scale,
+                           "relative_error": {f: errors[f] / scale[f] for f in errors}}
+    located = []
+    k_value = parameters(eta)[0].v
+    for case in engine["threshold_located"]:
+        want = threshold_firings(k_value, case["delay"], case["hysteresis"])
+        got = case["times"]
+        located.append({
+            "delay": case["delay"], "hysteresis": case["hysteresis"],
+            "engine": got, "closed_form": want,
+            "same_count": len(got) == len(want),
+            "max_abs_error": max((abs(a - b) for a, b in zip(got, want)), default=0.0),
+        })
+    agreement["threshold_located"] = located
 
     k, _, _ = parameters(eta)
     twins = []
@@ -203,6 +295,15 @@ def verify(engine, agreement):
                 raise SystemExit(f"{name}: {key} relative error {error:.3e} breaks {bound:g}")
         if agreement[name]["d1_eta_k_max_abs_error"] > 5e-5 * max(1.0, agreement[name]["scale"]["value"]):
             raise SystemExit(f"{name}: the eta_K derivative disagrees with the closed form")
+    for name in ("threshold_falling", "threshold_rising"):
+        for key, bound in (("value", 1e-5), ("d1", 1e-3), ("d2", 5e-3)):
+            error = agreement[name]["relative_error"][key]
+            if error > bound:
+                raise SystemExit(f"{name}: {key} relative error {error:.3e} breaks {bound:g}")
+    for case in agreement["threshold_located"]:
+        if not case["same_count"] or case["max_abs_error"] > 1e-7:
+            raise SystemExit(f"threshold delay {case['delay']} hysteresis {case['hysteresis']}: "
+                             f"{case['engine']} against {case['closed_form']}")
     for twin in agreement["twins"]:
         if not twin["bitwise_equal"]:
             raise SystemExit(f"{twin['id']}: generated and explicit values differ")
@@ -243,6 +344,29 @@ def block_agreement(engine, agreement):
     )
 
 
+def block_threshold(engine, agreement):
+    rows = []
+    for name, label in (("threshold_falling", "a 60 mg dose each time `A` falls to 20"),
+                        ("threshold_rising", "10 mg into the central compartment each time it rises through 20")):
+        rel = agreement[name]["relative_error"]
+        rows.append([label, sci(rel["value"]), sci(rel["d1"]), sci(rel["d2"])])
+    text = table(["threshold rule", "value", "d/dETA_K", "d2/dETA_K2"],
+                 ["---", "---:", "---:", "---:"], rows)
+    text += (
+        "\n\nRelative to the largest magnitude on the grid; the derivatives of the closed form are "
+        "Richardson-extrapolated central differences. The crossing's time is `ln(5)/k` and the state "
+        "just after it is 80, so `d(tau)/dETA_K = -tau`.\n\n"
+    )
+    cases = []
+    for case in agreement["threshold_located"]:
+        cases.append([f"{case['delay']:g}", f"{case['hysteresis']:g}",
+                      ", ".join(f"{t:.6f}" for t in case["engine"]) or "none",
+                      sci(case["max_abs_error"])])
+    text += table(["rescue delay (h)", "hysteresis (mg)", "events the engine applies (h)",
+                   "max abs error to closed form"], ["---:", "---:", "---", "---:"], cases)
+    return text
+
+
 def block_twins(engine, agreement):
     rows = [[t["id"], t["description"], "yes" if t["bitwise_equal"] else "NO",
              sci(t["max_relative_error_to_closed_form"])] for t in agreement["twins"]]
@@ -270,6 +394,7 @@ def block_refusals(engine, agreement):
 
 BLOCKS = {
     "model-events-agreement": block_agreement,
+    "model-events-threshold": block_threshold,
     "model-events-twins": block_twins,
     "model-events-order": block_order,
     "model-events-refusals": block_refusals,

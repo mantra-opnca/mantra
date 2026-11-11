@@ -86,6 +86,10 @@
           },
           "type": "array"
         },
+        "time_located": {
+          "description": "True where the event follows a located threshold crossing: its time is the located value,\nand its derivatives are found inside a solve (they are not listed here).",
+          "type": "boolean"
+        },
         "trigger": {
           "$ref": "#/$defs/TriggerIdentity"
         }
@@ -330,6 +334,9 @@
     },
     "counts": {
       "$ref": "#/$defs/ModelEventCounts"
+    },
+    "fit": {
+      "description": "The fit whose estimates the schedule was resolved at (its digest, bundle and objective's\nname), when it was."
     },
     "rules": {
       "items": {

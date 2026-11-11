@@ -50,6 +50,38 @@ doses at the same times. At fixed times the two take the same arithmetic and agr
 | series | a batch of three 1 mg doses 4 h apart, the first 2.5 h after the state start | yes | 4.56e-07 |
 <!-- generated:model-events-twins:end -->
 
+## Threshold triggers: crossings located on the flow
+
+A threshold rule fires where a function of the amounts crosses a number, in a direction. The
+crossing is located by a probed bisection on the subject's own flow (never sampled at a solver step)
+and its timing derivatives are found exactly, at every order, when the solve reaches it. The system
+is `dA/dt = -k A` with 100 mg at 0 and a 60 mg rescue dose at every falling crossing of 20 mg, so the
+crossings are at `ln(5)/k` and every `ln(4)/k` after it; the second system is a depot-central course
+whose central amount rises through 20 mg once. Below, each rescue's delay and the rule's hysteresis
+change which crossings fire: a rule that has fired rearms only if the amount is back at the threshold
+plus the hysteresis, which on a decay is at the rescue dose or never.
+
+<!-- generated:model-events-threshold:begin -->
+| threshold rule | value | d/dETA_K | d2/dETA_K2 |
+|---|---:|---:|---:|
+| a 60 mg dose each time `A` falls to 20 | 9.02e-09 | 6.70e-09 | 7.88e-09 |
+| 10 mg into the central compartment each time it rises through 20 | 5.99e-10 | 3.70e-10 | 2.44e-09 |
+
+Relative to the largest magnitude on the grid; the derivatives of the closed form are Richardson-extrapolated central differences. The crossing's time is `ln(5)/k` and the state just after it is 80, so `d(tau)/dETA_K = -tau`.
+
+| rescue delay (h) | hysteresis (mg) | events the engine applies (h) | max abs error to closed form |
+|---:|---:|---|---:|
+| 0 | 0 | 4.854265, 9.035502, 13.216739, 17.397976 | 4.30e-08 |
+| 3 | 0 | 7.854265, 14.518461 | 2.26e-08 |
+| 3 | 10 | 7.854265, 14.518461 | 2.26e-08 |
+| 3 | 100 | 7.854265 | 1.27e-08 |
+<!-- generated:model-events-threshold:end -->
+
+The scan has limits and the page says so (`docs/model-events.md`): two crossings closer than one
+scan cell with no sample between them are not seen; a crossing whose rate vanishes, a function that
+jumps across the threshold at a record and a graze within a cell are refused by name; and a fit of a
+model with a threshold is refused.
+
 ## Order, ties and the horizon
 
 <!-- generated:model-events-order:begin -->

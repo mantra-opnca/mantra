@@ -197,6 +197,74 @@ fn main() {
     let reached_plan = compile(&reached).unwrap();
     let reached_solution = solve(&reached_plan, &subject(&events));
 
+    // 4b. Threshold triggers: a falling and a rising crossing located on the flow, their timing
+    // derivatives, and the located times of a rescue dose under delay and hysteresis.
+    let threshold = read(&root, "threshold.model.json");
+    let rising = read(&root, "threshold_rising.model.json");
+    let threshold_events = {
+        let mut records = vec![dose_record(0.0, 100.0, 0)];
+        for (row, time) in [
+            1.0, 2.0, 3.5, 5.0, 6.5, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0,
+        ]
+        .iter()
+        .enumerate()
+        {
+            records.push(
+                json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                                "kind": "observation", "value": 5.0}),
+            );
+        }
+        let mut document = events.clone();
+        document["records"] = json!(records);
+        document
+    };
+    let falling = solve(&compile(&threshold).unwrap(), &subject(&threshold_events));
+    let rising_events = {
+        let mut records = vec![
+            json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+                                       "kind": "dose", "administration": "extravascular",
+                                       "amount": 100.0}),
+        ];
+        for (row, time) in [0.25, 0.5, 2.0, 4.0, 6.0, 9.0, 12.0].iter().enumerate() {
+            records.push(
+                json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                                "kind": "observation", "value": 5.0}),
+            );
+        }
+        let mut document = events.clone();
+        document["records"] = json!(records);
+        document
+    };
+    let rising_solution = solve(&compile(&rising).unwrap(), &subject(&rising_events));
+    let located = |delay: f64, hysteresis: f64| {
+        let mut model = threshold.clone();
+        let rule = &mut model["scientific_model"]["model_events"][0];
+        rule["events"][0]["delay"] = json!({"source": "literal", "value": delay});
+        if hysteresis > 0.0 {
+            rule["trigger"]["hysteresis"] = json!(hysteresis);
+        }
+        let population = {
+            let document: CanonicalEventDocument =
+                serde_json::from_value(threshold_events.clone()).unwrap();
+            compile_event_document(&document).unwrap()
+        };
+        let at_eta = std::iter::once(("1".to_string(), ETA.to_vec())).collect();
+        let trace = trace_population(&compile(&model).unwrap(), &population, &at_eta).unwrap();
+        let times: Vec<f64> = trace.subjects[0]
+            .events
+            .iter()
+            .filter(|e| e.status == mantra_engine::model_events::GeneratedStatus::Applied)
+            .map(|e| e.time)
+            .collect();
+        json!({"delay": delay, "hysteresis": hysteresis, "times": times})
+    };
+    let located_cases = json!([
+        located(0.0, 0.0),
+        located(3.0, 0.0),
+        located(3.0, 10.0),
+        located(3.0, 100.0)
+    ]);
+
     // 5. Refusals, each with the message it gives.
     let tied = compile(&with_rules(
         &rescue,
@@ -243,6 +311,9 @@ fn main() {
         "twins": twins,
         "priorities": priorities,
         "reached": reached_solution,
+        "threshold_falling": falling,
+        "threshold_rising": rising_solution,
+        "threshold_located": located_cases,
         "refusals": refusals,
         "beyond_horizon": {
             "emitted": trace.counts.emitted,

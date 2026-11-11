@@ -758,6 +758,21 @@
       ],
       "type": "string"
     },
+    "CrossingDirection2": {
+      "description": "Which way a threshold is crossed.",
+      "oneOf": [
+        {
+          "const": "rising",
+          "description": "From below to above.",
+          "type": "string"
+        },
+        {
+          "const": "falling",
+          "description": "From above to below.",
+          "type": "string"
+        }
+      ]
+    },
     "DataBindingProfile": {
       "additionalProperties": false,
       "properties": {
@@ -5941,6 +5956,49 @@
             "kind",
             "rule",
             "ordinal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The crossings of `threshold` by a function of the compartment amounts (issue #194, stage 4):\neach time `expression` reaches it in `direction`, located on the flow by root finding, never\nsampled at a solver step. After a firing the rule is disarmed until `expression` has moved\nback past the threshold by `hysteresis`. A tangential crossing (the function touching the\nthreshold, or crossing with a vanishing rate) is refused by name.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection2"
+            },
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "hysteresis": {
+              "description": "How far back past the threshold the function must move before the rule rearms\n(default 0: it rearms as soon as it is back on the near side).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "threshold",
+              "type": "string"
+            },
+            "resolution": {
+              "description": "How many points the root finder scans the subject's span at (default 256): a pair of\ncrossings closer together than one cell is not seen, which is a limit of the scan.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "threshold": {
+              "$ref": "#/$defs/EventValueSource"
+            }
+          },
+          "required": [
+            "kind",
+            "expression",
+            "threshold",
+            "direction"
           ],
           "type": "object"
         }
