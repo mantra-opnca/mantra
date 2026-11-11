@@ -15,9 +15,10 @@
 //! same access to `RandomEffectBlock` internals (`effects`, `covariance`, `same`) to validate that
 //! a held group's cross-covariance to everything outside it is already exactly zero — the same
 //! shape of check `same` already makes for its own source/replica sub-blocks. Only whole blocks or
-//! diagonal sub-blocks are index exclusions; an individual interior covariance cell (issue #209) is
-//! its own target, [`HeldTarget::CovarianceCell`], a slice of the covariance cone rather than an
-//! exclusion (see `docs/model-ir.md`).
+//! diagonal sub-blocks are index exclusions, on every level (subject, occasion, period and, since
+//! issue #325, each group tier); an individual interior covariance cell (issue #209) is its own
+//! target, [`HeldTarget::CovarianceCell`], a slice of the covariance cone rather than an exclusion
+//! (see `docs/model-ir.md`).
 
 use crate::{
     CompiledComponent, ExecutableModelPlan, ParameterRole, RandomEffectBlock, RandomEffectLevel,
@@ -157,6 +158,15 @@ pub struct CompiledHeldCell {
     pub correlation: bool,
 }
 
+/// What a hold fixes on one group-level tier (issue #325): its held groups and interior cells, indices
+/// into the tier's `group_effect_ids`. The tier is the block's position among the model's group-level
+/// blocks, the order of `ExecutableModelPlan::group_chain`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GroupTierHeld {
+    pub groups: Vec<CompiledHeldGroup>,
+    pub cells: Vec<CompiledHeldCell>,
+}
+
 /// A block whose effects the hold reorders (issue #325): `order[new] = old`, the positions of its
 /// declared effects in the order the plan is compiled in. A held correlation beside a later column
 /// has no global chart in the declared order (`CholeskyPattern::with_held_cells`); with the pair's
@@ -188,6 +198,9 @@ pub struct HeldParameters {
     /// Interior Rho cells held while their variances are fit (issue #325), indices into the
     /// period block's `kappa_ids`.
     pub rho_cells: Vec<CompiledHeldCell>,
+    /// What is held on each group-level tier, keyed by tier (issue #325); a tier with nothing held has
+    /// no entry.
+    pub group: BTreeMap<usize, GroupTierHeld>,
     /// Held FREM covariate means (issue #212): their chart coordinates are not free.
     pub covariate_mean: BTreeSet<SemanticId>,
     /// Held categorical FREM shifts of covariate coordinates (issue #302); a held shift of a
@@ -202,6 +215,77 @@ pub struct HeldParameters {
     /// Held ordinal FREM thresholds (issue #302): all of an ordinal covariate's or none, since
     /// they are one chart (the first and the log gaps).
     pub covariate_threshold: BTreeSet<SemanticId>,
+}
+
+/// One covariance tier a hold reaches (issues #209, #325): Omega, Pi, Rho, or a group-level tier by
+/// its position among the model's group-level blocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TierKey {
+    Omega,
+    Pi,
+    Rho,
+    Group(usize),
+}
+
+impl HeldParameters {
+    /// What is held on `key`'s tier.
+    fn tier(&self, key: TierKey) -> (&[CompiledHeldCell], &[CompiledHeldGroup]) {
+        match key {
+            TierKey::Omega => (&self.omega_cells, &self.omega),
+            TierKey::Pi => (&self.pi_cells, &self.pi),
+            TierKey::Rho => (&self.rho_cells, &self.rho),
+            TierKey::Group(tier) => self
+                .group
+                .get(&tier)
+                .map_or((&[][..], &[][..]), |held| (&held.cells, &held.groups)),
+        }
+    }
+
+    fn tier_mut(
+        &mut self,
+        key: TierKey,
+    ) -> (&mut Vec<CompiledHeldCell>, &mut Vec<CompiledHeldGroup>) {
+        match key {
+            TierKey::Omega => (&mut self.omega_cells, &mut self.omega),
+            TierKey::Pi => (&mut self.pi_cells, &mut self.pi),
+            TierKey::Rho => (&mut self.rho_cells, &mut self.rho),
+            TierKey::Group(tier) => {
+                let held = self.group.entry(tier).or_default();
+                (&mut held.cells, &mut held.groups)
+            }
+        }
+    }
+}
+
+/// The position of group-level block `block` among the model's group-level blocks: its tier of the
+/// plan's `group_chain`.
+fn group_tier_of(model: &ScientificModel, block: &SemanticId) -> usize {
+    model
+        .random_effects
+        .iter()
+        .filter(|b| b.level.is_group())
+        .position(|b| b.id == *block)
+        .expect("the block is a group-level block of the model")
+}
+
+/// The block of `key`'s tier: the first at its level, or the group-level block at its position.
+fn tiers_block(model: &ScientificModel, key: TierKey) -> Option<&RandomEffectBlock> {
+    match key {
+        TierKey::Omega => model.random_effects.iter().find(|b| b.level.is_subject()),
+        TierKey::Pi => model
+            .random_effects
+            .iter()
+            .find(|b| matches!(b.level, RandomEffectLevel::Occasion(_))),
+        TierKey::Rho => model
+            .random_effects
+            .iter()
+            .find(|b| matches!(b.level, RandomEffectLevel::Period(_))),
+        TierKey::Group(tier) => model
+            .random_effects
+            .iter()
+            .filter(|b| b.level.is_group())
+            .nth(tier),
+    }
 }
 
 /// Resolves a [`HeldParameterRequest`] against a [`ScientificModel`], validating every target and
@@ -353,13 +437,6 @@ pub fn resolve_held_parameters(
                             block.0
                         ))
                     })?;
-                if matches!(random_effect_block.level, RandomEffectLevel::Group { .. }) {
-                    return Err(MantraError::Unsupported(format!(
-                        "held covariance cell on block {}: a group-level covariance is not \
-                         holdable (issue #81 axis 1)",
-                        block.0
-                    )));
-                }
                 if !random_effect_block.level.is_subject()
                     && random_effect_block.structure.is_some()
                 {
@@ -411,7 +488,12 @@ pub fn resolve_held_parameters(
                     RandomEffectLevel::Subject => resolved.omega_cells.push(cell),
                     RandomEffectLevel::Occasion(_) => resolved.pi_cells.push(cell),
                     RandomEffectLevel::Period(_) => resolved.rho_cells.push(cell),
-                    RandomEffectLevel::Group { .. } => unreachable!("refused above"),
+                    RandomEffectLevel::Group { .. } => resolved
+                        .group
+                        .entry(group_tier_of(model, &random_effect_block.id))
+                        .or_default()
+                        .cells
+                        .push(cell),
                 }
             }
             HeldTarget::RandomEffectGroup { block, effects } => {
@@ -453,19 +535,12 @@ pub fn resolve_held_parameters(
                     RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
                     // Issue #81 Stage 2a phase 5e: held-Rho support, mirroring held-Pi exactly.
                     RandomEffectLevel::Period(_) => resolved.rho.push(group),
-                    // Issue #81 axis 1 phase 2: unlike occasion/period, a compiled group-bearing
-                    // plan now exists, and `resolve_held_parameters` is called directly against
-                    // the raw `ScientificModel` by several entry points (CLI, uncertainty
-                    // simulation, `JointSimultaneous`'s own tests) that don't route through
-                    // `reject_group_level_random_effects` first — this must be a real, explicit
-                    // rejection, not `unreachable!()`.
-                    RandomEffectLevel::Group { .. } => {
-                        return Err(MantraError::Unsupported(
-                            "held-parameter requests do not yet support group-level random \
-                             effects (issue #81 axis 1)"
-                                .into(),
-                        ))
-                    }
+                    RandomEffectLevel::Group { .. } => resolved
+                        .group
+                        .entry(group_tier_of(model, &random_effect_block.id))
+                        .or_default()
+                        .groups
+                        .push(group),
                 }
             }
         }
@@ -473,29 +548,38 @@ pub fn resolve_held_parameters(
 
     // A cell is a coordinate-by-coordinate slice of the free block; an effect already held as a
     // group is no part of it (issue #209). The same on each level that holds one (issue #325).
-    type LevelPredicate = fn(&RandomEffectLevel) -> bool;
-    let tiers: [(LevelPredicate, &[CompiledHeldCell], &[CompiledHeldGroup]); 3] = [
-        (
-            |level| matches!(level, RandomEffectLevel::Subject),
-            &resolved.omega_cells,
-            &resolved.omega,
-        ),
-        (
-            |level| matches!(level, RandomEffectLevel::Occasion(_)),
-            &resolved.pi_cells,
-            &resolved.pi,
-        ),
-        (
-            |level| matches!(level, RandomEffectLevel::Period(_)),
-            &resolved.rho_cells,
-            &resolved.rho,
-        ),
-    ];
-    let mut reorders: Vec<(usize, Vec<usize>)> = Vec::new();
-    for (tier, (level, cells, groups)) in tiers.into_iter().enumerate() {
-        let Some(block) = model.random_effects.iter().find(|b| level(&b.level)) else {
-            continue;
+    let mut tiers: Vec<(TierKey, &RandomEffectBlock)> = Vec::new();
+    let mut group_position = 0;
+    for block in &model.random_effects {
+        match &block.level {
+            RandomEffectLevel::Subject => {
+                if !tiers.iter().any(|(key, _)| *key == TierKey::Omega) {
+                    tiers.push((TierKey::Omega, block));
+                }
+            }
+            RandomEffectLevel::Occasion(_) => {
+                if !tiers.iter().any(|(key, _)| *key == TierKey::Pi) {
+                    tiers.push((TierKey::Pi, block));
+                }
+            }
+            RandomEffectLevel::Period(_) => {
+                if !tiers.iter().any(|(key, _)| *key == TierKey::Rho) {
+                    tiers.push((TierKey::Rho, block));
+                }
+            }
+            RandomEffectLevel::Group { .. } => {
+                tiers.push((TierKey::Group(group_position), block));
+                group_position += 1;
+            }
+        }
+    }
+    let mut reorders: Vec<(TierKey, Vec<usize>)> = Vec::new();
+    for (key, block) in tiers {
+        let (cells, groups) = {
+            let (cells, groups) = resolved.tier(key);
+            (cells.to_vec(), groups.to_vec())
         };
+        let (cells, groups) = (cells.as_slice(), groups.as_slice());
         for cell in cells {
             let inside = groups
                 .iter()
@@ -587,17 +671,12 @@ pub fn resolve_held_parameters(
                 }
                 let mut order: Vec<usize> = (0..block.effects.len()).collect();
                 order.swap(first, shared);
-                reorders.push((tier, order));
+                reorders.push((key, order));
             }
         }
     }
-    for (tier, order) in reorders {
-        let (cells, groups, level): (&mut Vec<CompiledHeldCell>, &mut Vec<CompiledHeldGroup>, _) =
-            match tier {
-                0 => (&mut resolved.omega_cells, &mut resolved.omega, 0),
-                1 => (&mut resolved.pi_cells, &mut resolved.pi, 1),
-                _ => (&mut resolved.rho_cells, &mut resolved.rho, 2),
-            };
+    for (key, order) in reorders {
+        let (cells, groups) = resolved.tier_mut(key);
         let mut new_of = vec![0; order.len()];
         for (new, &old) in order.iter().enumerate() {
             new_of[old] = new;
@@ -613,15 +692,7 @@ pub fn resolve_held_parameters(
             }
             group.indices.sort_unstable();
         }
-        let block = model
-            .random_effects
-            .iter()
-            .find(|b| match level {
-                0 => matches!(b.level, RandomEffectLevel::Subject),
-                1 => matches!(b.level, RandomEffectLevel::Occasion(_)),
-                _ => matches!(b.level, RandomEffectLevel::Period(_)),
-            })
-            .expect("a reordered tier has its block");
+        let block = tiers_block(model, key).expect("a reordered tier has its block");
         resolved.reorders.push(BlockReorder {
             block: block.id.clone(),
             order,
@@ -996,6 +1067,28 @@ impl ExecutableModelPlan {
                 }
             }
         }
+        for (&tier, tier_held) in &held.group {
+            let Some(compiled) = self.group_chain.get(tier) else {
+                return Err(MantraError::Validation(format!(
+                    "held group tier {tier} is out of range for a group chain of length {}",
+                    self.group_chain.len()
+                )));
+            };
+            let width = compiled.group_effect_ids.len();
+            if tier_held
+                .groups
+                .iter()
+                .any(|group| group.indices.iter().any(|&index| index >= width))
+                || tier_held
+                    .cells
+                    .iter()
+                    .any(|cell| cell.i >= width || cell.j >= cell.i)
+            {
+                return Err(MantraError::Validation(format!(
+                    "a held index of group tier {tier} is out of bounds"
+                )));
+            }
+        }
         // Issue #216: a trajectory with no random effects is estimated only through its
         // population parameters, so holding every one of them leaves a known function of time
         // whose "measurements" would score nothing about the trajectory.
@@ -1044,6 +1137,7 @@ impl ExecutableModelPlan {
         plan.pi_held_cells = held.pi_cells.clone();
         plan.rho_held = held.rho.clone();
         plan.rho_held_cells = held.rho_cells.clone();
+        plan.group_held = held.group.clone();
         if !held.covariate_mean.is_empty()
             || !held.covariate_level_shift.is_empty()
             || held.cell_logits
@@ -1096,6 +1190,7 @@ impl ExecutableModelPlan {
         recompiled.pi_held_cells = self.pi_held_cells.clone();
         recompiled.rho_held = self.rho_held.clone();
         recompiled.rho_held_cells = self.rho_held_cells.clone();
+        recompiled.group_held = self.group_held.clone();
         // A fresh `model.compile()` always starts with no resolved covariates (issue #60, Stage
         // 1) — carry the subject's own values across, exactly like the held-parameter fields
         // above, so a perturbed-coordinate plan built from `with_fixed_coordinates`/
@@ -1452,6 +1547,20 @@ impl ExecutableModelPlan {
         )))
     }
 
+    /// The group-level analogue of [`Self::reject_held_zero_pi`] (issue #325).
+    pub fn reject_held_zero_group(&self, context: &str) -> Result<()> {
+        if !self
+            .group_held
+            .values()
+            .any(|tier| tier.groups.iter().any(|group| group.zero))
+        {
+            return Ok(());
+        }
+        Err(MantraError::Unsupported(format!(
+            "{context} does not yet support a held-zero (deterministic) group-level group (issue #325)"
+        )))
+    }
+
     /// An explicit error naming `context` where Omega declares a block-diagonal structure (issue
     /// #34): for the consumers that build Omega's chart themselves and have not learnt its
     /// structural zeros (the occasion-, group-, group-occasion- and group-chain-aware paths). A
@@ -1619,6 +1728,44 @@ impl ExecutableModelPlan {
                 &mut held,
             );
         }
+        let group_blocks: Vec<&RandomEffectBlock> = self
+            .model
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_group())
+            .collect();
+        for (&tier, tier_held) in &self.group_held {
+            let (Some(block), Some(compiled)) =
+                (group_blocks.get(tier), self.group_chain.get(tier))
+            else {
+                continue;
+            };
+            let ids = &compiled.group_effect_ids;
+            for group in &tier_held.groups {
+                held.push(HeldTarget::RandomEffectGroup {
+                    block: block.id.clone(),
+                    effects: group
+                        .indices
+                        .iter()
+                        .map(|&index| ids[index].clone())
+                        .collect(),
+                });
+            }
+            for cell in &tier_held.cells {
+                let effects = [ids[cell.j].clone(), ids[cell.i].clone()];
+                held.push(if cell.correlation {
+                    HeldTarget::CorrelationCell {
+                        block: block.id.clone(),
+                        effects,
+                    }
+                } else {
+                    HeldTarget::CovarianceCell {
+                        block: block.id.clone(),
+                        effects,
+                    }
+                });
+            }
+        }
         Some(HeldParameterRequest::new(held))
     }
 
@@ -1633,6 +1780,7 @@ impl ExecutableModelPlan {
             || !self.pi_held_cells.is_empty()
             || !self.rho_held.is_empty()
             || !self.rho_held_cells.is_empty()
+            || !self.group_held.is_empty()
             || self
                 .frem
                 .as_ref()
@@ -2436,20 +2584,110 @@ mod tests {
             .unwrap_err(),
             "held random-effect group on block OMEGA mixes exactly-zero and nonzero declared variance",
         );
-        // A group-level block cannot be held yet.
-        let grouped = crate::load_model_package(include_bytes!(
+    }
+
+    /// The group-only fixture with a second group-level effect on `V`, so the tier is a dense 2 x 2
+    /// block (issue #325).
+    fn two_effect_group_model(cross: f64) -> ScientificModel {
+        let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../fixtures/one_compartment_iv_bolus_group_only.model.json"
         ))
-        .unwrap()
-        .package
-        .scientific_model;
-        assert_names(
-            resolve_held_parameters(
-                &grouped,
-                &HeldParameterRequest::new(vec![group("IOG", &["KAPPA_SITE"])]),
-            )
-            .unwrap_err(),
-            "held-parameter requests do not yet support group-level random effects",
+        .unwrap();
+        let model = &mut document["scientific_model"];
+        let block = &mut model["random_effects"][1];
+        block["effects"] = serde_json::json!(["KAPPA_SITE", "KAPPA_SITE_V"]);
+        block["covariance"] = serde_json::json!([[0.09, cross], [cross, 0.05]]);
+        model["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply",
+            "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_SITE_V"}}
+            ]
+        });
+        crate::load_model_package(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .package
+            .scientific_model
+    }
+
+    /// Issue #325: a group-level group is held on its tier, the effects of the other tier effects
+    /// staying free; the request that made it is read back, and a recompiling mutator carries it.
+    #[test]
+    fn a_held_group_level_group_is_held_on_its_tier() {
+        let model = two_effect_group_model(0.0);
+        let request = HeldParameterRequest::new(vec![group("IOG", &["KAPPA_SITE_V"])]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.group[&0].groups[0].indices, vec![1]);
+        assert!(held.group[&0].cells.is_empty() && held.omega.is_empty() && held.pi.is_empty());
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+        assert_eq!(plan.group_free_indices(0), vec![0]);
+        assert_eq!(plan.group_coordinate_dimension(0), 1);
+        assert_eq!(plan.group_free_coordinate_entries(0), vec![(0, 0)]);
+        assert_eq!(plan.held_parameter_request().unwrap(), request);
+        let moved = plan.with_free_group_factor(0, &[vec![0.4]]).unwrap();
+        assert_eq!(moved.group_held, plan.group_held);
+        // The held effect keeps its declared variance, and the free one takes the move's.
+        let sigma = &moved.group_chain[0].sigma_group;
+        assert_eq!(sigma[1][1], 0.05);
+        assert!((sigma[0][0] - 0.16).abs() < 1e-15);
+    }
+
+    /// Issue #325: a group-level cell has no coordinate and keeps its number to the bit.
+    #[test]
+    fn a_held_group_level_cell_has_no_coordinate_and_keeps_its_number() {
+        let model = two_effect_group_model(0.02);
+        let request = HeldParameterRequest::new(vec![cell("IOG", "KAPPA_SITE", "KAPPA_SITE_V")]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.group[&0].cells.len(), 1);
+        assert_eq!(
+            (held.group[&0].cells[0].i, held.group[&0].cells[0].j),
+            (1, 0)
+        );
+        assert_eq!(held.group[&0].cells[0].value, 0.02);
+        let plan = model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+        assert_eq!(plan.group_free_dimension(0), 2);
+        assert_eq!(plan.group_coordinate_dimension(0), 2);
+        assert_eq!(plan.group_free_coordinate_entries(0), vec![(0, 0), (1, 1)]);
+        assert_eq!(plan.group_chain_coordinate_dimension(), 2);
+        assert_eq!(plan.held_parameter_request().unwrap(), request);
+        // A factor the chart writes: the matrix carries the declared number, not the product's rounding.
+        let (l00, l10) = (0.3_f64, 0.02 / 0.3);
+        let l11 = (0.05_f64 - l10 * l10).sqrt();
+        let moved = plan
+            .with_free_group_factor(0, &[vec![l00, 0.0], vec![l10, l11]])
+            .unwrap();
+        assert_eq!(moved.group_chain[0].sigma_group[1][0], 0.02);
+        assert_eq!(moved.group_chain[0].sigma_group[0][1], 0.02);
+        assert_eq!(moved.group_held, plan.group_held);
+    }
+
+    /// Issue #325: a held correlation of a group-level block is the Omega correlation's chart, and a
+    /// later column reorders the tier like any other.
+    #[test]
+    fn a_held_group_level_correlation_is_held_in_the_order_that_puts_its_effect_first() {
+        let model = two_effect_group_model(0.02);
+        let request = HeldParameterRequest::new(vec![HeldTarget::CorrelationCell {
+            block: SemanticId("IOG".into()),
+            effects: [
+                SemanticId("KAPPA_SITE".into()),
+                SemanticId("KAPPA_SITE_V".into()),
+            ],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let cell = held.group[&0].cells[0];
+        assert!(cell.correlation);
+        assert!((cell.value - 0.02 / (0.09_f64 * 0.05).sqrt()).abs() < 1e-15);
+        assert!(
+            held.reorders.is_empty(),
+            "a two-effect pair is already first"
         );
     }
 

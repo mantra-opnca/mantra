@@ -1479,6 +1479,27 @@ pub(crate) fn rho_log_cholesky_natural_derivatives(
     )
 }
 
+/// Group tier `tier`'s `d Sigma_group / d c` per free log-Cholesky coordinate (issue #325), on the
+/// fitters' chart (`free_group_chart_point`) and expanded to the whole tier (a held cell's derivative
+/// zero), as [`pi_log_cholesky_natural_derivatives`]; none where every effect of the tier is held.
+pub(crate) fn group_log_cholesky_natural_derivatives(
+    model: &ExecutableModelPlan,
+    tier: usize,
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    use mantra_manifolds::CovarianceChart;
+    let free = model.group_free_dimension(tier);
+    if free == 0 {
+        return Ok(Vec::new());
+    }
+    let point = model.free_group_chart_point(tier)?;
+    Ok(
+        lower_triangle_derivatives(&point, free, model.group_coordinate_dimension(tier))?
+            .into_iter()
+            .map(|derivative| model.expand_group_derivative_like(tier, &derivative))
+            .collect(),
+    )
+}
+
 /// The symmetric `d M / d c` of an SPD chart point's natural matrix per log-Cholesky coordinate.
 #[allow(clippy::needless_range_loop)]
 fn lower_triangle_derivatives(

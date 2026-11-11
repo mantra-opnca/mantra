@@ -179,6 +179,20 @@ impl ExecutableModelPlan {
         )
     }
 
+    /// The factor group tier `tier` declares, where its matrix is that factor's product.
+    fn declared_group(&self, tier: usize) -> Option<&Factor> {
+        let compiled = self.group_chain.get(tier)?;
+        self.declared_factor(
+            |block| {
+                matches!(
+                    &block.level,
+                    RandomEffectLevel::Group { covariate, .. } if *covariate == compiled.covariate
+                )
+            },
+            &compiled.sigma_group,
+        )
+    }
+
     /// The factor of the principal sub-block of `matrix` on `positions`: from the declared
     /// factor where there is one, and otherwise the factor of the sub-block itself.
     fn sub_block_factor(
@@ -415,6 +429,62 @@ impl ExecutableModelPlan {
             .as_ref()
             .ok_or_else(|| MantraError::Validation("plan has no occasion-level block".into()))?;
         Self::sub_block_factor(self.declared_pi(), &block.pi, positions)
+    }
+
+    /// [`Self::omega_sub_block_lower`] for group tier `tier`'s `sigma_group` (issue #325).
+    pub fn group_sub_block_lower(&self, tier: usize, positions: &[usize]) -> Result<Vec<Vec<f64>>> {
+        let compiled = self.group_chain.get(tier).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "tier {tier} is out of range for a group chain of length {}",
+                self.group_chain.len()
+            ))
+        })?;
+        Self::sub_block_factor(self.declared_group(tier), &compiled.sigma_group, positions)
+    }
+
+    /// The factor of group tier `tier`'s principal sub-block on [`Self::group_free_indices`]
+    /// (issue #325): [`Self::free_pi_lower`] for a group tier, formed where asked.
+    pub fn free_group_lower(&self, tier: usize) -> Result<Vec<Vec<f64>>> {
+        self.group_sub_block_lower(tier, &self.group_free_indices(tier))
+    }
+
+    /// Group tier `tier`'s `Sigma_group` from the lower Cholesky factor of its free sub-block
+    /// ([`Self::free_group_matrix`]), the factor carried (issue #325): a held cell is the declared
+    /// number to the bit, and a held correlation follows the variances, from the factor.
+    pub fn with_free_group_factor(&self, tier: usize, free_lower: &[Vec<f64>]) -> Result<Self> {
+        let width = self
+            .group_chain
+            .get(tier)
+            .map(|compiled| compiled.group_effect_ids.len())
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "tier {tier} is out of range for a group chain of length {}",
+                    self.group_chain.len()
+                ))
+            })?;
+        let held: &[crate::held::CompiledHeldGroup] = self
+            .group_held
+            .get(&tier)
+            .map_or(&[][..], |held| held.groups.as_slice());
+        let lower = Self::whole_factor_from_free(
+            width,
+            &self.group_free_indices(tier),
+            free_lower,
+            &[],
+            held,
+            |indices| self.group_sub_block_lower(tier, indices),
+        )?;
+        let mut free_covariance = covariance_from_lower(free_lower);
+        for cell in self
+            .free_group_held_cells(tier)
+            .iter()
+            .filter(|c| !c.correlation)
+        {
+            free_covariance[cell.i][cell.j] = cell.value;
+            free_covariance[cell.j][cell.i] = cell.value;
+        }
+        let covariance = self.expand_group_like(tier, &free_covariance);
+        self.with_sigma_group_tier_factor_beside(tier, &lower, Some(covariance))
     }
 
     /// [`Self::omega_sub_block_lower`] for the period block's `rho`.

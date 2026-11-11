@@ -194,24 +194,14 @@ fn assemble_occasion_metric(
             blocks.pi,
             &chart_units_in(model, &[ChartBlock::Pi])?,
             &crate::PI_METRIC_ASSEMBLIES,
-            || {
-                Ok(crate::covariance_random_effect_information(
-                    model.free_pi_lower()?,
-                    blocks.occasion_groups,
-                ))
-            },
+            || crate::metric_blocks::pi_random_effect_information(model, blocks.occasion_groups),
         )?;
         let rho = if model.period_block.is_some() {
             crate::expected_block_with_uninformed_coordinates_lifted(
                 blocks.rho,
                 &chart_units_in(model, &[ChartBlock::Rho])?,
                 &crate::RHO_METRIC_ASSEMBLIES,
-                || {
-                    Ok(crate::covariance_random_effect_information(
-                        model.free_rho_lower()?,
-                        blocks.period_groups,
-                    ))
-                },
+                || crate::metric_blocks::rho_random_effect_information(model, blocks.period_groups),
             )?
         } else {
             blocks.rho

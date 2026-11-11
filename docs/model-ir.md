@@ -1435,9 +1435,9 @@ order, the fitted model listing the effects as the fit ran them and `validate_fi
 source's order). Held correlations of one block must share an effect; a FREM block and a mixture class that
 overrides the block's covariance by position refuse a reorder by name, and so is a correlation beside a covariance
 cell refused.
-The cell must be an interior one of a subject-, occasion- or period-level block (a variance is a group hold;
-issue #325 gave Pi and Rho the Omega cell's chart, `free_pi_pattern`/`free_rho_pattern`, dense blocks only, a
-declared structure on them refused; a group-level block is refused by name), between two effects of one group of a declared structure, in no `same` source or replica, in
+The cell must be an interior one of a subject-, occasion-, period- or group-level block (a variance is a group
+hold; issue #325 gave Pi, Rho and each group tier's `Sigma` the Omega cell's chart, `free_pi_pattern`/
+`free_rho_pattern`/`free_group_pattern`, dense blocks only, a declared structure on them refused), between two effects of one group of a declared structure, in no `same` source or replica, in
 no #98 relation and in no held group, with a declared value `c^2 < Omega_ii Omega_jj`. An inverse-Wishart over
 a covariance unit that contains the held cell is the same density read on the slice through the held chart
 (a chart measure, no Jacobian; a prior-predictive draw over it is refused). The occasion fitter reads a held
@@ -1448,8 +1448,10 @@ tagged and with no standard error, and its Jacobian over the free coordinates al
 single-level report's). The group, group-chain and group-with-occasion fitters read it too (a held structural
 parameter, residual scale, subject-level Omega group, cell or correlation, and on a group-with-occasion plan
 Pi and Rho groups; their closures, information and reports are over the free coordinates, a held residual
-scale's row dropped from the engine's observation tensor), while a group-level `Sigma` block is refused by
-name as unholdable. A reported `held_fixed` derivation is the cell's
+scale's row dropped from the engine's observation tensor), and a group-level block holds a group or a cell,
+or a correlation by a reorder, on each tier's own `Sigma_group` as Pi does (`HeldParameters::group`, the plan's
+`group_held`, `group_free_coordinate_entries(tier)`; a tier is the block's position among the model's group-level
+blocks, and each tier's coordinates follow the earlier tiers' free count). A reported `held_fixed` derivation is the cell's
 alone, and a held correlation's cell is `held_correlation`, with its standard error. The PharmPy adapter maps a
 held cell or group to `Parameter(fix=True)` on the covariance parameters and back.
 `validation/parameter_holding/README.md` (Comparisons 4 and 5) is the evidence.

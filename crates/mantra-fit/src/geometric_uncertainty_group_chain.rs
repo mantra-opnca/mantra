@@ -229,11 +229,13 @@ impl<'a> GroupChainMetricField<'a> {
             coordinates.extend(self.model.free_omega_chart_point()?.coordinates()?);
         }
         for tier_index in 0..self.model.group_chain.len() {
-            coordinates.extend(
-                self.model
-                    .sigma_group_chart_point(tier_index)?
-                    .coordinates()?,
-            );
+            if self.model.group_free_dimension(tier_index) > 0 {
+                coordinates.extend(
+                    self.model
+                        .free_group_chart_point(tier_index)?
+                        .coordinates()?,
+                );
+            }
         }
         coordinates.extend(self.model.free_residual_log_coordinates());
         Ok(coordinates)
@@ -247,19 +249,8 @@ impl<'a> GroupChainMetricField<'a> {
 
     pub fn parameter_names(&self) -> Vec<String> {
         let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
-        for tier in &self.model.group_chain {
-            for i in 0..tier.group_effect_ids.len() {
-                for j in 0..=i {
-                    names.push(if i == j {
-                        format!("sigma_tier_variance[{}]", tier.group_effect_ids[i].0)
-                    } else {
-                        format!(
-                            "sigma_tier_covariance[{},{}]",
-                            tier.group_effect_ids[i].0, tier.group_effect_ids[j].0
-                        )
-                    });
-                }
-            }
+        for tier_index in 0..self.model.group_chain.len() {
+            names.extend(self.sigma_tier(tier_index).coordinate_names());
         }
         names.extend(crate::geometric_uncertainty::free_residual_names(
             self.model,
@@ -345,7 +336,7 @@ impl<'a> GroupChainMetricField<'a> {
             .with_fixed_log_coordinates(block(ParameterBlockKind::Fixed))?
             .with_free_omega_coordinates(block(ParameterBlockKind::Omega))?;
         for tier_index in 0..self.model.group_chain.len() {
-            candidate = candidate.with_sigma_group_coordinates(
+            candidate = candidate.with_free_group_coordinates(
                 tier_index,
                 block(ParameterBlockKind::GroupSigma { tier: tier_index }),
             )?;
@@ -504,6 +495,17 @@ impl<'a> GroupChainMetricField<'a> {
         })
     }
 
+    /// Tier `tier_index`'s `Sigma` as a report tier (issue #325): its coordinate and natural
+    /// entries, held ones tagged.
+    fn sigma_tier(&self, tier_index: usize) -> crate::geometric_uncertainty::CovarianceTier<'_> {
+        crate::geometric_uncertainty::group_covariance_tier(
+            self.model,
+            tier_index,
+            "sigma_tier",
+            format!("sigma_tier{tier_index}"),
+        )
+    }
+
     pub fn natural_parameter_descriptors(
         &self,
     ) -> Result<Vec<GroupChainNaturalParameterDescriptor>> {
@@ -616,38 +618,25 @@ impl<'a> GroupChainMetricField<'a> {
                 });
             }
         }
-        for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
-            for i in 0..tier.group_effect_ids.len() {
-                for j in 0..=i {
-                    let (parameter, kind, meaningful) = if i == j {
-                        (
-                            format!("sigma_tier_variance[{}]", tier.group_effect_ids[i].0),
-                            GroupChainNaturalParameterKind::SigmaTierVariance,
-                            true,
-                        )
+        for tier_index in 0..self.model.group_chain.len() {
+            for row in self.sigma_tier(tier_index).rows() {
+                descriptors.push(GroupChainNaturalParameterDescriptor {
+                    parameter: row.parameter,
+                    coordinate_parameter: row.coordinate_parameter,
+                    kind: if row.is_variance {
+                        GroupChainNaturalParameterKind::SigmaTierVariance
                     } else {
-                        (
-                            format!(
-                                "sigma_tier_covariance[{},{}]",
-                                tier.group_effect_ids[i].0, tier.group_effect_ids[j].0
-                            ),
-                            GroupChainNaturalParameterKind::SigmaTierCovariance,
-                            false,
-                        )
-                    };
-                    descriptors.push(GroupChainNaturalParameterDescriptor {
-                        parameter,
-                        coordinate_parameter: format!(
-                            "sigma_tier{tier_index}_log_cholesky_{i}_{j}"
-                        ),
-                        kind,
-                        chart: "row_major_log_cholesky_to_sigma_tier_lower_triangle".into(),
-                        lower_bound: (i == j).then_some(0.0),
-                        upper_bound: None,
-                        percent_rse_meaningful: meaningful,
-                        derivation: None,
-                    });
-                }
+                        GroupChainNaturalParameterKind::SigmaTierCovariance
+                    },
+                    chart: row.chart,
+                    lower_bound: row.lower_bound,
+                    upper_bound: None,
+                    percent_rse_meaningful: row.percent_rse_meaningful,
+                    derivation: match row.derivation {
+                        ParameterDerivation::Independent => None,
+                        held => Some(held),
+                    },
+                });
             }
         }
         for id in self.model.residual_parameter_ids() {
@@ -734,12 +723,11 @@ impl<'a> GroupChainMetricField<'a> {
         let q = candidate.eta_dimension();
         let omega_natural = q * (q + 1) / 2;
         let omega_coordinates = candidate.omega_coordinate_dimension();
-        let tier_dims: Vec<usize> = candidate
+        let tiers_total: usize = candidate
             .group_chain
             .iter()
-            .map(|tier| tier.group_effect_ids.len())
-            .collect();
-        let tiers_total: usize = tier_dims.iter().map(|d| d * (d + 1) / 2).sum();
+            .map(|tier| tier.group_effect_ids.len() * (tier.group_effect_ids.len() + 1) / 2)
+            .sum();
         let natural_count = p_full + omega_natural + tiers_total + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
         let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
@@ -761,19 +749,22 @@ impl<'a> GroupChainMetricField<'a> {
         )?;
         let mut coordinate_offset = free_p + omega_coordinates;
         let mut natural_offset = p_full + omega_natural;
-        for (tier_index, &dim) in tier_dims.iter().enumerate() {
-            let sigma = candidate.sigma_group_chart_point(tier_index)?;
-            let (sigma_values, sigma_jacobian) =
-                sigma.natural_lower_triangle_and_coordinate_jacobian()?;
-            natural_values.extend(sigma_values);
-            for (i, row) in sigma_jacobian.iter().enumerate() {
-                for (j, value) in row.iter().enumerate() {
-                    jacobian[natural_offset + i][coordinate_offset + j] = *value;
-                    square_jacobian[coordinate_offset + i][coordinate_offset + j] = *value;
-                }
-            }
-            coordinate_offset += dim * (dim + 1) / 2;
-            natural_offset += dim * (dim + 1) / 2;
+        for tier_index in 0..candidate.group_chain.len() {
+            let tier = crate::geometric_uncertainty::group_covariance_tier(
+                &candidate,
+                tier_index,
+                "sigma_tier",
+                format!("sigma_tier{tier_index}"),
+            );
+            tier.place(
+                coordinate_offset,
+                natural_offset,
+                &mut natural_values,
+                &mut jacobian,
+                &mut square_jacobian,
+            )?;
+            coordinate_offset += tier.coordinate_count();
+            natural_offset += tier.natural_count();
         }
         crate::geometric_uncertainty::place_residual(
             &candidate,
@@ -864,18 +855,17 @@ pub(crate) fn group_chain_fit_metric_values(
         })?;
         let mut start = p + o;
         for tier in 0..model.group_chain.len() {
-            let width =
-                crate::chart_units::covariance_chart_units(&model.group_chain[tier].sigma_group)
-                    .len();
+            let width = model.group_coordinate_dimension(tier);
             crate::metric_blocks::lift_uninformed_in_block(
                 &mut values,
                 start..start + width,
                 &units,
                 || {
-                    Ok(crate::covariance_random_effect_information(
-                        &crate::metric_blocks::group_tier_lower(model, tier)?,
+                    crate::metric_blocks::group_random_effect_information(
+                        model,
+                        tier,
                         crate::metric_blocks::group_tier_counts(model, population)?[tier],
-                    ))
+                    )
                 },
             )?;
             start += width;
@@ -933,11 +923,10 @@ pub(crate) fn group_chain_layout(model: &ExecutableModelPlan) -> Result<Coordina
             model.omega_coordinate_dimension(),
         ),
     ];
-    for (tier_index, tier) in model.group_chain.iter().enumerate() {
-        let dimension = tier.group_effect_ids.len();
+    for tier_index in 0..model.group_chain.len() {
         chart.push((
             ParameterBlockKind::GroupSigma { tier: tier_index },
-            dimension * (dimension + 1) / 2,
+            model.group_coordinate_dimension(tier_index),
         ));
     }
     chart.push((

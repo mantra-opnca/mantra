@@ -571,7 +571,16 @@ PharmPy parameter, which fixes covariances.
   `restrict_to_free_residuals`), each held fit reaching the free optimum with the number untouched
   (`crates/mantra-fit/tests/group_held.rs`), each report the free field without the held coordinate
   (`group_uncertainty.rs`, `group_occasion_uncertainty.rs`, `tests/group_chain_uncertainty.rs`), and the CLI and
-  a pipeline stage (`fit_structured_cli.rs`). A group-level `Sigma` is not holdable and is refused by name.
+  a pipeline stage (`fit_structured_cli.rs`).
+- A group tier's own `Sigma_group` is held as Pi is (issue #325): the group closure's gradient over the free theta
+  against central differences with a cell, a correlation and a group of the tier held
+  (`group_population_closure.rs`), a cell on one tier with a group on the other on the chain
+  (`group_chain_population_closure.rs`, whose second tier's offset is read past the first's held cell) and a cell
+  on the group-with-occasion closure; the tier's chart (`covariance_chart_tiers.rs`: the cell the declared number
+  to the bit, a held group leaving a one-coordinate tier), the fit with the tier's whole variance held reaching
+  the free optimum with the number untouched (`group_held.rs`), and the CLI on each of the group,
+  group-with-occasion and group-chain fitters holding a cell, a correlation and a group with the entry tagged and
+  the held cell or variance unmoved (`a_group_tier_fit_holds_a_cell_a_correlation_and_a_group_and_reports_them`).
 - An occasion- or period-level (Pi, Rho) interior cell and a Pi correlation are held on the Omega cell's chart
   (issue #325): the occasion closure's gradient over the free theta against central differences with a Pi cell,
   a Rho cell and a Pi correlation held (`occasion_population_closure.rs`) and with a Pi cell and correlation on
@@ -667,15 +676,25 @@ covariance cell (issue #209, Comparison 4) is held through the single-level fitt
 objectives' variants, the adaptive Gauss-Hermite and expected-curvature objectives, the first-order laws, the
 iterative two-stage M-step and the uncertainty report. Since issue #325 a held correlation (Comparison 5, beside
 a later column by reordering the block's effects), a prior over the held unit, Pi and Rho cells and the
-occasion, group, group-chain and group-with-occasion fitters read a hold too; a group-level `Sigma` block, a
-held correlation beside a covariance cell and held correlations that share no effect are refused by name.
+occasion, group, group-chain and group-with-occasion fitters read a hold too, a group tier's `Sigma_group`
+included; a held correlation beside a covariance cell and held correlations that share no effect are refused by
+name.
 
 ## History
 
 - 2026-11-10 (issue #325): Pi and Rho cells and a held correlation beside a later column. The latter is held in
   the order that puts the pair's shared effect first (5e2); the first-column refusal it replaces is now "share no
-  effect". Crate and CLI tests carry the Pi and Rho cells (listed above); 5e2 is on demand and awaits a run on a
-  clean tree.
+  effect". Crate and CLI tests carry the Pi and Rho cells (listed above); 5e2 ran on demand on a clean tree
+  (`8dc28378`). Its first run failed the control comparison on `joint-simultaneous`, whose all-free control stops
+  `5.4e-3` above the objective every other optimizer reaches; the comparison with the control is now asserted
+  only where the control reached the all-free optimum, and the reorder's own property (equal to the declared-first
+  fit) on every converged row, the tolerance unchanged.
+- 2026-11-10 (issue #325): a group tier's own `Sigma_group` is held as Pi is, a group, a cell or a correlation
+  (listed above). This corrected a defect of the Pi and Rho cells above: the information an uninformed covariance
+  coordinate takes (`covariance_random_effect_information`) had one entry per cell of the whole triangle, which
+  lines up with the coordinates only where no cell is held; it is now read off the chart's own derivatives where a
+  cell is held. Group closures now also use the factor the plan carries for the tier (as Pi's do), never a
+  re-factoring of its matrix.
 
 - 2026-11-10 (issue #209): the objective tolerance of Comparison 4 was restated from an absolute `1e-6` to `5e-8`
   relative after the first run, which `rbfgs` missed by `1e-6` on the control as well; every other optimizer

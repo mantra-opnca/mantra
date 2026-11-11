@@ -83,16 +83,15 @@ pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdP
 }
 
 /// The group-level (Sigma_group) analogue of [`pi_chart_point`] (issue #81 axis 1 phase 4b-ii-E):
-/// the log-Cholesky chart on a single, unparented group tier's own `Sigma_group` covariance. No
-/// held-parameter reduction (unlike `pi_chart_point`'s `free_pi_matrix`) — held-parameter requests
-/// already reject a group-bearing plan explicitly (`mantra_model::held::resolve_held_parameters`),
-/// so there is no held-group case for this chart to reduce. Returns `None` for a model with no
-/// group-level block, matching `pi_chart_point`'s own convention.
+/// the log-Cholesky chart on a single, unparented group tier's own `Sigma_group` covariance, on
+/// the tier's free sub-block (issue #325): a held group or cell is no coordinate. Returns `None`
+/// for a model with no group-level block, or one whose every effect is held, matching
+/// `pi_chart_point`'s own convention.
 pub(crate) fn sigma_group_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
-    if model.group_chain.is_empty() {
+    if model.group_chain.is_empty() || model.group_free_dimension(0) == 0 {
         return Ok(None);
     }
-    Ok(Some(model.sigma_group_chart_point(0)?))
+    Ok(Some(model.free_group_chart_point(0)?))
 }
 
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
@@ -314,8 +313,10 @@ pub(crate) fn covariance_pivot_refusal(
         }
     }
     for tier in 0..plan.group_chain.len() {
-        if let Some(refusal) = refuse("Sigma_group", plan.sigma_group_lower(tier)?) {
-            return Ok(Some(refusal));
+        if plan.group_free_dimension(tier) > 0 {
+            if let Some(refusal) = refuse("Sigma_group", &plan.free_group_lower(tier)?) {
+                return Ok(Some(refusal));
+            }
         }
     }
     // The covariate rows of a FREM plan's joint factor (issue #212): a covariate coordinate
@@ -407,8 +408,8 @@ pub(crate) fn apply_coordinates(
     let with_sigma_group = if coordinates.sigma_group().is_empty() {
         with_rho
     } else {
-        SpdPoint::from_coordinates(with_rho.group_dimension(), coordinates.sigma_group())
-            .and_then(|point| with_rho.with_sigma_group_factor(point.lower()))
+        with_rho
+            .with_free_group_coordinates(0, coordinates.sigma_group())
             .map_err(|error| retraction_failed("Sigma_group", coordinates.sigma_group(), error))?
     };
     let with_residual =

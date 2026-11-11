@@ -276,10 +276,16 @@ pub(crate) fn chart_units_in(
                 plan.rho_free_coordinate_entries(),
             )),
             ChartBlock::GroupSigma { tier } => {
-                let tier = plan.group_chain.get(tier).ok_or_else(|| {
-                    MantraError::Validation("the plan has no such group tier".into())
-                })?;
-                units.extend(covariance_chart_units(&tier.sigma_group));
+                if tier >= plan.group_chain.len() {
+                    return Err(MantraError::Validation(
+                        "the plan has no such group tier".into(),
+                    ));
+                }
+                // The tier's free sub-block (issue #325): a held group or cell is no coordinate.
+                units.extend(tier_chart_units(
+                    &plan.free_group_matrix(tier),
+                    plan.group_free_coordinate_entries(tier),
+                ));
             }
             ChartBlock::Residual => {
                 units.extend(unit_free(plan.free_residual_log_coordinates().len()))

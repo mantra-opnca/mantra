@@ -40,7 +40,6 @@ use mantra_engine::group_membership::{
 };
 use mantra_engine::occasion_execution::SearchTermination;
 use mantra_engine::prior_whitening::PriorWhitening;
-use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -63,7 +62,9 @@ pub fn group_chain_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<
         theta.extend(model.free_omega_chart_point()?.coordinates()?);
     }
     for tier_index in 0..model.group_chain.len() {
-        theta.extend(model.sigma_group_chart_point(tier_index)?.coordinates()?);
+        if model.group_free_dimension(tier_index) > 0 {
+            theta.extend(model.free_group_chart_point(tier_index)?.coordinates()?);
+        }
     }
     Ok(theta)
 }
@@ -77,12 +78,10 @@ pub fn group_chain_theta_parameter_names(model: &ExecutableModelPlan) -> Vec<Str
     for (a, b) in model.omega_free_coordinate_entries() {
         names.push(format!("omega_log_cholesky_{a}_{b}"));
     }
-    for (tier_index, tier) in model.group_chain.iter().enumerate() {
-        let dim = tier.group_effect_ids.len();
-        for a in 0..dim {
-            for b in 0..=a {
-                names.push(format!("sigma_tier{tier_index}_log_cholesky_{a}_{b}"));
-            }
+    // Each tier's free sub-block (issue #325): a held group or cell is no coordinate.
+    for tier_index in 0..model.group_chain.len() {
+        for (a, b) in model.group_free_coordinate_entries(tier_index) {
+            names.push(format!("sigma_tier{tier_index}_log_cholesky_{a}_{b}"));
         }
     }
     names
@@ -98,12 +97,10 @@ fn tier_theta_offset_and_dim(
     let p = model.fixed_parameter_ids.len();
     let s = model.free_residual_parameter_ids().len();
     let mut offset = p + s + omega_m;
-    for tier in &model.group_chain[..tier_index] {
-        let dim = tier.group_effect_ids.len();
-        offset += dim * (dim + 1) / 2;
+    for earlier in 0..tier_index {
+        offset += model.group_coordinate_dimension(earlier);
     }
-    let dim = model.group_chain[tier_index].group_effect_ids.len();
-    (offset, dim * (dim + 1) / 2)
+    (offset, model.group_coordinate_dimension(tier_index))
 }
 
 /// The plan at `theta`, through the same chart mutators a fit applies — the multi-tier sibling of
@@ -129,11 +126,10 @@ pub fn group_chain_model_at_theta(
         .with_free_residual_log_coordinates(&theta[p..p + s])?
         .with_free_omega_coordinates(&theta[p + s..p + s + m])?;
     let mut running = p + s + m;
-    for (tier_index, tier) in model.group_chain.iter().enumerate() {
-        let dim = tier.group_effect_ids.len();
-        let block_len = dim * (dim + 1) / 2;
-        let sigma = SpdPoint::from_coordinates(dim, &theta[running..running + block_len])?;
-        candidate = candidate.with_sigma_group_tier_factor(tier_index, sigma.lower())?;
+    for tier_index in 0..model.group_chain.len() {
+        let block_len = model.group_coordinate_dimension(tier_index);
+        candidate = candidate
+            .with_free_group_coordinates(tier_index, &theta[running..running + block_len])?;
         running += block_len;
     }
     Ok(candidate)
@@ -357,7 +353,8 @@ pub fn population_group_chain_laplace_nll_closure(
     let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = model
         .group_chain
         .iter()
-        .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group))
+        .enumerate()
+        .map(|(tier_index, _)| OmegaPrecomputedDerivatives::for_group(model, tier_index))
         .collect::<Result<_>>()?;
 
     let mut ordered = units;
@@ -466,7 +463,8 @@ pub fn population_group_chain_laplace_nll_closure_batched(
     let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = model
         .group_chain
         .iter()
-        .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group))
+        .enumerate()
+        .map(|(tier_index, _)| OmegaPrecomputedDerivatives::for_group(model, tier_index))
         .collect::<Result<_>>()?;
 
     struct UnitWorkItem<'a> {
@@ -1047,6 +1045,81 @@ mod tests {
         }
     }
 
+    /// Issue #325: a held cell on one tier and a held group on the other, against central differences
+    /// of the closure's objective over the free theta: each tier's coordinates are its own free
+    /// count, so the second tier's offset is read past the first's held cell, and a tier with every
+    /// effect held has none.
+    #[test]
+    fn gradient_matches_finite_differences_with_a_cell_on_one_tier_and_a_group_on_another_held() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        let id = |name: &str| SemanticId(name.into());
+        let (base, population) = fixture();
+        let mut value = serde_json::to_value(&base.model).unwrap();
+        value["random_effects"][1]["effects"] = serde_json::json!(["KAPPA_SITE", "KAPPA_SITE_V"]);
+        value["random_effects"][1]["covariance"] = serde_json::json!([[0.04, 0.01], [0.01, 0.06]]);
+        value["individual_parameters"][1]["expression"] = serde_json::json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "V"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_SITE_V"}}]
+        });
+        let plan = serde_json::from_value::<mantra_model::ScientificModel>(value)
+            .unwrap()
+            .compile()
+            .unwrap();
+        let request = HeldParameterRequest::new(vec![
+            HeldTarget::CovarianceCell {
+                block: id("IOG_SITE"),
+                effects: [id("KAPPA_SITE"), id("KAPPA_SITE_V")],
+            },
+            HeldTarget::RandomEffectGroup {
+                block: id("IOG_STUDY"),
+                effects: vec![id("KAPPA_STUDY")],
+            },
+        ]);
+        let model = plan
+            .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+            .unwrap();
+        assert_eq!(model.group_coordinate_dimension(0), 2);
+        assert_eq!(model.group_coordinate_dimension(1), 0);
+        let policy = policy();
+        let logdet_step = 1e-4;
+        let closure = population_group_chain_laplace_nll_closure(
+            &model,
+            &population,
+            &policy,
+            logdet_step,
+            None,
+        )
+        .unwrap();
+        let theta = group_chain_theta_coordinates(&model).unwrap();
+        assert_eq!(theta.len(), group_chain_theta_parameter_names(&model).len());
+        assert_eq!(closure.gradient.len(), theta.len());
+        let objective_at = |point: &[f64]| -> f64 {
+            let perturbed = group_chain_model_at_theta(&model, point).unwrap();
+            population_group_chain_laplace_nll_closure(
+                &perturbed,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap()
+            .objective
+        };
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[c] += step;
+            minus[c] -= step;
+            let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+            let exact = closure.gradient[c];
+            assert!(
+                (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                "theta[{c}]: exact {exact} vs fd {fd}"
+            );
+        }
+    }
+
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn conditional_hessian_matches_finite_differences_of_the_conditional_gradient() {
@@ -1074,7 +1147,10 @@ mod tests {
             let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = perturbed
                 .group_chain
                 .iter()
-                .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group).unwrap())
+                .enumerate()
+                .map(|(tier_index, _)| {
+                    OmegaPrecomputedDerivatives::for_group(&perturbed, tier_index).unwrap()
+                })
                 .collect();
             let theta_plans = theta_perturbations(&perturbed, 1e-4);
             group_chain_laplace_closure(
@@ -1098,7 +1174,10 @@ mod tests {
         let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = model
             .group_chain
             .iter()
-            .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group).unwrap())
+            .enumerate()
+            .map(|(tier_index, _)| {
+                OmegaPrecomputedDerivatives::for_group(&model, tier_index).unwrap()
+            })
             .collect();
         let closure = group_chain_laplace_closure(
             &model,

@@ -582,6 +582,167 @@ fn the_group_fitters_read_a_held_request_and_report_their_uncertainty() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Issue #325: the group, group-with-occasion and group-chain fitters hold a cell, a correlation and a
+/// group of a group tier's own `Sigma` (a tier of two effects, the second acting on `V`), keep the
+/// declared number, and report the held entry tagged beside the free ones' standard errors.
+#[test]
+fn a_group_tier_fit_holds_a_cell_a_correlation_and_a_group_and_reports_them() {
+    let dir = scratch("group-tier-held");
+    // (structure, model, events, block's place among the model's blocks, its id, the report's prefix)
+    let structures = [
+        ("group", GROUP_MODEL, GROUP_EVENTS, 1, "IOG", "sigma_group"),
+        (
+            "group-occasion",
+            GROUP_OCCASION_MODEL,
+            GROUP_EVENTS,
+            2,
+            "IOG",
+            "sigma_group",
+        ),
+        (
+            "group-chain",
+            CHAIN_MODEL,
+            CHAIN_EVENTS,
+            1,
+            "IOG_SITE",
+            "sigma_tier",
+        ),
+    ];
+    for (structure, model_path, events, at, block, prefix) in structures {
+        let cell = format!("{prefix}_covariance[KAPPA_SITE_V,KAPPA_SITE]");
+        let variance = format!("{prefix}_variance[KAPPA_SITE_V]");
+        type Tagged<'a> = Vec<(&'a str, &'a str, bool)>;
+        let cases: [(String, f64, Tagged); 3] = [
+            (
+                format!(
+                    r#"{{"kind":"covariance_cell","block":"{block}","effects":["KAPPA_SITE","KAPPA_SITE_V"]}}"#
+                ),
+                0.01,
+                vec![(&cell, "held_fixed", true)],
+            ),
+            (
+                format!(
+                    r#"{{"kind":"correlation_cell","block":"{block}","effects":["KAPPA_SITE","KAPPA_SITE_V"]}}"#
+                ),
+                0.01,
+                vec![(&cell, "held_correlation", false)],
+            ),
+            (
+                format!(
+                    r#"{{"kind":"random_effect_group","block":"{block}","effects":["KAPPA_SITE_V"]}}"#
+                ),
+                0.0,
+                vec![(&cell, "held_fixed", true), (&variance, "held_fixed", true)],
+            ),
+        ];
+        for (index, (target, cross, expected)) in cases.iter().enumerate() {
+            let label = format!("{structure}, {target}");
+            let mut document = read(&root().join(model_path));
+            let model = &mut document["scientific_model"];
+            // Each fixture's tier has one effect, `KAPPA_SITE`; a second acts on `V`.
+            model["random_effects"][at]["effects"] =
+                serde_json::json!(["KAPPA_SITE", "KAPPA_SITE_V"]);
+            model["random_effects"][at]["covariance"] =
+                serde_json::json!([[0.09, cross], [cross, 0.05]]);
+            model["individual_parameters"][1]["expression"] = serde_json::json!({
+                "op": "multiply",
+                "args": [
+                    {"op": "fixed", "id": "V"},
+                    {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_SITE_V"}}
+                ]
+            });
+            let model_file = dir.join(format!("{structure}-model{index}.json"));
+            fs::write(&model_file, serde_json::to_vec(&document).unwrap()).unwrap();
+            let request = dir.join(format!("{structure}-held{index}.json"));
+            fs::write(
+                &request,
+                format!(
+                    r#"{{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[{target}]}}"#
+                ),
+            )
+            .unwrap();
+            let out = dir.join(format!("{structure}-fit{index}.json"));
+            let output = mantra(&[
+                "fit",
+                model_file.to_str().unwrap(),
+                events,
+                "--held-request",
+                request.to_str().unwrap(),
+                "--max-iterations",
+                "6",
+                "--output",
+                out.to_str().unwrap(),
+            ]);
+            assert!(
+                output.status.success(),
+                "{label}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let result = read(&out);
+            let body = result.get("result").unwrap_or(&result);
+            assert_eq!(
+                body["held"]["held"].as_array().map(Vec::len),
+                Some(1),
+                "{label}"
+            );
+            assert!(
+                body.get("uncertainty_unavailable").is_none(),
+                "{label}: {}",
+                body["uncertainty_unavailable"]
+            );
+            let tagged: Vec<(String, String, bool)> = body["uncertainty"]["parameter_summaries"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{label}: the fit carries its uncertainty report"))
+                .iter()
+                .filter(|p| !p["descriptor"]["derivation"].is_null())
+                .map(|p| {
+                    (
+                        p["descriptor"]["parameter"].as_str().unwrap().to_string(),
+                        p["descriptor"]["derivation"]["kind"]
+                            .as_str()
+                            .unwrap()
+                            .to_string(),
+                        p["natural"]["standard_deviation"].is_null(),
+                    )
+                })
+                .collect();
+            let expected: Vec<(String, String, bool)> = expected
+                .iter()
+                .map(|(name, kind, none)| (name.to_string(), kind.to_string(), *none))
+                .collect();
+            assert_eq!(tagged, expected, "{label}");
+            // A held cell or group is the declared number; a held correlation keeps its ratio instead.
+            let tier = &body["model"]["random_effects"][at]["covariance"];
+            match (expected[0].1.as_str(), expected.len()) {
+                ("held_fixed", 1) => {
+                    assert_eq!(
+                        tier[1][0].as_f64(),
+                        Some(*cross),
+                        "{label}: the held cell moved"
+                    )
+                }
+                ("held_fixed", _) => {
+                    assert_eq!(
+                        tier[1][1].as_f64(),
+                        Some(0.05),
+                        "{label}: the held variance moved"
+                    )
+                }
+                _ => {
+                    let ratio = tier[1][0].as_f64().unwrap()
+                        / (tier[0][0].as_f64().unwrap() * tier[1][1].as_f64().unwrap()).sqrt();
+                    let declared = 0.01 / (0.09_f64 * 0.05).sqrt();
+                    assert!(
+                        (ratio - declared).abs() < 1e-9,
+                        "{label}: {ratio} vs {declared}"
+                    );
+                }
+            }
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// Issue #325: a structured pipeline stage fits the plan the caller's held request leaves, and its
 /// header names what it held.
 #[test]
@@ -625,6 +786,89 @@ fn a_structured_pipeline_stage_holds_what_the_request_holds() {
     assert_eq!(
         stage["payload"]["result"]["held"]["held"][0]["id"], "V",
         "the stage's fit carries the request"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #325: a population search on a held occasion plan searches only the free coordinates. The held
+/// cell's own coordinate is not one the plan has, so a request naming it is refused by name, and a search
+/// over the others returns a model whose cell is the declared number to the bit, with the request
+/// carried.
+#[test]
+fn a_population_search_over_a_held_occasion_plan_searches_the_free_coordinates() {
+    let dir = scratch("occasion-held-search");
+    let held = dir.join("held.json");
+    fs::write(
+        &held,
+        r#"{"schema_version":"mantra.held-parameter-request/v1alpha1","held":[{"kind":"covariance_cell","block":"IIV","effects":["ETA_CL","ETA_V"]}]}"#,
+    )
+    .unwrap();
+    let search = |label: &str, offset: &str| {
+        let request = dir.join(format!("search-{label}.json"));
+        fs::write(
+            &request,
+            format!(
+                r#"{{"schema_version":"mantra.global-search-request/v1alpha1","algorithm":{{"kind":"multistart","starts":2,"include_package_start":true,"same_optimum_radius":0.01}},"coordinates":[{{"label":"{label}","range":{{"offset":[-{offset},{offset}]}}}},{{"label":"log_CL","range":{{"offset":[-0.05,0.05]}}}}],"held":"package_values","box_policy":{{"kind":"reflect"}},"budget":{{"evaluations":3}},"seed":306,"polish":{{"optimizer":"rtr","representatives":2,"alternative_optimum_tolerance":1e-3}}}}"#
+            ),
+        )
+        .unwrap();
+        let out = dir.join(format!("fit-{label}.json"));
+        let output = mantra(&[
+            "fit",
+            OCCASION_MODEL,
+            OCCASION_EVENTS,
+            "--held-request",
+            held.to_str().unwrap(),
+            "--optimizer",
+            "multistart",
+            "--search-request",
+            request.to_str().unwrap(),
+            "--no-uncertainty",
+            "--max-iterations",
+            "6",
+            "--output",
+            out.to_str().unwrap(),
+        ]);
+        (output, out)
+    };
+
+    // The held cell is IIV's (ETA_V, ETA_CL), the strict-lower coordinate (1, 0): not a coordinate here.
+    let (refused, _) = search("omega_log_cholesky_1_0", "0.2");
+    assert!(
+        !refused.status.success(),
+        "the held cell's coordinate was searched"
+    );
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        message.contains("the model has no coordinate omega_log_cholesky_1_0")
+            && !message.contains("omega_log_cholesky_1_0,"),
+        "{message}"
+    );
+
+    let (accepted, out) = search("omega_log_cholesky_1_1", "0.2");
+    assert!(
+        accepted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&accepted.stderr)
+    );
+    let result = read(&out);
+    let body = result.get("result").unwrap_or(&result);
+    assert_eq!(body["optimizer"], "multistart");
+    assert_eq!(body["held"]["held"].as_array().map(Vec::len), Some(1));
+    let labels: Vec<&str> = body["global_search"]["coordinates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["omega_log_cholesky_1_1", "log_CL"]);
+    let block = &body["model"]["random_effects"][0];
+    assert_eq!(block["id"], "IIV");
+    assert_eq!(
+        block["covariance"][1][0].as_f64(),
+        Some(0.01),
+        "the held cell moved: {}",
+        block["covariance"]
     );
     let _ = fs::remove_dir_all(&dir);
 }

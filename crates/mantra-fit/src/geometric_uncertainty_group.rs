@@ -43,7 +43,6 @@ use mantra_information::{
     group_expected_information_blocks_cached, group_fixed_information_at_conditional_modes,
     GroupExpectedInformationBlocks,
 };
-use mantra_manifolds::CovarianceChart;
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor,
@@ -246,20 +245,8 @@ impl<'a> GroupMetricField<'a> {
     /// In the same `[fixed; omega; sigma_group; residual]` order as `coordinates()`/
     /// `natural_parameter_descriptors()`.
     pub fn parameter_names(&self) -> Vec<String> {
-        let group = &self.model.group_chain[0];
         let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
-        for i in 0..group.group_effect_ids.len() {
-            for j in 0..=i {
-                names.push(if i == j {
-                    format!("sigma_group_variance[{}]", group.group_effect_ids[i].0)
-                } else {
-                    format!(
-                        "sigma_group_covariance[{},{}]",
-                        group.group_effect_ids[i].0, group.group_effect_ids[j].0
-                    )
-                });
-            }
-        }
+        names.extend(self.sigma_group_tier().coordinate_names());
         names.extend(crate::geometric_uncertainty::free_residual_names(
             self.model,
         ));
@@ -511,8 +498,18 @@ impl<'a> GroupMetricField<'a> {
         })
     }
 
+    /// `Sigma_group` as a report tier (issue #325): its coordinate and natural entries, held ones
+    /// tagged.
+    fn sigma_group_tier(&self) -> crate::geometric_uncertainty::CovarianceTier<'_> {
+        crate::geometric_uncertainty::group_covariance_tier(
+            self.model,
+            0,
+            "sigma_group",
+            "sigma_group".into(),
+        )
+    }
+
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<GroupNaturalParameterDescriptor>> {
-        let group = &self.model.group_chain[0];
         let mut descriptors = Vec::new();
         // Every declared structural parameter, a held one too (issue #325).
         for id in &crate::relation_rows::natural_fixed_ids(self.model) {
@@ -618,35 +615,25 @@ impl<'a> GroupMetricField<'a> {
                 });
             }
         }
-        for i in 0..group.group_effect_ids.len() {
-            for j in 0..=i {
-                let (parameter, kind, meaningful) = if i == j {
-                    (
-                        format!("sigma_group_variance[{}]", group.group_effect_ids[i].0),
-                        GroupNaturalParameterKind::SigmaGroupVariance,
-                        true,
-                    )
+        // The tier's cells, held ones tagged as Omega's are (issue #325): the shared tier listing.
+        for row in self.sigma_group_tier().rows() {
+            descriptors.push(GroupNaturalParameterDescriptor {
+                parameter: row.parameter,
+                coordinate_parameter: row.coordinate_parameter,
+                kind: if row.is_variance {
+                    GroupNaturalParameterKind::SigmaGroupVariance
                 } else {
-                    (
-                        format!(
-                            "sigma_group_covariance[{},{}]",
-                            group.group_effect_ids[i].0, group.group_effect_ids[j].0
-                        ),
-                        GroupNaturalParameterKind::SigmaGroupCovariance,
-                        false,
-                    )
-                };
-                descriptors.push(GroupNaturalParameterDescriptor {
-                    parameter,
-                    coordinate_parameter: format!("sigma_group_log_cholesky_{i}_{j}"),
-                    kind,
-                    chart: "row_major_log_cholesky_to_sigma_group_lower_triangle".into(),
-                    lower_bound: (i == j).then_some(0.0),
-                    upper_bound: None,
-                    percent_rse_meaningful: meaningful,
-                    derivation: None,
-                });
-            }
+                    GroupNaturalParameterKind::SigmaGroupCovariance
+                },
+                chart: row.chart,
+                lower_bound: row.lower_bound,
+                upper_bound: None,
+                percent_rse_meaningful: row.percent_rse_meaningful,
+                derivation: match row.derivation {
+                    ParameterDerivation::Independent => None,
+                    held => Some(held),
+                },
+            });
         }
         for id in self.model.residual_parameter_ids() {
             let parameter = self
@@ -734,6 +721,7 @@ impl<'a> GroupMetricField<'a> {
         let omega_coordinates = candidate.omega_coordinate_dimension();
         let t_dim = candidate.group_dimension();
         let t = t_dim * (t_dim + 1) / 2;
+        let sigma_coordinates = candidate.group_coordinate_dimension(0);
         let natural_count = p_full + omega_natural + t + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
         let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
@@ -753,21 +741,24 @@ impl<'a> GroupMetricField<'a> {
             &mut jacobian,
             &mut square_jacobian,
         )?;
-        let sigma_group = candidate.sigma_group_chart_point(0)?;
-        let (sigma_group_values, sigma_group_jacobian) =
-            sigma_group.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(sigma_group_values);
         let sigma_coordinate = free_p + omega_coordinates;
         let sigma_natural = p_full + omega_natural;
-        for (i, row) in sigma_group_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[sigma_natural + i][sigma_coordinate + j] = *value;
-                square_jacobian[sigma_coordinate + i][sigma_coordinate + j] = *value;
-            }
-        }
+        crate::geometric_uncertainty::group_covariance_tier(
+            &candidate,
+            0,
+            "sigma_group",
+            "sigma_group".into(),
+        )
+        .place(
+            sigma_coordinate,
+            sigma_natural,
+            &mut natural_values,
+            &mut jacobian,
+            &mut square_jacobian,
+        )?;
         crate::geometric_uncertainty::place_residual(
             &candidate,
-            sigma_coordinate + t,
+            sigma_coordinate + sigma_coordinates,
             sigma_natural + t,
             &mut natural_values,
             &mut jacobian,
@@ -859,10 +850,11 @@ pub(crate) fn group_fit_metric_values(
         crate::random_effect_information_diagonal(model, population.subjects.len())
     })?;
     crate::metric_blocks::lift_uninformed_in_block(&mut values, p + o..p + o + t, &units, || {
-        Ok(crate::covariance_random_effect_information(
-            &crate::metric_blocks::group_tier_lower(model, 0)?,
+        crate::metric_blocks::group_random_effect_information(
+            model,
+            0,
             crate::metric_blocks::group_tier_counts(model, population)?[0],
-        ))
+        )
     })?;
     Ok(values)
 }

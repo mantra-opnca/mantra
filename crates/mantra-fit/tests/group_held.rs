@@ -3,7 +3,8 @@
 //! leaves the optimum on the slice, so the held fit must reach the free fit's objective with the
 //! held number untouched; a closure that still differentiated the held coordinate, or sized a block
 //! by the whole dimension, would misalign a slice and fail one of the two. The group tier's own
-//! `Sigma_group` is not holdable (a group-level block is refused by name).
+//! The group tier's own `Sigma_group` is held the same way (issue #325: its free sub-block, a tier
+//! with every effect held having no coordinate).
 
 #[path = "support/group_hub_recovery.rs"]
 mod support;
@@ -74,7 +75,15 @@ fn a_held_parameter_leaves_the_group_optimum_where_the_free_fit_found_it() {
             .unwrap()
             .covariance[0][0]
     };
-    let cases: [(HeldTarget, ExecutablePlanStart, Reader, f64); 3] = [
+    let read_group: Reader = |r| {
+        r.model
+            .random_effects
+            .iter()
+            .find(|b| b.id.0 == "IOG_STUDY")
+            .unwrap()
+            .covariance[0][0]
+    };
+    let cases: [(HeldTarget, ExecutablePlanStart, Reader, f64); 4] = [
         (
             HeldTarget::Parameter { id: id("V") },
             start(3.0, v, 0.6, 0.16, 0.25),
@@ -96,8 +105,16 @@ fn a_held_parameter_leaves_the_group_optimum_where_the_free_fit_found_it() {
             read_omega,
             omega,
         ),
+        (
+            HeldTarget::RandomEffectGroup {
+                block: id("IOG_STUDY"),
+                effects: vec![id("KAPPA_STUDY")],
+            },
+            start(3.0, INDIVIDUAL_TRUE_V, 0.6, 0.16, group),
+            read_group,
+            group,
+        ),
     ];
-    let _ = group;
     for (target, plan, read, declared) in cases {
         let label = format!("{target:?}");
         let request = HeldParameterRequest::new(vec![target]);
@@ -123,16 +140,3 @@ fn a_held_parameter_leaves_the_group_optimum_where_the_free_fit_found_it() {
 }
 
 type ExecutablePlanStart = ExecutableModelPlan;
-
-/// The group tier's own covariance is not holdable: refused by name at resolution, never fitted
-/// with a coordinate left over.
-#[test]
-fn a_group_level_block_is_refused_by_name() {
-    let plan = individual_group_plan(3.0, INDIVIDUAL_TRUE_V, 0.6, 0.16, 0.25);
-    let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
-        block: SemanticId("IOG_STUDY".into()),
-        effects: vec![SemanticId("KAPPA_STUDY".into())],
-    }]);
-    let error = resolve_held_parameters(&plan.model, &request).unwrap_err();
-    assert!(error.to_string().contains("group-level"), "{error}");
-}

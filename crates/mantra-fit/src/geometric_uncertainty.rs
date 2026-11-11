@@ -2515,15 +2515,38 @@ crate::uncertainty_pipeline::impl_metric_field_adapter!(
 /// The number of natural entries a FREM block reports (issue #212): each covariate's mean, each
 /// categorical level's shift of a covariate coordinate (issue #302), then the lower triangle of
 /// each covariate row of the joint block.
-/// An occasion- or period-level covariance tier of a plan's chart (issue #319): Pi or Rho, whole
+/// Which covariance a [`CovarianceTier`] is (issue #325): the occasion block's Pi, the period block's
+/// Rho, or the `Sigma_group` of one group-level tier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TierFamily {
+    Pi,
+    Rho,
+    Group(usize),
+}
+
+/// One natural entry of a [`CovarianceTier`] as its report lists it, before a report chooses the
+/// kind it names the entry by.
+pub(crate) struct TierRow {
+    pub(crate) parameter: String,
+    pub(crate) coordinate_parameter: String,
+    pub(crate) is_variance: bool,
+    pub(crate) chart: String,
+    pub(crate) derivation: ParameterDerivation,
+    pub(crate) lower_bound: Option<f64>,
+    pub(crate) percent_rse_meaningful: bool,
+}
+
+/// An occasion-, period- or group-level covariance tier of a plan's chart (issue #319): Pi, Rho or a
+/// group tier's `Sigma_group`, whole
 /// as natural entries, its free sub-block as log-Cholesky coordinates. `same` never reaches these
 /// tiers, so a cell is either free or held (it touches a held index).
 pub(crate) struct CovarianceTier<'a> {
     plan: &'a ExecutableModelPlan,
-    /// `pi` or `rho`: the natural label's and the coordinate's prefix.
+    family: TierFamily,
+    /// `pi`, `rho`, `sigma_group` or `sigma_tier`: the natural label's prefix and the chart's name.
     name: &'static str,
-    variance: NaturalParameterKind,
-    covariance: NaturalParameterKind,
+    /// The coordinate label's prefix: `pi`, `rho`, `sigma_group`, or `sigma_tier{k}`.
+    coordinate_prefix: String,
     ids: Vec<String>,
     matrix: Vec<Vec<f64>>,
     free: Vec<usize>,
@@ -2547,9 +2570,9 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
         let free = model.pi_free_indices();
         tiers.push(CovarianceTier {
             plan: model,
+            family: TierFamily::Pi,
             name: "pi",
-            variance: NaturalParameterKind::PiVariance,
-            covariance: NaturalParameterKind::PiCovariance,
+            coordinate_prefix: "pi".into(),
             ids: block.kappa_ids.iter().map(|id| id.0.clone()).collect(),
             matrix: block.pi.clone(),
             cells: &model.pi_held_cells,
@@ -2561,9 +2584,9 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
         let free = model.rho_free_indices();
         tiers.push(CovarianceTier {
             plan: model,
+            family: TierFamily::Rho,
             name: "rho",
-            variance: NaturalParameterKind::RhoVariance,
-            covariance: NaturalParameterKind::RhoCovariance,
+            coordinate_prefix: "rho".into(),
             ids: block.kappa_ids.iter().map(|id| id.0.clone()).collect(),
             matrix: block.rho.clone(),
             cells: &model.rho_held_cells,
@@ -2574,10 +2597,46 @@ pub(crate) fn covariance_tiers(model: &ExecutableModelPlan) -> Vec<CovarianceTie
     tiers
 }
 
+/// Group tier `tier`'s `Sigma_group` as a report tier (issue #325): `name` is the natural label's
+/// prefix and chart name (`sigma_group` for a single tier, `sigma_tier` for a chain), and
+/// `coordinate_prefix` the coordinate label's.
+pub(crate) fn group_covariance_tier<'a>(
+    model: &'a ExecutableModelPlan,
+    tier: usize,
+    name: &'static str,
+    coordinate_prefix: String,
+) -> CovarianceTier<'a> {
+    let compiled = &model.group_chain[tier];
+    let free = model.group_free_indices(tier);
+    let point = if free.is_empty() {
+        None
+    } else {
+        model.free_group_chart_point(tier).ok()
+    };
+    CovarianceTier {
+        plan: model,
+        family: TierFamily::Group(tier),
+        name,
+        coordinate_prefix,
+        ids: compiled
+            .group_effect_ids
+            .iter()
+            .map(|id| id.0.clone())
+            .collect(),
+        matrix: compiled.sigma_group.clone(),
+        cells: model
+            .group_held
+            .get(&tier)
+            .map_or(&[][..], |held| held.cells.as_slice()),
+        point,
+        free,
+    }
+}
+
 impl CovarianceTier<'_> {
     /// Whether this is the occasion tier (Pi), as against the period tier (Rho).
     pub(crate) fn is_occasion(&self) -> bool {
-        self.variance == NaturalParameterKind::PiVariance
+        self.family == TierFamily::Pi
     }
 
     pub(crate) fn natural_count(&self) -> usize {
@@ -2586,19 +2645,19 @@ impl CovarianceTier<'_> {
     }
 
     pub(crate) fn coordinate_count(&self) -> usize {
-        if self.is_occasion() {
-            self.plan.pi_coordinate_dimension()
-        } else {
-            self.plan.rho_coordinate_dimension()
+        match self.family {
+            TierFamily::Pi => self.plan.pi_coordinate_dimension(),
+            TierFamily::Rho => self.plan.rho_coordinate_dimension(),
+            TierFamily::Group(tier) => self.plan.group_coordinate_dimension(tier),
         }
     }
 
     /// The lower entries of the free sub-block that own a coordinate (a held cell has none).
     fn coordinate_entries(&self) -> Vec<(usize, usize)> {
-        if self.is_occasion() {
-            self.plan.pi_free_coordinate_entries()
-        } else {
-            self.plan.rho_free_coordinate_entries()
+        match self.family {
+            TierFamily::Pi => self.plan.pi_free_coordinate_entries(),
+            TierFamily::Rho => self.plan.rho_free_coordinate_entries(),
+            TierFamily::Group(tier) => self.plan.group_free_coordinate_entries(tier),
         }
     }
 
@@ -2641,10 +2700,12 @@ impl CovarianceTier<'_> {
             .iter()
             .map(|&i| self.free.iter().map(|&j| matrix[i][j]).collect())
             .collect();
-        let pattern = if self.is_occasion() {
-            mantra_manifolds::covariance_chart::free_pi_pattern(self.plan)?
-        } else {
-            mantra_manifolds::covariance_chart::free_rho_pattern(self.plan)?
+        let pattern = match self.family {
+            TierFamily::Pi => mantra_manifolds::covariance_chart::free_pi_pattern(self.plan)?,
+            TierFamily::Rho => mantra_manifolds::covariance_chart::free_rho_pattern(self.plan)?,
+            TierFamily::Group(tier) => {
+                mantra_manifolds::covariance_chart::free_group_pattern(self.plan, tier)?
+            }
         };
         let point = SpdPoint::new(sub)?;
         match pattern {
@@ -2654,20 +2715,16 @@ impl CovarianceTier<'_> {
         .coordinates()
     }
 
-    pub(crate) fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
-        let mut descriptors = Vec::with_capacity(self.natural_count());
+    /// The tier's natural entries, whole lower triangle row-major, each with what a report needs to
+    /// name it: held entries tagged as Omega's are (issue #325).
+    pub(crate) fn rows(&self) -> Vec<TierRow> {
+        let mut rows = Vec::with_capacity(self.natural_count());
         for i in 0..self.ids.len() {
             for j in 0..=i {
-                let (parameter, kind) = if i == j {
-                    (
-                        format!("{}_variance[{}]", self.name, self.ids[i]),
-                        self.variance,
-                    )
+                let parameter = if i == j {
+                    format!("{}_variance[{}]", self.name, self.ids[i])
                 } else {
-                    (
-                        format!("{}_covariance[{},{}]", self.name, self.ids[i], self.ids[j]),
-                        self.covariance,
-                    )
+                    format!("{}_covariance[{},{}]", self.name, self.ids[i], self.ids[j])
                 };
                 let held_cell = self.cells.iter().find(|cell| (cell.i, cell.j) == (i, j));
                 let derivation = if let Some(cell) = held_cell {
@@ -2689,20 +2746,57 @@ impl CovarianceTier<'_> {
                         declared_value: self.matrix[i][j],
                     }
                 };
-                descriptors.push(NaturalParameterDescriptor {
+                rows.push(TierRow {
                     parameter,
-                    coordinate_parameter: format!("{}_log_cholesky_{i}_{j}", self.name),
-                    kind,
+                    coordinate_parameter: format!(
+                        "{}_log_cholesky_{i}_{j}",
+                        self.coordinate_prefix
+                    ),
+                    is_variance: i == j,
                     chart: format!("row_major_log_cholesky_to_{}_lower_triangle", self.name),
                     derivation,
                     lower_bound: (i == j).then_some(0.0),
-                    upper_bound: None,
                     percent_rse_meaningful: i == j,
-                    endpoint: None,
                 });
             }
         }
-        descriptors
+        rows
+    }
+
+    /// [`Self::rows`] as the single-level report's descriptors: Pi's and Rho's, which name their kinds
+    /// by the tier.
+    pub(crate) fn descriptors(&self) -> Vec<NaturalParameterDescriptor> {
+        let (variance, covariance) = match self.family {
+            TierFamily::Pi => (
+                NaturalParameterKind::PiVariance,
+                NaturalParameterKind::PiCovariance,
+            ),
+            TierFamily::Rho => (
+                NaturalParameterKind::RhoVariance,
+                NaturalParameterKind::RhoCovariance,
+            ),
+            TierFamily::Group(_) => {
+                unreachable!("a group tier's descriptors are its own report's, from `rows`")
+            }
+        };
+        self.rows()
+            .into_iter()
+            .map(|row| NaturalParameterDescriptor {
+                parameter: row.parameter,
+                coordinate_parameter: row.coordinate_parameter,
+                kind: if row.is_variance {
+                    variance
+                } else {
+                    covariance
+                },
+                chart: row.chart,
+                derivation: row.derivation,
+                lower_bound: row.lower_bound,
+                upper_bound: None,
+                percent_rse_meaningful: row.percent_rse_meaningful,
+                endpoint: None,
+            })
+            .collect()
     }
 
     /// Appends the tier's natural values and writes its columns of the rectangular Jacobian and
@@ -2745,10 +2839,10 @@ impl CovarianceTier<'_> {
                 }
             }
             // A free-shaped matrix to the whole tier, held cells zero.
-            let expanded = if self.variance == NaturalParameterKind::PiVariance {
-                self.plan.expand_pi_derivative_like(&column)
-            } else {
-                self.plan.expand_rho_derivative_like(&column)
+            let expanded = match self.family {
+                TierFamily::Pi => self.plan.expand_pi_derivative_like(&column),
+                TierFamily::Rho => self.plan.expand_rho_derivative_like(&column),
+                TierFamily::Group(tier) => self.plan.expand_group_derivative_like(tier, &column),
             };
             let mut out_row = 0;
             for i in 0..n {

@@ -516,12 +516,9 @@ fn group_chain_expected_information_blocks_cached_in_region(
         |at| model.with_free_residual_log_coordinates(at),
     );
     let residual_dim = residual_coordinates.len();
-    let tier_dims: Vec<usize> = model
-        .group_chain
-        .iter()
-        .map(|tier| tier.group_effect_ids.len())
+    let m_tiers: Vec<usize> = (0..model.group_chain.len())
+        .map(|tier| model.group_coordinate_dimension(tier))
         .collect();
-    let m_tiers: Vec<usize> = tier_dims.iter().map(|d| d * (d + 1) / 2).collect();
     let m_tiers_total: usize = m_tiers.iter().sum();
     let dimension = m_omega + m_tiers_total + residual_dim;
 
@@ -546,28 +543,9 @@ fn group_chain_expected_information_blocks_cached_in_region(
     }
 
     // Per-tier natural-chart derivatives of that tier's own Sigma_tier, in group_chain order.
-    let mut tier_derivatives_natural: Vec<Vec<Vec<Vec<f64>>>> =
-        Vec::with_capacity(model.group_chain.len());
-    for (tier_index, tier) in model.group_chain.iter().enumerate() {
-        let dim = tier.group_effect_ids.len();
-        let point = model.sigma_group_chart_point(tier_index)?;
-        let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
-        let m = dim * (dim + 1) / 2;
-        let mut derivatives = Vec::with_capacity(m);
-        for a in 0..m {
-            let mut derivative = vec![vec![0.0; dim]; dim];
-            let mut row = 0;
-            for i in 0..dim {
-                for j in 0..=i {
-                    derivative[i][j] = natural_jacobian[row][a];
-                    derivative[j][i] = natural_jacobian[row][a];
-                    row += 1;
-                }
-            }
-            derivatives.push(derivative);
-        }
-        tier_derivatives_natural.push(derivatives);
-    }
+    let tier_derivatives_natural: Vec<Vec<Vec<Vec<f64>>>> = (0..model.group_chain.len())
+        .map(|tier| crate::group_log_cholesky_natural_derivatives(model, tier))
+        .collect::<Result<_>>()?;
 
     let membership = resolve_group_membership(model, population)?;
     let units = group_chain_units(model, &membership);
@@ -637,7 +615,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
                 derivatives.push(derivative);
             }
             for (tier_index, tier_derivatives) in tier_derivatives_natural.iter().enumerate() {
-                let dim = tier_dims[tier_index];
+                let dim = model.group_chain[tier_index].group_effect_ids.len();
                 let instance_offsets: Vec<usize> = unit
                     .offsets
                     .iter()

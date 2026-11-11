@@ -5794,6 +5794,10 @@ pub struct PlanBody {
     /// Interior Rho covariance cells held while their variances are fit (issue #325), as
     /// `pi_held_cells` for the period block.
     pub rho_held_cells: Vec<held::CompiledHeldCell>,
+    /// What is held on each group-level tier (issue #325), keyed by position in `group_chain`: held
+    /// groups of the tier's effects and interior cells, on the chart of the tier's `Sigma_group`
+    /// (`group_free_coordinate_entries`). A tier with nothing held has no entry.
+    pub group_held: BTreeMap<usize, held::GroupTierHeld>,
     /// Values of every `Expression::Omega` cell the model reads, keyed by
     /// `omega_leaf_synthetic_id` (issue #97). Computed by `compile()` from the plan's own Omega, so
     /// `with_omega` (which recompiles) keeps it current. Constants (zero derivative row) in every
@@ -6770,6 +6774,134 @@ was supplied to resolve it against",
         expanded
     }
 
+    /// Every index of group tier `tier` that a held group names (issue #325): the group-level analogue
+    /// of `pi_held_indices`.
+    fn group_held_indices(&self, tier: usize) -> BTreeSet<usize> {
+        self.group_held
+            .get(&tier)
+            .into_iter()
+            .flat_map(|held| held.groups.iter())
+            .flat_map(|group| group.indices.iter().copied())
+            .collect()
+    }
+
+    /// Indices into group tier `tier`'s `group_effect_ids` that no held group names: the group-level
+    /// analogue of `pi_free_indices` (issue #325).
+    pub fn group_free_indices(&self, tier: usize) -> Vec<usize> {
+        let held = self.group_held_indices(tier);
+        let width = self
+            .group_chain
+            .get(tier)
+            .map_or(0, |compiled| compiled.group_effect_ids.len());
+        (0..width).filter(|index| !held.contains(index)).collect()
+    }
+
+    /// The group-level analogue of `pi_free_dimension` (issue #325).
+    pub fn group_free_dimension(&self, tier: usize) -> usize {
+        self.group_free_indices(tier).len()
+    }
+
+    /// The reduced principal submatrix of tier `tier`'s `sigma_group` on
+    /// [`Self::group_free_indices`], the group-level analogue of `free_pi_matrix` (issue #325); empty
+    /// for a tier the chain does not have.
+    pub fn free_group_matrix(&self, tier: usize) -> Vec<Vec<f64>> {
+        let indices = self.group_free_indices(tier);
+        let Some(compiled) = self.group_chain.get(tier) else {
+            return Vec::new();
+        };
+        indices
+            .iter()
+            .map(|&i| {
+                indices
+                    .iter()
+                    .map(|&j| compiled.sigma_group[i][j])
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The held interior cells of tier `tier` (issue #325) as positions within its free sub-block, as
+    /// [`Self::free_pi_held_cells`].
+    pub fn free_group_held_cells(&self, tier: usize) -> Vec<held::CompiledHeldCell> {
+        let cells = self
+            .group_held
+            .get(&tier)
+            .map_or(&[][..], |held| held.cells.as_slice());
+        free_tier_held_cells(&self.group_free_indices(tier), cells)
+    }
+
+    /// The number of log-Cholesky coordinates of tier `tier`'s free sub-block, a held cell having none
+    /// (issue #325): the group-level analogue of `pi_coordinate_dimension`.
+    pub fn group_coordinate_dimension(&self, tier: usize) -> usize {
+        let n = self.group_free_dimension(tier);
+        n * (n + 1) / 2 - self.free_group_held_cells(tier).len()
+    }
+
+    /// The lower entries `(a, b)`, `b <= a`, of tier `tier`'s free sub-block that are log-Cholesky
+    /// coordinates, row-major (issue #325): [`Self::pi_free_coordinate_entries`] for a group tier.
+    pub fn group_free_coordinate_entries(&self, tier: usize) -> Vec<(usize, usize)> {
+        dense_coordinate_entries(
+            self.group_free_dimension(tier),
+            &self.free_group_held_cells(tier),
+        )
+    }
+
+    /// The group-level analogue of `expand_pi_like` (issue #325): a cell touching a held index is the
+    /// model's declared `sigma_group`, a free/free cell is copied through, every remaining cell is
+    /// `0.0`. **Values only**, as `expand_pi_like`.
+    pub fn expand_group_like(&self, tier: usize, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let Some(compiled) = self.group_chain.get(tier) else {
+            return Vec::new();
+        };
+        self.expand_group_like_with(tier, free, |i, j| compiled.sigma_group[i][j])
+    }
+
+    /// The group-level analogue of `expand_pi_derivative_like`: a held cell's derivative is always
+    /// exactly `0.0`.
+    pub fn expand_group_derivative_like(&self, tier: usize, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        if tier >= self.group_chain.len() {
+            return Vec::new();
+        }
+        self.expand_group_like_with(tier, free, |_, _| 0.0)
+    }
+
+    fn expand_group_like_with(
+        &self,
+        tier: usize,
+        free: &[Vec<f64>],
+        held_cell: impl Fn(usize, usize) -> f64,
+    ) -> Vec<Vec<f64>> {
+        let n = self.group_chain[tier].group_effect_ids.len();
+        let free_indices = self.group_free_indices(tier);
+        let held = self.group_held_indices(tier);
+        let mut free_position = vec![None; n];
+        for (position, &index) in free_indices.iter().enumerate() {
+            free_position[index] = Some(position);
+        }
+        let mut expanded = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                expanded[i][j] = if held.contains(&i) || held.contains(&j) {
+                    held_cell(i, j)
+                } else {
+                    match (free_position[i], free_position[j]) {
+                        (Some(pi), Some(pj)) => free[pi][pj],
+                        _ => 0.0,
+                    }
+                };
+            }
+        }
+        expanded
+    }
+
+    /// The width of the group chain's free coordinates across every tier, in `group_chain` order
+    /// (issue #325).
+    pub fn group_chain_coordinate_dimension(&self) -> usize {
+        (0..self.group_chain.len())
+            .map(|tier| self.group_coordinate_dimension(tier))
+            .sum()
+    }
+
     pub fn fixed_coordinates(&self) -> Vec<f64> {
         self.fixed_parameter_ids
             .iter()
@@ -7337,6 +7469,17 @@ block"
         tier_index: usize,
         lower: &[Vec<f64>],
     ) -> Result<Self> {
+        self.with_sigma_group_tier_factor_beside(tier_index, lower, None)
+    }
+
+    /// [`Self::with_sigma_group_tier_factor`] with the matrix that stands beside the factor (issue
+    /// #325): its product with a held cell written as the declared number.
+    pub(crate) fn with_sigma_group_tier_factor_beside(
+        &self,
+        tier_index: usize,
+        lower: &[Vec<f64>],
+        covariance: Option<Vec<Vec<f64>>>,
+    ) -> Result<Self> {
         let tier = self.group_chain.get(tier_index).ok_or_else(|| {
             MantraError::Validation(format!(
                 "tier_index {tier_index} is out of range for a group_chain of length {}",
@@ -7349,7 +7492,7 @@ block"
             "sigma_group",
             |block| matches!(&block.level, RandomEffectLevel::Group { covariate: c, .. } if *c == covariate),
             lower,
-            None,
+            covariance,
         )
     }
 
@@ -19282,6 +19425,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             pi_held_cells: Vec::new(),
             rho_held: Vec::new(),
             rho_held_cells: Vec::new(),
+            group_held: BTreeMap::new(),
             omega_leaf_values,
             // Set by `compile()` from the authored model: by here `sigma` has desugared into a
             // plain `fixed` read.

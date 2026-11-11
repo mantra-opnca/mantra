@@ -722,16 +722,129 @@ pub(crate) fn lift_uninformed_in_block(
     Ok(())
 }
 
-/// The lower Cholesky factor of a group tier's covariance, for
-/// [`covariance_random_effect_information`].
-pub(crate) fn group_tier_lower(model: &ExecutableModelPlan, tier: usize) -> Result<Vec<Vec<f64>>> {
-    let tier = model
-        .group_chain
-        .get(tier)
-        .ok_or_else(|| MantraError::Validation("the plan has no such group tier".into()))?;
-    mantra_model::cholesky(&tier.sigma_group).map_err(|_| {
-        MantraError::Numerical("a group tier's covariance is not positive definite".into())
-    })
+/// [`covariance_random_effect_information`] on a chart that holds a cell (issue #325), one entry per
+/// chart coordinate: `(count/2) tr(S_c S_c)` with `S_c = L^-1 (d Omega / d c) L^-T`, the natural
+/// derivative read off the chart's own Jacobian, as [`random_effect_information_diagonal`] reads
+/// Omega's. The closed form of [`covariance_random_effect_information`] is one entry per cell of the
+/// whole triangle, which no longer lines up with the coordinates once a cell has none.
+#[allow(clippy::needless_range_loop)]
+fn chart_random_effect_information(
+    point: &mantra_manifolds::SpdPoint,
+    lower: &[Vec<f64>],
+    count: usize,
+) -> Result<Vec<f64>> {
+    let n = lower.len();
+    // `L^-1` by forward substitution, column by column.
+    let mut inverse = vec![vec![0.0; n]; n];
+    for column in 0..n {
+        inverse[column][column] = 1.0 / lower[column][column];
+        for row in (column + 1)..n {
+            let partial: f64 = (column..row)
+                .map(|k| lower[row][k] * inverse[k][column])
+                .sum();
+            inverse[row][column] = -partial / lower[row][row];
+        }
+    }
+    let (_, jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+    let coordinates = jacobian.first().map_or(0, Vec::len);
+    Ok((0..coordinates)
+        .map(|c| {
+            let mut derivative = vec![vec![0.0; n]; n];
+            let mut row = 0;
+            for i in 0..n {
+                for j in 0..=i {
+                    derivative[i][j] = jacobian[row][c];
+                    derivative[j][i] = jacobian[row][c];
+                    row += 1;
+                }
+            }
+            // `S = L^-1 D L^-T`.
+            let mut squared = 0.0;
+            for a in 0..n {
+                for b in 0..n {
+                    let mut value = 0.0;
+                    for k in 0..n {
+                        for l in 0..n {
+                            value += inverse[a][k] * derivative[k][l] * inverse[b][l];
+                        }
+                    }
+                    squared += value * value;
+                }
+            }
+            0.5 * count as f64 * squared
+        })
+        .collect())
+}
+
+/// The information `count` observed effect vectors would carry about the coordinates of a tier's free
+/// sub-block, `lower` its factor and `point` its chart (issue #325): the closed form where the chart
+/// holds no cell, and the chart's own derivatives where it does.
+fn free_tier_random_effect_information(
+    holds_cell: bool,
+    point: impl FnOnce() -> Result<mantra_manifolds::SpdPoint>,
+    lower: &[Vec<f64>],
+    count: usize,
+) -> Result<Vec<f64>> {
+    if lower.is_empty() {
+        return Ok(Vec::new());
+    }
+    if holds_cell {
+        chart_random_effect_information(&point()?, lower, count)
+    } else {
+        Ok(covariance_random_effect_information(lower, count))
+    }
+}
+
+/// [`covariance_random_effect_information`] for Pi's free sub-block, one entry per chart coordinate
+/// (issue #325).
+pub(crate) fn pi_random_effect_information(
+    model: &ExecutableModelPlan,
+    count: usize,
+) -> Result<Vec<f64>> {
+    use mantra_manifolds::CovarianceChart;
+    free_tier_random_effect_information(
+        !model.pi_held_cells.is_empty(),
+        || model.free_pi_chart_point(),
+        model.free_pi_lower()?,
+        count,
+    )
+}
+
+/// [`pi_random_effect_information`] for Rho.
+pub(crate) fn rho_random_effect_information(
+    model: &ExecutableModelPlan,
+    count: usize,
+) -> Result<Vec<f64>> {
+    use mantra_manifolds::CovarianceChart;
+    free_tier_random_effect_information(
+        !model.rho_held_cells.is_empty(),
+        || model.free_rho_chart_point(),
+        model.free_rho_lower()?,
+        count,
+    )
+}
+
+/// [`pi_random_effect_information`] for group tier `tier`'s `Sigma_group`.
+pub(crate) fn group_random_effect_information(
+    model: &ExecutableModelPlan,
+    tier: usize,
+    count: usize,
+) -> Result<Vec<f64>> {
+    use mantra_manifolds::CovarianceChart;
+    if tier >= model.group_chain.len() {
+        return Err(MantraError::Validation(
+            "the plan has no such group tier".into(),
+        ));
+    }
+    free_tier_random_effect_information(
+        model
+            .group_held
+            .get(&tier)
+            .is_some_and(|held| !held.cells.is_empty()),
+        || model.free_group_chart_point(tier),
+        &model.free_group_lower(tier)?,
+        count,
+    )
 }
 
 /// How many group effect vectors each tier of `model`'s group chain has in `population`.

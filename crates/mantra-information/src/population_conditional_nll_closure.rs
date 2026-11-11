@@ -223,10 +223,17 @@ pub fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     // group-level block (`group_dimension() == 0`), the same "empty when absent" convention
     // `pi`/`rho` established — every eta-only/occasion-only closure, which never sees a
     // group-bearing plan, is unaffected bit for bit.
-    let t = model.group_dimension();
-    for a in 0..t {
-        for b in 0..=a {
+    if model.group_chain.len() == 1 {
+        // The tier's free sub-block (issue #325): a held group or cell is no coordinate.
+        for (a, b) in model.group_free_coordinate_entries(0) {
             names.push(format!("sigma_group_log_cholesky_{a}_{b}"));
+        }
+    } else {
+        let t = model.group_dimension();
+        for a in 0..t {
+            for b in 0..=a {
+                names.push(format!("sigma_group_log_cholesky_{a}_{b}"));
+            }
         }
     }
     names
@@ -576,6 +583,29 @@ impl OmegaPrecomputedDerivatives {
                 .transpose()?,
             MovingBasis::of_factor(model.rho_lower()?),
             |free| model.expand_rho_derivative_like(free),
+        )
+    }
+
+    /// Group tier `tier`'s `Sigma_group` chart derivatives, as [`Self::for_pi`] reads Pi's (issue
+    /// #325): always on the factor the plan carries for the tier, with a held group or cell
+    /// dropping its coordinates and a held-zero group refused.
+    pub fn for_group(model: &ExecutableModelPlan, tier: usize) -> Result<Self> {
+        let compiled = model.group_chain.get(tier).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "the plan has no group tier {tier} (a chain of {})",
+                model.group_chain.len()
+            ))
+        })?;
+        model.reject_held_zero_group("the group closure's Sigma_group chart derivatives")?;
+        let lower = model.sigma_group_lower(tier)?;
+        Self::new_with_free_chart(
+            &compiled.sigma_group,
+            lower,
+            (model.group_free_dimension(tier) > 0)
+                .then(|| model.free_group_chart_point(tier))
+                .transpose()?,
+            MovingBasis::of_factor(lower),
+            |free| model.expand_group_derivative_like(tier, free),
         )
     }
 

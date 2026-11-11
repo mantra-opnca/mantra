@@ -710,7 +710,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
     // information, as a held Omega group is none; `r` and `s` stay the latent widths.
     let m_pi = model.pi_coordinate_dimension();
     let m_rho = model.rho_coordinate_dimension();
-    let m_sigma_group = group_dim * (group_dim + 1) / 2;
+    let m_sigma_group = model.group_coordinate_dimension(0);
     let residual_coordinates = model.free_residual_log_coordinates();
     // Built once for the evaluation, on first use, not once per subject.
     let perturbed = crate::perturbed_plans::PerturbedPlans::new(
@@ -790,22 +790,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
         }
     }
 
-    let sigma_group_point = model.sigma_group_chart_point(0)?;
-    let (_, sigma_group_natural_jacobian) =
-        sigma_group_point.natural_lower_triangle_and_coordinate_jacobian()?;
-    let mut sigma_group_derivatives_natural = Vec::with_capacity(m_sigma_group);
-    for a in 0..m_sigma_group {
-        let mut derivative = vec![vec![0.0; group_dim]; group_dim];
-        let mut row = 0;
-        for i in 0..group_dim {
-            for j in 0..=i {
-                derivative[i][j] = sigma_group_natural_jacobian[row][a];
-                derivative[j][i] = sigma_group_natural_jacobian[row][a];
-                row += 1;
-            }
-        }
-        sigma_group_derivatives_natural.push(derivative);
-    }
+    let sigma_group_derivatives_natural = crate::group_log_cholesky_natural_derivatives(model, 0)?;
 
     let membership = resolve_group_membership(model, population)?;
     let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();

@@ -525,7 +525,7 @@ fn group_expected_information_blocks_cached_in_region(
     model.reject_structured_omega("group_information")?;
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
-    let m_sigma_group = r * (r + 1) / 2;
+    let m_sigma_group = model.group_coordinate_dimension(0);
     // The free residual coordinates (issue #325): a held scale is no coordinate of the information.
     let residual_coordinates = model.free_residual_log_coordinates();
     // Built once for the evaluation, on first use, not once per subject.
@@ -557,22 +557,7 @@ fn group_expected_information_blocks_cached_in_region(
         }
     }
 
-    let sigma_group_point = model.sigma_group_chart_point(0)?;
-    let (_, sigma_group_natural_jacobian) =
-        sigma_group_point.natural_lower_triangle_and_coordinate_jacobian()?;
-    let mut sigma_group_derivatives_natural = Vec::with_capacity(m_sigma_group);
-    for a in 0..m_sigma_group {
-        let mut derivative = vec![vec![0.0; r]; r];
-        let mut row = 0;
-        for i in 0..r {
-            for j in 0..=i {
-                derivative[i][j] = sigma_group_natural_jacobian[row][a];
-                derivative[j][i] = sigma_group_natural_jacobian[row][a];
-                row += 1;
-            }
-        }
-        sigma_group_derivatives_natural.push(derivative);
-    }
+    let sigma_group_derivatives_natural = crate::group_log_cholesky_natural_derivatives(model, 0)?;
 
     let membership = resolve_group_membership(model, population)?;
     let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();

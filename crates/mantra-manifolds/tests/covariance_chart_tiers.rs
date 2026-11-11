@@ -269,3 +269,78 @@ fn an_spd_points_matrix_wire_form_round_trips_and_its_pivot_fraction_is_read_fro
         .unwrap();
     assert!(Arc::ptr_eq(diagonal.pattern().unwrap(), &pattern));
 }
+
+/// The group fixture with a second group-level effect on `V` (issue #325): a dense 2 x 2 tier.
+fn two_effect_group_plan(cross: f64) -> ExecutableModelPlan {
+    let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_iv_bolus_group_iov.model.json"
+    ))
+    .unwrap();
+    let model = &mut document["scientific_model"];
+    model["random_effects"][2]["effects"] = serde_json::json!(["KAPPA_SITE", "KAPPA_SITE_V"]);
+    model["random_effects"][2]["covariance"] = serde_json::json!([[0.09, cross], [cross, 0.05]]);
+    model["individual_parameters"][1]["expression"] = serde_json::json!({
+        "op": "multiply",
+        "args": [
+            {"op": "fixed", "id": "V"},
+            {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_SITE_V"}}
+        ]
+    });
+    plan_of(&serde_json::to_vec(&document).unwrap())
+}
+
+/// Issue #325: a group tier holds a cell as the other tiers do. The tier's free chart point has one
+/// coordinate fewer, a move on it writes the cell as the declared number to the bit and leaves the
+/// variances the coordinates name, and a held group leaves a tier of one coordinate.
+#[test]
+fn a_group_tier_holds_a_cell_or_a_group_on_its_chart() {
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    let id = |name: &str| SemanticId(name.into());
+    let plan = two_effect_group_plan(0.012);
+    let request = HeldParameterRequest::new(vec![HeldTarget::CovarianceCell {
+        block: id("IOG"),
+        effects: [id("KAPPA_SITE"), id("KAPPA_SITE_V")],
+    }]);
+    let held = plan
+        .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+        .unwrap();
+    let point = held.free_group_chart_point(0).unwrap();
+    assert_eq!(
+        point.coordinates().unwrap().len(),
+        2,
+        "the cell has no coordinate"
+    );
+    // Two variances at their own log-Cholesky pivots: the cell's own coordinate is solved.
+    let moved = held
+        .with_free_group_coordinates(0, &[math::ln(0.3), math::ln(0.2)])
+        .unwrap();
+    let sigma = &moved.group_chain[0].sigma_group;
+    assert_eq!(sigma[1][0], 0.012, "the held cell is the declared number");
+    assert_eq!(sigma[0][1], 0.012);
+    close(sigma[0][0], 0.09, 1e-15);
+    // The factor the plan carries reproduces the cell, and the second pivot is the coordinate's.
+    let lower = moved.sigma_group_lower(0).unwrap();
+    close(lower[1][0] * lower[0][0], 0.012, 1e-15);
+    close(lower[1][1], 0.2, 1e-15);
+
+    // A held group leaves the other effect alone on the chart.
+    let plan = two_effect_group_plan(0.0);
+    let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+        block: id("IOG"),
+        effects: vec![id("KAPPA_SITE_V")],
+    }]);
+    let held = plan
+        .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+        .unwrap();
+    let point = held.free_group_chart_point(0).unwrap();
+    assert_eq!(
+        point.coordinates().unwrap(),
+        vec![math::ln(0.09_f64.sqrt())]
+    );
+    let moved = held
+        .with_free_group_coordinates(0, &[math::ln(0.4)])
+        .unwrap();
+    close(moved.group_chain[0].sigma_group[0][0], 0.16, 1e-15);
+    assert_eq!(moved.group_chain[0].sigma_group[1][1], 0.05);
+    assert_eq!(moved.group_chain[0].sigma_group[1][0], 0.0);
+}

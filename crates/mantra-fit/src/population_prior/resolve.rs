@@ -408,13 +408,16 @@ fn covariance_unit(
         ));
     }
     for (tier, group) in plan.group_chain.iter().enumerate() {
-        let n = group.group_effect_ids.len();
+        // The tier's free sub-block (issue #325): a held group is no part of a unit, a held cell no
+        // coordinate.
+        let free = plan.group_free_indices(tier);
+        let n = free.len();
         levels.push((
             BlockKey::GroupSigma(tier),
             ids(&group.group_effect_ids),
-            (0..n).collect(),
+            free,
             vec![(0..n).collect()],
-            lower_entries(n),
+            plan.group_free_coordinate_entries(tier),
         ));
     }
     let first = effects.first().expect("validated non-empty");
@@ -497,6 +500,7 @@ fn covariance_unit(
         BlockKey::Omega => plan.free_omega_held_cells(),
         BlockKey::Pi => plan.free_pi_held_cells(),
         BlockKey::Rho => plan.free_rho_held_cells(),
+        BlockKey::GroupSigma(tier) => plan.free_group_held_cells(*tier),
         _ => Vec::new(),
     };
     for (i, j) in lower_entries(sorted.len()) {

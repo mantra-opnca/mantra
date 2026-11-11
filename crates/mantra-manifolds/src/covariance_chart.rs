@@ -39,6 +39,18 @@ pub fn free_rho_pattern(plan: &ExecutableModelPlan) -> Result<Option<Arc<Cholesk
     with_held_cells(None, plan.rho_free_dimension(), plan.free_rho_held_cells())
 }
 
+/// The chart structure of group tier `tier`'s free sub-block, as [`free_pi_pattern`] (issue #325).
+pub fn free_group_pattern(
+    plan: &ExecutableModelPlan,
+    tier: usize,
+) -> Result<Option<Arc<CholeskyPattern>>> {
+    with_held_cells(
+        None,
+        plan.group_free_dimension(tier),
+        plan.free_group_held_cells(tier),
+    )
+}
+
 /// `structure` with the held interior cells (issue #209) riding on it: dense where nothing else is
 /// structured, the structure's own otherwise.
 fn with_held_cells(
@@ -112,6 +124,9 @@ pub trait CovarianceChart {
     fn free_rho_chart_point(&self) -> Result<SpdPoint>;
     /// Group tier `tier`'s `Sigma_group`.
     fn sigma_group_chart_point(&self, tier: usize) -> Result<SpdPoint>;
+    /// Group tier `tier`'s free sub-block of `Sigma_group` (`free_group_matrix`), the chart the
+    /// group fitters move on (issue #325).
+    fn free_group_chart_point(&self, tier: usize) -> Result<SpdPoint>;
 
     /// The plan at log-Cholesky `coordinates` of Omega's free sub-block: the inverse of
     /// `free_omega_chart_point().coordinates()`. The factor the coordinates name is handed to the
@@ -121,6 +136,12 @@ pub trait CovarianceChart {
     fn with_free_pi_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
     /// The same for Rho's free sub-block.
     fn with_free_rho_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
+    /// The same for group tier `tier`'s free sub-block of `Sigma_group` (issue #325).
+    fn with_free_group_coordinates(
+        &self,
+        tier: usize,
+        coordinates: &[f64],
+    ) -> Result<ExecutableModelPlan>;
     /// The same for group tier `tier`'s `Sigma_group`.
     fn with_sigma_group_coordinates(
         &self,
@@ -185,6 +206,31 @@ impl CovarianceChart for ExecutableModelPlan {
     fn sigma_group_chart_point(&self, tier: usize) -> Result<SpdPoint> {
         let lower = self.sigma_group_lower(tier)?.to_vec();
         SpdPoint::from_matrix_and_lower(self.group_chain[tier].sigma_group.clone(), lower)
+    }
+
+    fn free_group_chart_point(&self, tier: usize) -> Result<SpdPoint> {
+        patterned(
+            SpdPoint::from_matrix_and_lower(
+                self.free_group_matrix(tier),
+                self.free_group_lower(tier)?,
+            )?,
+            free_group_pattern(self, tier)?,
+        )
+    }
+
+    fn with_free_group_coordinates(
+        &self,
+        tier: usize,
+        coordinates: &[f64],
+    ) -> Result<ExecutableModelPlan> {
+        if coordinates.is_empty() && self.group_free_dimension(tier) == 0 {
+            return Ok(self.clone());
+        }
+        let point = match free_group_pattern(self, tier)? {
+            Some(pattern) => SpdPoint::from_pattern_coordinates(&pattern, coordinates)?,
+            None => SpdPoint::from_coordinates(self.group_free_dimension(tier), coordinates)?,
+        };
+        self.with_free_group_factor(tier, point.lower())
     }
 
     fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {

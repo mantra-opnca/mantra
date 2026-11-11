@@ -116,8 +116,10 @@ fitter reads a held request (issue #325, free-coordinate closures: `OmegaPrecomp
 the engine tensor's held residuals dropped, a fully held block a zero-dimension point), and its uncertainty report
 tags every held entry as the single-level report does (`OmegaCellClassifier`, `place_omega` and the Pi tier are
 shared with it), as do the group, group-chain and group-with-occasion fitters (the engine's observation tensor
-holds every residual and `restrict_to_free_residuals` drops the held rows; a group-level `Sigma` is refused by
-name), a structured pipeline stage's header naming what it held; an occasion- or period-level (Pi, Rho) cell or
+holds every residual and `restrict_to_free_residuals` drops the held rows), a structured pipeline stage's header
+naming what it held, and a group tier's own `Sigma_group` holds a group, a cell or a correlation as Pi does
+(`HeldParameters::group`, `group_free_coordinate_entries(tier)`, `OmegaPrecomputedDerivatives::for_group`, the
+report's `CovarianceTier` over `group_covariance_tier`); an occasion- or period-level (Pi, Rho) cell or
 correlation is the Omega cell's chart on a dense block (`free_pi_pattern`/`free_rho_pattern`,
 `pi_free_coordinate_entries`, the tiers' report through `CovarianceTier`); a held correlation beside a
 later column is held with the plan compiled in the order that puts the pair's shared effect first
