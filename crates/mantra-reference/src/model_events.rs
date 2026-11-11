@@ -286,7 +286,7 @@ pub fn decay(
     }
     let mut out = Jet::constant(0.0);
     for (amount, from) in terms {
-        let decayed = amount * (-k * (t - from.value)).exp();
+        let decayed = amount * mantra_types::math::exp(-k * (t - from.value));
         out = out.plus(Jet {
             value: decayed,
             d1: k * decayed * from.d1,
@@ -315,12 +315,12 @@ pub fn threshold_decay_firings(
     let mut firings = Vec::new();
     let (mut at, mut amount) = start;
     while amount > level {
-        let next = at + (amount / level).ln() / k;
+        let next = at + mantra_types::math::ln(amount / level) / k;
         if next > horizon {
             break;
         }
         firings.push(next);
-        let rescued = level * (-k * delay).exp() + rescue;
+        let rescued = level * mantra_types::math::exp(-k * delay) + rescue;
         if rescued < level + hysteresis {
             // Disarmed for good: the amount never gets back to `level + hysteresis`.
             break;

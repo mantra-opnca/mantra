@@ -20,7 +20,7 @@
 use std::collections::BTreeMap;
 
 use mantra_data::{execution_order, EventKind, EventRecord, SubjectEvents};
-use mantra_model::clocks::{AnchorSelect, TimeAnchor};
+use mantra_model::clocks::TimeAnchor;
 use mantra_model::model_events::{
     CompiledTrigger, CrossingDirection, EventValueSource, RecordSelect, RecordSelectName,
     RuleLifecycle,
@@ -80,7 +80,7 @@ pub(crate) fn locate_thresholds(
         .filter(|record| !matches!(record.event, EventKind::AnalysisProbe { .. }))
         .map(|record| record.time)
         .fold(f64::NEG_INFINITY, f64::max);
-    if !(last > start) {
+    if last <= start || last.is_nan() {
         return Ok(found);
     }
     // The plan the nested solves run: every threshold rule triggered by its own marker.
@@ -187,7 +187,7 @@ pub(crate) fn locate_thresholds(
         )?;
         let rate = (reader.signed(&around[1].1)? - reader.signed(&around[0].1)?) / (2.0 * h);
         let scale = reader.threshold_scale.max(1e-300);
-        if !(rate.abs() * span > 1e-6 * scale) {
+        if rate.is_nan() || rate.abs() * span <= 1e-6 * scale {
             return Err(MantraError::Unsupported(format!(
                 "subject {}: model event rule {}: the crossing at {root} is tangential (its rate \
                  {rate:e} is small against the function's scale); a tangential crossing's time \
@@ -317,9 +317,7 @@ impl<'a> Reader<'a> {
             let (a, b) = (a * signed_direction, b * signed_direction);
             if !*armed {
                 // Rearm once the function is back past the threshold by the hysteresis.
-                if b <= -self.hysteresis && a <= -self.hysteresis {
-                    *armed = true;
-                } else if b <= -self.hysteresis {
+                if b <= -self.hysteresis {
                     *armed = true;
                 }
                 continue;
@@ -481,9 +479,6 @@ fn refine(
     }
     Ok(0.5 * (a + b))
 }
-
-#[allow(dead_code)]
-fn unused(_: AnchorSelect) {}
 
 /// Where, if anywhere, the signed samples approach the threshold from the near side and turn back
 /// within a cell: three consecutive samples on the near side that bend towards the threshold and

@@ -4996,9 +4996,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let mut trace =
                 engine::model_events::trace_population(&plan, &population, &random_effects)
                     .map_err(anyhow::Error::msg)?;
-            trace.fit = fitted_estimates
-                .map(|record| serde_json::to_value(record))
-                .transpose()?;
+            trace.fit = fitted_estimates.map(serde_json::to_value).transpose()?;
             ctx.write_json(&trace, output.as_deref())?;
         }
         Command::Simulate {

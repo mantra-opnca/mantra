@@ -941,7 +941,7 @@ fn reached_switch(rules: &[ModelEventRule], rule_id: &str, ordinal: usize) -> Re
     };
     let clock = |op: &str| json!({"op": op, "anchor": anchor, "select": select, "side": "after", "unit": unit_json});
     let term_json = |coefficient: f64, source: &DelaySource| -> Value {
-        let base = match source {
+        match source {
             DelaySource::Literal { value } => {
                 json!({"op": "constant", "value": value * coefficient})
             }
@@ -954,8 +954,7 @@ fn reached_switch(rules: &[ModelEventRule], rule_id: &str, ordinal: usize) -> Re
                            "args": [{"op": "constant", "value": coefficient}, read]})
                 }
             }
-        };
-        base
+        }
     };
     let delay = if terms.len() == 1 {
         term_json(terms[0].0, &terms[0].1)

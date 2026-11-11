@@ -167,6 +167,12 @@ pub const NODES: &[Node] = &[
         positional: &["from", "to"],
         fields: &[("from", U), ("to", U)],
     },
+    // The readable form of a switch at a model-computed instant (issue #194).
+    Node {
+        op: "model_event_reached",
+        positional: &["rule", "ordinal"],
+        fields: &[("rule", S), ("ordinal", S)],
+    },
     Node {
         op: "nominal_time",
         positional: &["unit"],

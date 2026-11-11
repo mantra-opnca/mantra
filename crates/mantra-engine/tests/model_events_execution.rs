@@ -808,7 +808,7 @@ fn sweep_entries(
     }
     // The primitives that solve segments without a generated stop must be among the refusals.
     assert!(
-        refused_by_name >= 2,
+        refused_by_name >= refusals,
         "only {refused_by_name} entry points refused"
     );
 }
@@ -1662,7 +1662,7 @@ fn rising_amount(t: f64, eta_k: f64) -> f64 {
     let ke = 0.3 * math::exp(eta_k);
     let central = |t: f64| 100.0 * ka / (ka - ke) * (math::exp(-ke * t) - math::exp(-ka * t));
     // The crossing: the first time the central amount reaches 20, by bisection to rounding.
-    let (mut lo, mut hi) = (0.0, (ka / ke).ln() / (ka - ke));
+    let (mut lo, mut hi) = (0.0, math::ln(ka / ke) / (ka - ke));
     for _ in 0..200 {
         let middle = 0.5 * (lo + hi);
         if central(middle) < 20.0 {
@@ -1736,7 +1736,7 @@ fn every_public_entry_point_also_carries_a_located_threshold_or_refuses_by_name(
         20.0,
     );
     let mut document: Value =
-        serde_json::to_value(&serde_json::from_slice::<Value>(EVENTS).unwrap()).unwrap();
+        serde_json::to_value(serde_json::from_slice::<Value>(EVENTS).unwrap()).unwrap();
     let mut records = vec![dose_record(0.0, 100.0, 0)];
     for (row, time) in [
         1.0, 2.0, 3.5, 5.0, 6.5, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0,

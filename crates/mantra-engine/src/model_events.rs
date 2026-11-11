@@ -439,7 +439,7 @@ fn supplied_instants(
         ),
     ] {
         for (time, row) in anchor_matches(plan, subject, &anchor, each, &reader)? {
-            instants.push((time, format!("{what} {}", row.map_or(0, |r| r))));
+            instants.push((time, format!("{what} {}", row.unwrap_or(0))));
         }
     }
     Ok(instants)
