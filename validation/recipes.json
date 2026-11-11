@@ -1274,7 +1274,7 @@
    "seconds": 381.7
   },
   "parameter-holding": {
-   "head": "8dc28378ed8db89bd7ea0ea9245180e4a072f5bb",
+   "head": "65cc49a3f0dbbd667ab63aff307c8b96b43d0869",
    "reports": [
     "validation/parameter_holding/reports/eval_truth_zero.json",
     "validation/parameter_holding/reports/eval_truth_zero_reduced.json",
@@ -1289,7 +1289,7 @@
     "validation/parameter_holding/reports/simulate_truth_zero_reduced.json",
     "validation/parameter_holding/reports/uncertainty_held_ka.json"
    ],
-   "seconds": 42.0
+   "seconds": 53.5
   },
   "parameter-relations": {
    "head": "4e42f516271a4542b1b9cef88a8f513df481e523",

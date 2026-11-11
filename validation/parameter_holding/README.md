@@ -266,7 +266,7 @@ it is compared with: the all-free fit has no held cell and no dependent factor e
 placed at the all-free optimum must reproduce it.
 
 <!-- interior-provenance:start -->
-These tables are rendered from `reports/interior_cell.json`, run at `8dc28378ed`.
+These tables are rendered from `reports/interior_cell.json`, run at `65cc49a3f0`.
 <!-- interior-provenance:end -->
 
 **Tolerances, declared before the first run** (`TOLERANCES` in the evidence script, held by
@@ -463,8 +463,8 @@ method through the held chart): unlike `held_fixed`, the cell's value is estimat
 ```
 # correlations that share no effect (exit 1)
 Error: validation error: held correlations of block IIV do not share an effect: only one effect can be the first of its group, which is what a held correlation's chart needs (issue #325); hold them one effect at a time, or hold the covariances
-# a correlation and a covariance cell (exit 1)
-Error: validation error: held-parameter request holds a correlation and a covariance cell of one block: the correlation's factor entry reads the whole of its row, which a held cell of that row solves in turn (issue #325)
+# a correlation and a covariance cell in one row (exit 1)
+Error: validation error: held-parameter request holds a correlation and a covariance cell in one row of block IIV: the correlation's factor entry reads the whole of its row, which the cell solves in turn; hold them in different rows (a different pair of effects), or hold the covariances (issue #325)
 # a correlation of an effect with itself (exit 1)
 Error: validation error: held covariance cell names effect ETA_CL twice; its variance is not an interior cell (hold the effect's group to hold a variance)
 # a correlation beside a held group holding its effects (exit 1)
@@ -526,7 +526,15 @@ each of three row layouts, with exact derivatives against differences, `held_cor
 `held_covariance_cell_gradient.rs`.)
 
 <!-- correlation-with-cell:start -->
-*Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*
+| Optimizer | all-free control | both held | objective gap | correlation off by | cell off by |
+|---|---:|---:|---:|---:|---:|
+| `rtr` | 88.601068 | 88.601068 | 5.355e-07 | 0.000e+00 | 0.000e+00 |
+| `bfgs` | 88.601068 | 88.601068 | 2.143e-10 | 0.000e+00 | 0.000e+00 |
+| `lbfgs` | 88.601068 | 88.601068 | 4.837e-10 | 0.000e+00 | 0.000e+00 |
+| `rbfgs` | 88.601068 | 88.601068 | 4.740e-08 | 1.388e-17 | 0.000e+00 |
+| `fisher` | 88.601153 | 88.601152 (not converged) | *not compared* | 1.388e-17 | 0.000e+00 |
+| `natural-gradient` | 88.601153 | 88.601152 (not converged) | *not compared* | 0.000e+00 | 0.000e+00 |
+| `joint-simultaneous` | 93.328920 | 88.606061 | *not compared* | 1.388e-17 | 0.000e+00 |
 <!-- correlation-with-cell:end -->
 
 ### 5f. Held at the all-free MAP optimum
