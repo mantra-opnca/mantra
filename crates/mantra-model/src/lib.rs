@@ -5758,6 +5758,9 @@ pub struct PlanBody {
     /// The model's processed values (issue #317, [`processed_values`]), compiled. Empty for every
     /// model that declares none.
     pub processed: Vec<processed_values::CompiledProcessedValue>,
+    /// The model's event rules (issue #194, [`model_events`]), validated and expanded. Empty for
+    /// every model that declares none.
+    pub model_events: model_events::CompiledModelEvents,
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
@@ -8171,8 +8174,16 @@ continuously between events",
         let occasions = self.occasion_block.is_some()
             || self.period_block.is_some()
             || !self.model.iov_lumped.is_empty();
+        let model_events = !self.model_events.is_empty();
         if let CompiledComponent::GenericOde(kernel) = &mut self.kernel {
-            if occasions && kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+            if model_events && kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+                kernel.backend = CompiledGenericOdeBackend::Integrator;
+                kernel.kept_on_integrator = Some(
+                    "the model declares model-triggered events (issue #194), whose generated \
+instants are moving stops of the integrator's event loop"
+                        .into(),
+                );
+            } else if occasions && kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
                 kernel.backend = CompiledGenericOdeBackend::Integrator;
                 kernel.kept_on_integrator = Some(
                     "its plan has occasion-level, period-level or lumped random effects, whose \
@@ -8191,12 +8202,21 @@ integrator"
     #[doc(hidden)]
     pub fn with_generic_ode_backend(&self, backend: CompiledGenericOdeBackend) -> Result<Self> {
         let mut plan = self.clone();
+        let with_events = !plan.model_events.is_empty();
         let CompiledComponent::GenericOde(kernel) = &mut plan.kernel else {
             return Err(MantraError::Validation(
                 "a generic_ode backend can only be set on a generic_ode plan".into(),
             ));
         };
         if backend == CompiledGenericOdeBackend::MatrixExponential {
+            if with_events {
+                return Err(MantraError::Unsupported(
+                    "a generic_ode with model-triggered events cannot execute on the \
+matrix-exponential backend: its generated instants are moving stops of the integrator's event loop \
+(issue #194)"
+                        .into(),
+                ));
+            }
             if let AffineStateAnalysis::NotAffine(reasons) = &kernel.affine_state {
                 return Err(MantraError::Unsupported(format!(
                     "generic_ode `{}` cannot execute on the matrix-exponential backend: it is not \
@@ -17605,6 +17625,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
                 .map_or(&[][..], |occasion| &occasion.kappa_ids),
         )?;
         self.mark_aggregate_endpoints(&mut plan)?;
+        plan.model_events = model_events::compile(&plan)?;
         plan.keep_occasion_models_on_the_integrator();
         Ok(plan)
     }
@@ -19422,6 +19443,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                     .unwrap_or(false),
             time_leaf_units: time_leaf_units(self),
             processed,
+            model_events: model_events::CompiledModelEvents::default(),
             clocks,
             decision_seeds: None,
             held_fixed_parameter_ids: BTreeSet::new(),
