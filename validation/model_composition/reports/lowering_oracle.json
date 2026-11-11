@@ -1332,6 +1332,31 @@
     },
     {
       "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/critical_values/fixtures/null.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 12.867225964661472,
+        "generic_ode": 12.867225964661476,
+        "relative_gap": 2.5619498000927175e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 5.724401819910637e-16,
+        "gradient": 8.849471579532528e-15,
+        "hessian": 2.1256603280625003e-15,
+        "prediction": 2.588577718324284e-16
+      },
+      "smallest_prediction_at_modes": 1.1697058636235746,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
         "extravascular instantaneous"
       ],
       "compartments": [
@@ -3784,6 +3809,84 @@
       "kind": "one_compartment_zero_order_elimination",
       "reason": "unsupported feature: a one_compartment_zero_order_elimination component cannot be written as a generic_ode exactly: its elimination stops at zero amount, a clamp no smooth right-hand side carries (issue #34)",
       "status": "refused"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/parameter_holding/fixtures/cell_initial.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -0.410468636395354,
+        "generic_ode": -0.41046863639534603,
+        "relative_gap": 5.667340322951018e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.068972246623941e-15,
+        "gradient": 6.2476625322069415e-15,
+        "hessian": 1.5808802491078966e-14,
+        "prediction": 5.798327720688862e-16
+      },
+      "smallest_prediction_at_modes": 0.21190773299027157,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/parameter_holding/fixtures/cell_initial_permuted.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -0.41046863639535314,
+        "generic_ode": -0.41046863639534603,
+        "relative_gap": 5.03763584262313e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.068972246623941e-15,
+        "gradient": 6.2476625322069415e-15,
+        "hessian": 1.5808802491078966e-14,
+        "prediction": 5.798327720688862e-16
+      },
+      "smallest_prediction_at_modes": 0.21190773299027157,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/parameter_holding/fixtures/cell_truth.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -0.2663420241329044,
+        "generic_ode": -0.26634202413298436,
+        "relative_gap": 6.312359240209249e-14
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.59989922766747e-15,
+        "gradient": 5.566953460153708e-15,
+        "hessian": 1.1782050556634986e-14,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.2300280021777224,
+      "status": "lowered",
+      "subjects": 2
     },
     {
       "accepted_shapes": [

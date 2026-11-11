@@ -27,6 +27,8 @@ validation/conditional_mode_resolution/reports/evidence.json
 validation/covariate_score_screening/reports/study_smoke.json
 validation/covariate_trajectories/exactness/reports/exactness.json
 validation/covariate_trajectories/reports/recovery_smoke.json
+validation/critical_values/reports/oracle_smoke.json
+validation/critical_values/reports/study_smoke.json
 validation/curvature_geometry/reports/analytic_fixtures.json
 validation/curvature_geometry/reports/mm_curvature_report.json
 validation/curvature_geometry/reports/oral_curvature_report.json
