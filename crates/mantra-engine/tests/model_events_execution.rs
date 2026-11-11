@@ -12,7 +12,9 @@ use mantra_engine::{
     simulate_subject, simulate_subject_with_second_order_sensitivities,
     simulate_subject_with_sensitivities,
 };
-use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
+};
 use mantra_types::math;
 
 const MODEL: &[u8] = include_bytes!("../../../validation/model_events/fixtures/rescue.model.json");
@@ -610,4 +612,216 @@ fn a_reached_leaf_naming_nothing_is_refused_by_name() {
         Ok(loaded) => loaded.package.compile().unwrap_err().to_string(),
     };
     assert!(error.contains("no such rule is declared"), "{error}");
+}
+
+// ---- The entry-point sweep ----
+
+/// Every public subject-level solve either takes the generated events into its result (equal to the
+/// explicit table's, which here carries the same dose at the same time) or refuses a plan with
+/// rules by name. None may run and ignore them.
+#[test]
+fn every_public_entry_point_carries_the_events_or_refuses_by_name() {
+    let rules_plan = compile(MODEL);
+    let (_, tau) = rates(ETA);
+    // The explicit twin: the plan without rules and the rescue dose in the table at the same time.
+    let mut twin_plan_model: Value = serde_json::from_slice(MODEL).unwrap();
+    twin_plan_model["scientific_model"]["model_events"] = json!([]);
+    let twin_plan = load_model_package(&serde_json::to_vec(&twin_plan_model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let twin_subject = events_with(vec![dose_record(tau, 5.0, 100)], &[]);
+    let subject = subject();
+    let policy = integrator();
+    let eta = ETA.to_vec();
+    let directions = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+
+    type Run = Box<dyn Fn(&ExecutableModelPlan, &SubjectEvents) -> mantra_types::Result<Vec<f64>>>;
+    let solve_policy = policy;
+    let entries: Vec<(&str, Run)> = vec![
+        (
+            "simulate_subject",
+            Box::new(move |p, s| {
+                Ok(mantra_engine::simulate_subject(p, s, &ETA, solve_policy)?
+                    .iter()
+                    .map(|r| r.prediction)
+                    .collect())
+            }),
+        ),
+        (
+            "simulate_subject_with_sensitivities",
+            Box::new(move |p, s| {
+                Ok(
+                    mantra_engine::simulate_subject_with_sensitivities(p, s, &ETA, solve_policy)?
+                        .iter()
+                        .map(|r| r.prediction.prediction)
+                        .collect(),
+                )
+            }),
+        ),
+        (
+            "simulate_subject_with_second_order_sensitivities",
+            Box::new(move |p, s| {
+                Ok(
+                    mantra_engine::simulate_subject_with_second_order_sensitivities(
+                        p,
+                        s,
+                        &ETA,
+                        solve_policy,
+                    )?
+                    .iter()
+                    .map(|r| r.prediction.prediction)
+                    .collect(),
+                )
+            }),
+        ),
+        (
+            "simulate_subject_with_joint_second_order_sensitivities",
+            Box::new(move |p, s| {
+                Ok(
+                    mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
+                        p,
+                        s,
+                        &ETA,
+                        solve_policy,
+                    )?
+                    .iter()
+                    .map(|r| r.prediction.prediction)
+                    .collect(),
+                )
+            }),
+        ),
+        (
+            "simulate_subject_with_joint_third_order_sensitivities",
+            Box::new(move |p, s| {
+                Ok(
+                    mantra_engine::simulate_subject_with_joint_third_order_sensitivities(
+                        p,
+                        s,
+                        &ETA,
+                        GradingPolicy::Dense,
+                        solve_policy,
+                    )?
+                    .iter()
+                    .map(|r| r.prediction.prediction)
+                    .collect(),
+                )
+            }),
+        ),
+        (
+            "simulate_subject_with_directional_sensitivities",
+            Box::new({
+                let directions = directions.clone();
+                move |p, s| {
+                    Ok(
+                        mantra_engine::simulate_subject_with_directional_sensitivities(
+                            p,
+                            s,
+                            &ETA,
+                            &directions,
+                            solve_policy,
+                        )?
+                        .iter()
+                        .map(|r| r.prediction.prediction)
+                        .collect(),
+                    )
+                }
+            }),
+        ),
+        (
+            "conditional_nll_adjoint_gradient",
+            Box::new(move |p, s| {
+                mantra_engine::conditional_nll_adjoint_gradient(p, s, &ETA, solve_policy)
+            }),
+        ),
+        (
+            "conditional_nll_directional_derivative",
+            Box::new({
+                let directions = directions.clone();
+                move |p, s| {
+                    mantra_engine::conditional_nll_directional_derivative(
+                        p,
+                        s,
+                        &ETA,
+                        &directions,
+                        solve_policy,
+                    )
+                }
+            }),
+        ),
+    ];
+    let _ = eta;
+    let mut refused_by_name = 0;
+    for (name, run) in &entries {
+        match run(&rules_plan, &subject) {
+            Err(error) => {
+                assert!(
+                    error.to_string().contains("model-triggered events"),
+                    "{name} failed without naming model-triggered events: {error}"
+                );
+                refused_by_name += 1;
+            }
+            Ok(with_rules) => {
+                let explicit = run(&twin_plan, &twin_subject)
+                    .unwrap_or_else(|e| panic!("{name}'s explicit twin failed: {e}"));
+                assert_eq!(with_rules.len(), explicit.len(), "{name}");
+                for (a, b) in with_rules.iter().zip(&explicit) {
+                    assert!(
+                        (a - b).abs() <= 1e-6 * (1.0 + b.abs()),
+                        "{name} ran but ignored the generated events: {a} against the table's {b}"
+                    );
+                }
+            }
+        }
+    }
+    // The primitives that solve segments without a generated stop must be among the refusals.
+    assert!(
+        refused_by_name >= 2,
+        "only {refused_by_name} entry points refused"
+    );
+}
+
+// ---- Thread invariance and the population objective ----
+
+#[test]
+fn a_population_objective_with_events_is_bitwise_thread_invariant() {
+    use mantra_engine::evaluate_population;
+    use mantra_model::RuntimePolicy;
+    // Eight subjects: the fixture's records, each with its own rescue timing through the doses.
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    let template: Vec<Value> = document["records"].as_array().unwrap().clone();
+    let mut records = Vec::new();
+    for subject in 1..=8 {
+        for (row, record) in template.iter().enumerate() {
+            let mut record = record.clone();
+            record["subject"] = json!(subject.to_string());
+            record["source_row"] = json!(subject * 100 + row);
+            if record["kind"] == "observation" {
+                let value = record["value"].as_f64().unwrap();
+                record["value"] = json!(value * (1.0 + 0.05 * subject as f64));
+            }
+            records.push(record);
+        }
+    }
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let population = compile_event_document(&document).unwrap();
+    let plan = compile(MODEL);
+    let run = |threads: usize| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            generic_ode_solver: integrator(),
+            ..RuntimePolicy::default()
+        };
+        evaluate_population(&plan, &population, &policy).unwrap()
+    };
+    let one = run(1);
+    let four = run(4);
+    assert_eq!(
+        one.objective.unwrap().to_bits(),
+        four.objective.unwrap().to_bits()
+    );
+    assert_eq!(one.failed_subjects, 0);
+    assert_eq!(one.evaluated_subjects, 8);
 }
