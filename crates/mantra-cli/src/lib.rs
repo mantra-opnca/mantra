@@ -4107,6 +4107,9 @@ struct Ctx<'a> {
     /// `--exclude-zero-variance-records` (issue #312), and the exclusion it made once applied.
     exclude_zero_variance: bool,
     zero_variance: std::cell::RefCell<Option<engine::zero_variance::ZeroVarianceExclusion>>,
+    /// The package and population of a run whose model declares `model_events` rules (issue #194):
+    /// every JSON result that run writes carries the generated events' counts.
+    model_events: std::cell::RefCell<Option<(model::ModelPackage, data::SegmentedPopulation)>>,
 }
 
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
@@ -4144,6 +4147,17 @@ impl Ctx<'_> {
                     .or_insert(serde_json::to_value(exclusion)?);
             }
             return self.write_json_value(&document, output);
+        }
+        // Issue #194: a result of a run whose model generates events counts them, as the result's
+        // own parameters and modes give them. A run without rules writes the value as it is.
+        if self.model_events.borrow().is_some() {
+            let mut document = serde_json::to_value(value)?;
+            if let Some(summary) = self.model_event_summary(&document) {
+                if let Value::Object(map) = &mut document {
+                    map.entry("model_events").or_insert(summary);
+                }
+                return self.write_json_value(&document, output);
+            }
         }
         self.write_json_value(value, output)
     }
@@ -4381,7 +4395,75 @@ impl Ctx<'_> {
             engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
                 .map_err(anyhow::Error::msg)?;
         self.warn_smooth_covariate_approximation(&plan);
+        if !plan.model_events.is_empty() {
+            *self.model_events.borrow_mut() = Some((package.clone(), population.clone()));
+        }
         Ok(plan)
+    }
+
+    /// The counts of the events a run's model rules generated (issue #194), for the result being
+    /// written: resolved at the estimates in a fit result's `model`, else at the package's values,
+    /// with each subject's random effects at the conditional modes the result lists (zero where it
+    /// lists none). A subject whose schedule is refused is counted, with the reason.
+    fn model_event_summary(&self, document: &Value) -> Option<Value> {
+        if self.command == "model-events" {
+            return None;
+        }
+        let guard = self.model_events.borrow();
+        let (package, population) = guard.as_ref()?;
+        let mut fitted = None;
+        if let Some(model) = document
+            .get("model")
+            .and_then(|m| serde_json::from_value::<model::ScientificModel>(m.clone()).ok())
+        {
+            fitted = Some(fitted::with_fitted_model(package, &model));
+        }
+        let evaluated_at = if fitted.is_some() {
+            "the fit's estimates"
+        } else {
+            "the package's values"
+        };
+        let package = fitted.as_ref().unwrap_or(package);
+        let plan = package.compile().ok()?;
+        let plan =
+            engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+                .ok()?;
+        let mut modes: std::collections::BTreeMap<String, Vec<f64>> = Default::default();
+        let evaluation = document.get("population_evaluation").unwrap_or(document);
+        if let Some(subjects) = evaluation.get("subjects").and_then(Value::as_array) {
+            for subject in subjects {
+                if let (Some(id), Some(eta)) = (
+                    subject.get("subject").and_then(Value::as_str),
+                    subject.get("eta").and_then(Value::as_array),
+                ) {
+                    modes.insert(
+                        id.to_string(),
+                        eta.iter().filter_map(Value::as_f64).collect(),
+                    );
+                }
+            }
+        }
+        let trace = engine::model_events::trace_population(&plan, population, &modes).ok()?;
+        let objective = document
+            .get("objective_name")
+            .or_else(|| evaluation.get("objective_name"))
+            .or_else(|| document.get("objective"))
+            .filter(|value| value.is_string())
+            .cloned();
+        Some(serde_json::json!({
+            "evaluated_at": evaluated_at,
+            "random_effects": if modes.is_empty() { "zero" } else { "the conditional modes the result lists" },
+            "objective_name": objective,
+            "counts": trace.counts,
+            "subjects": trace.subjects.iter().map(|subject| serde_json::json!({
+                "subject": subject.subject,
+                "status": subject.status,
+                "refusal": subject.refusal,
+                "emitted": subject.emitted,
+                "applied": subject.applied,
+                "beyond_horizon": subject.beyond_horizon,
+            })).collect::<Vec<_>>(),
+        }))
     }
 
     /// Issue #92: a model whose execution backend compilation inferred runs, but by a different
@@ -4576,6 +4658,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         command: cli.command.invocation().0,
         exclude_zero_variance: cli.command.zero_variance().exclude_zero_variance_records,
         zero_variance: std::cell::RefCell::new(None),
+        model_events: std::cell::RefCell::new(None),
     };
     match cli.command {
         Command::BindData {

@@ -1,0 +1,119 @@
+//! Issue #194: the CLI surface of model-triggered events. `mantra model-events` writes the trace,
+//! the commands taught events carry the generated events' counts in their results, and every other
+//! command (and a fit of a threshold trigger) refuses a model with rules by name.
+
+use serde_json::Value;
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+const MODEL: &str = "validation/model_events/fixtures/rescue.model.json";
+const EVENTS: &str = "validation/model_events/fixtures/rescue.events.json";
+const THRESHOLD: &str = "validation/model_events/fixtures/threshold.model.json";
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn temporary_path(label: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("mantra-{label}-{}.json", std::process::id()))
+}
+
+fn run(command: &str, model: &str, extra: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([command, model, EVENTS])
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+fn json_of(label: &str, command: &str, model: &str, extra: &[&str]) -> Value {
+    let output = temporary_path(label);
+    let mut arguments = extra.to_vec();
+    let path = output.to_str().unwrap().to_string();
+    arguments.extend(["--output", &path]);
+    let result = run(command, model, &arguments);
+    assert!(
+        result.status.success(),
+        "{command}: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+    fs::remove_file(&output).unwrap();
+    value
+}
+
+#[test]
+fn model_events_writes_the_trace_with_provenance_and_counts() {
+    let trace = json_of("trace", "model-events", MODEL, &[]);
+    assert_eq!(trace["schema"], "mantra.model-event-trace/v1alpha1");
+    assert_eq!(trace["counts"]["emitted"], 1);
+    assert_eq!(trace["counts"]["refused"], 0);
+    let event = &trace["subjects"][0]["events"][0];
+    assert_eq!(event["rule"], "rescue");
+    assert_eq!(event["kind"], "dose");
+    assert_eq!(event["trigger"]["kind"], "state_start");
+    assert_eq!(event["status"], "applied");
+    // The event time moves with TRES and ETA_T, and the trace says how.
+    assert!(event["time_gradient"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|g| g.as_f64() != Some(0.0)));
+}
+
+#[test]
+fn a_refused_subject_stays_in_the_counts_with_its_reason() {
+    // The rescue event at 8 h ties with the observation at 8 h.
+    let mut model: Value = serde_json::from_slice(&fs::read(root().join(MODEL)).unwrap()).unwrap();
+    model["scientific_model"]["model_events"][0]["events"][0]["delay"] =
+        serde_json::json!({"source": "literal", "value": 8.0});
+    let path = temporary_path("tied-model");
+    fs::write(&path, serde_json::to_vec(&model).unwrap()).unwrap();
+    let trace = json_of("tied-trace", "model-events", path.to_str().unwrap(), &[]);
+    fs::remove_file(&path).unwrap();
+    assert_eq!(trace["counts"]["refused"], 1);
+    assert_eq!(trace["counts"]["subjects"], 1);
+    let refusal = trace["subjects"][0]["refusal"].as_str().unwrap();
+    assert!(refusal.contains("is not declared"), "{refusal}");
+}
+
+#[test]
+fn evaluate_population_and_simulate_carry_the_counts() {
+    let evaluation = json_of("evaluation", "evaluate-population", MODEL, &[]);
+    assert_eq!(evaluation["model_events"]["counts"]["applied"], 1);
+    assert_eq!(
+        evaluation["model_events"]["objective_name"],
+        "LaplaceContinuous"
+    );
+    let simulation = json_of(
+        "simulation",
+        "simulate",
+        MODEL,
+        &["--seed", "1", "--replicates", "2"],
+    );
+    assert_eq!(simulation["model_events"]["counts"]["emitted"], 1);
+}
+
+#[test]
+fn a_command_not_taught_events_refuses_by_name() {
+    let result = run("diagnostics", MODEL, &[]);
+    assert!(!result.status.success());
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        error.contains("does not support a model with `model_events`") && error.contains("#194"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_fit_of_a_threshold_trigger_is_refused_by_name() {
+    let result = run("fit", THRESHOLD, &[]);
+    assert!(!result.status.success());
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        error.contains("threshold trigger") && error.contains("#194"),
+        "{error}"
+    );
+}

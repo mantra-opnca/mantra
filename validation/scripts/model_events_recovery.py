@@ -132,7 +132,7 @@ def run(root, replicates):
         for index in range(replicates):
             seed = SEED + index
             events = scratch / f"events_{index}.json"
-            events.write_text(json.dumps(simulate(seed)))
+            events.write_bytes(json.dumps(simulate(seed)).encode())
             result = fit(root, root / START, events, scratch / f"fit_{index}.json")
             found = estimates(result)
             row = {

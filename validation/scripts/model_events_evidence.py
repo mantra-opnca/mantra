@@ -171,6 +171,38 @@ def threshold_firings(k, delay, hysteresis, horizon=20.0):
     return events
 
 
+def piecewise_amount(t, rate_at, doses, edges):
+    """`dA/dt = -r(t) A` with the rate constant between `edges`, doses `(time, amount)`: stepped
+    segment by segment in closed form."""
+    points = sorted({0.0, *edges, t, *(d for d, _ in doses if d <= t)})
+    amount, clock = 0.0, 0.0
+    for left, right in zip(points, points[1:]):
+        amount += sum(a for d, a in doses if d == left)
+        amount *= math.exp(-rate_at(0.5 * (left + right)) * (right - left))
+        clock = right
+        if right >= t:
+            break
+    return amount
+
+
+def mtime_amount(t, eta_k):
+    """The elimination rate doubles at 14.12 h: no dose, no observation there."""
+    k = K0 * math.exp(eta_k)
+    return piecewise_amount(
+        t, lambda x: k * (1.0 + C0) if x > 14.12 else k, [(0.0, 10.0)], [14.12])
+
+
+def time_plus_amount(t, eta_k):
+    """The rate doubles 8.2 h after each dose and returns to `k` at the next dose."""
+    k = K0 * math.exp(eta_k)
+
+    def rate(x):
+        since = x - (12.0 if x > 12.0 else 0.0)
+        return k * (1.0 + C0) if since > 8.2 else k
+
+    return piecewise_amount(t, rate, [(0.0, 10.0), (12.0, 10.0)], [8.2, 12.0, 20.2])
+
+
 def decay(k, doses, t):
     """A sum of decaying doses `(time, amount)` that have occurred by `t`."""
     return sum(a * math.exp(-k * (t - td)) for td, a in doses if td <= t)
@@ -225,6 +257,29 @@ def compare(engine):
                 errors[field] = max(errors[field], abs(got[field] - want[field]))
         agreement[name] = {"max_abs_error": errors, "scale": scale,
                            "relative_error": {f: errors[f] / scale[f] for f in errors}}
+    for name, closed in (("mtime", mtime_amount), ("time_plus", time_plus_amount)):
+        block = engine["timelines"][name]
+        errors = {"value": 0.0, "d1": 0.0}
+        scale = {"value": 0.0, "d1": 1e-300}
+        for index, t in enumerate(block["time"]):
+            first, _ = central_differences(lambda x: closed(t, x), eta[0])
+            want = {"value": closed(t, eta[0]), "d1": first}
+            got = {"value": block["value"][index], "d1": block["gradient"][index][0]}
+            for field in errors:
+                scale[field] = max(scale[field], abs(want[field]))
+                errors[field] = max(errors[field], abs(got[field] - want[field]))
+        agreement[name] = {"relative_error": {f: errors[f] / scale[f] for f in errors}}
+    cohort = engine["timelines"]["cohort"]
+    k_c = parameters(eta)[0].v
+    doses = [(0.0, 100.0)] + [(48.0 + 24.0 * i, 75.0) for i in range(4)]
+    closed = [decay(k_c, doses, t) for t in cohort["time"]]
+    agreement["cohort"] = {
+        "bitwise_equal": cohort["generated"] == cohort["explicit"],
+        # Relative to the largest amount on the grid: the solver's absolute tolerance bounds what it
+        # says of a tail of 1e-5.
+        "max_relative_error_to_closed_form": max(
+            abs(a - b) for a, b in zip(cohort["generated"], closed)) / max(closed),
+    }
     located = []
     k_value = parameters(eta)[0].v
     for case in engine["threshold_located"]:
@@ -300,6 +355,13 @@ def verify(engine, agreement):
             error = agreement[name]["relative_error"][key]
             if error > bound:
                 raise SystemExit(f"{name}: {key} relative error {error:.3e} breaks {bound:g}")
+    for name in ("mtime", "time_plus"):
+        for key, bound in (("value", 2e-6), ("d1", 1e-3)):
+            if agreement[name]["relative_error"][key] > bound:
+                raise SystemExit(f"{name}: {key} breaks {bound:g}")
+    cohort = agreement["cohort"]
+    if not cohort["bitwise_equal"] or cohort["max_relative_error_to_closed_form"] > 2e-6:
+        raise SystemExit("the retimed dose series disagrees with its explicit table or closed form")
     for case in agreement["threshold_located"]:
         if not case["same_count"] or case["max_abs_error"] > 1e-7:
             raise SystemExit(f"threshold delay {case['delay']} hysteresis {case['hysteresis']}: "
@@ -367,6 +429,22 @@ def block_threshold(engine, agreement):
     return text
 
 
+def block_timelines(engine, agreement):
+    rows = []
+    for name, label in (("mtime", "a stop at 14.12 h with no dose or observation (`mtime(14.12)`)"),
+                        ("time_plus", "a stop 8.2 h after every dose (`TIME + 8.2`)")):
+        rel = agreement[name]["relative_error"]
+        rows.append([label, sci(rel["value"]), sci(rel["d1"])])
+    text = table(["timeline", "value", "d/dETA_K"], ["---", "---:", "---:"], rows)
+    cohort = agreement["cohort"]
+    text += (
+        "\n\nA retimed series, 75 mg from 48 h every 24 h (four doses, after a 100 mg dose at 0): "
+        f"bitwise equal to its explicit event table: {'yes' if cohort['bitwise_equal'] else 'NO'}; "
+        f"error to the closed form {sci(cohort['max_relative_error_to_closed_form'])}."
+    )
+    return text
+
+
 def block_twins(engine, agreement):
     rows = [[t["id"], t["description"], "yes" if t["bitwise_equal"] else "NO",
              sci(t["max_relative_error_to_closed_form"])] for t in agreement["twins"]]
@@ -394,6 +472,7 @@ def block_refusals(engine, agreement):
 
 BLOCKS = {
     "model-events-agreement": block_agreement,
+    "model-events-timelines": block_timelines,
     "model-events-threshold": block_threshold,
     "model-events-twins": block_twins,
     "model-events-order": block_order,

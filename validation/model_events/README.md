@@ -50,6 +50,32 @@ doses at the same times. At fixed times the two take the same arithmetic and agr
 | series | a batch of three 1 mg doses 4 h apart, the first 2.5 h after the state start | yes | 4.56e-07 |
 <!-- generated:model-events-twins:end -->
 
+## Timelines of the kind the mrgsolve guide documents
+
+Two timelines the [mrgsolve modeled-events guide, section 12.3](https://mrgsolve.org/user-guide/mtime.html)
+describes (a stop at `mtime(14.12)` with no dose or observation, and a stop at `TIME + 8.2` after a
+dose) and the retimed dose series of its [`evtools-9`
+cohort 5](https://mrgsolve.org/blog/posts/evtools.html#evtools-9-pre-code-dosing-cohorts-in-the-model)
+(75 mg beginning at 48 h) are recreated here as MANTRA model rules and compared with independent
+closed forms and an explicit event table. **No mrgsolve program was run:** the guide and the blog
+post (read 2026-11-11; the `mrgsolve/dynamic-dosing` repository at its default branch) are the
+sources of the timelines' shape, and every expected number is computed here. The published
+vignettes are scheduling examples, not evidence of state-responsive dosing. The stops change the
+elimination rate through the readable leaf `model_event_reached("rescue", 0)`.
+
+<!-- generated:model-events-timelines:begin -->
+| timeline | value | d/dETA_K |
+|---|---:|---:|
+| a stop at 14.12 h with no dose or observation (`mtime(14.12)`) | 1.66e-10 | 2.21e-09 |
+| a stop 8.2 h after every dose (`TIME + 8.2`) | 5.97e-09 | 2.99e-08 |
+
+A retimed series, 75 mg from 48 h every 24 h (four doses, after a 100 mg dose at 0): bitwise equal to its explicit event table: yes; error to the closed form 4.58e-08.
+<!-- generated:model-events-timelines:end -->
+
+The state-responsive platelet monitoring of the same repository (a dose held when a measured count
+is below a limit) needs a dose value that reads the state at the visit, which this increment
+refuses by name (`docs/model-events.md`); it is not recreated.
+
 ## Threshold triggers: crossings located on the flow
 
 A threshold rule fires where a function of the amounts crosses a number, in a direction. The
@@ -121,13 +147,14 @@ cannot say whether a 95% interval covers 95% of the time.
 
 ## What is not claimed
 
-- Single-level deterministic `generic_ode` only in this increment; every other kernel refuses a rule
-  by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
+- `generic_ode` only; every other kernel refuses a rule by name. Group-, occasion- and period-level
+  random effects carry events at the full derivative scope; block elimination and every structured fit
+  refuse by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
   the expected-curvature approximation, both first-order laws, the prior-moment law, the iterative
   two-stage stage, population searches and priors are refused by name until each is verified with
   generated events (`docs/model-events.md`).
-- Derivatives are validated to second order here against closed forms and central differences away
-  from collisions; the objective is discontinuous where a timing parameter crosses an observation
+- Derivatives are validated here to order two against closed forms and central differences away
+  from collisions (orders three and four in `crates/mantra-engine/tests/model_events_execution.rs`); the objective is discontinuous where a timing parameter crosses an observation
   time, and a collision of a generated instant with a record is refused, not smoothed.
 - No NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
 

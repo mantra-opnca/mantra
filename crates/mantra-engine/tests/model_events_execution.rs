@@ -1766,3 +1766,32 @@ fn every_public_entry_point_also_carries_a_located_threshold_or_refuses_by_name(
         2,
     );
 }
+
+#[test]
+fn a_tie_with_an_infusion_end_or_a_data_lagged_administration_is_refused_by_name() {
+    let plan = model_with(json!([rule(
+        "r",
+        json!({"kind": "state_start"}),
+        json!([literal_dose(2.0, 1.0)])
+    )]));
+    let with_dose = |extra: Value| {
+        let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+        let records = document["records"].as_array_mut().unwrap();
+        records.retain(|r| r["kind"] != "dose");
+        let mut dose = json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+                              "kind": "dose", "administration": "iv", "amount": 10.0});
+        for (key, value) in extra.as_object().unwrap() {
+            dose[key] = value.clone();
+        }
+        records.push(dose);
+        let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+        compile_event_document(&document)
+            .unwrap()
+            .subjects
+            .remove(0)
+    };
+    let infusion = refused(&plan, &with_dose(json!({"duration": 2.0})));
+    assert!(infusion.contains("the end of the infusion"), "{infusion}");
+    let lagged = refused(&plan, &with_dose(json!({"lag": 2.0})));
+    assert!(lagged.contains("data-lagged administration"), "{lagged}");
+}

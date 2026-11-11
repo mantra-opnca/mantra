@@ -265,6 +265,102 @@ fn main() {
         located(3.0, 100.0)
     ]);
 
+    // 4c. The timelines of the mrgsolve modeled-events guide's kind: a stop at a fixed time with no
+    // dose or observation (`mtime(14.12)`), a stop 8.2 h after every dose (`TIME + 8.2`), and a
+    // retimed series of doses (75 mg from 48 h, every 24 h). Each is solved by the engine and by an
+    // independent closed form; the series also against its explicit event table.
+    let observation = |row: usize, time: f64| {
+        json!({"subject": "1", "time": time, "order": 1, "source_row": row, "kind": "observation",
+               "value": 5.0})
+    };
+    let timeline = |records: Vec<Value>| {
+        let mut document = events.clone();
+        document["records"] = json!(records);
+        document
+    };
+    let stop_rule = |trigger: Value, delay: f64| {
+        json!([{"id": "rescue", "trigger": trigger,
+                "events": [{"delay": {"source": "literal", "value": delay},
+                            "unit": {"symbol": "h"}, "action": {"kind": "breakpoint"}}]}])
+    };
+    let mtime_events = {
+        let mut records = vec![dose_record(0.0, 10.0, 0)];
+        for (row, time) in [1.0, 5.0, 10.0, 14.0, 14.5, 16.0, 20.0, 24.0]
+            .iter()
+            .enumerate()
+        {
+            records.push(observation(row + 1, *time));
+        }
+        timeline(records)
+    };
+    let mtime = solve(
+        &compile(&with_rules(&reached, stop_rule(state_start.clone(), 14.12))).unwrap(),
+        &subject(&mtime_events),
+    );
+    let time_plus_events = {
+        let mut records = vec![dose_record(0.0, 10.0, 0), dose_record(12.0, 10.0, 1)];
+        for (row, time) in [2.0, 6.0, 9.0, 11.0, 13.0, 17.0, 19.0, 21.0, 24.0]
+            .iter()
+            .enumerate()
+        {
+            records.push(observation(row + 2, *time));
+        }
+        timeline(records)
+    };
+    let time_plus = solve(
+        &compile(&with_rules(
+            &reached,
+            stop_rule(
+                json!({"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                       "select": "each"}),
+                8.2,
+            ),
+        ))
+        .unwrap(),
+        &subject(&time_plus_events),
+    );
+    let cohort_events = {
+        let mut records = vec![dose_record(0.0, 100.0, 0)];
+        for (row, time) in [24.0, 47.5, 49.0, 60.0, 70.0, 80.0, 100.0, 130.0, 150.0]
+            .iter()
+            .enumerate()
+        {
+            records.push(observation(row + 1, *time));
+        }
+        timeline(records)
+    };
+    let mut cohort_spec = json!({"delay": {"source": "literal", "value": 48.0},
+                                 "unit": {"symbol": "h"},
+                                 "action": {"kind": "dose", "administration": "iv",
+                                            "amount": {"source": "literal", "value": 75.0}}});
+    cohort_spec["repeat"] = json!({"count": 4, "interval": {"source": "literal", "value": 24.0}});
+    let cohort_generated = values_only(
+        &compile(&with_rules(
+            &rescue,
+            json!([rule("cohort", state_start.clone(), vec![cohort_spec], None)]),
+        ))
+        .unwrap(),
+        &subject(&cohort_events),
+    );
+    let cohort_explicit = values_only(
+        &compile(&none).unwrap(),
+        &subject(&with_records(
+            &cohort_events,
+            [48.0, 72.0, 96.0, 120.0]
+                .iter()
+                .enumerate()
+                .map(|(i, t)| dose_record(*t, 75.0, 100 + i))
+                .collect(),
+        )),
+    );
+    let timelines = json!({
+        "mtime": mtime, "time_plus": time_plus,
+        "cohort": {"generated": cohort_generated, "explicit": cohort_explicit,
+                   "time": subject(&cohort_events).events.iter()
+                       .filter(|r| matches!(r.event, mantra_data::EventKind::Observation { .. }))
+                       .map(|r| r.time).collect::<Vec<_>>()},
+    });
+
     // 5. Refusals, each with the message it gives.
     let tied = compile(&with_rules(
         &rescue,
@@ -314,6 +410,7 @@ fn main() {
         "threshold_falling": falling,
         "threshold_rising": rising_solution,
         "threshold_located": located_cases,
+        "timelines": timelines,
         "refusals": refusals,
         "beyond_horizon": {
             "emitted": trace.counts.emitted,

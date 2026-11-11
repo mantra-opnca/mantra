@@ -267,6 +267,22 @@
       "d2": 2.4357232559315092e-09
     }
   },
+  "mtime": {
+    "relative_error": {
+      "value": 1.6616709315115017e-10,
+      "d1": 2.212923408629778e-09
+    }
+  },
+  "time_plus": {
+    "relative_error": {
+      "value": 5.967367074923673e-09,
+      "d1": 2.9923254380475385e-08
+    }
+  },
+  "cohort": {
+    "bitwise_equal": true,
+    "max_relative_error_to_closed_form": 4.5769430636071936e-08
+  },
   "threshold_located": [
     {
       "delay": 0.0,

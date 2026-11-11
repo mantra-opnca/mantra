@@ -188,7 +188,15 @@ every moving instant already reaches them through `switch_jumps`), so this incre
 queue from the schedule's total order. A closed-form kernel, when one is taught rules, will push the
 same entries into the scheduler heap with the same key.
 
-## The trace
+## The trace and the counts in results
+
+A result of a run whose model declares rules carries `model_events` (issue #194): the counts of the
+events the rules generated for each subject (emitted, applied, beyond the horizon, refused), resolved
+at the result's own parameters (a fit result's `model`, else the package's values) and the
+conditional modes it lists, with the objective's name and every refused subject kept in the
+denominators with its reason. `mantra evaluate-population`, `fit`, `uncertainty` and a stochastic
+`simulate` write it; the zero-eta template `simulate` writes a bare array and carries none (use
+`mantra model-events`). The full trace is the command below.
 
 `mantra model-events MODEL EVENTS [--random-effects FILE] [--output FILE]` writes
 `mantra.model-event-trace/v1alpha1` (`schemas/model-event-trace.schema.json`): per subject, every
