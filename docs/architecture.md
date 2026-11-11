@@ -364,6 +364,16 @@ existing bitwise behaviour. `DoseContext` is seeded per derivative style exactly
 `State` map. The plan records which parameters are event-scoped (`event_scoped_parameters`) so every
 up-front evaluation sweep skips them.
 
+**Model-triggered events (issue #194).** A model's `model_events` rules generate events at model-computed
+times. The `generic_ode` loops are not driven by `EventScheduler` (they iterate the statically lowered
+events plus a breakpoint queue, and every moving instant already reaches them through
+`switch_jumps::Jumps`), so the generated schedule (`mantra_engine::model_events::resolve_schedule`, a pure
+function of plan, canonical events and parameters, in the total order `(time, priority, rule position,
+ordinal, firing)`) feeds that queue: each applied event is a stop and a `GeneratedJump` crossed by the same
+flow composition as a moving switch, exact at every derivative order. A closed-form kernel taught rules
+later pushes the same entries into the scheduler heap under the same key. A tie with any supplied record is
+refused by name; a generated entry never carries a source row of its own.
+
 The occasion-aware and `iov_lumped` loops run through the same scheduler
 (`occasions::OccasionFeed`, over `dose_events::events_for_execution`: the lowered stream for a model
 without `dose_values`, the nominal one otherwise). A popped step's occasion group is looked up by its

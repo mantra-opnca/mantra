@@ -650,6 +650,23 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   unit}`; it is refused for a subject where it falls on a dose or reset, and in pointwise contexts.
   `inspect-model` lists `reads.time` and `reads.clocks`. `validation/clocks/` is the evidence, and
   the #212 worked example reads postnatal age from a `BIRTH` marker under the paper's rates.
+- Model-triggered events (#194, `docs/model-events.md`): `scientific_model.model_events` rules
+  (`mantra-model`'s `model_events.rs`; an optional field, so a package without one keeps its bytes and
+  semantic hash) emit instantaneous doses, resets and solver stops at times the model computes: a trigger
+  (`state_start`, a #303 record anchor with `first`/`index`/`each`, or an event of an *earlier* rule) plus
+  a delay (literal or individual parameter) per event, a `repeat` series expanded at compile time, and a
+  readable `model_event_reached(rule, ordinal)` leaf lowered to the #303 anchored moving switch of that
+  event. The generated schedule is a pure function of plan, canonical events and parameters
+  (`mantra-engine`'s `model_events.rs`, `resolve_schedule`), its total order `(time, priority, rule
+  position, ordinal, firing)`, and each applied event is a stop and an exact jump in the `generic_ode`
+  loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
+  crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
+  a non-positive delay, an instant that moves differently from another at the same time, every
+  kernel but `generic_ode`, occasion/period/group structures, transit dosing, `processed_values`,
+  model-level `dose_values`, state-reading values, every command but `simulate`, `evaluate-population` and
+  `model-events`. `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
+  oracle is `mantra-reference`'s `model_events.rs`; `validation/model_events/` is the evidence. No
+  NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
 - Declared unit definitions (#240, `docs/unit-definitions.md`): `mantra.unit-definitions/v1alpha1`
   (`mantra_types::unit_definitions`) declares substances, molar masses and potency equivalences. Under
   it an annotation naming a declared substance is part of the unit, as two base dimensions per

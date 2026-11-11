@@ -188,3 +188,12 @@ order, so a report is byte-identical for every thread count. Failed subjects and
 the report counts and keep typed reasons.
 
 Evidence: [`validation/output_traces/`](../validation/output_traces/README.md).
+
+## Generated events (issue #194)
+
+The events a model's rules generate are traced by `mantra model-events`, not by an output-trace
+request: `mantra.model-event-trace/v1alpha1` lists, per subject, each generated event in the total
+order with its time, its first derivative with respect to every coordinate, the kind and payload, the
+rule and ordinal, the trigger's identity, its rank and status (`applied` or `beyond_horizon`), with
+per-subject and population counts in which a refused subject stays (`docs/model-events.md`). Output
+traces and diagnostics do not include them.

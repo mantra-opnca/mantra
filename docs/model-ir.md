@@ -2253,6 +2253,20 @@ record's time wherever the engine scores a whole record (the objective, its deri
 weight of a record, simulation of a user-defined density); a library likelihood family's bindings
 and the diagnostics' laws do not yet carry it and fail with the named "no value here" error.
 
+## Model events (issue #194)
+
+`scientific_model.model_events` declares rules that emit events at times the model computes; see
+[`docs/model-events.md`](model-events.md) for the grammar, the total order, the refusals and the
+trace. A rule names a trigger (`state_start`, a record anchor with `select` `first`, `{index: n}` or
+`each`, or an event of an earlier rule) and an ordered list of events, each a `delay` (a literal or an
+individual parameter, in a declared `unit` that equals the events' time unit in scale) and an action
+(`dose`, `reset` or `breakpoint`). The expression leaf `{"op": "model_event_reached", "rule": R,
+"ordinal": N}` is 1 once that event has been reached and 0 before it; it is lowered at compile time to
+the anchored moving switch (a `select` on a `time_since` clock, guarded by `has_time_anchor`) of the
+event's trigger and cumulative delay, so its instant is exact at every derivative order and no
+evaluator sees it. Single-level deterministic `generic_ode` only; every other combination is refused by
+name.
+
 ## Processed values (issue #317)
 
 `processed_values` declares summary metrics of a model signal over finite windows, held as scalars
