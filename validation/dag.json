@@ -2298,6 +2298,25 @@
    "after": [
     348
    ]
+  },
+  {
+   "command": "./target/release/examples/model_events_evidence .",
+   "seconds": 2.0,
+   "after": []
+  },
+  {
+   "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_events_evidence.py .",
+   "seconds": 3.0,
+   "after": [
+    350
+   ]
+  },
+  {
+   "command": "./target/release/mantra model-events validation/model_events/fixtures/rescue.model.json validation/model_events/fixtures/rescue.events.json --output validation/model_events/reports/rescue_trace.json",
+   "seconds": 1.0,
+   "after": [
+    351
+   ]
   }
  ],
  "epilogue": [

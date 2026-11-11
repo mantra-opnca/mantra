@@ -612,6 +612,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-model --test composition --test lowering --test interface_ports`, `-p mantra-fit --test omega_structure_fit --test composition_stage`, `-p mantra-engine --test output_readout --test ode_step_trace`); the lowering oracle, error matrix, step traces, `compose --check` and smoke slices in `just validation`; the full tiers on demand (`just model-composition-omega-structure-full`, `just model-composition-flatten-full`, `just model-composition-sequential-full`)"
   },
   {
+    "dir": "model_events",
+    "evidence": "Model-triggered events (issue #194): rescue and follow-up doses, resets and stops at model-computed times against independent closed forms, timing derivatives at orders 1-2, generated events equal to the explicit event table, the total order and the named refusals.",
+    "tier": "every commit",
+    "runs": "`just validation` (`model_events_evidence` example and `model_events_evidence.py`); `just check` runs `crates/mantra-engine/tests/model_events_execution.rs`"
+  },
+  {
     "dir": "multi_endpoint",
     "evidence": "Several continuous endpoints on one structural component (issue #46): each record scored on its own endpoint's error model, exact factorization vs single-endpoint objectives and information, joint derivatives vs finite differences, `generic_ode` vs `matrix_exponential` through third order, CSV binding, per-endpoint diagnostics and attribution, every optimizer and the uncertainty report, occasion paths, the adjoint, the PharmPy adapter and fit recovery.",
     "tier": "every commit",

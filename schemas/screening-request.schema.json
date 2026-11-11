@@ -2568,6 +2568,30 @@
         },
         {
           "additionalProperties": false,
+          "description": "1.0 once generated event `ordinal` of model event rule `rule` has been reached, 0.0 before\nit (issue #194, [`model_events`]): the readable form of a switch at a model-computed\ninstant. It is lowered at compile time to the anchored moving switch of that event's\ntrigger and cumulative delay (`select` on a `time_since` clock, issue #303), so no\nevaluator sees it, and the switch's instant is exact at every derivative order.",
+          "properties": {
+            "op": {
+              "const": "model_event_reached",
+              "type": "string"
+            },
+            "ordinal": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "rule",
+            "ordinal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The record's declared scheduled time (issue #303): the `nominal_time` its event record\ncarries, never synthesized from the actual time, a visit or a window. Defined only at a\nrecord that declares one (a dynamics read is refused); `unit` is the events' time unit.",
           "properties": {
             "op": {
@@ -7656,7 +7680,7 @@
               "type": "null"
             }
           ],
-          "description": "When the rule fires. Omitted means once per matching trigger occurrence."
+          "description": "When the rule fires. Omitted means once per matching trigger occurrence (`per_anchor`)."
         },
         "priority": {
           "description": "Breaks a tie between rules at one time: the smaller applies first. Two rules at one time and\none priority are refused for the subject.",
@@ -11245,7 +11269,7 @@
         },
         {
           "const": "per_anchor",
-          "description": "At every matching occurrence of a `record` trigger (the default for `select: each`).",
+          "description": "At every matching occurrence of the trigger (the default): each record `select: each`\nmatches, and each firing of the parent event.",
           "type": "string"
         }
       ]

@@ -1,0 +1,65 @@
+{
+  "schema": "mantra.model-event-trace/v1alpha1",
+  "coordinates": [
+    "K",
+    "TRES",
+    "ETA_K",
+    "ETA_T"
+  ],
+  "rules": [
+    {
+      "id": "rescue",
+      "position": 0,
+      "priority": 0,
+      "trigger": "state_start",
+      "events": 1
+    }
+  ],
+  "subjects": [
+    {
+      "subject": "1",
+      "status": "resolved",
+      "random_effects": [
+        0.0,
+        0.0
+      ],
+      "emitted": 1,
+      "applied": 1,
+      "beyond_horizon": 0,
+      "events": [
+        {
+          "subject": "1",
+          "time": 6.0,
+          "kind": "dose",
+          "rule": "rescue",
+          "ordinal": 0,
+          "firing": 0,
+          "rank": 0,
+          "priority": 0,
+          "trigger": {
+            "kind": "state_start",
+            "time": 0.0
+          },
+          "status": "applied",
+          "time_gradient": [
+            0.0,
+            6.0,
+            0.0,
+            6.0
+          ],
+          "administration": "iv",
+          "amount": 5.0,
+          "compartment": 0
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "subjects": 1,
+    "resolved": 1,
+    "refused": 0,
+    "emitted": 1,
+    "applied": 1,
+    "beyond_horizon": 0
+  }
+}

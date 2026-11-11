@@ -1,0 +1,259 @@
+//! The engine side of `validation/model_events` (issue #194): what MANTRA computes for the page's
+//! closed-form systems, written to `validation/model_events/reports/engine.json`.
+//!
+//! This writes only engine output (predictions and their `eta` derivatives on the observation grid,
+//! the explicit-table twin of each fixed-time scenario, the generated schedule's trace and the
+//! refusal messages). Every expected value is computed independently by
+//! `validation/scripts/model_events_evidence.py`, which compares, draws and renders the README.
+//!
+//!     cargo run --release -p mantra-engine --example model_events_evidence [-- ROOT]
+
+use std::path::{Path, PathBuf};
+
+use mantra_data::{compile_event_document, CanonicalEventDocument, SubjectEvents};
+use mantra_engine::{
+    model_events::trace_population, simulate_subject,
+    simulate_subject_with_second_order_sensitivities,
+};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeBackendChoice, GenericOdeSolverPolicy,
+};
+use serde_json::{json, Value};
+
+const ETA: [f64; 2] = [0.1, 0.1];
+
+fn integrator() -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        backend: GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    }
+}
+
+fn read(root: &Path, name: &str) -> Value {
+    let path = root.join("validation/model_events/fixtures").join(name);
+    serde_json::from_slice(&std::fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}")))
+        .unwrap()
+}
+
+fn compile(document: &Value) -> mantra_types::Result<ExecutableModelPlan> {
+    load_model_package(&serde_json::to_vec(document).unwrap())?
+        .package
+        .compile()
+}
+
+fn subject(document: &Value) -> SubjectEvents {
+    let document: CanonicalEventDocument = serde_json::from_value(document.clone()).unwrap();
+    compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+fn with_rules(model: &Value, rules: Value) -> Value {
+    let mut model = model.clone();
+    model["scientific_model"]["model_events"] = rules;
+    model
+}
+
+fn dose_record(time: f64, amount: f64, row: usize) -> Value {
+    json!({"subject": "1", "time": time, "order": 0, "source_row": row, "kind": "dose",
+           "administration": "iv", "amount": amount})
+}
+
+fn with_records(events: &Value, extra: Vec<Value>) -> Value {
+    let mut events = events.clone();
+    events["records"].as_array_mut().unwrap().extend(extra);
+    events
+}
+
+fn literal_dose(delay: f64, amount: f64) -> Value {
+    json!({"delay": {"source": "literal", "value": delay}, "unit": {"symbol": "h"},
+           "action": {"kind": "dose", "administration": "iv",
+                      "amount": {"source": "literal", "value": amount}}})
+}
+
+fn rule(id: &str, trigger: Value, events: Vec<Value>, priority: Option<i32>) -> Value {
+    let mut rule = json!({"id": id, "trigger": trigger, "events": events});
+    if let Some(priority) = priority {
+        rule["priority"] = json!(priority);
+    }
+    rule
+}
+
+/// Predictions and their `eta` derivatives, one row per observation.
+fn solve(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Value {
+    let rows = simulate_subject_with_second_order_sensitivities(plan, subject, &ETA, integrator())
+        .unwrap();
+    json!({
+        "time": rows.iter().map(|r| r.prediction.time).collect::<Vec<_>>(),
+        "value": rows.iter().map(|r| r.prediction.prediction).collect::<Vec<_>>(),
+        "gradient": rows.iter().map(|r| r.eta_gradient.clone()).collect::<Vec<_>>(),
+        "hessian": rows.iter().map(|r| r.eta_hessian.clone()).collect::<Vec<_>>(),
+    })
+}
+
+fn values_only(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Vec<f64> {
+    simulate_subject(plan, subject, &ETA, integrator())
+        .unwrap()
+        .iter()
+        .map(|p| p.prediction)
+        .collect()
+}
+
+fn refusal(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> String {
+    simulate_subject(plan, subject, &ETA, integrator())
+        .unwrap_err()
+        .to_string()
+}
+
+fn main() {
+    let root: PathBuf = std::env::args_os()
+        .nth(1)
+        .map_or_else(|| PathBuf::from("."), PathBuf::from);
+    let rescue = read(&root, "rescue.model.json");
+    let reached = read(&root, "reached.model.json");
+    let events = read(&root, "rescue.events.json");
+    let none = with_rules(&rescue, json!([]));
+
+    // 1. A rescue dose at a model-computed time, and its timing derivatives.
+    let rescue_plan = compile(&rescue).unwrap();
+    let timing = solve(&rescue_plan, &subject(&events));
+
+    // 2. A chain, an each-dose trigger and a repeat series against their explicit tables.
+    let explicit = |extra: Vec<Value>| {
+        values_only(
+            &compile(&none).unwrap(),
+            &subject(&with_records(&events, extra)),
+        )
+    };
+    let generated = |rules: Value, extra: Vec<Value>| {
+        values_only(
+            &compile(&with_rules(&rescue, rules)).unwrap(),
+            &subject(&with_records(&events, extra)),
+        )
+    };
+    let mut series = literal_dose(2.5, 1.0);
+    series["repeat"] = json!({"count": 3, "interval": {"source": "literal", "value": 4.0}});
+    let state_start = json!({"kind": "state_start"});
+    let twins = json!([
+        {
+            "id": "chain",
+            "description": "a dose 2.5 h after the state start and another 4 h after that one",
+            "generated": generated(json!([
+                rule("first", state_start.clone(), vec![literal_dose(2.5, 5.0)], None),
+                rule("second", json!({"kind": "event", "rule": "first", "ordinal": 0}),
+                     vec![literal_dose(4.0, 2.0)], None),
+            ]), vec![]),
+            "explicit": explicit(vec![dose_record(2.5, 5.0, 100), dose_record(6.5, 2.0, 101)]),
+        },
+        {
+            "id": "each_dose",
+            "description": "a 1 mg dose 2.5 h after every supplied dose (a follow-up dose per supplied dose)",
+            "generated": generated(json!([rule(
+                "after_each",
+                json!({"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                       "select": "each"}),
+                vec![literal_dose(2.5, 1.0)], None)]),
+                vec![dose_record(9.0, 4.0, 100)]),
+            "explicit": explicit(vec![dose_record(9.0, 4.0, 100), dose_record(2.5, 1.0, 101),
+                                      dose_record(11.5, 1.0, 102)]),
+        },
+        {
+            "id": "series",
+            "description": "a batch of three 1 mg doses 4 h apart, the first 2.5 h after the state start",
+            "generated": generated(json!([rule("series", state_start.clone(), vec![series], None)]),
+                                   vec![]),
+            "explicit": explicit(vec![dose_record(2.5, 1.0, 100), dose_record(6.5, 1.0, 101),
+                                      dose_record(10.5, 1.0, 102)]),
+        },
+    ]);
+
+    // 3. Ties of different priority: a reset and a dose at one time, in both orders.
+    let reset = json!({"delay": {"source": "literal", "value": 7.5}, "unit": {"symbol": "h"},
+                       "action": {"kind": "reset", "compartments": "all"}});
+    let priority_case = |reset_priority: i32, dose_priority: i32| {
+        let rules = json!([
+            rule(
+                "clear",
+                state_start.clone(),
+                vec![reset.clone()],
+                Some(reset_priority)
+            ),
+            rule(
+                "dose",
+                state_start.clone(),
+                vec![literal_dose(7.5, 20.0)],
+                Some(dose_priority)
+            ),
+        ]);
+        let plan = compile(&with_rules(&rescue, rules)).unwrap();
+        let s = subject(&events);
+        json!({"time": s.events.iter().filter(|r| matches!(r.event, mantra_data::EventKind::Observation { .. })).map(|r| r.time).collect::<Vec<_>>(),
+               "value": values_only(&plan, &s)})
+    };
+    let priorities = json!({"reset_first": priority_case(0, 1), "dose_first": priority_case(1, 0)});
+
+    // 4. The `model_event_reached` leaf: the switch and the dose share one exact instant.
+    let reached_plan = compile(&reached).unwrap();
+    let reached_solution = solve(&reached_plan, &subject(&events));
+
+    // 5. Refusals, each with the message it gives.
+    let tied = compile(&with_rules(
+        &rescue,
+        json!([rule(
+            "r",
+            state_start.clone(),
+            vec![literal_dose(8.0, 1.0)],
+            None
+        )]),
+    ))
+    .unwrap();
+    let both = compile(&with_rules(
+        &rescue,
+        json!([
+            rule("a", state_start.clone(), vec![literal_dose(7.5, 1.0)], None),
+            rule("b", state_start.clone(), vec![literal_dose(7.5, 2.0)], None),
+        ]),
+    ))
+    .unwrap();
+    let late = compile(&with_rules(
+        &rescue,
+        json!([rule(
+            "late",
+            state_start.clone(),
+            vec![literal_dose(500.0, 1.0)],
+            None
+        )]),
+    ))
+    .unwrap();
+    let population = {
+        let document: CanonicalEventDocument = serde_json::from_value(events.clone()).unwrap();
+        compile_event_document(&document).unwrap()
+    };
+    let trace = trace_population(&late, &population, &Default::default()).unwrap();
+    let refusals = json!({
+        "tie_with_record": refusal(&tied, &subject(&events)),
+        "two_rules_one_priority": refusal(&both, &subject(&events)),
+    });
+
+    let report = json!({
+        "schema": "mantra.validation.model-events-engine/v1",
+        "eta": ETA,
+        "timing": timing,
+        "twins": twins,
+        "priorities": priorities,
+        "reached": reached_solution,
+        "refusals": refusals,
+        "beyond_horizon": {
+            "emitted": trace.counts.emitted,
+            "applied": trace.counts.applied,
+            "beyond_horizon": trace.counts.beyond_horizon,
+            "values": values_only(&late, &subject(&events)),
+            "without_rule": values_only(&compile(&none).unwrap(), &subject(&events)),
+        },
+    });
+    let path = root.join("validation/model_events/reports/engine.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
+    println!("wrote {}", path.display());
+}

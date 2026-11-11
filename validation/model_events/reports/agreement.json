@@ -1,0 +1,274 @@
+{
+  "timing": {
+    "time": [
+      1.0,
+      3.0,
+      5.0,
+      8.0,
+      10.0,
+      14.0,
+      20.0
+    ],
+    "value": [
+      [
+        7.178093493062785,
+        7.178093492952992
+      ],
+      [
+        3.698514552543879,
+        3.698514552443266
+      ],
+      [
+        1.9056605921075527,
+        1.9056605919195422
+      ],
+      [
+        3.8805894449600546,
+        3.8805894448858105
+      ],
+      [
+        1.9994747282699599,
+        1.9994747279424847
+      ],
+      [
+        0.5308262145187735,
+        0.5308262141360764
+      ],
+      [
+        0.07261177065408672,
+        0.0726117703549882
+      ]
+    ],
+    "d1": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        6.9820274387221195,
+        6.982027439035522
+      ],
+      [
+        3.597491467164469,
+        3.597491466805583
+      ],
+      [
+        0.9550722248591825,
+        0.9550722242317728
+      ],
+      [
+        0.13064442458335052,
+        0.13064442405357105
+      ]
+    ],
+    "d2": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        22.332189066891466,
+        22.33218906789388
+      ],
+      [
+        11.506666267978725,
+        11.506666266830809
+      ],
+      [
+        3.0548223542925044,
+        3.054822352285713
+      ],
+      [
+        0.41786945352718596,
+        0.41786945183267243
+      ]
+    ],
+    "max_abs_error": {
+      "value": 3.8269709623506287e-10,
+      "d1": 6.274096797653783e-10,
+      "d2": 2.006791177677769e-09
+    },
+    "scale": {
+      "value": 7.178093492952992,
+      "d1": 6.982027439035522,
+      "d2": 22.33218906789388
+    },
+    "relative_error": {
+      "value": 5.3314587865255755e-11,
+      "d1": 8.986067231097089e-11,
+      "d2": 8.986092548190249e-11
+    },
+    "d1_eta_k_max_abs_error": 1.2751890654527642e-09
+  },
+  "reached": {
+    "time": [
+      1.0,
+      3.0,
+      5.0,
+      8.0,
+      10.0,
+      14.0,
+      20.0
+    ],
+    "value": [
+      [
+        7.178093492984173,
+        7.178093492952992
+      ],
+      [
+        3.698514552556152,
+        3.698514552443266
+      ],
+      [
+        1.905660592098609,
+        1.9056605919195422
+      ],
+      [
+        2.464778196481017,
+        2.4647781961998905
+      ],
+      [
+        0.6543562971424566,
+        0.6543562968261585
+      ],
+      [
+        0.04611977425365012,
+        0.046119774044717315
+      ],
+      [
+        0.0008629716244543052,
+        0.0008629715895796081
+      ]
+    ],
+    "d1": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        9.853550366967543,
+        9.8535503661238
+      ],
+      [
+        2.6159484618295727,
+        2.6159484606394594
+      ],
+      [
+        0.18437501563845682,
+        0.18437501480843854
+      ],
+      [
+        0.003449938975833433,
+        0.0034499388365114275
+      ]
+    ],
+    "d2": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        51.016309704329664,
+        51.016309700638544
+      ],
+      [
+        13.543954405170776,
+        13.543954399188848
+      ],
+      [
+        0.9545932734138842,
+        0.9545932691291771
+      ],
+      [
+        0.017861902430841424,
+        0.017861901709745245
+      ]
+    ],
+    "max_abs_error": {
+      "value": 3.162980988236086e-10,
+      "d1": 1.1901133412095533e-09,
+      "d2": 5.981927841958168e-09
+    },
+    "scale": {
+      "value": 7.178093492952992,
+      "d1": 9.8535503661238,
+      "d2": 51.016309700638544
+    },
+    "relative_error": {
+      "value": 4.406436042301908e-11,
+      "d1": 1.2078015506990515e-10,
+      "d2": 1.1725520479744333e-10
+    },
+    "d1_eta_k_max_abs_error": 1.1331438010131478e-09
+  },
+  "twins": [
+    {
+      "id": "chain",
+      "description": "a dose 2.5 h after the state start and another 4 h after that one",
+      "bitwise_equal": true,
+      "max_relative_error_to_closed_form": 6.344657412346397e-07
+    },
+    {
+      "id": "each_dose",
+      "description": "a 1 mg dose 2.5 h after every supplied dose (a follow-up dose per supplied dose)",
+      "bitwise_equal": true,
+      "max_relative_error_to_closed_form": 3.7503002111933907e-07
+    },
+    {
+      "id": "series",
+      "description": "a batch of three 1 mg doses 4 h apart, the first 2.5 h after the state start",
+      "bitwise_equal": true,
+      "max_relative_error_to_closed_form": 4.5589299273341924e-07
+    }
+  ],
+  "priorities": {
+    "dose_first": {
+      "max_abs_error": 3.274775519646056e-07
+    },
+    "reset_first": {
+      "max_abs_error": 5.860991785233693e-07
+    }
+  },
+  "beyond_horizon": {
+    "emitted": 1,
+    "applied": 0,
+    "beyond_horizon": 1,
+    "values_bitwise_equal_without_the_rule": true
+  },
+  "refusals": {
+    "tie_with_record": "validation error: subject 1: model event rule r: event 0 falls at 8, together with the record at source row 4; whether that record sees the state before or after a generated event is not declared, so the tie is refused (move the event or the record) (issue #194)",
+    "two_rules_one_priority": "validation error: subject 1: model event rule b: event 0 falls at 7.5, the instant of event 0 of rule a, and the two rules share priority 0: the order of two rules at one time and priority is refused rather than left to declaration order; give them different priorities (issue #194)"
+  }
+}

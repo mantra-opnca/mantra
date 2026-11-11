@@ -1,0 +1,93 @@
+# Model-triggered events (issue #194)
+
+A model rule (`scientific_model.model_events`, `docs/model-events.md`) emits a dose, a reset or a
+solver stop at a time the model computes: after the state start, after a supplied record, or after
+an earlier generated event, with a delay that is a literal or an individual parameter. The events
+are generated in a declared total order, applied by the same flow composition a moving switch uses
+(so their times carry exact derivatives at every order), and traced.
+
+This page compares MANTRA with **independent closed forms** and with **explicit event tables**
+written by hand. The closed forms are in `validation/scripts/model_events_evidence.py` and use no
+MANTRA code; the reference oracle `mantra_reference::model_events` shares only the declaration types
+with the engine and is exercised in `crates/mantra-engine/tests/model_events_execution.rs`. No
+claim of compatibility with another tool's event handling is made: a rule is a declared part of a
+MANTRA model, evaluated by MANTRA, and no external program was run for this page.
+
+The system is `dA/dt = -k A` with `k = K exp(ETA_K)`, a 10 mg dose at 0 and a rescue dose of 5 mg
+`TRES exp(ETA_T)` hours after the state start (`TRES = 6 h`, `ETA = (0.1, 0.1)`), observed at 1, 3,
+5, 8, 10, 14 and 20 h. After the dose `A = 10 exp(-k t) + 5 exp(-k (t - tau))`, so
+`dA/dETA_T = 5 k tau exp(-k (t - tau))` for `t > tau` and **zero before it**: a solver that treats
+the generated time as data returns zero everywhere.
+
+## What MANTRA computes against the closed forms
+
+<!-- generated:model-events-agreement:begin -->
+| scenario | value | d/dETA_T | d2/dETA_T2 | d/dETA_K (abs) |
+|---|---:|---:|---:|---:|
+| rescue dose at `TRES * exp(ETA_T)` | 5.33e-11 | 8.99e-11 | 8.99e-11 | 1.28e-09 |
+| `model_event_reached` switch at the same instant | 4.41e-11 | 1.21e-10 | 1.17e-10 | 1.13e-09 |
+
+Relative to the largest magnitude on the grid; the tolerances are 2e-06, 5e-05 and 0.0005.
+<!-- generated:model-events-agreement:end -->
+
+The second row is the same system with the elimination rate doubling at the rescue dose, written
+with the readable leaf `model_event_reached("rescue", 0)` instead of a time comparison: the leaf is
+lowered at compile time to the anchored moving switch of that event's trigger and delay, so the
+switch and the dose share one exact instant and are crossed together.
+
+![A rescue dose at a model-computed time and its timing derivative](assets/model_events_timing.svg)
+
+## Generated events equal the explicit event table
+
+Each scenario below is run twice: once from a rule, once from an event document that lists the same
+doses at the same times. At fixed times the two take the same arithmetic and agree bit for bit.
+
+<!-- generated:model-events-twins:begin -->
+| scenario | events | bitwise equal to the explicit table | error to closed form |
+|---|---|:---:|---:|
+| chain | a dose 2.5 h after the state start and another 4 h after that one | yes | 6.34e-07 |
+| each_dose | a 1 mg dose 2.5 h after every supplied dose (a follow-up dose per supplied dose) | yes | 3.75e-07 |
+| series | a batch of three 1 mg doses 4 h apart, the first 2.5 h after the state start | yes | 4.56e-07 |
+<!-- generated:model-events-twins:end -->
+
+## Order, ties and the horizon
+
+<!-- generated:model-events-order:begin -->
+| a reset and a 20 mg dose at 7.5 h, applied | max abs error |
+|---|---:|
+| dose first | 3.27e-07 |
+| reset first | 5.86e-07 |
+
+A generated event after the last record: 1 emitted, 0 applied, 1 beyond the horizon, and the solve is bitwise the one without the rule.
+<!-- generated:model-events-order:end -->
+
+A generated event is ordered by `(time, priority, rule position, ordinal)`. Two rules at one time and
+one priority, and a generated event at the time of any supplied record, are refused by name for the
+subject rather than ordered by accident:
+
+<!-- generated:model-events-refusals:begin -->
+| case | message |
+|---|---|
+| tie with record | validation error: subject 1: model event rule r: event 0 falls at 8, together with the record at source row 4; whether that record sees the state before or after a generated event is not declared, so the tie is refused (move the event or the record) (issue #194) |
+| two rules one priority | validation error: subject 1: model event rule b: event 0 falls at 7.5, the instant of event 0 of rule a, and the two rules share priority 0: the order of two rules at one time and priority is refused rather than left to declaration order; give them different priorities (issue #194) |
+<!-- generated:model-events-refusals:end -->
+
+## What is not claimed
+
+- Single-level deterministic `generic_ode` only in this increment; every other kernel refuses a rule
+  by name. `LaplaceContinuous` evaluation runs (`mantra evaluate-population`); a fit and its
+  uncertainty are the next increment (`docs/model-events.md`).
+- Derivatives are validated to second order here against closed forms and central differences away
+  from collisions; the objective is discontinuous where a timing parameter crosses an observation
+  time, and a collision of a generated instant with a record is refused, not smoothed.
+- No NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
+
+## Reproduce
+
+```sh
+cargo run --release -p mantra-engine --example model_events_evidence -- .
+python3 validation/scripts/model_events_evidence.py .
+```
+
+`just validation` runs both and `python3 validation/scripts/model_events_evidence.py . --check`
+fails if this page is not what the reports render to.

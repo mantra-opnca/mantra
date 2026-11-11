@@ -1822,6 +1822,11 @@ validation-serial:
     python3 validation/scripts/clocks_switch_recovery.py .
     # Issue #303, Stage 7: the same recovery replicated, the smoke tier (validation/clocks/replicates/).
     just clocks-replicates-smoke
+    # Issue #194: model-triggered events against independent closed forms and explicit event
+    # tables; the README's tables are rendered from the engine's report by the script.
+    ./target/release/examples/model_events_evidence .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/model_events_evidence.py .
+    ./target/release/mantra model-events validation/model_events/fixtures/rescue.model.json validation/model_events/fixtures/rescue.events.json --output validation/model_events/reports/rescue_trace.json
     python3 validation/scripts/generate_objective_decomposition_fixtures.py . --check
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/evaluation.json
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint_likelihood_contributions/fixtures/with_failing_subject.events.json --capture-failures --output validation/multi_endpoint_likelihood_contributions/reports/evaluation_with_failure.json
