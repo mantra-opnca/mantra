@@ -307,6 +307,12 @@ parity_cases <- function() {
     case("inspect-occasions", "inspect-occasions",
       function(out) mantra::mantra_inspect_occasions(iov_model, iov_events),
       function(out) c("inspect-occasions", iov_model, iov_events)),
+    case("model-events", "model-events",
+      function(out) mantra::mantra_model_events(
+        "validation/model_events/fixtures/rescue.model.json",
+        "validation/model_events/fixtures/rescue.events.json"),
+      function(out) c("model-events", "validation/model_events/fixtures/rescue.model.json",
+        "validation/model_events/fixtures/rescue.events.json")),
     case("simulate (eta-zero template)", "simulate",
       function(out) mantra::mantra_simulate(oral_model, oral_events),
       function(out) c("simulate", oral_model, oral_events)),
