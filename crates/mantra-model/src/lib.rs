@@ -39903,6 +39903,7 @@ but the order-{} entry is {}",
             "processed",
             "has_processed",
             "conversion_factor",
+            "model_event_reached",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

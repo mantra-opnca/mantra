@@ -61,6 +61,8 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("has_time_anchor", &[]),
     // A declared unit conversion (issue #240) names units, never an id.
     ("conversion_factor", &[]),
+    // A child that declares model events is refused, so a leaf naming a rule never reaches here.
+    ("model_event_reached", &[]),
     ("nominal_time", &[]),
     // A regimen is a declared event series: data, shared by every child.
     ("regimen_cycle_time", &[("series", Data)]),
