@@ -234,6 +234,12 @@
    "recipe": "checkpointed-adjoint-spike",
    "working_tree_dirty": false
   },
+  "validation/commutability/reports/commutability_report.json": {
+   "finished": "2026-11-11T18:22:18Z",
+   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "recipe": "adapter-commutability",
+   "working_tree_dirty": false
+  },
   "validation/conditional_mode_directional_spike/reports/conditional_mode_directional_oracle_validation.json": {
    "finished": "2026-10-17T19:13:01Z",
    "head": "481abee47e03ce715093116454c278642b030291",
@@ -1396,6 +1402,12 @@
    "finished": "2026-10-17T15:26:58Z",
    "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
    "recipe": "iov-lumped-eta",
+   "working_tree_dirty": false
+  },
+  "validation/iov_pharmpy/iov_pharmpy_commutability_report.json": {
+   "finished": "2026-11-11T18:22:18Z",
+   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "recipe": "adapter-commutability",
    "working_tree_dirty": false
   },
   "validation/large_scale/reports/large_scale_validation_benchmark.json": {

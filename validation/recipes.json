@@ -6,12 +6,12 @@
    "seconds": 8.5
   },
   "adapter-commutability": {
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
    "reports": [
     "validation/commutability/reports/commutability_report.json",
     "validation/iov_pharmpy/iov_pharmpy_commutability_report.json"
    ],
-   "seconds": 5.7
+   "seconds": 8.8
   },
   "adjoint-gradient-backend-benchmark": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
