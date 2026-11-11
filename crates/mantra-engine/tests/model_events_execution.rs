@@ -127,3 +127,288 @@ fn the_second_order_timing_derivative_is_exact() {
         );
     }
 }
+
+// ---- Ordering, ties and the explicit-table equivalence ----
+
+use serde_json::{json, Value};
+
+fn model_with(rules: Value) -> ExecutableModelPlan {
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    model["scientific_model"]["model_events"] = rules;
+    load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn rule(id: &str, trigger: Value, events: Value) -> Value {
+    json!({"id": id, "trigger": trigger, "events": events})
+}
+
+fn literal_dose(delay: f64, amount: f64) -> Value {
+    json!({"delay": {"source": "literal", "value": delay}, "unit": {"symbol": "h"},
+           "action": {"kind": "dose", "administration": "iv",
+                      "amount": {"source": "literal", "value": amount}}})
+}
+
+fn events_with(extra: Vec<Value>, drop_times: &[f64]) -> SubjectEvents {
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    let records = document["records"].as_array_mut().unwrap();
+    records.retain(|r| !drop_times.contains(&r["time"].as_f64().unwrap()));
+    records.extend(extra);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+fn dose_record(time: f64, amount: f64, row: usize) -> Value {
+    json!({"subject": "1", "time": time, "order": 0, "source_row": row, "kind": "dose",
+           "administration": "iv", "amount": amount})
+}
+
+/// Both sides on the integrator: a plan with model events always is, and the explicit table of a
+/// plan proved affine would otherwise take the matrix exponential.
+fn integrator() -> GenericOdeSolverPolicy {
+    GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    }
+}
+
+fn values(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Vec<(f64, f64)> {
+    simulate_subject(plan, subject, &ETA, integrator())
+        .unwrap()
+        .iter()
+        .map(|p| (p.time, p.prediction))
+        .collect()
+}
+
+fn refused(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> String {
+    simulate_subject(plan, subject, &ETA, GenericOdeSolverPolicy::default())
+        .unwrap_err()
+        .to_string()
+}
+
+#[test]
+fn generated_doses_at_fixed_times_equal_the_explicit_table_bitwise() {
+    // A chain: a dose 3 h after the state start, and another 4 h after that one.
+    let plan = model_with(json!([
+        rule(
+            "first",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(2.5, 5.0)])
+        ),
+        rule(
+            "second",
+            json!({"kind": "event", "rule": "first", "ordinal": 0}),
+            json!([literal_dose(4.0, 2.0)])
+        ),
+    ]));
+    let generated = values(&plan, &events_with(vec![], &[]));
+    let explicit_plan = model_with(json!([]));
+    let table = events_with(
+        vec![dose_record(2.5, 5.0, 100), dose_record(6.5, 2.0, 101)],
+        &[],
+    );
+    let explicit = values(&explicit_plan, &table);
+    assert_eq!(generated.len(), explicit.len());
+    for (g, e) in generated.iter().zip(&explicit) {
+        assert_eq!(g.0, e.0);
+        assert_eq!(
+            g.1.to_bits(),
+            e.1.to_bits(),
+            "A({}) generated {} explicit {}",
+            g.0,
+            g.1,
+            e.1
+        );
+    }
+}
+
+#[test]
+fn a_record_trigger_fires_once_per_matching_dose() {
+    let plan = model_with(json!([rule(
+        "after_each",
+        json!({"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+               "select": "each"}),
+        json!([literal_dose(2.5, 1.0)])
+    )]));
+    let subject = events_with(vec![dose_record(9.0, 4.0, 100)], &[]);
+    let generated = values(&plan, &subject);
+    let explicit = values(
+        &model_with(json!([])),
+        &events_with(
+            vec![
+                dose_record(9.0, 4.0, 100),
+                dose_record(2.5, 1.0, 101),
+                dose_record(11.5, 1.0, 102),
+            ],
+            &[],
+        ),
+    );
+    for (g, e) in generated.iter().zip(&explicit) {
+        assert_eq!(g.1.to_bits(), e.1.to_bits(), "A({})", g.0);
+    }
+}
+
+#[test]
+fn a_repeat_series_emits_the_batch_in_order() {
+    let mut spec = literal_dose(2.5, 1.0);
+    spec["repeat"] = json!({"count": 3, "interval": {"source": "literal", "value": 4.0}});
+    let plan = model_with(json!([rule(
+        "series",
+        json!({"kind": "state_start"}),
+        json!([spec])
+    )]));
+    let generated = values(&plan, &events_with(vec![], &[]));
+    let explicit = values(
+        &model_with(json!([])),
+        &events_with(
+            vec![
+                dose_record(2.5, 1.0, 100),
+                dose_record(6.5, 1.0, 101),
+                dose_record(10.5, 1.0, 102),
+            ],
+            &[],
+        ),
+    );
+    for (g, e) in generated.iter().zip(&explicit) {
+        assert_eq!(g.1.to_bits(), e.1.to_bits(), "A({})", g.0);
+    }
+}
+
+#[test]
+fn identical_doses_at_one_time_are_both_applied() {
+    let plan = model_with(json!([rule(
+        "twice",
+        json!({"kind": "state_start"}),
+        json!([literal_dose(2.5, 1.0), literal_dose(2.5, 1.0)])
+    )]));
+    let generated = values(&plan, &events_with(vec![], &[]));
+    let explicit = values(
+        &model_with(json!([])),
+        &events_with(vec![dose_record(2.5, 2.0, 100)], &[]),
+    );
+    for (g, e) in generated.iter().zip(&explicit) {
+        assert!(
+            (g.1 - e.1).abs() <= 1e-12 * e.1.abs().max(1.0),
+            "A({}): {} vs {}",
+            g.0,
+            g.1,
+            e.1
+        );
+    }
+}
+
+#[test]
+fn a_reset_and_a_dose_at_one_time_apply_in_priority_order() {
+    let reset = json!({"delay": {"source": "literal", "value": 7.5}, "unit": {"symbol": "h"},
+                       "action": {"kind": "reset", "compartments": "all"}});
+    let build = |reset_priority: i32, dose_priority: i32| {
+        let mut a = rule(
+            "clear",
+            json!({"kind": "state_start"}),
+            json!([reset.clone()]),
+        );
+        a["priority"] = json!(reset_priority);
+        let mut b = rule(
+            "dose",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(7.5, 20.0)]),
+        );
+        b["priority"] = json!(dose_priority);
+        model_with(json!([a, b]))
+    };
+    let subject = events_with(vec![], &[]);
+    let reset_first = values(&build(0, 1), &subject);
+    let dose_first = values(&build(1, 0), &subject);
+    let at_8 = |v: &[(f64, f64)]| v.iter().find(|p| p.0 == 8.0).unwrap().1;
+    let (k, _) = rates(ETA);
+    // Reset then dose: only the new 20 remains. Dose then reset: nothing remains.
+    assert!((at_8(&reset_first) - 20.0 * math::exp(-k * 0.5)).abs() < 1e-6);
+    assert!(at_8(&dose_first).abs() < 1e-12);
+}
+
+#[test]
+fn two_rules_at_one_time_and_priority_are_refused_by_name() {
+    let plan = model_with(json!([
+        rule(
+            "a",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(7.5, 1.0)])
+        ),
+        rule(
+            "b",
+            json!({"kind": "state_start"}),
+            json!([literal_dose(7.5, 2.0)])
+        ),
+    ]));
+    let error = refused(&plan, &events_with(vec![], &[]));
+    assert!(
+        error.contains("share priority 0") && error.contains("rule b"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_tie_with_a_supplied_record_is_refused_by_name() {
+    let plan = model_with(json!([rule(
+        "r",
+        json!({"kind": "state_start"}),
+        json!([literal_dose(8.0, 1.0)])
+    )]));
+    let error = refused(&plan, &events_with(vec![], &[]));
+    assert!(
+        error.contains("source row") && error.contains("is not declared"),
+        "{error}"
+    );
+    assert!(
+        error.contains("#194") || error.contains("issue #194"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_event_after_the_last_record_is_not_applied() {
+    let plan = model_with(json!([rule(
+        "late",
+        json!({"kind": "state_start"}),
+        json!([literal_dose(500.0, 1.0)])
+    )]));
+    let with_rule = values(&plan, &events_with(vec![], &[]));
+    let without = values(&model_with(json!([])), &events_with(vec![], &[]));
+    for (g, e) in with_rule.iter().zip(&without) {
+        assert_eq!(g.1.to_bits(), e.1.to_bits());
+    }
+}
+
+#[test]
+fn a_delay_that_evaluates_to_zero_or_less_is_refused_for_the_subject() {
+    let mut model: Value = serde_json::from_slice(MODEL).unwrap();
+    let scientific = &mut model["scientific_model"];
+    scientific["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "DEL", "value": -1.0, "unit": {"symbol": "h"}, "domain": "real",
+            "role": "structural"
+        }));
+    scientific["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "DEL_i", "unit": {"symbol": "h"}, "expression": {"op": "fixed", "id": "DEL"}
+        }));
+    scientific["model_events"][0]["events"][0]["delay"] =
+        json!({"source": "individual", "id": "DEL_i"});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let error = refused(&plan, &subject());
+    assert!(error.contains("strictly after its trigger"), "{error}");
+}

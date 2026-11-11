@@ -411,18 +411,36 @@ fn clock_units_with(
 ) -> Result<UnitBoundaryReport> {
     let mut report = UnitBoundaryReport::default();
     validate_processed_time_units(plan, units, definitions, &mut report)?;
-    if plan.time_leaf_units.is_empty() {
+    if plan.time_leaf_units.is_empty() && plan.model_events.units.is_empty() {
         return Ok(report);
     }
     let Some(units) = units else {
         return Err(MantraError::Validation(
-            "the model reads `time`, but the event document declares no units, so the clock's \
-unit cannot be checked against the events' time unit; declare `units` in the events (the data \
-binding's `units.time`) (issue #303)"
+            "the model reads `time` or declares model-triggered events, but the event document \
+declares no units, so their time unit cannot be checked against the events' time unit; declare \
+`units` in the events (the data binding's `units.time`) (issues #303, #194)"
                 .into(),
         ));
     };
     let events = signature(definitions, &units.time, "time")?;
+    for unit in &plan.model_events.units {
+        let declared = model_signature(definitions, unit, "a model event's delay")?;
+        if !same(&declared, &events) {
+            return Err(MantraError::Validation(format!(
+                "a model event's delay is declared in `{}` (scale {:e} s) but the events use `{}` \
+(scale {:e} s); a delay is never converted at run time, so convert the events (the data binding's \
+`units.time`) or re-declare the rule (issue #194)",
+                unit.symbol,
+                declared.scale(),
+                units.time,
+                events.scale()
+            )));
+        }
+        report.verified.push(format!(
+            "a model event's delay in `{}` agrees with the events' `{}`",
+            unit.symbol, units.time
+        ));
+    }
     for unit in &plan.time_leaf_units {
         let declared = model_signature(definitions, unit, "`time`")?;
         if !same(&declared, &events) {
