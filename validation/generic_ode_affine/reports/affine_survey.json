@@ -1533,6 +1533,66 @@
       ]
     },
     {
+      "path": "validation/model_events/fixtures/reached.model.json",
+      "model": "model-events-reached-leaf",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "A",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/model_events/fixtures/recovery_control.model.json",
+      "model": "model-events-recovery-control",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/recovery_start.model.json",
+      "model": "model-events-recovery-start",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/rescue.model.json",
+      "model": "model-events-rescue-dose",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/threshold.model.json",
+      "model": "model-events-threshold-rescue",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/threshold_rising.model.json",
+      "model": "model-events-threshold-rising",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
       "path": "validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json",
       "model": "weekly-seizure-clustering-fixture",
       "compartments": 1,

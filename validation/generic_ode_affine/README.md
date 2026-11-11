@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 18 |
+| affine | 23 |
 | affine, with constant input | 36 |
-| not affine | 76 |
+| not affine | 77 |
 | does not compile | 3 |
-| **total** | 133 |
+| **total** | 139 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -70,7 +70,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | nonlinear operation on the state | 2 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
-| term reads the event time | 18 |
+| term reads the event time | 19 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -193,6 +193,12 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/flattened/pkpd_biomarker.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/pkpd_effect_emax.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/flattened/pkpd_irm.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
+| `validation/model_events/fixtures/reached.model.json` | 1 | not affine | term reads the event time in dA/dt |
+| `validation/model_events/fixtures/recovery_control.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_events/fixtures/recovery_start.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_events/fixtures/rescue.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_events/fixtures/threshold.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_events/fixtures/threshold_rising.model.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
