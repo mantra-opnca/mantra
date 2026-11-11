@@ -161,6 +161,9 @@ fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     if !model.parameter_relations.is_empty() {
         return Err(refuse(namespace, "parameter_relations"));
     }
+    if !model.model_events.is_empty() {
+        return Err(refuse(namespace, "model_events (issue #194)"));
+    }
     if model.population_mixture.is_some() {
         return Err(refuse(namespace, "a population mixture"));
     }

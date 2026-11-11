@@ -989,6 +989,16 @@ fn clock_slots(expression: &Expression) -> Result<ClockRead> {
     })
 }
 
+/// A `model_event_reached` leaf reached an evaluator (issue #194): compilation lowers every one
+/// to its anchored switch first, so this is a caller evaluating an authored, uncompiled expression.
+fn model_event_reached_not_lowered() -> MantraError {
+    MantraError::Validation(
+        "a `model_event_reached` is lowered to its anchored switch when the model compiles and is \
+never evaluated as authored (issue #194)"
+            .into(),
+    )
+}
+
 /// A `conversion_factor` leaf reached an evaluator (issue #240): compilation lowers every one to
 /// its declared value first, so this is a caller evaluating an authored, uncompiled expression.
 fn conversion_factor_not_lowered() -> MantraError {
@@ -1273,6 +1283,15 @@ pub enum Expression {
     ConversionFactor {
         from: Unit,
         to: Unit,
+    },
+    /// 1.0 once generated event `ordinal` of model event rule `rule` has been reached, 0.0 before
+    /// it (issue #194, [`model_events`]): the readable form of a switch at a model-computed
+    /// instant. It is lowered at compile time to the anchored moving switch of that event's
+    /// trigger and cumulative delay (`select` on a `time_since` clock, issue #303), so no
+    /// evaluator sees it, and the switch's instant is exact at every derivative order.
+    ModelEventReached {
+        rule: SemanticId,
+        ordinal: u32,
     },
     /// The record's declared scheduled time (issue #303): the `nominal_time` its event record
     /// carries, never synthesized from the actual time, a visit or a window. Defined only at a
@@ -13904,6 +13923,7 @@ parameters they reference"
             ));
         }
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
+        Expression::ModelEventReached { .. } => return Err(model_event_reached_not_lowered()),
         Expression::Constant { value } => push!(TapeOp::Constant(*value)),
         // `Covariate` shares `Fixed`'s slot map and opcode: both resolve from the same runtime
         // `fixed` map (issue #60, Stage 1) — see `Expression::Covariate`'s doc comment.
@@ -14756,6 +14776,7 @@ fn evaluate_expression_forward<T: DualNumber>(
             la.apply(&matrix, &vector)?
         }
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
+        Expression::ModelEventReached { .. } => return Err(model_event_reached_not_lowered()),
         Expression::Constant { value } => T::constant(*value, dimension),
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
@@ -15288,6 +15309,7 @@ fn evaluate_expression(
             la.apply(&matrix, &vector)?.value()
         }
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
+        Expression::ModelEventReached { .. } => return Err(model_event_reached_not_lowered()),
         Expression::Constant { value } => *value,
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
@@ -17585,6 +17607,13 @@ model-sourced {name} would make event times depend on them (issue #99)"
             )
         } else {
             (desugared, None)
+        };
+        // A `model_event_reached` leaf (issue #194) is lowered to the anchored switch of its
+        // event's trigger and cumulative delay, so the passes below see an ordinary #303 switch.
+        let desugared = if model_events::has_reached(&desugared)? {
+            model_events::lower_reached(&desugared)?
+        } else {
+            desugared
         };
         let mut plan = desugared.compile_desugared(unit_report)?;
         plan.mu_reference = mu_reference::analyze(
@@ -20682,6 +20711,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         Expression::TransformedRandomEffect { .. } => true,
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -20906,6 +20936,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         }
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -21368,6 +21399,7 @@ fn resolve_categorical_selects(
         )),
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -21682,6 +21714,7 @@ fn mask_transformed_random_effects(
         )),
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -21969,6 +22002,7 @@ fn substitute_random_effect_transforms(
         }
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -22139,6 +22173,7 @@ fn substitute_fixed_parameters(
         }
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -23310,6 +23345,7 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         Expression::LinearAlgebra(la) => la.children().all(expression_reads_only_data),
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
+        | Expression::ModelEventReached { .. }
         | Expression::Observation
         | Expression::Lloq
         | Expression::Uloq
@@ -23469,6 +23505,7 @@ fn visit_expression_references(
             Ok(())
         }
         Expression::ConversionFactor { .. } => Ok(()),
+        Expression::ModelEventReached { .. } => Ok(()),
         Expression::Constant { value } if value.is_finite() => Ok(()),
         Expression::Constant { .. } => Err(MantraError::Validation(
             "expression constant must be finite".into(),

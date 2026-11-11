@@ -55,6 +55,26 @@ enum GeneratedJump<T> {
 struct GeneratedStop<T> {
     time: T,
     jump: GeneratedJump<T>,
+    /// The moving switch whose instant this event shares exactly (a `model_event_reached` leaf's
+    /// switch is the event's own instant): the two cross together, the jump between the switch's
+    /// sides.
+    attached_switch: Option<usize>,
+}
+
+impl<T: DualNumber> GeneratedJump<T> {
+    fn apply(&self, x: &[T]) -> Vec<T> {
+        let mut out = x.to_vec();
+        match self {
+            Self::Breakpoint => {}
+            Self::Dose { index, amount } => out[*index] = out[*index].add(amount),
+            Self::Reset { to } => {
+                for (index, value) in to {
+                    out[*index] = value.clone();
+                }
+            }
+        }
+        out
+    }
 }
 
 /// A dose whose arrival is spread around its shifted time (`lag_spread`): `amount` into
@@ -258,8 +278,24 @@ impl<T: DualNumber> Jumps<T> {
                 continue;
             }
             let at = event.time.value();
-            if self.switches.iter().any(|other| other.time.value() == at) {
-                return Err(self.one_sided(at, "a generated event", "a moving switch"));
+            let mut attached_switch = None;
+            if let Some((index, switch)) = self
+                .switches
+                .iter()
+                .enumerate()
+                .find(|(_, other)| other.time.value() == at)
+            {
+                // A switch at the event's own instant, with the same derivatives, is the same
+                // instant by construction (`model_event_reached`); any other coincidence moves
+                // differently with the parameters, and its derivative is one-sided.
+                if switch.time.subtract(&event.time).has_derivatives() {
+                    return Err(self.one_sided(
+                        at,
+                        "a generated event",
+                        "a moving switch that does not move with it",
+                    ));
+                }
+                attached_switch = Some(index);
             }
             let jump = match event.effect {
                 GeneratedEffect::Dose { index, amount, .. } => {
@@ -295,6 +331,7 @@ impl<T: DualNumber> Jumps<T> {
             self.generated.push(GeneratedStop {
                 time: event.time,
                 jump,
+                attached_switch,
             });
         }
         Ok(())
@@ -505,6 +542,11 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                 let index = breakpoint.value as usize;
                 if breakpoint.id.0.starts_with(SWITCH_STOP) {
                     let instant = &self.switches[index];
+                    let together: Vec<&GeneratedStop<T>> = self
+                        .generated
+                        .iter()
+                        .filter(|event| event.attached_switch == Some(index))
+                        .collect();
                     *compartments = sides.cross(
                         &instant.time,
                         compartments,
@@ -512,7 +554,11 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                             Side::switch(instant.switch, instant.before_positive),
                             Side::switch(instant.switch, !instant.before_positive),
                         ],
-                        |x| x.to_vec(),
+                        |x| {
+                            together
+                                .iter()
+                                .fold(x.to_vec(), |state, event| event.jump.apply(&state))
+                        },
                     )?;
                 } else if breakpoint.id.0.starts_with(DOSE_STOP) {
                     let dose = &self.doses[index];
@@ -524,35 +570,16 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                         })?;
                 } else if breakpoint.id.0.starts_with(GENERATED_STOP) {
                     let event = &self.generated[index];
-                    match &event.jump {
-                        // A stop of the solver and nothing else: the state is the flow's.
-                        GeneratedJump::Breakpoint => {}
-                        GeneratedJump::Dose { index, amount } => {
-                            *compartments = sides.cross(
-                                &event.time,
-                                compartments,
-                                [Side::AS_IS, Side::AS_IS],
-                                |x| {
-                                    let mut out = x.to_vec();
-                                    out[*index] = out[*index].add(amount);
-                                    out
-                                },
-                            )?;
-                        }
-                        GeneratedJump::Reset { to } => {
-                            *compartments = sides.cross(
-                                &event.time,
-                                compartments,
-                                [Side::AS_IS, Side::AS_IS],
-                                |x| {
-                                    let mut out = x.to_vec();
-                                    for (index, value) in to {
-                                        out[*index] = value.clone();
-                                    }
-                                    out
-                                },
-                            )?;
-                        }
+                    // An event at a moving switch's instant crossed with that switch.
+                    if event.attached_switch.is_none()
+                        && !matches!(event.jump, GeneratedJump::Breakpoint)
+                    {
+                        *compartments = sides.cross(
+                            &event.time,
+                            compartments,
+                            [Side::AS_IS, Side::AS_IS],
+                            |x| event.jump.apply(x),
+                        )?;
                     }
                 } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
                     spread_due = true;

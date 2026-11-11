@@ -1,0 +1,359 @@
+{
+  "$defs": {
+    "GeneratedEventRecord": {
+      "description": "One generated event as the trace states it.",
+      "properties": {
+        "administration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "amount": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bioavailability": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "compartment": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "compartments": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "firing": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ordinal": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "priority": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "rank": {
+          "description": "The position in the subject's total order of generated events.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/GeneratedStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "time_gradient": {
+          "description": "The partial derivatives of the event time with respect to the evaluation's parameter\ncoordinates (first order), empty for a time that moves with none.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "trigger": {
+          "$ref": "#/$defs/TriggerIdentity"
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "kind",
+        "rule",
+        "ordinal",
+        "firing",
+        "rank",
+        "priority",
+        "trigger",
+        "status",
+        "time_gradient"
+      ],
+      "type": "object"
+    },
+    "GeneratedStatus": {
+      "description": "Whether a generated event reaches the solve.",
+      "oneOf": [
+        {
+          "const": "applied",
+          "description": "Applied at its time.",
+          "type": "string"
+        },
+        {
+          "const": "beyond_horizon",
+          "description": "After the subject's last record: traced, applied to nothing.",
+          "type": "string"
+        }
+      ]
+    },
+    "ModelEventCounts": {
+      "description": "Counts over the population, failed subjects included.",
+      "properties": {
+        "applied": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "beyond_horizon": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "emitted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refused": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resolved": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subjects",
+        "resolved",
+        "refused",
+        "emitted",
+        "applied",
+        "beyond_horizon"
+      ],
+      "type": "object"
+    },
+    "ParentEvent": {
+      "properties": {
+        "firing": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ordinal": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "ordinal",
+        "firing"
+      ],
+      "type": "object"
+    },
+    "SubjectModelEvents": {
+      "description": "What one subject's generated schedule was.",
+      "properties": {
+        "applied": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "beyond_horizon": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "emitted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/GeneratedEventRecord"
+          },
+          "type": "array"
+        },
+        "random_effects": {
+          "description": "The random effects the schedule was resolved at.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "refusal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "`resolved`, or `refused` with the reason in `refusal`: a refused subject stays in every\ndenominator.",
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "status",
+        "random_effects",
+        "emitted",
+        "applied",
+        "beyond_horizon",
+        "events"
+      ],
+      "type": "object"
+    },
+    "TracedRule": {
+      "description": "The declared rules, in order, as the trace names them.",
+      "properties": {
+        "events": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "priority": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "trigger": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "position",
+        "priority",
+        "trigger",
+        "events"
+      ],
+      "type": "object"
+    },
+    "TriggerIdentity": {
+      "description": "Where a generated event came from.",
+      "properties": {
+        "kind": {
+          "description": "`state_start`, `record` or `event`.",
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParentEvent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The generated event that triggered it, when the trigger is one."
+        },
+        "source_row": {
+          "description": "The triggering record's source row, when the trigger is a record.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "time": {
+          "description": "The instant the rule was triggered at.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "time"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-event-trace/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The generated schedule of every subject of a population (issue #194): which events the model\nrules emitted, at what times, in which total order, from which triggers.",
+  "properties": {
+    "coordinates": {
+      "description": "The coordinates `time_gradient` is a derivative with respect to, in order.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "$ref": "#/$defs/ModelEventCounts"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/TracedRule"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectModelEvents"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "coordinates",
+    "rules",
+    "subjects",
+    "counts"
+  ],
+  "title": "MANTRA model-event trace: the events a model's rules generate (issue #194)",
+  "type": "object"
+}

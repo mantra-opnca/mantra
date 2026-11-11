@@ -5887,16 +5887,12 @@
             },
             "select": {
               "$ref": "#/$defs/RecordSelect"
-            },
-            "side": {
-              "$ref": "#/$defs/AnchorSide"
             }
           },
           "required": [
             "kind",
             "anchor",
-            "select",
-            "side"
+            "select"
           ],
           "type": "object"
         },

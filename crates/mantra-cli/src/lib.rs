@@ -155,6 +155,7 @@ impl Command {
             Command::LowerModel { output, .. } => ("lower-model", output.is_none()),
             Command::Units { .. } => ("units", true),
             Command::InspectOccasions { output, .. } => ("inspect-occasions", output.is_none()),
+            Command::ModelEvents { output, .. } => ("model-events", output.is_none()),
             Command::Simulate { output, .. } => ("simulate", output.is_none()),
             Command::Metrics { output, .. } => ("metrics", output.is_none()),
             Command::Outputs { output, .. } => ("outputs", output.is_none()),
@@ -863,6 +864,21 @@ enum Command {
     InspectOccasions {
         model: PathBuf,
         events: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The events a model's rules generate for each subject (issue #194): which model-triggered
+    /// events fire, at what times, in which total order and from which trigger, with each event
+    /// time's derivatives and each subject's emitted, applied and beyond-horizon counts. A subject
+    /// whose schedule is refused (a tie with a supplied record, two rules at one time and
+    /// priority, a non-positive delay) is kept, with the reason. Resolved at the package's
+    /// parameter values, with each subject's random effects at zero unless `--random-effects`
+    /// names them (a JSON object from subject id to the effects in the plan's order).
+    ModelEvents {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, value_name = "FILE")]
+        random_effects: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -2652,6 +2668,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "model-event-trace.schema.json",
+            contract_schema::<engine::model_events::ModelEventTrace>(
+                engine::model_events::MODEL_EVENT_TRACE_SCHEMA,
+                "MANTRA model-event trace: the events a model's rules generate (issue #194)",
+            )?,
+        ),
+        (
             "output-trace-request.schema.json",
             contract_schema::<engine::output_trace::OutputTraceRequest>(
                 engine::output_trace::OUTPUT_TRACE_REQUEST_SCHEMA,
@@ -4080,6 +4103,11 @@ struct Ctx<'a> {
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
 /// command that compiles a plan against a population refuses one by name rather than run the
 /// response model without the covariate density.
+/// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
+/// command that compiles a plan against a population refuses a model that declares rules by name
+/// rather than run it without the generated schedule.
+const MODEL_EVENT_COMMANDS: [&str; 3] = ["simulate", "evaluate-population", "model-events"];
+
 const FREM_COMMANDS: [&str; 7] = [
     "evaluate-population",
     "fit",
@@ -4175,6 +4203,7 @@ impl Ctx<'_> {
             .map_err(anyhow::Error::msg)?
             .package;
         self.refuse_unsupported_frem(&package.scientific_model)?;
+        self.refuse_unsupported_model_events(&package.scientific_model)?;
         let events = load_events(events_path)?;
         let population =
             data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
@@ -4232,6 +4261,21 @@ impl Ctx<'_> {
                 .map_err(anyhow::Error::msg)?;
         *self.zero_variance.borrow_mut() = Some(exclusion);
         Ok(population)
+    }
+
+    /// Issue #194: a command not taught model-triggered events refuses a model that declares
+    /// rules by name ([`MODEL_EVENT_COMMANDS`]).
+    fn refuse_unsupported_model_events(&self, model: &model::ScientificModel) -> Result<()> {
+        if !model.model_events.is_empty() && !MODEL_EVENT_COMMANDS.contains(&self.command) {
+            anyhow::bail!(
+                "`mantra {}` does not support a model with `model_events` rules (issue #194): it \
+                 would run the model without the events they generate. The commands that support \
+                 them are {} (docs/model-events.md)",
+                self.command,
+                MODEL_EVENT_COMMANDS.join(", ")
+            );
+        }
+        Ok(())
     }
 
     /// Issue #212: a command not taught a FREM model's joint objective refuses one by name
@@ -4809,6 +4853,27 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::ModelEvents {
+            model: source,
+            events,
+            random_effects,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                !plan.model_events.is_empty(),
+                "the model declares no `model_events` rules (issue #194)"
+            );
+            let random_effects: std::collections::BTreeMap<String, Vec<f64>> = match &random_effects
+            {
+                Some(path) => read_json(path)?,
+                None => Default::default(),
+            };
+            let trace = engine::model_events::trace_population(&plan, &population, &random_effects)
+                .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&trace, output.as_deref())?;
         }
         Command::Simulate {
             model: source,

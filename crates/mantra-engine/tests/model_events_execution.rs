@@ -542,3 +542,72 @@ fn the_oracle_refuses_what_the_engine_refuses() {
     .unwrap_err();
     assert!(tied.contains("ties with a supplied record"), "{tied}");
 }
+
+// ---- The `model_event_reached` leaf ----
+
+const REACHED: &[u8] =
+    include_bytes!("../../../validation/model_events/fixtures/reached.model.json");
+
+/// `dA/dt = -k (1 + C H(t - tau)) A`, a dose of 10 at 0 and a rescue dose of 5 at `tau`:
+/// `A = 10 exp(-k t)` before it and `(10 exp(-k tau) + 5) exp(-k (1 + C) (t - tau))` after.
+fn reached_amount(t: f64, eta: [f64; 2]) -> f64 {
+    let (k, tau) = rates(eta);
+    if t < tau {
+        10.0 * math::exp(-k * t)
+    } else {
+        (10.0 * math::exp(-k * tau) + 5.0) * math::exp(-k * 2.0 * (t - tau))
+    }
+}
+
+#[test]
+fn a_model_event_reached_switch_and_its_dose_share_one_exact_instant() {
+    let plan = compile(REACHED);
+    let subject = subject();
+    let rows =
+        simulate_subject_with_second_order_sensitivities(&plan, &subject, &ETA, integrator())
+            .unwrap();
+    assert_eq!(rows.len(), 7);
+    for row in rows {
+        let t = row.prediction.time;
+        let exact = reached_amount(t, ETA);
+        assert!(
+            (row.prediction.prediction - exact).abs() <= 2e-6 * exact,
+            "A({t}) = {} against {exact}",
+            row.prediction.prediction
+        );
+        let h = 1e-5;
+        for index in 0..2 {
+            let fd = (reached_amount(t, shifted(ETA, index, h))
+                - reached_amount(t, shifted(ETA, index, -h)))
+                / (2.0 * h);
+            let got = row.eta_gradient[index];
+            assert!(
+                (got - fd).abs() <= 5e-5 * (1.0 + fd.abs()),
+                "dA/dETA[{index}] at {t}: {got} against {fd}"
+            );
+        }
+        let h2 = 1e-3;
+        let fd2 = (reached_amount(t, shifted(ETA, 1, h2)) - 2.0 * reached_amount(t, ETA)
+            + reached_amount(t, shifted(ETA, 1, -h2)))
+            / (h2 * h2);
+        let got2 = row.eta_hessian[1][1];
+        assert!(
+            (got2 - fd2).abs() <= 5e-4 * (1.0 + fd2.abs()),
+            "d2A/dETA_T2 at {t}: {got2} against {fd2}"
+        );
+    }
+}
+
+#[test]
+fn a_reached_leaf_naming_nothing_is_refused_by_name() {
+    let mut model: Value = serde_json::from_slice(REACHED).unwrap();
+    let text = serde_json::to_string(&model)
+        .unwrap()
+        .replace("\"rule\":\"rescue\"", "\"rule\":\"nope\"");
+    model = serde_json::from_str(&text).unwrap();
+    let error = match load_model_package(&serde_json::to_vec(&model).unwrap()) {
+        Err(error) => error.to_string(),
+        Ok(loaded) => loaded.package.compile().unwrap_err().to_string(),
+    };
+    assert!(error.contains("no such rule is declared"), "{error}");
+}

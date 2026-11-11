@@ -284,6 +284,8 @@ impl Checker<'_> {
             // A processed value's unit is its declaration's, checked when it compiles (issue #317).
             E::Processed { .. } => Ty::Free,
             E::HasProcessed { .. } => dimensionless,
+            // A step from 0 to 1 at a generated event (issue #194).
+            E::ModelEventReached { .. } => dimensionless,
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(

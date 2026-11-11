@@ -34,7 +34,8 @@ use mantra_model::model_events::{
 };
 use mantra_model::{DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{DoseAdministration, MantraError, Result};
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::clocks::{anchor_matches, AnchorReader};
 
@@ -56,10 +57,10 @@ pub(crate) enum GeneratedEffect<T> {
 }
 
 /// Where a generated event came from.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TriggerIdentity {
     /// `state_start`, `record` or `event`.
-    pub kind: &'static str,
+    pub kind: String,
     /// The triggering record's source row, when the trigger is a record.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_row: Option<usize>,
@@ -70,7 +71,7 @@ pub struct TriggerIdentity {
     pub parent: Option<ParentEvent>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ParentEvent {
     pub rule: String,
     pub ordinal: u32,
@@ -78,7 +79,7 @@ pub struct ParentEvent {
 }
 
 /// Whether a generated event reaches the solve.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GeneratedStatus {
     /// Applied at its time.
@@ -326,7 +327,7 @@ fn firings_of<T: DualNumber>(
         CompiledTrigger::StateStart => Ok(vec![Firing {
             time: T::constant(start, dimension),
             identity: TriggerIdentity {
-                kind: "state_start",
+                kind: "state_start".into(),
                 source_row: None,
                 time: start,
                 parent: None,
@@ -362,7 +363,7 @@ fn firings_of<T: DualNumber>(
                 .map(|(time, row)| Firing {
                     time: T::constant(time, dimension),
                     identity: TriggerIdentity {
-                        kind: "record",
+                        kind: "record".into(),
                         source_row: row,
                         time,
                         parent: None,
@@ -380,7 +381,7 @@ fn firings_of<T: DualNumber>(
                 .map(|event| Firing {
                     time: event.time.clone(),
                     identity: TriggerIdentity {
-                        kind: "event",
+                        kind: "event".into(),
                         source_row: None,
                         time: event.time.value(),
                         parent: Some(ParentEvent {
@@ -518,11 +519,11 @@ fn effect_of<T: DualNumber>(
 // ---------------------------------------------------------------------------------------------
 
 /// One generated event as the trace states it.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct GeneratedEventRecord {
     pub subject: String,
     pub time: f64,
-    pub kind: &'static str,
+    pub kind: String,
     pub rule: String,
     pub ordinal: u32,
     pub firing: u32,
@@ -536,7 +537,7 @@ pub struct GeneratedEventRecord {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub time_gradient: Vec<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub administration: Option<&'static str>,
+    pub administration: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub amount: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -557,7 +558,7 @@ impl<T: DualNumber> GeneratedSchedule<T> {
                 let mut record = GeneratedEventRecord {
                     subject: self.subject.clone(),
                     time: event.time.value(),
-                    kind: "breakpoint",
+                    kind: "breakpoint".into(),
                     rule: event.rule_id.clone(),
                     ordinal: event.ordinal,
                     firing: event.firing,
@@ -583,17 +584,20 @@ impl<T: DualNumber> GeneratedSchedule<T> {
                         amount,
                         bioavailability,
                     } => {
-                        record.kind = "dose";
-                        record.administration = Some(match administration {
-                            DoseAdministration::Iv => "iv",
-                            DoseAdministration::Extravascular => "extravascular",
-                        });
+                        record.kind = "dose".into();
+                        record.administration = Some(
+                            match administration {
+                                DoseAdministration::Iv => "iv",
+                                DoseAdministration::Extravascular => "extravascular",
+                            }
+                            .into(),
+                        );
                         record.amount = Some(amount.value());
                         record.bioavailability = *bioavailability;
                         record.compartment = Some(*index);
                     }
                     GeneratedEffect::Reset { indices } => {
-                        record.kind = "reset";
+                        record.kind = "reset".into();
                         record.compartments = Some(indices.clone());
                     }
                     GeneratedEffect::Breakpoint => {}
@@ -602,4 +606,147 @@ impl<T: DualNumber> GeneratedSchedule<T> {
             })
             .collect()
     }
+}
+
+/// The schema tag of [`ModelEventTrace`].
+pub const MODEL_EVENT_TRACE_SCHEMA: &str = "mantra.model-event-trace/v1alpha1";
+
+/// What one subject's generated schedule was.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SubjectModelEvents {
+    pub subject: String,
+    /// `resolved`, or `refused` with the reason in `refusal`: a refused subject stays in every
+    /// denominator.
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
+    /// The random effects the schedule was resolved at.
+    pub random_effects: Vec<f64>,
+    pub emitted: usize,
+    pub applied: usize,
+    pub beyond_horizon: usize,
+    pub events: Vec<GeneratedEventRecord>,
+}
+
+/// The declared rules, in order, as the trace names them.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct TracedRule {
+    pub id: String,
+    pub position: usize,
+    pub priority: i32,
+    pub trigger: String,
+    pub events: usize,
+}
+
+/// Counts over the population, failed subjects included.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ModelEventCounts {
+    pub subjects: usize,
+    pub resolved: usize,
+    pub refused: usize,
+    pub emitted: usize,
+    pub applied: usize,
+    pub beyond_horizon: usize,
+}
+
+/// The generated schedule of every subject of a population (issue #194): which events the model
+/// rules emitted, at what times, in which total order, from which triggers.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ModelEventTrace {
+    pub schema: String,
+    /// The coordinates `time_gradient` is a derivative with respect to, in order.
+    pub coordinates: Vec<String>,
+    pub rules: Vec<TracedRule>,
+    pub subjects: Vec<SubjectModelEvents>,
+    pub counts: ModelEventCounts,
+}
+
+/// Resolves every subject's generated schedule at the plan's parameter values and the random
+/// effects `random_effects` names by subject (zero where absent). A subject whose schedule is
+/// refused is kept, with the refusal.
+pub fn trace_population(
+    plan: &ExecutableModelPlan,
+    population: &mantra_data::SegmentedPopulation,
+    random_effects: &BTreeMap<String, Vec<f64>>,
+) -> Result<ModelEventTrace> {
+    let mut coordinates: Vec<(usize, String)> = plan
+        .coordinate_index()
+        .into_iter()
+        .map(|(id, index)| (index, id.0))
+        .collect();
+    coordinates.sort();
+    let rules = plan
+        .model_events
+        .rules
+        .iter()
+        .map(|rule| TracedRule {
+            id: rule.id.0.clone(),
+            position: rule.position,
+            priority: rule.priority,
+            trigger: match &rule.trigger {
+                CompiledTrigger::StateStart => "state_start".into(),
+                CompiledTrigger::Record { .. } => "record".into(),
+                CompiledTrigger::Event { .. } => "event".into(),
+            },
+            events: rule.events.len(),
+        })
+        .collect();
+    let mut counts = ModelEventCounts::default();
+    let mut subjects = Vec::new();
+    for subject in &population.subjects {
+        let eta = random_effects
+            .get(&subject.subject.0)
+            .cloned()
+            .unwrap_or_else(|| vec![0.0; plan.eta_dimension()]);
+        counts.subjects += 1;
+        let resolved =
+            crate::covariates::bind_subject_covariates(plan, subject).and_then(|bound| {
+                let bound_plan = bound.as_ref().unwrap_or(plan);
+                let (fixed, random) = crate::ode::seed_fixed_and_random(bound_plan, &eta);
+                resolve_schedule(bound_plan, subject, &fixed, &random)
+            });
+        match resolved {
+            Ok(schedule) => {
+                let events = schedule.report();
+                let applied = events
+                    .iter()
+                    .filter(|e| e.status == GeneratedStatus::Applied)
+                    .count();
+                counts.resolved += 1;
+                counts.emitted += events.len();
+                counts.applied += applied;
+                counts.beyond_horizon += events.len() - applied;
+                subjects.push(SubjectModelEvents {
+                    subject: subject.subject.0.clone(),
+                    status: "resolved".into(),
+                    refusal: None,
+                    random_effects: eta,
+                    emitted: events.len(),
+                    applied,
+                    beyond_horizon: events.len() - applied,
+                    events,
+                });
+            }
+            Err(error) => {
+                counts.refused += 1;
+                subjects.push(SubjectModelEvents {
+                    subject: subject.subject.0.clone(),
+                    status: "refused".into(),
+                    refusal: Some(error.to_string()),
+                    random_effects: eta,
+                    emitted: 0,
+                    applied: 0,
+                    beyond_horizon: 0,
+                    events: Vec::new(),
+                });
+            }
+        }
+    }
+    Ok(ModelEventTrace {
+        schema: MODEL_EVENT_TRACE_SCHEMA.into(),
+        coordinates: coordinates.into_iter().map(|(_, id)| id).collect(),
+        rules,
+        subjects,
+        counts,
+    })
 }

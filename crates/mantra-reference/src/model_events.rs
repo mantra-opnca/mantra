@@ -133,7 +133,7 @@ pub fn schedule(rules: &[ModelEventRule], inputs: &Inputs<'_>) -> Result<Vec<Gen
                     .filter(|event| event.ordinal == *ordinal as usize)
                     .map(|event| event.time)
                     .collect();
-                if matches!(rule.lifecycle, Some(RuleLifecycle::Once) | None) {
+                if rule.lifecycle == Some(RuleLifecycle::Once) {
                     times.truncate(1);
                 }
                 times

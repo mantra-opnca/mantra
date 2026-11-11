@@ -33,7 +33,7 @@ pub struct ModelEventRule {
     /// one priority are refused for the subject.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priority: Option<i32>,
-    /// When the rule fires. Omitted means once per matching trigger occurrence.
+    /// When the rule fires. Omitted means once per matching trigger occurrence (`per_anchor`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<RuleLifecycle>,
 }
@@ -44,7 +44,8 @@ pub struct ModelEventRule {
 pub enum RuleLifecycle {
     /// At the first matching occurrence only.
     Once,
-    /// At every matching occurrence of a `record` trigger (the default for `select: each`).
+    /// At every matching occurrence of the trigger (the default): each record `select: each`
+    /// matches, and each firing of the parent event.
     PerAnchor,
 }
 
@@ -404,10 +405,7 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                 }
             }
         };
-        let lifecycle = rule.lifecycle.unwrap_or(match trigger {
-            CompiledTrigger::Record { .. } => RuleLifecycle::PerAnchor,
-            _ => RuleLifecycle::Once,
-        });
+        let lifecycle = rule.lifecycle.unwrap_or(RuleLifecycle::PerAnchor);
         let mut events = Vec::new();
         for spec in &rule.events {
             let signature = definitions
@@ -632,4 +630,211 @@ fn check_action(
         }
         ModelEventAction::Breakpoint => Ok(()),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The `model_event_reached` leaf
+// ---------------------------------------------------------------------------------------------
+
+use serde_json::{json, Value};
+
+const REACHED: &str = "model_event_reached";
+
+/// Whether any expression of `model` reads `model_event_reached`.
+pub(crate) fn has_reached(model: &crate::ScientificModel) -> Result<bool> {
+    let value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    fn contains(value: &Value) -> bool {
+        match value {
+            Value::Object(map) => {
+                map.get("op").and_then(Value::as_str) == Some(REACHED) || map.values().any(contains)
+            }
+            Value::Array(items) => items.iter().any(contains),
+            _ => false,
+        }
+    }
+    Ok(contains(&value))
+}
+
+/// `model` with every `model_event_reached` leaf replaced by the anchored switch it stands for:
+/// 1 where the clock since the rule's trigger has reached the event's cumulative delay, 0 before
+/// it and where the trigger has not yet occurred. The rules themselves are left as declared.
+pub(crate) fn lower_reached(model: &crate::ScientificModel) -> Result<crate::ScientificModel> {
+    let mut value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    // The rules' declarations are not rewritten, only the expressions that read them.
+    let rules = model.model_events.clone();
+    for key in [
+        "components",
+        "individual_parameters",
+        "endpoints",
+        "interface",
+    ] {
+        if let Some(part) = value.get_mut(key) {
+            lower_node(part, &rules)?;
+        }
+    }
+    serde_json::from_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
+fn lower_node(value: &mut Value, rules: &[ModelEventRule]) -> Result<()> {
+    match value {
+        Value::Object(map) if map.get("op").and_then(Value::as_str) == Some(REACHED) => {
+            let rule = map
+                .get("rule")
+                .and_then(Value::as_str)
+                .ok_or_else(|| MantraError::Validation("model_event_reached has no `rule`".into()))?
+                .to_owned();
+            let ordinal = map.get("ordinal").and_then(Value::as_u64).ok_or_else(|| {
+                MantraError::Validation("model_event_reached has no `ordinal`".into())
+            })? as usize;
+            *value = reached_switch(rules, &rule, ordinal)?;
+            Ok(())
+        }
+        Value::Object(map) => map.values_mut().try_for_each(|v| lower_node(v, rules)),
+        Value::Array(items) => items.iter_mut().try_for_each(|v| lower_node(v, rules)),
+        _ => Ok(()),
+    }
+}
+
+fn leaf_error(rule: &str, why: impl std::fmt::Display) -> MantraError {
+    MantraError::Validation(format!(
+        "model_event_reached for rule {rule}: {why} (issue #194)"
+    ))
+}
+
+/// The delay terms of expanded event `ordinal` of `rule`: `(coefficient, source)` pairs and the
+/// unit they are in.
+fn event_terms(rule: &ModelEventRule, ordinal: usize) -> Result<(Vec<(f64, DelaySource)>, Unit)> {
+    let mut at = 0usize;
+    for spec in &rule.events {
+        let count = spec
+            .repeat
+            .as_ref()
+            .map_or(1, |repeat| repeat.count as usize);
+        if ordinal < at + count {
+            let k = ordinal - at;
+            let mut terms = vec![(1.0, spec.delay.clone())];
+            if let (Some(repeat), true) = (&spec.repeat, k > 0) {
+                terms.push((k as f64, repeat.interval.clone()));
+            }
+            return Ok((terms, spec.unit.clone()));
+        }
+        at += count;
+    }
+    Err(leaf_error(
+        &rule.id.0,
+        format!("the rule emits {at} events, so there is no event {ordinal}"),
+    ))
+}
+
+fn reached_switch(rules: &[ModelEventRule], rule_id: &str, ordinal: usize) -> Result<Value> {
+    let mut position = rules
+        .iter()
+        .position(|rule| rule.id.0 == rule_id)
+        .ok_or_else(|| leaf_error(rule_id, "no such rule is declared"))?;
+    let mut ordinal = ordinal;
+    let mut terms: Vec<(f64, DelaySource)> = Vec::new();
+    let mut unit: Option<Unit> = None;
+    let mut any_once = false;
+    // Walk up to the root trigger, collecting every event's delay on the way.
+    let mut guard = 0;
+    let root = loop {
+        guard += 1;
+        if guard > rules.len() + 1 {
+            return Err(leaf_error(rule_id, "the trigger chain does not end"));
+        }
+        let rule = &rules[position];
+        if rule.lifecycle == Some(RuleLifecycle::Once) {
+            any_once = true;
+        }
+        let (mine, mine_unit) = event_terms(rule, ordinal)?;
+        match &unit {
+            None => unit = Some(mine_unit),
+            Some(known) if *known != mine_unit => {
+                return Err(leaf_error(
+                    rule_id,
+                    format!(
+                        "the chain mixes delay units `{}` and `{}`; give every delay in the chain \
+                         one unit",
+                        known.symbol, mine_unit.symbol
+                    ),
+                ));
+            }
+            _ => {}
+        }
+        terms.extend(mine);
+        match &rule.trigger {
+            ModelEventTrigger::Event {
+                rule: parent,
+                ordinal: parent_ordinal,
+            } => {
+                position = rules
+                    .iter()
+                    .position(|candidate| candidate.id == *parent)
+                    .ok_or_else(|| {
+                        leaf_error(rule_id, format!("parent {} is not declared", parent.0))
+                    })?;
+                ordinal = *parent_ordinal as usize;
+            }
+            other => break other.clone(),
+        }
+    };
+    let unit = unit.expect("a rule has at least one event");
+    let unit_json = json!({"symbol": unit.symbol});
+    let (anchor, select) = match &root {
+        ModelEventTrigger::StateStart => (json!({"kind": "state_start"}), json!("first")),
+        ModelEventTrigger::Record { anchor, select } => {
+            let select = match select {
+                RecordSelect::Named(RecordSelectName::First) => json!("first"),
+                RecordSelect::Index { index } => json!({"index": index}),
+                RecordSelect::Named(RecordSelectName::Each) if any_once => json!("first"),
+                RecordSelect::Named(RecordSelectName::Each) => json!("last"),
+            };
+            (
+                serde_json::to_value(anchor)
+                    .map_err(|error| MantraError::Serialization(error.to_string()))?,
+                select,
+            )
+        }
+        ModelEventTrigger::Event { .. } => unreachable!("the walk ends at a non-event trigger"),
+    };
+    let clock = |op: &str| json!({"op": op, "anchor": anchor, "select": select, "side": "after", "unit": unit_json});
+    let term_json = |coefficient: f64, source: &DelaySource| -> Value {
+        let base = match source {
+            DelaySource::Literal { value } => {
+                json!({"op": "constant", "value": value * coefficient})
+            }
+            DelaySource::Individual { id } => {
+                let read = json!({"op": "individual", "id": id.0});
+                if coefficient == 1.0 {
+                    read
+                } else {
+                    json!({"op": "multiply",
+                           "args": [{"op": "constant", "value": coefficient}, read]})
+                }
+            }
+        };
+        base
+    };
+    let delay = if terms.len() == 1 {
+        term_json(terms[0].0, &terms[0].1)
+    } else {
+        json!({"op": "add", "args": terms.iter().map(|(c, s)| term_json(*c, s)).collect::<Vec<_>>()})
+    };
+    let one = json!({"op": "constant", "value": 1.0});
+    let zero = json!({"op": "constant", "value": 0.0});
+    Ok(json!({
+        "op": "select", "cmp": "ge",
+        "lhs": {"op": "has_time_anchor", "clock": clock("time_since")},
+        "rhs": one,
+        "then": {
+            "op": "select", "cmp": "ge",
+            "lhs": clock("time_since"),
+            "rhs": delay,
+            "then": one,
+            "otherwise": zero
+        },
+        "otherwise": zero
+    }))
 }

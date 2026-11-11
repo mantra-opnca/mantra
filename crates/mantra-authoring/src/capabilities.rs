@@ -65,6 +65,10 @@ pub fn derived_capability_requirements(package: &ModelPackage) -> Vec<String> {
     if !model.processed_values.is_empty() {
         out.insert("processed.window_metric".to_string());
     }
+    // Issue #194: events the model's rules generate at times it computes.
+    if !model.model_events.is_empty() {
+        out.insert("events.model_generated".to_string());
+    }
     // Issue #240: units read under declared substances, molar masses and equivalences.
     if model.unit_definitions.is_some() {
         out.insert("units.declared_definitions".to_string());
