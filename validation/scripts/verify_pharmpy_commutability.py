@@ -50,7 +50,7 @@ def verify_fixture(pkg_name: str, events_name: str | None = None) -> dict[str, A
         dose_records = [
             r
             for r in events_data.get("records", [])
-            if r.get("kind") in ("bolus_dose", "extravascular_dose")
+            if r.get("kind") in ("dose", "bolus_dose", "extravascular_dose")
         ]
         # Compare against MANTRA simulation for fixtures with single dose at t=0
         if len(dose_records) >= 1 and all(r.get("time") == 0.0 for r in dose_records):

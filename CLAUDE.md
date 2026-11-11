@@ -870,7 +870,8 @@ crates/
                        bundle-writing command's policy from its flags without running it
   mantra-tui           the `mantra-ui` executable `mantra ui` execs (#189, docs/tui.md); depends on mantra-cli's
                        library, never the reverse (a test holds it)
-adapters/pharmpy/    bounded, certificate-producing PharmPy transport adapter (Python)
+adapters/pharmpy/    git submodule (private repo mantra-pharmpy) — bounded, certificate-producing
+                       PharmPy model-object adapter (`just adapter-check` / `just check-pharmpy`)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per
                        CLI subcommand, generated from `command_spec()` (`tools/generate-commands.R`),
                        running the command in process (`validation/r_cli_parity/` is the evidence)
@@ -1026,11 +1027,11 @@ regenerates the part that reruns on every commit, and the rest is on demand.
 
 ## Conventions
 
-- `bindings/r` and `publication` are git submodules pointing at private repos
-  (`mantra-r`, `mantra-pub`) over keyring-compatible HTTPS. Don't assume their
-  contents are checked out or up to date without checking; changes to those
-  repos happen in their own working trees, not by editing files under the
-  submodule path expecting them to propagate.
+- `adapters/pharmpy`, `bindings/r`, and `publication` are git submodules pointing
+  at private repos (`mantra-pharmpy`, `mantra-r`, `mantra-pub`) over
+  keyring-compatible HTTPS. Don't assume their contents are checked out or up to
+  date without checking; changes to those repos happen in their own working trees,
+  not by editing files under the submodule path expecting them to propagate.
 - Commit messages are short, imperative-mood subjects with no body padding
   (e.g. `Introduce executable v1alpha2 model grammar`); follow that style.
 - Don't add unsupported-feature shortcuts (partial Lua execution, arbitrary

@@ -4,3 +4,6 @@
 [submodule "publication"]
 	path = publication
 	url = https://github.com/jprybylski/mantra-pub.git
+[submodule "adapters/pharmpy"]
+	path = adapters/pharmpy
+	url = https://github.com/jprybylski/mantra-pharmpy.git

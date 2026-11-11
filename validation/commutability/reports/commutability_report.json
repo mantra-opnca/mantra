@@ -6,7 +6,11 @@
       "fixed_point_verified": true,
       "source_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
       "reconstructed_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
-      "prediction_check": null,
+      "prediction_check": {
+        "passed": true,
+        "max_abs_diff": 8.881784197001252e-16,
+        "max_rel_diff": 4.1578375534845607e-16
+      },
       "prediction_fingerprint": "39270cdc59654362329d81236eb4c05d6f66377a9f73b198d8463de4dba7e7b9",
       "certificate_entries_count": 15
     },
@@ -63,7 +67,7 @@
       "prediction_check": {
         "passed": true,
         "max_abs_diff": 4.429240433978521e-06,
-        "max_rel_diff": 1.3465912783646693e-07
+        "max_rel_diff": 1.3465912679882922e-07
       },
       "prediction_fingerprint": "cb3c1f28c1f08af156286faec781c4484ecd1e5d8a73f18a6c5ac53e005d6397",
       "certificate_entries_count": 10

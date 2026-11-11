@@ -2046,6 +2046,8 @@ validation-kappa-transforms:
 adapter-check:
     uv run --project adapters/pharmpy pytest -v adapters/pharmpy/tests
 
+check-pharmpy: adapter-check
+
 adapter-commutability:
     uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
 
