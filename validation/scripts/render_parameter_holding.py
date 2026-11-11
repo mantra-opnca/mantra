@@ -342,6 +342,32 @@ def correlation_later_column(report):
     )
 
 
+def correlation_with_cell(report):
+    mixed = report["correlation"].get("with_cell")
+    if mixed is None:
+        return "*Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*"
+    reference = report["free"]["objective"]
+    tolerance = report["tolerances"]["at_optimum_objective_relative"]
+    rows = []
+    for row in mixed["at_free_optimum"]:
+        c, h = row["control"], row["held"]
+        done = c["converged"] and h["converged"]
+        short = done and abs(c["objective"] - reference) > tolerance * abs(reference)
+        rows.append([
+            f"`{row['optimizer']}`",
+            f"{c['objective']:.6f}" + (" (control short of the free optimum)" if short else ""),
+            f"{h['objective']:.6f}" + ("" if h["converged"] else " (not converged)"),
+            e(abs(h["objective"] - c["objective"])) if done and not short else "*not compared*",
+            e(abs(row["held_correlation"] - mixed["free_correlation"])),
+            e(abs(row["held_cell"] - mixed["free_cell"])),
+        ])
+    return table(
+        ["Optimizer", "all-free control", "both held", "objective gap", "correlation off by", "cell off by"],
+        ["---", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
 def correlation_zero(report):
     zero = report["correlation"]["zero_equivalence"]
     a, b = zero["by_correlation"], zero["by_covariance"]
@@ -421,6 +447,7 @@ def main():
             "correlation-at-optimum": correlation_at_optimum(interior),
             "correlation-profile": correlation_profile(interior),
             "correlation-later-column": correlation_later_column(interior),
+            "correlation-with-cell": correlation_with_cell(interior),
             "correlation-zero": correlation_zero(interior),
             "correlation-uncertainty": correlation_uncertainty(interior),
             "correlation-rejections": correlation_rejections(interior),

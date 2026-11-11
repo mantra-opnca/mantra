@@ -179,11 +179,18 @@ fn a_correlation_is_refused_where_the_chart_does_not_cover_it() {
         .clone()
         .with_held_cells(&[rho(1, 0, f64::NAN)])
         .is_err());
-    // Beside a held covariance the entry would read an entry that is solved in turn.
+    // Beside a held covariance in its own row the entry would read an entry that is solved in turn.
+    let message = dense
+        .clone()
+        .with_held_cells(&[rho(2, 0, 0.3), HeldCell::covariance(2, 1, 0.01)])
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("one row"), "{message}");
+    // In another row each reads only what is set (see `a_correlation_beside_a_covariance_in_another_row`).
     assert!(dense
         .clone()
         .with_held_cells(&[rho(1, 0, 0.3), HeldCell::covariance(2, 1, 0.01)])
-        .is_err());
+        .is_ok());
     // A group of a structure has its own first column: effect 2 is the first of its group.
     let split = CholeskyPattern::block_diagonal(4, &[vec![0, 1], vec![2, 3]]).unwrap();
     assert!(split.clone().with_held_cells(&[rho(3, 2, 0.3)]).is_ok());
@@ -192,4 +199,83 @@ fn a_correlation_is_refused_where_the_chart_does_not_cover_it() {
     let off = SpdPoint::new(matrix()).unwrap();
     let wrong = Arc::new(dense.with_held_cells(&[rho(1, 0, 0.9)]).unwrap());
     assert!(off.with_pattern(wrong).is_err());
+}
+
+/// A correlation and a covariance cell in different rows are one slice: the chart is a bijection
+/// onto it, with exact derivatives, as each alone is.
+#[test]
+fn a_correlation_beside_a_covariance_in_another_row() {
+    let m = matrix();
+    for cells in [
+        vec![
+            HeldCell::correlation(1, 0, correlation(&m, 1, 0)),
+            HeldCell::covariance(2, 1, m[2][1]),
+        ],
+        vec![
+            HeldCell::correlation(1, 0, correlation(&m, 1, 0)),
+            HeldCell::covariance(2, 0, m[2][0]),
+        ],
+        vec![
+            HeldCell::correlation(2, 0, correlation(&m, 2, 0)),
+            HeldCell::covariance(1, 0, m[1][0]),
+        ],
+    ] {
+        let pattern = Arc::new(CholeskyPattern::dense(3).with_held_cells(&cells).unwrap());
+        let held = SpdPoint::new(m.clone())
+            .unwrap()
+            .with_pattern(Arc::clone(&pattern))
+            .unwrap();
+        assert_eq!(held.coordinate_count(), 4);
+        let x = held.coordinates().unwrap();
+        // Reads back, and every free move keeps both and stays positive definite.
+        let back = SpdPoint::from_pattern_coordinates(&pattern, &x).unwrap();
+        for a in 0..3 {
+            for b in 0..3 {
+                assert!(
+                    (back.matrix()[a][b] - MATRIX[a][b]).abs() < 1e-14,
+                    "{cells:?}"
+                );
+            }
+        }
+        for step in 0..100 {
+            let moved: Vec<f64> = x
+                .iter()
+                .enumerate()
+                .map(|(c, v)| v + 2.0 * (((step * 5 + c * 11) % 17) as f64 / 8.0 - 1.0))
+                .collect();
+            let point = SpdPoint::from_pattern_coordinates(&pattern, &moved).unwrap();
+            for cell in &cells {
+                let value = if cell.kind == mantra_manifolds::HeldKind::Correlation {
+                    correlation(point.matrix(), cell.i, cell.j)
+                } else {
+                    // The factor's product, which the matrix carries to the bit.
+                    (0..=cell.j)
+                        .map(|k| point.lower()[cell.i][k] * point.lower()[cell.j][k])
+                        .sum::<f64>()
+                };
+                assert!((value - cell.value).abs() < 1e-11, "{cells:?} step {step}");
+            }
+            assert!(mantra_model::cholesky(point.matrix()).is_ok());
+        }
+        // The exact Jacobian is the chart's own derivative.
+        let natural = |coordinates: &[f64]| -> Vec<f64> {
+            SpdPoint::from_pattern_coordinates(&pattern, coordinates)
+                .unwrap()
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap()
+                .0
+        };
+        let (_, jacobian) = held
+            .natural_lower_triangle_and_coordinate_jacobian()
+            .unwrap();
+        for c in 0..x.len() {
+            let numeric = central(natural, &x, c, 1e-6);
+            for (row, value) in numeric.iter().enumerate() {
+                assert!(
+                    (jacobian[row][c] - value).abs() < 1e-8,
+                    "{cells:?} d[{row}]/d{c}"
+                );
+            }
+        }
+    }
 }

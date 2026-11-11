@@ -573,6 +573,7 @@ pub fn resolve_held_parameters(
             }
         }
     }
+    let keys: Vec<TierKey> = tiers.iter().map(|(key, _)| *key).collect();
     let mut reorders: Vec<(TierKey, Vec<usize>)> = Vec::new();
     for (key, block) in tiers {
         let (cells, groups) = {
@@ -594,14 +595,6 @@ pub fn resolve_held_parameters(
             }
         }
         if cells.iter().any(|cell| cell.correlation) {
-            if cells.iter().any(|cell| !cell.correlation) {
-                return Err(MantraError::Validation(
-                    "held-parameter request holds a correlation and a covariance cell of one block: \
-                     the correlation's factor entry reads the whole of its row, which a held cell of \
-                     that row solves in turn (issue #325)"
-                        .into(),
-                ));
-            }
             // Every held correlation of the block shares one effect, which goes first in its group
             // (issue #325): the pair's second effect is the group's first, the first-column closed
             // form. The group is the declared structure's group of the first pair's effects, and
@@ -697,6 +690,28 @@ pub fn resolve_held_parameters(
             block: block.id.clone(),
             order,
         });
+    }
+    // A correlation's factor entry reads the whole of its row, and a covariance cell reads the entries to
+    // its left in its own row: held in one row each would wait on the other (issue #325). Rows are the
+    // final ones, after any reorder.
+    for key in keys {
+        let (cells, _) = resolved.tier(key);
+        let conflict = cells.iter().any(|corr| {
+            corr.correlation
+                && cells
+                    .iter()
+                    .any(|cell| !cell.correlation && cell.i == corr.i)
+        });
+        if conflict {
+            let block = tiers_block(model, key).expect("a tier with cells has its block");
+            return Err(MantraError::Validation(format!(
+                "held-parameter request holds a correlation and a covariance cell in one row of \
+                 block {}: the correlation's factor entry reads the whole of its row, which the \
+                 cell solves in turn; hold them in different rows (a different pair of effects), \
+                 or hold the covariances (issue #325)",
+                block.id.0
+            )));
+        }
     }
     if !held_logits.is_empty() {
         if held_logits.len() != cell_logit_ids.len() {
@@ -2972,17 +2987,28 @@ mod tests {
         .unwrap();
         assert!(held.pi_cells[0].correlation);
         assert!((held.pi_cells[0].value - 0.006 / (0.02f64 * 0.03).sqrt()).abs() < 1e-15);
-        // And beside a cell, refused.
+        // Beside a cell in another row, held: each reads only what is set.
+        let held = resolve_held_parameters(
+            &model,
+            &HeldParameterRequest::new(vec![
+                correlation("ETA_CL_OCC1", "ETA_CL_OCC2"),
+                cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC3"),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(held.pi_cells.len(), 2);
+        assert_eq!(held.pi_cells.iter().filter(|c| c.correlation).count(), 1);
+        // Beside a cell in the correlation's own row, refused: the entry reads the row the cell solves.
         assert_names(
             resolve_held_parameters(
                 &model,
                 &HeldParameterRequest::new(vec![
-                    correlation("ETA_CL_OCC1", "ETA_CL_OCC2"),
-                    cell("OMEGA", "ETA_CL_OCC1", "ETA_CL_OCC3"),
+                    correlation("ETA_CL_OCC1", "ETA_CL_OCC3"),
+                    cell("OMEGA", "ETA_CL_OCC2", "ETA_CL_OCC3"),
                 ]),
             )
             .unwrap_err(),
-            "a correlation and a covariance cell",
+            "a correlation and a covariance cell in one row",
         );
     }
 

@@ -171,3 +171,68 @@ fn the_single_level_laplace_gradient_and_hessian_follow_the_held_chart() {
         }
     }
 }
+
+/// Issue #325: a held correlation and a held covariance cell in different rows, one slice of the cone,
+/// with the exact gradient and Hessian over the chart that drops both coordinates.
+#[test]
+fn the_gradient_and_hessian_follow_a_correlation_and_a_covariance_cell_held_together() {
+    let (plan, population) = cell_study();
+    let block = plan.model.random_effects[0].id.clone();
+    let id = |name: &str| SemanticId(name.into());
+    // Effects CL, V, KA: Corr(V, CL) is row 1, Cov(KA, V) row 2.
+    let request = HeldParameterRequest::new(vec![
+        HeldTarget::CorrelationCell {
+            block: block.clone(),
+            effects: [id("ETA_V"), id("ETA_CL")],
+        },
+        HeldTarget::CovarianceCell {
+            block,
+            effects: [id("ETA_KA"), id("ETA_V")],
+        },
+    ]);
+    let held = plan
+        .with_held_parameters(&resolve_held_parameters(&plan.model, &request).unwrap())
+        .unwrap();
+    let (point, coordinates) = moved(&held);
+    assert_eq!(coordinates.len(), 4);
+    let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(
+        &point,
+        &population,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    assert_omega_gradient(
+        &point,
+        &population,
+        &coordinates,
+        &gradient.gradient.values,
+        "correlation and cell",
+    );
+    let m = coordinates.len();
+    let offset = gradient.gradient.values.len() - m;
+    let h = 1e-5;
+    for c in 0..m {
+        let gradient_at = |delta: f64| {
+            let mut x = coordinates.clone();
+            x[c] += delta;
+            population_laplace_nll_implicit_function_theorem_closure(
+                &point.with_free_omega_coordinates(&x).unwrap(),
+                &population,
+                &RuntimePolicy::default(),
+            )
+            .unwrap()
+            .0
+            .gradient
+            .values
+        };
+        let (plus, minus) = (gradient_at(h), gradient_at(-h));
+        for e in 0..m {
+            let fd = (plus[offset + e] - minus[offset + e]) / (2.0 * h);
+            let exact = hessian.information.values[offset + c][offset + e];
+            assert!(
+                (fd - exact).abs() <= 1e-4 * (1.0 + exact.abs()),
+                "Hessian ({c}, {e}): finite difference {fd} against {exact}"
+            );
+        }
+    }
+}

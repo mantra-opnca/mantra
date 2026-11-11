@@ -98,8 +98,7 @@ def main():
         block = model["scientific_model"]["random_effects"][0]
         names = block["effects"]
         covariance = block["covariance"]
-        if cell is not None:
-            (a, b), value = cell
+        for (a, b), value in ([] if cell is None else cell if isinstance(cell, list) else [cell]):
             i, j = names.index(a), names.index(b)
             covariance[i][j] = covariance[j][i] = value
         counter[0] += 1
@@ -262,6 +261,27 @@ def main():
                            "held_correlation": correlation_of(reordered, *KA_V)})
     report["correlation"]["later_column"] = {"free_correlation": later_hat, "at_free_optimum": later_rows}
 
+    # a correlation beside a covariance cell in another row (issue #325): Corr(CL, V) is row 1 of the
+    # factor, Cov(KA, V) row 2, so each reads only what is set. Both held at the all-free estimates, the
+    # fit must reach the all-free objective.
+    mixed_cell_hat = cell_of(free, *KA_V)
+    mixed_request = work / "held-correlation-and-cell-request.json"
+    mixed_request.write_bytes(json.dumps({
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": [{"kind": "correlation_cell", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]},
+                 {"kind": "covariance_cell", "block": "IIV", "effects": ["ETA_KA", "ETA_V"]}],
+    }).encode())
+    mixed_start = model_with("cell_initial.model.json", [(CL_V, rho_hat * scale), (KA_V, mixed_cell_hat)])
+    mixed_rows = []
+    for optimizer in OPTIMIZERS:
+        control = read(fit(mixed_start, extra=["--optimizer", optimizer]))
+        held = read(fit(mixed_start, mixed_request, ["--optimizer", optimizer]))
+        mixed_rows.append({"optimizer": optimizer, "control": control, "held": held,
+                           "held_correlation": correlation_of(held, *CL_V),
+                           "held_cell": cell_of(held, *KA_V)})
+    report["correlation"]["with_cell"] = {"free_correlation": rho_hat, "free_cell": mixed_cell_hat,
+                                           "at_free_optimum": mixed_rows}
+
     # prior (issue #325): an inverse-Wishart over the unit that holds the cell.
     map_prior = work / "inverse_wishart_map.json"
     map_prior.write_bytes(json.dumps({
@@ -305,7 +325,7 @@ def main():
     correlation = {"kind": "correlation_cell", "block": "IIV"}
     report["correlation"]["rejections"] = [
         refused("correlations_that_share_no_effect", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {**correlation, "effects": ["ETA_KA", "ETA_CL"]}, {**correlation, "effects": ["ETA_KA", "ETA_V"]}]}),
-        refused("a_correlation_and_a_covariance_cell", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {**cell, "effects": ["ETA_KA", "ETA_V"]}]}),
+        refused("a_correlation_and_a_covariance_cell_in_one_row", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_KA", "ETA_CL"]}, {**cell, "effects": ["ETA_KA", "ETA_V"]}]}),
         refused("a_correlation_of_an_effect_with_itself", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_CL", "ETA_CL"]}]}),
         refused("a_correlation_beside_a_held_group_holding_its_effects", held_doc={"schema_version": schema, "held": [{**correlation, "effects": ["ETA_V", "ETA_CL"]}, {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_CL", "ETA_V"]}]}),
     ]

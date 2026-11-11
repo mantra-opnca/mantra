@@ -396,8 +396,9 @@ the covariance's), a bijection onto `{Omega SPD : Corr(i, j) = rho}`, no branch.
 condition is the quadratic of Comparison 4's earlier note, whose discriminant is negative for some free
 coordinates, and the set of rows at a fixed angle to a given row is a cone, which these coordinates do not
 parametrize. It takes a permuted factor, which every consumer of this one would have to read as one, so the plan
-is compiled with the pair's shared effect first instead (5e2). A correlation beside a covariance cell is refused
-by name (the correlation's entry reads the whole of its row, which a cell of that row solves in turn). A pair whose shared effect is already first needs no
+is compiled with the pair's shared effect first instead (5e2). A correlation beside a covariance cell in
+another row is held with it (5e3); in its own row it is refused by name (the correlation's entry reads the whole of
+its row, which a cell of that row solves in turn). A pair whose shared effect is already first needs no
 reorder, and 4d shows the slice does not depend on the order. The matrix does
 not carry the correlation to the bit (it is a ratio of the matrix's own entries); the chart carries it to
 rounding, and the uncertainty report's `held_correlation` derivation, on the covariance cell, keeps the standard
@@ -512,6 +513,21 @@ The comparison with the all-free control is asserted only where that control its
 reaches (`88.6075` against `88.6011`) and its held fits `5.0e-3` above, so that row says nothing about the held
 fit and is not compared to the control. This rule was written after the first run showed the row, not before it;
 the tolerance (`5e-8`) was not changed.
+
+#### 5e3. A correlation beside a covariance cell in another row
+
+The factor's entries are solved in row-major order: a correlation reads the whole of its own row, a covariance
+cell the entries to its left in its row and the rows above, so the two conflict only in one row. `Corr(CL, V)`
+is row 1 of the factor and `Cov(KA, V)` row 2, so both are held at once, a chart of four coordinates for the
+six of the dense block. Held at the all-free estimates, the fit must reach the all-free objective with the
+correlation and the cell where the estimates were. (The crate tests: the chart a bijection onto the slice for
+each of three row layouts, with exact derivatives against differences, `held_correlation_cell.rs`; the plan at
+200 random coordinates, `held_covariance_cell_plan.rs`; the closure's gradient and Hessian,
+`held_covariance_cell_gradient.rs`.)
+
+<!-- correlation-with-cell:start -->
+*Not yet run: the committed report predates this comparison; `just on-demand parameter-holding` writes it.*
+<!-- correlation-with-cell:end -->
 
 ### 5f. Held at the all-free MAP optimum
 
@@ -677,8 +693,8 @@ objectives' variants, the adaptive Gauss-Hermite and expected-curvature objectiv
 iterative two-stage M-step and the uncertainty report. Since issue #325 a held correlation (Comparison 5, beside
 a later column by reordering the block's effects), a prior over the held unit, Pi and Rho cells and the
 occasion, group, group-chain and group-with-occasion fitters read a hold too, a group tier's `Sigma_group`
-included; a held correlation beside a covariance cell and held correlations that share no effect are refused by
-name.
+included; a held correlation beside a covariance cell in its own row and held correlations that share no effect
+are refused by name.
 
 ## History
 

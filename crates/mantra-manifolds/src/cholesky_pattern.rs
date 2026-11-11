@@ -194,12 +194,19 @@ impl CholeskyPattern {
                 }
             }
         }
-        if cells.iter().any(|cell| cell.kind == HeldKind::Correlation)
-            && cells.iter().any(|cell| cell.kind == HeldKind::Covariance)
-        {
+        // A correlation's entry is read off the whole of its row, and a covariance cell reads the
+        // entries to its left in its own row: held in one row, each would wait on the other. In
+        // different rows the cells are solved in row order and each reads only what is set.
+        if cells.iter().any(|corr| {
+            corr.kind == HeldKind::Correlation
+                && cells
+                    .iter()
+                    .any(|cell| cell.kind == HeldKind::Covariance && cell.i == corr.i)
+        }) {
             return Err(MantraError::Validation(
-                "a held correlation and a held covariance cell in one covariance: the correlation's \
-                 entry reads the whole of its row, which a held cell of that row solves in turn".into(),
+                "a held correlation and a held covariance cell in one row of a covariance: the \
+                 correlation's entry reads the whole of its row, which the cell solves in turn"
+                    .into(),
             ));
         }
         cells.sort_by_key(|cell| (cell.i, cell.j));

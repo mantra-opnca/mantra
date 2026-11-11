@@ -254,6 +254,46 @@ fn a_held_correlation_beside_a_later_column_is_held_in_the_order_that_puts_its_e
     assert_eq!(shared.omega_cells.len(), 2);
 }
 
+/// A correlation and a covariance cell in different rows are held together (issue #325): both hold at
+/// every free coordinate, and the request reads back with both.
+#[test]
+fn a_correlation_and_a_covariance_cell_in_different_rows_are_held_together() {
+    // Effects CL, V, KA: Corr(V, CL) is row 1, Cov(KA, V) row 2.
+    let plan = held_plan(vec![
+        correlation("ETA_V", "ETA_CL"),
+        cell("ETA_KA", "ETA_V"),
+    ]);
+    assert_eq!(plan.omega_coordinate_dimension(), 4);
+    let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64 * 4.0 - 2.0
+    };
+    let rho = plan
+        .free_omega_held_cells()
+        .iter()
+        .find(|c| c.correlation)
+        .unwrap()
+        .value;
+    for _ in 0..200 {
+        let coordinates: Vec<f64> = (0..4).map(|_| next()).collect();
+        let moved = plan.with_free_omega_coordinates(&coordinates).unwrap();
+        let o = &moved.omega;
+        let ratio = o[1][0] / (o[1][1] * o[0][0]).sqrt();
+        assert!(
+            (ratio - rho).abs() < 1e-10,
+            "{coordinates:?}: {ratio} vs {rho}"
+        );
+        assert_eq!(o[2][1], 0.0, "the held covariance is the declared number");
+    }
+    let back = plan.held_parameter_request().unwrap();
+    assert_eq!(back.held.len(), 2);
+    let again = resolve_held_parameters(&plan.model, &back).unwrap();
+    assert!(again.reorders.is_empty());
+}
+
 #[test]
 fn a_held_correlation_is_refused_by_name_where_the_chart_has_none() {
     let package = package();
@@ -278,10 +318,10 @@ fn a_held_correlation_is_refused_by_name_where_the_chart_has_none() {
     );
     // A variance is no interior cell.
     refused(vec![correlation("ETA_CL", "ETA_CL")], "twice");
-    // Beside a held covariance cell, whose solve reads the same row.
+    // Beside a held covariance cell in the correlation's own row, whose solve reads the same row.
     refused(
-        vec![correlation("ETA_V", "ETA_CL"), cell("ETA_KA", "ETA_V")],
-        "correlation and a covariance cell",
+        vec![correlation("ETA_KA", "ETA_CL"), cell("ETA_KA", "ETA_V")],
+        "correlation and a covariance cell in one row",
     );
     refused(
         vec![correlation("ETA_V", "ETA_CL"), cell("ETA_V", "ETA_CL")],

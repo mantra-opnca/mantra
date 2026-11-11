@@ -150,6 +150,22 @@ for row in later["at_free_optimum"]:
               f"{name}: later-column objective {reordered['objective']} against its control {control['objective']}")
 check(compared_later >= 4, f"only {compared_later} optimizers converged on every side of the later-column comparison")
 
+# 5g (issue #325): a correlation and a covariance cell in different rows, both held.
+mixed = rho["with_cell"]
+compared_mixed = 0
+for row in mixed["at_free_optimum"]:
+    name = row["optimizer"]
+    check(abs(row["held_correlation"] - mixed["free_correlation"]) <= tol["correlation_held"],
+          f"{name}: the correlation beside a cell moved")
+    check(row["held_cell"] == mixed["free_cell"], f"{name}: the held cell beside a correlation moved")
+    control, held = row["control"], row["held"]
+    if (control["converged"] and held["converged"]
+            and abs(control["objective"] - free["objective"]) <= tol["at_optimum_objective_relative"] * abs(free["objective"])):
+        compared_mixed += 1
+        check(abs(held["objective"] - control["objective"]) <= tol["at_optimum_objective_relative"] * abs(control["objective"]),
+              f"{name}: correlation and cell held, objective {held['objective']} against its control {control['objective']}")
+check(compared_mixed >= 4, f"only {compared_mixed} optimizers reached the free optimum on both sides of the correlation-and-cell comparison")
+
 # 6 (issue #325): an inverse-Wishart over the unit that holds the cell.
 prior = report["prior"]
 check(prior["map_free"]["converged"], "the all-free MAP control did not converge")

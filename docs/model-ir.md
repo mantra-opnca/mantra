@@ -1434,7 +1434,7 @@ plan is compiled with the pair's shared effect first in its group (`HeldParamete
 order, the fitted model listing the effects as the fit ran them and `validate_fit_structure` comparing in the
 source's order). Held correlations of one block must share an effect; a FREM block and a mixture class that
 overrides the block's covariance by position refuse a reorder by name, and so is a correlation beside a covariance
-cell refused.
+cell in its own row of the factor refused (in different rows the two are one slice, the entries solved in row order).
 The cell must be an interior one of a subject-, occasion-, period- or group-level block (a variance is a group
 hold; issue #325 gave Pi, Rho and each group tier's `Sigma` the Omega cell's chart, `free_pi_pattern`/
 `free_rho_pattern`/`free_group_pattern`, dense blocks only, a declared structure on them refused), between two effects of one group of a declared structure, in no `same` source or replica, in
