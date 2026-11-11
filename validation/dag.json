@@ -2317,6 +2317,13 @@
    "after": [
     351
    ]
+  },
+  {
+   "command": "python3 validation/scripts/model_events_recovery.py .",
+   "seconds": 60.0,
+   "after": [
+    352
+   ]
   }
  ],
  "epilogue": [

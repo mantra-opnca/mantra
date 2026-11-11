@@ -72,11 +72,28 @@ subject rather than ordered by accident:
 | two rules one priority | validation error: subject 1: model event rule b: event 0 falls at 7.5, the instant of event 0 of rule a, and the two rules share priority 0: the order of two rules at one time and priority is refused rather than left to declaration order; give them different priorities (issue #194) |
 <!-- generated:model-events-refusals:end -->
 
+## Recovery of a model-computed rescue time
+
+`mantra fit` (the default `rtr` under `LaplaceContinuous`) fits a population simulated from the
+closed form with NumPy, from a perturbed start, where `ETA_T` makes each subject's rescue time
+`tau = TRES exp(ETA_T)` its own. The gradient and Hessian the optimizer and the uncertainty report
+use are the subject solves' exact derivatives, timing derivatives included; every subject's `tau`
+lies between the observations at 4 h and 8 h. **Where `tau` crosses an observation time the objective
+is discontinuous** (a dose before an observation is in it, a dose after is not), so a conditional mode
+there is a discontinuity, not a stationary point, and the design keeps `tau` away from every
+observation. The table is the recovery against the truth, not a calibration study: eight replicates
+cannot say whether a 95% interval covers 95% of the time.
+
+<!-- generated:model-events-recovery:begin -->
+<!-- generated:model-events-recovery:end -->
+
 ## What is not claimed
 
 - Single-level deterministic `generic_ode` only in this increment; every other kernel refuses a rule
-  by name. `LaplaceContinuous` evaluation runs (`mantra evaluate-population`); a fit and its
-  uncertainty are the next increment (`docs/model-events.md`).
+  by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
+  the expected-curvature approximation, both first-order laws, the prior-moment law, the iterative
+  two-stage stage, population searches and priors are refused by name until each is verified with
+  generated events (`docs/model-events.md`).
 - Derivatives are validated to second order here against closed forms and central differences away
   from collisions; the objective is discontinuous where a timing parameter crosses an observation
   time, and a collision of a generated instant with a record is refused, not smoothed.

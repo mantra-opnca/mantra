@@ -659,6 +659,10 @@ pub struct ModelEventTrace {
     pub rules: Vec<TracedRule>,
     pub subjects: Vec<SubjectModelEvents>,
     pub counts: ModelEventCounts,
+    /// The fit whose estimates the schedule was resolved at (its digest, bundle and objective's
+    /// name), when it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<serde_json::Value>,
 }
 
 /// Resolves every subject's generated schedule at the plan's parameter values and the random
@@ -748,5 +752,6 @@ pub fn trace_population(
         rules,
         subjects,
         counts,
+        fit: None,
     })
 }

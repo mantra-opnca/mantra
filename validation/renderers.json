@@ -815,6 +815,11 @@
   "write": false
  },
  {
+  "script": "model_events_recovery.py",
+  "args": [],
+  "write": false
+ },
+ {
   "script": "clocks_switch_recovery.py",
   "args": [],
   "write": false

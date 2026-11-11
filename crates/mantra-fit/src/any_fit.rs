@@ -106,6 +106,7 @@ impl AnyFitConfig {
         settings: &LatentStructureSettings,
     ) -> Result<Self> {
         let structure = mantra_engine::latent_structure(plan, "mantra fit")?;
+        validate_model_events_request(optimizer, plan, config)?;
         if structure == LatentStructure::SingleLevel {
             if !settings.is_default() {
                 return Err(MantraError::Validation(format!(
@@ -300,6 +301,53 @@ fn settings_named(settings: &LatentStructureSettings) -> Vec<&'static str> {
         named.push("a log-determinant finite-difference step");
     }
     named
+}
+
+/// What a plan with `model_events` rules (issue #194) is fitted by: the single-level
+/// `LaplaceContinuous` marginal objective through the default `rtr`, whose gradient and Hessian are
+/// the subject solves' exact derivatives, timing derivatives included (`docs/model-events.md`).
+/// Every other objective, approximation and search is refused by name until it is individually
+/// verified with generated events, as is a structured plan.
+pub fn validate_model_events_request(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    config: &FitConfig,
+) -> Result<()> {
+    if plan.model_events.is_empty() {
+        return Ok(());
+    }
+    let refuse = |what: &str| {
+        Err(MantraError::Unsupported(format!(
+            "{what} is not verified with model-triggered events (issue #194): a plan with \
+             `model_events` rules is fitted by `LaplaceContinuous` through `rtr` only \
+             (docs/model-events.md)"
+        )))
+    };
+    if optimizer != OptimizerKind::Rtr {
+        return refuse(&format!("the `{}` optimizer", optimizer.name()));
+    }
+    match config.marginal_approximation.kind() {
+        mantra_model::quadrature::ApproximationKind::Laplace => {}
+        mantra_model::quadrature::ApproximationKind::ExpectedCurvature => {
+            return refuse("the expected-curvature Laplace approximation");
+        }
+        mantra_model::quadrature::ApproximationKind::AdaptiveGaussHermite(_) => {
+            return refuse("adaptive Gauss-Hermite quadrature");
+        }
+    }
+    if !matches!(
+        config.population_objective,
+        crate::PopulationObjective::MarginalIntegral
+    ) {
+        return refuse("a first-order or prior-moment population objective");
+    }
+    if config.global_search.is_some() {
+        return refuse("a population search");
+    }
+    if config.population_prior.is_some() {
+        return refuse("a population prior");
+    }
+    Ok(())
 }
 
 /// Refuses, by name, every part of a request the structured fitters do not read. What each

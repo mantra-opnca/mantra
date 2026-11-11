@@ -76,18 +76,32 @@ with two) emits nothing for that subject.
 
 - `generic_ode` components only, single-level and deterministic; every other kernel refuses a
   declared rule by name (`model_events_supported`).
-- Value, first and second order derivatives at the subject solve, exact at every order by the same
-  flow composition a moving switch uses (`switch_jumps.rs`): a delay that depends on a model
+- Value and derivatives to order four (the subject solves' orders: first, second, joint third and
+  fourth), exact at every order by the same flow composition a moving switch uses
+  (`switch_jumps.rs`): a delay that depends on a model
   parameter moves the dose time, and the state's derivatives carry `k a exp(-k (t - tau)) tau'`,
   `k^2 a exp(-k (t - tau)) tau'^2 + k a exp(-k (t - tau)) tau''` and the rest of the series.
 - A `generic_ode` proved affine in its state runs on the integrator, never the matrix exponential,
   while it has rules (`--generic-ode-backend` cannot force the exponential).
 
+- Fitting: `mantra fit` (`LaplaceContinuous` through the default `rtr` only) and `mantra
+  uncertainty` on a single-level plan. The optimizer's gradient and Hessian are the subject solves'
+  exact derivatives, timing derivatives included; `validation/model_events/` recovers a model-computed
+  rescue time from a perturbed start. **The objective is discontinuous where a timing parameter
+  crosses an observation time** (a dose just before an observation is in it, a dose just after is
+  not), so a subject whose conditional mode sits there is at a discontinuity, not a stationary point;
+  keep the observations away from the generated instants, and note that a tie in value is refused,
+  not smoothed. An integrator fit is resolved only to the solver's tolerance.
+  `AnyFitConfig::resolve` refuses every other optimizer, AGQ, the expected-curvature approximation,
+  both first-order laws, the prior-moment law, a population search and a population prior by name
+  (`validate_model_events_request`); `mantra fit-pipeline` and its stages, the iterative two-stage
+  stage, screening and predictive checks are refused with every command outside the list below.
+
 Refused by name, each with its own test: transit dosing and `lag_spread`, `processed_values`,
 model-level `dose_values`, `population_mixture`, `iov_lumped`, occasion-, period- and group-level
 random effects, an individual parameter that reads the compartment state or the event time (a value
 read from the state is not supported until the state-read context lands), and every command except
-`simulate`, `evaluate-population` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
+`simulate`, `evaluate-population`, `fit`, `uncertainty` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
 solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,
 the decision probes, the occasion-aware loops) refuse a plan with rules by name.
 
@@ -118,7 +132,8 @@ generated event in the total order with its time, its derivative with respect to
 source row, or a parent event), its rank, and its status (`applied` or `beyond_horizon`); per-subject
 and population counts of emitted, applied and beyond-horizon events, and of refused subjects, which
 stay in the denominators with the reason. It is resolved at the package's values with each subject's
-random effects at zero unless a file names them.
+random effects at zero unless `--random-effects` names them, or at a fit's estimates with `--fit` (the
+trace then records the fit's digest, bundle and objective name).
 
 ## Evidence
 

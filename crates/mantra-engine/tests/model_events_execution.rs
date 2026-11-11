@@ -127,6 +127,25 @@ fn the_second_order_timing_derivative_is_exact() {
             (got - fd).abs() <= 2e-4 * (1.0 + fd.abs()),
             "d2A/dETA_T2 at {t}: {got} against {fd}"
         );
+        // The mixed derivative (the rate and the timing together) and the other diagonal entry.
+        let mixed = (amount(t, [ETA[0] + h, ETA[1] + h])
+            - amount(t, [ETA[0] + h, ETA[1] - h])
+            - amount(t, [ETA[0] - h, ETA[1] + h])
+            + amount(t, [ETA[0] - h, ETA[1] - h]))
+            / (4.0 * h * h);
+        assert!(
+            (row.eta_hessian[0][1] - mixed).abs() <= 5e-4 * (1.0 + mixed.abs()),
+            "d2A/dETA_K dETA_T at {t}: {} against {mixed}",
+            row.eta_hessian[0][1]
+        );
+        let kk = (amount(t, shifted(ETA, 0, h)) - 2.0 * amount(t, ETA)
+            + amount(t, shifted(ETA, 0, -h)))
+            / (h * h);
+        assert!(
+            (row.eta_hessian[0][0] - kk).abs() <= 5e-4 * (1.0 + kk.abs()),
+            "d2A/dETA_K2 at {t}: {} against {kk}",
+            row.eta_hessian[0][0]
+        );
     }
 }
 
@@ -824,4 +843,63 @@ fn a_population_objective_with_events_is_bitwise_thread_invariant() {
     );
     assert_eq!(one.failed_subjects, 0);
     assert_eq!(one.evaluated_subjects, 8);
+}
+
+// ---- Orders three and four, jointly in the parameters and the effects ----
+
+/// `d^n A / d ETA_T^n` of the rescue term `5 exp(-k (t - tau))` with `tau = TRES exp(ETA_T)`: with
+/// `g = k tau` (every derivative of `g` in `ETA_T` is `g`) it is `5 exp(-k (t - tau))` times the
+/// Touchard polynomial `T_n(g) = sum_m S(n, m) g^m`.
+fn touchard(n: usize, g: f64) -> f64 {
+    match n {
+        1 => g,
+        2 => g * g + g,
+        3 => g.powi(3) + 3.0 * g * g + g,
+        4 => g.powi(4) + 6.0 * g.powi(3) + 7.0 * g * g + g,
+        _ => unreachable!(),
+    }
+}
+
+#[test]
+fn third_and_fourth_order_timing_derivatives_are_exact() {
+    let plan = compile(MODEL);
+    let rows = mantra_engine::simulate_subject_with_joint_higher_order_sensitivities(
+        &plan,
+        &subject(),
+        &ETA,
+        GradingPolicy::Dense,
+        integrator(),
+    )
+    .unwrap();
+    let (k, tau) = rates(ETA);
+    // The joint coordinate is [fixed log coordinates; eta]: K, TRES, then ETA_K, ETA_T.
+    let e = 3;
+    for row in rows {
+        let t = row.prediction.time;
+        if t < tau {
+            for n in [3usize, 4] {
+                let got = if n == 3 {
+                    row.dual.d3[[e, e, e]]
+                } else {
+                    row.dual.d4[[e, e, e, e]]
+                };
+                assert_eq!(got, 0.0, "d{n}A/dETA_T{n} before the dose at {t}");
+            }
+            continue;
+        }
+        let f = 5.0 * math::exp(-k * (t - tau));
+        let g = k * tau;
+        let third = f * touchard(3, g);
+        let fourth = f * touchard(4, g);
+        let got3 = row.dual.d3[[e, e, e]];
+        let got4 = row.dual.d4[[e, e, e, e]];
+        assert!(
+            (got3 - third).abs() <= 1e-4 * (1.0 + third.abs()),
+            "d3A/dETA_T3 at {t}: {got3} against {third}"
+        );
+        assert!(
+            (got4 - fourth).abs() <= 5e-4 * (1.0 + fourth.abs()),
+            "d4A/dETA_T4 at {t}: {got4} against {fourth}"
+        );
+    }
 }

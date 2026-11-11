@@ -879,6 +879,11 @@ enum Command {
         events: PathBuf,
         #[arg(long, value_name = "FILE")]
         random_effects: Option<PathBuf>,
+        /// Resolve the schedule at a fit's estimates: a fit result (`estimates.json`) or a fit's
+        /// run bundle, verified, whose estimates replace the package's values. The trace records
+        /// the estimates' digest, bundle and the objective's name.
+        #[arg(long, value_name = "FIT")]
+        fit: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -4110,7 +4115,13 @@ struct Ctx<'a> {
 /// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
 /// command that compiles a plan against a population refuses a model that declares rules by name
 /// rather than run it without the generated schedule.
-const MODEL_EVENT_COMMANDS: [&str; 3] = ["simulate", "evaluate-population", "model-events"];
+const MODEL_EVENT_COMMANDS: [&str; 5] = [
+    "simulate",
+    "evaluate-population",
+    "model-events",
+    "fit",
+    "uncertainty",
+];
 
 const FREM_COMMANDS: [&str; 7] = [
     "evaluate-population",
@@ -4862,9 +4873,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             model: source,
             events,
             random_effects,
+            fit: fit_path,
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let (package, fitted_estimates) = match &fit_path {
+                Some(path) => {
+                    let (package, record) = fitted::apply_fit(&package, path)?;
+                    (package, Some(record))
+                }
+                None => (package, None),
+            };
             let plan = ctx.compile_checked(&package, &population)?;
             anyhow::ensure!(
                 !plan.model_events.is_empty(),
@@ -4875,8 +4894,12 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 Some(path) => read_json(path)?,
                 None => Default::default(),
             };
-            let trace = engine::model_events::trace_population(&plan, &population, &random_effects)
-                .map_err(anyhow::Error::msg)?;
+            let mut trace =
+                engine::model_events::trace_population(&plan, &population, &random_effects)
+                    .map_err(anyhow::Error::msg)?;
+            trace.fit = fitted_estimates
+                .map(|record| serde_json::to_value(record))
+                .transpose()?;
             ctx.write_json(&trace, output.as_deref())?;
         }
         Command::Simulate {
