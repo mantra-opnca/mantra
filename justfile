@@ -2050,6 +2050,7 @@ check-pharmpy: adapter-check
 
 adapter-commutability:
     uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
+    uv run --project adapters/pharmpy python validation/scripts/verify_iov_pharmpy_commutability.py
 
 # Issue #23 FeRx fixed-point comparison (Tiers 0-1). On-demand and deliberately not part of
 # `just validation`: it needs the nightly FeRx harness build (native nlopt) and a FeRx checkout at

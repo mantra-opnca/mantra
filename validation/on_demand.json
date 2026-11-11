@@ -8,6 +8,7 @@
  "not_studies": [
   "check",
   "check-heavy",
+  "check-pharmpy",
   "check-r",
   "check-renders",
   "coverage",

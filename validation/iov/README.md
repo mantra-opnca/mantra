@@ -54,7 +54,9 @@ under all five latent treatments (`joint_laplace`, `structural_marginalization`,
 `shrink_to_prior_mean`, `block_elimination`, `linearized_kappa`) and their composition
 (`composed_latent_treatment`). Occasion-level execution on the other closed-form kernels is
 [`validation/occasion_kernels/`](../occasion_kernels/README.md) (issue #100); occasion-aware
-`mantra simulate` is [`validation/occasion_simulate/`](../occasion_simulate/README.md) (issue #184).
+`mantra simulate` is [`validation/occasion_simulate/`](../occasion_simulate/README.md) (issue #184);
+bidirectional PharmPy IOV translation (`RandomEffectLevel::Occasion(OccasionRule)` ↔
+`model.random_variables.iov`) is [`validation/iov_pharmpy/`](../iov_pharmpy/README.md) (issue #172).
 
 **Open.**
 

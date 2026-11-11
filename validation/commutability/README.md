@@ -72,6 +72,7 @@ The adapter is engineered to decouple internal model semantics from external JSO
 | **Zero-Order Elimination** | `exact` | `component.one_compartment_zero_order_elimination` | `CompartmentalSystem` with zero-order clearance flow |
 | **Generic ODE Systems** | `exact` | `component.generic_ode` | `CompartmentalSystem` with compiled ODE equations |
 | **Dense $\Omega$ Covariance** | `exact` | `random_effects[].covariance` | `JointNormalDistribution` with covariance matrix |
+| **Occasion-Level $\Pi$ IOV ([issue #172](../iov_pharmpy/README.md))** | `exact` / `equivalent_rewrite` / opt-in `lossy` | `RandomEffectLevel::Occasion(OccasionRule)` + `occasion_binding` | `random_variables.iov` ($K$ `SAME` slices) + `Piecewise((eta_k, Eq(OCC, c_k)))` |
 | **Additive Normal Error** | `exact` | `likelihood.additive_normal` | `Y = IPRED + EPS_ADD * SIGMA_ADD` |
 | **Proportional Normal Error**| `exact` | `likelihood.proportional_normal` | `Y = IPRED + EPS_PROP * IPRED * SIGMA_PROP` |
 | **Combined Normal Error** | `exact` | `likelihood.combined_normal` | `Y = IPRED + EPS_ADD * SIGMA_ADD + EPS_PROP * IPRED * SIGMA_PROP` |

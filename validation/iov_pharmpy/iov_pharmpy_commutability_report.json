@@ -1,0 +1,208 @@
+{
+  "issue": 172,
+  "schema_version": "mantra.model-package/v1alpha5",
+  "rq1_add_iov_modes": {
+    "disjoint": {
+      "accepted": true,
+      "effects": [
+        "KAPPA_CL",
+        "KAPPA_V"
+      ],
+      "held_parameter_request": {
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": [
+          {
+            "kind": "covariance_cell",
+            "block": "IOV",
+            "effects": [
+              "KAPPA_CL",
+              "KAPPA_V"
+            ]
+          }
+        ]
+      },
+      "occasion_binding_categories": [
+        "1",
+        "2",
+        "3"
+      ],
+      "laplace_continuous_objective": 5.405204646771626
+    },
+    "joint": {
+      "accepted": true,
+      "effects": [
+        "KAPPA_CL",
+        "KAPPA_V"
+      ],
+      "held_parameter_request": null,
+      "occasion_binding_categories": [
+        "1",
+        "2",
+        "3"
+      ],
+      "laplace_continuous_objective": 5.39508325295584
+    },
+    "explicit": {
+      "accepted": true,
+      "effects": [
+        "KAPPA_CL",
+        "KAPPA_V",
+        "KAPPA_KA"
+      ],
+      "held_parameter_request": {
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": [
+          {
+            "kind": "covariance_cell",
+            "block": "IOV",
+            "effects": [
+              "KAPPA_CL",
+              "KAPPA_KA"
+            ]
+          },
+          {
+            "kind": "covariance_cell",
+            "block": "IOV",
+            "effects": [
+              "KAPPA_V",
+              "KAPPA_KA"
+            ]
+          }
+        ]
+      },
+      "occasion_binding_categories": [
+        "1",
+        "2",
+        "3"
+      ],
+      "laplace_continuous_objective": 5.2128323118922
+    },
+    "same-as-iiv": {
+      "accepted": true,
+      "effects": [
+        "KAPPA_CL",
+        "KAPPA_V",
+        "KAPPA_KA"
+      ],
+      "held_parameter_request": null,
+      "occasion_binding_categories": [
+        "1",
+        "2",
+        "3"
+      ],
+      "laplace_continuous_objective": 5.2128323118922
+    }
+  },
+  "rq1_remove_iov_restores_iiv_hash": true,
+  "rq1_unvisited_categories_invariance": {
+    "objective_3_levels": 6.735411537417083,
+    "objective_5_levels": 6.735411537417083,
+    "objective_abs_diff": 0.0,
+    "max_subject_mode_and_nll_abs_diff": 0.0
+  },
+  "rq3_sharing_modes": {
+    "non_revisiting_pooled_vs_independent_objective_diff": 0.0,
+    "revisiting_pooled_objective": 6.839072421274675,
+    "revisiting_independent_objective": 6.735411537417083,
+    "revisiting_lowered_independent_objective": 6.735411537417083,
+    "revisiting_lowered_vs_independent_abs_diff": 0.0
+  },
+  "rq3_rq4_lossy_synthesized_occ_lowering": {
+    "dose_tag_change_pooled": {
+      "default_refused": true,
+      "lossy_approved": true,
+      "k_max": 2,
+      "subject_group_counts": {
+        "subject-1": 2,
+        "subject-2": 2,
+        "subject-3": 1
+      },
+      "original_objective": 6.839072421274663,
+      "lowered_objective": 6.839072421274663,
+      "objective_abs_diff": 0.0,
+      "max_subject_mode_and_nll_abs_diff": 0.0
+    },
+    "every_dose_independent": {
+      "default_refused": true,
+      "lossy_approved": true,
+      "k_max": 3,
+      "subject_group_counts": {
+        "subject-1": 3,
+        "subject-2": 3,
+        "subject-3": 2
+      },
+      "original_objective": 6.735411537417083,
+      "lowered_objective": 6.735411537417083,
+      "objective_abs_diff": 0.0,
+      "max_subject_mode_and_nll_abs_diff": 0.0
+    },
+    "every_2nd_dose_join_first": {
+      "default_refused": true,
+      "lossy_approved": true,
+      "k_max": 2,
+      "subject_group_counts": {
+        "subject-1": 2,
+        "subject-2": 2,
+        "subject-3": 1
+      },
+      "original_objective": 6.516451821230848,
+      "lowered_objective": 6.516451821230848,
+      "objective_abs_diff": 0.0,
+      "max_subject_mode_and_nll_abs_diff": 0.0
+    },
+    "series_occurrence_independent": {
+      "default_refused": true,
+      "lossy_approved": true,
+      "k_max": 3,
+      "subject_group_counts": {
+        "subject-1": 3,
+        "subject-2": 3,
+        "subject-3": 2
+      },
+      "original_objective": 6.735411537417083,
+      "lowered_objective": 6.735411537417083,
+      "objective_abs_diff": 0.0,
+      "max_subject_mode_and_nll_abs_diff": 0.0
+    }
+  },
+  "rq5_cross_runtime_multi_occasion_predictions": {
+    "times": [
+      1.0,
+      6.0,
+      168.0,
+      169.0,
+      174.0,
+      336.0,
+      337.0,
+      342.0
+    ],
+    "occasions": [
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      3,
+      3
+    ],
+    "population_comparison": {
+      "passed": true,
+      "max_abs_diff": 5.551115123125783e-15,
+      "max_rel_diff": 4.050548855862606e-06
+    },
+    "individual_comparison": {
+      "passed": true,
+      "max_abs_diff": 7.549516567451064e-15,
+      "max_rel_diff": 2.5750565283054307e-06
+    },
+    "individual_fingerprint": "a21f6fb13bf0f1a0ea21778caca0e4a3bcd5dee5dd6e4b8c5dcc6f932f90f3e3"
+  },
+  "adversarial_refusals": {
+    "non_same_per_occasion_variance": "unsupported inter-occasion variability: IOV distributions do not share a uniform occasion slice count K across groups (found slice counts [1, 2]); non-SAME per-occasion variances are not an occasion-level block",
+    "period_level_block": "unsupported random-effect level for block PERIOD_BLOCK: period-level random effects have no PharmPy representation",
+    "group_level_block": "unsupported random-effect level for block GROUP_BLOCK: group-level random effects have no PharmPy representation",
+    "collapsed_iov_cholesky_pivot": "unsupported covariance factor for IOV block IOV: a pivot is 2.5e-11 of its variance"
+  },
+  "all_passed": true
+}

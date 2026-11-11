@@ -8,7 +8,8 @@
   "adapter-commutability": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "reports": [
-    "validation/commutability/reports/commutability_report.json"
+    "validation/commutability/reports/commutability_report.json",
+    "validation/iov_pharmpy/iov_pharmpy_commutability_report.json"
    ],
    "seconds": 5.7
   },
