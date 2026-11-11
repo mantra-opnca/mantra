@@ -333,6 +333,14 @@ pub fn validate_model_events_request(
              (docs/model-events.md)"
         )))
     };
+    if plan.model_events.rules.iter().any(|rule| {
+        matches!(
+            rule.trigger,
+            mantra_model::model_events::CompiledTrigger::Threshold { .. }
+        )
+    }) {
+        return refuse("a fit with a threshold trigger, whose crossing is located by root finding");
+    }
     if optimizer != OptimizerKind::Rtr {
         return refuse(&format!("the `{}` optimizer", optimizer.name()));
     }

@@ -8302,6 +8302,28 @@ affine in its state ({})",
         )
     }
 
+    /// Evaluates a free-standing `expression` (a model event rule's threshold function, issue
+    /// #194) with the current compartment amounts in scope: `state` maps each addressable
+    /// compartment name to its amount, carrying the same derivative type as `fixed` and `random`.
+    pub fn evaluate_expression_with_state<T: DualNumber>(
+        &self,
+        expression: &Expression,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+    ) -> Result<T> {
+        evaluate_expression_forward(
+            expression,
+            &self.individual_parameter_definitions,
+            fixed,
+            random,
+            state,
+            &mut BTreeMap::new(),
+            &mut BTreeSet::new(),
+            None,
+        )
+    }
+
     /// The source signal of processed value `index` (issue #317) at a state, carrying the
     /// derivatives of its inputs.
     pub fn evaluate_processed_source<T: DualNumber>(

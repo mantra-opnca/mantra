@@ -4778,8 +4778,14 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         state.time,
         dimension,
     );
-    let mut jumps =
-        crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    let mut jumps = crate::switch_jumps::Jumps::resolve(
+        model,
+        subject,
+        &mut fixed,
+        random,
+        &mut breakpoints,
+        solver,
+    )?;
     // Issue #317: a reference value is this solve, at this order, of its own model.
     let mut reference = |plan: &ExecutableModelPlan,
                          events: &SubjectEvents,
@@ -5422,6 +5428,7 @@ per occasion group, not per (occasion, period) pair"
         &random,
         &seed_random,
         &mut breakpoints,
+        solver,
     )?;
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105), never carried from an earlier occasion or period.
@@ -5620,6 +5627,7 @@ fn occasion_generated_jumps<T: DualNumber>(
     random: &BTreeMap<SemanticId, T>,
     seed_random: &dyn Fn(usize, usize) -> BTreeMap<SemanticId, T>,
     breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    solver: GenericOdeSolverPolicy,
 ) -> Result<Option<crate::switch_jumps::Jumps<T>>> {
     if model.model_events.is_empty() {
         return Ok(None);
@@ -5635,12 +5643,18 @@ fn occasion_generated_jumps<T: DualNumber>(
         lowered.groups.first().copied().unwrap_or(0),
         periods.first().copied().unwrap_or(0),
     );
-    let schedule = crate::model_events::resolve_schedule_in(model, subject, fixed, &|row| {
-        let (group, period) = row
-            .and_then(|row| context.get(&row).copied())
-            .unwrap_or(first);
-        seed_random(group, period)
-    })?;
+    let schedule = crate::model_events::resolve_schedule_in(
+        model,
+        subject,
+        fixed,
+        &|row| {
+            let (group, period) = row
+                .and_then(|row| context.get(&row).copied())
+                .unwrap_or(first);
+            seed_random(group, period)
+        },
+        solver,
+    )?;
     crate::switch_jumps::Jumps::from_generated(model, subject, schedule, fixed, random, breakpoints)
         .map(Some)
 }
@@ -9508,8 +9522,14 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
-    let mut jumps =
-        crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    let mut jumps = crate::switch_jumps::Jumps::resolve(
+        model,
+        subject,
+        &mut fixed,
+        random,
+        &mut breakpoints,
+        solver,
+    )?;
     // Issue #317: a reference value is this solve, at this order, of its own model.
     let mut reference = |plan: &ExecutableModelPlan,
                          events: &SubjectEvents,
@@ -10466,6 +10486,7 @@ window; use the full scope"
         &random,
         &seed_random,
         &mut breakpoints,
+        solver,
     )?;
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105). `random` is already at the pass's global width, so no
@@ -12255,8 +12276,14 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
-    let mut jumps =
-        crate::switch_jumps::Jumps::resolve(model, subject, &mut fixed, random, &mut breakpoints)?;
+    let mut jumps = crate::switch_jumps::Jumps::resolve(
+        model,
+        subject,
+        &mut fixed,
+        random,
+        &mut breakpoints,
+        solver,
+    )?;
     // Issue #317: a reference value is this solve, at this order, of its own model.
     let mut reference = |plan: &ExecutableModelPlan,
                          events: &SubjectEvents,

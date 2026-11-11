@@ -257,3 +257,62 @@ fn a_value_read_from_the_state_is_refused_by_name() {
     let error = compile(&model).expect_err("must be refused");
     assert!(error.contains("read compartment state"), "{error}");
 }
+
+fn threshold_rule(expression: Value) -> Value {
+    json!({
+        "id": "rescue",
+        "trigger": {"kind": "threshold", "expression": expression,
+                    "threshold": {"source": "literal", "value": 20.0}, "direction": "falling"},
+        "events": [{"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "breakpoint"}}]
+    })
+}
+
+#[test]
+fn a_threshold_trigger_compiles_and_allows_an_event_at_the_crossing() {
+    let state = json!({"op": "state", "id": "Central"});
+    let plan = compile(&with_events(json!([threshold_rule(state)]))).unwrap();
+    assert!(matches!(
+        plan.model_events.rules[0].trigger,
+        mantra_model::model_events::CompiledTrigger::Threshold {
+            resolution: 256,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn every_unsupported_threshold_is_refused_by_name() {
+    let constant = json!({"op": "constant", "value": 3.0});
+    refused(
+        with_events(json!([threshold_rule(constant)])),
+        "reads no compartment amount",
+    );
+    let unknown = json!({"op": "state", "id": "Nowhere"});
+    refused(
+        with_events(json!([threshold_rule(unknown)])),
+        "which the component does not declare",
+    );
+    let clock = json!({"op": "add", "args": [{"op": "state", "id": "Central"},
+                                             {"op": "time", "unit": {"symbol": "h"}}]});
+    refused(
+        with_events(json!([threshold_rule(clock)])),
+        "reads the event time",
+    );
+    let state = json!({"op": "state", "id": "Central"});
+    let mut negative = threshold_rule(state.clone());
+    negative["trigger"]["hysteresis"] = json!(-1.0);
+    refused(with_events(json!([negative])), "hysteresis -1");
+    let mut coarse = threshold_rule(state.clone());
+    coarse["trigger"]["resolution"] = json!(4);
+    refused(with_events(json!([coarse])), "resolution 4");
+    // The readable leaf has no anchored clock to lower to.
+    let mut model = with_events(json!([threshold_rule(state)]));
+    model["scientific_model"]["components"][0]["derivatives"][0] = json!({
+        "op": "model_event_reached", "rule": "rescue", "ordinal": 0});
+    let error = match load_model_package(&serde_json::to_vec(&model).unwrap()) {
+        Err(error) => error.to_string(),
+        Ok(loaded) => loaded.package.compile().unwrap_err().to_string(),
+    };
+    assert!(error.contains("threshold trigger"), "{error}");
+}

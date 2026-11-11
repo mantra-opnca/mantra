@@ -28,7 +28,7 @@ the same bytes and the same semantic hash as before.
 | field | meaning |
 | --- | --- |
 | `id` | the rule's name (no `::`); events are named by `(rule, ordinal)` |
-| `trigger` | `state_start`; `record` (a #303 anchor: a dose, marker, reset, infusion start or end, with `select` of `first`, `{index: n}` counted from 1, or `each`); or `event` (`rule`, `ordinal`: an event of an *earlier* rule) |
+| `trigger` | `state_start`; `record` (a #303 anchor: a dose, marker, reset, infusion start or end, with `select` of `first`, `{index: n}` counted from 1, or `each`); `event` (`rule`, `ordinal`: an event of an *earlier* rule); or `threshold` (below) |
 | `events[]` | an ordered list. `delay` is a literal or an individual parameter in `unit`; `action` is a `dose`, a `reset` or a `breakpoint`; `repeat {count, interval}` expands at compile time to `count` events at `delay + k * interval` |
 | `priority` | an integer (default 0) that orders two rules at one time |
 | `lifecycle` | `per_anchor` (the default: every matching record, every firing of the parent event) or `once` (only the first) |
@@ -45,6 +45,60 @@ Actions:
   (issue #105), exactly as a supplied `reset` record does.
 - `breakpoint`: a stop of the solver with no change to the state, a time at which the piecewise
   dynamics are reevaluated.
+
+## Threshold triggers (stage 4)
+
+```json
+{"id": "rescue",
+ "trigger": {"kind": "threshold", "expression": {"op": "state", "id": "A"},
+             "threshold": {"source": "literal", "value": 20.0}, "direction": "falling",
+             "hysteresis": 0.0, "resolution": 256},
+ "events": [{"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
+             "action": {"kind": "dose", "administration": "iv",
+                        "amount": {"source": "literal", "value": 60.0}}}]}
+```
+
+The rule fires each time `expression` (any expression of the compartment amounts, the individual
+parameters and constants; no clock) crosses `threshold` (a literal or an individual parameter) in
+`direction`. A threshold's event may be **at the crossing itself** (delay 0), where every other
+trigger's is strictly after it. The rules that follow its events are ordinary `event` triggers.
+
+**The crossing is located on the flow, never sampled at a solver step.** `mantra_engine`'s
+`model_events_locate.rs` runs the subject's own value-only solve with runtime probes on a uniform
+scan of its span (`resolution` points, default 256), brackets a crossing between two probes and
+refines it by bisection against further probes; each firing becomes a runtime marker that the
+rule's events and every rule they trigger follow, so the next crossing is found on a trajectory that
+already carries every earlier one. The located instants are found to a tolerance of `1e-10`,
+inside the solver's own.
+
+**The timing derivative is exact at every order.** The solve stops at the located instant and there
+finds the crossing's derivatives by the chord iteration `delta <- delta - (g(flow(x, delta)) - c) /
+g'` in the algebra of the derivative carrier (`Sides::locate`, the iteration `processed.rs` uses for
+a located extremum), each pass fixing one more order: this is the implicit function theorem
+`dt*/dp = -(dg/dx . dx/dp) / (dg/dx . f)`, to every order, carrying every earlier crossing's and
+event's timing through the state. The events that follow it are at its time plus their delay.
+Validated to second order against closed forms for a falling and a rising crossing.
+
+**Hysteresis and direction.** After a firing the rule is disarmed until the function has moved back
+past the threshold by `hysteresis` (default 0), so a function that oscillates about the threshold
+does not fire on every wiggle; `lifecycle: once` fires at the first crossing only. A rule that has
+rearmed by the time of its own rescue dose fires again on the next crossing; one that never regains
+the band never does.
+
+**What is refused by name, and what the scan cannot see.** A crossing whose rate is small against
+the function's scale is tangential and refused; a function that jumps across the threshold at a
+record (a dose raising the amount past it) crosses by discontinuity, not by flow, and is refused
+with the record's source row; a function that approaches the threshold and turns back within one
+scan cell (a graze, a pair of crossings closer than the resolution) is refused when three
+consecutive samples and their parabola show it. **Two crossings closer together than one cell, with
+no sample between them, are not seen**, and neither is a crossing in the first cell after a jump
+of the state; raise `resolution` where that matters. A threshold is refused together with
+group-, occasion- or period-level random effects (its crossing is located on a subject's one flow)
+and in `mantra fit` / `mantra uncertainty` (the derivatives are verified in simulation and
+evaluation; no fit of a model with one is). Dose and reset values that read the state (a dose of
+`f(A)` at the crossing) are refused: the state-read context is not part of this increment.
+Generated events of a threshold are traced with their located time and `time_located: true`
+(their derivatives are found inside the solve and are not listed).
 
 ## Total order, ties and the horizon
 

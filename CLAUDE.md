@@ -665,7 +665,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing, `processed_values`,
   model-level `dose_values`, state-reading values, every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
-  `AnyFitConfig::resolve`'s `validate_model_events_request`). `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
+  `AnyFitConfig::resolve`'s `validate_model_events_request`). A `threshold` trigger (stage 4) fires where a
+  function of the amounts crosses a number in a direction (hysteresis, `resolution`): located on the flow
+  by a probed bisection in a nested value-only solve (`model_events_locate.rs`), its timing derivatives
+  found exactly at every order when the solve reaches it (`Sides::locate`, a chord iteration in the
+  carrier's algebra); a tangential crossing, a jump across the threshold at a record and a graze within
+  one scan cell are refused, a fit with one is refused, and two crossings within one cell are not seen. `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
   oracle is `mantra-reference`'s `model_events.rs`; `validation/model_events/` is the evidence. No
   NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
 - Declared unit definitions (#240, `docs/unit-definitions.md`): `mantra.unit-definitions/v1alpha1`

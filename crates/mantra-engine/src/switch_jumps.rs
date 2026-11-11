@@ -39,6 +39,7 @@ const SWITCH_STOP: &str = "__switch::";
 const DOSE_STOP: &str = "__dose::";
 const SPREAD_STOP: &str = "__spread::";
 const GENERATED_STOP: &str = "__generated::";
+const THRESHOLD_STOP: &str = "__threshold::";
 /// Generated stops sort after every other stop at one time, in the schedule's own order, by an
 /// explicit row rather than by the stability of a sort (issue #194).
 const GENERATED_ROW_BASE: usize = usize::MAX / 2;
@@ -51,9 +52,26 @@ enum GeneratedJump<T> {
     Breakpoint,
 }
 
+/// A located crossing of a threshold rule (issue #194, stage 4): the solve stops at its value, and
+/// there finds the crossing's derivatives exactly by Newton's method in the derivative carrier's
+/// algebra along the flow.
+#[derive(Debug, Clone)]
+struct RootStop<T> {
+    rule: usize,
+    value: f64,
+    time: std::cell::OnceCell<T>,
+}
+
 #[derive(Debug, Clone)]
 struct GeneratedStop<T> {
-    time: T,
+    /// The event's instant: set at once for an event of a record or the state start, and when the
+    /// solve reaches the crossing it follows for one of a threshold.
+    time: std::cell::OnceCell<T>,
+    value: f64,
+    /// Where a located event's instant comes from; `None` for an eager one.
+    lazy: Option<(crate::model_events::LazyBase, T)>,
+    /// This event's index in the schedule's order, by `(rule, ordinal, firing)`.
+    key: (usize, u32, u32),
     jump: GeneratedJump<T>,
     /// The moving switch whose instant this event shares exactly (a `model_event_reached` leaf's
     /// switch is the event's own instant): the two cross together, the jump between the switch's
@@ -140,6 +158,8 @@ pub(crate) struct Jumps<T> {
     spreads: Vec<SpreadDose<T>>,
     /// The subject's generated events (issue #194) that reach the solve, in the schedule's order.
     generated: Vec<GeneratedStop<T>>,
+    /// The located threshold crossings that reach the solve (stage 4).
+    roots: Vec<RootStop<T>>,
     /// Every deferred dose's administration instant, by its record's source row, including one
     /// that falls after the last record (issue #317: a processed window's edge may be cut there).
     administered: Vec<(usize, T)>,
@@ -163,6 +183,7 @@ impl<T: DualNumber> Jumps<T> {
         fixed: &mut BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
         breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+        solver: mantra_model::GenericOdeSolverPolicy,
     ) -> Result<Self> {
         let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
         let fixed_jumps = subject
@@ -192,6 +213,7 @@ impl<T: DualNumber> Jumps<T> {
             doses: Vec::new(),
             spreads: Vec::new(),
             generated: Vec::new(),
+            roots: Vec::new(),
             administered: Vec::new(),
             inputs,
             last,
@@ -248,7 +270,8 @@ impl<T: DualNumber> Jumps<T> {
             }
         }
         if !model.model_events.is_empty() {
-            let schedule = crate::model_events::resolve_schedule(model, subject, fixed, random)?;
+            let schedule =
+                crate::model_events::resolve_schedule(model, subject, fixed, random, solver)?;
             jumps.admit_generated(model, schedule, fixed, random, breakpoints)?;
         }
         crate::covariates::sort_breakpoints(breakpoints);
@@ -273,6 +296,7 @@ impl<T: DualNumber> Jumps<T> {
             doses: Vec::new(),
             spreads: Vec::new(),
             generated: Vec::new(),
+            roots: Vec::new(),
             administered: Vec::new(),
             inputs: 0,
             last,
@@ -302,6 +326,27 @@ impl<T: DualNumber> Jumps<T> {
             .chain(random.values())
             .next()
             .map_or(0, DualNumber::dimension);
+        let mut index_of: std::collections::BTreeMap<(usize, u32, u32), usize> =
+            std::collections::BTreeMap::new();
+        for root in &schedule.roots {
+            if root.status == GeneratedStatus::BeyondHorizon {
+                continue;
+            }
+            let number = self.roots.len();
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: root.time,
+                order: None,
+                source_row: GENERATED_ROW_BASE - 1 - number,
+                id: SemanticId(format!("{THRESHOLD_STOP}{number}")),
+                value: number as f64,
+                stop_only: true,
+            });
+            self.roots.push(RootStop {
+                rule: root.rule,
+                value: root.time,
+                time: std::cell::OnceCell::new(),
+            });
+        }
         for event in schedule.events {
             if event.status == GeneratedStatus::BeyondHorizon {
                 continue;
@@ -317,7 +362,7 @@ impl<T: DualNumber> Jumps<T> {
                 // A switch at the event's own instant, with the same derivatives, is the same
                 // instant by construction (`model_event_reached`); any other coincidence moves
                 // differently with the parameters, and its derivative is one-sided.
-                if switch.time.subtract(&event.time).has_derivatives() {
+                if event.lazy.is_some() || switch.time.subtract(&event.time).has_derivatives() {
                     return Err(self.one_sided(
                         at,
                         "a generated event",
@@ -357,13 +402,75 @@ impl<T: DualNumber> Jumps<T> {
                 value: number as f64,
                 stop_only: true,
             });
+            let key = (event.rule, event.ordinal, event.firing);
+            index_of.insert(key, number);
+            let time = std::cell::OnceCell::new();
+            let lazy = event.lazy.map(|spec| (spec.base, spec.delay));
+            if lazy.is_none() {
+                let _ = time.set(event.time.clone());
+            }
             self.generated.push(GeneratedStop {
-                time: event.time,
+                time,
+                value: at,
+                lazy,
+                key,
                 jump,
                 attached_switch,
             });
         }
         Ok(())
+    }
+
+    /// The instant of generated event `index` with its derivatives: its own where it is eager, a
+    /// located crossing's plus a delay where it follows one. A crossing is located when the solve
+    /// reaches it, which is before any event that follows it.
+    fn event_time(&self, index: usize) -> Result<T> {
+        let event = &self.generated[index];
+        if let Some(time) = event.time.get() {
+            return Ok(time.clone());
+        }
+        let Some((base, delay)) = &event.lazy else {
+            unreachable!("an eager event's time is set when it is admitted")
+        };
+        let from = match base {
+            crate::model_events::LazyBase::Root { rule, firing } => {
+                let root = self
+                    .roots
+                    .iter()
+                    .filter(|root| root.rule == *rule)
+                    .nth(*firing)
+                    .and_then(|root| root.time.get())
+                    .ok_or_else(|| {
+                        MantraError::Unsupported(format!(
+                            "subject {}: a generated event follows a threshold crossing that the \
+                             solve had not reached (issue #194)",
+                            self.subject
+                        ))
+                    })?;
+                root.clone()
+            }
+            crate::model_events::LazyBase::Event {
+                rule,
+                ordinal,
+                firing,
+            } => {
+                let parent = self
+                    .generated
+                    .iter()
+                    .position(|candidate| candidate.key == (*rule, *ordinal, *firing))
+                    .ok_or_else(|| {
+                        MantraError::Unsupported(format!(
+                            "subject {}: a generated event follows an event that never reached \
+                             the solve (issue #194)",
+                            self.subject
+                        ))
+                    })?;
+                self.event_time(parent)?
+            }
+        };
+        let time = from.add(delay);
+        let _ = event.time.set(time.clone());
+        Ok(time)
     }
 
     /// Queues a dose resolved at its nominal record (at source row `row`) to be applied at its
@@ -390,7 +497,7 @@ impl<T: DualNumber> Jumps<T> {
         if self
             .generated
             .iter()
-            .any(|event| event.time.value() == time.value())
+            .any(|event| event.value == time.value())
         {
             return Err(self.one_sided(
                 time.value(),
@@ -440,7 +547,8 @@ impl<T: DualNumber> Jumps<T> {
         }
         (id.0.starts_with(SWITCH_STOP)
             || id.0.starts_with(SPREAD_STOP)
-            || id.0.starts_with(GENERATED_STOP))
+            || id.0.starts_with(GENERATED_STOP)
+            || id.0.starts_with(THRESHOLD_STOP))
         .then_some(None)
     }
 
@@ -554,6 +662,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
             && self.doses.is_empty()
             && self.spreads.is_empty()
             && self.generated.is_empty()
+            && self.roots.is_empty()
         {
             return Ok(());
         }
@@ -597,18 +706,27 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                             out[dose.index] = out[dose.index].add(&dose.amount);
                             out
                         })?;
+                } else if breakpoint.id.0.starts_with(THRESHOLD_STOP) {
+                    // A threshold crossing: no state action, but the crossing's own derivatives
+                    // are found here, from the state the solve has reached.
+                    let root = &self.roots[index];
+                    if root.time.get().is_none() {
+                        let time = sides.locate(root.rule, root.value, compartments)?;
+                        let _ = root.time.set(time);
+                    }
                 } else if breakpoint.id.0.starts_with(GENERATED_STOP) {
                     let event = &self.generated[index];
+                    // The event's time, found before the state moves: a located event follows a
+                    // crossing already reached.
+                    let time = self.event_time(index)?;
                     // An event at a moving switch's instant crossed with that switch.
                     if event.attached_switch.is_none()
                         && !matches!(event.jump, GeneratedJump::Breakpoint)
                     {
-                        *compartments = sides.cross(
-                            &event.time,
-                            compartments,
-                            [Side::AS_IS, Side::AS_IS],
-                            |x| event.jump.apply(x),
-                        )?;
+                        *compartments =
+                            sides.cross(&time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
+                                event.jump.apply(x)
+                            })?;
                     }
                 } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
                     spread_due = true;
@@ -773,6 +891,89 @@ impl<T: DualNumber> Sides<'_, T> {
             }
         }
         Ok(values)
+    }
+
+    /// The instant of the crossing of threshold rule `rule` that the solve has reached at `value`,
+    /// with its derivatives: a root of `expression(x(t)) - threshold` along the flow, whose value
+    /// the stop fixes, found in the algebra of the derivative carrier by the chord iteration
+    /// `delta <- delta - (g(flow(x, delta)) - c) / g'`, each pass fixing one more order (the same
+    /// iteration that locates a processed value's extremum or crossing). Where the state carries no
+    /// derivative the instant is the value.
+    fn locate(&self, rule: usize, value: f64, x: &[T]) -> Result<T> {
+        let dimension = x.first().map_or(0, DualNumber::dimension);
+        let tau0 = T::constant(value, dimension);
+        if !x.iter().any(DualNumber::has_derivatives) {
+            return Ok(tau0);
+        }
+        let mantra_model::model_events::CompiledTrigger::Threshold {
+            expression,
+            threshold,
+            ..
+        } = &self.model.model_events.rules[rule].trigger
+        else {
+            unreachable!("a root stop belongs to a threshold rule")
+        };
+        let named = |state: &[T]| -> BTreeMap<SemanticId, T> {
+            self.compartment_ids
+                .iter()
+                .cloned()
+                .zip(state.iter().cloned())
+                .collect()
+        };
+        let g = |state: &[T]| {
+            self.model.evaluate_expression_with_state(
+                expression,
+                self.fixed,
+                self.random,
+                &named(state),
+            )
+        };
+        let c = match threshold {
+            mantra_model::model_events::EventValueSource::Literal { value } => {
+                T::constant(*value, dimension)
+            }
+            mantra_model::model_events::EventValueSource::Individual { id } => self
+                .model
+                .evaluate_individual_with_state(id, self.fixed, self.random, &BTreeMap::new())?,
+        };
+        // The rate of `g` along the flow, by a central difference of its value (the chord's
+        // slope: its error only slows the iteration, never biases it).
+        let velocity = self.rhs(x, &tau0, Side::AS_IS)?;
+        let reach = x.iter().map(|v| v.value().abs()).fold(1.0, f64::max);
+        let speed = velocity
+            .iter()
+            .map(|v| v.value().abs())
+            .fold(f64::MIN_POSITIVE, f64::max);
+        let h = 1e-6 * reach / speed;
+        let moved = |sign: f64| -> Vec<T> {
+            x.iter()
+                .zip(&velocity)
+                .map(|(a, f)| T::constant(a.value() + sign * h * f.value(), dimension))
+                .collect()
+        };
+        let slope = (g(&moved(1.0))?.value() - g(&moved(-1.0))?.value()) / (2.0 * h);
+        if !(slope.is_finite() && slope != 0.0) {
+            return Err(MantraError::Unsupported(format!(
+                "the crossing at {value} has no rate along the flow: it is tangential and is \
+                 refused (issue #194)"
+            )));
+        }
+        let order = x
+            .iter()
+            .map(DualNumber::derivative_order)
+            .max()
+            .unwrap_or(1);
+        let mut delta = T::constant(0.0, dimension);
+        for _ in 0..=order.max(1) {
+            let shifted = flow(x, &tau0, &delta, order, &mut |y: &[T], t: &T| {
+                self.rhs(y, t, Side::AS_IS)
+            })?;
+            let residual = g(&shifted)?.subtract(&c);
+            delta = delta.subtract(&residual.scale(1.0 / slope));
+            // The stop fixes the value; only the derivatives of the instant move.
+            delta = delta.add(&T::constant(-delta.value(), dimension));
+        }
+        Ok(tau0.add(&delta))
     }
 
     /// `Phi+_{-delta}(J(Phi-_{delta}(x)))` at the instant `tau` (module docs), with `sides` what

@@ -63,7 +63,38 @@ pub enum ModelEventTrigger {
         rule: SemanticId,
         ordinal: u32,
     },
+    /// The crossings of `threshold` by a function of the compartment amounts (issue #194, stage 4):
+    /// each time `expression` reaches it in `direction`, located on the flow by root finding, never
+    /// sampled at a solver step. After a firing the rule is disarmed until `expression` has moved
+    /// back past the threshold by `hysteresis`. A tangential crossing (the function touching the
+    /// threshold, or crossing with a vanishing rate) is refused by name.
+    Threshold {
+        expression: Box<crate::Expression>,
+        threshold: EventValueSource,
+        direction: CrossingDirection,
+        /// How far back past the threshold the function must move before the rule rearms
+        /// (default 0: it rearms as soon as it is back on the near side).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hysteresis: Option<f64>,
+        /// How many points the root finder scans the subject's span at (default 256): a pair of
+        /// crossings closer together than one cell is not seen, which is a limit of the scan.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resolution: Option<u32>,
+    },
 }
+
+/// Which way a threshold is crossed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CrossingDirection {
+    /// From below to above.
+    Rising,
+    /// From above to below.
+    Falling,
+}
+
+/// The default scan resolution of a threshold trigger.
+pub const DEFAULT_THRESHOLD_RESOLUTION: u32 = 256;
 
 /// Which occurrences of a record anchor trigger a rule: the first, the `index`th (from 1), or each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -202,6 +233,13 @@ pub enum CompiledTrigger {
     Event {
         rule: usize,
         ordinal: u32,
+    },
+    Threshold {
+        expression: crate::Expression,
+        threshold: EventValueSource,
+        direction: CrossingDirection,
+        hysteresis: f64,
+        resolution: u32,
     },
 }
 
@@ -396,6 +434,74 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                     ordinal: *ordinal,
                 }
             }
+            ModelEventTrigger::Threshold {
+                expression,
+                threshold,
+                direction,
+                hysteresis,
+                resolution,
+            } => {
+                if plan.occasion_block.is_some()
+                    || plan.period_block.is_some()
+                    || !plan.group_chain.is_empty()
+                {
+                    return Err(refuse(
+                        &rule.id,
+                        "a threshold trigger is not supported together with group-, occasion- or \
+                         period-level random effects: its crossing is located on a subject's one \
+                         flow",
+                    ));
+                }
+                let value = serde_json::to_value(expression.as_ref())
+                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
+                let mut states = Vec::new();
+                let mut clocks = false;
+                walk_expression(&value, &mut states, &mut clocks);
+                if clocks {
+                    return Err(refuse(
+                        &rule.id,
+                        "a threshold expression reads the event time; it is a function of the \
+                         state and the parameters",
+                    ));
+                }
+                if states.is_empty() {
+                    return Err(refuse(
+                        &rule.id,
+                        "a threshold expression reads no compartment amount (`state`), so it \
+                         never crosses anything",
+                    ));
+                }
+                let model_compartments =
+                    &ode.compartments[..ode.compartments.len() - ode.quadratures];
+                if let Some(unknown) = states.iter().find(|id| !model_compartments.contains(id)) {
+                    return Err(refuse(
+                        &rule.id,
+                        format!("a threshold expression reads compartment {}, which the component does not declare", unknown.0),
+                    ));
+                }
+                check_value(&rule.id, threshold, "threshold", plan)?;
+                let hysteresis = hysteresis.unwrap_or(0.0);
+                if !(hysteresis.is_finite() && hysteresis >= 0.0) {
+                    return Err(refuse(
+                        &rule.id,
+                        format!("hysteresis {hysteresis} is not a finite non-negative number"),
+                    ));
+                }
+                let resolution = resolution.unwrap_or(DEFAULT_THRESHOLD_RESOLUTION);
+                if !(16..=100_000).contains(&resolution) {
+                    return Err(refuse(
+                        &rule.id,
+                        format!("resolution {resolution} is outside 16..=100000"),
+                    ));
+                }
+                CompiledTrigger::Threshold {
+                    expression: expression.as_ref().clone(),
+                    threshold: threshold.clone(),
+                    direction: *direction,
+                    hysteresis,
+                    resolution,
+                }
+            }
         };
         let lifecycle = rule.lifecycle.unwrap_or(RuleLifecycle::PerAnchor);
         let mut events = Vec::new();
@@ -412,7 +518,15 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
             if !units.contains(&spec.unit) {
                 units.push(spec.unit.clone());
             }
-            check_source_delay(&rule.id, &spec.delay, "delay", plan)?;
+            check_source_delay(
+                &rule.id,
+                &spec.delay,
+                "delay",
+                plan,
+                // A threshold's event may be at the crossing itself; every other trigger's is
+                // strictly after it.
+                matches!(trigger, CompiledTrigger::Threshold { .. }),
+            )?;
             check_action(&rule.id, &spec.action, plan, ode)?;
             let (count, series) = match &spec.repeat {
                 None => (1usize, None),
@@ -423,7 +537,7 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                             "`repeat.count` is 0; a series emits at least one event",
                         ));
                     }
-                    check_source_delay(&rule.id, &repeat.interval, "repeat interval", plan)?;
+                    check_source_delay(&rule.id, &repeat.interval, "repeat interval", plan, false)?;
                     if let DelaySource::Literal { value } = repeat.interval {
                         if value <= 0.0 {
                             return Err(refuse(
@@ -474,6 +588,32 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     })
 }
 
+/// The compartments an expression reads, and whether it reads the event time or a clock.
+fn walk_expression(value: &Value, states: &mut Vec<SemanticId>, clocks: &mut bool) {
+    match value {
+        Value::Object(map) => {
+            match map.get("op").and_then(Value::as_str) {
+                Some("state") => {
+                    if let Some(id) = map.get("id").and_then(Value::as_str) {
+                        states.push(SemanticId(id.to_owned()));
+                    }
+                }
+                Some(
+                    "time" | "time_since" | "time_until" | "nominal_time" | "regimen_cycle_time"
+                    | "phase" | "calendar" | "has_time_anchor",
+                ) => *clocks = true,
+                _ => {}
+            }
+            map.values()
+                .for_each(|v| walk_expression(v, states, clocks));
+        }
+        Value::Array(items) => items
+            .iter()
+            .for_each(|v| walk_expression(v, states, clocks)),
+        _ => {}
+    }
+}
+
 fn clock_anchor_name(anchor: &TimeAnchor) -> &'static str {
     match anchor {
         TimeAnchor::Dose { .. } => "dose",
@@ -494,13 +634,14 @@ fn check_source_delay(
     source: &DelaySource,
     what: &str,
     plan: &ExecutableModelPlan,
+    allow_zero: bool,
 ) -> Result<()> {
     match source {
         DelaySource::Literal { value } => {
             if !value.is_finite() {
                 return Err(refuse(rule, format!("{what} {value} is not finite")));
             }
-            if what == "delay" && *value <= 0.0 {
+            if what == "delay" && (*value < 0.0 || (*value == 0.0 && !allow_zero)) {
                 return Err(refuse(
                     rule,
                     format!(
@@ -790,6 +931,13 @@ fn reached_switch(rules: &[ModelEventRule], rule_id: &str, ordinal: usize) -> Re
             )
         }
         ModelEventTrigger::Event { .. } => unreachable!("the walk ends at a non-event trigger"),
+        ModelEventTrigger::Threshold { .. } => {
+            return Err(leaf_error(
+                rule_id,
+                "the chain starts at a threshold trigger, whose instant is located by root \
+                 finding and is not an anchored clock",
+            ));
+        }
     };
     let clock = |op: &str| json!({"op": op, "anchor": anchor, "select": select, "side": "after", "unit": unit_json});
     let term_json = |coefficient: f64, source: &DelaySource| -> Value {

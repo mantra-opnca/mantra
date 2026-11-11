@@ -120,6 +120,13 @@ pub fn schedule(rules: &[ModelEventRule], inputs: &Inputs<'_>) -> Result<Vec<Gen
                 }
                 chosen
             }
+            ModelEventTrigger::Threshold { .. } => {
+                return Err(format!(
+                    "rule {}: a threshold trigger is located by `threshold_decay_firings`, not \
+                     expanded as a schedule",
+                    rule.id.0
+                ))
+            }
             ModelEventTrigger::Event {
                 rule: parent,
                 ordinal,
@@ -287,4 +294,39 @@ pub fn decay(
         });
     }
     out
+}
+
+/// The crossings of a falling threshold `level` by the amount of `dA/dt = -k A` that a dose of
+/// `rescue` a `delay` after each crossing answers, in closed form. After the last dose (or the last
+/// firing) the amount is `S exp(-k (t - t_last))`, so the next crossing is `t_last + ln(S / level) /
+/// k`; the amount at the rescue is `level exp(-k delay) + rescue`. A rule that has fired rearms only
+/// once the amount is back at `level + hysteresis` or more, which on a decay is at the rescue dose or
+/// never. `start` is the (time, amount just after) of the supplied dose the course begins from. The
+/// firings up to `horizon`.
+pub fn threshold_decay_firings(
+    k: f64,
+    start: (f64, f64),
+    level: f64,
+    rescue: f64,
+    delay: f64,
+    hysteresis: f64,
+    horizon: f64,
+) -> Vec<f64> {
+    let mut firings = Vec::new();
+    let (mut at, mut amount) = start;
+    while amount > level {
+        let next = at + (amount / level).ln() / k;
+        if next > horizon {
+            break;
+        }
+        firings.push(next);
+        let rescued = level * (-k * delay).exp() + rescue;
+        if rescued < level + hysteresis {
+            // Disarmed for good: the amount never gets back to `level + hysteresis`.
+            break;
+        }
+        at = next + delay;
+        amount = rescued;
+    }
+    firings
 }

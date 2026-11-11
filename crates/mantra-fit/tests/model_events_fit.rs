@@ -79,3 +79,26 @@ fn a_plan_without_rules_is_not_affected() {
     )
     .is_ok());
 }
+
+#[test]
+fn a_fit_with_a_threshold_trigger_is_refused_by_name() {
+    let bytes = include_bytes!("../../../validation/model_events/fixtures/threshold.model.json");
+    let plan = load_model_package(bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let error = AnyFitConfig::resolve(
+        OptimizerKind::Rtr,
+        &plan,
+        &RuntimePolicy::default(),
+        &FitConfig::default(),
+        &LatentStructureSettings::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("threshold trigger") && error.contains("issue #194"),
+        "{error}"
+    );
+}

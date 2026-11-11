@@ -102,6 +102,38 @@ pub(crate) struct GeneratedEvent<T> {
     /// The source row of the record at the root of this event's trigger chain (`None` for the
     /// state start): whose occasion and period the event's parameters are read in.
     pub root_row: Option<usize>,
+    /// For an event whose time depends on a located threshold crossing: what its time is measured
+    /// from. Its `time` carries the located value only; the exact derivatives are found when the
+    /// solve reaches the crossing (stage 4).
+    pub lazy: Option<LazySpec<T>>,
+    pub status: GeneratedStatus,
+}
+
+/// What a located event's time is measured from.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum LazyBase {
+    /// The `firing`th located crossing of threshold rule `rule`.
+    Root { rule: usize, firing: usize },
+    /// Another generated event, by `(rule, ordinal, firing)`.
+    Event {
+        rule: usize,
+        ordinal: u32,
+        firing: u32,
+    },
+}
+
+/// A located event's time: `base` plus `delay`.
+#[derive(Debug, Clone)]
+pub(crate) struct LazySpec<T> {
+    pub base: LazyBase,
+    pub delay: T,
+}
+
+/// A located crossing of a threshold rule.
+#[derive(Debug, Clone)]
+pub(crate) struct LocatedRoot {
+    pub rule: usize,
+    pub time: f64,
     pub status: GeneratedStatus,
 }
 
@@ -110,6 +142,8 @@ pub(crate) struct GeneratedEvent<T> {
 pub(crate) struct GeneratedSchedule<T> {
     pub subject: String,
     pub events: Vec<GeneratedEvent<T>>,
+    /// The located threshold crossings, in rule order.
+    pub roots: Vec<LocatedRoot>,
 }
 
 /// The firing of a rule: the instant it was triggered at and where that came from.
@@ -117,6 +151,11 @@ struct Firing<T> {
     time: T,
     identity: TriggerIdentity,
     root_row: Option<usize>,
+    /// Set where the firing's time is a located crossing, or follows one.
+    lazy: Option<LazyBase>,
+    /// Whether the firing is a threshold's crossing (or, in a nested solve, its marker): an event
+    /// of such a rule may be at the crossing itself.
+    at_crossing: bool,
 }
 
 fn refuse_subject(subject: &SubjectEvents, rule: &str, why: impl std::fmt::Display) -> MantraError {
@@ -132,8 +171,9 @@ pub(crate) fn resolve_schedule<T: DualNumber>(
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
-    resolve_schedule_in(plan, subject, fixed, &|_| random.clone())
+    resolve_schedule_in(plan, subject, fixed, &|_| random.clone(), solver)
 }
 
 /// [`resolve_schedule`] where the random effects a firing reads depend on where its trigger sits:
@@ -146,6 +186,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
     random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
+    solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
     let rules = &plan.model_events.rules;
     let initial_random = random_at(None);
@@ -154,7 +195,14 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         .chain(initial_random.values())
         .next()
         .map_or(0, DualNumber::dimension);
-    let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
+    // A runtime probe reads the state and is no record of the subject: it neither bounds the
+    // horizon nor ties with an event.
+    let last = subject
+        .events
+        .iter()
+        .filter(|record| !is_runtime_record(record))
+        .map(|record| record.time)
+        .fold(f64::NEG_INFINITY, f64::max);
     let start = subject.state_start();
     let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel else {
         return Err(MantraError::Unsupported(
@@ -162,11 +210,52 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         ));
     };
     let no_state = BTreeMap::new();
+    // The crossings of every threshold rule, located on the subject's flow (stage 4): values only;
+    // the derivatives of each are found when the solve reaches it.
+    let located: Vec<Vec<f64>> = if rules
+        .iter()
+        .any(|rule| matches!(rule.trigger, CompiledTrigger::Threshold { .. }))
+    {
+        let constants =
+            |map: &BTreeMap<SemanticId, T>| -> BTreeMap<SemanticId, mantra_model::ForwardValue> {
+                map.iter()
+                    .map(|(id, value)| {
+                        (
+                            id.clone(),
+                            mantra_model::ForwardValue::constant(value.value(), 0),
+                        )
+                    })
+                    .collect()
+            };
+        crate::model_events_locate::locate_thresholds(
+            plan,
+            subject,
+            &constants(fixed),
+            &constants(&initial_random),
+            solver,
+        )?
+    } else {
+        Vec::new()
+    };
+    let mut roots: Vec<LocatedRoot> = Vec::new();
     let mut generated: Vec<GeneratedEvent<T>> = Vec::new();
     // The firings each rule's events cause, by rule position, for a rule triggered by an event.
     let mut emitted: Vec<Vec<GeneratedEvent<T>>> = Vec::new();
     for rule in rules {
-        let firings = firings_of(plan, subject, rule, &emitted, dimension, start)?;
+        let firings = firings_of(plan, subject, rule, &emitted, &located, dimension, start)?;
+        for firing in firings.iter() {
+            if matches!(firing.lazy, Some(LazyBase::Root { .. })) {
+                roots.push(LocatedRoot {
+                    rule: rule.position,
+                    time: firing.time.value(),
+                    status: if firing.time.value() > last {
+                        GeneratedStatus::BeyondHorizon
+                    } else {
+                        GeneratedStatus::Applied
+                    },
+                });
+            }
+        }
         let mut mine: Vec<GeneratedEvent<T>> = Vec::new();
         for (firing_index, firing) in firings.iter().enumerate() {
             let random = random_at(firing.root_row);
@@ -176,7 +265,10 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
             for spec in &rule.events {
                 let delay = delay_of(rule, spec, &value_of, dimension, subject)?;
                 let time = firing.time.add(&delay);
-                if !time.value().is_finite() || time.value() <= firing.time.value() {
+                let at_crossing = firing.at_crossing && time.value() == firing.time.value();
+                if !time.value().is_finite()
+                    || (time.value() <= firing.time.value() && !at_crossing)
+                {
                     return Err(refuse_subject(
                         subject,
                         &rule.id.0,
@@ -205,6 +297,10 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                     effect,
                     trigger: firing.identity.clone(),
                     root_row: firing.root_row,
+                    lazy: firing.lazy.clone().map(|base| LazySpec {
+                        base,
+                        delay: delay.clone(),
+                    }),
                     status,
                 });
             }
@@ -289,7 +385,20 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     Ok(GeneratedSchedule {
         subject: subject.subject.0.clone(),
         events: generated,
+        roots,
     })
+}
+
+/// A record a nested solve adds to read or mark the trajectory (a probe, a threshold's marker): no
+/// record of the subject, so no generated event ties with it.
+fn is_runtime_record(record: &mantra_data::EventRecord) -> bool {
+    match &record.event {
+        mantra_data::EventKind::AnalysisProbe { .. } => true,
+        mantra_data::EventKind::SeriesEvent { series, .. } => {
+            series.starts_with(crate::model_events_locate::MARKER_PREFIX)
+        }
+        _ => false,
+    }
 }
 
 /// The instants of the supplied records that a generated event may not share, each with what it is.
@@ -300,6 +409,7 @@ fn supplied_instants(
     let mut instants: Vec<(f64, String)> = subject
         .events
         .iter()
+        .filter(|record| !is_runtime_record(record))
         .map(|record| {
             (
                 record.time,
@@ -341,6 +451,7 @@ fn firings_of<T: DualNumber>(
     subject: &SubjectEvents,
     rule: &CompiledRule,
     emitted: &[Vec<GeneratedEvent<T>>],
+    located: &[Vec<f64>],
     dimension: usize,
     start: f64,
 ) -> Result<Vec<Firing<T>>> {
@@ -354,7 +465,34 @@ fn firings_of<T: DualNumber>(
                 parent: None,
             },
             root_row: None,
+            lazy: None,
+            at_crossing: false,
         }]),
+        CompiledTrigger::Threshold { .. } => {
+            let mut times = located.get(rule.position).cloned().unwrap_or_default();
+            if rule.lifecycle == RuleLifecycle::Once {
+                times.truncate(1);
+            }
+            Ok(times
+                .into_iter()
+                .enumerate()
+                .map(|(k, time)| Firing {
+                    time: T::constant(time, dimension),
+                    identity: TriggerIdentity {
+                        kind: "threshold".into(),
+                        source_row: None,
+                        time,
+                        parent: None,
+                    },
+                    root_row: None,
+                    lazy: Some(LazyBase::Root {
+                        rule: rule.position,
+                        firing: k,
+                    }),
+                    at_crossing: true,
+                })
+                .collect())
+        }
         CompiledTrigger::Record { anchor, select } => {
             let positional = !matches!(select, RecordSelect::Named(RecordSelectName::Each));
             let selection = if positional {
@@ -391,6 +529,13 @@ fn firings_of<T: DualNumber>(
                         parent: None,
                     },
                     root_row: row,
+                    lazy: None,
+                    // A threshold's marker in a nested solve stands for the crossing itself.
+                    at_crossing: matches!(
+                        anchor,
+                        TimeAnchor::Marker { series }
+                            if series.starts_with(crate::model_events_locate::MARKER_PREFIX)
+                    ),
                 })
                 .collect())
         }
@@ -414,6 +559,12 @@ fn firings_of<T: DualNumber>(
                         }),
                     },
                     root_row: event.root_row,
+                    lazy: event.lazy.as_ref().map(|_| LazyBase::Event {
+                        rule: event.rule,
+                        ordinal: event.ordinal,
+                        firing: event.firing,
+                    }),
+                    at_crossing: false,
                 })
                 .collect();
             if rule.lifecycle == RuleLifecycle::Once {
@@ -560,6 +711,10 @@ pub struct GeneratedEventRecord {
     /// coordinates (first order), empty for a time that moves with none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub time_gradient: Vec<f64>,
+    /// True where the event follows a located threshold crossing: its time is the located value,
+    /// and its derivatives are found inside a solve (they are not listed here).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub time_located: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub administration: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -590,11 +745,12 @@ impl<T: DualNumber> GeneratedSchedule<T> {
                     priority: event.priority,
                     trigger: event.trigger.clone(),
                     status: event.status,
-                    time_gradient: if event.time.has_derivatives() {
+                    time_gradient: if event.lazy.is_none() && event.time.has_derivatives() {
                         event.time.gradient_vector()
                     } else {
                         Vec::new()
                     },
+                    time_located: event.lazy.is_some(),
                     administration: None,
                     amount: None,
                     bioavailability: None,
@@ -715,6 +871,7 @@ pub fn trace_population(
                 CompiledTrigger::StateStart => "state_start".into(),
                 CompiledTrigger::Record { .. } => "record".into(),
                 CompiledTrigger::Event { .. } => "event".into(),
+                CompiledTrigger::Threshold { .. } => "threshold".into(),
             },
             events: rule.events.len(),
         })
@@ -731,7 +888,13 @@ pub fn trace_population(
             crate::covariates::bind_subject_covariates(plan, subject).and_then(|bound| {
                 let bound_plan = bound.as_ref().unwrap_or(plan);
                 let (fixed, random) = crate::ode::seed_fixed_and_random(bound_plan, &eta);
-                resolve_schedule(bound_plan, subject, &fixed, &random)
+                resolve_schedule(
+                    bound_plan,
+                    subject,
+                    &fixed,
+                    &random,
+                    mantra_model::GenericOdeSolverPolicy::default(),
+                )
             });
         match resolved {
             Ok(schedule) => {

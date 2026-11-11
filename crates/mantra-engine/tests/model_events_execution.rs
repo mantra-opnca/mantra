@@ -651,7 +651,19 @@ fn every_public_entry_point_carries_the_events_or_refuses_by_name() {
         .compile()
         .unwrap();
     let twin_subject = events_with(vec![dose_record(tau, 5.0, 100)], &[]);
-    let subject = subject();
+
+    sweep_entries(&rules_plan, &subject(), &twin_plan, &twin_subject, 2);
+}
+
+/// Every public subject-level solve run on `rules_plan` either equals the same solve of the
+/// explicit twin, or refuses by name; at least `refusals` of them must refuse.
+fn sweep_entries(
+    rules_plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    twin_plan: &ExecutableModelPlan,
+    twin_subject: &SubjectEvents,
+    refusals: usize,
+) {
     let policy = integrator();
     let eta = ETA.to_vec();
     let directions = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
@@ -773,7 +785,7 @@ fn every_public_entry_point_carries_the_events_or_refuses_by_name() {
     let _ = eta;
     let mut refused_by_name = 0;
     for (name, run) in &entries {
-        match run(&rules_plan, &subject) {
+        match run(rules_plan, subject) {
             Err(error) => {
                 assert!(
                     error.to_string().contains("model-triggered events"),
@@ -782,7 +794,7 @@ fn every_public_entry_point_carries_the_events_or_refuses_by_name() {
                 refused_by_name += 1;
             }
             Ok(with_rules) => {
-                let explicit = run(&twin_plan, &twin_subject)
+                let explicit = run(twin_plan, twin_subject)
                     .unwrap_or_else(|e| panic!("{name}'s explicit twin failed: {e}"));
                 assert_eq!(with_rules.len(), explicit.len(), "{name}");
                 for (a, b) in with_rules.iter().zip(&explicit) {
@@ -1423,5 +1435,334 @@ fn the_truncated_derivative_scope_is_refused_by_name() {
     assert!(
         error.contains("truncated derivative scope") && error.contains("#194"),
         "{error}"
+    );
+}
+
+// ---- Threshold triggers (stage 4) ----
+
+const THRESHOLD: &[u8] =
+    include_bytes!("../../../validation/model_events/fixtures/threshold.model.json");
+
+fn threshold_subject() -> SubjectEvents {
+    let mut records = vec![dose_record(0.0, 100.0, 0)];
+    for (row, time) in [
+        1.0, 2.0, 3.5, 5.0, 6.5, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0,
+    ]
+    .iter()
+    .enumerate()
+    {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+/// `dA/dt = -k A`, 100 at 0 and a 60 mg dose each time `A` falls to 20: the crossings are at
+/// `ln(5)/k` and every `ln(4)/k` after it, and `A = 80 exp(-k (t - t_n))` after the `n`th.
+fn threshold_amount(t: f64, eta_k: f64) -> f64 {
+    let k = 0.3 * math::exp(eta_k);
+    let first = math::ln(5.0) / k;
+    if t < first {
+        return 100.0 * math::exp(-k * t);
+    }
+    let period = math::ln(4.0) / k;
+    let n = ((t - first) / period).floor();
+    80.0 * math::exp(-k * (t - first - n * period))
+}
+
+#[test]
+fn a_threshold_crossing_is_located_and_its_derivatives_are_exact() {
+    let plan = compile(THRESHOLD);
+    let subject = threshold_subject();
+    let rows =
+        simulate_subject_with_second_order_sensitivities(&plan, &subject, &ETA, integrator())
+            .unwrap();
+    assert_eq!(rows.len(), 12);
+    for row in rows {
+        let t = row.prediction.time;
+        let exact = threshold_amount(t, ETA[0]);
+        assert!(
+            (row.prediction.prediction - exact).abs() <= 1e-5 * exact,
+            "A({t}) = {} against {exact}",
+            row.prediction.prediction
+        );
+        let h = 1e-5;
+        let fd = (threshold_amount(t, ETA[0] + h) - threshold_amount(t, ETA[0] - h)) / (2.0 * h);
+        let got = row.eta_gradient[0];
+        assert!(
+            (got - fd).abs() <= 1e-4 * (1.0 + fd.abs()),
+            "dA/dETA_K at {t}: {got} against {fd}"
+        );
+        let h2 = 1e-3;
+        let fd2 = (threshold_amount(t, ETA[0] + h2) - 2.0 * threshold_amount(t, ETA[0])
+            + threshold_amount(t, ETA[0] - h2))
+            / (h2 * h2);
+        assert!(
+            (row.eta_hessian[0][0] - fd2).abs() <= 5e-4 * (1.0 + fd2.abs()),
+            "d2A/dETA_K2 at {t}: {} against {fd2}",
+            row.eta_hessian[0][0]
+        );
+        // ETA_T moves nothing here.
+        assert_eq!(row.eta_gradient[1], 0.0);
+    }
+}
+
+fn threshold_variant(change: impl FnOnce(&mut Value)) -> ExecutableModelPlan {
+    let mut model: Value = serde_json::from_slice(THRESHOLD).unwrap();
+    change(&mut model["scientific_model"]["model_events"][0]);
+    load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn located_times(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Vec<f64> {
+    let population = mantra_data::SegmentedPopulation {
+        subjects: vec![subject.clone()],
+        ..population_shell()
+    };
+    let at_eta = std::iter::once(("1".to_string(), ETA.to_vec())).collect();
+    let trace = mantra_engine::model_events::trace_population(plan, &population, &at_eta).unwrap();
+    assert_eq!(
+        trace.subjects[0].status, "resolved",
+        "{:?}",
+        trace.subjects[0].refusal
+    );
+    // The events the solve applies; one after the last record is traced as beyond the horizon.
+    trace.subjects[0]
+        .events
+        .iter()
+        .filter(|e| e.status == mantra_engine::model_events::GeneratedStatus::Applied)
+        .map(|e| e.time)
+        .collect()
+}
+
+fn population_shell() -> mantra_data::SegmentedPopulation {
+    let document: CanonicalEventDocument = serde_json::from_slice(EVENTS).unwrap();
+    compile_event_document(&document).unwrap()
+}
+
+#[test]
+fn the_located_crossings_equal_the_oracles_closed_form() {
+    let subject = threshold_subject();
+    let (k, _) = rates(ETA);
+    for (delay, hysteresis) in [(0.0, 0.0), (3.0, 0.0), (3.0, 10.0), (3.0, 100.0)] {
+        let plan = threshold_variant(|rule| {
+            rule["events"][0]["delay"] = json!({"source": "literal", "value": delay});
+            if hysteresis > 0.0 {
+                rule["trigger"]["hysteresis"] = json!(hysteresis);
+            }
+        });
+        // The rule's event times are the crossings plus the delay.
+        let events = located_times(&plan, &subject);
+        let firings = mantra_reference::model_events::threshold_decay_firings(
+            k,
+            (0.0, 100.0),
+            20.0,
+            60.0,
+            delay,
+            hysteresis,
+            20.0,
+        );
+        let expected: Vec<f64> = firings
+            .iter()
+            .map(|t| t + delay)
+            .filter(|t| *t <= 20.0)
+            .collect();
+        assert_eq!(
+            events.len(),
+            expected.len(),
+            "delay {delay}, hysteresis {hysteresis}: {events:?} against {expected:?}"
+        );
+        for (got, want) in events.iter().zip(&expected) {
+            assert!(
+                (got - want).abs() <= 1e-7,
+                "delay {delay}, hysteresis {hysteresis}: {got} against {want}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_once_rule_fires_at_its_first_crossing_only() {
+    let plan = threshold_variant(|rule| rule["lifecycle"] = json!("once"));
+    let events = located_times(&plan, &threshold_subject());
+    assert_eq!(events.len(), 1, "{events:?}");
+}
+
+#[test]
+fn a_function_that_jumps_across_the_threshold_at_a_record_is_refused_by_name() {
+    // A rising threshold on `A` sees every supplied dose jump across it.
+    let plan = threshold_variant(|rule| {
+        rule["trigger"]["direction"] = json!("rising");
+        rule["trigger"]["threshold"] = json!({"source": "literal", "value": 100.0});
+    });
+    let mut records = vec![dose_record(0.0, 100.0, 0), dose_record(6.0, 100.0, 1)];
+    for (row, time) in [1.0, 3.0, 8.0, 10.0].iter().enumerate() {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 2,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let error = refused(&plan, &subject);
+    assert!(
+        error.contains("jumps there") && error.contains("source row 1"),
+        "{error}"
+    );
+}
+
+// A depot and a central compartment: `A0' = -ka A0`, `A1' = ka A0 - ke A1`, `ke = KE exp(ETA_K)`,
+// 100 into the depot at 0, and a rule that gives 10 into the central compartment each time it
+// rises through 20.
+const TWO_COMPARTMENT: &[u8] =
+    include_bytes!("../../../validation/model_events/fixtures/threshold_rising.model.json");
+
+fn two_compartment_subject() -> SubjectEvents {
+    // 100 mg extravascular into the depot.
+    let mut records = vec![
+        json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+                                  "kind": "dose", "administration": "extravascular",
+                                  "amount": 100.0}),
+    ];
+    for (row, time) in [0.25, 0.5, 2.0, 4.0, 6.0, 9.0, 12.0].iter().enumerate() {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0)
+}
+
+/// The central amount `A1(t)` of the two-compartment course, with the rescue of 10 at the rising
+/// crossing of 20, in closed form for `eta_k`.
+fn rising_amount(t: f64, eta_k: f64) -> f64 {
+    let ka = 1.2;
+    let ke = 0.3 * math::exp(eta_k);
+    let central = |t: f64| 100.0 * ka / (ka - ke) * (math::exp(-ke * t) - math::exp(-ka * t));
+    // The crossing: the first time the central amount reaches 20, by bisection to rounding.
+    let (mut lo, mut hi) = (0.0, (ka / ke).ln() / (ka - ke));
+    for _ in 0..200 {
+        let middle = 0.5 * (lo + hi);
+        if central(middle) < 20.0 {
+            lo = middle;
+        } else {
+            hi = middle;
+        }
+    }
+    let crossing = 0.5 * (lo + hi);
+    let mut value = central(t);
+    if t >= crossing {
+        value += 10.0 * math::exp(-ke * (t - crossing));
+    }
+    value
+}
+
+#[test]
+fn a_rising_threshold_is_located_and_its_derivatives_are_exact() {
+    let plan = compile(TWO_COMPARTMENT);
+    let subject = two_compartment_subject();
+    let eta = [0.1, 0.1];
+    let rows =
+        simulate_subject_with_second_order_sensitivities(&plan, &subject, &eta, integrator())
+            .unwrap();
+    for row in rows {
+        let t = row.prediction.time;
+        let exact = rising_amount(t, eta[0]);
+        assert!(
+            (row.prediction.prediction - exact).abs() <= 1e-5 * (1.0 + exact),
+            "A1({t}) = {} against {exact}",
+            row.prediction.prediction
+        );
+        let h = 1e-5;
+        let fd = (rising_amount(t, eta[0] + h) - rising_amount(t, eta[0] - h)) / (2.0 * h);
+        assert!(
+            (row.eta_gradient[0] - fd).abs() <= 1e-4 * (1.0 + fd.abs()),
+            "dA1/dETA_K at {t}: {} against {fd}",
+            row.eta_gradient[0]
+        );
+        let h2 = 1e-3;
+        let fd2 = (rising_amount(t, eta[0] + h2) - 2.0 * rising_amount(t, eta[0])
+            + rising_amount(t, eta[0] - h2))
+            / (h2 * h2);
+        assert!(
+            (row.eta_hessian[0][0] - fd2).abs() <= 1e-3 * (1.0 + fd2.abs()),
+            "d2A1/dETA_K2 at {t}: {} against {fd2}",
+            row.eta_hessian[0][0]
+        );
+    }
+}
+
+#[test]
+fn every_public_entry_point_also_carries_a_located_threshold_or_refuses_by_name() {
+    let rules_plan = compile(THRESHOLD);
+    let (k, _) = rates(ETA);
+    let mut twin_model: Value = serde_json::from_slice(THRESHOLD).unwrap();
+    twin_model["scientific_model"]["model_events"] = json!([]);
+    let twin_plan = load_model_package(&serde_json::to_vec(&twin_model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    // The twin lists the rescue doses at the closed-form crossings.
+    let firings = mantra_reference::model_events::threshold_decay_firings(
+        k,
+        (0.0, 100.0),
+        20.0,
+        60.0,
+        0.0,
+        0.0,
+        20.0,
+    );
+    let mut document: Value =
+        serde_json::to_value(&serde_json::from_slice::<Value>(EVENTS).unwrap()).unwrap();
+    let mut records = vec![dose_record(0.0, 100.0, 0)];
+    for (row, time) in [
+        1.0, 2.0, 3.5, 5.0, 6.5, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0,
+    ]
+    .iter()
+    .enumerate()
+    {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    for (index, time) in firings.iter().enumerate() {
+        records.push(dose_record(*time, 60.0, 500 + index));
+    }
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let twin_subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    sweep_entries(
+        &rules_plan,
+        &threshold_subject(),
+        &twin_plan,
+        &twin_subject,
+        2,
     );
 }
