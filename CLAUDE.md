@@ -679,9 +679,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   name where a margin within `GUARD_MARGIN` (1e-6) would flip it; a `set` or breakpoint may sit at its trigger's
   instant (the total order gains the trigger record's place). A generated dose value may read the state with a
   declared `state_read` (`at_trigger`, captured where the solve applies the trigger; `before_application`, read
-  inside the jump at its moving instant), exact at every order. Guards, registers and thresholds are refused on
-  occasion- and period-level plans (a group's effects are constant over a member, so group plans decide on the
-  member's flow), and a held dose is a bioavailability of 0 (amounts stay positive, #99).
+  inside the jump at its moving instant), exact at every order. On a group-level plan the decisions are made on
+  each member's flow; on an occasion- or period-level plan the rounds solve the occasion-aware loop, a step read
+  under the effects in force where it starts and a chain rooted at a crossing reading those at its instant
+  (`model_events::ChainRoot`), and a held dose is a bioavailability of 0 (amounts stay positive, #99).
   `mantra simulate --guard-reads measured` reads the prediction with a residual draw (shared with the record at
   that instant, every record then drawn on its own stream), `--supplied-draws` (`mantra.simulation-draws/v1alpha1`)
   fixes random effects and residual draws; the report records each subject's events and guard decisions. A

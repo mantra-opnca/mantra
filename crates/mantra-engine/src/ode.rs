@@ -5495,6 +5495,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_and_group(
     // Issue #100: when `Some`, an `EventKind::AnalysisProbe` record pushes a `TrajectoryPoint`
     // read under the occasion/period pair in force at the probe, instead of a `Prediction`.
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    // Issue #326: a decision round's watcher, shown every accepted step's dense output.
+    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Prediction>> {
     let group_dim = model.group_dimension();
     if group.len() != group_dim {
@@ -5648,7 +5650,15 @@ per occasion group, not per (occasion, period) pair"
         &seed_random,
         &mut breakpoints,
         solver,
+        &crate::model_events_detect::OccasionSolve {
+            latent: latent.to_vec(),
+            group: group_vector.to_vec(),
+        },
     )?;
+    // The registers each dose value reads (issue #326).
+    if let Some(jumps) = &jumps {
+        scheduler.set_registers(jumps.register_rows());
+    }
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105), never carried from an earlier occasion or period.
     let initial = model.initial_state_forward(&fixed, &random, 0, subject.state_start())?;
@@ -5679,7 +5689,7 @@ per occasion group, not per (occasion, period) pair"
                 solver.value_only,
                 solver.tolerances,
                 &smooth,
-                None,
+                crate::model_events_detect::again(&mut watch),
             )?;
             if let Some(jumps) = &jumps {
                 jumps.cross_due(
@@ -5715,7 +5725,7 @@ per occasion group, not per (occasion, period) pair"
                 solver.value_only,
                 solver.tolerances,
                 &smooth,
-                None,
+                crate::model_events_detect::again(&mut watch),
             )?;
             active_group = groups[i];
             active_period_group = periods[i];
@@ -5744,7 +5754,7 @@ per occasion group, not per (occasion, period) pair"
                 &random,
                 solver.value_only,
                 solver.tolerances,
-                None,
+                crate::model_events_detect::again(&mut watch),
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -5780,7 +5790,7 @@ per occasion group, not per (occasion, period) pair"
             solver.value_only,
             solver.tolerances,
             &smooth,
-            None,
+            crate::model_events_detect::again(&mut watch),
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
             let baseline = crate::initial_state::InitialState::constant(
@@ -5835,6 +5845,43 @@ per occasion group, not per (occasion, period) pair"
         .collect())
 }
 
+/// One value-only solve of an occasion-level subject with `watch` shown every accepted step
+/// (issue #326): a decision round on the occasion-aware loop, its occasion and period schedules
+/// built from `subject` as the round sees it.
+pub(crate) fn simulate_subject_ode_occasion_aware_watched(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    latent: &[f64],
+    group: &[f64],
+    solver: GenericOdeSolverPolicy,
+    watch: &mut dyn crate::model_events_detect::DenseStep,
+) -> Result<()> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation("an occasion-aware decision round needs an occasion block".into())
+    })?;
+    let schedule = crate::occasions::build_subject_schedule(&block.rule, subject)?;
+    let periods = match &model.period_block {
+        Some(period) => Some(crate::occasions::build_subject_period_schedule(
+            &schedule,
+            &period.rule,
+            subject,
+        )?),
+        None => None,
+    };
+    simulate_subject_ode_occasion_aware_forward_and_group(
+        model,
+        subject,
+        &schedule,
+        periods.as_ref(),
+        latent,
+        group,
+        solver,
+        None,
+        Some(watch),
+    )
+    .map(|_| ())
+}
+
 /// The jumps of a subject's generated events under an occasion-aware loop (issue #194), or `None`
 /// for a model that declares no rule: each event is resolved under the occasion and period of the
 /// record that triggers its chain, and reaches the solve as a stop and an exact jump. A tie of a
@@ -5851,6 +5898,7 @@ fn occasion_generated_jumps<T: DualNumber>(
     seed_random: &dyn Fn(usize, usize) -> BTreeMap<SemanticId, T>,
     breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
     solver: GenericOdeSolverPolicy,
+    occasion: &crate::model_events_detect::OccasionSolve,
 ) -> Result<Option<crate::switch_jumps::Jumps<T>>> {
     if model.model_events.is_empty() {
         return Ok(None);
@@ -5866,14 +5914,30 @@ fn occasion_generated_jumps<T: DualNumber>(
         lowered.groups.first().copied().unwrap_or(0),
         periods.first().copied().unwrap_or(0),
     );
-    let schedule = crate::model_events::resolve_schedule_in(
+    // The (occasion, period) pair in force at an instant: the last record's at or before it
+    // (issue #326: a located crossing reads the effects in force where it falls).
+    let pair_at = |time: f64| {
+        let count = lowered
+            .events
+            .events
+            .partition_point(|record| record.time <= time);
+        count
+            .checked_sub(1)
+            .map_or(first, |index| (lowered.groups[index], periods[index]))
+    };
+    let schedule = crate::model_events::resolve_occasion_schedule(
         model,
         subject,
         fixed,
-        &|row| {
-            let (group, period) = row
-                .and_then(|row| context.get(&row).copied())
-                .unwrap_or(first);
+        occasion,
+        &|root| {
+            let (group, period) = match root {
+                crate::model_events::ChainRoot::Start => first,
+                crate::model_events::ChainRoot::Row(row) => {
+                    context.get(&row).copied().unwrap_or(first)
+                }
+                crate::model_events::ChainRoot::Time(time) => pair_at(time),
+            };
             seed_random(group, period)
         },
         solver,
@@ -10764,7 +10828,15 @@ window; use the full scope"
         &seed_random,
         &mut breakpoints,
         solver,
+        &crate::model_events_detect::OccasionSolve {
+            latent: latent.to_vec(),
+            group: group.to_vec(),
+        },
     )?;
+    // The registers each dose value reads (issue #326).
+    if let Some(jumps) = &jumps {
+        scheduler.set_registers(jumps.register_rows());
+    }
     // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
     // and at every reset (issue #105). `random` is already at the pass's global width, so no
     // embedding is needed.

@@ -113,11 +113,13 @@ one realization (one replicate). Such a simulation's report records each subject
 and guard decisions (`model_events`), and its bundle the request (`draws.json`). Evaluation and
 fitting always read the prediction.
 
-Guards and registers are refused on plans with occasion- or period-level random effects, whose
-effects change along a subject's flow. A group's are constant over each member, so on a group-level
-plan the decisions are made on the member's one flow (issue #326,
-`a_group_effect_moves_the_guarded_regimen_as_the_subject_effect_does`). A fit of a plan with a guard reads the prediction ("Fits",
-under threshold triggers below).
+On a group-level plan a group's effects are constant over each member, so the decisions are made on
+the member's one flow (issue #326, `a_group_effect_moves_the_guarded_regimen_as_the_subject_effect_does`).
+On an occasion- or period-level plan the decision rounds solve the occasion-aware loop, and a guard
+is decided under the effects in force at its record or instant
+(`an_occasion_level_plan_decides_its_guards_on_the_occasion_aware_loop`); the occasion loops read
+each dose value's registers at its record as the single-level ones do. A fit of a plan with a guard
+reads the prediction ("Fits", under threshold triggers below).
 `crates/mantra-engine/tests/model_events_guards.rs` holds a monitored regimen (hold above a limit,
 resume at a stepped-down dose) against `mantra_reference::model_events::held_decay`, the margin
 refusal, and each state read against its closed form.
@@ -179,11 +181,14 @@ solve a segment of no length). What
 is seen is what the integrator's dense output resolves at the decision tolerance; #194's uniform scan,
 which missed two crossings within one of its cells and a crossing in the first cell after a jump, is
 gone, and with it the `resolution` field (a package that declares one is refused as an unknown field).
-A threshold is refused together with occasion- or period-level random effects (its crossing is
-located on a subject's one flow, along which those effects change); on a group-level plan it is
-located on each member's flow (issue #326,
-`a_threshold_level_that_moves_with_a_group_effect_is_located_and_differentiated`). A dose or reset
-value that reads the state declares its `state_read` (above).
+A threshold on a group-level plan is located on each member's flow (issue #326,
+`a_threshold_level_that_moves_with_a_group_effect_is_located_and_differentiated`). On an occasion-
+or period-level plan it is located on the occasion-aware loop, each step read under the effects in
+force where it starts, so a level that moves with an occasion's effect changes at the occasion's
+first record (a change that puts the function across the threshold there is a jump, refused as
+any other), and a crossing's chain reads the effects in force at the crossing
+(`a_threshold_level_that_moves_with_an_occasion_effect_is_located_in_each_occasion`). A dose or
+reset value that reads the state declares its `state_read` (above).
 
 **Fits (issue #326).** `mantra fit` and `mantra uncertainty` fit a model with thresholds or guards
 (single level, `LaplaceContinuous`, `rtr`): each evaluation decides the events on the trajectory at

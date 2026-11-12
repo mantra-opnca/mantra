@@ -175,6 +175,16 @@ pub enum GeneratedStatus {
     BeyondHorizon,
 }
 
+/// Where a chain of generated events is rooted, and so which random effects its events read
+/// (issues #194, #326): the state start, a supplied record, or an instant (a located crossing, or
+/// a decision round's marker of one), whose occasion and period are those in force there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ChainRoot {
+    Start,
+    Row(usize),
+    Time(f64),
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct GeneratedEvent<T> {
     pub rule: usize,
@@ -186,9 +196,9 @@ pub(crate) struct GeneratedEvent<T> {
     pub time: T,
     pub effect: GeneratedEffect<T>,
     pub trigger: TriggerIdentity,
-    /// The source row of the record at the root of this event's trigger chain (`None` for the
-    /// state start): whose occasion and period the event's parameters are read in.
-    pub root_row: Option<usize>,
+    /// The root of this event's trigger chain: whose occasion and period the event's parameters
+    /// are read in.
+    pub root: ChainRoot,
     /// For an event whose time depends on a located threshold crossing: what its time is measured
     /// from. Its `time` carries the located value only; the exact derivatives are found when the
     /// solve reaches the crossing (stage 4).
@@ -378,7 +388,7 @@ pub(crate) struct GeneratedSchedule<T> {
 struct Firing<T> {
     time: T,
     identity: TriggerIdentity,
-    root_row: Option<usize>,
+    root: ChainRoot,
     /// Set where the firing's time is a located crossing, or follows one.
     lazy: Option<LazyBase>,
     /// Whether the firing is a threshold's crossing (or, in a nested solve, its marker): an event
@@ -407,19 +417,44 @@ pub(crate) fn resolve_schedule<T: DualNumber>(
 }
 
 /// [`resolve_schedule`] where the random effects a firing reads depend on where its trigger sits:
-/// `random_at(Some(row))` is the map in force at the record of source row `row` (its occasion and
-/// period under an occasion-level plan), `random_at(None)` the one at the state start. A firing
+/// `random_at(ChainRoot::Row(row))` is the map in force at the record of source row `row` (its
+/// occasion and period under an occasion-level plan), `ChainRoot::Time(t)` the one in force at
+/// `t` (a located crossing), `ChainRoot::Start` the one at the state start. A firing
 /// triggered by an earlier generated event reads the map of the firing at the root of its chain, so
 /// a chain is evaluated under one occasion's parameters (issue #194, stage 3).
 pub(crate) fn resolve_schedule_in<T: DualNumber>(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
-    random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<GeneratedSchedule<T>> {
+    resolve_schedule_with(plan, subject, fixed, random_at, None, solver)
+}
+
+/// [`resolve_schedule_in`] for an occasion-level subject (issue #326): its decisions are made on
+/// the occasion-aware loop at the latent values `occasion` holds.
+pub(crate) fn resolve_occasion_schedule<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    occasion: &crate::model_events_detect::OccasionSolve,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<GeneratedSchedule<T>> {
+    resolve_schedule_with(plan, subject, fixed, random_at, Some(occasion), solver)
+}
+
+fn resolve_schedule_with<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
+    occasion: Option<&crate::model_events_detect::OccasionSolve>,
     solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
     let rules = &plan.model_events.rules;
-    let initial_random = random_at(None);
+    let initial_random = random_at(ChainRoot::Start);
     let dimension = fixed
         .values()
         .chain(initial_random.values())
@@ -458,11 +493,12 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                         })
                         .collect::<BTreeMap<_, _>>()
                 };
-                let (located, log, _) = crate::model_events_detect::decide_subject(
+                let (located, log, _) = crate::model_events_detect::decide_subject_in(
                     plan,
                     subject,
                     &constants(fixed),
-                    &constants(&initial_random),
+                    &|root| constants(&random_at(root)),
+                    occasion,
                     solver,
                 )?;
                 (located, std::borrow::Cow::Owned(log))
@@ -577,7 +613,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         }
         let mut mine: Vec<GeneratedEvent<T>> = Vec::new();
         for (firing_index, firing) in firings.iter().enumerate() {
-            let random = random_at(firing.root_row);
+            let random = random_at(firing.root);
             let value_of = |id: &SemanticId| -> Result<T> {
                 plan.evaluate_individual_with_state(id, fixed, &random, &no_state)
             };
@@ -618,7 +654,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                     // Resolved below, in the total order, with the registers in force.
                     effect: GeneratedEffect::Breakpoint,
                     trigger: firing.identity.clone(),
-                    root_row: firing.root_row,
+                    root: firing.root,
                     lazy: firing.lazy.clone().map(|base| LazySpec {
                         base,
                         delay: delay.clone(),
@@ -788,7 +824,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         let current = &*event;
         let rule = &rules[current.rule];
         let spec = &rule.events[current.ordinal as usize];
-        let random = random_at(current.root_row);
+        let random = random_at(current.root);
         let mut at = fixed.clone();
         for (slot, value) in slots.iter().zip(&registers) {
             at.insert(slot.clone(), T::constant(*value, dimension));
@@ -966,7 +1002,7 @@ fn model_lagged_matches<T: DualNumber>(
     anchor: &TimeAnchor,
     positional: bool,
     fixed: &BTreeMap<SemanticId, T>,
-    random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
     dimension: usize,
 ) -> Result<Option<Vec<AnchorMatch<T>>>> {
     if !matches!(
@@ -1011,7 +1047,7 @@ fn model_lagged_matches<T: DualNumber>(
                 plan.evaluate_individual_with_state(
                     &id,
                     fixed,
-                    &random_at(Some(record.source_row)),
+                    &random_at(ChainRoot::Row(record.source_row)),
                     &no_state,
                 )?
             }
@@ -1050,7 +1086,7 @@ fn firings_of<T: DualNumber>(
     emitted: &[Vec<GeneratedEvent<T>>],
     located: &[Vec<f64>],
     fixed: &BTreeMap<SemanticId, T>,
-    random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, T>,
     dimension: usize,
     start: f64,
     positions: &BTreeMap<usize, i64>,
@@ -1066,7 +1102,7 @@ fn firings_of<T: DualNumber>(
                 time: start,
                 parent: None,
             },
-            root_row: None,
+            root: ChainRoot::Start,
             lazy: None,
             at_crossing: false,
             anchor: -1,
@@ -1087,7 +1123,7 @@ fn firings_of<T: DualNumber>(
                         time,
                         parent: None,
                     },
-                    root_row: None,
+                    root: ChainRoot::Time(time),
                     lazy: Some(LazyBase::Root {
                         rule: rule.position,
                         firing: k,
@@ -1148,6 +1184,13 @@ fn firings_of<T: DualNumber>(
                         .and_then(|row| positions.get(&row))
                         .copied()
                         .unwrap_or(i64::MAX);
+                    // A threshold's marker in a nested solve stands for the crossing itself,
+                    // and reads the random effects in force at its instant.
+                    let marker = matches!(
+                        anchor,
+                        TimeAnchor::Marker { series }
+                            if series.starts_with(crate::model_events_detect::MARKER_PREFIX)
+                    );
                     Firing {
                         identity: TriggerIdentity {
                             kind: "record".into(),
@@ -1155,15 +1198,13 @@ fn firings_of<T: DualNumber>(
                             time: time.value(),
                             parent: None,
                         },
+                        root: match row {
+                            Some(row) if !marker => ChainRoot::Row(row),
+                            _ => ChainRoot::Time(time.value()),
+                        },
                         time,
-                        root_row: row,
                         lazy: None,
-                        // A threshold's marker in a nested solve stands for the crossing itself.
-                        at_crossing: matches!(
-                            anchor,
-                            TimeAnchor::Marker { series }
-                                if series.starts_with(crate::model_events_detect::MARKER_PREFIX)
-                        ),
+                        at_crossing: marker,
                         anchor: place,
                     }
                 })
@@ -1188,7 +1229,7 @@ fn firings_of<T: DualNumber>(
                             firing: event.firing,
                         }),
                     },
-                    root_row: event.root_row,
+                    root: event.root,
                     lazy: event.lazy.as_ref().map(|_| LazyBase::Event {
                         rule: event.rule,
                         ordinal: event.ordinal,

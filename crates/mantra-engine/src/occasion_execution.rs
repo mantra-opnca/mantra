@@ -589,6 +589,7 @@ per occasion group, not per (occasion, period) pair"
                 group,
                 generic_ode_solver,
                 probes,
+                None,
             )
         }
         CompiledComponent::OneCompartmentMichaelisMenten(_)

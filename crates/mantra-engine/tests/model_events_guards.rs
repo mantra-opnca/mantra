@@ -318,6 +318,67 @@ fn a_group_effect_moves_the_guarded_regimen_as_the_subject_effect_does() {
     );
 }
 
+/// Issue #326: on an occasion-level plan the decisions are made on the occasion-aware loop. With
+/// `K_i = K exp(ETA_K + KAPPA)` and an occasion per dose, a subject whose every occasion is at
+/// `KAPPA = b` follows the single-level regimen at `ETA_K = a + b`; with the last occasions'
+/// effect moved, the regimen before them is unchanged.
+#[test]
+fn an_occasion_level_plan_decides_its_guards_on_the_occasion_aware_loop() {
+    use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
+    use mantra_engine::occasions::build_subject_schedule;
+    let single = load(&held_model(LIMIT)).unwrap();
+    let mut occasion = held_model(LIMIT);
+    let science = &mut occasion["scientific_model"];
+    science["random_effects"].as_array_mut().unwrap().push(
+        json!({"id": "IOV", "effects": ["KAPPA"], "covariance": [[0.04]],
+                     "level": {"occasion": {"trigger": {"kind": "dose"},
+                                            "sharing": {"mode": "independent"},
+                                            "before_first_boundary": "own_occasion"}}}),
+    );
+    science["individual_parameters"][0]["expression"] = json!(
+        {"op": "multiply", "args": [{"op": "fixed", "id": "K"},
+         {"op": "exp", "arg": {"op": "add", "args": [
+             {"op": "random_effect", "id": "ETA_K"},
+             {"op": "random_effect", "id": "KAPPA"}]}}]});
+    let occasion = load(&occasion).unwrap();
+    let subject = document_of(&held_events());
+    let schedule =
+        build_subject_schedule(&occasion.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let k = schedule.group_count();
+    assert_eq!(k, doses().len());
+    let (a, b) = (0.06, 0.04);
+    let expected = simulate_subject(&single, &subject, &[a + b, ETA[1]], policy()).unwrap();
+    let mut latent = vec![a, ETA[1]];
+    latent.extend(std::iter::repeat_n(b, k));
+    let got =
+        simulate_subject_occasion_aware(&occasion, &subject, &schedule, &latent, policy()).unwrap();
+    assert_eq!(got.len(), expected.len());
+    for (got, want) in got.iter().zip(&expected) {
+        assert!(
+            (got.prediction - want.prediction).abs() <= 1e-9 * (1.0 + want.prediction.abs()),
+            "A({}) = {} against {}",
+            got.time,
+            got.prediction,
+            want.prediction
+        );
+    }
+    // Moving the last two occasions' effect leaves everything before them as it was.
+    let switch = doses()[k - 2];
+    latent[2 + k - 2] = b + 0.3;
+    latent[2 + k - 1] = b + 0.3;
+    let moved =
+        simulate_subject_occasion_aware(&occasion, &subject, &schedule, &latent, policy()).unwrap();
+    let mut changed = false;
+    for (moved, want) in moved.iter().zip(&expected) {
+        if moved.time <= switch {
+            assert_eq!(moved.prediction, want.prediction, "A({})", moved.time);
+        } else {
+            changed |= moved.prediction != want.prediction;
+        }
+    }
+    assert!(changed, "the last occasions' effect moved nothing");
+}
+
 #[test]
 fn a_guard_decided_within_rounding_of_its_limit_is_refused_by_name() {
     let (_, timeline) = held_decay(

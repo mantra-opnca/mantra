@@ -28,7 +28,7 @@ use mantra_model::model_events::{
     RecordSelectName, RuleLifecycle,
 };
 
-use crate::model_events::{GeneratedEffect, PendingGuard, PendingKind};
+use crate::model_events::{ChainRoot, GeneratedEffect, PendingGuard, PendingKind};
 use mantra_model::{
     DualNumber, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, SemanticId,
 };
@@ -88,6 +88,7 @@ pub(crate) fn again<'s>(
 /// decided, an undecided one emitting nothing): its first new crossing is located, or, where the
 /// earliest undecided guard comes first, every guard at that instant is decided from the state the
 /// round captured there, in the total order, each with the registers in force where it is read.
+#[cfg(test)]
 pub(crate) fn decide_subject(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -95,6 +96,38 @@ pub(crate) fn decide_subject(
     random: &BTreeMap<SemanticId, ForwardValue>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Vec<f64>>, DecisionLog, usize)> {
+    decide_subject_in(plan, subject, fixed, &|_| random.clone(), None, solver)
+}
+
+/// What an occasion-level subject's decision rounds solve on (issue #326): the occasion-aware
+/// value loop at the subject's latent values `[eta; kappa; period]` and its group vector.
+pub(crate) struct OccasionSolve {
+    pub latent: Vec<f64>,
+    pub group: Vec<f64>,
+}
+
+/// [`decide_subject`] where the random effects depend on where they are read (issue #326):
+/// `random_at` as `resolve_schedule_in` takes it, and, for an occasion-level subject, the
+/// occasion-aware loop its rounds solve on. A threshold is read in the phase in force along each
+/// step, and a guard under the map of the record or instant it is decided at.
+pub(crate) fn decide_subject_in(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, ForwardValue>,
+    occasion: Option<&OccasionSolve>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<Vec<f64>>, DecisionLog, usize)> {
+    let random = random_at(ChainRoot::Start);
+    let phases = match occasion {
+        Some(_) => Phases::of_records(subject, random_at),
+        None => Phases::constant(&random),
+    };
+    let map_for = |pending: &PendingGuard| match pending.kind {
+        PendingKind::Start => random_at(ChainRoot::Start),
+        PendingKind::Record(row) => random_at(ChainRoot::Row(row)),
+        PendingKind::Crossing | PendingKind::Generated => random_at(ChainRoot::Time(pending.time)),
+    };
     // The located instants are stops of the solve that carries them: they are found to a tolerance
     // well inside the caller's (a crossing found to the solver's own tolerance would put the
     // events that follow it that far from where the state is at the threshold).
@@ -141,20 +174,24 @@ pub(crate) fn decide_subject(
     }
     let readers: Vec<Reader<'_>> = thresholds
         .iter()
-        .map(|&position| Reader::new(plan, position, fixed, random))
+        .map(|&position| Reader::new(plan, position, fixed, &phases))
         .collect::<Result<_>>()?;
     let span = last - start;
     // The rounds read the trajectory, which no observation changes: they solve without the
     // observations but the last record (issue #326), unless a clock or a processed value reads
-    // them.
-    let lean = lean_subject(plan, subject);
+    // them, or the records cut the subject into occasions.
+    let lean = if occasion.is_some() {
+        subject.clone()
+    } else {
+        lean_subject(plan, subject)
+    };
     let mut rounds = 0usize;
     let mut total = 0usize;
     loop {
         nested.model_events.decisions = Some(log.clone());
         let solved = nested_subject(&lean, &found);
         let schedule =
-            crate::model_events::resolve_schedule(&nested, &solved, fixed, random, solver)?;
+            crate::model_events::resolve_schedule_in(&nested, &solved, fixed, random_at, solver)?;
         let next = schedule.pending.first().cloned();
         if readers.is_empty() && next.is_none() {
             break;
@@ -176,15 +213,27 @@ pub(crate) fn decide_subject(
         // A round decides nothing past its earliest pending guard: its solve stops at the first
         // record after it.
         let solving = match &next {
-            Some(guard) => until(&solved, guard.time),
-            None => solved.clone(),
+            Some(guard) if occasion.is_none() => until(&solved, guard.time),
+            _ => solved.clone(),
         };
         // A round ends at the first new crossing it finds (the trajectory after it is not yet the
         // subject's): its watcher stops the solve there.
-        match crate::ode::simulate_subject_ode_forward_integrating_watched(
-            &nested, &solving, fixed, random, solver, &mut watch,
-        ) {
-            Ok(_) => {}
+        let solved_round = match occasion {
+            None => crate::ode::simulate_subject_ode_forward_integrating_watched(
+                &nested, &solving, fixed, &random, solver, &mut watch,
+            )
+            .map(|_| ()),
+            Some(occasion) => crate::ode::simulate_subject_ode_occasion_aware_watched(
+                &nested,
+                &solving,
+                &occasion.latent,
+                &occasion.group,
+                solver,
+                &mut watch,
+            ),
+        };
+        match solved_round {
+            Ok(()) => {}
             Err(_) if watch.early.stopped => {}
             Err(error) => return Err(error),
         }
@@ -222,9 +271,9 @@ pub(crate) fn decide_subject(
         let mut pending = guard;
         let mut schedule = schedule;
         loop {
-            let state =
-                assessed_state(plan, subject, fixed, random, &pending, &capture, &schedule)?;
-            let decision = decide_guard(plan, subject, fixed, random, &pending, &state)?;
+            let at = map_for(&pending);
+            let state = assessed_state(plan, subject, fixed, &at, &pending, &capture, &schedule)?;
+            let decision = decide_guard(plan, subject, fixed, &at, &pending, &state)?;
             log.guards.insert(pending.key, decision);
             total += 1;
             if total > 100 * MAX_FIRINGS {
@@ -235,8 +284,9 @@ pub(crate) fn decide_subject(
                 )));
             }
             nested.model_events.decisions = Some(log.clone());
-            let next_schedule =
-                crate::model_events::resolve_schedule(&nested, &solved, fixed, random, solver)?;
+            let next_schedule = crate::model_events::resolve_schedule_in(
+                &nested, &solved, fixed, random_at, solver,
+            )?;
             let same_instant = next_schedule
                 .pending
                 .first()
@@ -626,17 +676,66 @@ fn moves(expression: &mantra_model::Expression) -> bool {
     serde_json::to_value(expression).is_ok_and(|value| walk(&value))
 }
 
+/// The random effects in force from each instant on (issue #326): one phase for a plan whose
+/// effects are constant along a subject's flow, one more at each occasion or period switch.
+pub(crate) struct Phases {
+    starts: Vec<f64>,
+    maps: Vec<BTreeMap<SemanticId, ForwardValue>>,
+}
+
+impl Phases {
+    pub(crate) fn constant(random: &BTreeMap<SemanticId, ForwardValue>) -> Self {
+        Self {
+            starts: vec![f64::NEG_INFINITY],
+            maps: vec![random.clone()],
+        }
+    }
+
+    /// The phases a subject's records open: the map at the state start, then the map in force at
+    /// each record where it changes.
+    fn of_records(
+        subject: &SubjectEvents,
+        random_at: &dyn Fn(ChainRoot) -> BTreeMap<SemanticId, ForwardValue>,
+    ) -> Self {
+        let values = |map: &BTreeMap<SemanticId, ForwardValue>| -> Vec<(SemanticId, f64)> {
+            map.iter()
+                .map(|(id, value)| (id.clone(), value.value()))
+                .collect()
+        };
+        let mut phases = Self::constant(&random_at(ChainRoot::Start));
+        let mut records: Vec<&EventRecord> = subject
+            .events
+            .iter()
+            .filter(|record| !matches!(record.event, EventKind::AnalysisProbe { .. }))
+            .collect();
+        records.sort_by(|a, b| execution_order(a, b));
+        for record in records {
+            let map = random_at(ChainRoot::Row(record.source_row));
+            if values(&map) != values(phases.maps.last().expect("a phase")) {
+                phases.starts.push(record.time);
+                phases.maps.push(map);
+            }
+        }
+        phases
+    }
+
+    fn index_at(&self, time: f64) -> usize {
+        self.starts
+            .partition_point(|start| *start <= time)
+            .saturating_sub(1)
+    }
+}
+
 /// What a threshold rule reads of a state: its signed distance from the threshold, positive past
-/// it in the rule's direction.
+/// it in the rule's direction, under the random effects in force where it is read.
 pub(crate) struct Reader<'a> {
     plan: &'a ExecutableModelPlan,
     position: usize,
     fixed: &'a BTreeMap<SemanticId, ForwardValue>,
-    random: &'a BTreeMap<SemanticId, ForwardValue>,
+    phases: &'a Phases,
     expression: &'a mantra_model::Expression,
-    threshold: f64,
-    /// A magnitude to judge "small" against.
-    threshold_scale: f64,
+    /// The threshold in each phase.
+    thresholds: Vec<f64>,
     /// `+1` for a rising rule, `-1` for a falling one.
     sign: f64,
     hysteresis: f64,
@@ -652,7 +751,7 @@ impl<'a> Reader<'a> {
         plan: &'a ExecutableModelPlan,
         position: usize,
         fixed: &'a BTreeMap<SemanticId, ForwardValue>,
-        random: &'a BTreeMap<SemanticId, ForwardValue>,
+        phases: &'a Phases,
     ) -> Result<Self> {
         let rule = &plan.model_events.rules[position];
         let CompiledTrigger::Threshold {
@@ -664,15 +763,19 @@ impl<'a> Reader<'a> {
         else {
             unreachable!("a threshold rule")
         };
-        let threshold_value = match threshold {
-            EventValueSource::Literal { value } => *value,
-            EventValueSource::Individual { id } => plan
-                .evaluate_individual_with_state(id, fixed, random, &BTreeMap::new())?
-                .value(),
-            EventValueSource::Expression { .. } => {
-                unreachable!("a threshold is a literal or an individual parameter (compile)")
-            }
-        };
+        let thresholds = phases
+            .maps
+            .iter()
+            .map(|random| match threshold {
+                EventValueSource::Literal { value } => Ok(*value),
+                EventValueSource::Individual { id } => Ok(plan
+                    .evaluate_individual_with_state(id, fixed, random, &BTreeMap::new())?
+                    .value()),
+                EventValueSource::Expression { .. } => {
+                    unreachable!("a threshold is a literal or an individual parameter (compile)")
+                }
+            })
+            .collect::<Result<Vec<f64>>>()?;
         let names: Vec<SemanticId> = plan
             .kernel
             .compartment_names()
@@ -687,12 +790,11 @@ impl<'a> Reader<'a> {
             plan,
             position,
             fixed,
-            random,
+            phases,
             expression,
             names,
             bare_state,
-            threshold: threshold_value,
-            threshold_scale: threshold_value.abs().max(1e-12),
+            thresholds,
             sign: match direction {
                 CrossingDirection::Rising => 1.0,
                 CrossingDirection::Falling => -1.0,
@@ -702,10 +804,18 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// `sign * (expression(state) - threshold)`: negative before a firing, non-negative past it.
-    fn signed(&self, state: &[f64]) -> Result<f64> {
+    /// A magnitude to judge "small" against, in the phase in force at `time`.
+    fn threshold_scale(&self, time: f64) -> f64 {
+        self.thresholds[self.phases.index_at(time)].abs().max(1e-12)
+    }
+
+    /// `sign * (expression(state) - threshold)` under the phase in force at `phase_time`:
+    /// negative before a firing, non-negative past it.
+    fn signed(&self, state: &[f64], phase_time: f64) -> Result<f64> {
+        let phase = self.phases.index_at(phase_time);
+        let threshold = self.thresholds[phase];
         if let Some(index) = self.bare_state {
-            return Ok(self.sign * (state[index] - self.threshold));
+            return Ok(self.sign * (state[index] - threshold));
         }
         let named: BTreeMap<SemanticId, ForwardValue> = self
             .names
@@ -715,9 +825,14 @@ impl<'a> Reader<'a> {
             .collect();
         let value = self
             .plan
-            .evaluate_expression_with_state(self.expression, self.fixed, self.random, &named)?
+            .evaluate_expression_with_state(
+                self.expression,
+                self.fixed,
+                &self.phases.maps[phase],
+                &named,
+            )?
             .value();
-        Ok(self.sign * (value - self.threshold))
+        Ok(self.sign * (value - threshold))
     }
 
     fn rule(&self) -> &str {
@@ -782,10 +897,10 @@ impl<'r, 'a> CrossingWatch<'r, 'a> {
         }
     }
 
-    fn signed_all(&self, state: &[f64]) -> Result<Vec<f64>> {
+    fn signed_all(&self, state: &[f64], phase_time: f64) -> Result<Vec<f64>> {
         self.readers
             .iter()
-            .map(|reader| reader.signed(state))
+            .map(|reader| reader.signed(state, phase_time))
             .collect()
     }
 
@@ -829,19 +944,21 @@ impl<'r, 'a> CrossingWatch<'r, 'a> {
             .collect();
         let mut samples: Vec<Vec<f64>> = Vec::with_capacity(times.len());
         for &time in &times {
-            samples.push(self.signed_all(&at(time)?)?);
+            // A step lies in one phase, the one in force where it starts.
+            samples.push(self.signed_all(&at(time)?, start)?);
         }
         let mut found: Vec<Mark> = Vec::new();
         for reader in 0..self.readers.len() {
             let scale = samples
                 .iter()
                 .map(|s| s[reader].abs())
-                .fold(self.readers[reader].threshold_scale, f64::max);
+                .fold(self.readers[reader].threshold_scale(start), f64::max);
             for (level, offset) in self.levels(reader) {
                 let values: Vec<f64> = samples.iter().map(|s| s[reader] - offset).collect();
                 let readers = self.readers;
-                let mut f =
-                    |time: f64| -> Result<f64> { Ok(readers[reader].signed(&at(time)?)? - offset) };
+                let mut f = |time: f64| -> Result<f64> {
+                    Ok(readers[reader].signed(&at(time)?, start)? - offset)
+                };
                 for event in scan_level(&times, &values, &mut f, TOUCH * scale, width)? {
                     found.push(Mark {
                         time: event.time,
@@ -870,7 +987,7 @@ impl DenseStep for CrossingWatch<'_, '_> {
         if self.error.is_some() {
             return;
         }
-        let after = match self.signed_all(state) {
+        let after = match self.signed_all(state, time) {
             Ok(after) => after,
             Err(error) => {
                 self.error = Some(error);
@@ -1236,7 +1353,8 @@ fn decide(
                             fired[index] += 1;
                         } else {
                             if rate.is_nan()
-                                || rate.abs() * span <= TANGENTIAL * reader.threshold_scale
+                                || rate.abs() * span
+                                    <= TANGENTIAL * reader.threshold_scale(mark.time)
                             {
                                 return Err(refuse(
                                     reader,
@@ -1254,7 +1372,7 @@ fn decide(
                             // record reads, is not decided by the solve (issue #326; a crossing a
                             // rounding after an observation left a second-order solve a segment of
                             // no length).
-                            let reach = rate.abs() / reader.threshold_scale;
+                            let reach = rate.abs() / reader.threshold_scale(mark.time);
                             if let Some(record) = subject.events.iter().find(|record| {
                                 !matches!(record.event, EventKind::AnalysisProbe { .. })
                                     && (record.time - mark.time).abs() * reach <= TOUCH
@@ -1270,7 +1388,8 @@ fn decide(
                                     ),
                                 ));
                             }
-                            let transversality = rate.abs() * span / reader.threshold_scale;
+                            let transversality =
+                                rate.abs() * span / reader.threshold_scale(mark.time);
                             return Ok(Some((mark.time, index, transversality)));
                         }
                         armed[index] = false;

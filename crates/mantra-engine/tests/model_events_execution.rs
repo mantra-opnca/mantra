@@ -1803,6 +1803,125 @@ fn a_threshold_level_that_moves_with_a_group_effect_is_located_and_differentiate
     );
 }
 
+/// Issue #326: an occasion's effects change along a subject's flow, so a threshold whose level moves
+/// with an occasion-level effect is located in the phase in force where it falls: `L_j = 20
+/// exp(KAPPA_j)` in occasion `j` (a dose of 100 opens each), a 60 mg rescue each time `A` falls to
+/// the level in force, against the piecewise closed form, with its derivatives in every latent
+/// coordinate, the level's included, against central differences of the closed form.
+#[test]
+fn a_threshold_level_that_moves_with_an_occasion_effect_is_located_in_each_occasion() {
+    use mantra_engine::occasion_execution::{
+        simulate_subject_occasion_aware,
+        simulate_subject_occasion_aware_with_second_order_sensitivities,
+    };
+    use mantra_engine::occasions::build_subject_schedule;
+    let mut model: Value = serde_json::from_slice(THRESHOLD).unwrap();
+    let science = &mut model["scientific_model"];
+    science["random_effects"].as_array_mut().unwrap().push(
+        json!({"id": "IOV", "effects": ["KAPPA_L"], "covariance": [[0.04]],
+                     "level": {"occasion": {"trigger": {"kind": "dose"},
+                                            "sharing": {"mode": "independent"},
+                                            "before_first_boundary": "own_occasion"}}}),
+    );
+    science["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "LEV_i", "unit": {"symbol": "mg"},
+                     "expression": {"op": "multiply", "args": [{"op": "constant", "value": 20.0},
+                         {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_L"}}]}}));
+    science["model_events"][0]["trigger"]["threshold"] =
+        json!({"source": "individual", "id": "LEV_i"});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let mut records = vec![dose_record(0.0, 100.0, 0), dose_record(24.0, 100.0, 100)];
+    for (row, time) in [
+        2.0, 4.0, 9.0, 14.0, 19.0, 23.0, 26.0, 30.0, 35.0, 40.0, 46.0,
+    ]
+    .iter()
+    .enumerate()
+    {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let schedule =
+        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    assert_eq!(schedule.group_count(), 2);
+    // [ETA_K, ETA_T, KAPPA_1, KAPPA_2]: the second occasion's level is above the first's.
+    let latent = [0.1, 0.0, -0.1, 0.25];
+    // `A(t)`: decay at `k`, 100 at 0 and 24, and 60 each time `A` falls to the level in force.
+    let amount = |t: f64, l: [f64; 4]| -> f64 {
+        let k = 0.3 * math::exp(l[0]);
+        let levels = [20.0 * math::exp(l[2]), 20.0 * math::exp(l[3])];
+        let (mut a, mut at) = (100.0, 0.0);
+        for (occasion, end) in [(0usize, 24.0), (1, f64::INFINITY)] {
+            let level = levels[occasion];
+            loop {
+                let crossing = at + math::ln(a / level) / k;
+                let stop = end.min(t);
+                if crossing > stop {
+                    a *= math::exp(-k * (stop - at));
+                    at = stop;
+                    break;
+                }
+                a = level + 60.0;
+                at = crossing;
+            }
+            if t <= end {
+                return a;
+            }
+            a += 100.0;
+        }
+        a
+    };
+    let predictions =
+        simulate_subject_occasion_aware(&plan, &subject, &schedule, &latent, integrator()).unwrap();
+    for prediction in &predictions {
+        let exact = amount(prediction.time, latent);
+        assert!(
+            (prediction.prediction - exact).abs() <= 1e-5 * exact,
+            "A({}) = {} against {exact}",
+            prediction.time,
+            prediction.prediction
+        );
+    }
+    let rows = simulate_subject_occasion_aware_with_second_order_sensitivities(
+        &plan,
+        &subject,
+        &schedule,
+        &latent,
+        integrator(),
+    )
+    .unwrap();
+    for row in rows {
+        let t = row.prediction.time;
+        let h = 1e-5;
+        for index in [0, 2, 3] {
+            let mut up = latent;
+            up[index] += h;
+            let mut down = latent;
+            down[index] -= h;
+            let fd = (amount(t, up) - amount(t, down)) / (2.0 * h);
+            let got = row.eta_gradient[index];
+            assert!(
+                (got - fd).abs() <= 1e-4 * (1.0 + fd.abs()),
+                "dA/dlatent[{index}] at {t}: {got} against {fd}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_once_rule_fires_at_its_first_crossing_only() {
     let plan = threshold_variant(|rule| rule["lifecycle"] = json!("once"));

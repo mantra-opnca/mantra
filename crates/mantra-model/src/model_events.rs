@@ -537,17 +537,6 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         declared.push(&register.id);
     }
     let register_readers = check_rule_leaves(plan)?;
-    // A group's effects are constant over each member, so its decisions are made on the
-    // member's one flow; an occasion's or a period's change along it (issue #326).
-    if (!registers.is_empty() || rules.iter().any(|rule| rule.guard.is_some()))
-        && (plan.occasion_block.is_some() || plan.period_block.is_some())
-    {
-        return Err(refuse(
-            first,
-            "a guard or a register is not supported together with occasion- or period-level \
-             random effects: its decisions are made on a subject's one flow (issue #326)",
-        ));
-    }
 
     let definitions = ResolvedUnitDefinitions::from_optional(plan.model.unit_definitions.as_ref())?;
     let seconds = definitions
@@ -642,14 +631,6 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                 direction,
                 hysteresis,
             } => {
-                if plan.occasion_block.is_some() || plan.period_block.is_some() {
-                    return Err(refuse(
-                        &rule.id,
-                        "a threshold trigger is not supported together with occasion- or \
-                         period-level random effects: its crossing is located on a subject's one \
-                         flow",
-                    ));
-                }
                 let value = serde_json::to_value(expression.as_ref())
                     .map_err(|error| MantraError::Serialization(error.to_string()))?;
                 let ExpressionReads {
