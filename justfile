@@ -1281,7 +1281,7 @@ model-events-structured-recovery:
     python3 validation/scripts/model_events_structured_recovery.py . --mode full
 
 # On demand (issue #326, Stage 7): every objective and optimizer with a generated event, the full
-# tier, eight replicates, validation/model_events/objectives/README.md. About 9 min. Run it on a
+# tier, eight replicates, validation/model_events/objectives/README.md. About 17 min. Run it on a
 # clean tree (`just on-demand model-events-objectives`) and commit the report.
 model-events-objectives:
     cargo build --release -p mantra-cli

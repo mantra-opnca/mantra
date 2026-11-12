@@ -1217,6 +1217,13 @@
    ],
    "seconds": 65.9
   },
+  "model-events-objectives": {
+   "head": "b48ad84eec786e642856a577c99ce0b0e1605f87",
+   "reports": [
+    "validation/model_events/objectives/reports/objectives.json"
+   ],
+   "seconds": 996.5
+  },
   "model-events-platelet": {
    "head": "c3a243d149ded09d930533718ba2bbf411013d99",
    "reports": [

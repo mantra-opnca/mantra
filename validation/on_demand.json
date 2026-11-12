@@ -631,7 +631,7 @@
    "class": "core"
   },
   "model-events-objectives": {
-   "class": "core"
+   "class": "heavy"
   },
   "model-events-platelet": {
    "class": "record",
