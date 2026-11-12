@@ -104,6 +104,9 @@ pub enum CompilationNoticeCode {
     /// A `generic_ode` component compilation proved affine in its state is still integrated, for
     /// the reason the notice gives (issue #139).
     ProvedAffineKeptOnIntegrator,
+    /// A closed-form component in a model that declares model-triggered events executes as the
+    /// `generic_ode` it solves, on the integrator (issue #326).
+    LoweredForModelEvents,
 }
 
 /// What compilation decided about how a model executes that is not written in the model: the
@@ -138,6 +141,22 @@ impl CompilationNotice {
 
 /// The notices a compiled kernel carries, derived from its resolved backend.
 pub(crate) fn notices(kernel: &CompiledComponent) -> Vec<CompilationNotice> {
+    if let CompiledComponent::GenericOde(ode) = kernel {
+        if let Some(kind) = &ode.lowered_from {
+            return vec![CompilationNotice {
+                code: CompilationNoticeCode::LoweredForModelEvents,
+                component_id: ode.id.clone(),
+                authored_kind: kind.clone(),
+                resolved_backend: ExecutionBackend::Integrator,
+                peripheral_count: None,
+                reason: "the model declares model-triggered events, which execute on the \
+generic_ode event loops: the component is written as the generic_ode it solves (composition's \
+lowering, held to the closed form as its oracle) and integrated; its state names, routes and \
+read-out are unchanged (issue #326)"
+                    .to_owned(),
+            }];
+        }
+    }
     match kernel {
         CompiledComponent::MammillaryLinear(mammillary)
             if mammillary.backend == CompiledMammillaryBackend::MatrixExponential =>

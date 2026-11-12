@@ -194,19 +194,36 @@ fn a_dose_the_component_does_not_accept_is_refused() {
 }
 
 #[test]
-fn another_kernel_is_refused_not_ignored() {
-    let path = format!(
-        "{}/../../fixtures/one_compartment_oral.model.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let mut model: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    model["scientific_model"]["model_events"] = json!([{
+fn another_kernel_runs_as_the_generic_ode_it_solves_or_is_refused() {
+    // Issue #326, Stage 8: a closed-form component with rules compiles as the generic_ode it
+    // solves, named in a compilation notice; one the lowering cannot write is refused by name.
+    let read = |name: &str| -> Value {
+        let path = format!("{}/../../fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    };
+    let rule = json!([{
         "id": "rescue",
         "trigger": {"kind": "state_start"},
         "events": [{"delay": {"source": "literal", "value": 24.0}, "unit": {"symbol": "h"},
                     "action": {"kind": "breakpoint"}}]
     }]);
-    refused(model, "generic_ode component only");
+    let mut model = read("one_compartment_oral.model.json");
+    model["scientific_model"]["model_events"] = rule.clone();
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    assert!(matches!(
+        plan.kernel,
+        mantra_model::CompiledComponent::GenericOde(_)
+    ));
+    let notice = serde_json::to_value(&plan.compilation_notices()[0]).unwrap();
+    assert_eq!(notice["code"], "lowered_for_model_events");
+    assert_eq!(notice["authored_kind"], "one_compartment_linear");
+    let mut clamped = read("one_compartment_zero_order_elimination_multi_dose.model.json");
+    clamped["scientific_model"]["model_events"] = rule;
+    refused(clamped, "cannot be written as one");
 }
 
 #[test]

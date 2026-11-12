@@ -253,6 +253,11 @@
           "const": "proved_affine_kept_on_integrator",
           "description": "A `generic_ode` component compilation proved affine in its state is still integrated, for\nthe reason the notice gives (issue #139).",
           "type": "string"
+        },
+        {
+          "const": "lowered_for_model_events",
+          "description": "A closed-form component in a model that declares model-triggered events executes as the\n`generic_ode` it solves, on the integrator (issue #326).",
+          "type": "string"
         }
       ]
     },

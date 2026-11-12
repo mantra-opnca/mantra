@@ -661,8 +661,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   position, ordinal, firing)`, and each applied event is a stop and an exact jump in the `generic_ode`
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
-  a non-positive delay, an instant that moves differently from another at the same time, every
-  kernel but `generic_ode`, `iov_lumped`, an event applied after its root occasion left a truncated
+  a non-positive delay, an instant that moves differently from another at the same time, a closed-form
+  kernel the lowering cannot write (a closed-form kernel with rules otherwise compiles as the `generic_ode` it
+  solves, notice `lowered_for_model_events`; native execution is #332), `iov_lumped`, an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
   `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every optimizer, approximation and population objective on a

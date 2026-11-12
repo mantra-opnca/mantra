@@ -234,8 +234,16 @@ with two) emits nothing for that subject.
 
 ## What is supported
 
-- `generic_ode` components only; every other kernel refuses a declared rule by name
-  (`model_events_supported`).
+- Rules execute on the `generic_ode` event loops. A closed-form component
+  (`one_compartment_linear`, `one_compartment_michaelis_menten`, `mammillary_linear`,
+  `matrix_exponential`) in a model that declares rules is compiled as the `generic_ode` it solves
+  by composition's lowering (#34, held to the closed forms as its oracle) and integrated; the plan
+  reports compilation notice `lowered_for_model_events` (issue #326, Stage 8;
+  `crates/mantra-engine/tests/model_events_lowered.rs` holds each kind to its exact closed form given
+  the events as supplied records, to `1e-8`). What the lowering cannot write exactly stays refused
+  by name: zero-order elimination's clamp, a dose split across depots, absorption submodels and
+  transit dose values; transit dosing and `iov_lumped` are refused with rules. Native closed-form
+  execution, at closed-form speed, is issue #332.
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
   (`switch_jumps.rs`): a delay that depends on a model
@@ -337,8 +345,9 @@ generic ODE loop's breakpoint queue and a jump (`GeneratedJump`: a dose, a reset
 Deviation from the issue text, which proposed extending `EventScheduler`: the `generic_ode` loops are
 not driven by the scheduler (they iterate static lowered events plus a breakpoint queue, and
 every moving instant already reaches them through `switch_jumps`), so this increment feeds that
-queue from the schedule's total order. A closed-form kernel, when one is taught rules, will push the
-same entries into the scheduler heap with the same key.
+queue from the schedule's total order. A closed-form kernel runs as the `generic_ode` it solves (above);
+native closed-form execution (issue #332) would push the same entries into the scheduler heap with
+the same key.
 
 ## The trace and the counts in results
 

@@ -444,8 +444,9 @@ fn refuse(rule: &SemanticId, why: impl std::fmt::Display) -> MantraError {
     MantraError::Validation(format!("model event rule {}: {why} (issue #194)", rule.0))
 }
 
-/// Every kernel that executes model-triggered events. Everything else refuses a declared rule by
-/// name (the generated schedule is fed to the generic ODE event loops only in this increment).
+/// Every kernel that executes model-triggered events: the generic ODE event loops. A closed-form
+/// component in a model with rules is compiled as the `generic_ode` it solves before this is asked
+/// (`ScientificModel::compile`, issue #326); native closed-form execution is issue #332.
 pub fn model_events_supported(kernel: &CompiledComponent) -> bool {
     matches!(kernel, CompiledComponent::GenericOde(_))
 }
@@ -498,9 +499,8 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         Err(refuse(
             first,
             format!(
-                "not supported together with {what}; model-triggered events run on a generic_ode \
-                 component with group-, occasion- or period-level random effects, and refuse this \
-                 combination by name"
+                "not supported together with {what}: model-triggered events refuse this \
+                 combination by name (native support is issue #332)"
             ),
         ))
     };

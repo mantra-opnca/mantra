@@ -395,7 +395,9 @@ effect, by that structure's own fitter, is in [`structured/`](structured/README.
 
 ## What is not claimed
 
-- `generic_ode` only; every other kernel refuses a rule by name. Group-, occasion- and period-level
+- A closed-form kernel with rules runs as the `generic_ode` it solves (compilation notice
+  `lowered_for_model_events`), at the integrator's speed; native closed-form execution is issue
+  #332, and what the lowering cannot write is refused by name. Group-, occasion- and period-level
   random effects carry events at the full derivative scope, which every structured fitter runs, and
   at a truncated one (block elimination), where an event applied after its root occasion left the
   window is refused by name. Every optimizer and objective fits a model with events
