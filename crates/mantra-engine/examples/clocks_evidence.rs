@@ -1141,10 +1141,6 @@ fn switch_refusals(root: &Path) -> Result<Vec<(&'static str, String)>> {
         "rhs": {"op": "divide", "numerator": constant(1.0),
                 "denominator": {"op": "fixed", "id": "K"}},
         "then": gap, "otherwise": constant(0.0)});
-    let mut duration = jump.clone();
-    duration["scientific_model"]["components"][0]["dosing"] = json!({"mode": "routes",
-        "iv": {"compartment": "A",
-               "dose_values": {"duration": {"source": "individual", "id": "TLAG_i"}}}});
     // A second dose at 6 h, where `T = 6 exp(0)` falls: the derivative there is one-sided.
     let plan = compile(&jump)?;
     let coincident = events(vec![
@@ -1160,10 +1156,6 @@ fn switch_refusals(root: &Path) -> Result<Vec<(&'static str, String)>> {
         (
             "a switch that moves with a parameter in an output",
             message(compile(&output)),
-        ),
-        (
-            "a model-sourced infusion duration on a directly dosed generic_ode",
-            message(compile(&duration)),
         ),
         (
             "a moving switch at a dose time",

@@ -681,6 +681,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   declared `state_read` (`at_trigger`, captured where the solve applies the trigger; `before_application`, read
   inside the jump at its moving instant), exact at every order. Guards and registers are refused on structured
   plans, a fit with a guard is refused, and a held dose is a bioavailability of 0 (amounts stay positive, #99).
+  `mantra simulate --guard-reads measured` reads the prediction with a residual draw (shared with the record at
+  that instant, every record then drawn on its own stream), `--supplied-draws` (`mantra.simulation-draws/v1alpha1`)
+  fixes random effects and residual draws; the report records each subject's events and guard decisions. A
+  `generic_ode` model whose `dose_values` source an infusion's duration or rate takes it through the dose input
+  slots (`has_dose_inputs`, ends moving exactly). `validation/model_events` compares mrgsolve's dynamic-dosing
+  platelet example hour by hour (`just on-demand model-events-platelet`; the GPL files are fetched, never committed).
   A `threshold` trigger (stage 4) fires where a
   function of the amounts crosses a number in a direction (hysteresis): located inside the value-only
   solve on every accepted step's dense output (`model_events_detect.rs`, issue #326: sign changes by

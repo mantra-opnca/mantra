@@ -180,6 +180,10 @@ pub struct SimulationReport {
     pub failures: Vec<SimulationFailure>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulation_failure: Option<String>,
+    /// What each subject's model event rules generated and decided, recorded by a simulation run
+    /// with guard reads or supplied draws (issue #326), by replicate and subject.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub model_events: Vec<crate::model_events::SimulatedModelEvents>,
 }
 
 /// Samples $\eta \sim \mathcal{N}(0, \Omega)$ using the lower Cholesky factor $L$: $\eta = L z$.
@@ -462,6 +466,7 @@ pub(crate) fn simulate_subject_at_eta(
         &[],
         None,
         ResidualStreams::PerSubject,
+        None,
     )
 }
 
@@ -479,6 +484,20 @@ pub fn simulate_subject_stochastic(
     subject: &SubjectEvents,
     replicate: usize,
     config: &SimulationConfig,
+) -> Result<Vec<SimulatedRecord>> {
+    simulate_subject_stochastic_drawn(model, subject, replicate, config, None)
+}
+
+/// [`simulate_subject_stochastic`] with what its guards read and the draws a caller supplies
+/// (issue #326, `crate::simulation_draws`): supplied random effects replace the subject's draw,
+/// supplied residuals the draws at their records, and a measured read draws every record on its
+/// own stream so a guard and its record share one draw.
+pub fn simulate_subject_stochastic_drawn(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    draws: Option<&crate::simulation_draws::DrawsRequest>,
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
@@ -515,7 +534,14 @@ pub fn simulate_subject_stochastic(
         None => (model, None),
     };
 
-    let eta = if config.with_random_effects && model.eta_dimension() > 0 {
+    let supplied = draws
+        .and_then(|draws| draws.supplied.as_ref())
+        .and_then(|supplied| supplied.subject(&subject.subject.0));
+    let measured = draws
+        .is_some_and(|draws| draws.guard_reads == crate::simulation_draws::GuardReads::Measured);
+    let eta = if let Some(eta) = supplied.and_then(|draws| draws.eta(model)) {
+        eta
+    } else if config.with_random_effects && model.eta_dimension() > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
             config.run_id.as_deref(),
@@ -528,7 +554,22 @@ pub fn simulate_subject_stochastic(
         vec![0.0; model.eta_dimension()]
     };
 
-    let predictions = predictions_with_grid(model, subject, &eta, config)?;
+    let predictions = if measured {
+        crate::simulation_draws::with_measured(
+            crate::simulation_draws::MeasuredReads {
+                seed: config.seed,
+                run_id: config.run_id.clone(),
+                replicate,
+                subject: subject.subject.0.clone(),
+                eta: eta.clone(),
+                grid_rows: config.grid_rows.clone(),
+                supplied: supplied.cloned(),
+            },
+            || predictions_with_grid(model, subject, &eta, config),
+        )?
+    } else {
+        predictions_with_grid(model, subject, &eta, config)?
+    };
     add_residual_noise(
         model,
         subject,
@@ -538,7 +579,13 @@ pub fn simulate_subject_stochastic(
         &eta,
         &[],
         mixture_class.as_ref(),
-        ResidualStreams::PerSubject,
+        // A measured read shares a record's draw: every record draws on its own stream.
+        if measured {
+            ResidualStreams::PerRecord
+        } else {
+            ResidualStreams::PerSubject
+        },
+        supplied,
     )
 }
 
@@ -615,6 +662,7 @@ fn simulate_subject_stochastic_with_group(
         &group,
         mixture_class.as_ref(),
         ResidualStreams::PerSubject,
+        None,
     )
 }
 
@@ -766,6 +814,7 @@ fn add_residual_noise(
     group: &[f64],
     mixture_class: Option<&SemanticId>,
     residual_streams: ResidualStreams,
+    supplied: Option<&crate::simulation_draws::SubjectDraws>,
 ) -> Result<Vec<SimulatedRecord>> {
     let per_record = residual_streams == ResidualStreams::PerRecord;
     if per_record && config.with_residual_noise {
@@ -845,12 +894,18 @@ fn add_residual_noise(
                     }
                 } else if let Some(rng) = residual_rng.as_mut() {
                     let residual = model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
-                    let noisy = sample_observation_noise_at(
-                        &residual,
-                        pred.prediction,
-                        &pred.likelihood_record(),
-                        rng,
-                    )?;
+                    // A supplied draw at this record replaces its own (issue #326).
+                    let noisy = match supplied.and_then(|draws| {
+                        draws.measured(model, pred.time, pred.endpoint, pred.prediction, &residual)
+                    }) {
+                        Some(value) => value,
+                        None => sample_observation_noise_at(
+                            &residual,
+                            pred.prediction,
+                            &pred.likelihood_record(),
+                            rng,
+                        )?,
+                    };
                     if is_censored(pred.censoring(), noisy) {
                         (Some(noisy), PredictionRecordState::Censored)
                     } else {
@@ -904,12 +959,17 @@ fn add_residual_noise(
                         &format!("residual_error/grid/{}", pred.source_row),
                     );
                     let residual = model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
-                    let noisy = sample_observation_noise_at(
-                        &residual,
-                        pred.prediction,
-                        &pred.likelihood_record(),
-                        &mut rng,
-                    )?;
+                    let noisy = match supplied.and_then(|draws| {
+                        draws.measured(model, pred.time, pred.endpoint, pred.prediction, &residual)
+                    }) {
+                        Some(value) => value,
+                        None => sample_observation_noise_at(
+                            &residual,
+                            pred.prediction,
+                            &pred.likelihood_record(),
+                            &mut rng,
+                        )?,
+                    };
                     (Some(noisy), PredictionRecordState::Observed)
                 } else {
                     (Some(pred.prediction), PredictionRecordState::Observed)
@@ -1002,6 +1062,7 @@ pub fn simulate_subject_stochastic_record_keyed(
         &[],
         None,
         ResidualStreams::PerRecord,
+        None,
     )
 }
 
@@ -1150,6 +1211,7 @@ model has no period-level block"
         &[],
         None,
         ResidualStreams::PerSubject,
+        None,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
@@ -1287,6 +1349,7 @@ schedule but the model has no period-level block"
         &group,
         None,
         ResidualStreams::PerSubject,
+        None,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
@@ -1370,6 +1433,60 @@ pub fn simulate_population_stochastic_replicates(
     model_hash: &str,
     replicates: std::ops::Range<usize>,
 ) -> Result<SimulationReport> {
+    simulate_population_stochastic_replicates_drawn(
+        replicate_models,
+        population,
+        config,
+        policy,
+        model_hash,
+        replicates,
+        None,
+    )
+}
+
+/// [`simulate_population_stochastic`] with what its guards read and the draws a caller supplies
+/// (issue #326, `crate::simulation_draws`). Supplied draws are one realization: they refuse more
+/// than one replicate and a group-level plan. The report records what each subject's rules
+/// generated and decided.
+pub fn simulate_population_stochastic_drawn(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    draws: &crate::simulation_draws::DrawsRequest,
+) -> Result<SimulationReport> {
+    if let Some(supplied) = &draws.supplied {
+        supplied.validate(model)?;
+        if config.replicates > 1 {
+            return Err(MantraError::Validation(
+                "supplied draws are one realization of each subject; simulate one replicate with \
+                 them (issue #326)"
+                    .into(),
+            ));
+        }
+    }
+    simulate_population_stochastic_replicates_drawn(
+        std::slice::from_ref(model),
+        population,
+        config,
+        policy,
+        model_hash,
+        0..config.replicates.max(1),
+        Some(draws),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn simulate_population_stochastic_replicates_drawn(
+    replicate_models: &[ExecutableModelPlan],
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    replicates: std::ops::Range<usize>,
+    draws: Option<&crate::simulation_draws::DrawsRequest>,
+) -> Result<SimulationReport> {
     // Issue #81 axis 1, phase 4b-i: a group-bearing replicate model is not rejected here — it is
     // resolved and drawn below instead, then dispatched through `simulate_subject_with_group`
     // rather than the ordinary eta-only path. Topology (`group_chain`'s covariate/parent
@@ -1428,11 +1545,35 @@ pub fn simulate_population_stochastic_replicates(
                 })
                 .collect::<Result<_>>()?
         };
+    let recorded: std::sync::Mutex<Vec<crate::model_events::SimulatedModelEvents>> =
+        std::sync::Mutex::new(Vec::new());
     let simulate_one =
         |replicate: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
             let model = model_for(replicate);
-            if model.group_chain.is_empty() {
-                simulate_subject_stochastic(model, subject, replicate, config)
+            if model.group_chain.is_empty() && draws.is_some() && !model.model_events.is_empty() {
+                // Record what the subject's rules generated and decided (issue #326).
+                let (records, captured) = crate::model_events::capturing(|| {
+                    simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
+                });
+                if let Some((events, guards)) = captured {
+                    recorded.lock().expect("a recording lock").push(
+                        crate::model_events::SimulatedModelEvents {
+                            replicate,
+                            subject: subject.subject.0.clone(),
+                            events,
+                            guards,
+                        },
+                    );
+                }
+                records
+            } else if model.group_chain.is_empty() {
+                simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
+            } else if draws.is_some() {
+                Err(MantraError::Unsupported(
+                    "measured guard reads and supplied draws are defined for single-level plans \
+                     (issue #326)"
+                        .into(),
+                ))
             } else {
                 let group = group_vector_for_subject(
                     &membership,
@@ -1546,6 +1687,11 @@ pub fn simulate_population_stochastic_replicates(
         records: all_records,
         failures,
         simulation_failure,
+        model_events: {
+            let mut recorded = recorded.into_inner().expect("a recording lock");
+            recorded.sort_by(|a, b| (a.replicate, &a.subject).cmp(&(b.replicate, &b.subject)));
+            recorded
+        },
     })
 }
 
@@ -1822,6 +1968,7 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
         records: all_records,
         failures,
         simulation_failure,
+        model_events: Vec::new(),
     })
 }
 

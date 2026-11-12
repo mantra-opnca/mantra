@@ -412,6 +412,24 @@ pub fn held_decay(
     visits: &[f64],
     times: &[f64],
 ) -> (Vec<Jet>, Vec<HeldVisit>) {
+    held_decay_measured(k0, eta, dose, step, limit, doses, visits, times, &[])
+}
+
+/// [`held_decay`] where each visit reads the amount measured, `A (1 + e_v)` with `e_v` the
+/// visit's entry of `errors` (issue #326: a proportional residual draw); a missing entry reads
+/// the amount itself. Each visit's `amount` is what it read.
+#[allow(clippy::too_many_arguments)]
+pub fn held_decay_measured(
+    k0: f64,
+    eta: f64,
+    dose: f64,
+    step: f64,
+    limit: f64,
+    doses: &[f64],
+    visits: &[f64],
+    times: &[f64],
+    errors: &[f64],
+) -> (Vec<Jet>, Vec<HeldVisit>) {
     let k = k0 * mantra_types::math::exp(eta);
     let mut given: Vec<(f64, f64)> = Vec::new();
     let (mut hold, mut count) = (0.0_f64, 0.0_f64);
@@ -430,9 +448,12 @@ pub fn held_decay(
             .map(|(at, a)| a * mantra_types::math::exp(-k * (t - at)))
             .sum()
     };
+    let mut visit_index = 0usize;
     for (t, visit) in instants {
         if visit {
-            let amount = amount_at(&given, t);
+            let error = errors.get(visit_index).copied().unwrap_or(0.0);
+            visit_index += 1;
+            let amount = amount_at(&given, t) * (1.0 + error);
             if hold == 1.0 {
                 hold = 0.0;
                 count += 1.0;

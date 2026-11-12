@@ -38,6 +38,8 @@ use crate::covariates::SeriesCovariateBreakpoint;
 const SWITCH_STOP: &str = "__switch::";
 const DOSE_STOP: &str = "__dose::";
 const SPREAD_STOP: &str = "__spread::";
+/// A corner of an infusion that enters as a dose input (issue #326).
+const INFUSION_STOP: &str = "__infusion::";
 const GENERATED_STOP: &str = "__generated::";
 const THRESHOLD_STOP: &str = "__threshold::";
 /// A stop at a record whose state a generated event's `at_trigger` value reads (issue #326).
@@ -94,6 +96,9 @@ struct GeneratedStop<T> {
     /// The state as this event's jump leaves it, where an `at_trigger` value of an event it
     /// triggers reads it (issue #326).
     after: std::cell::OnceCell<Vec<T>>,
+    /// Whether the event is a stop of the solve: a `set`, or an event at its trigger's own
+    /// instant, changes no state and is not (issue #326).
+    stops: bool,
 }
 
 impl<T: DualNumber> GeneratedJump<T> {
@@ -156,6 +161,39 @@ impl<T: DualNumber> SpreadDose<T> {
     }
 }
 
+/// An infusion whose duration or rate the model supplies (issue #326): `rate` into compartment
+/// `index` from `start` to `end`, each with its derivatives, entering through the dose input slots.
+#[derive(Debug, Clone)]
+struct InfusionInput<T> {
+    index: usize,
+    rate: T,
+    start: T,
+    end: T,
+}
+
+impl<T: DualNumber> InfusionInput<T> {
+    fn corner(&self, j: usize) -> &T {
+        if j == 0 {
+            &self.start
+        } else {
+            &self.end
+        }
+    }
+
+    /// Its input as `(level, slope)` just before (`after == false`) or just after `t`.
+    fn input(&self, t: f64, after: bool) -> Option<(T, T)> {
+        let reached = |corner: &T| {
+            if after {
+                t >= corner.value()
+            } else {
+                t > corner.value()
+            }
+        };
+        (reached(&self.start) && !reached(&self.end))
+            .then(|| (self.rate.clone(), T::constant(0.0, self.rate.dimension())))
+    }
+}
+
 /// A dose applied at its shifted time (nominal plus lag), which carries the lag's derivatives
 /// when the lag is a model parameter: `amount` into compartment `index`.
 #[derive(Debug, Clone)]
@@ -174,6 +212,8 @@ pub(crate) struct Jumps<T> {
     switches: Vec<MovingSwitchInstant<T>>,
     doses: Vec<DelayedDose<T>>,
     spreads: Vec<SpreadDose<T>>,
+    /// The infusions that enter as dose inputs (issue #326).
+    infusions: Vec<InfusionInput<T>>,
     /// The subject's generated events (issue #194) that reach the solve, in the schedule's order.
     generated: Vec<GeneratedStop<T>>,
     /// The located threshold crossings that reach the solve (stage 4).
@@ -231,7 +271,7 @@ impl<T: DualNumber> Jumps<T> {
             .map(|record| (record.time, record.source_row))
             .collect();
         let inputs = match &model.kernel {
-            mantra_model::CompiledComponent::GenericOde(ode) if model.model.has_lag_spread() => {
+            mantra_model::CompiledComponent::GenericOde(ode) if model.model.has_dose_inputs() => {
                 ode.compartments.len()
             }
             _ => 0,
@@ -240,6 +280,7 @@ impl<T: DualNumber> Jumps<T> {
             switches: Vec::new(),
             doses: Vec::new(),
             spreads: Vec::new(),
+            infusions: Vec::new(),
             generated: Vec::new(),
             roots: Vec::new(),
             administered: Vec::new(),
@@ -328,6 +369,7 @@ impl<T: DualNumber> Jumps<T> {
             switches: Vec::new(),
             doses: Vec::new(),
             spreads: Vec::new(),
+            infusions: Vec::new(),
             generated: Vec::new(),
             roots: Vec::new(),
             administered: Vec::new(),
@@ -527,6 +569,7 @@ impl<T: DualNumber> Jumps<T> {
                 jump,
                 attached_switch,
                 after: std::cell::OnceCell::new(),
+                stops,
             });
         }
         Ok(())
@@ -712,6 +755,7 @@ impl<T: DualNumber> Jumps<T> {
         }
         (id.0.starts_with(SWITCH_STOP)
             || id.0.starts_with(SPREAD_STOP)
+            || id.0.starts_with(INFUSION_STOP)
             || id.0.starts_with(THRESHOLD_STOP))
         .then_some(None)
     }
@@ -780,26 +824,97 @@ least half its width (issue #303)",
         Ok(())
     }
 
-    /// Every spread dose's input to each compartment, `(level, slope)`, just before or just after
-    /// `t`.
+    /// Every spread dose's and dose-input infusion's input to each compartment, `(level, slope)`,
+    /// just before or just after `t`.
     fn spread_inputs(&self, t: f64, after: bool, dimension: usize) -> Vec<(T, T)> {
         let mut inputs =
             vec![(T::constant(0.0, dimension), T::constant(0.0, dimension)); self.inputs];
-        for spread in &self.spreads {
-            if let Some((level, slope)) = spread.input(t, after) {
-                let entry = &mut inputs[spread.index];
-                entry.0 = entry.0.add(&level);
-                entry.1 = entry.1.add(&slope);
-            }
+        let spreads = self
+            .spreads
+            .iter()
+            .filter_map(|spread| spread.input(t, after).map(|input| (spread.index, input)));
+        let infusions = self.infusions.iter().filter_map(|infusion| {
+            infusion
+                .input(t, after)
+                .map(|input| (infusion.index, input))
+        });
+        for (index, (level, slope)) in spreads.chain(infusions) {
+            let entry = &mut inputs[index];
+            entry.0 = entry.0.add(&level);
+            entry.1 = entry.1.add(&slope);
         }
         inputs
+    }
+
+    /// Queues an infusion resolved at its record (at `record_time`) whose duration or rate the
+    /// model supplies (issue #326): `rate` into compartment `index` from `start` to `stop`, a stop
+    /// at each end, where the dose inputs change. An end that moves with the parameters is refused
+    /// by name where it falls on a record's action, a moving switch, another moving corner or a
+    /// generated event, as a lagged dose's instant is.
+    pub(crate) fn defer_infusion(
+        &mut self,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+        index: usize,
+        rate: T,
+        start: &crate::dose_events::EventTime<T>,
+        stop: &crate::dose_events::EventTime<T>,
+    ) -> Result<()> {
+        let dimension = rate.dimension();
+        let instant = |time: &crate::dose_events::EventTime<T>| {
+            time.dual
+                .clone()
+                .unwrap_or_else(|| T::constant(time.value, dimension))
+        };
+        let infusion = InfusionInput {
+            index,
+            rate,
+            start: instant(start),
+            end: instant(stop),
+        };
+        let number = self.infusions.len();
+        for corner in 0..2 {
+            let at = infusion.corner(corner);
+            let value = at.value();
+            if value > self.last {
+                continue;
+            }
+            if let Some(other) = self.generated_at(value) {
+                return Err(self.one_sided(value, "an end of an infusion", other));
+            }
+            if at.has_derivatives() {
+                self.check_alone(value, "an end of an infusion")?;
+                let taken = self.switches.iter().any(|s| s.time.value() == value)
+                    || self
+                        .spreads
+                        .iter()
+                        .any(|other| (0..3).any(|j| other.corner(j).value() == value))
+                    || self
+                        .infusions
+                        .iter()
+                        .any(|other| (0..2).any(|j| other.corner(j).value() == value));
+                if taken {
+                    return Err(self.one_sided(
+                        value,
+                        "an end of an infusion",
+                        "another moving instant",
+                    ));
+                }
+            }
+            push_stop(breakpoints, value, INFUSION_STOP, 2 * number + corner);
+        }
+        self.infusions.push(infusion);
+        Ok(())
     }
 
     /// What generated stop, if any, falls at `at`: a generated event or a located threshold
     /// crossing (issue #326). A dose the model places, or a spread dose's corner, is never at one,
     /// whether or not either moves: which one the state sees first is not declared.
     fn generated_at(&self, at: f64) -> Option<&'static str> {
-        if self.generated.iter().any(|event| event.value == at) {
+        if self
+            .generated
+            .iter()
+            .any(|event| event.stops && event.value == at)
+        {
             Some("a generated event (issues #194, #326)")
         } else if self.roots.iter().any(|root| root.value == at) {
             Some("a located threshold crossing (issues #194, #326)")
@@ -871,6 +986,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
         if self.switches.is_empty()
             && self.doses.is_empty()
             && self.spreads.is_empty()
+            && self.infusions.is_empty()
             && self.generated.is_empty()
             && self.roots.is_empty()
         {
@@ -988,6 +1104,17 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                     self.captures
                         .borrow_mut()
                         .insert(index, compartments.clone());
+                } else if breakpoint.id.0.starts_with(INFUSION_STOP) {
+                    spread_due = true;
+                    let corner = self.infusions[index / 2].corner(index % 2).clone();
+                    let before = self.spread_inputs(at_time, false, dimension);
+                    let after = self.spread_inputs(at_time, true, dimension);
+                    *compartments = sides.cross(
+                        &corner,
+                        compartments,
+                        [Side::inputs(&before), Side::inputs(&after)],
+                        |x| x.to_vec(),
+                    )?;
                 } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
                     spread_due = true;
                     let corner = self.spreads[index / 3].corner(index % 3);

@@ -148,6 +148,7 @@ fn report(replicates: usize, records: Vec<SimulatedRecord>) -> SimulationReport 
         records,
         failures: Vec::new(),
         simulation_failure: None,
+        model_events: Vec::new(),
     }
 }
 

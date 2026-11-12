@@ -656,8 +656,8 @@
         "count": 0.0,
         "resume_agrees": true,
         "hold_agrees": true,
-        "margin": 0.21926690435361929,
-        "margin_error": 1.285790501848183e-09
+        "margin": 0.21926690418269282,
+        "margin_error": 1.4567169692725201e-09
       },
       {
         "time": 48.0,
@@ -666,8 +666,8 @@
         "count": 0.0,
         "resume_agrees": true,
         "hold_agrees": true,
-        "margin": 0.011995670308813721,
-        "margin_error": 2.0719292948001566e-09
+        "margin": 0.011995669959019217,
+        "margin_error": 2.421723798926023e-09
       },
       {
         "time": 72.0,
@@ -676,8 +676,8 @@
         "count": 0.0,
         "resume_agrees": true,
         "hold_agrees": true,
-        "margin": 0.04125598574164679,
-        "margin_error": 1.8994173595077157e-09
+        "margin": 0.041255986444576384,
+        "margin_error": 2.60234695598216e-09
       },
       {
         "time": 96.0,
@@ -686,8 +686,8 @@
         "count": 1.0,
         "resume_agrees": true,
         "hold_agrees": true,
-        "margin": 0.7230931000621222,
-        "margin_error": 9.63123913955144e-10
+        "margin": 0.7230930995025615,
+        "margin_error": 1.5226846450389075e-09
       },
       {
         "time": 120.0,
@@ -696,8 +696,8 @@
         "count": 1.0,
         "resume_agrees": true,
         "hold_agrees": true,
-        "margin": 0.3409361504179689,
-        "margin_error": 9.537891587640956e-10
+        "margin": 0.34093614966954916,
+        "margin_error": 1.7022088738549712e-09
       }
     ],
     "sets": [

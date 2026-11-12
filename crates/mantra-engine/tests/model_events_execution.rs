@@ -1625,6 +1625,27 @@ fn a_function_that_jumps_across_the_threshold_at_a_record_is_refused_by_name() {
         error.contains("jumps across the threshold") && error.contains("source row 1"),
         "{error}"
     );
+    // The same with no observation before the jump: what the detection sees does not depend on
+    // where the subject is observed.
+    let mut records = vec![dose_record(0.0, 100.0, 0), dose_record(6.0, 100.0, 1)];
+    for (row, time) in [8.0, 10.0].iter().enumerate() {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 2,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let error = refused(&plan, &subject);
+    assert!(
+        error.contains("jumps across the threshold") && error.contains("source row 1"),
+        "{error}"
+    );
 }
 
 // A depot and a central compartment: `A0' = -ka A0`, `A1' = ka A0 - ke A1`, `ke = KE exp(ETA_K)`,

@@ -1882,6 +1882,14 @@ vpc-evidence:
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/render_vpc.py .
 
+# Model-event rules against mrgsolve's dynamic-dosing platelet example (issue #326,
+# validation/model_events/README.md): the same subjects and random effects in both simulators, with
+# and without the published residual error, compared hour by hour. Fetches the GPL-2.0 model files
+# at a pinned commit (never committed) and needs R with mrgsolve; on demand.
+model-events-platelet:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/model_events_platelet.py .
+
 # The R comparison of the VPC (issue #87, validation/vpc/README.md): binned checks against R's
 # `vpc` and binless quantile regression against `quantreg::rqss`. Needs R with both; on demand.
 vpc-r-comparison:

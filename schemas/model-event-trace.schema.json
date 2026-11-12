@@ -149,7 +149,7 @@
       "description": "A guard's decision as the trace states it (issue #326).",
       "properties": {
         "margin": {
-          "description": "The smallest margin, relative to its sides, of a comparison that moves with the\nparameters; absent where none does.",
+          "description": "The smallest margin, relative to its sides, of a comparison that moves with the\nparameters and alone decides the outcome (flipping it would change it); absent where none\ndoes.",
           "format": "double",
           "type": [
             "number",

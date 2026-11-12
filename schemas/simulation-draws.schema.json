@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "DrawKind": {
+      "oneOf": [
+        {
+          "const": "standardized",
+          "description": "The standard normal of an additive or proportional error.",
+          "type": "string"
+        },
+        {
+          "const": "measured",
+          "description": "The measured value itself.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResidualDraw": {
+      "additionalProperties": false,
+      "description": "A residual draw at `(time, endpoint)`.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DrawKind"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "endpoint",
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "SubjectDraws": {
+      "additionalProperties": false,
+      "description": "One subject's supplied draws.",
+      "properties": {
+        "random_effects": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "The random effects to simulate at, by id: every effect of the model, or none.",
+          "type": "object"
+        },
+        "residuals": {
+          "items": {
+            "$ref": "#/$defs/ResidualDraw"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.simulation-draws/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Draws a caller supplies to a simulation (module docs).",
+  "properties": {
+    "schema": {
+      "type": "string"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectDraws"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subjects"
+  ],
+  "title": "MANTRA simulation draws: random effects and residual draws a simulation is given (issue #326)",
+  "type": "object"
+}

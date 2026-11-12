@@ -285,31 +285,31 @@
           "time": 120.0
         },
         {
-          "margin": 0.21926690435361929,
+          "margin": 0.21926690418269282,
           "outcome": false,
           "rule": "hold",
           "time": 24.0
         },
         {
-          "margin": 0.011995670308813721,
+          "margin": 0.011995669959019217,
           "outcome": false,
           "rule": "hold",
           "time": 48.0
         },
         {
-          "margin": 0.04125598574164679,
+          "margin": 0.041255986444576384,
           "outcome": true,
           "rule": "hold",
           "time": 72.0
         },
         {
-          "margin": 0.7230931000621222,
+          "margin": 0.7230930995025615,
           "outcome": false,
           "rule": "hold",
           "time": 96.0
         },
         {
-          "margin": 0.3409361504179689,
+          "margin": 0.34093614966954916,
           "outcome": false,
           "rule": "hold",
           "time": 120.0

@@ -143,11 +143,20 @@ pub(crate) fn decide_subject(
         .map(|&position| Reader::new(plan, position, fixed, random))
         .collect::<Result<_>>()?;
     let span = last - start;
+    // The rounds read the trajectory, which no observation changes: a plan whose decisions are all
+    // guards solves them without the observations but the last record (issue #326), unless a clock
+    // or a processed value reads them. A threshold's rounds keep every record, whose segments its
+    // crossings are located on.
+    let lean = if thresholds.is_empty() {
+        lean_subject(plan, subject)
+    } else {
+        subject.clone()
+    };
     let mut rounds = 0usize;
     let mut total = 0usize;
     loop {
         nested.model_events.decisions = Some(log.clone());
-        let solved = nested_subject(subject, &found);
+        let solved = nested_subject(&lean, &found);
         let schedule =
             crate::model_events::resolve_schedule(&nested, &solved, fixed, random, solver)?;
         let next = schedule.pending.first().cloned();
@@ -159,8 +168,14 @@ pub(crate) fn decide_subject(
             crossings: CrossingWatch::new(&readers),
             capture: next.as_ref().map(|guard| Capture::new(guard.time)),
         };
+        // A round decides nothing past its earliest pending guard: its solve stops at the first
+        // record after it.
+        let solving = match &next {
+            Some(guard) => until(&solved, guard.time),
+            None => solved.clone(),
+        };
         crate::ode::simulate_subject_ode_forward_integrating_watched(
-            &nested, &solved, fixed, random, solver, &mut watch,
+            &nested, &solving, fixed, random, solver, &mut watch,
         )?;
         let marks = watch.crossings.finish()?;
         let horizon = next.as_ref().map_or(f64::INFINITY, |guard| guard.time);
@@ -428,7 +443,22 @@ fn decide_guard(
             .iter()
             .position(|declared| declared.id == endpoint)
             .expect("an assessed endpoint is declared (compile)");
-        let value = crate::ode::endpoint_prediction(plan, index, &carriers, &at, random)?;
+        let mut value = crate::ode::endpoint_prediction(plan, index, &carriers, &at, random)?;
+        // A measured simulation reads the prediction with its residual draw (issue #326).
+        if let Some(measured) = crate::simulation_draws::measured() {
+            value = ForwardValue::constant(
+                measured.assess(
+                    plan,
+                    subject,
+                    &rule.id.0,
+                    pending.time,
+                    pending.key.occurrence,
+                    index,
+                    value.value(),
+                )?,
+                0,
+            );
+        }
         at.insert(mantra_model::model_events::assessed_slot(&endpoint), value);
     }
     let mut holds: Vec<Vec<bool>> = Vec::new();
@@ -1069,6 +1099,12 @@ fn decide(
                     if done[index] {
                         continue;
                     }
+                    // Below the threshold by the hysteresis just before this instant, the function
+                    // has moved back past it since its last firing, wherever the segments the
+                    // subject's records cut fall (issue #326).
+                    if !armed[index] && before[index] <= -reader.hysteresis && before[index] < 0.0 {
+                        armed[index] = true;
+                    }
                     if armed[index] && before[index] < 0.0 && after[index] >= 0.0 {
                         // A function that jumps across the threshold is discontinuous there.
                         let row = subject
@@ -1169,6 +1205,44 @@ fn decide(
         }
     }
     Ok(None)
+}
+
+/// `subject` without its observation-like records but the last record, where nothing reads an
+/// observation's place: a clock anchored on a previous record or observation, or a processed value.
+fn lean_subject(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectEvents {
+    let reads_records = !plan.processed.is_empty()
+        || serde_json::to_string(&plan.model).is_ok_and(|text| {
+            text.contains("\"previous_observation\"") || text.contains("\"previous_record\"")
+        });
+    if reads_records || subject.events.is_empty() {
+        return subject.clone();
+    }
+    let last = subject.events.len() - 1;
+    SubjectEvents {
+        events: subject
+            .events
+            .iter()
+            .enumerate()
+            .filter(|(index, record)| {
+                *index == last || !crate::ode::is_observation_like(&record.event)
+            })
+            .map(|(_, record)| record.clone())
+            .collect(),
+        ..subject.clone()
+    }
+}
+
+/// `subject`'s records up to `time` and the first after it.
+fn until(subject: &SubjectEvents, time: f64) -> SubjectEvents {
+    let keep = subject
+        .events
+        .iter()
+        .position(|record| record.time > time)
+        .map_or(subject.events.len(), |index| index + 1);
+    SubjectEvents {
+        events: subject.events[..keep].to_vec(),
+        ..subject.clone()
+    }
 }
 
 /// The nested subject: `subject` and a marker at each found firing of every threshold rule.

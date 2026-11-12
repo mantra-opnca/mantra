@@ -530,3 +530,160 @@ fn what_a_register_or_an_assessment_may_not_be_read_by_is_refused_by_name() {
         assert!(message.contains(expected), "{expected}: {message}");
     }
 }
+
+// ---- Measured reads (issue #326, `mantra_engine::simulation_draws`) ----
+
+use mantra_engine::simulation_draws::{DrawsRequest, GuardReads, SimulationDraws};
+
+const SIGMA_PROP: f64 = 0.1;
+
+fn simulate_drawn(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    draws: &DrawsRequest,
+) -> Vec<mantra_engine::SimulatedRecord> {
+    let config = mantra_engine::SimulationConfig {
+        seed: 7,
+        generic_ode_solver: policy(),
+        ..mantra_engine::SimulationConfig::default()
+    };
+    mantra_engine::simulate_subject_stochastic_drawn(plan, subject, 0, &config, Some(draws))
+        .unwrap()
+}
+
+/// The supplied random effects `ETA` and standardized draws `z` at the visits.
+fn supplied(z: &[f64]) -> SimulationDraws {
+    serde_json::from_value(json!({
+        "schema": "mantra.simulation-draws/v1alpha1",
+        "subjects": [{
+            "subject": "1",
+            "random_effects": {"ETA_K": ETA[0], "ETA_T": ETA[1]},
+            "residuals": visits().iter().zip(z).map(|(t, z)| json!({
+                "time": t, "endpoint": "DV", "kind": "standardized", "value": z}))
+                .collect::<Vec<_>>()
+        }]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_measured_guard_reads_the_supplied_draw_and_the_regimen_follows_it() {
+    let plan = load(&held_model(LIMIT)).unwrap();
+    let subject = document_of(&held_events());
+    // At 48 h the amount, 9.88 mg, is below the limit; measured 5% high it is above it.
+    let z = [0.0, 0.5, 0.0, 0.0, 0.0];
+    let errors: Vec<f64> = z.iter().map(|z| SIGMA_PROP * z).collect();
+    let run = |reads: GuardReads| {
+        simulate_drawn(
+            &plan,
+            &subject,
+            &DrawsRequest {
+                guard_reads: reads,
+                supplied: Some(supplied(&z)),
+            },
+        )
+    };
+    for (reads, errors) in [
+        (GuardReads::Prediction, vec![]),
+        (GuardReads::Measured, errors.clone()),
+    ] {
+        let (expected, timeline) = mantra_reference::model_events::held_decay_measured(
+            K0,
+            ETA[0],
+            DOSE,
+            STEP,
+            LIMIT,
+            &doses(),
+            &visits(),
+            &observations(),
+            &errors,
+        );
+        let records = run(reads);
+        assert_eq!(records.len(), expected.len());
+        for (record, want) in records.iter().zip(&expected) {
+            assert!(
+                (record.prediction - want.value).abs() <= 1e-8 * (1.0 + want.value.abs()),
+                "{reads:?}: A({}) = {} against {}",
+                record.time,
+                record.prediction,
+                want.value
+            );
+        }
+        let held_at_48 = timeline.iter().any(|v| v.time == 48.0 && v.hold == 1.0);
+        assert_eq!(held_at_48, reads == GuardReads::Measured, "{timeline:?}");
+    }
+}
+
+#[test]
+fn a_measured_guard_and_the_record_at_its_instant_read_one_draw() {
+    // An observation at each visit: in measured mode its draw is the guard's.
+    let plan = load(&held_model(LIMIT)).unwrap();
+    let mut records = Vec::new();
+    for t in visits() {
+        records.push(json!({"time": t, "order": 0, "kind": "series_event", "series": "VISIT"}));
+        records.push(json!({"time": t, "order": 1, "kind": "observation", "value": 1.0}));
+    }
+    for t in doses() {
+        records.push(json!({"time": t, "order": 2, "kind": "dose", "administration": "iv"}));
+    }
+    records.push(json!({"time": 140.0, "order": 3, "kind": "observation", "value": 1.0}));
+    let subject = document_of(&events(records));
+    let draws = DrawsRequest {
+        guard_reads: GuardReads::Measured,
+        supplied: Some(supplied(&[])),
+    };
+    let simulated = simulate_drawn(&plan, &subject, &draws);
+    // Replay the regimen from the drawn observations: the guard read each of them.
+    let observed: Vec<(f64, f64, f64)> = simulated
+        .iter()
+        .filter(|record| visits().contains(&record.time))
+        .map(|record| {
+            (
+                record.time,
+                record.prediction,
+                record.simulated_observation.unwrap(),
+            )
+        })
+        .collect();
+    let errors: Vec<f64> = observed.iter().map(|(_, f, y)| y / f - 1.0).collect();
+    let (expected, timeline) = mantra_reference::model_events::held_decay_measured(
+        K0,
+        ETA[0],
+        DOSE,
+        STEP,
+        LIMIT,
+        &doses(),
+        &visits(),
+        &[140.0],
+        &errors,
+    );
+    // The amount each visit read, before the dose at its time, and the regimen after the last.
+    for ((time, prediction, measured), visit) in observed.iter().zip(&timeline) {
+        assert_eq!(*time, visit.time);
+        assert!(
+            (measured - visit.amount).abs() <= 1e-8 * visit.amount,
+            "the guard at {time} read {} where its record drew {measured}",
+            visit.amount
+        );
+        assert!(prediction.is_finite());
+    }
+    let last = simulated.last().unwrap();
+    assert!(
+        (last.prediction - expected[0].value).abs() <= 1e-8 * expected[0].value,
+        "A(140) = {} against {} ({timeline:?})",
+        last.prediction,
+        expected[0].value
+    );
+    // The same simulation reading predictions decides by the prediction.
+    let by_prediction = simulate_drawn(
+        &plan,
+        &subject,
+        &DrawsRequest {
+            guard_reads: GuardReads::Prediction,
+            supplied: Some(supplied(&[])),
+        },
+    );
+    let (predicted, _) = held_decay(K0, ETA[0], DOSE, STEP, LIMIT, &doses(), &visits(), &[140.0]);
+    let last = by_prediction.last().unwrap();
+    assert!((last.prediction - predicted[0].value).abs() <= 1e-8 * predicted[0].value);
+}

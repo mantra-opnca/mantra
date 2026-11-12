@@ -147,6 +147,7 @@ fn simulation(hash: &str) -> SimulationReport {
             eta: None,
         }],
         simulation_failure: None,
+        model_events: Vec::new(),
     }
 }
 

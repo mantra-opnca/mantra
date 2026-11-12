@@ -2228,7 +2228,12 @@ derivatives, which the first-order passes keep), with the integrator always. `U`
 events' time unit; a window that would start before the dose's own record (a lag below half the
 width) is refused by name for that subject, and occasion-level or lumped random effects refuse a
 spread. Both declarations are part of the model package and its hash, so simulation, estimation and
-prediction use the same model.
+prediction use the same model. A `dose_values` block of a directly dosed `generic_ode` may also
+source an infusion's `duration` or `rate` (issue #326): each such infusion enters through the same
+input slots, a constant `level` (its rate, carrying the amount's, bioavailability's and duration's
+derivatives) between its start (the record plus its lag) and its end, both stops the solve carries
+across exactly as it carries a spread's corners, so an end that moves with the parameters is exact
+at every derivative order. Occasion-level and lumped random effects refuse it, as they refuse a lag.
 
 **Solving.** A `generic_ode` whose right-hand side reads time (the event time, a clock, a smooth
 covariate) is solved one segment at a time between records, never as a batched run of records,

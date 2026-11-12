@@ -683,7 +683,6 @@
     "an occasion start without an occasion-level block": true,
     "a switch whose instant reads the state": true,
     "a switch that moves with a parameter in an output": true,
-    "a model-sourced infusion duration on a directly dosed generic_ode": true,
     "a moving switch at a dose time": true
   }
 }

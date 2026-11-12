@@ -170,6 +170,8 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "components", "id"] => return Position::Id(IdClass::Component),
         ["scientific_model", "endpoints", "id"] => return Position::Id(IdClass::Endpoint),
         ["scientific_model", "endpoints", "component"] => return Position::Id(IdClass::Component),
+        // Model event registers (issue #326) are named by their rules alone: no renameable class.
+        ["scientific_model", "model_event_registers", "id"] => return Position::Known,
         ["scientific_model", "covariates", "id"] => return Position::Id(IdClass::Covariate),
         // A FREM section (issue #212): its covariate, the row that is its coordinate, its mean.
         ["scientific_model", "frem", "covariates", "covariate"] => {
@@ -300,6 +302,10 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
     if STATE_KEYS.contains(&last) {
         return Position::Id(IdClass::State);
     }
+    // The register a `set` changes (issue #326) is a register's name.
+    if last == "register" {
+        return Position::Known;
+    }
     Position::Unknown
 }
 
@@ -347,6 +353,10 @@ fn expression_position(op: &str, field: &str) -> Position {
             Position::Id(IdClass::Covariate)
         }
         ("summary" | "has_summary", "id") => Position::Known,
+        // A model event register (issue #326) is named by its rules alone; what a guard assesses
+        // names an endpoint.
+        ("register", "id") => Position::Known,
+        ("assessed", "endpoint") => Position::Id(IdClass::Endpoint),
         // A clock's unit (issue #303) is a UCUM symbol, never a model id.
         (_, "symbol") => Position::Known,
         (

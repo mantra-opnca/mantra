@@ -78,6 +78,7 @@ mod second_order_pass;
 mod shared_block_solver;
 pub mod shrink_to_prior_mean;
 pub mod simulate;
+pub mod simulation_draws;
 pub mod sobol;
 mod staged_absorption;
 pub mod step_trace;
@@ -123,10 +124,12 @@ pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{
     sample_eta, sample_observation_noise, simulate_population_occasion_aware_stochastic,
     simulate_population_occasion_aware_stochastic_with_replicate_models,
-    simulate_population_stochastic, simulate_population_stochastic_with_replicate_models,
+    simulate_population_stochastic, simulate_population_stochastic_drawn,
+    simulate_population_stochastic_with_replicate_models,
     simulate_subject_occasion_aware_stochastic, simulate_subject_stochastic,
-    OccasionAwareSimulatedSubject, SimulatedRecord, SimulationConfig, SimulationErrorKind,
-    SimulationFailure, SimulationProvenance, SimulationReport, SIMULATION_REPORT_SCHEMA,
+    simulate_subject_stochastic_drawn, OccasionAwareSimulatedSubject, SimulatedRecord,
+    SimulationConfig, SimulationErrorKind, SimulationFailure, SimulationProvenance,
+    SimulationReport, SIMULATION_REPORT_SCHEMA,
 };
 pub use variability::{
     compute_iov_variance_decomposition, compute_parameter_variability, evaluate_shash_diagnostics,

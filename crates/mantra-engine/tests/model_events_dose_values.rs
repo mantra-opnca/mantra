@@ -598,3 +598,64 @@ fn a_threshold_or_a_delay_reading_a_processed_value_is_refused_by_name() {
     );
     assert!(delay.contains("reads processed value TMAX"), "{delay}");
 }
+
+// ---- An infusion whose duration the model supplies (issue #326) ----
+
+/// The fixture with every dose an infusion of duration `D = 8 exp(ETA_K)` the model supplies, after
+/// a lag of `lag` hours, and a rescue of 5 at `TRES_i` inside it.
+fn infused_plan(lag: f64) -> ExecutableModelPlan {
+    let mut document = document();
+    let model = &mut document["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "DUR", "value": 8.0, "unit": {"symbol": "h"},
+                     "domain": "positive", "role": "structural"}));
+    model["individual_parameters"].as_array_mut().unwrap().push(
+        json!({"id": "DUR_i", "unit": {"symbol": "h"},
+               "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "DUR"},
+                   {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_K"}}]}}),
+    );
+    let mut values = json!({"duration": {"source": "individual", "id": "DUR_i"}});
+    if lag > 0.0 {
+        values["lag"] = json!({"source": "literal", "value": lag});
+    }
+    model["dose_values"] = values;
+    model["model_events"] = json!([rule(
+        "rescue",
+        json!({"kind": "state_start"}),
+        json!([moving_dose(5.0)])
+    )]);
+    compile(&document)
+}
+
+/// The infusion of 10 over `[lag, lag + D]` into `dA/dt = -k A`, and the rescue at `tau`.
+fn infused_amount(t: f64, eta: [f64; 2], lag: f64) -> f64 {
+    let k = k_of(eta);
+    let duration = 8.0 * math::exp(eta[0]);
+    let tau = 6.0 * math::exp(eta[1]);
+    let rate = 10.0 / duration;
+    let mut a = 0.0;
+    if t > lag {
+        let within = (t - lag).min(duration);
+        a += rate / k * (1.0 - math::exp(-k * within)) * math::exp(-k * (t - lag - within));
+    }
+    if t >= tau {
+        a += 5.0 * math::exp(-k * (t - tau));
+    }
+    a
+}
+
+#[test]
+fn an_infusion_whose_duration_the_model_supplies_ends_at_its_moving_instant() {
+    for lag in [0.0, 0.5] {
+        let plan = infused_plan(lag);
+        let subject = rescue_subject(vec![]);
+        let tau = 6.0 * math::exp(ETA[1]);
+        let end = lag + 8.0 * math::exp(ETA[0]);
+        assert!(tau < end, "the rescue lands inside the infusion");
+        let exact = move |_: usize, t: f64, eta: [f64; 2]| infused_amount(t, eta, lag);
+        check_first_order(&plan, &subject, &exact, 1e-9, 1e-6);
+        check_second_order(&plan, &subject, &exact, 1e-4);
+    }
+}

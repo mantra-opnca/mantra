@@ -924,6 +924,19 @@ enum Command {
         /// The endpoint the grid samples, where the model has more than one.
         #[arg(long)]
         sample_grid_endpoint: Option<String>,
+        /// What a model event rule's guard reads of an endpoint it assesses (issue #326): its
+        /// `prediction` (the default, as evaluation and fitting read it) or, in simulation only,
+        /// its `measured` value, the prediction with a residual draw (the draw of the subject's
+        /// own record at that instant where it has one, so the guard and the record read one
+        /// draw). A stochastic simulation only.
+        #[arg(long, value_name = "prediction|measured")]
+        guard_reads: Option<String>,
+        /// Draws to simulate with (`mantra.simulation-draws/v1alpha1`, issue #326): per subject,
+        /// the random effects in place of a draw and residual draws at `(time, endpoint)`,
+        /// `standardized` or `measured`, which replace the draw of the record (and guard) there.
+        /// One replicate. Recorded in a bundle as its own artifact.
+        #[arg(long, value_name = "FILE")]
+        supplied_draws: Option<PathBuf>,
         /// Issue #199: see `Command::Fit`'s own doc comment. `simulate`/`evaluate-population`/
         /// `diagnostics` are the entry points a held-*zero* (deterministic) Omega group actually
         /// reaches — unlike `fit`, which rejects it — so this is where that boundary case is
@@ -2680,6 +2693,14 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "simulation-draws.schema.json",
+            contract_schema::<engine::simulation_draws::SimulationDraws>(
+                engine::simulation_draws::SIMULATION_DRAWS_SCHEMA,
+                "MANTRA simulation draws: random effects and residual draws a simulation is given \
+                 (issue #326)",
+            )?,
+        ),
+        (
             "output-trace-request.schema.json",
             contract_schema::<engine::output_trace::OutputTraceRequest>(
                 engine::output_trace::OUTPUT_TRACE_REQUEST_SCHEMA,
@@ -3469,7 +3490,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 89] = [
+        let cases: [(&str, &[&str]); 90] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3616,6 +3637,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "model-event-trace.schema.json",
                 &["validation/model_events/reports/rescue_trace.json"],
+            ),
+            (
+                "simulation-draws.schema.json",
+                &["validation/model_events/fixtures/platelet.draws.json"],
             ),
             (
                 "occasion-schedule-report.schema.json",
@@ -5009,11 +5034,40 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             fit: fit_path,
             sample_grid,
             sample_grid_endpoint,
+            guard_reads,
+            supplied_draws,
             held_request,
             output,
             bundle,
             overwrite,
         } => {
+            let draws = match (&guard_reads, &supplied_draws) {
+                (None, None) => None,
+                _ => Some(engine::simulation_draws::DrawsRequest {
+                    guard_reads: match guard_reads.as_deref() {
+                        None | Some("prediction") => {
+                            engine::simulation_draws::GuardReads::Prediction
+                        }
+                        Some("measured") => engine::simulation_draws::GuardReads::Measured,
+                        Some(other) => anyhow::bail!(
+                            "--guard-reads is `prediction` or `measured`, not `{other}`"
+                        ),
+                    },
+                    supplied: match &supplied_draws {
+                        Some(path) => {
+                            Some(serde_json::from_slice(&fs::read(path)?).map_err(|e| {
+                                anyhow::anyhow!("{}: not supplied draws: {e}", path.display())
+                            })?)
+                        }
+                        None => None,
+                    },
+                }),
+            };
+            anyhow::ensure!(
+                draws.is_none() || parameter_uncertainty_report.is_none(),
+                "--guard-reads and --supplied-draws are defined for a stochastic simulation at \
+                 the package's values, not with --parameter-uncertainty-report"
+            );
             anyhow::ensure!(
                 sample_grid.is_none() || parameter_uncertainty_report.is_none(),
                 "--sample-grid is defined for a stochastic simulation at the package's values, \
@@ -5203,7 +5257,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             .stdout(&serde_json::to_string_pretty(&manifest)?);
                     }
                 }
-            } else if with_variability || seed.is_some() || replicates > 1 {
+            } else if with_variability || seed.is_some() || replicates > 1 || draws.is_some() {
                 // Issue #87: a declared time grid, its records added to every subject.
                 let (population, sample_grid, grid_rows) = match &sample_grid {
                     Some(text) => {
@@ -5235,7 +5289,21 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     generic_ode_solver,
                     ..model::RuntimePolicy::default()
                 };
-                let report = if occasion_aware {
+                let report = if let Some(draws) = &draws {
+                    anyhow::ensure!(
+                        !occasion_aware,
+                        "--guard-reads and --supplied-draws are defined for single-level plans"
+                    );
+                    engine::simulate_population_stochastic_drawn(
+                        &plan,
+                        &population,
+                        &config,
+                        &policy,
+                        &model_hash,
+                        draws,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                } else if occasion_aware {
                     engine::simulate_population_occasion_aware_stochastic(
                         &plan,
                         &population,
@@ -5292,7 +5360,17 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         "simulation.json",
                         "simulation_report",
                         serde_json::to_vec_pretty(&report)?,
-                    )
+                    );
+                    // What the guards read and the draws supplied (issue #326).
+                    let builder = match &draws {
+                        Some(draws) => builder.with_artifact(
+                            "draws",
+                            "draws.json",
+                            "simulation_draws_request",
+                            serde_json::to_vec_pretty(draws)?,
+                        ),
+                        None => builder,
+                    }
                     .with_counts(0, failures);
                     let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                     if output.is_none() {

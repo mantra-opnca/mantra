@@ -668,8 +668,6 @@ REFUSALS = {
         "a comparison that read a parameter, random effect, prediction or state",
     "a switch that moves with a parameter in an output":
         "a `select` in an output or likelihood compares the event time with a parameter",
-    "a model-sourced infusion duration on a directly dosed generic_ode":
-        "routes.iv.dose_values.duration is not supported for a directly-dosed generic_ode",
     "a moving switch at a dose time": "its derivative there is one-sided",
     "a calendar origin in a zone the bundled tz database does not have":
         "not in the bundled tz database",

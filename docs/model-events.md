@@ -74,7 +74,7 @@ compares literals and registers only. A comparison whose sides move with the par
 by its margin `(lhs - rhs) / max(|lhs|, |rhs|, 1)`: within `1e-6` of zero where flipping it would
 change the guard's outcome, the decision is refused by name rather than made by rounding (decision
 gate 1 of issue #326; `mantra_engine`'s `GUARD_MARGIN`). The trace lists every guarded firing with its
-outcome and its smallest margin.
+outcome and its smallest decisive margin (of the comparisons that alone would change the outcome).
 
 A `set` or a `breakpoint` may be at its trigger's own instant (`delay` 0): it sits immediately after
 the trigger in the total order, after the records before the trigger at that instant and before
@@ -97,6 +97,21 @@ possibly moving, instant). It is evaluated in the derivative carrier inside the 
 (`Sides::cross`), so the dose's derivatives are exact at every order. `state_read` is required
 exactly where a value reads the state, and refused elsewhere. An `at_trigger` value whose trigger is
 a dose the model lags past its record, a `set` or an immediate breakpoint, is refused by name.
+
+**Measured reads (simulation only).** `mantra simulate --guard-reads measured` makes a guard read
+what an endpoint measures: the prediction with a residual draw. The draw is the one a caller
+supplies at the guard's `(time, endpoint)`; else the subject's own record of that endpoint at that
+instant, whose draw it shares (a measured simulation draws every record on its own
+`residual_error/row/<row>` stream, a grid record on its `residual_error/grid/<row>`); else the
+guard's own stream `model_event_guard/<rule>/<time>/<occurrence>`. A built-in normal-family error
+without an observed lag only. `--supplied-draws` (`mantra.simulation-draws/v1alpha1`,
+`mantra_engine::simulation_draws`) gives, per subject, the random effects to simulate at (every
+effect or none) and residual draws at `(time, endpoint)`, `standardized` (an additive or proportional
+error's standard normal) or `measured` (the value); a supplied draw replaces the output row's draw at
+that `(time, endpoint)` too, so another simulator's draws are reproduced exactly. Supplied draws are
+one realization (one replicate). Such a simulation's report records each subject's generated events
+and guard decisions (`model_events`), and its bundle the request (`draws.json`). Evaluation and
+fitting always read the prediction.
 
 Guards and registers are refused on plans with group-, occasion- or period-level random effects, and
 a fit of a plan with a guard is refused until it is verified (`mantra_fit::model_events_support`).

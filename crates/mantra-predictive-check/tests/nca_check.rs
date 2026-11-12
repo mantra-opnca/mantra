@@ -179,6 +179,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
         records,
         failures: Vec::new(),
         simulation_failure: None,
+        model_events: Vec::new(),
     }
 }
 

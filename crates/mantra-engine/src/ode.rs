@@ -5921,6 +5921,34 @@ history starts at the dose time (issue #99)"
     }
 }
 
+/// Queues an infusion whose duration or rate the model supplies (issue #326) as a dose input: its
+/// rate (with its derivatives) from `time` to `stop`, through the jumps' input slots. A loop that
+/// carries no jumps refuses it by name.
+fn defer_model_infusion<T: DualNumber>(
+    ode: &CompiledOdeComponent,
+    jumps: Option<(
+        &mut crate::switch_jumps::Jumps<T>,
+        &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    )>,
+    time: &crate::dose_events::EventTime<T>,
+    stop: &crate::dose_events::EventTime<T>,
+    start: crate::dose_events::Action<T>,
+) -> Result<()> {
+    let Some((jumps, breakpoints)) = jumps else {
+        return Err(MantraError::Unsupported(
+            "this generic_ode execution path does not carry an infusion whose duration or rate \
+the model supplies (issues #99, #326)"
+                .into(),
+        ));
+    };
+    match action_dose_effect(ode, start)? {
+        OdeDoseEffect::InflowStart { index, rate } => {
+            jumps.defer_infusion(breakpoints, index, rate, time, stop)
+        }
+        _ => unreachable!("an infusion's start is an inflow"),
+    }
+}
+
 /// Applies a dose/infusion event's boundary effect to `state` in place — shared by both of
 /// `simulate_subject_ode_forward`'s branches' dose/infusion-fallback cases (both call
 /// `solve_ode_segment*` per record there and then need the same mutation applied). A no-op for
@@ -5969,6 +5997,9 @@ fn apply_ode_boundary_effect<'a>(
                 crate::dose_events::Resolved::Later { time, action } => {
                     let spread = crate::switch_jumps::lag_spread(model, record);
                     return defer_lagged_dose(ode, jumps, record, spread, &time, action);
+                }
+                crate::dose_events::Resolved::Infusion { time, stop, start } => {
+                    return defer_model_infusion(ode, jumps, &time, &stop, start);
                 }
             };
             match action_dose_effect(ode, action)? {
@@ -9992,6 +10023,18 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                         i += 1;
                         continue;
                     }
+                    crate::dose_events::Resolved::Infusion { time, stop, start } => {
+                        defer_model_infusion(
+                            ode,
+                            Some((&mut jumps, &mut breakpoints)),
+                            &time,
+                            &stop,
+                            start,
+                        )?;
+                        processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
+                        i += 1;
+                        continue;
+                    }
                 };
                 match action_dose_effect(ode, action)? {
                     OdeDoseEffect::Jump { index, amount } => {
@@ -12749,6 +12792,18 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                             crate::switch_jumps::lag_spread(model, record),
                             &time,
                             action,
+                        )?;
+                        processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
+                        i += 1;
+                        continue;
+                    }
+                    crate::dose_events::Resolved::Infusion { time, stop, start } => {
+                        defer_model_infusion(
+                            ode,
+                            Some((&mut jumps, &mut breakpoints)),
+                            &time,
+                            &stop,
+                            start,
                         )?;
                         processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
                         i += 1;

@@ -1143,16 +1143,18 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
 }
 
 #[test]
-fn generic_ode_rejects_timing_and_infusion_sources() {
+fn generic_ode_takes_model_sourced_infusion_terms() {
     let mut document = ode_document();
-    // A lag is supported since issue #303, Stage 5; a model-sourced infusion term is not.
-    document["scientific_model"]["dose_values"] =
-        json!({"duration": {"source": "literal", "value": 0.5}});
-    let error = compile(&document).unwrap_err();
-    assert!(
-        error.contains("generic_ode") && error.contains("duration"),
-        "{error}"
-    );
+    // A lag is supported since issue #303, Stage 5, and a model-sourced infusion duration or rate
+    // since issue #326: the infusion enters through the dose input slots.
+    document["scientific_model"]["dose_values"]["duration"] =
+        json!({"source": "literal", "value": 0.5});
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    assert!(plan.model.has_dose_inputs());
 }
 
 // ------------------------------------------------------- per-depot event-scoped dose fraction

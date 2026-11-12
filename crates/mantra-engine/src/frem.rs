@@ -901,6 +901,7 @@ pub fn simulate_frem(
             records,
             failures,
             simulation_failure,
+            model_events: Vec::new(),
         },
         covariates,
         cells,

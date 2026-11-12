@@ -180,3 +180,51 @@ fn a_fit_outside_the_verified_table_is_refused_by_name() {
         "{error}"
     );
 }
+
+/// Issue #326: what a simulation's guards read and the draws it is given are checked by name.
+#[test]
+fn simulate_checks_guard_reads_and_supplied_draws_by_name() {
+    let bad = run(
+        "simulate",
+        MODEL,
+        &["--guard-reads", "observed", "--seed", "1"],
+    );
+    assert!(!bad.status.success());
+    let stderr = String::from_utf8_lossy(&bad.stderr);
+    assert!(stderr.contains("`prediction` or `measured`"), "{stderr}");
+
+    let draws = temporary_path("draws");
+    fs::write(
+        &draws,
+        serde_json::json!({
+            "schema": "mantra.simulation-draws/v1alpha1",
+            "subjects": [{"subject": "1",
+                          "random_effects": {"ETA_K": 0.1, "ETA_T": -0.1},
+                          "residuals": [{"time": 3.0, "endpoint": "DV",
+                                         "kind": "measured", "value": 4.0}]}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let path = draws.to_str().unwrap();
+    let replicated = run(
+        "simulate",
+        MODEL,
+        &["--supplied-draws", path, "--replicates", "2"],
+    );
+    assert!(!replicated.status.success());
+    let stderr = String::from_utf8_lossy(&replicated.stderr);
+    assert!(stderr.contains("one realization"), "{stderr}");
+
+    // One replicate: the supplied random effects are used and the measured draw replaces the
+    // record's at 3 h; the report records the subject's generated events.
+    let report = json_of("drawn", "simulate", MODEL, &["--supplied-draws", path]);
+    let records = report["records"].as_array().unwrap();
+    assert!(records
+        .iter()
+        .all(|r| r["eta"] == serde_json::json!([0.1, -0.1])));
+    let at_three = records.iter().find(|r| r["time"] == 3.0).unwrap();
+    assert_eq!(at_three["simulated_observation"], 4.0);
+    assert_eq!(report["model_events"][0]["subject"], "1");
+    let _ = fs::remove_file(draws);
+}

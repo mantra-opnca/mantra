@@ -8592,7 +8592,7 @@ changes within the subject, so the instant would move with it (issue #303)",
         let CompiledComponent::GenericOde(ode) = &self.kernel else {
             return false;
         };
-        self.model.has_lag_spread()
+        self.model.has_dose_inputs()
             || !ode.clock_switches.is_empty()
             || ode.derivatives.iter().any(|derivative| {
                 expression_reads_time(derivative)
@@ -16842,6 +16842,21 @@ impl ScientificModel {
             .any(|(_, values)| values.lag_spread.is_some())
     }
 
+    /// Whether a `generic_ode`'s doses can enter as a time-varying input, `level + slope * time`
+    /// per compartment between solver stops: a spread dose (issue #303, Stage 5), or an infusion
+    /// whose duration or rate the model supplies (issue #326), whose end moves with the parameters.
+    pub fn has_dose_inputs(&self) -> bool {
+        self.dose_value_blocks().iter().any(|(_, values)| {
+            values.lag_spread.is_some()
+                || [&values.duration, &values.rate].iter().any(|source| {
+                    matches!(
+                        source,
+                        Some(DoseValueSource::Individual { .. } | DoseValueSource::Literal { .. })
+                    )
+                })
+        })
+    }
+
     pub fn dose_value_blocks(&self) -> Vec<(Option<DoseRoute>, &DoseValueSources)> {
         let mut blocks = Vec::new();
         if let Some(values) = &self.dose_values {
@@ -17485,19 +17500,8 @@ coverage)",
                 kernel_kind_name(kernel)
             )));
         }
-        if matches!(kernel, CompiledComponent::GenericOde(_)) && !is_transit_dosed_generic_ode {
-            if let Some((name, _)) = declared
-                .iter()
-                .find(|(name, _)| matches!(*name, "rate" | "duration"))
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{label}.{name} is not supported for a directly-dosed generic_ode: its \
-dose jumps are instantaneous boluses (a model-sourced amount, bioavailability or lag is \
-supported, the lag's instant carried across with its derivatives, issue #303; rate and duration \
-would change the infusion terms inside the right-hand side)"
-                )));
-            }
-        }
+        // A directly-dosed generic_ode takes a model-sourced rate or duration as a dose input
+        // whose ends move with the parameters (issue #326, `ExecutableModelPlan::has_dose_inputs`).
         if occasion || iov_lumped {
             // A dose belongs to the occasion of its nominal record and its *magnitude* is resolved
             // under that occasion's parameters; lag, rate and duration would move event times with
@@ -18716,7 +18720,7 @@ declare exactly one"
                     &owned_definitions,
                     matches!(compiled_dosing, CompiledGenericOdeDosing::Transit { .. }),
                     !smooth_covariate_ids.is_empty(),
-                    self.has_lag_spread(),
+                    self.has_dose_inputs(),
                 )?;
                 let affine_state = affine_state::analyze(
                     declared_compartments,
@@ -18738,7 +18742,7 @@ declare exactly one"
                     // A spread dose is a time-varying input the exponential has no form for
                     // (issue #303, Stage 5).
                     backend: if affine_state.form().is_some()
-                        && !self.has_lag_spread()
+                        && !self.has_dose_inputs()
                         && !has_processed
                     {
                         CompiledGenericOdeBackend::MatrixExponential
@@ -18752,9 +18756,9 @@ integrator's event loop evaluates (issue #317)"
                                 .to_owned(),
                         )
                     } else {
-                        (affine_state.form().is_some() && self.has_lag_spread()).then(|| {
-                            "it declares a dose lag_spread, whose spread dose is an input that \
-changes with time between events"
+                        (affine_state.form().is_some() && self.has_dose_inputs()).then(|| {
+                            "it declares a dose lag_spread or a model-sourced infusion duration or \
+rate, whose dose is an input that changes with time between events"
                                 .to_owned()
                         })
                     },
@@ -19554,7 +19558,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             event_scoped_parameters,
             time_scoped_parameters,
             // A spread dose's input reads the event time (issue #303, Stage 5).
-            reads_time: self.has_lag_spread()
+            reads_time: self.has_dose_inputs()
                 || serde_json::to_value(self)
                     .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
                     .unwrap_or(false),
@@ -19693,7 +19697,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                     && plan.has_covariate_occurred_ids().is_empty()
                     && plan.categorical_covariate_ids().is_empty()
                     && plan.population_mixture.is_none()
-                    && !(plan.model.has_lag_spread() && plan.has_moving_switches())
+                    && !(plan.model.has_dose_inputs() && plan.has_moving_switches())
                 {
                     // The `omega` cells the model reads are fixed-map entries too (issue #97), as
                     // every runtime seeding writes them; without them an RHS that reads one
@@ -19712,7 +19716,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                         // the derivatives exactly (issue #303, Stage 5).
                         .chain(
                             plan.model
-                                .has_lag_spread()
+                                .has_dose_inputs()
                                 .then(|| {
                                     (0..ode.compartments.len())
                                         .flat_map(|index| {

@@ -96,6 +96,190 @@
       ],
       "type": "object"
     },
+    "GeneratedEventRecord": {
+      "description": "One generated event as the trace states it.",
+      "properties": {
+        "administration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "amount": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bioavailability": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "compartment": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "compartments": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "firing": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ordinal": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "priority": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "rank": {
+          "description": "The position in the subject's total order of generated events.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "register": {
+          "description": "The register a `set` changes and the value it sets (issue #326).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rule": {
+          "type": "string"
+        },
+        "state_read": {
+          "description": "Which state a dose whose amount reads the state reads (`at_trigger` or\n`before_application`, issue #326); its amount is found in the solve and not listed here.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/GeneratedStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "time_gradient": {
+          "description": "The partial derivatives of the event time with respect to the evaluation's parameter\ncoordinates (first order), empty for a time that moves with none.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time_located": {
+          "description": "True where the event follows a located threshold crossing: its time is the located value,\nand its derivatives are found inside a solve (they are not listed here).",
+          "type": "boolean"
+        },
+        "trigger": {
+          "$ref": "#/$defs/TriggerIdentity"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "kind",
+        "rule",
+        "ordinal",
+        "firing",
+        "rank",
+        "priority",
+        "trigger",
+        "status",
+        "time_gradient"
+      ],
+      "type": "object"
+    },
+    "GeneratedStatus": {
+      "description": "Whether a generated event reaches the solve.",
+      "oneOf": [
+        {
+          "const": "applied",
+          "description": "Applied at its time.",
+          "type": "string"
+        },
+        {
+          "const": "beyond_horizon",
+          "description": "After the subject's last record: traced, applied to nothing.",
+          "type": "string"
+        }
+      ]
+    },
+    "GuardRecord": {
+      "description": "A guard's decision as the trace states it (issue #326).",
+      "properties": {
+        "margin": {
+          "description": "The smallest margin, relative to its sides, of a comparison that moves with the\nparameters and alone decides the outcome (flipping it would change it); absent where none\ndoes.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcome": {
+          "description": "Whether the firing emitted its events.",
+          "type": "boolean"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "status": {
+          "description": "`decided`, or `beyond_horizon` for a firing after the subject's last record (not read).",
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "trigger": {
+          "$ref": "#/$defs/TriggerIdentity"
+        }
+      },
+      "required": [
+        "rule",
+        "time",
+        "trigger",
+        "outcome",
+        "status"
+      ],
+      "type": "object"
+    },
     "MetricOperator": {
       "enum": [
         "full_observed_laplace_hessian",
@@ -117,6 +301,29 @@
           "type": "string"
         }
       ]
+    },
+    "ParentEvent": {
+      "properties": {
+        "firing": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ordinal": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "ordinal",
+        "firing"
+      ],
+      "type": "object"
     },
     "PredictionRecordState": {
       "description": "The distinct states a record can be in. `aggregate` (issue #206) is a record that summarizes\nan underlying sample rather than being one observation of it; it is its own state, not a\nflavour of `observed`, because what scores it, what a residual means for it and what simulating\nit requires all differ — every exhaustive match here has to decide, rather than inheriting the\nindividual-observation answer by default.",
@@ -143,6 +350,37 @@
           "type": "string"
         }
       ]
+    },
+    "SimulatedModelEvents": {
+      "description": "One subject's generated events and guard decisions as a simulation records them (issue #326).",
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/GeneratedEventRecord"
+          },
+          "type": "array"
+        },
+        "guards": {
+          "items": {
+            "$ref": "#/$defs/GuardRecord"
+          },
+          "type": "array"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "events"
+      ],
+      "type": "object"
     },
     "SimulatedRecord": {
       "additionalProperties": false,
@@ -358,6 +596,13 @@
           },
           "type": "array"
         },
+        "model_events": {
+          "description": "What each subject's model event rules generated and decided, recorded by a simulation run\nwith guard reads or supplied draws (issue #326), by replicate and subject.",
+          "items": {
+            "$ref": "#/$defs/SimulatedModelEvents"
+          },
+          "type": "array"
+        },
         "model_hash": {
           "type": "string"
         },
@@ -426,6 +671,45 @@
         "start",
         "end",
         "step"
+      ],
+      "type": "object"
+    },
+    "TriggerIdentity": {
+      "description": "Where a generated event came from.",
+      "properties": {
+        "kind": {
+          "description": "`state_start`, `record` or `event`.",
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParentEvent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The generated event that triggered it, when the trigger is one."
+        },
+        "source_row": {
+          "description": "The triggering record's source row, when the trigger is a record.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "time": {
+          "description": "The instant the rule was triggered at.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "time"
       ],
       "type": "object"
     },

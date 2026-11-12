@@ -1443,6 +1443,14 @@ pub(crate) enum Resolved<T: DualNumber> {
         time: EventTime<T>,
         action: Action<T>,
     },
+    /// An infusion whose duration or rate the model supplies (issue #326): `start` (the
+    /// `InfusionStart` action, its rate carrying its derivatives) from `time` to `stop`, each an
+    /// instant that may move with the parameters.
+    Infusion {
+        time: EventTime<T>,
+        stop: EventTime<T>,
+        start: Action<T>,
+    },
 }
 
 /// [`resolve_immediate_in`] that also resolves a lagged instantaneous dose, returning it with its
@@ -1458,15 +1466,53 @@ pub(crate) fn resolve_now_or_later_in<'a, T: DualNumber>(
     let refuse = || {
         MantraError::Unsupported(format!(
             "model dose_values on a {kernel} model support instantaneous doses, with or without a \
-lag, not infusions (issue #99)"
+lag, and infusions only where they supply the infusion's duration or rate (issues #99, #326)"
         ))
     };
     let time = EventTime::fixed(record.time);
     let queued_before = site.scheduler.heap.len();
-    match site
+    let first_sequence = site.scheduler.next_sequence;
+    let resolved = site
         .scheduler
-        .resolve_in(site.group, site.context, record, &time, amounts)?
+        .resolve_in(site.group, site.context, record, &time, amounts)?;
+    // An infusion under model dose values that supply its duration or rate enters as a dose input
+    // (issue #326): its start and stop are taken back from the queue.
+    if site.scheduler.model.model.has_dose_inputs()
+        && matches!(&resolved, Some(Action::InfusionStart { .. }) | None)
     {
+        let mut queued: Vec<Entry<'a, T>> = Vec::new();
+        let mut kept = Vec::new();
+        for Reverse(entry) in std::mem::take(&mut site.scheduler.heap).into_vec() {
+            if entry.sequence >= first_sequence {
+                queued.push(entry);
+            } else {
+                kept.push(Reverse(entry));
+            }
+        }
+        site.scheduler.heap = kept.into();
+        let mut stop = None;
+        let mut start = resolved.map(|action| (time.clone(), action));
+        for entry in queued {
+            match entry.slot {
+                Slot::Action(Action::InfusionStop { .. }) => stop = Some(entry.time),
+                Slot::Action(action @ Action::InfusionStart { .. }) => {
+                    start = Some((entry.time, action))
+                }
+                Slot::Action(action @ (Action::Bolus { .. } | Action::Extravascular { .. })) => {
+                    return Ok(Resolved::Later {
+                        time: entry.time,
+                        action,
+                    })
+                }
+                _ => return Err(refuse()),
+            }
+        }
+        if let (Some((time, start)), Some(stop)) = (start, stop) {
+            return Ok(Resolved::Infusion { time, stop, start });
+        }
+        return Err(refuse());
+    }
+    match resolved {
         // A spread dose is spread whatever its lag: with none, its window starts before its
         // record, which the spread's own check refuses by name.
         Some(action @ (Action::Bolus { .. } | Action::Extravascular { .. }))

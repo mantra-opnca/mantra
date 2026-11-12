@@ -298,7 +298,7 @@ pub(crate) enum RecordRead {
 }
 
 /// A guard's decision as the trace states it (issue #326).
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GuardRecord {
     pub rule: String,
     pub time: f64,
@@ -306,7 +306,8 @@ pub struct GuardRecord {
     /// Whether the firing emitted its events.
     pub outcome: bool,
     /// The smallest margin, relative to its sides, of a comparison that moves with the
-    /// parameters; absent where none does.
+    /// parameters and alone decides the outcome (flipping it would change it); absent where none
+    /// does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub margin: Option<f64>,
     /// `decided`, or `beyond_horizon` for a firing after the subject's last record (not read).
@@ -791,7 +792,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     for guard in &mut pending[next_guard..] {
         guard.registers = registers.clone();
     }
-    Ok(GeneratedSchedule {
+    let schedule = GeneratedSchedule {
         subject: subject.subject.0.clone(),
         events: generated,
         roots,
@@ -802,7 +803,41 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
             .iter()
             .map(|register| register.id.0.clone())
             .collect(),
-    })
+    };
+    // A simulation that records its subjects' decisions keeps the final schedule (issue #326).
+    if plan.model_events.decisions.is_none() {
+        CAPTURED.with(|cell| {
+            if let Some(slot) = cell.borrow_mut().as_mut() {
+                *slot = Some((schedule.report(), schedule.guards.clone()));
+            }
+        });
+    }
+    Ok(schedule)
+}
+
+/// One subject's generated events and guard decisions as a simulation records them (issue #326).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SimulatedModelEvents {
+    pub replicate: usize,
+    pub subject: String,
+    pub events: Vec<GeneratedEventRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guards: Vec<GuardRecord>,
+}
+
+type Captured = Option<(Vec<GeneratedEventRecord>, Vec<GuardRecord>)>;
+
+thread_local! {
+    static CAPTURED: std::cell::RefCell<Option<Captured>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `body` keeping the last final schedule it resolves on this thread: what one subject's
+/// solve generated and decided.
+pub(crate) fn capturing<R>(body: impl FnOnce() -> R) -> (R, Captured) {
+    let previous = CAPTURED.with(|cell| cell.replace(Some(None)));
+    let result = body();
+    let captured = CAPTURED.with(|cell| std::mem::replace(&mut *cell.borrow_mut(), previous));
+    (result, captured.flatten())
 }
 
 /// A record a nested solve adds to read or mark the trajectory (a probe, a threshold's marker): no
@@ -1415,7 +1450,7 @@ fn trigger_state<T: DualNumber>(
 // ---------------------------------------------------------------------------------------------
 
 /// One generated event as the trace states it.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GeneratedEventRecord {
     pub subject: String,
     pub time: f64,
