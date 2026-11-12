@@ -1674,6 +1674,12 @@
    "recipe": "model-composition-flatten-full",
    "working_tree_dirty": false
   },
+  "validation/model_events/reports/decision_recovery.json": {
+   "finished": "2026-11-12T11:51:45Z",
+   "head": "f048e2cb83662bb8b6c0e53b435c29950d376244",
+   "recipe": "model-events-decision-recovery",
+   "working_tree_dirty": false
+  },
   "validation/multi_endpoint_likelihood_contributions/reports/agreement.json": {
    "finished": "2026-11-02T10:52:29Z",
    "head": "b3dc07eb1ed218447971cddc51d5176259896257",

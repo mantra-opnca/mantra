@@ -1210,6 +1210,13 @@
    ],
    "seconds": 122.6
   },
+  "model-events-decision-recovery": {
+   "head": "f048e2cb83662bb8b6c0e53b435c29950d376244",
+   "reports": [
+    "validation/model_events/reports/decision_recovery.json"
+   ],
+   "seconds": 65.9
+  },
   "model-events-platelet": {
    "head": "c3a243d149ded09d930533718ba2bbf411013d99",
    "reports": [
