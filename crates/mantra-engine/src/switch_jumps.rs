@@ -40,6 +40,8 @@ const DOSE_STOP: &str = "__dose::";
 const SPREAD_STOP: &str = "__spread::";
 const GENERATED_STOP: &str = "__generated::";
 const THRESHOLD_STOP: &str = "__threshold::";
+/// A stop at a record whose state a generated event's `at_trigger` value reads (issue #326).
+const CAPTURE_STOP: &str = "__capture::";
 /// Generated stops sort after every other stop at one time, in the schedule's own order, by an
 /// explicit row rather than by the stability of a sort (issue #194).
 const GENERATED_ROW_BASE: usize = usize::MAX / 2;
@@ -47,8 +49,18 @@ const GENERATED_ROW_BASE: usize = usize::MAX / 2;
 /// A generated event's effect on the state (issue #194).
 #[derive(Debug, Clone)]
 enum GeneratedJump<T> {
-    Dose { index: usize, amount: T },
-    Reset { to: Vec<(usize, T)> },
+    Dose {
+        index: usize,
+        amount: T,
+    },
+    /// A dose whose amount reads the state (issue #326).
+    StateDose {
+        index: usize,
+        value: Box<crate::model_events::StateValue<T>>,
+    },
+    Reset {
+        to: Vec<(usize, T)>,
+    },
     Breakpoint,
 }
 
@@ -60,6 +72,8 @@ struct RootStop<T> {
     rule: usize,
     value: f64,
     time: std::cell::OnceCell<T>,
+    /// The state at the crossing, where an `at_trigger` value reads it (issue #326).
+    state: std::cell::OnceCell<Vec<T>>,
 }
 
 #[derive(Debug, Clone)]
@@ -77,6 +91,9 @@ struct GeneratedStop<T> {
     /// switch is the event's own instant): the two cross together, the jump between the switch's
     /// sides.
     attached_switch: Option<usize>,
+    /// The state as this event's jump leaves it, where an `at_trigger` value of an event it
+    /// triggers reads it (issue #326).
+    after: std::cell::OnceCell<Vec<T>>,
 }
 
 impl<T: DualNumber> GeneratedJump<T> {
@@ -84,6 +101,7 @@ impl<T: DualNumber> GeneratedJump<T> {
         let mut out = x.to_vec();
         match self {
             Self::Breakpoint => {}
+            Self::StateDose { .. } => unreachable!("a state-read dose is applied by cross_due"),
             Self::Dose { index, amount } => out[*index] = out[*index].add(amount),
             Self::Reset { to } => {
                 for (index, value) in to {
@@ -170,6 +188,16 @@ pub(crate) struct Jumps<T> {
     /// Dose and reset record times, where a moving instant would have a one-sided derivative.
     fixed_jumps: Vec<(f64, usize)>,
     subject: String,
+    /// The register slots in force at each supplied dose record, by source row (issue #326).
+    register_rows: crate::dose_events::RegisterRows,
+    /// The records whose state an `at_trigger` value reads, and that state where the solve has
+    /// reached it: before the record's action at its stop, then as the action leaves it.
+    captures: std::cell::RefCell<BTreeMap<usize, Vec<T>>>,
+    capture_rows: std::collections::BTreeSet<usize>,
+    /// The declared initial state, where an `at_trigger` value reads the state start.
+    start_state: Option<Vec<T>>,
+    /// Whether an `at_trigger` value reads the state at a crossing.
+    capture_roots: bool,
 }
 
 impl<T: DualNumber> Jumps<T> {
@@ -219,6 +247,11 @@ impl<T: DualNumber> Jumps<T> {
             last,
             fixed_jumps,
             subject: subject.subject.0.clone(),
+            register_rows: Default::default(),
+            captures: Default::default(),
+            capture_rows: Default::default(),
+            start_state: None,
+            capture_roots: false,
         };
         let dimension = fixed
             .values()
@@ -272,7 +305,7 @@ impl<T: DualNumber> Jumps<T> {
         if !model.model_events.is_empty() {
             let schedule =
                 crate::model_events::resolve_schedule(model, subject, fixed, random, solver)?;
-            jumps.admit_generated(model, schedule, fixed, random, breakpoints)?;
+            jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
         }
         crate::covariates::sort_breakpoints(breakpoints);
         Ok(jumps)
@@ -302,8 +335,13 @@ impl<T: DualNumber> Jumps<T> {
             last,
             fixed_jumps: Vec::new(),
             subject: subject.subject.0.clone(),
+            register_rows: Default::default(),
+            captures: Default::default(),
+            capture_rows: Default::default(),
+            start_state: None,
+            capture_roots: false,
         };
-        jumps.admit_generated(model, schedule, fixed, random, breakpoints)?;
+        jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
         crate::covariates::sort_breakpoints(breakpoints);
         Ok(jumps)
     }
@@ -315,6 +353,7 @@ impl<T: DualNumber> Jumps<T> {
     fn admit_generated(
         &mut self,
         model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
         schedule: crate::model_events::GeneratedSchedule<T>,
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
@@ -345,7 +384,58 @@ impl<T: DualNumber> Jumps<T> {
                 rule: root.rule,
                 value: root.time,
                 time: std::cell::OnceCell::new(),
+                state: std::cell::OnceCell::new(),
             });
+        }
+        self.register_rows = std::rc::Rc::new(schedule.register_rows);
+        self.capture_roots = schedule.events.iter().any(|event| {
+            matches!(&event.effect, GeneratedEffect::StateDose { value, .. }
+                if matches!(value.trigger, crate::model_events::TriggerState::Root(..))
+                    && value.read == mantra_model::model_events::StateRead::AtTrigger)
+        });
+        // The records an `at_trigger` value reads the state of: a stop at each (issue #326).
+        for event in &schedule.events {
+            if let GeneratedEffect::StateDose { value, .. } = &event.effect {
+                match value.trigger {
+                    crate::model_events::TriggerState::Row(row)
+                        if value.read == mantra_model::model_events::StateRead::AtTrigger =>
+                    {
+                        if self.capture_rows.insert(row) {
+                            if let Some(record) = subject
+                                .events
+                                .iter()
+                                .find(|record| record.source_row == row)
+                            {
+                                breakpoints.push(SeriesCovariateBreakpoint {
+                                    time: record.time,
+                                    order: None,
+                                    source_row: usize::MAX,
+                                    id: SemanticId(format!("{CAPTURE_STOP}{row}")),
+                                    value: row as f64,
+                                    stop_only: true,
+                                });
+                            }
+                        }
+                    }
+                    crate::model_events::TriggerState::Start
+                        if value.read == mantra_model::model_events::StateRead::AtTrigger
+                            && self.start_state.is_none() =>
+                    {
+                        let start = subject.state_start();
+                        let initial =
+                            model.initial_state_forward(fixed, random, dimension, start)?;
+                        let count = model.kernel.compartment_names().len();
+                        self.start_state = Some(
+                            (0..count)
+                                .map(|index| {
+                                    crate::initial_state::amount_or_zero(&initial, index, dimension)
+                                })
+                                .collect(),
+                        );
+                    }
+                    _ => {}
+                }
+            }
         }
         for event in schedule.events {
             if event.status == GeneratedStatus::BeyondHorizon {
@@ -371,6 +461,9 @@ impl<T: DualNumber> Jumps<T> {
                 }
                 attached_switch = Some(index);
             }
+            // A `set` and an event at its trigger's own instant change no state: no stop (issue
+            // #326). Each is kept, so an event it triggers finds its instant.
+            let stops = !event.immediate && !matches!(event.effect, GeneratedEffect::Set { .. });
             let jump = match event.effect {
                 GeneratedEffect::Dose { index, amount, .. } => {
                     GeneratedJump::Dose { index, amount }
@@ -391,17 +484,34 @@ impl<T: DualNumber> Jumps<T> {
                             .collect(),
                     }
                 }
-                GeneratedEffect::Breakpoint => GeneratedJump::Breakpoint,
+                GeneratedEffect::Breakpoint | GeneratedEffect::Set { .. } => {
+                    GeneratedJump::Breakpoint
+                }
+                GeneratedEffect::StateDose { index, value, .. } => {
+                    if attached_switch.is_some() {
+                        return Err(self.one_sided(
+                            at,
+                            "a generated dose whose amount reads the state",
+                            "the moving switch of its own `model_event_reached` leaf (issue #326)",
+                        ));
+                    }
+                    GeneratedJump::StateDose {
+                        index,
+                        value: Box::new(value),
+                    }
+                }
             };
             let number = self.generated.len();
-            breakpoints.push(SeriesCovariateBreakpoint {
-                time: at,
-                order: None,
-                source_row: GENERATED_ROW_BASE + number,
-                id: SemanticId(format!("{GENERATED_STOP}{number}")),
-                value: number as f64,
-                stop_only: true,
-            });
+            if stops {
+                breakpoints.push(SeriesCovariateBreakpoint {
+                    time: at,
+                    order: None,
+                    source_row: GENERATED_ROW_BASE + number,
+                    id: SemanticId(format!("{GENERATED_STOP}{number}")),
+                    value: number as f64,
+                    stop_only: true,
+                });
+            }
             let key = (event.rule, event.ordinal, event.firing);
             index_of.insert(key, number);
             let time = std::cell::OnceCell::new();
@@ -416,9 +526,62 @@ impl<T: DualNumber> Jumps<T> {
                 key,
                 jump,
                 attached_switch,
+                after: std::cell::OnceCell::new(),
             });
         }
         Ok(())
+    }
+
+    /// The register slots in force at each supplied dose record, by source row (issue #326).
+    pub(crate) fn register_rows(&self) -> crate::dose_events::RegisterRows {
+        self.register_rows.clone()
+    }
+
+    /// The solve has applied the action of the record of source row `row`, which leaves the state
+    /// `compartments`: an `at_trigger` value of an event it triggers reads it (issue #326).
+    pub(crate) fn after_record(&self, row: usize, compartments: &[T]) {
+        if self.capture_rows.contains(&row) {
+            self.captures
+                .borrow_mut()
+                .insert(row, compartments.to_vec());
+        }
+    }
+
+    /// The state an `at_trigger` value reads (issue #326).
+    fn trigger_state(&self, trigger: crate::model_events::TriggerState) -> Result<Vec<T>> {
+        use crate::model_events::TriggerState;
+        let missing = |what: &str| {
+            MantraError::Numerical(format!(
+                "subject {}: a generated dose reads the state at its trigger, {what}, which the \
+                 solve has not reached (issue #326)",
+                self.subject
+            ))
+        };
+        match trigger {
+            TriggerState::Start => self
+                .start_state
+                .clone()
+                .ok_or_else(|| missing("the state start")),
+            TriggerState::Row(row) => self
+                .captures
+                .borrow()
+                .get(&row)
+                .cloned()
+                .ok_or_else(|| missing(&format!("the record at source row {row}"))),
+            TriggerState::Generated(rule, ordinal, firing) => self
+                .generated
+                .iter()
+                .find(|event| event.key == (rule, ordinal, firing))
+                .and_then(|event| event.after.get().cloned())
+                .ok_or_else(|| missing("a generated event")),
+            TriggerState::Root(rule, firing) => self
+                .roots
+                .iter()
+                .filter(|root| root.rule == rule)
+                .nth(firing)
+                .and_then(|root| root.state.get().cloned())
+                .ok_or_else(|| missing("a threshold crossing")),
+        }
     }
 
     /// The instant of generated event `index` with its derivatives: its own where it is eager, a
@@ -713,6 +876,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
         {
             return Ok(());
         }
+        let failure: std::cell::RefCell<Option<MantraError>> = std::cell::RefCell::new(None);
         let dimension = compartments.first().map_or(0, DualNumber::dimension);
         let mut spread_due = false;
         {
@@ -759,6 +923,9 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                     let root = &self.roots[index];
                     if root.time.get().is_none() {
                         let time = sides.locate(root.rule, root.value, compartments)?;
+                        if self.capture_roots {
+                            let _ = root.state.set(sides.reach(&time, compartments)?);
+                        }
                         let _ = root.time.set(time);
                     }
                 } else if breakpoint.id.0.starts_with(GENERATED_STOP) {
@@ -767,14 +934,60 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                     // crossing already reached.
                     let time = self.event_time(index)?;
                     // An event at a moving switch's instant crossed with that switch.
-                    if event.attached_switch.is_none()
+                    let after = std::cell::RefCell::new(None);
+                    if let GeneratedJump::StateDose { index, value } = &event.jump {
+                        // Its amount, from the state it reads (issue #326): at its trigger, or
+                        // just before it at its own instant.
+                        let at_trigger = match value.read {
+                            mantra_model::model_events::StateRead::AtTrigger => {
+                                Some(value.evaluate(model, &self.trigger_state(value.trigger)?)?)
+                            }
+                            mantra_model::model_events::StateRead::BeforeApplication => None,
+                        };
+                        *compartments =
+                            sides.cross(&time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
+                                let mut out = x.to_vec();
+                                let amount = match &at_trigger {
+                                    Some(amount) => Some(amount.clone()),
+                                    None => match value.evaluate(model, x) {
+                                        Ok(amount) => Some(amount),
+                                        Err(error) => {
+                                            failure.borrow_mut().get_or_insert(error);
+                                            None
+                                        }
+                                    },
+                                };
+                                if let Some(amount) = amount {
+                                    out[*index] = out[*index].add(&amount);
+                                }
+                                *after.borrow_mut() = Some(out.clone());
+                                out
+                            })?;
+                        if let Some(error) = failure.borrow_mut().take() {
+                            return Err(error);
+                        }
+                    } else if event.attached_switch.is_none()
                         && !matches!(event.jump, GeneratedJump::Breakpoint)
                     {
                         *compartments =
                             sides.cross(&time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
-                                event.jump.apply(x)
+                                let out = event.jump.apply(x);
+                                *after.borrow_mut() = Some(out.clone());
+                                out
                             })?;
+                    } else if event.attached_switch.is_none() {
+                        // A breakpoint leaves the state as the flow reaches it, at its instant.
+                        *after.borrow_mut() = Some(sides.reach(&time, compartments)?);
                     }
+                    if let Some(state) = after.into_inner() {
+                        let _ = event.after.set(state);
+                    }
+                } else if breakpoint.id.0.starts_with(CAPTURE_STOP) {
+                    // The state at a record before its action (issue #326); `after_record`
+                    // replaces it with the state the action leaves.
+                    self.captures
+                        .borrow_mut()
+                        .insert(index, compartments.clone());
                 } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
                     spread_due = true;
                     let corner = self.spreads[index / 3].corner(index % 3);
@@ -946,6 +1159,20 @@ impl<T: DualNumber> Sides<'_, T> {
     /// `delta <- delta - (g(flow(x, delta)) - c) / g'`, each pass fixing one more order (the same
     /// iteration that locates a processed value's extremum or crossing). Where the state carries no
     /// derivative the instant is the value.
+    /// The state at the moving instant `tau` from `x` at its value, on the dynamics as they are
+    /// (issue #326: what an `at_trigger` value reads at a crossing or a breakpoint).
+    fn reach(&self, tau: &T, x: &[T]) -> Result<Vec<T>> {
+        if !tau.has_derivatives() {
+            return Ok(x.to_vec());
+        }
+        let order = tau.derivative_order();
+        let tau0 = T::constant(tau.value(), tau.dimension());
+        let delta = tau.subtract(&tau0);
+        flow(x, &tau0, &delta, order, &mut |y: &[T], t: &T| {
+            self.rhs(y, t, Side::AS_IS)
+        })
+    }
+
     fn locate(&self, rule: usize, value: f64, x: &[T]) -> Result<T> {
         let dimension = x.first().map_or(0, DualNumber::dimension);
         let tau0 = T::constant(value, dimension);
@@ -982,6 +1209,9 @@ impl<T: DualNumber> Sides<'_, T> {
             mantra_model::model_events::EventValueSource::Individual { id } => self
                 .model
                 .evaluate_individual_with_state(id, self.fixed, self.random, &BTreeMap::new())?,
+            mantra_model::model_events::EventValueSource::Expression { .. } => {
+                unreachable!("a threshold is a literal or an individual parameter (compile)")
+            }
         };
         // The rate of `g` along the flow, by a central difference of its value (the chord's
         // slope: its error only slows the iteration, never biases it).

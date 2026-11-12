@@ -1491,6 +1491,7 @@ pub fn flatten(
         unit_definitions: unit_definitions.document().cloned(),
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
+        model_event_registers: Vec::new(),
     };
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),

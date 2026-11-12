@@ -5050,6 +5050,8 @@ fn simulate_subject_ode_forward_integrating_with(
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     let mut scheduler =
         crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
+    // The registers each dose value reads (issue #326).
+    scheduler.set_registers(jumps.register_rows());
 
     // `value_only` batches maximal observation-like runs into one `solve_ode_run_value_only` call,
     // the same run-detection technique the branch below already uses (issue #126, following up on
@@ -5220,6 +5222,8 @@ fn simulate_subject_ode_forward_integrating_with(
             if matches!(record.event, EventKind::Dose { .. }) {
                 processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
             }
+            // The state a record's action leaves, where an `at_trigger` value reads it (#326).
+            jumps.after_record(record.source_row, &state.compartments);
             if !is_observation_like(&record.event) && processed.wants(record.time) {
                 processed.on_action(record.time, &processed_snapshot!(state, fixed));
             }
@@ -5412,6 +5416,8 @@ fn simulate_subject_ode_forward_integrating_with(
         if matches!(record.event, EventKind::Dose { .. }) {
             processed.on_dose(model, subject, record, &jumps, &mut breakpoints)?;
         }
+        // The state a record's action leaves, where an `at_trigger` value reads it (#326).
+        jumps.after_record(record.source_row, &state.compartments);
         if !is_observation_like(&record.event) && processed.wants(record.time) {
             processed.on_action(record.time, &processed_snapshot!(state, fixed));
         }
@@ -9810,6 +9816,8 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     let mut scheduler =
         crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
+    // The registers each dose value reads (issue #326).
+    scheduler.set_registers(jumps.register_rows());
 
     // Run-batched: same rationale and shape as `simulate_subject_ode_forward`'s sensitivity branch
     // and `simulate_subject_ode_forward_higher_order` (issue #124/#112) — a maximal run of
@@ -10085,6 +10093,8 @@ compartment (no compartment names): absorption-history state cannot be partially
                 )?;
             }
         }
+        // The state a record's action leaves, where an `at_trigger` value reads it (#326).
+        jumps.after_record(record.source_row, &state.compartments);
         if !is_observation_like(&record.event) && processed.wants(record.time) {
             processed.on_action(record.time, &processed_snapshot!(state, fixed));
         }
@@ -12576,6 +12586,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     let mut scheduler =
         crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
+    // The registers each dose value reads (issue #326).
+    scheduler.set_registers(jumps.register_rows());
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
@@ -12845,6 +12857,8 @@ compartment (no compartment names): absorption-history state cannot be partially
                 )?;
             }
         }
+        // The state a record's action leaves, where an `at_trigger` value reads it (#326).
+        jumps.after_record(record.source_row, &state.compartments);
         if !is_observation_like(&record.event) && processed.wants(record.time) {
             processed.on_action(record.time, &processed_snapshot!(state, fixed));
         }
@@ -12970,6 +12984,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14130,6 +14145,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14285,6 +14301,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -14879,6 +14896,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -15187,6 +15205,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -15399,6 +15418,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16279,6 +16299,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16419,6 +16440,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -16540,6 +16562,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -17056,6 +17079,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -17327,6 +17351,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

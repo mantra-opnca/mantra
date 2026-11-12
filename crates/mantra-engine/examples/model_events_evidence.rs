@@ -536,6 +536,123 @@ fn main() {
     };
     let beside = json!({"lagged_trigger": lagged, "processed_on_jump": processed_on_jump});
 
+    // 4f. Rule memory, guards and state reads (issue #326). A monitored regimen: 10 mg every 12 h
+    // at `10 (1 - 0.25 count)` with bioavailability `1 - hold`, a visit every 24 h (before the dose
+    // at its time) that lifts a hold from the previous visit and steps the dose down, then holds
+    // the next doses where the amount is above 10 mg. And a top-up of `5 + A/2` at `TRES_i`, read
+    // from the state just before it.
+    let register = |id: &str| json!({"op": "register", "id": id});
+    let constant = |value: f64| json!({"op": "constant", "value": value});
+    let set = |register: &str, value: Value| {
+        json!({"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
+               "action": {"kind": "set", "register": register, "value": value}})
+    };
+    let at_visit = json!({"kind": "record", "anchor": {"kind": "marker", "series": "VISIT"}, "select": "each"});
+    let monitored = {
+        let mut document = with_rules(
+            &rescue,
+            json!([
+                {"id": "resume", "priority": 0, "trigger": at_visit,
+                 "guard": {"any": [{"all": [{"cmp": "eq", "lhs": register("hold"),
+                                             "rhs": constant(1.0)}]}]},
+                 "events": [set("hold", constant(0.0)),
+                            set("count", json!({"op": "add",
+                                                "args": [register("count"), constant(1.0)]}))]},
+                {"id": "hold", "priority": 1, "trigger": at_visit,
+                 "guard": {"any": [{"all": [
+                     {"cmp": "gt", "lhs": {"op": "assessed", "endpoint": "DV"},
+                      "rhs": constant(10.0)},
+                     {"cmp": "eq", "lhs": register("hold"), "rhs": constant(0.0)}]}]},
+                 "events": [set("hold", constant(1.0))]}
+            ]),
+        );
+        let model = &mut document["scientific_model"];
+        model["parameters"][0]["value"] = json!(0.05);
+        model["model_event_registers"] =
+            json!([{"id": "hold", "initial": 0.0}, {"id": "count", "initial": 0.0}]);
+        let individuals = model["individual_parameters"].as_array_mut().unwrap();
+        individuals.push(json!({"id": "DOSE_i", "unit": {"symbol": "mg"},
+            "expression": {"op": "multiply", "args": [constant(10.0),
+                {"op": "subtract", "left": constant(1.0),
+                 "right": {"op": "multiply", "args": [constant(0.25), register("count")]}}]}}));
+        individuals.push(json!({"id": "GIVEN_i", "unit": {"symbol": "1"},
+            "expression": {"op": "subtract", "left": constant(1.0), "right": register("hold")}}));
+        model["dose_values"] = json!({"amount": {"source": "individual", "id": "DOSE_i"},
+            "bioavailability": {"source": "individual", "id": "GIVEN_i"}});
+        let mut records = Vec::new();
+        for i in 1..6 {
+            records.push(json!({"time": 24.0 * f64::from(i), "order": 0,
+                                "kind": "series_event", "series": "VISIT"}));
+        }
+        for i in 0..12 {
+            records.push(
+                json!({"time": 12.0 * f64::from(i), "order": 1, "kind": "dose",
+                                "administration": "iv"}),
+            );
+        }
+        for t in [6.0, 30.0, 66.0, 78.0, 90.0, 102.0, 114.0, 126.0, 140.0] {
+            records.push(json!({"time": t, "order": 2, "kind": "observation", "value": 1.0}));
+        }
+        let records: Vec<Value> = records
+            .into_iter()
+            .enumerate()
+            .map(|(row, mut r)| {
+                r["subject"] = json!("1");
+                r["source_row"] = json!(row);
+                r
+            })
+            .collect();
+        let mut events_document = events.clone();
+        events_document["records"] = json!(records);
+        events_document["series"] = json!([{"id": "VISIT", "value": {"type": "marker"},
+                                            "missingness": {"policy": "forbidden"}}]);
+        let plan = compile(&document).unwrap();
+        let mut block = solve(&plan, &subject(&events_document));
+        let population = {
+            let parsed: CanonicalEventDocument =
+                serde_json::from_value(events_document.clone()).unwrap();
+            compile_event_document(&parsed).unwrap()
+        };
+        let trace = trace_population(
+            &plan,
+            &population,
+            &[("1".to_string(), ETA.to_vec())].into_iter().collect(),
+        )
+        .unwrap();
+        let traced = &trace.subjects[0];
+        block["guards"] = json!(traced
+            .guards
+            .iter()
+            .map(
+                |g| json!({"rule": g.rule, "time": g.time, "outcome": g.outcome,
+                            "margin": g.margin})
+            )
+            .collect::<Vec<_>>());
+        block["sets"] = json!(traced
+            .events
+            .iter()
+            .filter(|e| e.kind == "set")
+            .map(|e| json!({"time": e.time, "register": e.register, "value": e.value}))
+            .collect::<Vec<_>>());
+        block
+    };
+    let top_up = solve(
+        &compile(&with_rules(
+            &rescue,
+            json!([{"id": "top_up", "trigger": {"kind": "state_start"},
+                    "events": [{"delay": {"source": "individual", "id": "TRES_i"},
+                                "unit": {"symbol": "h"}, "state_read": "before_application",
+                                "action": {"kind": "dose", "administration": "iv",
+                                    "amount": {"source": "expression", "expression":
+                                        {"op": "add", "args": [constant(5.0),
+                                            {"op": "multiply", "args": [constant(0.5),
+                                                {"op": "state", "id": "A"}]}]}}}}]}]),
+        ))
+        .unwrap(),
+        &subject(&events),
+    );
+    let memory = json!({"monitored": monitored, "top_up": top_up});
+
     // 5. Refusals, each with the message it gives.
     let tied = compile(&with_rules(
         &rescue,
@@ -588,6 +705,7 @@ fn main() {
         "threshold_detection": detection,
         "timelines": timelines,
         "beside_dose_values": beside,
+        "memory": memory,
         "refusals": refusals,
         "beyond_horizon": {
             "emitted": trace.counts.emitted,

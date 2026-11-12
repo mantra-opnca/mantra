@@ -121,6 +121,7 @@ pub fn group_chain_model(
         unit_definitions: None,
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
+        model_event_registers: Vec::new(),
         id: SemanticId("group-chain-fit-test".into()),
         parameters: vec![
             PopulationParameter {

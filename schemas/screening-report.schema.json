@@ -4803,6 +4803,42 @@
         },
         {
           "additionalProperties": false,
+          "description": "The value of model event register `id` (issue #326, [`model_events`]): a number the rules\nremember, piecewise constant in time and changed only by a rule's `set` event, so it carries\nno derivative. Legal only where a rule reads it: a guard, a generated event's value, a `set`\nvalue, or a dose value (through an individual parameter that reads it). It resolves through\nthe runtime `fixed` map under [`model_events::register_slot`], filled by the engine with the\nvalue in force at the instant and place in the total order the value is read.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "register",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What endpoint `endpoint` observes at a rule's assessment (issue #326): its prediction from\nthe state as the trigger leaves it (or, in a simulation's measured mode, that prediction\nwith its residual draw). Legal only in a rule's guard. It resolves through the runtime\n`fixed` map under [`model_events::assessed_slot`].",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "op": {
+              "const": "assessed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0\nbefore it and for the whole subject if the series never occurs (issue #187 Stage 3's\nmarker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves\nthrough the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own\ndoc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and\nlegal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`\nis resolved against the bound event document's declared **marker** series, never checked by\n`compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration\nitself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a\ntime-invariant marker is a contradiction) — only a marker *series* has occurrence semantics\nmeaningful enough to read.",
           "properties": {
             "id": {

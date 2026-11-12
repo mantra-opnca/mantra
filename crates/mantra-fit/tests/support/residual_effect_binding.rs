@@ -78,6 +78,7 @@ pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> Scienti
         unit_definitions: None,
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
+        model_event_registers: Vec::new(),
         id: SemanticId("residual-effect-binding-fit-smoke".into()),
         parameters: vec![
             PopulationParameter {

@@ -286,6 +286,10 @@ impl Checker<'_> {
             E::HasProcessed { .. } => dimensionless,
             // A step from 0 to 1 at a generated event (issue #194).
             E::ModelEventReached { .. } => dimensionless,
+            // A register is a declared number of no fixed dimension, and an assessment is its
+            // endpoint's prediction; both are read only by rules, which compare and assign them
+            // (issue #326).
+            E::Register { .. } | E::Assessed { .. } => Ty::Free,
             E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(

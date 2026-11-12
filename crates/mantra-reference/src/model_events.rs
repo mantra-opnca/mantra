@@ -94,6 +94,13 @@ pub fn schedule(rules: &[ModelEventRule], inputs: &Inputs<'_>) -> Result<Vec<Gen
     // `emitted[r]` holds rule r's events in emission order.
     let mut emitted: Vec<Vec<Generated>> = Vec::new();
     for (position, rule) in rules.iter().enumerate() {
+        if rule.guard.is_some() {
+            return Err(format!(
+                "rule {}: a guard is decided on the trajectory by `guarded_decay`, not expanded as \
+                 a schedule",
+                rule.id.0
+            ));
+        }
         // The firings: (time, whether it is the rule's first).
         let firings: Vec<Jet> = match &rule.trigger {
             ModelEventTrigger::StateStart => vec![Jet::constant(inputs.state_start)],
@@ -262,12 +269,16 @@ pub fn decay(
                 let read = |source: &EventValueSource| match source {
                     EventValueSource::Literal { value } => *value,
                     EventValueSource::Individual { id } => values[&id.0],
+                    EventValueSource::Expression { .. } => {
+                        panic!("this reference reads literal and individual values only")
+                    }
                 };
                 let factor = bioavailability.as_ref().map_or(1.0, read);
                 acts.push((event.time, Act::Dose(read(amount) * factor), base + index));
             }
             ModelEventAction::Reset { .. } => acts.push((event.time, Act::Reset, base + index)),
-            ModelEventAction::Breakpoint => {}
+            // A `set` changes a register, never the state (issue #326).
+            ModelEventAction::Breakpoint | ModelEventAction::Set { .. } => {}
         }
     }
     acts.sort_by(|a, b| a.0.value.total_cmp(&b.0.value).then(a.2.cmp(&b.2)));
@@ -368,4 +379,92 @@ pub fn bateman_crossings(ka: f64, ke: f64, dose: f64, level: f64) -> Option<(f64
     }
     let falling = bisect(late, peak);
     Some((rising, falling))
+}
+
+/// One visit of [`held_decay`]: its time, the amount there, and the registers after it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeldVisit {
+    pub time: f64,
+    pub amount: f64,
+    pub hold: f64,
+    pub count: f64,
+}
+
+/// Issue #326: a first-order decay `dA/dt = -k A` (`k = k0 exp(eta)`) dosed `dose * (1 - hold) *
+/// (1 - step * count)` at each of `doses`, with two registers `hold` and `count` (both 0 at the
+/// start) decided at each of `visits` from the amount there, as a monitoring protocol states it:
+/// first a hold from the previous visit is lifted and the dose level stepped down (`hold = 0`,
+/// `count + 1`); then, if no hold is in force and the amount is above `limit`, the next doses are
+/// held (`hold = 1`). A visit at a dose's time is read before the dose. Returns the amount at
+/// each of `times` as a jet in `eta`, and the visits with the registers after each.
+///
+/// Written from the protocol, with no MANTRA code: the amount is the closed-form sum of the doses
+/// given so far, each `a exp(-k (t - t_i))`, whose derivatives in `eta` are `-a s k exp(-k s)` and
+/// `a exp(-k s) (s^2 k^2 - s k)` with `s = t - t_i`.
+#[allow(clippy::too_many_arguments)]
+pub fn held_decay(
+    k0: f64,
+    eta: f64,
+    dose: f64,
+    step: f64,
+    limit: f64,
+    doses: &[f64],
+    visits: &[f64],
+    times: &[f64],
+) -> (Vec<Jet>, Vec<HeldVisit>) {
+    let k = k0 * mantra_types::math::exp(eta);
+    let mut given: Vec<(f64, f64)> = Vec::new();
+    let (mut hold, mut count) = (0.0_f64, 0.0_f64);
+    let mut timeline = Vec::new();
+    // Visits before doses at one time.
+    let mut instants: Vec<(f64, bool)> = visits
+        .iter()
+        .map(|t| (*t, true))
+        .chain(doses.iter().map(|t| (*t, false)))
+        .collect();
+    instants.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+    let amount_at = |given: &[(f64, f64)], t: f64| -> f64 {
+        given
+            .iter()
+            .filter(|(at, _)| *at <= t)
+            .map(|(at, a)| a * mantra_types::math::exp(-k * (t - at)))
+            .sum()
+    };
+    for (t, visit) in instants {
+        if visit {
+            let amount = amount_at(&given, t);
+            if hold == 1.0 {
+                hold = 0.0;
+                count += 1.0;
+            }
+            if hold == 0.0 && amount > limit {
+                hold = 1.0;
+            }
+            timeline.push(HeldVisit {
+                time: t,
+                amount,
+                hold,
+                count,
+            });
+        } else {
+            given.push((t, dose * (1.0 - hold) * (1.0 - step * count)));
+        }
+    }
+    let jets = times
+        .iter()
+        .map(|&t| {
+            let mut out = Jet::constant(0.0);
+            for &(at, a) in given.iter().filter(|(at, _)| *at <= t) {
+                let s = t - at;
+                let e = a * mantra_types::math::exp(-k * s);
+                out = out.plus(Jet {
+                    value: e,
+                    d1: -e * s * k,
+                    d2: e * (s * s * k * k - s * k),
+                });
+            }
+            out
+        })
+        .collect();
+    (jets, timeline)
 }

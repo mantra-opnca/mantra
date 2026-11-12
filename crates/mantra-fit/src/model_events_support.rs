@@ -44,6 +44,16 @@ pub fn check_model_events_fit(
             "a fit with a threshold trigger, whose crossing is located by root finding",
         ));
     }
+    if plan
+        .model_events
+        .rules
+        .iter()
+        .any(|rule| rule.guard.is_some())
+    {
+        return Err(refuse(
+            "a fit with a guarded rule, whose decision is read from the trajectory",
+        ));
+    }
     if structure != LatentStructure::SingleLevel {
         return Err(refuse(&format!("the fit of a {} plan", structure.name())));
     }
@@ -99,11 +109,18 @@ pub fn check_model_events_fit_on(
 pub fn unverified_fit_trigger(rules: &[ModelEventRule]) -> Option<String> {
     rules
         .iter()
-        .find(|rule| matches!(rule.trigger, ModelEventTrigger::Threshold { .. }))
+        .find(|rule| {
+            matches!(rule.trigger, ModelEventTrigger::Threshold { .. }) || rule.guard.is_some()
+        })
         .map(|rule| {
+            let what = if rule.guard.is_some() {
+                "a guard, whose decision is read from the trajectory"
+            } else {
+                "a threshold trigger, whose crossing is located by root finding"
+            };
             format!(
-                "rule `{}` has a threshold trigger, whose crossing is located by root finding; \
-                 a fit with one is not verified with model-triggered events (issues #194, #326)",
+                "rule `{}` has {what}; a fit with one is not verified with model-triggered events \
+                 (issues #194, #326)",
                 rule.id.0
             )
         })

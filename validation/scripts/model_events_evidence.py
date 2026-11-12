@@ -143,6 +143,53 @@ def processed_on_jump_closed_form(metric, eta):
     }[metric]
 
 
+MONITOR_K0, MONITOR_DOSE, MONITOR_STEP, MONITOR_LIMIT = 0.05, 10.0, 0.25, 10.0
+MONITOR_DOSES = [12.0 * i for i in range(12)]
+MONITOR_VISITS = [24.0 * i for i in range(1, 6)]
+
+
+def monitored_closed_form(times, eta):
+    """The monitored regimen of issue #326, written from its protocol: at each visit (before a dose
+    at its time) a hold from the previous visit is lifted and the dose stepped down, then the next
+    doses are held where the amount is above the limit. Returns the amount at each of `times` as a
+    jet, and each visit's `(time, amount, hold, count)`."""
+    k = MONITOR_K0 * Jet.variable(eta[0], 0).exp()
+    given = []
+    hold, count = 0.0, 0.0
+    visits = []
+    instants = sorted([(t, 0) for t in MONITOR_VISITS] + [(t, 1) for t in MONITOR_DOSES])
+
+    def amount(t):
+        value = Jet(0.0)
+        for at, a in given:
+            if at <= t:
+                value = value + a * (-k * (t - at)).exp()
+        return value
+
+    for t, kind in instants:
+        if kind == 0:
+            a = amount(t).v
+            if hold == 1.0:
+                hold, count = 0.0, count + 1.0
+            if hold == 0.0 and a > MONITOR_LIMIT:
+                hold = 1.0
+            visits.append((t, a, hold, count))
+        else:
+            given.append((t, MONITOR_DOSE * (1.0 - MONITOR_STEP * count) * (1.0 - hold)))
+    return [amount(t) for t in times], visits
+
+
+def top_up_closed_form(t, eta):
+    """`5 + A/2` at `tau`, from the state just before it: `A = 10 e^{-kt} + H(t - tau) (5 + 5
+    e^{-k tau}) e^{-k (t - tau)}`."""
+    k, tau, _ = parameters(eta)
+    value = DOSE0 * (-k * t).exp()
+    if t >= tau.v:
+        given = 5.0 + 0.5 * DOSE0 * (-k * tau).exp()
+        value = value + given * (-k * (Jet(t) - tau)).exp()
+    return value
+
+
 def threshold_falling_amount(t, eta_k):
     """`dA/dt = -k A`, 100 at 0 and a 60 mg dose each time `A` falls to 20."""
     k = K0 * math.exp(eta_k)
@@ -378,6 +425,39 @@ def compare(engine):
                      "relative_error": {key: abs(got[key] - expected[key])
                                         / max(abs(expected[key]), 1.0) for key in got}})
     agreement["processed_on_jump"] = rows
+    memory = engine["memory"]
+    agreement["top_up"] = compare_jets(memory["top_up"], top_up_closed_form, eta)
+    block = memory["monitored"]
+    jets, visits = monitored_closed_form(block["time"], eta)
+    errors = {"value": 0.0, "d1": 0.0, "d2": 0.0}
+    scale = {"value": 0.0, "d1": 1e-300, "d2": 1e-300}
+    for index, jet in enumerate(jets):
+        got = {"value": block["value"][index], "d1": block["gradient"][index][0],
+               "d2": block["hessian"][index][0][0]}
+        want = {"value": jet.v, "d1": jet.g[0], "d2": jet.h[0][0]}
+        for key in errors:
+            scale[key] = max(scale[key], abs(want[key]))
+            errors[key] = max(errors[key], abs(got[key] - want[key]))
+    decisions = []
+    previous_hold = 0.0
+    for time, amount, hold, count in visits:
+        traced = {g["rule"]: g for g in block["guards"] if g["time"] == time}
+        margin = abs(amount - MONITOR_LIMIT) / max(abs(amount), MONITOR_LIMIT, 1.0)
+        decisions.append({
+            "time": time, "amount": amount, "hold": hold, "count": count,
+            "resume_agrees": traced["resume"]["outcome"] == (previous_hold == 1.0),
+            # The hold rule reads the register after the resume rule's set at the same visit, so
+            # it fired exactly where the visit ends held.
+            "hold_agrees": traced["hold"]["outcome"] == (hold == 1.0),
+            "margin": traced["hold"]["margin"],
+            "margin_error": abs(traced["hold"]["margin"] - margin),
+        })
+        previous_hold = hold
+    agreement["monitored"] = {
+        "relative_error": {key: errors[key] / scale[key] for key in errors},
+        "visits": decisions,
+        "sets": block["sets"],
+    }
     detection = {}
     for name, (exact, residual, level) in detection_closed_form(eta).items():
         got = engine["threshold_detection"][name]["located"].get("times", [])
@@ -474,6 +554,16 @@ def verify(engine, agreement):
                            ("d2", TOLERANCE["d2"]), ("d1_k", TOLERANCE["d1"])):
             if row["relative_error"][key] > bound:
                 raise SystemExit(f"processed_on_jump {row['metric']}: {key} breaks {bound:g}")
+    for key, bound in TOLERANCE.items():
+        for name in ("top_up", "monitored"):
+            error = agreement[name]["relative_error"][key]
+            if error > bound:
+                raise SystemExit(f"{name}: {key} relative error {error:.3e} breaks {bound:g}")
+    for visit in agreement["monitored"]["visits"]:
+        if not (visit["resume_agrees"] and visit["hold_agrees"]) or visit["margin_error"] > 1e-8:
+            raise SystemExit(f"the monitored regimen's decisions at {visit['time']} disagree")
+    if not any(v["hold"] == 1.0 for v in agreement["monitored"]["visits"]):
+        raise SystemExit("the monitored regimen never holds")
     detection = agreement["threshold_detection"]
     for name in ("close_pair", "after_jump"):
         case = detection[name]
@@ -639,6 +729,35 @@ def block_beside(engine, agreement):
     )
 
 
+def block_memory(engine, agreement):
+    rows = []
+    for visit in agreement["monitored"]["visits"]:
+        rows.append([f"{visit['time']:g}", f"{visit['amount']:.4f}",
+                     "held" if visit["hold"] == 1.0 else "given", f"{visit['count']:g}",
+                     f"{visit['margin']:.3f}",
+                     "yes" if visit["resume_agrees"] and visit["hold_agrees"] else "no"])
+    text = table(
+        ["visit (h)", "amount (mg)", "next doses", "step-downs", "margin", "agrees"],
+        ["---:", "---:", "---", "---:", "---:", "---"],
+        rows,
+    )
+    monitored = agreement["monitored"]["relative_error"]
+    top_up = agreement["top_up"]["relative_error"]
+    text += "\n\n" + table(
+        ["scenario", "value", "first derivative", "second derivative"],
+        ["---", "---:", "---:", "---:"],
+        [["monitored regimen, `A` on the grid, in `ETA_K`", sci(monitored["value"]),
+          sci(monitored["d1"]), sci(monitored["d2"])],
+         ["top-up of `5 + A/2` read before it, in `ETA_T`", sci(top_up["value"]),
+          sci(top_up["d1"]), sci(top_up["d2"])]],
+    )
+    text += (
+        "\n\nThe margin is the hold's comparison of the assessed amount with the limit, relative "
+        "to its sides; one within `1e-6` that would change the decision is refused by name."
+    )
+    return text
+
+
 def block_refusals(engine, agreement):
     rows = [[name.replace("_", " "), msg] for name, msg in agreement["refusals"].items()]
     return table(["case", "message"], ["---", "---"], rows)
@@ -650,6 +769,7 @@ BLOCKS = {
     "model-events-threshold": block_threshold,
     "model-events-detection": block_detection,
     "model-events-beside": block_beside,
+    "model-events-memory": block_memory,
     "model-events-twins": block_twins,
     "model-events-order": block_order,
     "model-events-refusals": block_refusals,

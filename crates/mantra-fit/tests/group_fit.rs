@@ -70,6 +70,7 @@ fn group_model(
         unit_definitions: None,
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
+        model_event_registers: Vec::new(),
         id: SemanticId("group-fit-test".into()),
         parameters: vec![
             PopulationParameter {

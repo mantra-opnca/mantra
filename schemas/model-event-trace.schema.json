@@ -65,8 +65,22 @@
           "minimum": 0,
           "type": "integer"
         },
+        "register": {
+          "description": "The register a `set` changes and the value it sets (issue #326).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "rule": {
           "type": "string"
+        },
+        "state_read": {
+          "description": "Which state a dose whose amount reads the state reads (`at_trigger` or\n`before_application`, issue #326); its amount is found in the solve and not listed here.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "status": {
           "$ref": "#/$defs/GeneratedStatus"
@@ -92,6 +106,13 @@
         },
         "trigger": {
           "$ref": "#/$defs/TriggerIdentity"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -123,6 +144,45 @@
           "type": "string"
         }
       ]
+    },
+    "GuardRecord": {
+      "description": "A guard's decision as the trace states it (issue #326).",
+      "properties": {
+        "margin": {
+          "description": "The smallest margin, relative to its sides, of a comparison that moves with the\nparameters; absent where none does.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcome": {
+          "description": "Whether the firing emitted its events.",
+          "type": "boolean"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "status": {
+          "description": "`decided`, or `beyond_horizon` for a firing after the subject's last record (not read).",
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "trigger": {
+          "$ref": "#/$defs/TriggerIdentity"
+        }
+      },
+      "required": [
+        "rule",
+        "time",
+        "trigger",
+        "outcome",
+        "status"
+      ],
+      "type": "object"
     },
     "ModelEventCounts": {
       "description": "Counts over the population, failed subjects included.",
@@ -212,6 +272,13 @@
         "events": {
           "items": {
             "$ref": "#/$defs/GeneratedEventRecord"
+          },
+          "type": "array"
+        },
+        "guards": {
+          "description": "Every guarded firing's decision (issue #326), in rule order.",
+          "items": {
+            "$ref": "#/$defs/GuardRecord"
           },
           "type": "array"
         },

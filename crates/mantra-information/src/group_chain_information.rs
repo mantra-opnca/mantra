@@ -708,6 +708,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             id: ModelSemanticId("group-chain-information-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1071,6 +1072,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             id: ModelSemanticId("group-chain-information-eta-only-oracle".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1167,6 +1169,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             id: ModelSemanticId("group-chain-information-two-tier-test".into()),
             parameters: vec![
                 PopulationParameter {

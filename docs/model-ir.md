@@ -2267,6 +2267,15 @@ event's trigger and cumulative delay, so its instant is exact at every derivativ
 evaluator sees it. `generic_ode` only, with group-, occasion- and period-level random effects at the full derivative
 scope; every other combination is refused by name.
 
+Issue #326 adds `scientific_model.model_event_registers` (`[{id, initial}]`, omitted when empty, so a
+package without registers keeps its bytes and semantic hash), a rule's optional `guard`, the `set`
+action, `{"source": "expression"}` event values and an event's `state_read`. Two leaves are read by
+rules alone: `{"op": "register", "id": R}`, a register's value in force where it is read (a guard, an
+event or `set` value, or a dose value through an individual parameter), and `{"op": "assessed",
+"endpoint": E}`, the endpoint's prediction where a guard is read. Both resolve through synthetic
+`fixed` slots (`model_events::register_slot`, `assessed_slot`) the engine fills there; a read
+anywhere else is refused when the model compiles.
+
 ## Processed values (issue #317)
 
 `processed_values` declares summary metrics of a model signal over finite windows, held as scalars

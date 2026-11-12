@@ -663,7 +663,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, every
   kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing,
-  state-reading values, every command but `simulate`, `evaluate-population`,
+  every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
   one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). Model
   `dose_values` (a moving lag; a `record` trigger on its administration fires at that moving instant),
@@ -671,6 +671,16 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   administration or a spread corner is refused when the solve reaches it, and a processed read on a
   moving jump carries the jump's instant (`processed::Snapshot::instant`; this also fixed #317's reads on
   a model-lagged dose's jump); a threshold, delay or event value reading a processed value stays refused.
+  Rule memory and guards (issue #326): `model_event_registers` (piecewise constant, no derivative) changed by a
+  `set` event, read through the `register` leaf by guards, event and `set` values and dose values only; a rule's
+  `guard` (DNF over `gt`/`ge`/`eq`) reads literals, parameters, registers and `assessed` (an endpoint's
+  prediction from the state as the trigger leaves it), decided in time order by the decision pass
+  (`model_events_detect::decide_subject`, one value-only solve per crossing and per guard instant), and refused by
+  name where a margin within `GUARD_MARGIN` (1e-6) would flip it; a `set` or breakpoint may sit at its trigger's
+  instant (the total order gains the trigger record's place). A generated dose value may read the state with a
+  declared `state_read` (`at_trigger`, captured where the solve applies the trigger; `before_application`, read
+  inside the jump at its moving instant), exact at every order. Guards and registers are refused on structured
+  plans, a fit with a guard is refused, and a held dose is a bioavailability of 0 (amounts stay positive, #99).
   A `threshold` trigger (stage 4) fires where a
   function of the amounts crosses a number in a direction (hysteresis): located inside the value-only
   solve on every accepted step's dense output (`model_events_detect.rs`, issue #326: sign changes by

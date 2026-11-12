@@ -31,7 +31,8 @@ the same bytes and the same semantic hash as before.
 | `trigger` | `state_start`; `record` (a #303 anchor: a dose, marker, reset, infusion start or end, with `select` of `first`, `{index: n}` counted from 1, or `each`); `event` (`rule`, `ordinal`: an event of an *earlier* rule); or `threshold` (below) |
 | `events[]` | an ordered list. `delay` is a literal or an individual parameter in `unit`; `action` is a `dose`, a `reset` or a `breakpoint`; `repeat {count, interval}` expands at compile time to `count` events at `delay + k * interval` |
 | `priority` | an integer (default 0) that orders two rules at one time |
-| `lifecycle` | `per_anchor` (the default: every matching record, every firing of the parent event) or `once` (only the first) |
+| `lifecycle` | `per_anchor` (the default: every matching record, every firing of the parent event) or `once` (only the first; with a guard, the first whose guard holds) |
+| `guard` | optional (issue #326): `{any: [{all: [{cmp, lhs, rhs}, ...]}, ...]}`, read at each firing; a firing whose guard does not hold emits nothing |
 
 A rule may only name an **earlier** rule as its trigger, which makes the causal order total and every
 chain finite; a rule triggered by its own events is a cycle and is refused.
@@ -45,6 +46,63 @@ Actions:
   (issue #105), exactly as a supplied `reset` record does.
 - `breakpoint`: a stop of the solver with no change to the state, a time at which the piecewise
   dynamics are reevaluated.
+- `set {register, value}` (issue #326): sets a declared register to an expression of literals and
+  registers. No stop, no change to the state.
+
+A dose's `amount` and `bioavailability` may also be `{"source": "expression", "expression": ...}`
+(issue #326): literals, parameters, registers and, where the event declares `state_read`, the
+compartment amounts.
+
+## Rule memory, guards and state reads (issue #326)
+
+`scientific_model.model_event_registers` declares numbers the rules remember, `[{id, initial}]`.
+A register is piecewise constant in time, `initial` at the state start, changed only by a rule's
+`set` event, and carries no derivative. It is read through `{"op": "register", "id": ...}` by a
+guard, a generated event's value, a `set` value, or a dose value (`dose_values` through an
+individual parameter, which is then never cached: its value is the one in force at each dose). A
+register read by the dynamics, an output, an endpoint, an initial state or a processed value, by a
+delay, or by a threshold is refused by name, as is an undeclared one.
+
+A `guard` is a disjunction of conjunctions of comparisons (`cmp` is `gt`, `ge` or `eq`). Each side
+reads literals, parameters, registers and `{"op": "assessed", "endpoint": E}`: the endpoint's
+prediction from the state as the firing's trigger leaves it. That state is the declared initial
+state at the state start; the flow at a threshold crossing; at a record, the flow where no record at
+its instant before it acts, and the state as the actions there leave it otherwise (a record between
+two actions at one instant is refused); at a generated event, the state its jump leaves. A guard is
+read just before the rule's first event at that firing, with the registers in force there. `eq`
+compares literals and registers only. A comparison whose sides move with the parameters is decided
+by its margin `(lhs - rhs) / max(|lhs|, |rhs|, 1)`: within `1e-6` of zero where flipping it would
+change the guard's outcome, the decision is refused by name rather than made by rounding (decision
+gate 1 of issue #326; `mantra_engine`'s `GUARD_MARGIN`). The trace lists every guarded firing with its
+outcome and its smallest margin.
+
+A `set` or a `breakpoint` may be at its trigger's own instant (`delay` 0): it sits immediately after
+the trigger in the total order, after the records before the trigger at that instant and before
+those after it, so a visit recorded before a dose at one time changes the register that dose reads.
+The total order is `(time, place, priority, rule position, ordinal, firing)`, where `place` is the
+canonical position of the record at the root of an event's chain for an event at that record's
+instant, before every record at the state start, and after every record elsewhere.
+
+Decisions are made in time order by one decision pass per subject (`model_events_detect.rs`): each
+round is a value-only solve of the plan as decided so far, which locates the next threshold crossing
+or captures the state at the earliest undecided guard; every guard at that instant is then decided
+in the total order. A subject costs one solve per crossing and per instant with guards, plus one. A
+dose amount is positive (issue #99), so a held dose is one given with a bioavailability of 0.
+
+A generated dose whose `amount` or `bioavailability` reads the compartment amounts declares which
+state it reads, `state_read: at_trigger` (the state as its trigger leaves it, captured where the
+solve applies the trigger: after a record's action, at a generated parent's moving instant, at a
+crossing, or the initial state) or `before_application` (the state just before the dose at its own,
+possibly moving, instant). It is evaluated in the derivative carrier inside the jump
+(`Sides::cross`), so the dose's derivatives are exact at every order. `state_read` is required
+exactly where a value reads the state, and refused elsewhere. An `at_trigger` value whose trigger is
+a dose the model lags past its record, a `set` or an immediate breakpoint, is refused by name.
+
+Guards and registers are refused on plans with group-, occasion- or period-level random effects, and
+a fit of a plan with a guard is refused until it is verified (`mantra_fit::model_events_support`).
+`crates/mantra-engine/tests/model_events_guards.rs` holds a monitored regimen (hold above a limit,
+resume at a stepped-down dose) against `mantra_reference::model_events::held_decay`, the margin
+refusal, and each state read against its closed form.
 
 ## Threshold triggers (stage 4)
 
@@ -190,8 +248,9 @@ with two) emits nothing for that subject.
   beside rules. `crates/mantra-engine/tests/model_events_dose_values.rs` holds each case against
   closed forms, finite differences and the explicit table.
 
-Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped`, an individual parameter that reads the compartment state or the event time (a value
-read from the state is not supported until the state-read context lands), and every command except
+Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped`, an
+individual parameter that reads the event time, a value that reads the state without `state_read`,
+and every command except
 `simulate`, `evaluate-population`, `fit`, `uncertainty` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
 solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,
 the decision probes) refuse a plan with rules by name; the occasion-aware loops carry them (stage 3).

@@ -1457,6 +1457,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             id: SemanticId("monte-carlo-group-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1667,6 +1668,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             id: SemanticId("monte-carlo-group-chain-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -2027,6 +2029,7 @@ mod tests {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             id: SemanticId("monte-carlo-group-occasion-test".into()),
             parameters: vec![
                 PopulationParameter {

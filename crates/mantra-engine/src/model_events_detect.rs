@@ -24,9 +24,11 @@ use std::collections::BTreeMap;
 use mantra_data::{execution_order, EventKind, EventRecord, SubjectEvents};
 use mantra_model::clocks::TimeAnchor;
 use mantra_model::model_events::{
-    CompiledTrigger, CrossingDirection, EventValueSource, RecordSelect, RecordSelectName,
-    RuleLifecycle,
+    CompiledTrigger, CrossingDirection, DecisionLog, EventValueSource, GuardDecision, RecordSelect,
+    RecordSelectName, RuleLifecycle,
 };
+
+use crate::model_events::{GeneratedEffect, PendingGuard, PendingKind};
 use mantra_model::{
     DualNumber, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, SemanticId,
 };
@@ -77,15 +79,22 @@ pub(crate) fn again<'s>(
     }
 }
 
-/// The located firings of every threshold rule of `plan`, by rule position (empty for a rule that
-/// is not triggered by a threshold), and the number of solves it took.
-pub(crate) fn locate_thresholds(
+/// The decision pass of one subject (issues #194, #326): the located firings of every threshold
+/// rule of `plan`, by rule position (empty for a rule that is not triggered by a threshold), every
+/// guarded firing's decision, and the number of solves it took.
+///
+/// Decisions are made in time order. Each round is one value-only solve of the plan as decided so
+/// far (threshold rules triggered by markers at their known crossings, guarded firings by what is
+/// decided, an undecided one emitting nothing): its first new crossing is located, or, where the
+/// earliest undecided guard comes first, every guard at that instant is decided from the state the
+/// round captured there, in the total order, each with the registers in force where it is read.
+pub(crate) fn decide_subject(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     solver: GenericOdeSolverPolicy,
-) -> Result<(Vec<Vec<f64>>, usize)> {
+) -> Result<(Vec<Vec<f64>>, DecisionLog, usize)> {
     // The located instants are stops of the solve that carries them: they are found to a tolerance
     // well inside the caller's (a crossing found to the solver's own tolerance would put the
     // events that follow it that far from where the state is at the threshold).
@@ -97,15 +106,16 @@ pub(crate) fn locate_thresholds(
     };
     let rules = &plan.model_events.rules;
     let mut found: Vec<Vec<f64>> = vec![Vec::new(); rules.len()];
+    let mut log = DecisionLog {
+        guards: BTreeMap::new(),
+        partial: true,
+    };
     let thresholds: Vec<usize> = rules
         .iter()
         .enumerate()
         .filter(|(_, rule)| matches!(rule.trigger, CompiledTrigger::Threshold { .. }))
         .map(|(index, _)| index)
         .collect();
-    if thresholds.is_empty() {
-        return Ok((found, 0));
-    }
     let start = subject.state_start();
     let last = subject
         .events
@@ -113,10 +123,12 @@ pub(crate) fn locate_thresholds(
         .filter(|record| !matches!(record.event, EventKind::AnalysisProbe { .. }))
         .map(|record| record.time)
         .fold(f64::NEG_INFINITY, f64::max);
-    if last <= start || last.is_nan() {
-        return Ok((found, 0));
+    if last.partial_cmp(&start) != Some(std::cmp::Ordering::Greater) {
+        log.partial = false;
+        return Ok((found, log, 0));
     }
-    // The plan the nested solves run: every threshold rule triggered by its own marker.
+    // The plan the nested solves run: every threshold rule triggered by its own marker, and the
+    // guards as decided so far.
     let mut nested = plan.clone();
     for &position in &thresholds {
         nested.model_events.rules[position].trigger = CompiledTrigger::Record {
@@ -134,26 +146,402 @@ pub(crate) fn locate_thresholds(
     let mut rounds = 0usize;
     let mut total = 0usize;
     loop {
-        rounds += 1;
-        let mut watch = CrossingWatch::new(&readers);
+        nested.model_events.decisions = Some(log.clone());
         let solved = nested_subject(subject, &found);
+        let schedule =
+            crate::model_events::resolve_schedule(&nested, &solved, fixed, random, solver)?;
+        let next = schedule.pending.first().cloned();
+        if readers.is_empty() && next.is_none() {
+            break;
+        }
+        rounds += 1;
+        let mut watch = RoundWatch {
+            crossings: CrossingWatch::new(&readers),
+            capture: next.as_ref().map(|guard| Capture::new(guard.time)),
+        };
         crate::ode::simulate_subject_ode_forward_integrating_watched(
             &nested, &solved, fixed, random, solver, &mut watch,
         )?;
-        let marks = watch.finish()?;
-        let Some((time, reader)) = decide(&readers, &marks, &found, span, subject, plan)? else {
-            return Ok((found, rounds));
+        let marks = watch.crossings.finish()?;
+        let horizon = next.as_ref().map_or(f64::INFINITY, |guard| guard.time);
+        let crossing = if readers.is_empty() {
+            None
+        } else {
+            decide(&readers, &marks, &found, span, subject, plan, horizon)?
         };
-        let position = readers[reader].position;
-        found[position].push(time);
-        total += 1;
-        if found[position].len() > MAX_FIRINGS || total > 10 * MAX_FIRINGS {
-            return Err(MantraError::Unsupported(format!(
-                "subject {}: model event rule {} fired more than {MAX_FIRINGS} times (issue #194)",
-                subject.subject.0, plan.model_events.rules[position].id.0
-            )));
+        if let Some((time, reader)) = crossing {
+            let position = readers[reader].position;
+            found[position].push(time);
+            total += 1;
+            if found[position].len() > MAX_FIRINGS || total > 10 * MAX_FIRINGS {
+                return Err(MantraError::Unsupported(format!(
+                    "subject {}: model event rule {} fired more than {MAX_FIRINGS} times (issue \
+                     #194)",
+                    subject.subject.0, plan.model_events.rules[position].id.0
+                )));
+            }
+            continue;
+        }
+        let Some(guard) = next else {
+            break;
+        };
+        // Every guard at this instant, in the total order, from the state this round reached:
+        // what a guard decides there changes no state (an event at its trigger's instant is a
+        // `set` or a breakpoint), so the next one reads the same state; a firing that emits a
+        // dose or reset at this instant ends the batch.
+        let capture = watch
+            .capture
+            .take()
+            .expect("a capture for the pending guard");
+        let mut pending = guard;
+        let mut schedule = schedule;
+        loop {
+            let state =
+                assessed_state(plan, subject, fixed, random, &pending, &capture, &schedule)?;
+            let decision = decide_guard(plan, subject, fixed, random, &pending, &state)?;
+            log.guards.insert(pending.key, decision);
+            total += 1;
+            if total > 100 * MAX_FIRINGS {
+                return Err(MantraError::Unsupported(format!(
+                    "subject {}: the model event rules decided more than {} guards (issue #326)",
+                    subject.subject.0,
+                    100 * MAX_FIRINGS
+                )));
+            }
+            nested.model_events.decisions = Some(log.clone());
+            let next_schedule =
+                crate::model_events::resolve_schedule(&nested, &solved, fixed, random, solver)?;
+            let same_instant = next_schedule
+                .pending
+                .first()
+                .is_some_and(|next| next.time == pending.time && next.kind == pending.kind);
+            let jumps_at = |schedule: &crate::model_events::GeneratedSchedule<ForwardValue>| {
+                schedule
+                    .events
+                    .iter()
+                    .filter(|event| event.time.value() == pending.time && !event.immediate)
+                    .count()
+            };
+            if !same_instant || jumps_at(&next_schedule) != jumps_at(&schedule) {
+                break;
+            }
+            pending = next_schedule.pending[0].clone();
+            schedule = next_schedule;
         }
     }
+    log.partial = false;
+    Ok((found, log, rounds))
+}
+
+/// One round's watchers: the threshold crossings, and the state at the earliest pending guard.
+struct RoundWatch<'r, 'a> {
+    crossings: CrossingWatch<'r, 'a>,
+    capture: Option<Capture>,
+}
+
+impl DenseStep for RoundWatch<'_, '_> {
+    fn begin(&mut self, time: f64, state: &[f64]) {
+        self.crossings.begin(time, state);
+        if let Some(capture) = &mut self.capture {
+            capture.begin(time, state);
+        }
+    }
+
+    fn step(
+        &mut self,
+        start: f64,
+        end: f64,
+        at: &mut dyn FnMut(f64) -> Result<Vec<f64>>,
+    ) -> Result<()> {
+        self.crossings.step(start, end, at)?;
+        if let Some(capture) = &mut self.capture {
+            capture.step(start, end, at)?;
+        }
+        Ok(())
+    }
+}
+
+/// The state of a solve at one instant (issue #326): on the flow there (the dense output of the
+/// step that reaches it), and as the last jump there leaves it (the segment that begins there).
+struct Capture {
+    time: f64,
+    flow: Option<Vec<f64>>,
+    after: Option<Vec<f64>>,
+}
+
+impl Capture {
+    fn new(time: f64) -> Self {
+        Self {
+            time,
+            flow: None,
+            after: None,
+        }
+    }
+
+    fn begin(&mut self, time: f64, state: &[f64]) {
+        if time == self.time {
+            self.after = Some(state.to_vec());
+        } else if time < self.time {
+            // A restart before the instant steps it again.
+            self.after = None;
+        }
+    }
+
+    fn step(
+        &mut self,
+        start: f64,
+        end: f64,
+        at: &mut dyn FnMut(f64) -> Result<Vec<f64>>,
+    ) -> Result<()> {
+        if start < self.time && self.time <= end {
+            self.flow = Some(at(self.time)?);
+        }
+        Ok(())
+    }
+}
+
+/// The state a pending guard's assessment reads (issue #326): the declared initial state at the
+/// state start, the flow at a crossing, and the state as its trigger leaves it elsewhere. A jump
+/// at the same instant on the wrong side of the guard in the total order is refused by name.
+fn assessed_state(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    pending: &PendingGuard,
+    capture: &Capture,
+    schedule: &crate::model_events::GeneratedSchedule<ForwardValue>,
+) -> Result<Vec<f64>> {
+    let rule = &plan.model_events.rules[pending.key.rule].id.0;
+    let missing = || {
+        MantraError::Numerical(format!(
+            "subject {}: model event rule {rule}: the solve did not reach its guard's instant {} \
+             (issue #326)",
+            subject.subject.0, pending.time
+        ))
+    };
+    // Generated jumps at the guard's instant, before and after it in the total order.
+    let (mut before, mut after) = (false, false);
+    for event in &schedule.events {
+        if event.time.value() != pending.time
+            || event.immediate
+            || event.status != crate::model_events::GeneratedStatus::Applied
+            || matches!(
+                event.effect,
+                GeneratedEffect::Breakpoint | GeneratedEffect::Set { .. }
+            )
+        {
+            continue;
+        }
+        let order = (
+            event.anchor,
+            event.priority,
+            event.rule,
+            i64::from(event.ordinal),
+        );
+        let guard = (pending.anchor, pending.priority, pending.key.rule, -1);
+        if order < guard {
+            before = true;
+        } else {
+            after = true;
+        }
+    }
+    let refuse = |why: &str| {
+        MantraError::Unsupported(format!(
+            "subject {}: model event rule {rule}: its guard at {} {why} (issue #326)",
+            subject.subject.0, pending.time
+        ))
+    };
+    match pending.kind {
+        PendingKind::Start => {
+            let initial = plan.initial_state_forward(fixed, random, 0, pending.time)?;
+            let count = plan.kernel.compartment_names().len();
+            Ok((0..count)
+                .map(|index| crate::initial_state::amount_or_zero(&initial, index, 0).value())
+                .collect())
+        }
+        PendingKind::Crossing => {
+            if before {
+                return Err(refuse(
+                    "reads the flow at a crossing where another rule's dose or reset comes first",
+                ));
+            }
+            capture
+                .flow
+                .clone()
+                .or_else(|| capture.after.clone())
+                .ok_or_else(missing)
+        }
+        PendingKind::Record(row) => match crate::model_events::record_read(subject, row, rule)? {
+            crate::model_events::RecordRead::Flow => {
+                capture.flow.clone().or_else(|| capture.after.clone())
+            }
+            crate::model_events::RecordRead::Acted => capture.after.clone(),
+        }
+        .ok_or_else(missing),
+        PendingKind::Generated => {
+            if after {
+                return Err(refuse(
+                    "reads the state as its trigger leaves it, where another rule's dose or reset \
+                     at the same instant follows it",
+                ));
+            }
+            capture.after.clone().ok_or_else(missing)
+        }
+    }
+}
+
+/// A comparison's margin within this fraction of its sides' magnitude (at least one) is rounding:
+/// a guard whose outcome it would change is refused by name (issue #326, decision gate 1).
+pub(crate) const GUARD_MARGIN: f64 = 1e-6;
+
+/// Decides a pending guard from `state` and the registers in force (issue #326).
+fn decide_guard(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    pending: &PendingGuard,
+    state: &[f64],
+) -> Result<GuardDecision> {
+    let rule = &plan.model_events.rules[pending.key.rule];
+    let guard = rule.guard.as_ref().expect("a pending firing is guarded");
+    let mut at = fixed.clone();
+    at.insert(
+        mantra_model::time_leaf_synthetic_id(),
+        ForwardValue::constant(pending.time, 0),
+    );
+    for (register, value) in plan.model_events.registers.iter().zip(&pending.registers) {
+        at.insert(
+            mantra_model::model_events::register_slot(&register.id),
+            ForwardValue::constant(*value, 0),
+        );
+    }
+    let carriers: Vec<ForwardValue> = state
+        .iter()
+        .map(|value| ForwardValue::constant(*value, 0))
+        .collect();
+    for endpoint in guard_endpoints(guard) {
+        let index = plan
+            .model
+            .endpoints
+            .iter()
+            .position(|declared| declared.id == endpoint)
+            .expect("an assessed endpoint is declared (compile)");
+        let value = crate::ode::endpoint_prediction(plan, index, &carriers, &at, random)?;
+        at.insert(mantra_model::model_events::assessed_slot(&endpoint), value);
+    }
+    let mut holds: Vec<Vec<bool>> = Vec::new();
+    let mut margins: Vec<(usize, usize, f64)> = Vec::new();
+    for (c, clause) in guard.any.iter().enumerate() {
+        let mut row = Vec::new();
+        for (k, comparison) in clause.all.iter().enumerate() {
+            let side = |expression: &mantra_model::Expression| -> Result<f64> {
+                Ok(plan
+                    .evaluate_expression_with_state(expression, &at, random, &BTreeMap::new())?
+                    .value())
+            };
+            let (lhs, rhs) = (side(&comparison.lhs)?, side(&comparison.rhs)?);
+            if !(lhs.is_finite() && rhs.is_finite()) {
+                return Err(MantraError::Numerical(format!(
+                    "subject {}: model event rule {}: its guard at {} compares {lhs} with {rhs} \
+                     (issue #326)",
+                    subject.subject.0, rule.id.0, pending.time
+                )));
+            }
+            row.push(comparison.holds(lhs, rhs));
+            if moves(&comparison.lhs) || moves(&comparison.rhs) {
+                let margin = (lhs - rhs) / lhs.abs().max(rhs.abs()).max(1.0);
+                margins.push((c, k, margin));
+            }
+        }
+        holds.push(row);
+    }
+    let outcome = guard.outcome(&holds);
+    for &(c, k, margin) in &margins {
+        if margin.abs() <= GUARD_MARGIN {
+            let mut flipped = holds.clone();
+            flipped[c][k] = !flipped[c][k];
+            if guard.outcome(&flipped) != outcome {
+                return Err(MantraError::Unsupported(format!(
+                    "subject {}: model event rule {}: its guard at {} is decided by a comparison \
+                     whose margin is {margin:e} of its sides, within rounding of zero, where the \
+                     guard's outcome changes; such a decision does not move smoothly with the \
+                     parameters and is refused (issue #326)",
+                    subject.subject.0, rule.id.0, pending.time
+                )));
+            }
+        }
+    }
+    Ok(GuardDecision {
+        outcome,
+        margin: margins
+            .iter()
+            .map(|(_, _, margin)| margin.abs())
+            .fold(None, |least: Option<f64>, m| {
+                Some(least.map_or(m, |l| l.min(m)))
+            }),
+    })
+}
+
+/// The endpoints a guard assesses.
+fn guard_endpoints(guard: &mantra_model::model_events::RuleGuard) -> Vec<SemanticId> {
+    let mut out: Vec<SemanticId> = Vec::new();
+    for comparison in guard.any.iter().flat_map(|clause| &clause.all) {
+        for side in [&comparison.lhs, &comparison.rhs] {
+            let value = serde_json::to_value(side.as_ref()).unwrap_or_default();
+            collect_assessed(&value, &mut out);
+        }
+    }
+    out
+}
+
+fn collect_assessed(value: &serde_json::Value, out: &mut Vec<SemanticId>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.get("op").and_then(serde_json::Value::as_str) == Some("assessed") {
+                if let Some(endpoint) = map.get("endpoint").and_then(serde_json::Value::as_str) {
+                    let endpoint = SemanticId(endpoint.to_owned());
+                    if !out.contains(&endpoint) {
+                        out.push(endpoint);
+                    }
+                }
+            }
+            map.values().for_each(|child| collect_assessed(child, out));
+        }
+        serde_json::Value::Array(items) => {
+            items.iter().for_each(|child| collect_assessed(child, out))
+        }
+        _ => {}
+    }
+}
+
+/// Whether a guard's side moves with the parameters (it reads one, or an assessment).
+fn moves(expression: &mantra_model::Expression) -> bool {
+    fn walk(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(map) => {
+                matches!(
+                    map.get("op").and_then(serde_json::Value::as_str),
+                    Some(
+                        "fixed"
+                            | "random_effect"
+                            | "individual"
+                            | "omega"
+                            | "sigma"
+                            | "covariate"
+                            | "assessed"
+                            | "has_covariate_occurred"
+                            | "categorical_covariate_equals"
+                            | "mixture_class_equals"
+                    )
+                ) || map.values().any(walk)
+            }
+            serde_json::Value::Array(items) => items.iter().any(walk),
+            _ => false,
+        }
+    }
+    serde_json::to_value(expression).is_ok_and(|value| walk(&value))
 }
 
 /// What a threshold rule reads of a state: its signed distance from the threshold, positive past
@@ -195,6 +583,9 @@ impl<'a> Reader<'a> {
             EventValueSource::Individual { id } => plan
                 .evaluate_individual_with_state(id, fixed, random, &BTreeMap::new())?
                 .value(),
+            EventValueSource::Expression { .. } => {
+                unreachable!("a threshold is a literal or an individual parameter (compile)")
+            }
         };
         Ok(Self {
             plan,
@@ -653,6 +1044,7 @@ fn decide(
     span: f64,
     subject: &SubjectEvents,
     plan: &ExecutableModelPlan,
+    horizon: f64,
 ) -> Result<Option<(f64, usize)>> {
     let mut armed = vec![false; readers.len()];
     let mut done = vec![false; readers.len()];
@@ -664,7 +1056,8 @@ fn decide(
             reader.rule()
         ))
     };
-    for mark in marks {
+    // Past the earliest undecided guard the trajectory is not yet the subject's (issue #326).
+    for mark in marks.iter().filter(|mark| mark.time <= horizon) {
         match &mark.kind {
             MarkKind::Start(values) => {
                 for (reader, value) in values.iter().enumerate() {
@@ -912,7 +1305,7 @@ mod tests {
             .remove(0);
         let eta = vec![0.0; plan.eta_dimension()];
         let (fixed, random) = crate::ode::seed_fixed_and_random(&plan, &eta);
-        let (found, rounds) = super::locate_thresholds(
+        let (found, _, rounds) = super::decide_subject(
             &plan,
             &subject,
             &fixed,

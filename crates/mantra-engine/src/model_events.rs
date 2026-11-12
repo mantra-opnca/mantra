@@ -29,8 +29,8 @@ use std::collections::BTreeMap;
 use mantra_data::SubjectEvents;
 use mantra_model::clocks::{AnchorSelect, AnchorSelectName, DoseAnchorBasis, TimeAnchor};
 use mantra_model::model_events::{
-    CompiledModelEvent, CompiledRule, CompiledTrigger, DelaySource, EventValueSource,
-    ModelEventAction, RecordSelect, RecordSelectName, RuleLifecycle,
+    CompiledModelEvent, CompiledRule, CompiledTrigger, DecisionLog, DelaySource, EventValueSource,
+    FiringKey, ModelEventAction, RecordSelect, RecordSelectName, RuleLifecycle, StateRead,
 };
 use mantra_model::{DoseValueSource, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{DoseAdministration, MantraError, Result};
@@ -50,10 +50,97 @@ pub(crate) enum GeneratedEffect<T> {
         amount: T,
         bioavailability: Option<f64>,
     },
+    /// An instantaneous dose into compartment `index` whose amount reads the compartment state
+    /// (issue #326): evaluated in the carrier where the solve applies it, from the state `read`
+    /// names.
+    StateDose {
+        administration: DoseAdministration,
+        index: usize,
+        value: StateValue<T>,
+    },
     /// Returns the compartments `indices` to their declared starting amounts.
     Reset { indices: Vec<usize> },
     /// A stop of the solver, with no change to the state.
     Breakpoint,
+    /// Sets register `register` (its position in the declarations) to `value` (issue #326): no
+    /// stop and no change of the state.
+    Set { register: usize, value: f64 },
+}
+
+/// A generated dose's amount that reads the compartment state (issue #326): its sources, the
+/// parameters and registers it is evaluated with, and which state it reads.
+#[derive(Debug, Clone)]
+pub(crate) struct StateValue<T> {
+    pub amount: EventValueSource,
+    pub bioavailability: Option<EventValueSource>,
+    /// The fixed slots, with the registers in force at the event.
+    pub fixed: BTreeMap<SemanticId, T>,
+    pub random: BTreeMap<SemanticId, T>,
+    pub read: StateRead,
+    /// Where the state an `at_trigger` value reads is captured.
+    pub trigger: TriggerState,
+}
+
+/// The trigger whose state an `at_trigger` value reads (issue #326).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TriggerState {
+    /// The state start: the declared initial state.
+    Start,
+    /// The supplied record of this source row, as its action leaves the state.
+    Row(usize),
+    /// Generated event `(rule, ordinal, firing)`, as its jump leaves the state.
+    Generated(usize, u32, u32),
+    /// The `firing`th located crossing of threshold rule `rule`.
+    Root(usize, usize),
+}
+
+impl<T: DualNumber> StateValue<T> {
+    /// The amount (scaled by its bioavailability) read from `state`.
+    pub(crate) fn evaluate(&self, plan: &ExecutableModelPlan, state: &[T]) -> Result<T> {
+        let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel else {
+            unreachable!("model events run on a generic_ode")
+        };
+        let named: BTreeMap<SemanticId, T> = ode
+            .compartments
+            .iter()
+            .cloned()
+            .zip(state.iter().cloned())
+            .collect();
+        let read = |source: &EventValueSource| -> Result<T> {
+            match source {
+                EventValueSource::Literal { value } => {
+                    Ok(T::constant(*value, state[0].dimension()))
+                }
+                EventValueSource::Individual { id } => {
+                    plan.evaluate_individual_with_state(id, &self.fixed, &self.random, &named)
+                }
+                EventValueSource::Expression { expression } => plan.evaluate_expression_with_state(
+                    expression,
+                    &self.fixed,
+                    &self.random,
+                    &named,
+                ),
+            }
+        };
+        let mut amount = read(&self.amount)?;
+        if let Some(bioavailability) = &self.bioavailability {
+            let factor = read(bioavailability)?;
+            if !(factor.value().is_finite() && factor.value() >= 0.0) {
+                return Err(MantraError::Validation(format!(
+                    "a generated dose's bioavailability read from the state is {} (issue #326)",
+                    factor.value()
+                )));
+            }
+            amount = amount.multiply(&factor);
+        }
+        if !(amount.value().is_finite() && amount.value() >= 0.0) {
+            return Err(MantraError::Validation(format!(
+                "a generated dose read from the state is {} (issue #326)",
+                amount.value()
+            )));
+        }
+        Ok(amount)
+    }
 }
 
 /// Where a generated event came from.
@@ -107,6 +194,123 @@ pub(crate) struct GeneratedEvent<T> {
     /// solve reaches the crossing (stage 4).
     pub lazy: Option<LazySpec<T>>,
     pub status: GeneratedStatus,
+    /// Where the event sits among the records at its instant (issue #326): the canonical position
+    /// of the record at the root of its chain where the event is at that record's instant (a
+    /// `set` or a breakpoint at its trigger's own instant), `-1` at the state start, and
+    /// `i64::MAX` elsewhere.
+    pub anchor: i64,
+    /// Whether the event is at its trigger's own instant with no effect on the state (issue #326):
+    /// it ties with no record and is no stop of the solve.
+    pub immediate: bool,
+}
+
+/// A guarded firing the decision pass has still to decide (issue #326), with the registers in
+/// force where its guard is read.
+#[derive(Debug, Clone)]
+pub(crate) struct PendingGuard {
+    pub key: FiringKey,
+    pub time: f64,
+    pub anchor: i64,
+    pub priority: i32,
+    pub kind: PendingKind,
+    pub registers: Vec<f64>,
+}
+
+impl PendingGuard {
+    /// Its place in the total order: just before the rule's first event at the firing.
+    pub(crate) fn order(&self) -> (f64, i64, i32, usize, i64) {
+        (self.time, self.anchor, self.priority, self.key.rule, -1)
+    }
+}
+
+/// What a pending guard's firing was triggered by: which state its assessment reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PendingKind {
+    /// The state start: the declared initial state.
+    Start,
+    /// A threshold crossing: the state on the flow at the crossing, before anything there.
+    Crossing,
+    /// The supplied record of this source row, as its action (and those before it at its
+    /// instant) leaves the state.
+    Record(usize),
+    /// A generated event (or a dose the model lags past its record), as its jump leaves the state.
+    Generated,
+}
+
+/// Whether a record's action changes the state or the inputs.
+pub(crate) fn acts(record: &mantra_data::EventRecord) -> bool {
+    use mantra_data::EventKind;
+    matches!(
+        record.event,
+        EventKind::Dose { .. }
+            | EventKind::BolusDose { .. }
+            | EventKind::ExtravascularDose { .. }
+            | EventKind::InfusionStart { .. }
+            | EventKind::InfusionStop { .. }
+            | EventKind::Reset { .. }
+    )
+}
+
+/// How the state as the record of source row `row` leaves it is read at its instant (issue #326):
+/// on the flow there, where no record at that instant before it (nor it) acts; as the last action
+/// there leaves it, where none after it does. A record between two actions at one instant is
+/// refused by name.
+pub(crate) fn record_read(subject: &SubjectEvents, row: usize, rule: &str) -> Result<RecordRead> {
+    let mut records: Vec<&mantra_data::EventRecord> = subject.events.iter().collect();
+    records.sort_by(|a, b| mantra_data::execution_order(a, b));
+    let Some(position) = records.iter().position(|record| record.source_row == row) else {
+        return Err(MantraError::Validation(format!(
+            "subject {}: no record at source row {row}",
+            subject.subject.0
+        )));
+    };
+    let time = records[position].time;
+    let at: Vec<(usize, bool)> = records
+        .iter()
+        .enumerate()
+        .filter(|(_, record)| record.time == time)
+        .map(|(index, record)| (index, acts(record)))
+        .collect();
+    let before = at.iter().any(|(index, acts)| *index <= position && *acts);
+    let after = at.iter().any(|(index, acts)| *index > position && *acts);
+    match (before, after) {
+        (false, _) => Ok(RecordRead::Flow),
+        (true, false) => Ok(RecordRead::Acted),
+        (true, true) => Err(refuse_subject(
+            subject,
+            rule,
+            format!(
+                "reads the state as the record at source row {row} leaves it, at {time}, between \
+                 two actions of records at that instant; that state is not read (move a record) \
+                 (issue #326)"
+            ),
+        )),
+    }
+}
+
+/// See [`record_read`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RecordRead {
+    /// The state on the flow at the instant, before any action there.
+    Flow,
+    /// The state as the actions at the instant (the record's own the last) leave it.
+    Acted,
+}
+
+/// A guard's decision as the trace states it (issue #326).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GuardRecord {
+    pub rule: String,
+    pub time: f64,
+    pub trigger: TriggerIdentity,
+    /// Whether the firing emitted its events.
+    pub outcome: bool,
+    /// The smallest margin, relative to its sides, of a comparison that moves with the
+    /// parameters; absent where none does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub margin: Option<f64>,
+    /// `decided`, or `beyond_horizon` for a firing after the subject's last record (not read).
+    pub status: String,
 }
 
 /// What a located event's time is measured from.
@@ -144,6 +348,15 @@ pub(crate) struct GeneratedSchedule<T> {
     pub events: Vec<GeneratedEvent<T>>,
     /// The located threshold crossings, in rule order.
     pub roots: Vec<LocatedRoot>,
+    /// Every guarded firing's decision, in rule order (issue #326).
+    pub guards: Vec<GuardRecord>,
+    /// The guarded firings still to decide, inside the decision pass only.
+    pub pending: Vec<PendingGuard>,
+    /// The register slots in force at each supplied dose record (by source row), where the model
+    /// declares registers.
+    pub register_rows: BTreeMap<usize, Vec<(SemanticId, f64)>>,
+    /// The declared registers' ids, for the trace.
+    pub register_ids: Vec<String>,
 }
 
 /// The firing of a rule: the instant it was triggered at and where that came from.
@@ -156,6 +369,8 @@ struct Firing<T> {
     /// Whether the firing is a threshold's crossing (or, in a nested solve, its marker): an event
     /// of such a rule may be at the crossing itself.
     at_crossing: bool,
+    /// See [`GeneratedEvent::anchor`].
+    anchor: i64,
 }
 
 fn refuse_subject(subject: &SubjectEvents, rule: &str, why: impl std::fmt::Display) -> MantraError {
@@ -210,41 +425,58 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         ));
     };
     let no_state = BTreeMap::new();
-    // The crossings of every threshold rule, located on the subject's flow (stage 4): values only;
-    // the derivatives of each are found when the solve reaches it.
-    let located: Vec<Vec<f64>> = if rules
-        .iter()
-        .any(|rule| matches!(rule.trigger, CompiledTrigger::Threshold { .. }))
-    {
-        let constants =
-            |map: &BTreeMap<SemanticId, T>| -> BTreeMap<SemanticId, mantra_model::ForwardValue> {
-                map.iter()
-                    .map(|(id, value)| {
-                        (
-                            id.clone(),
-                            mantra_model::ForwardValue::constant(value.value(), 0),
-                        )
-                    })
-                    .collect()
-            };
-        crate::model_events_detect::locate_thresholds(
-            plan,
-            subject,
-            &constants(fixed),
-            &constants(&initial_random),
-            solver,
-        )?
-        .0
-    } else {
-        Vec::new()
+    // What the decision pass decided (issues #194, #326): the crossings of every threshold rule,
+    // located on the subject's flow (values only; the derivatives of each are found when the solve
+    // reaches it), and every guarded firing's outcome. Inside the pass the plan carries what has
+    // been decided so far, and a firing not in it is pending.
+    let (located, decisions): (Vec<Vec<f64>>, std::borrow::Cow<'_, DecisionLog>) =
+        match &plan.model_events.decisions {
+            Some(log) => (Vec::new(), std::borrow::Cow::Borrowed(log)),
+            None if plan.model_events.needs_decisions() => {
+                let constants = |map: &BTreeMap<SemanticId, T>| {
+                    map.iter()
+                        .map(|(id, value)| {
+                            (
+                                id.clone(),
+                                mantra_model::ForwardValue::constant(value.value(), 0),
+                            )
+                        })
+                        .collect::<BTreeMap<_, _>>()
+                };
+                let (located, log, _) = crate::model_events_detect::decide_subject(
+                    plan,
+                    subject,
+                    &constants(fixed),
+                    &constants(&initial_random),
+                    solver,
+                )?;
+                (located, std::borrow::Cow::Owned(log))
+            }
+            None => (Vec::new(), std::borrow::Cow::Owned(DecisionLog::default())),
+        };
+    // Each supplied record's canonical position: where an event at a record's own instant sits.
+    let positions: BTreeMap<usize, i64> = {
+        let mut records: Vec<&mantra_data::EventRecord> = subject
+            .events
+            .iter()
+            .filter(|record| !is_runtime_record(record))
+            .collect();
+        records.sort_by(|a, b| mantra_data::execution_order(a, b));
+        records
+            .iter()
+            .enumerate()
+            .map(|(position, record)| (record.source_row, position as i64))
+            .collect()
     };
     let mut roots: Vec<LocatedRoot> = Vec::new();
     let mut generated: Vec<GeneratedEvent<T>> = Vec::new();
+    let mut guards: Vec<GuardRecord> = Vec::new();
+    let mut pending: Vec<PendingGuard> = Vec::new();
     // The firings each rule's events cause, by rule position, for a rule triggered by an event.
     let mut emitted: Vec<Vec<GeneratedEvent<T>>> = Vec::new();
     for rule in rules {
-        let firings = firings_of(
-            plan, subject, rule, &emitted, &located, fixed, random_at, dimension, start,
+        let mut firings = firings_of(
+            plan, subject, rule, &emitted, &located, fixed, random_at, dimension, start, &positions,
         )?;
         for firing in firings.iter() {
             if matches!(firing.lazy, Some(LazyBase::Root { .. })) {
@@ -259,6 +491,69 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                 });
             }
         }
+        // A guarded rule emits at the firings whose guard holds (issue #326).
+        if let Some(_guard) = &rule.guard {
+            let mut occurrences: BTreeMap<u64, u32> = BTreeMap::new();
+            let mut kept = Vec::new();
+            for firing in firings {
+                if rule.lifecycle == RuleLifecycle::Once && !kept.is_empty() {
+                    break;
+                }
+                let time = firing.time.value();
+                let occurrence = occurrences.entry(time.to_bits()).or_insert(0);
+                let key = FiringKey::new(rule.position, time, *occurrence);
+                *occurrence += 1;
+                if time > last {
+                    guards.push(GuardRecord {
+                        rule: rule.id.0.clone(),
+                        time,
+                        trigger: firing.identity.clone(),
+                        outcome: false,
+                        margin: None,
+                        status: "beyond_horizon".into(),
+                    });
+                    continue;
+                }
+                match decisions.guards.get(&key) {
+                    Some(decision) => {
+                        guards.push(GuardRecord {
+                            rule: rule.id.0.clone(),
+                            time,
+                            trigger: firing.identity.clone(),
+                            outcome: decision.outcome,
+                            margin: decision.margin,
+                            status: "decided".into(),
+                        });
+                        if decision.outcome {
+                            kept.push(firing);
+                        }
+                    }
+                    None if decisions.partial => pending.push(PendingGuard {
+                        key,
+                        time,
+                        anchor: firing.anchor,
+                        priority: rule.priority,
+                        kind: match firing.identity.kind.as_str() {
+                            "state_start" => PendingKind::Start,
+                            _ if firing.at_crossing => PendingKind::Crossing,
+                            "record" if firing.anchor != i64::MAX => PendingKind::Record(
+                                firing.identity.source_row.expect("a record names its row"),
+                            ),
+                            _ => PendingKind::Generated,
+                        },
+                        registers: Vec::new(),
+                    }),
+                    None => {
+                        return Err(MantraError::Numerical(format!(
+                            "subject {}: the guard of model event rule {} at {time} was not \
+                             decided (issue #326)",
+                            subject.subject.0, rule.id.0
+                        )))
+                    }
+                }
+            }
+            firings = kept;
+        }
         let mut mine: Vec<GeneratedEvent<T>> = Vec::new();
         for (firing_index, firing) in firings.iter().enumerate() {
             let random = random_at(firing.root_row);
@@ -268,23 +563,25 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
             for spec in &rule.events {
                 let delay = delay_of(rule, spec, &value_of, dimension, subject)?;
                 let time = firing.time.add(&delay);
-                let at_crossing = firing.at_crossing && time.value() == firing.time.value();
+                let at_trigger = time.value() == firing.time.value();
+                let at_crossing = firing.at_crossing && at_trigger;
+                let immediate = at_trigger && spec.action.may_be_immediate();
                 if !time.value().is_finite()
-                    || (time.value() <= firing.time.value() && !at_crossing)
+                    || (time.value() <= firing.time.value() && !at_crossing && !immediate)
                 {
                     return Err(refuse_subject(
                         subject,
                         &rule.id.0,
                         format!(
                             "event {} evaluates to a delay of {} after its trigger at {}: a \
-                             generated event is strictly after its trigger",
+                             generated event is strictly after its trigger (a `set` or a \
+                             breakpoint may be at it)",
                             spec.ordinal,
                             time.value() - firing.time.value(),
                             firing.time.value()
                         ),
                     ));
                 }
-                let effect = effect_of(plan, ode, rule, spec, &value_of, dimension, subject)?;
                 let status = if time.value() > last {
                     GeneratedStatus::BeyondHorizon
                 } else {
@@ -297,7 +594,8 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                     firing: firing_index as u32,
                     priority: rule.priority,
                     time,
-                    effect,
+                    // Resolved below, in the total order, with the registers in force.
+                    effect: GeneratedEffect::Breakpoint,
                     trigger: firing.identity.clone(),
                     root_row: firing.root_row,
                     lazy: firing.lazy.clone().map(|base| LazySpec {
@@ -305,6 +603,8 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                         delay: delay.clone(),
                     }),
                     status,
+                    anchor: if at_trigger { firing.anchor } else { i64::MAX },
+                    immediate,
                 });
             }
         }
@@ -313,14 +613,24 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     }
     let supplied = supplied_instants(plan, subject)?;
     // Total order.
+    let order = |event: &GeneratedEvent<T>| {
+        (
+            event.time.value(),
+            event.anchor,
+            event.priority,
+            event.rule,
+            i64::from(event.ordinal),
+            event.firing,
+        )
+    };
     generated.sort_by(|a, b| {
-        a.time
-            .value()
-            .total_cmp(&b.time.value())
-            .then(a.priority.cmp(&b.priority))
-            .then(a.rule.cmp(&b.rule))
-            .then(a.ordinal.cmp(&b.ordinal))
-            .then(a.firing.cmp(&b.firing))
+        let (a, b) = (order(a), order(b));
+        a.0.total_cmp(&b.0)
+            .then(a.1.cmp(&b.1))
+            .then(a.2.cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+            .then(a.4.cmp(&b.4))
+            .then(a.5.cmp(&b.5))
     });
     for event in &generated {
         let at = event.time.value();
@@ -333,6 +643,10 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                     event.ordinal
                 ),
             ));
+        }
+        if event.immediate {
+            // It changes no state, and sits right after its trigger (issue #326).
+            continue;
         }
         if let Some(what) = supplied.iter().find(|(time, _)| *time == at) {
             return Err(refuse_subject(
@@ -349,7 +663,11 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     }
     for pair in generated.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
-        if a.time.value() == b.time.value() && a.rule != b.rule && a.priority == b.priority {
+        if a.time.value() == b.time.value()
+            && a.anchor == b.anchor
+            && a.rule != b.rule
+            && a.priority == b.priority
+        {
             return Err(refuse_subject(
                 subject,
                 &b.rule_id,
@@ -371,6 +689,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         if a.time.value() == b.time.value()
             && a.time.subtract(&b.time).has_derivatives()
             && (a.time.has_derivatives() || b.time.has_derivatives())
+            && !(a.immediate || b.immediate)
         {
             return Err(refuse_subject(
                 subject,
@@ -385,10 +704,104 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
             ));
         }
     }
+    // The effects, in the total order, each with the registers in force just before it; between
+    // them, the registers each supplied dose and each pending guard reads (issue #326).
+    let declared = &plan.model_events.registers;
+    let mut registers: Vec<f64> = declared.iter().map(|register| register.initial).collect();
+    let slots: Vec<SemanticId> = declared
+        .iter()
+        .map(|register| mantra_model::model_events::register_slot(&register.id))
+        .collect();
+    let mut doses: Vec<(f64, i64, usize)> = if declared.is_empty() {
+        Vec::new()
+    } else {
+        subject
+            .events
+            .iter()
+            .filter(|record| matches!(record.event, mantra_data::EventKind::Dose { .. }))
+            .filter_map(|record| {
+                positions
+                    .get(&record.source_row)
+                    .map(|position| (record.time, *position, record.source_row))
+            })
+            .collect()
+    };
+    doses.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    pending.sort_by(|a, b| {
+        let (a, b) = (a.order(), b.order());
+        a.0.total_cmp(&b.0)
+            .then(a.1.cmp(&b.1))
+            .then(a.2.cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+    });
+    let mut register_rows: BTreeMap<usize, Vec<(SemanticId, f64)>> = BTreeMap::new();
+    let snapshot = |registers: &[f64]| -> Vec<(SemanticId, f64)> {
+        slots
+            .iter()
+            .cloned()
+            .zip(registers.iter().copied())
+            .collect()
+    };
+    // Whether `(time, anchor, rest)` comes before event `e` in the total order.
+    let before = |time: f64, anchor: i64, rest: (i32, usize, i64), e: &GeneratedEvent<T>| {
+        let (t, a, p, r, o, _) = order(e);
+        (time, anchor, rest.0, rest.1, rest.2) < (t, a, p, r, o)
+    };
+    let (mut next_dose, mut next_guard) = (0usize, 0usize);
+    for event in generated.iter_mut() {
+        while let Some(&(time, position, row)) = doses.get(next_dose) {
+            if !before(time, position, (i32::MIN, 0, i64::MIN), &*event) {
+                break;
+            }
+            register_rows.insert(row, snapshot(&registers));
+            next_dose += 1;
+        }
+        while let Some(guard) = pending.get_mut(next_guard) {
+            let (time, anchor, priority, rule, ordinal) = guard.order();
+            if !before(time, anchor, (priority, rule, ordinal), &*event) {
+                break;
+            }
+            guard.registers = registers.clone();
+            next_guard += 1;
+        }
+        let current = &*event;
+        let rule = &rules[current.rule];
+        let spec = &rule.events[current.ordinal as usize];
+        let random = random_at(current.root_row);
+        let mut at = fixed.clone();
+        for (slot, value) in slots.iter().zip(&registers) {
+            at.insert(slot.clone(), T::constant(*value, dimension));
+        }
+        let value_of = |id: &SemanticId| -> Result<T> {
+            plan.evaluate_individual_with_state(id, &at, &random, &no_state)
+        };
+        let effect = effect_of(
+            plan, ode, rule, spec, &value_of, &at, &random, dimension, subject, current,
+        )?;
+        if let GeneratedEffect::Set { register, value } = &effect {
+            if current.status == GeneratedStatus::Applied {
+                registers[*register] = *value;
+            }
+        }
+        event.effect = effect;
+    }
+    for &(_, _, row) in &doses[next_dose..] {
+        register_rows.insert(row, snapshot(&registers));
+    }
+    for guard in &mut pending[next_guard..] {
+        guard.registers = registers.clone();
+    }
     Ok(GeneratedSchedule {
         subject: subject.subject.0.clone(),
         events: generated,
         roots,
+        guards,
+        pending,
+        register_rows,
+        register_ids: declared
+            .iter()
+            .map(|register| register.id.0.clone())
+            .collect(),
     })
 }
 
@@ -585,7 +998,10 @@ fn firings_of<T: DualNumber>(
     random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
     dimension: usize,
     start: f64,
+    positions: &BTreeMap<usize, i64>,
 ) -> Result<Vec<Firing<T>>> {
+    // A guarded rule that fires once fires at the first firing whose guard holds (issue #326).
+    let once = rule.lifecycle == RuleLifecycle::Once && rule.guard.is_none();
     match &rule.trigger {
         CompiledTrigger::StateStart => Ok(vec![Firing {
             time: T::constant(start, dimension),
@@ -598,10 +1014,11 @@ fn firings_of<T: DualNumber>(
             root_row: None,
             lazy: None,
             at_crossing: false,
+            anchor: -1,
         }]),
         CompiledTrigger::Threshold { .. } => {
             let mut times = located.get(rule.position).cloned().unwrap_or_default();
-            if rule.lifecycle == RuleLifecycle::Once {
+            if once {
                 times.truncate(1);
             }
             Ok(times
@@ -621,6 +1038,7 @@ fn firings_of<T: DualNumber>(
                         firing: k,
                     }),
                     at_crossing: true,
+                    anchor: i64::MAX,
                 })
                 .collect())
         }
@@ -656,27 +1074,43 @@ fn firings_of<T: DualNumber>(
                     .take(1)
                     .collect(),
             };
-            if rule.lifecycle == RuleLifecycle::Once {
+            if once {
                 matches.truncate(1);
             }
             Ok(matches
                 .into_iter()
-                .map(|(time, row)| Firing {
-                    identity: TriggerIdentity {
-                        kind: "record".into(),
-                        source_row: row,
-                        time: time.value(),
-                        parent: None,
-                    },
-                    time,
-                    root_row: row,
-                    lazy: None,
-                    // A threshold's marker in a nested solve stands for the crossing itself.
-                    at_crossing: matches!(
-                        anchor,
-                        TimeAnchor::Marker { series }
-                            if series.starts_with(crate::model_events_detect::MARKER_PREFIX)
-                    ),
+                .map(|(time, row)| {
+                    // At a record's own instant the firing sits right after the record; a dose
+                    // administered later than its record (a model lag) is no record's instant.
+                    let place = row
+                        .filter(|row| {
+                            subject
+                                .events
+                                .iter()
+                                .find(|r| r.source_row == *row)
+                                .is_some_and(|record| record.time == time.value())
+                        })
+                        .and_then(|row| positions.get(&row))
+                        .copied()
+                        .unwrap_or(i64::MAX);
+                    Firing {
+                        identity: TriggerIdentity {
+                            kind: "record".into(),
+                            source_row: row,
+                            time: time.value(),
+                            parent: None,
+                        },
+                        time,
+                        root_row: row,
+                        lazy: None,
+                        // A threshold's marker in a nested solve stands for the crossing itself.
+                        at_crossing: matches!(
+                            anchor,
+                            TimeAnchor::Marker { series }
+                                if series.starts_with(crate::model_events_detect::MARKER_PREFIX)
+                        ),
+                        anchor: place,
+                    }
                 })
                 .collect())
         }
@@ -706,9 +1140,10 @@ fn firings_of<T: DualNumber>(
                         firing: event.firing,
                     }),
                     at_crossing: false,
+                    anchor: event.anchor,
                 })
                 .collect();
-            if rule.lifecycle == RuleLifecycle::Once {
+            if once {
                 firings.truncate(1);
             }
             Ok(firings)
@@ -747,29 +1182,62 @@ fn delay_of<T: DualNumber>(
 }
 
 fn value_source<T: DualNumber>(
+    plan: &ExecutableModelPlan,
     source: &EventValueSource,
     value_of: &dyn Fn(&SemanticId) -> Result<T>,
+    at: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
     dimension: usize,
 ) -> Result<T> {
     match source {
         EventValueSource::Literal { value } => Ok(T::constant(*value, dimension)),
         EventValueSource::Individual { id } => value_of(id),
+        EventValueSource::Expression { expression } => {
+            plan.evaluate_expression_with_state(expression, at, random, &BTreeMap::new())
+        }
     }
 }
 
 /// What the event does, in the component's own addressing: the landing compartment of a dose, the
-/// compartments a reset returns to their starting amounts.
+/// compartments a reset returns to their starting amounts, the register a `set` changes. `at` is
+/// the fixed slots with the registers in force just before the event (issue #326).
+#[allow(clippy::too_many_arguments)]
 fn effect_of<T: DualNumber>(
     plan: &ExecutableModelPlan,
     ode: &mantra_model::CompiledOdeComponent,
     rule: &CompiledRule,
     spec: &CompiledModelEvent,
     value_of: &dyn Fn(&SemanticId) -> Result<T>,
+    at: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
     dimension: usize,
     subject: &SubjectEvents,
+    event: &GeneratedEvent<T>,
 ) -> Result<GeneratedEffect<T>> {
     match &spec.action {
         ModelEventAction::Breakpoint => Ok(GeneratedEffect::Breakpoint),
+        ModelEventAction::Set { register, value } => {
+            let position = plan
+                .model_events
+                .registers
+                .iter()
+                .position(|declared| declared.id == *register)
+                .expect("a set names a declared register (compile)");
+            let value = plan
+                .evaluate_expression_with_state(value, at, random, &BTreeMap::new())?
+                .value();
+            if !value.is_finite() {
+                return Err(refuse_subject(
+                    subject,
+                    &rule.id.0,
+                    format!("sets register {} to {value}", register.0),
+                ));
+            }
+            Ok(GeneratedEffect::Set {
+                register: position,
+                value,
+            })
+        }
         ModelEventAction::Reset { compartments } => {
             let named: Vec<String> = match compartments {
                 mantra_model::clocks::ResetCompartments::Every(_) => Vec::new(),
@@ -788,10 +1256,40 @@ fn effect_of<T: DualNumber>(
             amount,
             bioavailability,
         } => {
-            let mut value = value_source(amount, value_of, dimension)?;
+            let shape = match administration {
+                DoseAdministration::Iv => mantra_model::DoseShape::IvBolus,
+                DoseAdministration::Extravascular => {
+                    mantra_model::DoseShape::ExtravascularInstantaneous
+                }
+            };
+            let index =
+                match crate::ode::instantaneous_effect(ode, shape, T::constant(0.0, dimension))? {
+                    crate::ode::OdeDoseEffect::Jump { index, .. } => index,
+                    _ => {
+                        return Err(MantraError::Unsupported(
+                            "a generated dose into a transit input is not supported (issue #194)"
+                                .into(),
+                        ))
+                    }
+                };
+            if let Some(read) = spec.state_read {
+                return Ok(GeneratedEffect::StateDose {
+                    administration: *administration,
+                    index,
+                    value: StateValue {
+                        amount: amount.clone(),
+                        bioavailability: bioavailability.clone(),
+                        fixed: at.clone(),
+                        random: random.clone(),
+                        read,
+                        trigger: trigger_state(plan, subject, rule, event, read)?,
+                    },
+                });
+            }
+            let mut value = value_source(plan, amount, value_of, at, random, dimension)?;
             let mut fraction = None;
             if let Some(bioavailability) = bioavailability {
-                let factor = value_source(bioavailability, value_of, dimension)?;
+                let factor = value_source(plan, bioavailability, value_of, at, random, dimension)?;
                 if !(factor.value().is_finite() && factor.value() >= 0.0) {
                     return Err(refuse_subject(
                         subject,
@@ -809,12 +1307,6 @@ fn effect_of<T: DualNumber>(
                     format!("a generated dose of {}", value.value()),
                 ));
             }
-            let shape = match administration {
-                DoseAdministration::Iv => mantra_model::DoseShape::IvBolus,
-                DoseAdministration::Extravascular => {
-                    mantra_model::DoseShape::ExtravascularInstantaneous
-                }
-            };
             match crate::ode::instantaneous_effect(ode, shape, value)? {
                 crate::ode::OdeDoseEffect::Jump { index, amount } => Ok(GeneratedEffect::Dose {
                     administration: *administration,
@@ -827,6 +1319,94 @@ fn effect_of<T: DualNumber>(
                 )),
             }
         }
+    }
+}
+
+/// Where the state an `at_trigger` value of `event` reads is captured (issue #326).
+fn trigger_state<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    rule: &CompiledRule,
+    event: &GeneratedEvent<T>,
+    read: StateRead,
+) -> Result<TriggerState> {
+    if read == StateRead::BeforeApplication {
+        // Read where the event is applied; the trigger is not captured.
+        return Ok(TriggerState::Start);
+    }
+    let refuse = |why: String| refuse_subject(subject, &rule.id.0, why);
+    match event.trigger.kind.as_str() {
+        "state_start" => Ok(TriggerState::Start),
+        "record" => {
+            let row = event
+                .trigger
+                .source_row
+                .expect("a record trigger names its row");
+            let record_time = subject
+                .events
+                .iter()
+                .find(|record| record.source_row == row)
+                .map_or(f64::NAN, |record| record.time);
+            if record_time != event.trigger.time {
+                return Err(refuse(format!(
+                    "event {} reads the state at its trigger, the administration of the dose at \
+                     source row {row}, which the model lags past its record; read it \
+                     `before_application` (issue #326)",
+                    event.ordinal
+                )));
+            }
+            // The capture holds the state before every action at the record's instant, and after
+            // the record's own where it acts.
+            let own = subject
+                .events
+                .iter()
+                .find(|record| record.source_row == row)
+                .is_some_and(acts);
+            if !own && record_read(subject, row, &rule.id.0)? == RecordRead::Acted {
+                return Err(refuse(format!(
+                    "event {} reads the state as the record at source row {row} leaves it, after \
+                     another record's action at its instant; read it `before_application` \
+                     (issue #326)",
+                    event.ordinal
+                )));
+            }
+            Ok(TriggerState::Row(row))
+        }
+        "event" => {
+            let parent = event
+                .trigger
+                .parent
+                .as_ref()
+                .expect("an event trigger names its parent");
+            let position = plan
+                .model_events
+                .rule(&SemanticId(parent.rule.clone()))
+                .expect("a parent rule is declared")
+                .position;
+            let action = &plan.model_events.rules[position].events[parent.ordinal as usize].action;
+            if action.may_be_immediate() {
+                return Err(refuse(format!(
+                    "event {} reads the state at its trigger, a {} event of rule {}, where the \
+                     solve need not stop; read it `before_application` (issue #326)",
+                    event.ordinal,
+                    action.kind(),
+                    parent.rule
+                )));
+            }
+            Ok(TriggerState::Generated(
+                position,
+                parent.ordinal,
+                parent.firing,
+            ))
+        }
+        "threshold" => match &event.lazy {
+            Some(LazySpec {
+                base: LazyBase::Root { rule, firing },
+                ..
+            }) => Ok(TriggerState::Root(*rule, *firing)),
+            _ => unreachable!("a threshold firing's events follow its crossing"),
+        },
+        other => unreachable!("trigger kind {other}"),
     }
 }
 
@@ -866,6 +1446,15 @@ pub struct GeneratedEventRecord {
     pub compartment: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compartments: Option<Vec<usize>>,
+    /// The register a `set` changes and the value it sets (issue #326).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// Which state a dose whose amount reads the state reads (`at_trigger` or
+    /// `before_application`, issue #326); its amount is found in the solve and not listed here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_read: Option<String>,
 }
 
 impl<T: DualNumber> GeneratedSchedule<T> {
@@ -897,6 +1486,9 @@ impl<T: DualNumber> GeneratedSchedule<T> {
                     bioavailability: None,
                     compartment: None,
                     compartments: None,
+                    register: None,
+                    value: None,
+                    state_read: None,
                 };
                 match &event.effect {
                     GeneratedEffect::Dose {
@@ -920,6 +1512,33 @@ impl<T: DualNumber> GeneratedSchedule<T> {
                     GeneratedEffect::Reset { indices } => {
                         record.kind = "reset".into();
                         record.compartments = Some(indices.clone());
+                    }
+                    GeneratedEffect::StateDose {
+                        administration,
+                        index,
+                        value,
+                    } => {
+                        record.kind = "dose".into();
+                        record.administration = Some(
+                            match administration {
+                                DoseAdministration::Iv => "iv",
+                                DoseAdministration::Extravascular => "extravascular",
+                            }
+                            .into(),
+                        );
+                        record.compartment = Some(*index);
+                        record.state_read = Some(
+                            match value.read {
+                                StateRead::AtTrigger => "at_trigger",
+                                StateRead::BeforeApplication => "before_application",
+                            }
+                            .into(),
+                        );
+                    }
+                    GeneratedEffect::Set { register, value } => {
+                        record.kind = "set".into();
+                        record.register = Some(self.register_ids[*register].clone());
+                        record.value = Some(*value);
                     }
                     GeneratedEffect::Breakpoint => {}
                 }
@@ -947,6 +1566,9 @@ pub struct SubjectModelEvents {
     pub applied: usize,
     pub beyond_horizon: usize,
     pub events: Vec<GeneratedEventRecord>,
+    /// Every guarded firing's decision (issue #326), in rule order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guards: Vec<GuardRecord>,
 }
 
 /// The declared rules, in order, as the trace names them.
@@ -1057,6 +1679,7 @@ pub fn trace_population(
                     applied,
                     beyond_horizon: events.len() - applied,
                     events,
+                    guards: schedule.guards,
                 });
             }
             Err(error) => {
@@ -1070,6 +1693,7 @@ pub fn trace_population(
                     applied: 0,
                     beyond_horizon: 0,
                     events: Vec::new(),
+                    guards: Vec::new(),
                 });
             }
         }

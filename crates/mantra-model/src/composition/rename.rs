@@ -63,6 +63,9 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("conversion_factor", &[]),
     // A child that declares model events is refused, so a leaf naming a rule never reaches here.
     ("model_event_reached", &[]),
+    // Registers and assessments are read by rules alone (issue #326), which a child may not declare.
+    ("register", &[("id", Refused)]),
+    ("assessed", &[("endpoint", Refused)]),
     ("nominal_time", &[]),
     // A regimen is a declared event series: data, shared by every child.
     ("regimen_cycle_time", &[("series", Data)]),

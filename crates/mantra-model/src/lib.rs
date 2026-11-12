@@ -785,7 +785,7 @@ pub enum SelectComparison {
 }
 
 impl SelectComparison {
-    fn holds(self, lhs: f64, rhs: f64) -> bool {
+    pub fn holds(self, lhs: f64, rhs: f64) -> bool {
         match self {
             SelectComparison::Eq => lhs == rhs,
             SelectComparison::Gt => lhs > rhs,
@@ -1341,6 +1341,22 @@ pub enum Expression {
     /// constant, on the side where it is 1, is guarded.
     HasProcessed {
         id: SemanticId,
+    },
+    /// The value of model event register `id` (issue #326, [`model_events`]): a number the rules
+    /// remember, piecewise constant in time and changed only by a rule's `set` event, so it carries
+    /// no derivative. Legal only where a rule reads it: a guard, a generated event's value, a `set`
+    /// value, or a dose value (through an individual parameter that reads it). It resolves through
+    /// the runtime `fixed` map under [`model_events::register_slot`], filled by the engine with the
+    /// value in force at the instant and place in the total order the value is read.
+    Register {
+        id: SemanticId,
+    },
+    /// What endpoint `endpoint` observes at a rule's assessment (issue #326): its prediction from
+    /// the state as the trigger leaves it (or, in a simulation's measured mode, that prediction
+    /// with its residual draw). Legal only in a rule's guard. It resolves through the runtime
+    /// `fixed` map under [`model_events::assessed_slot`].
+    Assessed {
+        endpoint: SemanticId,
     },
     /// 1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0
     /// before it and for the whole subject if the series never occurs (issue #187 Stage 3's
@@ -3086,6 +3102,11 @@ pub struct ScientificModel {
     /// field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub model_events: Vec<model_events::ModelEventRule>,
+    /// The numbers the model's event rules remember (issue #326, [`model_events`]): registers a
+    /// rule's `set` event changes and its guards and values read. Omitted by every package without
+    /// one, whose canonical form and semantic hash are unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub model_event_registers: Vec<model_events::ModelEventRegister>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -8628,6 +8649,7 @@ changes within the subject, so the instant would move with it (issue #303)",
             // time-scoped one none outside a time (issue #303).
             if self.event_scoped_parameters.contains(&parameter.id)
                 || self.time_scoped_parameters.contains(&parameter.id)
+                || self.model_events.register_readers.contains(&parameter.id)
             {
                 continue;
             }
@@ -14022,6 +14044,22 @@ parameters they reference"
                 slot
             }
         }
+        // Issue #326: a register and an endpoint's assessment are slots the engine fills where a
+        // rule reads them.
+        Expression::Register { .. } | Expression::Assessed { .. } => {
+            let synthetic = match expression {
+                Expression::Register { id } => model_events::register_slot(id),
+                Expression::Assessed { endpoint } => model_events::assessed_slot(endpoint),
+                _ => unreachable!("matched above"),
+            };
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
         // Issue #303: a clock is `scale * (a * time + b * offset)`, the offset a slot the engine
         // fills per subject, constant between the clock's own instants.
         Expression::TimeSince(_)
@@ -14828,6 +14866,20 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .cloned()
                 .ok_or_else(|| processed_values::not_in_scope(id))?
         }
+        // Issue #326: a register and an endpoint's assessment are slots the engine fills where a
+        // rule reads them.
+        Expression::Register { .. } | Expression::Assessed { .. } => {
+            let synthetic = match expression {
+                Expression::Register { id } => model_events::register_slot(id),
+                Expression::Assessed { endpoint } => model_events::assessed_slot(endpoint),
+                _ => unreachable!("matched above"),
+            };
+            leaves
+                .and_then(|l| l.clocks.get(&synthetic))
+                .or_else(|| fixed.get(&synthetic))
+                .cloned()
+                .ok_or_else(|| model_events::not_in_scope(expression))?
+        }
         Expression::TimeSince(_)
         | Expression::TimeUntil(_)
         | Expression::NominalTime { .. }
@@ -15357,6 +15409,20 @@ fn evaluate_expression(
                 .or_else(|| fixed.get(&synthetic))
                 .cloned()
                 .ok_or_else(|| processed_values::not_in_scope(id))?
+        }
+        // Issue #326: a register and an endpoint's assessment are slots the engine fills where a
+        // rule reads them.
+        Expression::Register { .. } | Expression::Assessed { .. } => {
+            let synthetic = match expression {
+                Expression::Register { id } => model_events::register_slot(id),
+                Expression::Assessed { endpoint } => model_events::assessed_slot(endpoint),
+                _ => unreachable!("matched above"),
+            };
+            leaves
+                .and_then(|l| l.clocks.get(&synthetic))
+                .or_else(|| fixed.get(&synthetic))
+                .cloned()
+                .ok_or_else(|| model_events::not_in_scope(expression))?
         }
         Expression::TimeSince(_)
         | Expression::TimeUntil(_)
@@ -20750,6 +20816,8 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::HasTimeAnchor { .. }
         | Expression::Processed { .. }
         | Expression::HasProcessed { .. }
+        | Expression::Register { .. }
+        | Expression::Assessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -20975,6 +21043,8 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::HasTimeAnchor { .. }
         | Expression::Processed { .. }
         | Expression::HasProcessed { .. }
+        | Expression::Register { .. }
+        | Expression::Assessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21438,6 +21508,8 @@ fn resolve_categorical_selects(
         | Expression::HasTimeAnchor { .. }
         | Expression::Processed { .. }
         | Expression::HasProcessed { .. }
+        | Expression::Register { .. }
+        | Expression::Assessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -21753,6 +21825,8 @@ fn mask_transformed_random_effects(
         | Expression::HasTimeAnchor { .. }
         | Expression::Processed { .. }
         | Expression::HasProcessed { .. }
+        | Expression::Register { .. }
+        | Expression::Assessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -22041,6 +22115,8 @@ fn substitute_random_effect_transforms(
         | Expression::HasTimeAnchor { .. }
         | Expression::Processed { .. }
         | Expression::HasProcessed { .. }
+        | Expression::Register { .. }
+        | Expression::Assessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -22212,6 +22288,8 @@ fn substitute_fixed_parameters(
         | Expression::HasTimeAnchor { .. }
         | Expression::Processed { .. }
         | Expression::HasProcessed { .. }
+        | Expression::Register { .. }
+        | Expression::Assessed { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
         | Expression::Omega(_)
@@ -23405,6 +23483,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         // close (issue #317); its value moves with the parameters and may not be compared.
         Expression::HasProcessed { .. } => true,
         Expression::Processed { .. } => false,
+        // A register is piecewise constant with no derivative (issue #326): a rule may compare it;
+        // what an endpoint assesses moves with the parameters and may not be compared.
+        Expression::Register { .. } => true,
+        Expression::Assessed { .. } => false,
         // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
         Expression::Omega(_)
         | Expression::Sigma { .. }
@@ -23604,6 +23686,9 @@ fn visit_expression_references(
         // A processed value's id is checked against the model's declarations when they compile
         // (issue #317, `processed_values::compile`).
         Expression::Processed { .. } | Expression::HasProcessed { .. } => Ok(()),
+        // A register's id and an assessed endpoint are checked against the model's declarations
+        // when its rules compile, and where they may be read (issue #326, `model_events::compile`).
+        Expression::Register { .. } | Expression::Assessed { .. } => Ok(()),
         // Block/effect names are checked model-wide before desugaring
         // (`validate_omega_sigma_leaves`); `sigma` no longer exists by this point (issue #97).
         Expression::Omega(_) | Expression::Sigma { .. } => Ok(()),
@@ -24120,6 +24205,9 @@ fn validate_expression_references(
     let mixture_scoped = mixture_scoped_parameter_ids(definitions);
     // Issue #303: a parameter that reads the event time has no subject-level value at all.
     let time_scoped = time_scoped_parameter_ids(definitions);
+    // Issue #326: nor one that reads a model event register, which has a value only where a rule
+    // reads it.
+    let rule_scoped = rule_scoped_parameter_ids(definitions);
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
     // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
     // callers stop rebuilding it per call), but this function's own `definitions` is
@@ -24137,6 +24225,7 @@ fn validate_expression_references(
             || categorical_scoped.contains(id)
             || mixture_scoped.contains(id)
             || time_scoped.contains(id)
+            || rule_scoped.contains(id)
         {
             continue;
         }
@@ -24466,6 +24555,36 @@ fn categorical_scoped_parameter_ids(
 /// but nothing rules out a formula shape (e.g. a denominator) where 0.0 is an outright domain
 /// error, so it gets the same conservative "skip, don't guess a safe seed" treatment as a
 /// covariate rather than a special-cased seed.
+/// The individual parameters that read a model event register or an assessment, directly or
+/// through another (issue #326).
+pub(crate) fn rule_scoped_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> BTreeSet<SemanticId> {
+    let mut scoped: BTreeSet<SemanticId> = definitions
+        .iter()
+        .filter(|(_, expression)| {
+            expression_contains_op(expression, "register")
+                || expression_contains_op(expression, "assessed")
+        })
+        .map(|(id, _)| id.clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, expression) in definitions {
+            if !scoped.contains(id)
+                && expression_leaf_ids(expression, "individual")
+                    .iter()
+                    .any(|other| scoped.contains(other))
+            {
+                scoped.insert(id.clone());
+            }
+        }
+        if scoped.len() == before {
+            return scoped;
+        }
+    }
+}
+
 fn mixture_scoped_parameter_ids(
     definitions: &BTreeMap<SemanticId, &Expression>,
 ) -> BTreeSet<SemanticId> {
@@ -28021,6 +28140,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30729,6 +30849,7 @@ got {a1}"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -30915,6 +31036,7 @@ got {a1}"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31816,6 +31938,7 @@ got {a1}"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -32048,6 +32171,7 @@ got {a1}"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -34654,6 +34778,7 @@ got {a1}"
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38532,6 +38657,7 @@ but the order-{} entry is {}",
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -39399,6 +39525,7 @@ but the order-{} entry is {}",
             unit_definitions: None,
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
+            model_event_registers: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -39904,6 +40031,8 @@ but the order-{} entry is {}",
             "has_processed",
             "conversion_factor",
             "model_event_reached",
+            "register",
+            "assessed",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

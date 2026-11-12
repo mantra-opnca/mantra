@@ -36,6 +36,7 @@ fn group_model() -> ExecutableModelPlan {
         unit_definitions: None,
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
+        model_event_registers: Vec::new(),
         id: SemanticId("group-execution-test".into()),
         parameters: vec![
             PopulationParameter {

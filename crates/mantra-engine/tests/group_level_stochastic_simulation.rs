@@ -54,6 +54,7 @@ fn group_only_model() -> ExecutableModelPlan {
         unit_definitions: None,
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
+        model_event_registers: Vec::new(),
         id: SemanticId("group-only-stochastic-test".into()),
         parameters: vec![
             PopulationParameter {

@@ -36,6 +36,95 @@ pub struct ModelEventRule {
     /// When the rule fires. Omitted means once per matching trigger occurrence (`per_anchor`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<RuleLifecycle>,
+    /// Whether a firing emits its events (issue #326): evaluated at each firing, from the state as
+    /// the trigger leaves it and the registers in force there, just before the rule's first event.
+    /// Omitted means every firing emits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guard: Option<RuleGuard>,
+}
+
+/// A number the rules remember (issue #326): piecewise constant in time, `initial` at the state
+/// start, changed only by a rule's `set` event and read by the rules alone (a guard, a generated
+/// event's value, a `set` value, a dose value). It carries no derivative.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelEventRegister {
+    pub id: SemanticId,
+    pub initial: f64,
+}
+
+/// A rule's guard in disjunctive normal form (issue #326): it holds where any clause does, a
+/// clause where all of its comparisons do.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuleGuard {
+    pub any: Vec<GuardClause>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuardClause {
+    pub all: Vec<GuardComparison>,
+}
+
+/// `lhs cmp rhs`, read at the firing: each side may read literals, parameters, registers and what
+/// an endpoint assesses (`assessed`). A comparison whose sides move with the parameters is
+/// decided by its margin `lhs - rhs`; a margin within rounding of zero that would change the
+/// guard's outcome is refused by name, never decided by rounding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuardComparison {
+    pub cmp: crate::SelectComparison,
+    pub lhs: Box<crate::Expression>,
+    pub rhs: Box<crate::Expression>,
+}
+
+impl GuardComparison {
+    pub fn holds(&self, lhs: f64, rhs: f64) -> bool {
+        self.cmp.holds(lhs, rhs)
+    }
+}
+
+impl RuleGuard {
+    /// The guard's outcome from each comparison's outcome, in declaration order.
+    pub fn outcome(&self, holds: &[Vec<bool>]) -> bool {
+        holds.iter().any(|clause| clause.iter().all(|h| *h))
+    }
+}
+
+/// Which state a generated event's value reads where it reads the compartment amounts (issue
+/// #326): the state as the event's trigger leaves it, or the state just before the event is
+/// applied (at its own, possibly moving, instant).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StateRead {
+    AtTrigger,
+    BeforeApplication,
+}
+
+/// The slot a register is read from (issue #326).
+pub fn register_slot(id: &SemanticId) -> SemanticId {
+    SemanticId(format!("__register::{}", id.0))
+}
+
+/// The slot what an endpoint assesses is read from (issue #326).
+pub fn assessed_slot(endpoint: &SemanticId) -> SemanticId {
+    SemanticId(format!("__assessed::{}", endpoint.0))
+}
+
+/// A `register` or `assessed` leaf read where no rule put it in scope.
+pub fn not_in_scope(expression: &crate::Expression) -> MantraError {
+    let what = match expression {
+        crate::Expression::Register { id } => format!("register {}", id.0),
+        crate::Expression::Assessed { endpoint } => {
+            format!("what endpoint {} assesses", endpoint.0)
+        }
+        _ => "a model event value".to_string(),
+    };
+    MantraError::Validation(format!(
+        "{what} is read where no model event rule puts it in scope; a register is read by a \
+         rule's guard, value or set, or a dose value, and an assessment by a guard only (issue #326)"
+    ))
 }
 
 /// How often a rule fires.
@@ -128,6 +217,10 @@ pub struct ModelEventSpec {
     /// (`repeat` times, the spacing `interval` after the first). Expanded at compile time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<RepeatSpec>,
+    /// Which state a value of this event that reads the compartment amounts reads (issue #326):
+    /// required exactly where one does, refused where none does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_read: Option<StateRead>,
 }
 
 /// A regular series: `count` events, the `k`th at `delay + k * interval` (`k` from 0).
@@ -150,8 +243,17 @@ pub enum DelaySource {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EventValueSource {
-    Literal { value: f64 },
-    Individual { id: SemanticId },
+    Literal {
+        value: f64,
+    },
+    Individual {
+        id: SemanticId,
+    },
+    /// An expression of literals, parameters, registers and (with the event's `state_read`) the
+    /// compartment amounts (issue #326).
+    Expression {
+        expression: Box<crate::Expression>,
+    },
 }
 
 /// What an emitted event does.
@@ -170,6 +272,13 @@ pub enum ModelEventAction {
     /// A stop of the solver where the model's piecewise dynamics are reevaluated, with no dose, no
     /// reset and no likelihood row.
     Breakpoint,
+    /// Sets register `register` to `value`, an expression of literals and registers (issue #326):
+    /// no stop of the solver and no change of the state. May be at its trigger's own instant
+    /// (`delay` 0), immediately after it in the total order.
+    Set {
+        register: SemanticId,
+        value: Box<crate::Expression>,
+    },
 }
 
 impl ModelEventAction {
@@ -178,7 +287,14 @@ impl ModelEventAction {
             Self::Dose { .. } => "dose",
             Self::Reset { .. } => "reset",
             Self::Breakpoint => "breakpoint",
+            Self::Set { .. } => "set",
         }
+    }
+
+    /// Whether the event changes neither the state nor the solve, so it may be at its trigger's
+    /// own instant.
+    pub fn may_be_immediate(&self) -> bool {
+        matches!(self, Self::Breakpoint | Self::Set { .. })
     }
 }
 
@@ -213,6 +329,8 @@ pub struct CompiledModelEvent {
     pub ordinal: u32,
     pub delay: Vec<DelayTerm>,
     pub action: ModelEventAction,
+    /// Which state a value that reads the state reads (issue #326).
+    pub state_read: Option<StateRead>,
 }
 
 /// A rule's trigger with an `event` parent resolved to the parent rule's position.
@@ -244,6 +362,43 @@ pub struct CompiledRule {
     pub priority: i32,
     pub lifecycle: RuleLifecycle,
     pub events: Vec<CompiledModelEvent>,
+    pub guard: Option<RuleGuard>,
+}
+
+/// One firing of a rule, as a decision names it (issue #326): the rule, its trigger instant and
+/// which of the rule's firings at that instant it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FiringKey {
+    pub rule: usize,
+    pub time_bits: u64,
+    pub occurrence: u32,
+}
+
+impl FiringKey {
+    pub fn new(rule: usize, time: f64, occurrence: u32) -> Self {
+        Self {
+            rule,
+            time_bits: time.to_bits(),
+            occurrence,
+        }
+    }
+}
+
+/// A guard's decision: its outcome and the smallest margin of a comparison that moves with the
+/// parameters, relative to its sides (`None` where none does).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GuardDecision {
+    pub outcome: bool,
+    pub margin: Option<f64>,
+}
+
+/// What the decision pass has decided for one subject (issue #326): every guarded firing's
+/// outcome. A plan carries one only inside that pass, where `partial` says that a firing not in
+/// it is undecided (and emits nothing yet).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DecisionLog {
+    pub guards: BTreeMap<FiringKey, GuardDecision>,
+    pub partial: bool,
 }
 
 /// The compiled model events of a plan (issue #194). Empty for every model that declares none.
@@ -253,6 +408,14 @@ pub struct CompiledModelEvents {
     /// The distinct units the delays are declared in, each to be checked equal to the events' time
     /// unit in scale wherever the plan meets an event document.
     pub units: Vec<Unit>,
+    /// The declared registers (issue #326), in declaration order.
+    pub registers: Vec<ModelEventRegister>,
+    /// The individual parameters that read a register, directly or through another: never cached
+    /// by a dose's evaluator, whose value moves with the registers in force.
+    pub register_readers: std::collections::BTreeSet<SemanticId>,
+    /// The guard decisions a nested solve of the decision pass runs under (issue #326); `None` in
+    /// every plan `compile()` produces.
+    pub decisions: Option<DecisionLog>,
 }
 
 impl CompiledModelEvents {
@@ -262,6 +425,14 @@ impl CompiledModelEvents {
 
     pub fn rule(&self, id: &SemanticId) -> Option<&CompiledRule> {
         self.rules.iter().find(|rule| rule.id == *id)
+    }
+
+    /// Whether a solve must decide anything before it can resolve the schedule: a threshold or a
+    /// guard.
+    pub fn needs_decisions(&self) -> bool {
+        self.rules.iter().any(|rule| {
+            rule.guard.is_some() || matches!(rule.trigger, CompiledTrigger::Threshold { .. })
+        })
     }
 }
 
@@ -293,7 +464,16 @@ fn kernel_name(kernel: &CompiledComponent) -> &'static str {
 /// are known; every refusal names the rule and says what is supported instead.
 pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     let rules = &plan.model.model_events;
+    let registers = &plan.model.model_event_registers;
     if rules.is_empty() {
+        if let Some(register) = registers.first() {
+            return Err(MantraError::Validation(format!(
+                "model event register {} is declared, but the model declares no model event rule to \
+                 set or read it (issue #326)",
+                register.id.0
+            )));
+        }
+        check_rule_leaves(plan)?;
         return Ok(CompiledModelEvents::default());
     }
     let first = &rules[0].id;
@@ -328,6 +508,42 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     }
     if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
         return unsupported("transit dosing");
+    }
+
+    let mut declared: Vec<&SemanticId> = Vec::new();
+    for register in registers {
+        if register.id.0.is_empty() || register.id.0.contains("::") {
+            return Err(MantraError::Validation(format!(
+                "model event register `{}`: an id is non-empty and has no `::` (issue #326)",
+                register.id.0
+            )));
+        }
+        if declared.contains(&&register.id) {
+            return Err(MantraError::Validation(format!(
+                "model event register {} is declared more than once (issue #326)",
+                register.id.0
+            )));
+        }
+        if !register.initial.is_finite() {
+            return Err(MantraError::Validation(format!(
+                "model event register {}: initial value {} is not finite (issue #326)",
+                register.id.0, register.initial
+            )));
+        }
+        declared.push(&register.id);
+    }
+    let register_readers = check_rule_leaves(plan)?;
+    if (!registers.is_empty() || rules.iter().any(|rule| rule.guard.is_some()))
+        && (plan.occasion_block.is_some()
+            || plan.period_block.is_some()
+            || !plan.group_chain.is_empty())
+    {
+        return Err(refuse(
+            first,
+            "a guard or a register is not supported together with group-, occasion- or \
+             period-level random effects: its decisions are made on a subject's one flow (issue \
+             #326)",
+        ));
     }
 
     let definitions = ResolvedUnitDefinitions::from_optional(plan.model.unit_definitions.as_ref())?;
@@ -440,8 +656,21 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                     states,
                     clocks,
                     processed,
+                    leaves,
+                    assessed,
                     ..
                 } = ExpressionReads::of(&value, plan)?;
+                let threshold_reads_register = match threshold {
+                    EventValueSource::Individual { id } => register_readers.contains(id),
+                    _ => false,
+                };
+                if leaves.contains("register") || assessed || threshold_reads_register {
+                    return Err(refuse(
+                        &rule.id,
+                        "a threshold trigger reads a register or an assessment; its crossing is \
+                         located on the flow of the amounts and the parameters alone (issue #326)",
+                    ));
+                }
                 if let Some(id) = processed.first() {
                     return Err(refuse(
                         &rule.id,
@@ -474,7 +703,22 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                         format!("a threshold expression reads compartment {}, which the component does not declare", unknown.0),
                     ));
                 }
-                check_value(&rule.id, threshold, "threshold", plan)?;
+                if matches!(threshold, EventValueSource::Expression { .. }) {
+                    return Err(refuse(
+                        &rule.id,
+                        "a threshold is a literal or an individual parameter; it is read once, \
+                         where the crossing is located",
+                    ));
+                }
+                if rule.guard.is_some() && rule.lifecycle == Some(RuleLifecycle::Once) {
+                    return Err(refuse(
+                        &rule.id,
+                        "a guarded threshold rule fires once (`lifecycle: once`): its first \
+                         crossing is all that is located; keep the rule per anchor and set a \
+                         register to remember that it acted (issue #326)",
+                    ));
+                }
+                check_value(&rule.id, threshold, "threshold", plan, false)?;
                 let hysteresis = hysteresis.unwrap_or(0.0);
                 if !(hysteresis.is_finite() && hysteresis >= 0.0) {
                     return Err(refuse(
@@ -491,6 +735,9 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
             }
         };
         let lifecycle = rule.lifecycle.unwrap_or(RuleLifecycle::PerAnchor);
+        if let Some(guard) = &rule.guard {
+            check_guard(&rule.id, guard, plan)?;
+        }
         let mut events = Vec::new();
         for spec in &rule.events {
             let signature = definitions
@@ -510,11 +757,29 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                 &spec.delay,
                 "delay",
                 plan,
-                // A threshold's event may be at the crossing itself; every other trigger's is
-                // strictly after it.
-                matches!(trigger, CompiledTrigger::Threshold { .. }),
+                // A threshold's event may be at the crossing itself, and a `set` or a breakpoint
+                // at its trigger's own instant (issue #326); every other event is strictly after
+                // its trigger.
+                matches!(trigger, CompiledTrigger::Threshold { .. })
+                    || spec.action.may_be_immediate(),
             )?;
-            check_action(&rule.id, &spec.action, plan, ode)?;
+            for source in std::iter::once(&spec.delay)
+                .chain(spec.repeat.as_ref().map(|repeat| &repeat.interval))
+            {
+                if let DelaySource::Individual { id } = source {
+                    if register_readers.contains(id) {
+                        return Err(refuse(
+                            &rule.id,
+                            format!(
+                                "a delay reads individual parameter {}, which reads a register; \
+                                 an event's time is a function of the parameters only (issue #326)",
+                                id.0
+                            ),
+                        ));
+                    }
+                }
+            }
+            check_action(&rule.id, &spec.action, plan, ode, spec.state_read)?;
             let (count, series) = match &spec.repeat {
                 None => (1usize, None),
                 Some(repeat) => {
@@ -557,6 +822,7 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                     ordinal: events.len() as u32,
                     delay,
                     action: spec.action.clone(),
+                    state_read: spec.state_read,
                 });
             }
         }
@@ -567,12 +833,255 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
             priority: rule.priority.unwrap_or(0),
             lifecycle,
             events,
+            guard: rule.guard.clone(),
         });
     }
     Ok(CompiledModelEvents {
         rules: compiled,
         units,
+        registers: registers.clone(),
+        register_readers,
+        decisions: None,
     })
+}
+
+/// The leaves a rule's values read that are not literals or registers (issue #326).
+const PARAMETER_LEAVES: &[&str] = &[
+    "fixed",
+    "random_effect",
+    "individual",
+    "omega",
+    "sigma",
+    "covariate",
+    "has_covariate_occurred",
+    "categorical_covariate_equals",
+    "mixture_class_equals",
+];
+
+/// Leaves a rule never reads: the record-scoped data of a likelihood, and the processed values a
+/// solve fills.
+const RECORD_LEAVES: &[&str] = &[
+    "prediction",
+    "observation",
+    "lloq",
+    "uloq",
+    "lag",
+    "has_lag",
+    "dt",
+    "summary",
+    "has_summary",
+];
+
+/// Refuses a `register` or `assessed` leaf where no rule reads it, an undeclared register or
+/// endpoint, and an individual parameter that reads either and is reached from the dynamics, an
+/// output, an endpoint, an initial state or a processed value; returns the individual parameters
+/// that read a register (issue #326).
+fn check_rule_leaves(plan: &ExecutableModelPlan) -> Result<std::collections::BTreeSet<SemanticId>> {
+    use std::collections::BTreeSet;
+    let model = serde_json::to_value(&plan.model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    let mut leaves: Vec<(String, String, String)> = Vec::new();
+    collect_leaves(&model, "", &mut leaves);
+    if leaves
+        .iter()
+        .all(|(op, _, _)| op != "register" && op != "assessed")
+    {
+        return Ok(BTreeSet::new());
+    }
+    let registers: BTreeSet<&str> = plan
+        .model
+        .model_event_registers
+        .iter()
+        .map(|register| register.id.0.as_str())
+        .collect();
+    let endpoints: BTreeSet<&str> = plan
+        .model
+        .endpoints
+        .iter()
+        .map(|endpoint| endpoint.id.0.as_str())
+        .collect();
+    let refuse_leaf = |why: String| MantraError::Validation(format!("{why} (issue #326)"));
+    for (op, name, path) in &leaves {
+        match op.as_str() {
+            "register" if !registers.contains(name.as_str()) => {
+                return Err(refuse_leaf(format!(
+                    "{path} reads register {name}, which `model_event_registers` does not declare"
+                )))
+            }
+            "assessed" if !endpoints.contains(name.as_str()) => {
+                return Err(refuse_leaf(format!(
+                    "{path} reads what endpoint {name} assesses, but the model declares no such \
+                     endpoint"
+                )))
+            }
+            _ => {}
+        }
+    }
+    // Where a leaf may sit: a rule's guard, value or set (`model_events`), or an individual
+    // parameter's definition, which is checked by what reaches it.
+    let in_rules = |path: &str| path.starts_with("/model_events");
+    let in_definitions = |path: &str| path.starts_with("/individual_parameters");
+    if let Some((op, name, path)) = leaves.iter().find(|(op, _, path)| {
+        (op == "register" || op == "assessed") && !in_rules(path) && !in_definitions(path)
+    }) {
+        return Err(refuse_leaf(format!(
+            "{path} reads `{op}` {name}; a register or an assessment is read by a model event rule \
+             alone, never by the dynamics, an output, an endpoint, an initial state or a processed \
+             value"
+        )));
+    }
+    if let Some((_, name, path)) = leaves
+        .iter()
+        .find(|(op, _, path)| op == "assessed" && !path.contains("/guard/"))
+    {
+        return Err(refuse_leaf(format!(
+            "{path} reads what endpoint {name} assesses outside a rule's guard; an assessment is \
+             read by a guard only"
+        )));
+    }
+    // The individual parameters each definition names, and which read a register.
+    let definitions: BTreeMap<&str, &crate::Expression> = plan
+        .model
+        .individual_parameters
+        .iter()
+        .map(|parameter| (parameter.id.0.as_str(), &parameter.expression))
+        .collect();
+    let mut readers: BTreeSet<SemanticId> = BTreeSet::new();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (id, expression) in &definitions {
+            if readers.contains(&SemanticId((*id).to_owned())) {
+                continue;
+            }
+            let reads = !crate::expression_leaf_ids(expression, "register").is_empty()
+                || crate::expression_leaf_ids(expression, "individual")
+                    .iter()
+                    .any(|other| readers.contains(other));
+            if reads {
+                readers.insert(SemanticId((*id).to_owned()));
+                changed = true;
+            }
+        }
+    }
+    // Every individual parameter read outside a rule, a dose value or another definition is a
+    // root of a continuous context.
+    for (op, name, path) in &leaves {
+        if op != "individual" || in_rules(path) || in_definitions(path) {
+            continue;
+        }
+        let mut stack = vec![SemanticId(name.clone())];
+        let mut seen = BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if !seen.insert(id.clone()) {
+                continue;
+            }
+            if readers.contains(&id) {
+                return Err(refuse_leaf(format!(
+                    "individual parameter {} reads a register and is reached from {path}; a \
+                     register is read by a model event rule or a dose value alone",
+                    id.0
+                )));
+            }
+            if let Some(expression) = definitions.get(id.0.as_str()) {
+                stack.extend(crate::expression_leaf_ids(expression, "individual"));
+            }
+        }
+    }
+    Ok(readers)
+}
+
+/// Every leaf of `value` that names something, as `(op, name, JSON path)`: an expression's
+/// `register`, `assessed` and `individual` leaves.
+fn collect_leaves(value: &Value, path: &str, out: &mut Vec<(String, String, String)>) {
+    match value {
+        Value::Object(map) => {
+            match map.get("op").and_then(Value::as_str) {
+                Some(op @ ("register" | "individual")) => {
+                    if let Some(id) = map.get("id").and_then(Value::as_str) {
+                        out.push((op.to_owned(), id.to_owned(), path.to_owned()));
+                    }
+                }
+                Some("assessed") => {
+                    if let Some(endpoint) = map.get("endpoint").and_then(Value::as_str) {
+                        out.push(("assessed".into(), endpoint.to_owned(), path.to_owned()));
+                    }
+                }
+                _ => {}
+            }
+            for (key, child) in map {
+                collect_leaves(child, &format!("{path}/{key}"), out);
+            }
+        }
+        Value::Array(items) => {
+            for (index, child) in items.iter().enumerate() {
+                collect_leaves(child, &format!("{path}/{index}"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What a guard may compare (issue #326): literals, parameters, registers and assessments; never
+/// the state directly (an endpoint's assessment reads it), the event time, a processed value or a
+/// record's data. An equality compares literals and registers only: a value that moves with the
+/// parameters is never equal to another but by rounding.
+fn check_guard(rule: &SemanticId, guard: &RuleGuard, plan: &ExecutableModelPlan) -> Result<()> {
+    if guard.any.is_empty() || guard.any.iter().any(|clause| clause.all.is_empty()) {
+        return Err(refuse(
+            rule,
+            "a guard has at least one clause (`any`), and each clause at least one comparison \
+             (`all`) (issue #326)",
+        ));
+    }
+    for comparison in guard.any.iter().flat_map(|clause| &clause.all) {
+        let mut moves = false;
+        for side in [&comparison.lhs, &comparison.rhs] {
+            let value = serde_json::to_value(side.as_ref())
+                .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            let reads = ExpressionReads::of(&value, plan)?;
+            if !reads.states.is_empty() {
+                return Err(refuse(
+                    rule,
+                    "a guard reads a compartment amount (`state`) directly; it reads what an \
+                     endpoint assesses (`assessed`) (issue #326)",
+                ));
+            }
+            if reads.clocks || !reads.processed.is_empty() {
+                return Err(refuse(
+                    rule,
+                    "a guard reads the event time or a processed value; it compares literals, \
+                     parameters, registers and assessments (issue #326)",
+                ));
+            }
+            if let Some(op) = reads
+                .leaves
+                .iter()
+                .find(|op| RECORD_LEAVES.contains(&op.as_str()))
+            {
+                return Err(refuse(
+                    rule,
+                    format!("a guard reads `{op}`, a record's data (issue #326)"),
+                ));
+            }
+            for id in &reads.visited {
+                check_individual(rule, &SemanticId(id.clone()), "a guard", plan, false)?;
+            }
+            moves |= reads.assessed
+                || reads
+                    .leaves
+                    .iter()
+                    .any(|op| PARAMETER_LEAVES.contains(&op.as_str()));
+        }
+        if moves && comparison.cmp == crate::SelectComparison::Eq {
+            return Err(refuse(
+                rule,
+                "a guard's `eq` compares literals and registers only; a value that moves with the \
+                 parameters equals another by rounding alone (use `gt` or `ge`) (issue #326)",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The compartments an expression reads, and whether it reads the event time or a clock.
@@ -585,6 +1094,10 @@ struct ExpressionReads {
     /// value read inside the solve is available).
     processed: Vec<String>,
     visited: Vec<String>,
+    /// Whether it reads what an endpoint assesses.
+    assessed: bool,
+    /// Every operation it applies, through the individual parameters it reads.
+    leaves: std::collections::BTreeSet<String>,
 }
 
 impl ExpressionReads {
@@ -598,7 +1111,11 @@ impl ExpressionReads {
         match value {
             Value::Object(map) => {
                 let id = map.get("id").and_then(Value::as_str);
+                if let Some(op) = map.get("op").and_then(Value::as_str) {
+                    self.leaves.insert(op.to_owned());
+                }
                 match map.get("op").and_then(Value::as_str) {
+                    Some("assessed") => self.assessed = true,
                     Some("state") => {
                         if let Some(id) = id {
                             self.states.push(SemanticId(id.to_owned()));
@@ -685,7 +1202,7 @@ fn check_source_delay(
             }
             Ok(())
         }
-        DelaySource::Individual { id } => check_individual(rule, id, what, plan),
+        DelaySource::Individual { id } => check_individual(rule, id, what, plan, false),
     }
 }
 
@@ -694,6 +1211,7 @@ fn check_individual(
     id: &SemanticId,
     what: &str,
     plan: &ExecutableModelPlan,
+    state_read: bool,
 ) -> Result<()> {
     if !plan.individual_parameter_definitions.contains_key(id) {
         return Err(refuse(
@@ -718,13 +1236,13 @@ fn check_individual(
             ));
         }
     }
-    if plan.event_scoped_parameters.contains(id) {
+    if plan.event_scoped_parameters.contains(id) && !state_read {
         return Err(refuse(
             rule,
             format!(
-                "{what} reads individual parameter {}, which reads the compartment state; a \
-                 value read from the state is not supported until the state-read context lands \
-                 (stage 4)",
+                "{what} reads individual parameter {}, which reads the compartment state; only a \
+                 generated event's value reads the state, and it declares which (`state_read`: \
+                 `at_trigger` or `before_application`, issue #326)",
                 id.0
             ),
         ));
@@ -742,18 +1260,76 @@ fn check_individual(
     Ok(())
 }
 
+/// Checks a generated event's value; returns whether it reads the compartment state.
 fn check_value(
     rule: &SemanticId,
     source: &EventValueSource,
     what: &str,
     plan: &ExecutableModelPlan,
-) -> Result<()> {
+    state_read: bool,
+) -> Result<bool> {
     match source {
         EventValueSource::Literal { value } if !value.is_finite() => {
             Err(refuse(rule, format!("{what} {value} is not finite")))
         }
-        EventValueSource::Literal { .. } => Ok(()),
-        EventValueSource::Individual { id } => check_individual(rule, id, what, plan),
+        EventValueSource::Literal { .. } => Ok(false),
+        EventValueSource::Individual { id } => {
+            check_individual(rule, id, what, plan, state_read)?;
+            Ok(plan.event_scoped_parameters.contains(id))
+        }
+        EventValueSource::Expression { expression } => {
+            let value = serde_json::to_value(expression.as_ref())
+                .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            let reads = ExpressionReads::of(&value, plan)?;
+            if reads.clocks || !reads.processed.is_empty() || reads.assessed {
+                return Err(refuse(
+                    rule,
+                    format!(
+                        "{what} reads the event time, a processed value or an assessment; a \
+                         generated event's value reads literals, parameters, registers and (with \
+                         `state_read`) the compartment amounts (issue #326)"
+                    ),
+                ));
+            }
+            if let Some(op) = reads
+                .leaves
+                .iter()
+                .find(|op| RECORD_LEAVES.contains(&op.as_str()))
+            {
+                return Err(refuse(
+                    rule,
+                    format!("{what} reads `{op}`, a record's data (issue #326)"),
+                ));
+            }
+            let mut reads_state = !reads.states.is_empty();
+            for id in &reads.visited {
+                let id = SemanticId(id.clone());
+                check_individual(rule, &id, what, plan, state_read)?;
+                reads_state |= plan.event_scoped_parameters.contains(&id);
+            }
+            if !reads.states.is_empty() && !state_read {
+                return Err(refuse(
+                    rule,
+                    format!(
+                        "{what} reads the compartment amounts; it declares which state it reads \
+                         (`state_read`: `at_trigger` or `before_application`, issue #326)"
+                    ),
+                ));
+            }
+            if let crate::CompiledComponent::GenericOde(ode) = &plan.kernel {
+                let model = &ode.compartments[..ode.compartments.len() - ode.quadratures];
+                if let Some(unknown) = reads.states.iter().find(|id| !model.contains(id)) {
+                    return Err(refuse(
+                        rule,
+                        format!(
+                            "{what} reads compartment {}, which the component does not declare",
+                            unknown.0
+                        ),
+                    ));
+                }
+            }
+            Ok(reads_state)
+        }
     }
 }
 
@@ -762,7 +1338,19 @@ fn check_action(
     action: &ModelEventAction,
     plan: &ExecutableModelPlan,
     ode: &crate::CompiledOdeComponent,
+    state_read: Option<StateRead>,
 ) -> Result<()> {
+    let declared = state_read.is_some();
+    let unused = || {
+        Err(refuse(
+            rule,
+            format!(
+                "a {} event declares `state_read`, but none of its values reads the compartment \
+                 amounts (issue #326)",
+                action.kind()
+            ),
+        ))
+    };
     match action {
         ModelEventAction::Dose {
             administration,
@@ -779,14 +1367,23 @@ fn check_action(
                     format!("a generated dose the component does not accept: {e}"),
                 )
             })?;
-            check_value(rule, amount, "dose amount", plan)?;
+            let mut reads_state = check_value(rule, amount, "dose amount", plan, declared)?;
             if let EventValueSource::Literal { value } = amount {
                 if *value < 0.0 {
                     return Err(refuse(rule, format!("dose amount {value} is negative")));
                 }
             }
             if let Some(bioavailability) = bioavailability {
-                check_value(rule, bioavailability, "dose bioavailability", plan)?;
+                reads_state |= check_value(
+                    rule,
+                    bioavailability,
+                    "dose bioavailability",
+                    plan,
+                    declared,
+                )?;
+            }
+            if declared && !reads_state {
+                return unused();
             }
             Ok(())
         }
@@ -806,9 +1403,64 @@ fn check_action(
                     }
                 }
             }
+            if declared {
+                return unused();
+            }
             Ok(())
         }
+        ModelEventAction::Breakpoint if declared => unused(),
         ModelEventAction::Breakpoint => Ok(()),
+        ModelEventAction::Set { register, value } => {
+            if declared {
+                return unused();
+            }
+            if !plan
+                .model
+                .model_event_registers
+                .iter()
+                .any(|declared| declared.id == *register)
+            {
+                return Err(refuse(
+                    rule,
+                    format!(
+                        "sets register {}, which `model_event_registers` does not declare (issue \
+                         #326)",
+                        register.0
+                    ),
+                ));
+            }
+            let json = serde_json::to_value(value.as_ref())
+                .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            let reads = ExpressionReads::of(&json, plan)?;
+            if let Some(op) = reads.leaves.iter().find(|op| {
+                PARAMETER_LEAVES.contains(&op.as_str())
+                    || RECORD_LEAVES.contains(&op.as_str())
+                    || matches!(
+                        op.as_str(),
+                        "state" | "assessed" | "processed" | "has_processed"
+                    )
+            }) {
+                return Err(refuse(
+                    rule,
+                    format!(
+                        "sets register {} to a value that reads `{op}`; a register's value is an \
+                         expression of literals and registers, so it carries no derivative (issue \
+                         #326)",
+                        register.0
+                    ),
+                ));
+            }
+            if reads.clocks {
+                return Err(refuse(
+                    rule,
+                    format!(
+                        "sets register {} to a value that reads the event time (issue #326)",
+                        register.0
+                    ),
+                ));
+            }
+            Ok(())
+        }
     }
 }
 

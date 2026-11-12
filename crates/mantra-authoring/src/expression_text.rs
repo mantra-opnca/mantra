@@ -197,6 +197,13 @@ pub const NODES: &[Node] = &[
     // A processed value (issue #317), named by its id.
     leaf!("processed"),
     leaf!("has_processed"),
+    // A model event register and an endpoint's assessment, read by rules (issue #326).
+    leaf!("register"),
+    Node {
+        op: "assessed",
+        positional: &["endpoint"],
+        fields: &[("endpoint", S)],
+    },
     Node {
         op: "categorical_covariate_equals",
         positional: &["id", "value"],

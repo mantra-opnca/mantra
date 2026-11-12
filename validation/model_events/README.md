@@ -149,6 +149,32 @@ window is refused when the solve reaches the dose; a threshold, delay or event v
 processed value is refused when the model compiles
 (`crates/mantra-engine/tests/model_events_dose_values.rs`).
 
+## Rule memory, guards and state reads (issue #326)
+
+A monitored regimen: 10 mg every 12 h at `10 (1 - 0.25 count)` with bioavailability `1 - hold`
+(dose values that read two registers), and a visit every 24 h, before the dose at its time, where a
+rule lifts a hold from the previous visit and steps the dose down (`set` at the visit's own instant),
+and a second rule, guarded by the assessed amount, holds the next doses where it is above 10 mg. The
+engine's decisions and registers against a protocol loop written here, and its amounts against the
+closed form; and a top-up dose whose amount reads the state just before it, at its moving instant:
+
+<!-- generated:model-events-memory:begin -->
+| visit (h) | amount (mg) | next doses | step-downs | margin | agrees |
+|---:|---:|---|---:|---:|---|
+| 24 | 7.8073 | given | 0 | 0.219 | yes |
+| 48 | 9.8800 | given | 0 | 0.012 | yes |
+| 72 | 10.4303 | held | 0 | 0.041 | yes |
+| 96 | 2.7691 | given | 1 | 0.723 | yes |
+| 120 | 6.5906 | given | 1 | 0.341 | yes |
+
+| scenario | value | first derivative | second derivative |
+|---|---:|---:|---:|
+| monitored regimen, `A` on the grid, in `ETA_K` | 8.47e-11 | 3.48e-10 | 1.28e-09 |
+| top-up of `5 + A/2` read before it, in `ETA_T` | 1.12e-10 | 2.02e-10 | 2.02e-10 |
+
+The margin is the hold's comparison of the assessed amount with the limit, relative to its sides; one within `1e-6` that would change the decision is refused by name.
+<!-- generated:model-events-memory:end -->
+
 ## Order, ties and the horizon
 
 <!-- generated:model-events-order:begin -->

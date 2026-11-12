@@ -470,6 +470,10 @@ pub(crate) mod reference_schedule {
     }
 }
 
+/// The model event register slots in force at each supplied dose record, by source row (issue
+/// #326).
+pub(crate) type RegisterRows = std::rc::Rc<BTreeMap<usize, Vec<(SemanticId, f64)>>>;
+
 /// Orders the events of one subject and resolves model-sourced doses when the kernel reaches
 /// them.
 ///
@@ -504,6 +508,8 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     fixed_timing: bool,
     /// The subject's clocks, resolved at the first dose whose value reads one (issue #303).
     dose_clocks: Option<crate::clocks::SubjectClocks>,
+    /// The model event registers in force at each dose record, by source row (issue #326).
+    registers: Option<RegisterRows>,
 }
 
 impl<'a, T: DualNumber> EventScheduler<'a, T> {
@@ -547,6 +553,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             heap: BinaryHeap::new(),
             next_sequence: events.events.len(),
             static_values: BTreeMap::new(),
+            registers: None,
             extra_ids: Vec::new(),
             fixed_timing,
             dose_clocks: None,
@@ -737,8 +744,9 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// The anchored clocks' slots at `record` (issue #303), against the subject's own records:
     /// empty unless a dose value reads a clock other than the literal `time`.
     fn dose_record_clocks(&mut self, record: &EventRecord) -> Result<BTreeMap<SemanticId, f64>> {
+        let mut slots = self.register_slots(record);
         if !self.model.dose_values_read_clocks() {
-            return Ok(BTreeMap::new());
+            return Ok(slots);
         }
         if self.dose_clocks.is_none() {
             self.dose_clocks = Some(crate::clocks::SubjectClocks::resolve(
@@ -746,11 +754,28 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                 self.source,
             )?);
         }
-        Ok(self.dose_clocks.as_ref().expect("resolved above").at(
+        slots.extend(self.dose_clocks.as_ref().expect("resolved above").at(
             self.source,
             record.time,
             Some(record.source_row),
-        ))
+        ));
+        Ok(slots)
+    }
+
+    /// The model event registers a dose's value reads where the solve's generated schedule put
+    /// them in force at `record` (issue #326).
+    pub(crate) fn set_registers(&mut self, registers: RegisterRows) {
+        if !registers.is_empty() {
+            self.registers = Some(registers);
+        }
+    }
+
+    fn register_slots(&self, record: &EventRecord) -> BTreeMap<SemanticId, f64> {
+        self.registers
+            .as_ref()
+            .and_then(|rows| rows.get(&record.source_row))
+            .map(|slots| slots.iter().cloned().collect())
+            .unwrap_or_default()
     }
 
     /// Resolves the `Dose` record `record`, reached at nominal time `time`, against the current
@@ -808,8 +833,11 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                     if self.model.event_scoped_parameters.contains(id) {
                         let state = current_state.get_or_insert_with(&mut *state);
                         context.evaluate(self.model, id, state, record.time, &clocks)?
-                    } else if self.model.time_scoped_parameters.contains(id) {
-                        // Its value moves with the dose's time (issue #303): never cached.
+                    } else if self.model.time_scoped_parameters.contains(id)
+                        || self.model.model_events.register_readers.contains(id)
+                    {
+                        // Its value moves with the dose's time (issue #303) or the registers in
+                        // force (issue #326): never cached.
                         context.evaluate(self.model, id, &BTreeMap::new(), record.time, &clocks)?
                     } else if let Some(cached) = self.static_values.get(&(group, id.clone())) {
                         cached.clone()
