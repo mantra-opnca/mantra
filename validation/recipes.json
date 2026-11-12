@@ -1224,6 +1224,13 @@
    ],
    "seconds": 967.6
   },
+  "model-events-structured-recovery": {
+   "head": "50541687ec101c31be87363036b221c01362818c",
+   "reports": [
+    "validation/model_events/structured/reports/structured_recovery.json"
+   ],
+   "seconds": 907.2
+  },
   "nca-check-comparison": {
    "head": "46faebb52d0d73ae23481e2bf0341e98e7591146",
    "reports": [

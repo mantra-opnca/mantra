@@ -1274,7 +1274,7 @@ model-events-decision-recovery:
     python3 validation/scripts/model_events_decision_recovery.py . --mode full
 
 # On demand (issue #326, Stage 6): recovery through every latent structure, the full tier, four
-# replicates per structure, validation/model_events/README.md. About 7 min. Run it on a clean tree
+# replicates per structure, validation/model_events/structured/README.md. About 15 min. Run it on a clean tree
 # (`just on-demand model-events-structured-recovery`) and commit the report.
 model-events-structured-recovery:
     cargo build --release -p mantra-cli

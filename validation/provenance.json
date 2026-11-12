@@ -1680,6 +1680,12 @@
    "recipe": "model-events-decision-recovery",
    "working_tree_dirty": false
   },
+  "validation/model_events/structured/reports/structured_recovery.json": {
+   "finished": "2026-11-12T13:46:20Z",
+   "head": "50541687ec101c31be87363036b221c01362818c",
+   "recipe": "model-events-structured-recovery",
+   "working_tree_dirty": false
+  },
   "validation/multi_endpoint_likelihood_contributions/reports/agreement.json": {
    "finished": "2026-11-02T10:52:29Z",
    "head": "b3dc07eb1ed218447971cddc51d5176259896257",
