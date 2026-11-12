@@ -53,7 +53,7 @@ mod matrix_exponential_lanes;
 mod michaelis_menten;
 pub mod mixture_classification;
 pub mod model_events;
-mod model_events_locate;
+pub(crate) mod model_events_detect;
 pub mod objective_decomposition;
 pub mod observation_law;
 pub mod observed_lag;

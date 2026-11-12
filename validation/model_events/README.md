@@ -79,8 +79,8 @@ refuses by name (`docs/model-events.md`); it is not recreated.
 ## Threshold triggers: crossings located on the flow
 
 A threshold rule fires where a function of the amounts crosses a number, in a direction. The
-crossing is located by a probed bisection on the subject's own flow (never sampled at a solver step)
-and its timing derivatives are found exactly, at every order, when the solve reaches it. The system
+crossing is located on the subject's own flow, from the integrator's dense output (below), and its
+timing derivatives are found exactly, at every order, when the solve reaches it. The system
 is `dA/dt = -k A` with 100 mg at 0 and a 60 mg rescue dose at every falling crossing of 20 mg, so the
 crossings are at `ln(5)/k` and every `ln(4)/k` after it; the second system is a depot-central course
 whose central amount rises through 20 mg once. Below, each rescue's delay and the rule's hysteresis
@@ -90,7 +90,7 @@ plus the hysteresis, which on a decay is at the rescue dose or never.
 <!-- generated:model-events-threshold:begin -->
 | threshold rule | value | d/dETA_K | d2/dETA_K2 |
 |---|---:|---:|---:|
-| a 60 mg dose each time `A` falls to 20 | 9.02e-09 | 6.70e-09 | 7.88e-09 |
+| a 60 mg dose each time `A` falls to 20 | 9.02e-09 | 6.69e-09 | 7.87e-09 |
 | 10 mg into the central compartment each time it rises through 20 | 5.99e-10 | 3.70e-10 | 2.44e-09 |
 
 Relative to the largest magnitude on the grid; the derivatives of the closed form are Richardson-extrapolated central differences. The crossing's time is `ln(5)/k` and the state just after it is 80, so `d(tau)/dETA_K = -tau`.
@@ -103,10 +103,28 @@ Relative to the largest magnitude on the grid; the derivatives of the closed for
 | 3 | 100 | 7.854265 | 1.27e-08 |
 <!-- generated:model-events-threshold:end -->
 
-The scan has limits and the page says so (`docs/model-events.md`): two crossings closer than one
-scan cell with no sample between them are not seen; a crossing whose rate vanishes, a function that
-jumps across the threshold at a record and a graze within a cell are refused by name; and a fit of a
-model with a threshold is refused.
+### Located inside the solve (issue #326)
+
+The crossings are found on each accepted step of the subject's value-only solve, from the stepper's
+dense output: the signed function is sampled at both ends and eight interior points of every step,
+every turning point that faces the threshold is refined by golden section, and every sign change by an
+Illinois iteration. A subject with `c` crossings costs `c + 1` solves (#194's uniform scan of 256
+points, and its bisection, cost 40 to 60 solves for each). What #194's scan could not see, two
+crossings within one cell and a crossing just after a jump, is found; a turning point within `1e-8` of
+the function's scale of the threshold is refused, since the decision solve's own error (about `1e-9`
+of the state's scale at its tightened `rtol` of `1e-10`) does not decide whether it crosses.
+
+<!-- generated:model-events-detection:begin -->
+| case | located (h) | closed form (h) | pair or jump to crossing (h) | relative residual |
+|---|---|---|---:|---:|
+| rising and falling crossings of a level 1e-5 below the central peak | 1.474063, 1.488243 | 1.474063, 1.488243 | 0.0142 | 1.32e-09 |
+| falling crossings of 25 mg; 6.3 mg into the central compartment at 6 h | 5.121030, 6.011945 | 5.121030, 6.011945 | 0.0119 | 1.95e-10 |
+
+The old scan's cell on this 12 h course was 12/256 = 0.047 h: the close pair, and the jump and the crossing after it, each lie inside one cell. The residual is the closed-form amount at the located time against the level, relative to the level: near the peak the slope is small and the time is ill conditioned, so this, not the time, is what the solve's accuracy bounds. A level 1e-12 below the peak is refused: "unsupported feature: subject 1: model event rule up: the function touches the threshold at about 1.4811402658139132 without crossing it; a tangential crossing is refused (issue #194)"
+<!-- generated:model-events-detection:end -->
+
+A crossing whose rate vanishes against the function's scale and a function that jumps across the
+threshold at a record are refused by name, and a fit of a model with a threshold is refused.
 
 ## Order, ties and the horizon
 

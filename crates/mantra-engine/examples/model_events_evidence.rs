@@ -265,6 +265,88 @@ fn main() {
         located(3.0, 100.0)
     ]);
 
+    // 4d. Issue #326: crossings located inside the solve, on each accepted step's dense output. A
+    // pair of crossings of a level just below the central amount's peak (closer than #194's scan
+    // cell of 12/256 h), a crossing within about 0.012 h after an IV dose lifts the amount past a
+    // falling level, and a level within rounding of the peak, refused. Each rule's event is a
+    // breakpoint at the crossing, so the trajectory is the closed-form course.
+    let applied_times = |model: &Value, document: &Value| -> Value {
+        let population = {
+            let document: CanonicalEventDocument =
+                serde_json::from_value(document.clone()).unwrap();
+            compile_event_document(&document).unwrap()
+        };
+        let at_eta = std::iter::once(("1".to_string(), ETA.to_vec())).collect();
+        let trace = trace_population(&compile(model).unwrap(), &population, &at_eta).unwrap();
+        let subject = &trace.subjects[0];
+        match &subject.refusal {
+            Some(refusal) => json!({"refused": refusal}),
+            None => json!({"times": subject
+                .events
+                .iter()
+                .filter(|e| e.status == mantra_engine::model_events::GeneratedStatus::Applied)
+                .map(|e| e.time)
+                .collect::<Vec<f64>>()}),
+        }
+    };
+    let crossing = |id: &str, direction: &str, level: f64| {
+        json!({"id": id,
+               "trigger": {"kind": "threshold", "expression": {"op": "state", "id": "Central"},
+                           "threshold": {"source": "literal", "value": level},
+                           "direction": direction},
+               "events": [{"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
+                           "action": {"kind": "breakpoint"}}]})
+    };
+    // The peak of `100 ka / (ka - ke) (exp(-ke t) - exp(-ka t))` at ETA, ka = 1.2, ke = 0.3 e^0.1.
+    use mantra_types::math::{exp, ln};
+    let (ka, ke) = (1.2_f64, 0.3 * exp(ETA[0]));
+    let peak_time = ln(ka / ke) / (ka - ke);
+    let peak = 100.0 * ka / (ka - ke) * (exp(-ke * peak_time) - exp(-ka * peak_time));
+    let close_level = peak * (1.0 - 1e-5);
+    let close_pair = applied_times(
+        &with_rules(
+            &rising,
+            json!([
+                crossing("up", "rising", close_level),
+                crossing("down", "falling", close_level)
+            ]),
+        ),
+        &rising_events,
+    );
+    let jump_events = {
+        let mut records = vec![
+            json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+                   "kind": "dose", "administration": "extravascular", "amount": 100.0}),
+            json!({"subject": "1", "time": 6.0, "order": 0, "source_row": 1,
+                   "kind": "dose", "administration": "iv", "amount": 6.3}),
+        ];
+        for (row, time) in [2.0, 4.0, 9.0, 12.0].iter().enumerate() {
+            records.push(
+                json!({"subject": "1", "time": time, "order": 1, "source_row": row + 2,
+                                "kind": "observation", "value": 5.0}),
+            );
+        }
+        let mut document = events.clone();
+        document["records"] = json!(records);
+        document
+    };
+    let after_jump = applied_times(
+        &with_rules(&rising, json!([crossing("down", "falling", 25.0)])),
+        &jump_events,
+    );
+    let rounding = applied_times(
+        &with_rules(
+            &rising,
+            json!([crossing("up", "rising", peak * (1.0 - 1e-12))]),
+        ),
+        &rising_events,
+    );
+    let detection = json!({
+        "close_pair": {"level": close_level, "located": close_pair},
+        "after_jump": {"level": 25.0, "dose_time": 6.0, "dose": 6.3, "located": after_jump},
+        "at_rounding": {"level": peak * (1.0 - 1e-12), "located": rounding},
+    });
+
     // 4c. The timelines of the mrgsolve modeled-events guide's kind: a stop at a fixed time with no
     // dose or observation (`mtime(14.12)`), a stop 8.2 h after every dose (`TIME + 8.2`), and a
     // retimed series of doses (75 mg from 48 h, every 24 h). Each is solved by the engine and by an
@@ -410,6 +492,7 @@ fn main() {
         "threshold_falling": falling,
         "threshold_rising": rising_solution,
         "threshold_located": located_cases,
+        "threshold_detection": detection,
         "timelines": timelines,
         "refusals": refusals,
         "beyond_horizon": {

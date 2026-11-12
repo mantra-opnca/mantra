@@ -118,6 +118,42 @@ def threshold_falling_amount(t, eta_k):
     return 80.0 * math.exp(-k * (t - first - n * period))
 
 
+def bateman(t, ka, ke, dose=100.0):
+    return dose * ka / (ka - ke) * (math.exp(-ke * t) - math.exp(-ka * t))
+
+
+def root(f, below, above):
+    """The root of `f` between `below` (`f < 0`) and `above` (`f >= 0`), by bisection."""
+    for _ in range(400):
+        middle = 0.5 * (below + above)
+        if middle in (below, above):
+            break
+        if f(middle) < 0.0:
+            below = middle
+        else:
+            above = middle
+    return 0.5 * (below + above)
+
+
+def detection_closed_form(eta):
+    """Issue #326's in-solve cases, in closed form: the rising and falling crossings of a level just
+    below the depot-central course's peak, and the falling crossings of 25 mg with 6.3 mg given into
+    the central compartment at 6 h."""
+    ka, ke = 1.2, K0 * math.exp(eta[0])
+    peak_time = math.log(ka / ke) / (ka - ke)
+    level = bateman(peak_time, ka, ke) * (1.0 - 1e-5)
+    close = [root(lambda t: bateman(t, ka, ke) - level, 0.0, peak_time),
+             root(lambda t: level - bateman(t, ka, ke), peak_time, 20.0)]
+
+    def lifted(t):
+        return bateman(t, ka, ke) + (6.3 * math.exp(-ke * (t - 6.0)) if t >= 6.0 else 0.0)
+
+    jump = [root(lambda t: 25.0 - lifted(t), peak_time, 5.9),
+            root(lambda t: 25.0 - lifted(t), 6.0, 7.0)]
+    return {"close_pair": (close, lambda t: bateman(t, ka, ke) - level, level),
+            "after_jump": (jump, lambda t: lifted(t) - 25.0, 25.0)}
+
+
 def threshold_rising_amount(t, eta_k):
     """The central amount of a depot-central course (100 mg into the depot, `ka = 1.2`, `ke = 0.3
     exp(eta_k)`) with 10 mg given into the central compartment each time it rises through 20."""
@@ -292,6 +328,19 @@ def compare(engine):
             "max_abs_error": max((abs(a - b) for a, b in zip(got, want)), default=0.0),
         })
     agreement["threshold_located"] = located
+    detection = {}
+    for name, (exact, residual, level) in detection_closed_form(eta).items():
+        got = engine["threshold_detection"][name]["located"].get("times", [])
+        detection[name] = {
+            "engine": got, "closed_form": exact, "same_count": len(got) == len(exact),
+            "max_abs_error": max((abs(a - b) for a, b in zip(got, exact)), default=0.0),
+            # The closed-form amount at each located time, against the level: where the slope is
+            # small (near the peak) the time is ill conditioned and this is what the solve bounds.
+            "max_relative_residual": max((abs(residual(t)) / level for t in got), default=0.0),
+        }
+    detection["at_rounding"] = {
+        "refused": engine["threshold_detection"]["at_rounding"]["located"].get("refused", "")}
+    agreement["threshold_detection"] = detection
 
     k, _, _ = parameters(eta)
     twins = []
@@ -366,6 +415,16 @@ def verify(engine, agreement):
         if not case["same_count"] or case["max_abs_error"] > 1e-7:
             raise SystemExit(f"threshold delay {case['delay']} hysteresis {case['hysteresis']}: "
                              f"{case['engine']} against {case['closed_form']}")
+    detection = agreement["threshold_detection"]
+    for name in ("close_pair", "after_jump"):
+        case = detection[name]
+        if not case["same_count"] or case["max_relative_residual"] > 1e-8:
+            raise SystemExit(f"in-solve detection {name}: {case['engine']} against "
+                             f"{case['closed_form']}")
+    if detection["after_jump"]["max_abs_error"] > 1e-8:
+        raise SystemExit("in-solve detection after_jump: the located times are off")
+    if "touches the threshold" not in detection["at_rounding"]["refused"]:
+        raise SystemExit("a turning point within rounding of the threshold was not refused")
     for twin in agreement["twins"]:
         if not twin["bitwise_equal"]:
             raise SystemExit(f"{twin['id']}: generated and explicit values differ")
@@ -429,6 +488,37 @@ def block_threshold(engine, agreement):
     return text
 
 
+def block_detection(engine, agreement):
+    detection = agreement["threshold_detection"]
+    labels = {
+        "close_pair": "rising and falling crossings of a level 1e-5 below the central peak",
+        "after_jump": "falling crossings of 25 mg; 6.3 mg into the central compartment at 6 h",
+    }
+    # What #194's scan had to resolve: the two crossings of the close pair, and the crossing after
+    # the jump at 6 h.
+    within = {
+        "close_pair": lambda c: c[1] - c[0],
+        "after_jump": lambda c: c[1] - 6.0,
+    }
+    rows = []
+    for name, label in labels.items():
+        case = detection[name]
+        rows.append([label, ", ".join(f"{t:.6f}" for t in case["engine"]),
+                     ", ".join(f"{t:.6f}" for t in case["closed_form"]),
+                     f"{within[name](case['closed_form']):.4f}", sci(case["max_relative_residual"])])
+    text = table(["case", "located (h)", "closed form (h)", "pair or jump to crossing (h)",
+                  "relative residual"], ["---", "---", "---", "---:", "---:"], rows)
+    text += (
+        "\n\nThe old scan's cell on this 12 h course was 12/256 = 0.047 h: the close pair, and the jump "
+        "and the crossing after it, each lie inside one cell. The residual is the "
+        "closed-form amount at the located time against the level, relative to the level: near the "
+        "peak the slope is small and the time is ill conditioned, so this, not the time, is what the "
+        "solve's accuracy bounds. A level 1e-12 below the peak is refused: "
+        f"\"{detection['at_rounding']['refused']}\""
+    )
+    return text
+
+
 def block_timelines(engine, agreement):
     rows = []
     for name, label in (("mtime", "a stop at 14.12 h with no dose or observation (`mtime(14.12)`)"),
@@ -474,6 +564,7 @@ BLOCKS = {
     "model-events-agreement": block_agreement,
     "model-events-timelines": block_timelines,
     "model-events-threshold": block_threshold,
+    "model-events-detection": block_detection,
     "model-events-twins": block_twins,
     "model-events-order": block_order,
     "model-events-refusals": block_refusals,

@@ -274,10 +274,7 @@ fn a_threshold_trigger_compiles_and_allows_an_event_at_the_crossing() {
     let plan = compile(&with_events(json!([threshold_rule(state)]))).unwrap();
     assert!(matches!(
         plan.model_events.rules[0].trigger,
-        mantra_model::model_events::CompiledTrigger::Threshold {
-            resolution: 256,
-            ..
-        }
+        mantra_model::model_events::CompiledTrigger::Threshold { .. }
     ));
 }
 
@@ -303,9 +300,12 @@ fn every_unsupported_threshold_is_refused_by_name() {
     let mut negative = threshold_rule(state.clone());
     negative["trigger"]["hysteresis"] = json!(-1.0);
     refused(with_events(json!([negative])), "hysteresis -1");
-    let mut coarse = threshold_rule(state.clone());
-    coarse["trigger"]["resolution"] = json!(4);
-    refused(with_events(json!([coarse])), "resolution 4");
+    // Issue #326: crossings are located inside the solve; there is no scan to resolve.
+    let mut scanned = threshold_rule(state.clone());
+    scanned["trigger"]["resolution"] = json!(256);
+    assert!(
+        load_model_package(&serde_json::to_vec(&with_events(json!([scanned]))).unwrap()).is_err()
+    );
     // The readable leaf has no anchored clock to lower to.
     let mut model = with_events(json!([threshold_rule(state)]));
     model["scientific_model"]["components"][0]["derivatives"][0] = json!({

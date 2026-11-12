@@ -227,13 +227,14 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                     })
                     .collect()
             };
-        crate::model_events_locate::locate_thresholds(
+        crate::model_events_detect::locate_thresholds(
             plan,
             subject,
             &constants(fixed),
             &constants(&initial_random),
             solver,
         )?
+        .0
     } else {
         Vec::new()
     };
@@ -395,7 +396,7 @@ fn is_runtime_record(record: &mantra_data::EventRecord) -> bool {
     match &record.event {
         mantra_data::EventKind::AnalysisProbe { .. } => true,
         mantra_data::EventKind::SeriesEvent { series, .. } => {
-            series.starts_with(crate::model_events_locate::MARKER_PREFIX)
+            series.starts_with(crate::model_events_detect::MARKER_PREFIX)
         }
         _ => false,
     }
@@ -534,7 +535,7 @@ fn firings_of<T: DualNumber>(
                     at_crossing: matches!(
                         anchor,
                         TimeAnchor::Marker { series }
-                            if series.starts_with(crate::model_events_locate::MARKER_PREFIX)
+                            if series.starts_with(crate::model_events_detect::MARKER_PREFIX)
                     ),
                 })
                 .collect())

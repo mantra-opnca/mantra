@@ -709,6 +709,44 @@ where
     for<'b> Rhs::M: std::ops::Add<&'b Rhs::M, Output = Rhs::M>,
     LS: LaLinearSolver<Rhs::M>,
 {
+    drive_rodas4_run_watched::<Rhs, LS>(
+        rhs_op,
+        n,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        physical_stride,
+        physical_count,
+        solve_order,
+        non_autonomous,
+        None,
+    )
+}
+
+/// [`drive_rodas4_run`], with `dense` (issue #326) shown every accepted step and its continuous
+/// extension.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn drive_rodas4_run_watched<Rhs, LS>(
+    rhs_op: &Rhs,
+    n: usize,
+    y0: Rhs::V,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    physical_stride: usize,
+    physical_count: usize,
+    solve_order: telemetry::SolveOrder,
+    non_autonomous: bool,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<Vec<Rhs::V>>
+where
+    Rhs: NonLinearOpJacobian<T = f64>,
+    for<'b> Rhs::M: std::ops::Add<&'b Rhs::M, Output = Rhs::M>,
+    LS: LaLinearSolver<Rhs::M>,
+{
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -729,6 +767,7 @@ where
         &mut accepted_steps,
         &mut rejected_attempts,
         non_autonomous,
+        dense,
     );
 
     // Recorded whether the run finished or failed (issue #14). Every attempt, accepted or
@@ -786,6 +825,7 @@ fn rodas4_steps<Rhs, LS>(
     accepted_steps: &mut u64,
     rejected_attempts: &mut u64,
     non_autonomous: bool,
+    mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -855,6 +895,19 @@ where
         dt_guess = step.next_dt;
         t = step.t_start + step.dt;
         crate::step_trace::record_accepted_state(t, n, |i| step.y_end.get_index(i));
+        if let Some(dense) = crate::model_events_detect::again(&mut dense) {
+            let mut at = |time: f64| -> Result<Vec<f64>> {
+                let y = if time >= t {
+                    step.y_end.clone()
+                } else {
+                    step.interpolate(time)
+                };
+                Ok((0..physical_count)
+                    .map(|i| y.get_index(i * physical_stride))
+                    .collect())
+            };
+            dense.step(step.t_start, t, &mut at)?;
+        }
 
         while next_idx < targets.len() && targets[next_idx] <= t {
             let target = targets[next_idx];

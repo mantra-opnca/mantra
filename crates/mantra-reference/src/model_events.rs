@@ -330,3 +330,42 @@ pub fn threshold_decay_firings(
     }
     firings
 }
+
+/// The central amount of a first-order absorption course, `dose ka / (ka - ke) (exp(-ke t) -
+/// exp(-ka t))` (`ka != ke`), at `t >= 0` (issue #326).
+pub fn bateman_central(ka: f64, ke: f64, dose: f64, t: f64) -> f64 {
+    dose * ka / (ka - ke) * (mantra_types::math::exp(-ke * t) - mantra_types::math::exp(-ka * t))
+}
+
+/// The rising and falling crossings of `level` by [`bateman_central`] (issue #326), or `None`
+/// where the course never reaches it: each root bracketed on its own side of the peak `tmax =
+/// ln(ka / ke) / (ka - ke)` and bisected to rounding. No solver is involved.
+pub fn bateman_crossings(ka: f64, ke: f64, dose: f64, level: f64) -> Option<(f64, f64)> {
+    let central = |t: f64| bateman_central(ka, ke, dose, t);
+    let peak = mantra_types::math::ln(ka / ke) / (ka - ke);
+    if central(peak) <= level {
+        return None;
+    }
+    let bisect = |mut below: f64, mut above: f64| {
+        // `central(below) < level <= central(above)`, in either order of time.
+        for _ in 0..400 {
+            let middle = 0.5 * (below + above);
+            if middle == below || middle == above {
+                break;
+            }
+            if central(middle) < level {
+                below = middle;
+            } else {
+                above = middle;
+            }
+        }
+        0.5 * (below + above)
+    };
+    let rising = bisect(0.0, peak);
+    let mut late = 2.0 * peak;
+    while central(late) >= level {
+        late *= 2.0;
+    }
+    let falling = bisect(late, peak);
+    Some((rising, falling))
+}

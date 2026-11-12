@@ -76,10 +76,6 @@ pub enum ModelEventTrigger {
         /// (default 0: it rearms as soon as it is back on the near side).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hysteresis: Option<f64>,
-        /// How many points the root finder scans the subject's span at (default 256): a pair of
-        /// crossings closer together than one cell is not seen, which is a limit of the scan.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        resolution: Option<u32>,
     },
 }
 
@@ -92,9 +88,6 @@ pub enum CrossingDirection {
     /// From above to below.
     Falling,
 }
-
-/// The default scan resolution of a threshold trigger.
-pub const DEFAULT_THRESHOLD_RESOLUTION: u32 = 256;
 
 /// Which occurrences of a record anchor trigger a rule: the first, the `index`th (from 1), or each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -239,7 +232,6 @@ pub enum CompiledTrigger {
         threshold: EventValueSource,
         direction: CrossingDirection,
         hysteresis: f64,
-        resolution: u32,
     },
 }
 
@@ -439,7 +431,6 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                 threshold,
                 direction,
                 hysteresis,
-                resolution,
             } => {
                 if plan.occasion_block.is_some()
                     || plan.period_block.is_some()
@@ -487,19 +478,11 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                         format!("hysteresis {hysteresis} is not a finite non-negative number"),
                     ));
                 }
-                let resolution = resolution.unwrap_or(DEFAULT_THRESHOLD_RESOLUTION);
-                if !(16..=100_000).contains(&resolution) {
-                    return Err(refuse(
-                        &rule.id,
-                        format!("resolution {resolution} is outside 16..=100000"),
-                    ));
-                }
                 CompiledTrigger::Threshold {
                     expression: expression.as_ref().clone(),
                     threshold: threshold.clone(),
                     direction: *direction,
                     hysteresis,
-                    resolution,
                 }
             }
         };

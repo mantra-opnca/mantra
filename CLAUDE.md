@@ -666,11 +666,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   model-level `dose_values`, state-reading values, every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
   one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). A `threshold` trigger (stage 4) fires where a
-  function of the amounts crosses a number in a direction (hysteresis, `resolution`): located on the flow
-  by a probed bisection in a nested value-only solve (`model_events_locate.rs`), its timing derivatives
-  found exactly at every order when the solve reaches it (`Sides::locate`, a chord iteration in the
-  carrier's algebra); a tangential crossing, a jump across the threshold at a record and a graze within
-  one scan cell are refused, a fit with one is refused, and two crossings within one cell are not seen. `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
+  function of the amounts crosses a number in a direction (hysteresis): located inside the value-only
+  solve on every accepted step's dense output (`model_events_detect.rs`, issue #326: sign changes by
+  Illinois, turning points by golden section, one solve per crossing), its timing derivatives found
+  exactly at every order when the solve reaches it (`Sides::locate`, a chord iteration in the carrier's
+  algebra); a tangential crossing, a jump across the threshold and a turning point within `1e-8` of it
+  are refused, and a fit with one is refused. `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
   oracle is `mantra-reference`'s `model_events.rs`; `validation/model_events/` is the evidence. No
   NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
 - Declared unit definitions (#240, `docs/unit-definitions.md`): `mantra.unit-definitions/v1alpha1`

@@ -52,7 +52,7 @@ Actions:
 {"id": "rescue",
  "trigger": {"kind": "threshold", "expression": {"op": "state", "id": "A"},
              "threshold": {"source": "literal", "value": 20.0}, "direction": "falling",
-             "hysteresis": 0.0, "resolution": 256},
+             "hysteresis": 0.0},
  "events": [{"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
              "action": {"kind": "dose", "administration": "iv",
                         "amount": {"source": "literal", "value": 60.0}}}]}
@@ -63,13 +63,17 @@ parameters and constants; no clock) crosses `threshold` (a literal or an individ
 `direction`. A threshold's event may be **at the crossing itself** (delay 0), where every other
 trigger's is strictly after it. The rules that follow its events are ordinary `event` triggers.
 
-**The crossing is located on the flow, never sampled at a solver step.** `mantra_engine`'s
-`model_events_locate.rs` runs the subject's own value-only solve with runtime probes on a uniform
-scan of its span (`resolution` points, default 256), brackets a crossing between two probes and
-refines it by bisection against further probes; each firing becomes a runtime marker that the
-rule's events and every rule they trigger follow, so the next crossing is found on a trajectory that
-already carries every earlier one. The located instants are found to a tolerance of `1e-10`,
-inside the solver's own.
+**The crossing is located on the flow, never sampled at a solver step** (issue #326).
+`mantra_engine`'s `model_events_detect.rs` runs the subject's own value-only solve with a watcher
+that is shown every accepted step together with the stepper's dense output inside it (diffsol's
+`interpolate`, Rodas4's continuous extension). On each step it samples the signed function at both
+ends and eight interior points, refines every turning point that faces the threshold by golden
+section, and refines every sign change by an Illinois iteration on the dense output; so a pair of
+crossings inside one step, which no pair of samples sees, is found on either side of the turning
+point between them. Each firing becomes a runtime marker that the rule's events and every rule they
+trigger follow, and the next crossing is found in a further solve on a trajectory that already
+carries every earlier one: a subject with `c` crossings costs `c + 1` solves. The decision solves run
+at `rtol` `1e-10` and `atol` `1e-13`, inside the solver's own tolerances.
 
 **The timing derivative is exact at every order.** The solve stops at the located instant and there
 finds the crossing's derivatives by the chord iteration `delta <- delta - (g(flow(x, delta)) - c) /
@@ -85,18 +89,20 @@ does not fire on every wiggle; `lifecycle: once` fires at the first crossing onl
 rearmed by the time of its own rescue dose fires again on the next crossing; one that never regains
 the band never does.
 
-**What is refused by name, and what the scan cannot see.** A crossing whose rate is small against
-the function's scale is tangential and refused; a function that jumps across the threshold at a
-record (a dose raising the amount past it) crosses by discontinuity, not by flow, and is refused
-with the record's source row; a function that approaches the threshold and turns back within one
-scan cell (a graze, a pair of crossings closer than the resolution) is refused when three
-consecutive samples and their parabola show it. **Two crossings closer together than one cell, with
-no sample between them, are not seen**, and neither is a crossing in the first cell after a jump
-of the state; raise `resolution` where that matters. A threshold is refused together with
-group-, occasion- or period-level random effects (its crossing is located on a subject's one flow)
-and in `mantra fit` / `mantra uncertainty` (the derivatives are verified in simulation and
-evaluation; no fit of a model with one is). Dose and reset values that read the state (a dose of
-`f(A)` at the crossing) are refused: the state-read context is not part of this increment.
+**What is refused by name, and what the solve resolves.** A crossing whose rate times the subject's
+span is within `1e-6` of the threshold's scale is tangential and refused; a function that jumps
+across the threshold at a record (a dose raising the amount past it) crosses by discontinuity, not by
+flow, and is refused with the record's source row (or as a generated event's); a turning point within
+`1e-8` of the function's scale of the threshold, crossing it or not, is a touch and refused, since the
+decision solve's own error (about `1e-9` of the state's scale) does not decide whether it crosses. What
+is seen is what the integrator's dense output resolves at the decision tolerance; #194's uniform scan,
+which missed two crossings within one of its cells and a crossing in the first cell after a jump, is
+gone, and with it the `resolution` field (a package that declares one is refused as an unknown field).
+A threshold is refused together with group-, occasion- or period-level random effects (its crossing
+is located on a subject's one flow) and in `mantra fit` / `mantra uncertainty` (the derivatives are
+verified in simulation and evaluation; no fit of a model with one is). Dose and reset values that read
+the state (a dose of `f(A)` at the crossing) are refused: the state-read context is not part of this
+increment.
 Generated events of a threshold are traced with their located time and `time_located: true`
 (their derivatives are found inside the solve and are not listed).
 

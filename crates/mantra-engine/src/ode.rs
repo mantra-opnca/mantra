@@ -822,7 +822,7 @@ where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
     S: StepSolution<'a, Eqn>,
 {
-    drive_generic_ode_segment_watched(solver, base_time, dt, reads_time, |_| {})
+    drive_generic_ode_segment_watched(solver, base_time, dt, reads_time, |_| {}, None)
 }
 
 /// diffsol's first step, estimated again inside the solve where the right-hand side reads time
@@ -882,13 +882,44 @@ where
     *solver.state_mut().h = h;
 }
 
-/// [`drive_generic_ode_segment`], with `after_step` shown the solver after every internal step.
+/// Shows `dense` (issue #326) the step `solver` just took from `previous` (both relative to
+/// `base_time`), with its dense output.
+fn show_dense_step<'a, Eqn, S>(
+    solver: &S,
+    base_time: f64,
+    previous: f64,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<()>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: StepSolution<'a, Eqn>,
+{
+    let Some(dense) = dense else {
+        return Ok(());
+    };
+    let reached = solver.state().t;
+    let mut at = |time: f64| -> Result<Vec<f64>> {
+        let y = if time - base_time >= reached {
+            solver.solution()?.into_owned()
+        } else {
+            solver
+                .interpolate(time - base_time)
+                .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?
+        };
+        Ok((0..y.len()).map(|i| y.get_index(i)).collect())
+    };
+    dense.step(base_time + previous, base_time + reached, &mut at)
+}
+
+/// [`drive_generic_ode_segment`], with `after_step` shown the solver after every internal step and
+/// `dense` (issue #326) every accepted step, the last one included, with the stepper's dense output.
 fn drive_generic_ode_segment_watched<'a, Eqn, S>(
     solver: &mut S,
     base_time: f64,
     dt: f64,
     reads_time: bool,
     mut after_step: impl FnMut(&S),
+    mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<()>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
@@ -902,6 +933,8 @@ where
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     let mut steps = StepCount::start();
     let mut rollback = DomainRollback::start(solver, false)?;
+    // Where the step being taken starts, for `dense`.
+    let mut previous = solver.state().t;
     loop {
         // Either a step to restart with from the rollback's restart point, or the step taken.
         let next = match solver.step() {
@@ -917,6 +950,7 @@ where
         let stopped = match next {
             ControlFlow::Break(step) => {
                 rollback.restart(solver, step);
+                previous = rollback.restart_point().time;
                 solver
                     .set_stop_time(dt)
                     .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
@@ -931,6 +965,12 @@ where
                 watch_accepted(&*y, base_time + solver.state().t);
                 require_finite_step(&*y, base_time + solver.state().t)?;
                 watch_output(&*y, base_time + solver.state().t);
+                show_dense_step(
+                    solver,
+                    base_time,
+                    previous,
+                    crate::model_events_detect::again(&mut dense),
+                )?;
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
@@ -940,6 +980,13 @@ where
                 require_finite_step(&*y, base_time + solver.state().t)?;
                 steps.take(solver.state().t, dt)?;
                 after_step(solver);
+                show_dense_step(
+                    solver,
+                    base_time,
+                    previous,
+                    crate::model_events_detect::again(&mut dense),
+                )?;
+                previous = solver.state().t;
             }
             diffsol::OdeSolverStopReason::RootFound(..) => {
                 unreachable!("generic_ode never configures a root/event operator on this problem")
@@ -975,10 +1022,12 @@ where
         last_dt,
         unpack,
         |_| {},
+        None,
     )
 }
 
-/// [`drive_generic_ode_run`], with `after_step` shown the solver after every internal step.
+/// [`drive_generic_ode_run`], with `after_step` shown the solver after every internal step and
+/// `dense` (issue #326) every accepted step, the last one included, with the stepper's dense output.
 fn drive_generic_ode_run_watched<'a, Eqn, S, R>(
     solver: &mut S,
     remaining_targets: &[f64],
@@ -986,6 +1035,7 @@ fn drive_generic_ode_run_watched<'a, Eqn, S, R>(
     last_dt: f64,
     mut unpack: impl FnMut(&Eqn::V, f64) -> R,
     mut after_step: impl FnMut(&S),
+    mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<R>>
 where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
@@ -998,6 +1048,8 @@ where
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     let mut steps = StepCount::start();
     let mut rollback = DomainRollback::start(solver, false)?;
+    // Where the step being taken starts, for `dense`.
+    let mut previous = solver.state().t;
     loop {
         // Either a step to restart with from the rollback's restart point, or the step taken.
         let next = match solver.step() {
@@ -1013,6 +1065,7 @@ where
         let stopped = match next {
             ControlFlow::Break(step) => {
                 rollback.restart(solver, step);
+                previous = rollback.restart_point().time;
                 solver
                     .set_stop_time(last_dt)
                     .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
@@ -1054,6 +1107,12 @@ where
                     results.push(value);
                     next_idx += 1;
                 }
+                show_dense_step(
+                    solver,
+                    base_time,
+                    previous,
+                    crate::model_events_detect::again(&mut dense),
+                )?;
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
@@ -1081,6 +1140,13 @@ where
                 }
                 rollback.written(next_idx);
                 after_step(solver);
+                show_dense_step(
+                    solver,
+                    base_time,
+                    previous,
+                    crate::model_events_detect::again(&mut dense),
+                )?;
+                previous = solver.state().t;
             }
             diffsol::OdeSolverStopReason::RootFound(..) => {
                 unreachable!("generic_ode never configures a root/event operator on this problem")
@@ -3330,12 +3396,22 @@ fn solve_ode_segment_value_only(
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<OdeState> {
     let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_segment_value_only(
-                ode, plan, state, target, fixed, random, m, tolerances, smooth,
+                ode,
+                plan,
+                state,
+                target,
+                fixed,
+                random,
+                m,
+                tolerances,
+                smooth,
+                crate::model_events_detect::again(&mut watch),
             )
         });
     }
@@ -3366,6 +3442,10 @@ fn solve_ode_segment_value_only(
         }
     }
 
+    if let Some(watch) = crate::model_events_detect::again(&mut watch) {
+        let values: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
+        watch.begin(state.time, &values);
+    }
     let (rhs, jac, y0) = value_only_segment_system(
         ode,
         plan,
@@ -3414,7 +3494,14 @@ fn solve_ode_segment_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment_watched(
+                    &mut solver,
+                    state.time,
+                    dt,
+                    reads_time,
+                    |_| {},
+                    crate::model_events_detect::again(&mut watch),
+                ),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
@@ -3430,7 +3517,14 @@ fn solve_ode_segment_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment_watched(
+                    &mut solver,
+                    state.time,
+                    dt,
+                    reads_time,
+                    |_| {},
+                    crate::model_events_detect::again(&mut watch),
+                ),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
@@ -3446,7 +3540,14 @@ fn solve_ode_segment_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment_watched(
+                    &mut solver,
+                    state.time,
+                    dt,
+                    reads_time,
+                    |_| {},
+                    crate::model_events_detect::again(&mut watch),
+                ),
                 telemetry::SolveOrder::Value,
                 n,
                 1,
@@ -3463,7 +3564,7 @@ fn solve_ode_segment_value_only(
             for (i, value) in y0.iter().enumerate() {
                 y0_v.set_index(i, *value);
             }
-            let results = crate::rodas4::drive_rodas4_run::<_, LS>(
+            let results = crate::rodas4::drive_rodas4_run_watched::<_, LS>(
                 &rhs_op,
                 n,
                 y0_v,
@@ -3475,6 +3576,7 @@ fn solve_ode_segment_value_only(
                 n,
                 telemetry::SolveOrder::Value,
                 rhs_reads_time(ode, smooth),
+                crate::model_events_detect::again(&mut watch),
             )?;
             extract(&results[0])
         }
@@ -3644,10 +3746,21 @@ fn solve_ode_run_value_only(
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
+    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<OdeState>> {
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
-            solve_ode_run_value_only(ode, plan, state, targets, fixed, random, m, tolerances)
+            solve_ode_run_value_only(
+                ode,
+                plan,
+                state,
+                targets,
+                fixed,
+                random,
+                m,
+                tolerances,
+                crate::model_events_detect::again(&mut watch),
+            )
         });
     }
     if targets.is_empty() {
@@ -3685,6 +3798,10 @@ fn solve_ode_run_value_only(
     }
 
     require_no_transit(ode)?;
+    if let Some(watch) = crate::model_events_detect::again(&mut watch) {
+        let values: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
+        watch.begin(state.time, &values);
+    }
 
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
     let compartment_ids = ode.compartments.clone();
@@ -3825,7 +3942,15 @@ fn solve_ode_run_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run_watched(
+                    &mut solver,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                    |_| {},
+                    crate::model_events_detect::again(&mut watch),
+                ),
                 telemetry::SolveOrder::Value,
                 n,
                 targets.len(),
@@ -3840,7 +3965,15 @@ fn solve_ode_run_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run_watched(
+                    &mut solver,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                    |_| {},
+                    crate::model_events_detect::again(&mut watch),
+                ),
                 telemetry::SolveOrder::Value,
                 n,
                 targets.len(),
@@ -3855,7 +3988,15 @@ fn solve_ode_run_value_only(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run_watched(
+                    &mut solver,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                    |_| {},
+                    crate::model_events_detect::again(&mut watch),
+                ),
                 telemetry::SolveOrder::Value,
                 n,
                 targets.len(),
@@ -3871,7 +4012,7 @@ fn solve_ode_run_value_only(
             for (i, value) in y0.iter().enumerate() {
                 y0_v.set_index(i, *value);
             }
-            let raw = crate::rodas4::drive_rodas4_run::<_, LS>(
+            let raw = crate::rodas4::drive_rodas4_run_watched::<_, LS>(
                 &rhs_op,
                 n,
                 y0_v,
@@ -3883,6 +4024,7 @@ fn solve_ode_run_value_only(
                 n,
                 telemetry::SolveOrder::Value,
                 false,
+                crate::model_events_detect::again(&mut watch),
             )?;
             results.extend(
                 raw.iter()
@@ -4554,17 +4696,24 @@ fn solve_value_only_segment_or_window_integral(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     integral: Option<&mut WindowIntegral>,
+    watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<OdeState> {
     let Some(window) = integral else {
         return solve_ode_segment_value_only(
-            ode, plan, state, target, fixed, random, method, tolerances, smooth,
+            ode, plan, state, target, fixed, random, method, tolerances, smooth, watch,
         );
     };
+    if watch.is_some() {
+        return Err(MantraError::Unsupported(
+            "a threshold is not located in a solve that integrates an output window (issue #326)"
+                .into(),
+        ));
+    }
     let (from, to) = (state.time, target);
     if to <= window.start || from >= window.end {
         // Wholly outside (a segment that only touches an edge has no interior overlap).
         return solve_ode_segment_value_only(
-            ode, plan, state, target, fixed, random, method, tolerances, smooth,
+            ode, plan, state, target, fixed, random, method, tolerances, smooth, None,
         );
     }
     if from < window.start || to > window.end {
@@ -4665,6 +4814,7 @@ pub(crate) fn processed_value_branch<'a>(
                 random,
                 solver.value_only,
                 solver.tolerances,
+                None,
             )?;
             reached.extend(pending.iter().copied().zip(states.iter().map(values)));
         } else {
@@ -4680,6 +4830,7 @@ pub(crate) fn processed_value_branch<'a>(
                     solver.value_only,
                     solver.tolerances,
                     smooth,
+                    None,
                 )?;
                 reached.push((target, values(&state)));
             }
@@ -4725,8 +4876,49 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     random: &BTreeMap<SemanticId, ForwardValue>,
     value_only: bool,
     solver: GenericOdeSolverPolicy,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    integral: Option<&mut WindowIntegral>,
+) -> Result<Vec<(Prediction, ForwardValue)>> {
+    simulate_subject_ode_forward_integrating_with(
+        model, subject, fixed, random, value_only, solver, probes, integral, None,
+    )
+}
+
+/// The value-only solve of [`simulate_subject_ode_forward_integrating`] with `watch` shown where
+/// every segment begins and every accepted step with its dense output (issue #326: the located
+/// crossings of a threshold trigger, `model_events_detect`).
+pub(crate) fn simulate_subject_ode_forward_integrating_watched(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    solver: GenericOdeSolverPolicy,
+    watch: &mut dyn crate::model_events_detect::DenseStep,
+) -> Result<Vec<(Prediction, ForwardValue)>> {
+    simulate_subject_ode_forward_integrating_with(
+        model,
+        subject,
+        fixed,
+        random,
+        true,
+        solver,
+        None,
+        None,
+        Some(watch),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn simulate_subject_ode_forward_integrating_with(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    value_only: bool,
+    solver: GenericOdeSolverPolicy,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut integral: Option<&mut WindowIntegral>,
+    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
     if integral.is_some() && !value_only {
         return Err(MantraError::Unsupported(
@@ -4907,6 +5099,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     random,
                     solver.value_only,
                     solver.tolerances,
+                    crate::model_events_detect::again(&mut watch),
                 )?;
                 for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                     state = run_state;
@@ -4946,6 +5139,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     solver.tolerances,
                     &smooth,
                     integral.as_deref_mut(),
+                    crate::model_events_detect::again(&mut watch),
                 )?;
                 let before = processed
                     .wants(state.time)
@@ -5000,6 +5194,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 solver.tolerances,
                 &smooth,
                 integral.as_deref_mut(),
+                crate::model_events_detect::again(&mut watch),
             )?;
             apply_ode_boundary_effect(
                 ode,
@@ -5460,6 +5655,7 @@ per occasion group, not per (occasion, period) pair"
                 solver.value_only,
                 solver.tolerances,
                 &smooth,
+                None,
             )?;
             if let Some(jumps) = &jumps {
                 jumps.cross_due(
@@ -5495,6 +5691,7 @@ per occasion group, not per (occasion, period) pair"
                 solver.value_only,
                 solver.tolerances,
                 &smooth,
+                None,
             )?;
             active_group = groups[i];
             active_period_group = periods[i];
@@ -5523,6 +5720,7 @@ per occasion group, not per (occasion, period) pair"
                 &random,
                 solver.value_only,
                 solver.tolerances,
+                None,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -5558,6 +5756,7 @@ per occasion group, not per (occasion, period) pair"
             solver.value_only,
             solver.tolerances,
             &smooth,
+            None,
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
             let baseline = crate::initial_state::InitialState::constant(
@@ -11738,6 +11937,7 @@ fn solve_ode_segment_higher_order(
                     dt,
                     reads_time,
                     |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                    None,
                 ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
@@ -11760,6 +11960,7 @@ fn solve_ode_segment_higher_order(
                     dt,
                     reads_time,
                     |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                    None,
                 ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
@@ -12092,6 +12293,7 @@ fn solve_ode_run_higher_order(
                     last_dt,
                     extract,
                     |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                    None,
                 ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
@@ -12114,6 +12316,7 @@ fn solve_ode_run_higher_order(
                     last_dt,
                     extract,
                     |solver| JetNewton::after_step(&watched_newton, solver.get_statistics()),
+                    None,
                 ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,

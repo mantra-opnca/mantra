@@ -1622,7 +1622,7 @@ fn a_function_that_jumps_across_the_threshold_at_a_record_is_refused_by_name() {
         .remove(0);
     let error = refused(&plan, &subject);
     assert!(
-        error.contains("jumps there") && error.contains("source row 1"),
+        error.contains("jumps across the threshold") && error.contains("source row 1"),
         "{error}"
     );
 }
@@ -1854,4 +1854,116 @@ fn a_generated_event_at_an_occasion_boundary_is_refused_by_name() {
         error.contains("is not declared") && error.contains("source row 100"),
         "{error}"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Issue #326: crossings are located inside the solve, on each accepted step's dense output, so
+// what the uniform scan of #194 could not see (a pair of crossings within one cell, a crossing
+// within the first cell after a jump) is found, and a turning point at rounding is refused.
+
+/// The two-compartment course with `rules` in place of its own: each a `breakpoint` at the
+/// crossing of the central amount, so the trajectory is the closed-form course.
+fn two_compartment_with(rules: Value) -> ExecutableModelPlan {
+    let mut model: Value = serde_json::from_slice(TWO_COMPARTMENT).unwrap();
+    model["scientific_model"]["model_events"] = rules;
+    compile(&serde_json::to_vec(&model).unwrap())
+}
+
+fn crossing_rule(id: &str, direction: &str, level: f64) -> Value {
+    json!({"id": id,
+           "trigger": {"kind": "threshold", "expression": {"op": "state", "id": "Central"},
+                       "threshold": {"source": "literal", "value": level},
+                       "direction": direction},
+           "events": [{"delay": {"source": "literal", "value": 0.0}, "unit": {"symbol": "h"},
+                       "action": {"kind": "breakpoint"}}]})
+}
+
+/// The two-compartment course's rates at [`ETA`]: `(ka, ke)`.
+fn course_rates() -> (f64, f64) {
+    (1.2, 0.3 * math::exp(ETA[0]))
+}
+
+#[test]
+fn a_pair_of_crossings_closer_than_the_old_scan_cell_is_located() {
+    let (ka, ke) = course_rates();
+    let peak = math::ln(ka / ke) / (ka - ke);
+    let level = oracle::bateman_central(ka, ke, 100.0, peak) * (1.0 - 1e-5);
+    let (rising, falling) = oracle::bateman_crossings(ka, ke, 100.0, level).unwrap();
+    // Closer together than the cell of #194's default scan of this subject's 12 h.
+    assert!(falling - rising < 12.0 / 256.0, "{rising} {falling}");
+    let plan = two_compartment_with(json!([
+        crossing_rule("up", "rising", level),
+        crossing_rule("down", "falling", level)
+    ]));
+    let located = located_times(&plan, &two_compartment_subject());
+    assert_eq!(located.len(), 2, "{located:?}");
+    // Near the peak the root is ill conditioned (the slope is small against the amount), so each
+    // located time is judged by the closed-form amount there: the integrator's own accuracy.
+    for (found, exact) in located.iter().zip([rising, falling]) {
+        let residual = oracle::bateman_central(ka, ke, 100.0, *found) - level;
+        assert!(
+            residual.abs() <= 1e-8 * level && (found - exact).abs() <= 1e-5,
+            "{found} against {exact}: residual {residual:e}"
+        );
+    }
+}
+
+#[test]
+fn a_turning_point_within_rounding_of_the_threshold_is_refused_by_name() {
+    let (ka, ke) = course_rates();
+    let peak = math::ln(ka / ke) / (ka - ke);
+    let level = oracle::bateman_central(ka, ke, 100.0, peak) * (1.0 - 1e-12);
+    let plan = two_compartment_with(json!([crossing_rule("up", "rising", level)]));
+    let error = refused(&plan, &two_compartment_subject());
+    assert!(
+        error.contains("touches the threshold") && error.contains("rule up"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_crossing_just_after_a_jump_is_located() {
+    // 6.3 into the central compartment at 6 h lifts the amount just above 25, from which it falls
+    // back through 25 within about 0.012 h, inside the first cell of #194's scan after the jump.
+    let (ka, ke) = course_rates();
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    let mut records = vec![
+        json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+               "kind": "dose", "administration": "extravascular", "amount": 100.0}),
+        json!({"subject": "1", "time": 6.0, "order": 0, "source_row": 1,
+               "kind": "dose", "administration": "iv", "amount": 6.3}),
+    ];
+    for (row, time) in [2.0, 4.0, 9.0, 12.0].iter().enumerate() {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 2,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let plan = two_compartment_with(json!([crossing_rule("down", "falling", 25.0)]));
+    let located = located_times(&plan, &subject);
+    let (_, first) = oracle::bateman_crossings(ka, ke, 100.0, 25.0).unwrap();
+    let after = |t: f64| {
+        oracle::bateman_central(ka, ke, 100.0, t) + 6.3 * math::exp(-ke * (t - 6.0)) - 25.0
+    };
+    assert!(after(6.0) > 0.0);
+    let (mut lo, mut hi) = (6.0, 7.0);
+    for _ in 0..200 {
+        let middle = 0.5 * (lo + hi);
+        if after(middle) > 0.0 {
+            lo = middle;
+        } else {
+            hi = middle;
+        }
+    }
+    let second = 0.5 * (lo + hi);
+    assert!(second - 6.0 < 12.0 / 256.0, "{second}");
+    assert_eq!(located.len(), 2, "{located:?}");
+    assert!((located[0] - first).abs() <= 1e-8, "{located:?} {first}");
+    assert!((located[1] - second).abs() <= 1e-8, "{located:?} {second}");
 }

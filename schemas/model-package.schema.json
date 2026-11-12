@@ -5981,15 +5981,6 @@
               "const": "threshold",
               "type": "string"
             },
-            "resolution": {
-              "description": "How many points the root finder scans the subject's span at (default 256): a pair of\ncrossings closer together than one cell is not seen, which is a limit of the scan.",
-              "format": "uint32",
-              "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
-            },
             "threshold": {
               "$ref": "#/$defs/EventValueSource"
             }
