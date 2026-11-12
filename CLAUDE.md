@@ -662,9 +662,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, every
-  kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing,
+  kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, transit dosing,
   every command but `simulate`, `evaluate-population`,
-  `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
+  `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only, on any latent structure:
   one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). Model
   `dose_values` (a moving lag; a `record` trigger on its administration fires at that moving instant),
   `lag_spread` and `processed_values` run beside rules (issue #326): a generated stop at a model-placed
@@ -679,8 +679,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   name where a margin within `GUARD_MARGIN` (1e-6) would flip it; a `set` or breakpoint may sit at its trigger's
   instant (the total order gains the trigger record's place). A generated dose value may read the state with a
   declared `state_read` (`at_trigger`, captured where the solve applies the trigger; `before_application`, read
-  inside the jump at its moving instant), exact at every order. Guards and registers are refused on structured
-  plans, and a held dose is a bioavailability of 0 (amounts stay positive, #99).
+  inside the jump at its moving instant), exact at every order. Guards, registers and thresholds are refused on
+  occasion- and period-level plans (a group's effects are constant over a member, so group plans decide on the
+  member's flow), and a held dose is a bioavailability of 0 (amounts stay positive, #99).
   `mantra simulate --guard-reads measured` reads the prediction with a residual draw (shared with the record at
   that instant, every record then drawn on its own stream), `--supplied-draws` (`mantra.simulation-draws/v1alpha1`)
   fixes random effects and residual draws; the report records each subject's events and guard decisions. A

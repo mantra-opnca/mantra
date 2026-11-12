@@ -113,8 +113,11 @@ one realization (one replicate). Such a simulation's report records each subject
 and guard decisions (`model_events`), and its bundle the request (`draws.json`). Evaluation and
 fitting always read the prediction.
 
-Guards and registers are refused on plans with group-, occasion- or period-level random effects. A
-fit of a plan with a guard reads the prediction ("Fits", under threshold triggers below).
+Guards and registers are refused on plans with occasion- or period-level random effects, whose
+effects change along a subject's flow. A group's are constant over each member, so on a group-level
+plan the decisions are made on the member's one flow (issue #326,
+`a_group_effect_moves_the_guarded_regimen_as_the_subject_effect_does`). A fit of a plan with a guard reads the prediction ("Fits",
+under threshold triggers below).
 `crates/mantra-engine/tests/model_events_guards.rs` holds a monitored regimen (hold above a limit,
 resume at a stepped-down dose) against `mantra_reference::model_events::held_decay`, the margin
 refusal, and each state read against its closed form.
@@ -176,9 +179,11 @@ solve a segment of no length). What
 is seen is what the integrator's dense output resolves at the decision tolerance; #194's uniform scan,
 which missed two crossings within one of its cells and a crossing in the first cell after a jump, is
 gone, and with it the `resolution` field (a package that declares one is refused as an unknown field).
-A threshold is refused together with group-, occasion- or period-level random effects (its crossing
-is located on a subject's one flow). A dose or reset value that reads the state declares its
-`state_read` (above).
+A threshold is refused together with occasion- or period-level random effects (its crossing is
+located on a subject's one flow, along which those effects change); on a group-level plan it is
+located on each member's flow (issue #326,
+`a_threshold_level_that_moves_with_a_group_effect_is_located_and_differentiated`). A dose or reset
+value that reads the state declares its `state_read` (above).
 
 **Fits (issue #326).** `mantra fit` and `mantra uncertainty` fit a model with thresholds or guards
 (single level, `LaplaceContinuous`, `rtr`): each evaluation decides the events on the trajectory at
@@ -258,8 +263,12 @@ with two) emits nothing for that subject.
   that triggers it, so a generated event at a boundary is a tie with a supplied record and is refused.
   Only the **full derivative scope** carries events: block elimination, washout and lookahead
   (`DerivativeScope::Truncated`) drop the sensitivities of a generated instant that moves with
-  parameters outside their window and are refused by name. A structured plan is not fitted with events:
-  `AnyFitConfig::resolve` refuses it by name.
+  parameters outside their window and are refused by name. A structured plan is fitted with events
+  by its structure's own `rtr` fitter (issue #326): every one (occasion, group, group chain, group
+  with occasion) runs the full scope. Their reported standard errors of a fixed effect that carries a
+  random effect leave that effect's variance out (issue #330); `validation/model_events/structured`
+  judges the estimates against the design's spread for that reason.
+  A fit's `model_events` summary is resolved at the estimates with every random effect at zero.
 
 - The model's own dose values, spread doses and processed values (issue #326). A dose whose lag the
   model supplies (model-level or route-scoped `dose_values`) is administered at an instant the solve

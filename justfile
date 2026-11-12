@@ -1273,6 +1273,13 @@ model-events-decision-recovery:
     cargo build --release -p mantra-cli
     python3 validation/scripts/model_events_decision_recovery.py . --mode full
 
+# On demand (issue #326, Stage 6): recovery through every latent structure, the full tier, four
+# replicates per structure, validation/model_events/README.md. About 7 min. Run it on a clean tree
+# (`just on-demand model-events-structured-recovery`) and commit the report.
+model-events-structured-recovery:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/model_events_structured_recovery.py . --mode full
+
 # Replicated recovery of a switch instant that moves with the parameters (issue #303, Stage 7),
 # the smoke tier: one replicate per arm, validation/clocks/replicates/README.smoke.md. About 70 s.
 clocks-replicates-smoke:
@@ -1839,6 +1846,8 @@ validation-serial:
     # Issue #326: recovery through decisions read from the trajectory (a threshold, a guard), the
     # smoke tier: one replicate each, validation/model_events/README.smoke.md.
     python3 validation/scripts/model_events_decision_recovery.py . --mode smoke
+    # Issue #326, Stage 6: recovery through every latent structure's fitter, the smoke tier.
+    python3 validation/scripts/model_events_structured_recovery.py . --mode smoke
     python3 validation/scripts/generate_objective_decomposition_fixtures.py . --check
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/evaluation.json
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint_likelihood_contributions/fixtures/with_failing_subject.events.json --capture-failures --output validation/multi_endpoint_likelihood_contributions/reports/evaluation_with_failure.json

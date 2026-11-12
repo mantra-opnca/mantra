@@ -634,6 +634,9 @@
    "class": "record",
    "external": "R with mrgsolve, and network access to github.com for the pinned GPL-2.0 model files"
   },
+  "model-events-structured-recovery": {
+   "class": "core"
+  },
   "nca-check-comparison": {
    "class": "record",
    "external": "opnca and R with the PKNCA package"

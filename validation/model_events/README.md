@@ -388,11 +388,16 @@ From the start: the fit stopped: "numerical failure: subject 9 failed during Con
 From the truth: the fit stopped: "numerical failure: subject 12 failed during ConditionalModeSearch: unsupported feature: subject 12: model event rule rescue: the crossing at 1.0000000031275498 is within the decision solve's accuracy of the record at source row 123 (1): which comes first is not decided, so it ties with the record and is refused (issue #194)"
 <!-- model-events-grazing:end -->
 
+## Recovery through every latent structure (issue #326)
+
+A fit of a plan whose generated event moves with an occasion-, period- or group-level random
+effect, by that structure's own fitter, is in [`structured/`](structured/README.md).
+
 ## What is not claimed
 
 - `generic_ode` only; every other kernel refuses a rule by name. Group-, occasion- and period-level
-  random effects carry events at the full derivative scope; block elimination and every structured fit
-  refuse by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
+  random effects carry events at the full derivative scope, and every structured fitter runs it; block
+  elimination refuses by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
   the expected-curvature approximation, both first-order laws, the prior-moment law, the iterative
   two-stage stage, population searches and priors are refused by name until each is verified with
   generated events (`docs/model-events.md`).

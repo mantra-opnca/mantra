@@ -1,0 +1,634 @@
+{
+  "schema": "mantra.validation.model-events-structured-recovery/v1",
+  "mode": "full",
+  "subjects": 40,
+  "z_bound": 3.0,
+  "truth": {
+    "K": 0.3,
+    "TRES": 5.0,
+    "SIGMA_PROP": 0.1,
+    "omega_ETA_K": 0.09,
+    "omega_ETA_T": 0.005,
+    "kappa": 0.02
+  },
+  "start": {
+    "K": 0.25,
+    "TRES": 4.2,
+    "SIGMA_PROP": 0.15,
+    "omega_ETA_K": 0.15,
+    "omega_ETA_T": 0.015,
+    "kappa": 0.05
+  },
+  "structures": {
+    "occasion": [
+      {
+        "seed": 3266,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -629.3731510047478,
+        "iterations": 46,
+        "stop": "converged",
+        "final_gradient_norm": 5.5838778801412125e-06,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3068452214556026,
+          "sd": 0.0017007796367105859,
+          "z": 0.47241290609609315,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.0477569110970719
+        },
+        "TRES": {
+          "estimate": 5.065377901581483,
+          "sd": 0.12937810208481898,
+          "z": 0.4228060835305826,
+          "design_log_sd": 0.01707825127659933,
+          "combined_log_sd": 0.03072527423491937
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09992791717562824,
+          "sd": 0.003017969407751336,
+          "z": -0.02388454441805449
+        }
+      },
+      {
+        "seed": 3267,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -661.5685202928436,
+        "iterations": 33,
+        "stop": "converged",
+        "final_gradient_norm": 5.251888127612931e-06,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.302098347895363,
+          "sd": 0.0016513123951346523,
+          "z": 0.14597750645899826,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04774807541402266
+        },
+        "TRES": {
+          "estimate": 4.978943207810724,
+          "sd": 0.13042925237267466,
+          "z": -0.13495523155932881,
+          "design_log_sd": 0.01707825127659933,
+          "combined_log_sd": 0.031271490070055495
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09697424519734113,
+          "sd": 0.002881197335566999,
+          "z": -1.0501727060855512
+        }
+      },
+      {
+        "seed": 3268,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -569.5718543862339,
+        "iterations": 141,
+        "stop": "converged",
+        "final_gradient_norm": 2.200901058158502e-06,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.28959902552374495,
+          "sd": 0.0016939650207382874,
+          "z": -0.738284668795891,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04779346036271508
+        },
+        "TRES": {
+          "estimate": 4.7815322579125565,
+          "sd": 0.14730979449459164,
+          "z": -1.2683264742674516,
+          "design_log_sd": 0.01707825127659933,
+          "combined_log_sd": 0.03522504824714076
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09954310877765994,
+          "sd": 0.0029813110658882605,
+          "z": -0.1532517782420455
+        }
+      },
+      {
+        "seed": 3269,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -646.1164025332905,
+        "iterations": 27,
+        "stop": "converged",
+        "final_gradient_norm": 6.11812692685607e-06,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3077002145336357,
+          "sd": 0.001709498523807315,
+          "z": 0.5306605217455209,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.047758413995211954
+        },
+        "TRES": {
+          "estimate": 5.140053472635775,
+          "sd": 0.1280117124337875,
+          "z": 0.9148177229238472,
+          "design_log_sd": 0.01707825127659933,
+          "combined_log_sd": 0.03019789573719465
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.1004532585885132,
+          "sd": 0.003000006896897183,
+          "z": 0.15108584882987644
+        }
+      }
+    ],
+    "period": [
+      {
+        "seed": 3266,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -772.3550264156078,
+        "iterations": 45,
+        "stop": "converged",
+        "final_gradient_norm": 4.5205509514571774e-05,
+        "applied": 160,
+        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "K": {
+          "estimate": 0.2940446071925359,
+          "sd": null,
+          "z": -0.4227120625637389,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04743416490252569
+        },
+        "TRES": {
+          "estimate": 4.929700447010337,
+          "sd": null,
+          "z": -0.6332404749556692,
+          "design_log_sd": 0.022360679774997897,
+          "combined_log_sd": 0.022360679774997897
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09938389524188376,
+          "sd": null,
+          "z": null
+        }
+      },
+      {
+        "seed": 3267,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -862.6753700973168,
+        "iterations": 28,
+        "stop": "converged",
+        "final_gradient_norm": 7.178792296140596e-06,
+        "applied": 160,
+        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "K": {
+          "estimate": 0.3050173222598925,
+          "sd": null,
+          "z": 0.34966557685348687,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04743416490252569
+        },
+        "TRES": {
+          "estimate": 5.086742426895859,
+          "sd": null,
+          "z": 0.7691947964650863,
+          "design_log_sd": 0.022360679774997897,
+          "combined_log_sd": 0.022360679774997897
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09731688671442354,
+          "sd": null,
+          "z": null
+        }
+      },
+      {
+        "seed": 3268,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -832.4901147115132,
+        "iterations": 32,
+        "stop": "converged",
+        "final_gradient_norm": 4.540932355322068e-06,
+        "applied": 160,
+        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "K": {
+          "estimate": 0.29711705443814596,
+          "sd": null,
+          "z": -0.20357248476767903,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04743416490252569
+        },
+        "TRES": {
+          "estimate": 4.997644286575393,
+          "sd": null,
+          "z": -0.02107510649278897,
+          "design_log_sd": 0.022360679774997897,
+          "combined_log_sd": 0.022360679774997897
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09522073361130654,
+          "sd": null,
+          "z": null
+        }
+      },
+      {
+        "seed": 3269,
+        "latent_structure": "occasion",
+        "converged": true,
+        "objective": -560.6902798641064,
+        "iterations": 21,
+        "stop": "converged",
+        "final_gradient_norm": 3.376095663593194e-06,
+        "applied": 160,
+        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "K": {
+          "estimate": 0.2695914677558164,
+          "sd": null,
+          "z": -2.253117433994475,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04743416490252569
+        },
+        "TRES": {
+          "estimate": 4.918018317607325,
+          "sd": null,
+          "z": -0.7393444299727482,
+          "design_log_sd": 0.022360679774997897,
+          "combined_log_sd": 0.022360679774997897
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.10175851947666636,
+          "sd": null,
+          "z": null
+        }
+      }
+    ],
+    "group": [
+      {
+        "seed": 3266,
+        "latent_structure": "group",
+        "converged": true,
+        "objective": -397.1144729012811,
+        "iterations": 23,
+        "stop": "converged",
+        "final_gradient_norm": 8.457900182145637e-07,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3000930685648751,
+          "sd": 0.0020658326465129405,
+          "z": 0.006471383375588968,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.047931086856527826
+        },
+        "TRES": {
+          "estimate": 5.078885092580223,
+          "sd": 0.1623507854102678,
+          "z": 0.25921759670781713,
+          "design_log_sd": 0.051234753829797995,
+          "combined_log_sd": 0.06038885979779663
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09907810000498066,
+          "sd": 0.003516913866718684,
+          "z": -0.26213323099649594
+        }
+      },
+      {
+        "seed": 3267,
+        "latent_structure": "group",
+        "converged": true,
+        "objective": -622.6852880277654,
+        "iterations": 19,
+        "stop": "converged",
+        "final_gradient_norm": 0.00013682382358236046,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.340762304096608,
+          "sd": 0.0020670466784673508,
+          "z": 2.66418856124971,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04782045309746824
+        },
+        "TRES": {
+          "estimate": 4.49411198853442,
+          "sd": 0.14610727628535455,
+          "z": -1.7579333536837083,
+          "design_log_sd": 0.051234753829797995,
+          "combined_log_sd": 0.060679103215633544
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.0991015241333665,
+          "sd": 0.0035194341085984272,
+          "z": -0.25528986732225484
+        }
+      },
+      {
+        "seed": 3268,
+        "latent_structure": "group",
+        "converged": true,
+        "objective": -462.2276622786277,
+        "iterations": 19,
+        "stop": "converged",
+        "final_gradient_norm": 2.9568126353235124e-06,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3060216053634962,
+          "sd": 0.0019995730402136034,
+          "z": 0.4150451957889136,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.047882087947060364
+        },
+        "TRES": {
+          "estimate": 4.848063135190647,
+          "sd": 0.1579110213457178,
+          "z": -0.5082799968318118,
+          "design_log_sd": 0.051234753829797995,
+          "combined_log_sd": 0.06071189306851936
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.0958321338284493,
+          "sd": 0.003401930612259169,
+          "z": -1.22514731973998
+        }
+      },
+      {
+        "seed": 3269,
+        "latent_structure": "group",
+        "converged": true,
+        "objective": -516.7823388179015,
+        "iterations": 43,
+        "stop": "converged",
+        "final_gradient_norm": 8.743507742232343e-06,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3233012162230188,
+          "sd": 0.0020784547592962036,
+          "z": 1.562676988210472,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04786783995334015
+        },
+        "TRES": {
+          "estimate": 5.078237560024403,
+          "sd": 0.1453955132967262,
+          "z": 0.26453992116122255,
+          "design_log_sd": 0.051234753829797995,
+          "combined_log_sd": 0.05869190513288201
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09967626642188493,
+          "sd": 0.003457703597679254,
+          "z": -0.09362675804032486
+        }
+      }
+    ],
+    "group_occasion": [
+      {
+        "seed": 3266,
+        "latent_structure": "group_occasion",
+        "converged": true,
+        "objective": -573.4065984848327,
+        "iterations": 20,
+        "stop": "converged",
+        "final_gradient_norm": 1.7910887864150225e-05,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3069983736124511,
+          "sd": 0.001693615513513321,
+          "z": 0.4828920918128658,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04775388876442282
+        },
+        "TRES": {
+          "estimate": 5.415471684083169,
+          "sd": 0.12211137174588518,
+          "z": 1.3895014647852675,
+          "design_log_sd": 0.05283622494715786,
+          "combined_log_sd": 0.057446554169819905
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09950374258015864,
+          "sd": 0.003014906072381072,
+          "z": -0.16460128704754057
+        }
+      },
+      {
+        "seed": 3267,
+        "latent_structure": "group_occasion",
+        "converged": true,
+        "objective": -691.1257236605506,
+        "iterations": 57,
+        "stop": "converged",
+        "final_gradient_norm": 9.075513094774832e-06,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3020624832190073,
+          "sd": 0.0016501880619577158,
+          "z": 0.14349206336494827,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.047747723697938095
+        },
+        "TRES": {
+          "estimate": 4.6747713659713765,
+          "sd": 0.13664917427224063,
+          "z": -1.1138473482639926,
+          "design_log_sd": 0.05283622494715786,
+          "combined_log_sd": 0.060383190451338886
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09690285747264561,
+          "sd": 0.002880883192373373,
+          "z": -1.0750670265124003
+        }
+      },
+      {
+        "seed": 3268,
+        "latent_structure": "group_occasion",
+        "converged": false,
+        "objective": -564.6561762287955,
+        "iterations": 75,
+        "stop": "trust-region-collapsed",
+        "final_gradient_norm": 0.0010481957439434624,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.2895873192608006,
+          "sd": 0.0016946105587793184,
+          "z": -0.7391257890005155,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.047793762187572905
+        },
+        "TRES": {
+          "estimate": 4.639827124490975,
+          "sd": 0.15063464561925224,
+          "z": -1.2055560020533165,
+          "design_log_sd": 0.05283622494715786,
+          "combined_log_sd": 0.06201354762076066
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09957940218172107,
+          "sd": 0.0029900764720369134,
+          "z": -0.14066456902101163
+        }
+      },
+      {
+        "seed": 3269,
+        "latent_structure": "group_occasion",
+        "converged": true,
+        "objective": -636.0273552333778,
+        "iterations": 64,
+        "stop": "converged",
+        "final_gradient_norm": 8.206476734366865e-06,
+        "applied": 120,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.30757128323954075,
+          "sd": 0.0017096772367445091,
+          "z": 0.5218813260974341,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04775875259774637
+        },
+        "TRES": {
+          "estimate": 4.994015164418421,
+          "sd": 0.13099820550676639,
+          "z": -0.02030342193635264,
+          "design_log_sd": 0.05283622494715786,
+          "combined_log_sd": 0.05898927074295224
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.10046210207181279,
+          "sd": 0.0030094423714579384,
+          "z": 0.15355072959543542
+        }
+      }
+    ],
+    "group_chain": [
+      {
+        "seed": 3266,
+        "latent_structure": "group_chain",
+        "converged": true,
+        "objective": -423.04338408584545,
+        "iterations": 37,
+        "stop": "converged",
+        "final_gradient_norm": 9.841337077927866e-06,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.30030771999518163,
+          "sd": 0.002069132445908274,
+          "z": 0.021388811153737225,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04793195867419096
+        },
+        "TRES": {
+          "estimate": 4.681278093127099,
+          "sd": 0.1726881697960656,
+          "z": -0.5569579854500838,
+          "design_log_sd": 0.11236102527122116,
+          "combined_log_sd": 0.11826160085205868
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09923772760345417,
+          "sd": 0.0035196472071801444,
+          "z": -0.21657636452618964
+        }
+      },
+      {
+        "seed": 3267,
+        "latent_structure": "group_chain",
+        "converged": true,
+        "objective": -589.0254415095208,
+        "iterations": 43,
+        "stop": "converged",
+        "final_gradient_norm": 6.2740175665740045e-06,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.3407337234201876,
+          "sd": 0.0020622234312816547,
+          "z": 2.66253085238873,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04781872395581477
+        },
+        "TRES": {
+          "estimate": 4.986920156945385,
+          "sd": 0.13480349159230426,
+          "z": -0.02266563635627811,
+          "design_log_sd": 0.11236102527122116,
+          "combined_log_sd": 0.11556685171537721
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09887133743922438,
+          "sd": 0.00351672897127849,
+          "z": -0.3209410136503363
+        }
+      },
+      {
+        "seed": 3268,
+        "latent_structure": "group_chain",
+        "converged": true,
+        "objective": -423.2895248021207,
+        "iterations": 51,
+        "stop": "converged",
+        "final_gradient_norm": 4.8741861806822055e-06,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.30598419759766676,
+          "sd": 0.0020017628570737785,
+          "z": 0.41248276559443525,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04788317421344974
+        },
+        "TRES": {
+          "estimate": 5.521211409543311,
+          "sd": 0.14279529054229753,
+          "z": 0.8600182407450803,
+          "design_log_sd": 0.11236102527122116,
+          "combined_log_sd": 0.11529916149471099
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09594901030434061,
+          "sd": 0.003410096738447276,
+          "z": -1.1879398170692186
+        }
+      },
+      {
+        "seed": 3269,
+        "latent_structure": "group_chain",
+        "converged": true,
+        "objective": -520.6445153817708,
+        "iterations": 37,
+        "stop": "converged",
+        "final_gradient_norm": 7.948141531556624e-06,
+        "applied": 80,
+        "uncertainty_unavailable": null,
+        "K": {
+          "estimate": 0.32322300549512006,
+          "sd": 0.0020771790396058093,
+          "z": 1.5576330591418186,
+          "design_log_sd": 0.04743416490252569,
+          "combined_log_sd": 0.04786751885401088
+        },
+        "TRES": {
+          "estimate": 4.928831489152734,
+          "sd": 0.14875525788588165,
+          "z": -0.12322081428074466,
+          "design_log_sd": 0.11236102527122116,
+          "combined_log_sd": 0.11634376069339353
+        },
+        "SIGMA_PROP": {
+          "estimate": 0.09961276213648135,
+          "sd": 0.0034554598228052446,
+          "z": -0.112065508897825
+        }
+      }
+    ]
+  }
+}

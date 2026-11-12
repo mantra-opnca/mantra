@@ -2331,6 +2331,13 @@
    "after": [
     353
    ]
+  },
+  {
+   "command": "python3 validation/scripts/model_events_structured_recovery.py . --mode smoke",
+   "seconds": 103.0,
+   "after": [
+    354
+   ]
   }
  ],
  "epilogue": [

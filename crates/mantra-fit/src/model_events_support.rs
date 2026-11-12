@@ -13,8 +13,9 @@ use mantra_types::{MantraError, Result};
 use crate::{FitConfig, OptimizerKind, PopulationObjective};
 
 /// What the verified fits are, stated once for every refusal.
-const VERIFIED: &str = "a plan with `model_events` rules is fitted by the single-level \
-                        `LaplaceContinuous` objective through `rtr` only (docs/model-events.md)";
+const VERIFIED: &str = "a plan with `model_events` rules is fitted by the `LaplaceContinuous` \
+                        objective through `rtr` only, on any latent structure \
+                        (docs/model-events.md)";
 
 fn refuse(what: &str) -> MantraError {
     MantraError::Unsupported(format!(
@@ -36,9 +37,9 @@ pub fn check_model_events_fit(
     // Thresholds and guards are decided on the trajectory at each evaluation; a trial whose
     // decision falls in a refusal band (a tangential crossing, a near-zero guard margin) is a
     // refused trial named in the trace, and a start in one is the fit's error (issue #326).
-    if structure != LatentStructure::SingleLevel {
-        return Err(refuse(&format!("the fit of a {} plan", structure.name())));
-    }
+    // Every latent structure's fitter runs the full derivative scope, which carries generated
+    // events (issue #326, `validation/model_events/structured`).
+    let _ = structure;
     if optimizer != OptimizerKind::Rtr {
         return Err(refuse(&format!("the `{}` optimizer", optimizer.name())));
     }

@@ -1733,6 +1733,76 @@ fn a_crossing_within_the_solves_accuracy_of_a_record_ties_with_it() {
     }
 }
 
+/// Issue #326: a group's effects are constant over each member, so a threshold whose level moves
+/// with a group-level effect is located on the member's one flow: `L = 20 exp(KAPPA_SITE)`, the
+/// crossings at `ln(100 / L) / k` and every `ln((L + 60) / L) / k` after it, and the gradient in
+/// the group coordinate equals central differences of the objective.
+#[test]
+fn a_threshold_level_that_moves_with_a_group_effect_is_located_and_differentiated() {
+    use mantra_engine::{conditional_nll_with_group, simulate_subject_with_group};
+    let mut model: Value = serde_json::from_slice(THRESHOLD).unwrap();
+    let science = &mut model["scientific_model"];
+    science["random_effects"].as_array_mut().unwrap().push(
+        json!({"id": "IOG_SITE", "effects": ["KAPPA_SITE"], "covariance": [[0.04]],
+                     "level": {"group": {"covariate": "SITE", "parent": null}}}),
+    );
+    science["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "LEV_i", "unit": {"symbol": "mg"},
+                     "expression": {"op": "multiply", "args": [{"op": "constant", "value": 20.0},
+                         {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_SITE"}}]}}));
+    science["model_events"][0]["trigger"]["threshold"] =
+        json!({"source": "individual", "id": "LEV_i"});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let subject = threshold_subject();
+    let kappa = 0.2;
+    let amount = |t: f64, kappa: f64| {
+        let k = 0.3 * math::exp(ETA[0]);
+        let level = 20.0 * math::exp(kappa);
+        let first = math::ln(100.0 / level) / k;
+        if t < first {
+            return 100.0 * math::exp(-k * t);
+        }
+        let period = math::ln((level + 60.0) / level) / k;
+        let n = ((t - first) / period).floor();
+        (level + 60.0) * math::exp(-k * (t - first - n * period))
+    };
+    let predictions =
+        simulate_subject_with_group(&plan, &subject, &ETA, &[kappa], integrator()).unwrap();
+    for prediction in &predictions {
+        let exact = amount(prediction.time, kappa);
+        assert!(
+            (prediction.prediction - exact).abs() <= 1e-5 * exact,
+            "A({}) = {} against {exact}",
+            prediction.time,
+            prediction.prediction
+        );
+    }
+    let (_, gradient, _) = mantra_engine::conditional_nll_with_group_joint_gradient_hessian(
+        &plan,
+        &subject,
+        &ETA,
+        &[kappa],
+        integrator(),
+    )
+    .unwrap();
+    let h = 1e-5;
+    let up = conditional_nll_with_group(&plan, &subject, &ETA, &[kappa + h], integrator()).unwrap();
+    let down =
+        conditional_nll_with_group(&plan, &subject, &ETA, &[kappa - h], integrator()).unwrap();
+    let fd = (up - down) / (2.0 * h);
+    let got = gradient[gradient.len() - 1];
+    assert!(
+        (got - fd).abs() <= 1e-4 * (1.0 + fd.abs()),
+        "d nll / d KAPPA_SITE: {got} against {fd}"
+    );
+}
+
 #[test]
 fn a_once_rule_fires_at_its_first_crossing_only() {
     let plan = threshold_variant(|rule| rule["lifecycle"] = json!("once"));

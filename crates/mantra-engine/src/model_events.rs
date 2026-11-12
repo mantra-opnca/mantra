@@ -1714,7 +1714,21 @@ pub fn trace_population(
         let resolved =
             crate::covariates::bind_subject_covariates(plan, subject).and_then(|bound| {
                 let bound_plan = bound.as_ref().unwrap_or(plan);
-                let (fixed, random) = crate::ode::seed_fixed_and_random(bound_plan, &eta);
+                let (fixed, mut random) = crate::ode::seed_fixed_and_random(bound_plan, &eta);
+                // An occasion-, period- or group-level effect is at zero (issue #326): the trace
+                // lists the subject-level effects it was given and no other.
+                let width = random
+                    .values()
+                    .chain(fixed.values())
+                    .next()
+                    .map_or(0, DualNumber::dimension);
+                for block in &bound_plan.model.random_effects {
+                    for effect in &block.effects {
+                        random
+                            .entry(effect.clone())
+                            .or_insert_with(|| mantra_model::ForwardValue::constant(0.0, width));
+                    }
+                }
                 resolve_schedule(
                     bound_plan,
                     subject,

@@ -1,5 +1,5 @@
 //! What a plan with `model_events` rules (issue #194) is fitted by: `LaplaceContinuous` through
-//! `rtr`, and nothing else until it is verified with generated events. Each refusal names what it
+//! `rtr` on any latent structure, and nothing else until it is verified with generated events. Each refusal names what it
 //! refuses, at every entry point (issue #326: the library's direct fit, the first-order and
 //! iterative two-stage stages and the pipeline read the same table as `AnyFitConfig::resolve`).
 
@@ -33,6 +33,57 @@ fn resolve(optimizer: OptimizerKind, config: &FitConfig) -> Result<AnyFitConfig,
 #[test]
 fn the_default_laplace_rtr_fit_is_accepted() {
     assert!(resolve(OptimizerKind::Rtr, &FitConfig::default()).is_ok());
+}
+
+/// Issue #326: every latent structure's fitter runs the full derivative scope, which carries the
+/// generated events, so an occasion- or group-level plan is fitted through `rtr`, and refused by
+/// name through an optimizer the table does not list.
+#[test]
+fn a_structured_plan_is_fitted_through_rtr_only() {
+    for level in [
+        serde_json::json!({"occasion": {"trigger": {"kind": "dose"},
+                                        "sharing": {"mode": "independent"},
+                                        "before_first_boundary": "own_occasion"}}),
+        serde_json::json!({"group": {"covariate": "SITE"}}),
+    ] {
+        let mut model: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../validation/model_events/fixtures/rescue.model.json"
+        ))
+        .unwrap();
+        let science = &mut model["scientific_model"];
+        science["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"id": "LEVEL", "effects": ["KAPPA_T"],
+                                     "covariance": [[0.04]], "level": level}));
+        science["individual_parameters"][1]["expression"] = serde_json::json!(
+            {"op": "multiply", "args": [{"op": "fixed", "id": "TRES"},
+             {"op": "exp", "arg": {"op": "add", "args": [
+                 {"op": "random_effect", "id": "ETA_T"},
+                 {"op": "random_effect", "id": "KAPPA_T"}]}}]});
+        let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let resolve = |optimizer| {
+            AnyFitConfig::resolve(
+                optimizer,
+                &plan,
+                &RuntimePolicy::default(),
+                &FitConfig::default(),
+                &LatentStructureSettings::default(),
+            )
+            .map_err(|e| e.to_string())
+        };
+        assert!(resolve(OptimizerKind::Rtr).is_ok(), "{level}");
+        let error = resolve(OptimizerKind::Lbfgs).unwrap_err();
+        assert!(
+            error.contains("`lbfgs` optimizer")
+                && error.contains("not verified with model-triggered events"),
+            "{error}"
+        );
+    }
 }
 
 #[test]

@@ -262,6 +262,62 @@ fn a_monitored_regimen_holds_and_resumes_as_the_oracle_does() {
     assert!(sets.contains(&(96.0, "count".into(), 1.0)), "{sets:?}");
 }
 
+/// Issue #326: a group's effects are constant over each member, so the guards decide the member's
+/// regimen on its one flow. With `K_i = K exp(ETA_K + KAPPA_SITE)`, a member at `(ETA_K, KAPPA) =
+/// (a, b)` follows the single-level regimen at `ETA_K = a + b`: the same decisions, predictions and
+/// derivative in the shared direction.
+#[test]
+fn a_group_effect_moves_the_guarded_regimen_as_the_subject_effect_does() {
+    use mantra_engine::{conditional_nll_with_group, simulate_subject_with_group};
+    let single = load(&held_model(LIMIT)).unwrap();
+    let mut grouped = held_model(LIMIT);
+    let science = &mut grouped["scientific_model"];
+    science["random_effects"].as_array_mut().unwrap().push(
+        json!({"id": "IOG_SITE", "effects": ["KAPPA_SITE"], "covariance": [[0.04]],
+                     "level": {"group": {"covariate": "SITE", "parent": null}}}),
+    );
+    science["individual_parameters"][0]["expression"] = json!(
+        {"op": "multiply", "args": [{"op": "fixed", "id": "K"},
+         {"op": "exp", "arg": {"op": "add", "args": [
+             {"op": "random_effect", "id": "ETA_K"},
+             {"op": "random_effect", "id": "KAPPA_SITE"}]}}]});
+    let grouped = load(&grouped).unwrap();
+    let subject = document_of(&held_events());
+    let (a, b) = (0.06, 0.04);
+    let expected = simulate_subject(&single, &subject, &[a + b, ETA[1]], policy()).unwrap();
+    let got =
+        simulate_subject_with_group(&grouped, &subject, &[a, ETA[1]], &[b], policy()).unwrap();
+    assert_eq!(got.len(), expected.len());
+    for (got, want) in got.iter().zip(&expected) {
+        assert!(
+            (got.prediction - want.prediction).abs() <= 1e-9 * (1.0 + want.prediction.abs()),
+            "A({}) = {} against {}",
+            got.time,
+            got.prediction,
+            want.prediction
+        );
+    }
+    // The group coordinate's gradient equals the subject coordinate's, and central differences.
+    let (_, gradient, _) = mantra_engine::conditional_nll_with_group_joint_gradient_hessian(
+        &grouped,
+        &subject,
+        &[a, ETA[1]],
+        &[b],
+        policy(),
+    )
+    .unwrap();
+    let h = 1e-6;
+    let at = |kappa: f64| {
+        conditional_nll_with_group(&grouped, &subject, &[a, ETA[1]], &[kappa], policy()).unwrap()
+    };
+    let fd = (at(b + h) - at(b - h)) / (2.0 * h);
+    let last = gradient[gradient.len() - 1];
+    assert!(
+        (last - fd).abs() <= 1e-5 * (1.0 + fd.abs()),
+        "d nll / d KAPPA_SITE: {last} against {fd}"
+    );
+}
+
 #[test]
 fn a_guard_decided_within_rounding_of_its_limit_is_refused_by_name() {
     let (_, timeline) = held_decay(
