@@ -2338,6 +2338,13 @@
    "after": [
     354
    ]
+  },
+  {
+   "command": "python3 validation/scripts/model_events_objectives.py . --mode smoke",
+   "seconds": 66.0,
+   "after": [
+    355
+   ]
   }
  ],
  "epilogue": [

@@ -1716,6 +1716,87 @@ pub struct ModelEventTrace {
 /// Resolves every subject's generated schedule at the plan's parameter values and the random
 /// effects `random_effects` names by subject (zero where absent). A subject whose schedule is
 /// refused is kept, with the refusal.
+/// A subject whose model-event decisions differ between two traces of the same population
+/// (issue #326, decision gate 6): which rules' crossings, guard outcomes or applied events differ.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DecisionDifference {
+    pub subject: String,
+    /// The rules whose decisions differ, by id.
+    pub rules: Vec<String>,
+    pub crossings: [usize; 2],
+    pub applied: [usize; 2],
+}
+
+/// The subjects whose decisions differ between `first` and `second` (traces of one population):
+/// a different number of crossings of a rule, a different guard outcome at a firing, or a
+/// different set of applied events. A subject refused in either trace is not compared.
+pub fn decision_differences(
+    first: &ModelEventTrace,
+    second: &ModelEventTrace,
+) -> Vec<DecisionDifference> {
+    let crossings = |subject: &SubjectModelEvents| -> BTreeMap<String, usize> {
+        let mut out = BTreeMap::new();
+        for crossing in &subject.crossings {
+            *out.entry(crossing.rule.clone()).or_insert(0) += 1;
+        }
+        out
+    };
+    let guards = |subject: &SubjectModelEvents| -> BTreeMap<String, Vec<String>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for guard in &subject.guards {
+            out.entry(guard.rule.clone())
+                .or_default()
+                .push(format!("{}", guard.outcome));
+        }
+        out
+    };
+    let applied = |subject: &SubjectModelEvents| -> BTreeMap<String, Vec<(u32, u32)>> {
+        let mut out: BTreeMap<String, Vec<(u32, u32)>> = BTreeMap::new();
+        for event in &subject.events {
+            if event.status == GeneratedStatus::Applied {
+                out.entry(event.rule.clone())
+                    .or_default()
+                    .push((event.ordinal, event.firing));
+            }
+        }
+        out
+    };
+    let mut out = Vec::new();
+    for (a, b) in first.subjects.iter().zip(&second.subjects) {
+        if a.subject != b.subject || a.refusal.is_some() || b.refusal.is_some() {
+            continue;
+        }
+        let (ca, cb) = (crossings(a), crossings(b));
+        let (ga, gb) = (guards(a), guards(b));
+        let (aa, ab) = (applied(a), applied(b));
+        let mut rules: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for key in ca.keys().chain(cb.keys()) {
+            if ca.get(key) != cb.get(key) {
+                rules.insert(key.clone());
+            }
+        }
+        for key in ga.keys().chain(gb.keys()) {
+            if ga.get(key) != gb.get(key) {
+                rules.insert(key.clone());
+            }
+        }
+        for key in aa.keys().chain(ab.keys()) {
+            if aa.get(key) != ab.get(key) {
+                rules.insert(key.clone());
+            }
+        }
+        if !rules.is_empty() {
+            out.push(DecisionDifference {
+                subject: a.subject.clone(),
+                rules: rules.into_iter().collect(),
+                crossings: [a.crossings.len(), b.crossings.len()],
+                applied: [a.applied, b.applied],
+            });
+        }
+    }
+    out
+}
+
 pub fn trace_population(
     plan: &ExecutableModelPlan,
     population: &mantra_data::SegmentedPopulation,

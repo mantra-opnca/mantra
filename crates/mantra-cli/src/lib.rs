@@ -4155,11 +4155,12 @@ struct Ctx<'a> {
 /// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
 /// command that compiles a plan against a population refuses a model that declares rules by name
 /// rather than run it without the generated schedule.
-const MODEL_EVENT_COMMANDS: [&str; 5] = [
+const MODEL_EVENT_COMMANDS: [&str; 6] = [
     "simulate",
     "evaluate-population",
     "model-events",
     "fit",
+    "fit-pipeline",
     "uncertainty",
 ];
 
@@ -4435,8 +4436,11 @@ impl Ctx<'_> {
         let guard = self.model_events.borrow();
         let (package, population) = guard.as_ref()?;
         let mut fitted = None;
+        // A first-order stage result keeps its estimates and modes in its payload (issue #326).
+        let result = document.pointer("/payload/result");
         if let Some(model) = document
             .get("model")
+            .or_else(|| result.and_then(|result| result.get("model")))
             .and_then(|m| serde_json::from_value::<model::ScientificModel>(m.clone()).ok())
         {
             fitted = Some(fitted::with_fitted_model(package, &model));
@@ -4466,7 +4470,36 @@ impl Ctx<'_> {
                 }
             }
         }
+        // The conditional first-order law's modes (issue #326, decision gate 6).
+        let conditional = result
+            .and_then(|result| result.get("conditional_modes"))
+            .and_then(Value::as_array)
+            .filter(|modes| !modes.is_empty());
+        for subject in conditional.into_iter().flatten() {
+            if let (Some(id), Some(eta)) = (
+                subject.get("subject").and_then(Value::as_str),
+                subject.get("eta").and_then(Value::as_array),
+            ) {
+                modes.insert(
+                    id.to_string(),
+                    eta.iter().filter_map(Value::as_f64).collect(),
+                );
+            }
+        }
         let trace = engine::model_events::trace_population(&plan, population, &modes).ok()?;
+        // Decision gate 6 (issue #326): the conditional first-order law linearizes at each
+        // subject's mode and reads its residual variance at eta = 0, so a subject whose decisions
+        // differ between the two is named; the first-order law decides at eta = 0 by definition.
+        let first_order = document.pointer("/payload/kind").and_then(Value::as_str)
+            == Some("first_order_gaussian");
+        let decision_differences = if conditional.is_some() {
+            let at_zero =
+                engine::model_events::trace_population(&plan, population, &Default::default())
+                    .ok()?;
+            Some(engine::model_events::decision_differences(&at_zero, &trace))
+        } else {
+            None
+        };
         let objective = document
             .get("objective_name")
             .or_else(|| evaluation.get("objective_name"))
@@ -4476,7 +4509,7 @@ impl Ctx<'_> {
         // How far the decisions at this point are from the refusal bands (issue #326): the
         // smallest crossing transversality and decisive guard margin over the subjects.
         let least = |values: Vec<Option<f64>>| values.into_iter().flatten().reduce(f64::min);
-        Some(serde_json::json!({
+        let mut summary = serde_json::json!({
             "evaluated_at": evaluated_at,
             "random_effects": if modes.is_empty() { "zero" } else { "the conditional modes the result lists" },
             "objective_name": objective,
@@ -4493,7 +4526,19 @@ impl Ctx<'_> {
                 "min_transversality": subject.min_transversality,
                 "min_guard_margin": subject.min_guard_margin,
             })).collect::<Vec<_>>(),
-        }))
+        });
+        if let Some(differences) = decision_differences {
+            summary["decisions"] = serde_json::json!(
+                "the law linearizes at each subject's mode and reads its residual variance at \
+                 eta = 0; `decision_differences` names each subject whose decisions differ \
+                 between the two (issue #326)"
+            );
+            summary["decision_differences"] = serde_json::json!(differences);
+        } else if first_order {
+            summary["decisions"] =
+                serde_json::json!("made at eta = 0 for every subject: the first-order law's own");
+        }
+        Some(summary)
     }
 
     /// Issue #92: a model whose execution backend compilation inferred runs, but by a different

@@ -192,7 +192,7 @@ any other), and a crossing's chain reads the effects in force at the crossing
 reset value that reads the state declares its `state_read` (above).
 
 **Fits (issue #326).** `mantra fit` and `mantra uncertainty` fit a model with thresholds or guards
-(single level, `LaplaceContinuous`, `rtr`): each evaluation decides the events on the trajectory at
+(any optimizer and objective, any latent structure): each evaluation decides the events on the trajectory at
 its own point (every conditional-mode iterate included). A decision is piecewise constant in the
 parameters and adds no derivative term; the timing derivatives of a located crossing are the ones
 above. The objective is discontinuous where a decision changes (a crossing that appears at a peak, a
@@ -244,9 +244,23 @@ with two) emits nothing for that subject.
 - A `generic_ode` proved affine in its state runs on the integrator, never the matrix exponential,
   while it has rules (`--generic-ode-backend` cannot force the exponential).
 
-- Fitting: `mantra fit` (`LaplaceContinuous` through the default `rtr` only) and `mantra
-  uncertainty` on a single-level plan. The optimizer's gradient and Hessian are the subject solves'
-  exact derivatives, timing derivatives included; `validation/model_events/` recovers a model-computed
+- Fitting: `mantra fit`, `mantra fit-pipeline` and `mantra uncertainty`. On a single-level plan
+  with every catalog optimizer, marginal approximation (Laplace, AGQ, expected curvature) and
+  population objective
+  (the marginal integral, both first-order Gaussian laws, the prior-moment law, the iterative
+  two-stage stage), the population searches, a population prior and the saddle audit (issue #326;
+  `validation/model_events/objectives`, where each is judged by what it estimates; the first-order
+  law's value with events matches an independent NumPy computation). The conditional first-order
+  result names each subject whose decisions differ between its mode and eta = 0
+  (`model_events.decision_differences`, decision gate 6); the first-order result states that its
+  decisions are made at eta = 0. `natural-gradient`, `fisher` and `euclidean` end on their budgets
+  as they do without events. On an occasion- or group-level plan, `rtr`, and on an occasion plan
+  also `bfgs`, `lbfgs` and `natural-gradient`; every other optimizer is refused there by name. A
+  line search's first trial is the unscaled negative gradient (issue #331), 376 chart units long at the group
+  study's start, and on that group plan `bfgs` had not finished one iteration after 20 minutes,
+  where `rtr` takes 1.3 s per iteration; occasion plans' line searches backtrack from the same kind
+  of trial in seconds. The optimizer's gradient and Hessian are the subject solves' exact
+  derivatives, timing derivatives included; `validation/model_events/` recovers a model-computed
   rescue time from a perturbed start. **The objective is discontinuous where a timing parameter
   crosses an observation time** (a dose just before an observation is in it, a dose just after is
   not), so a subject whose conditional mode sits there is at a discontinuity, not a stationary point;

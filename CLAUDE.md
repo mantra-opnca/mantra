@@ -665,8 +665,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   kernel but `generic_ode`, `iov_lumped`, an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
-  `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only, on any latent structure:
-  one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). Model
+  `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every optimizer, approximation and population objective on a
+  single-level plan, `rtr` on every structure and the line searches on occasion plans, each verified in
+  `validation/model_events/objectives` and `structured`: one table of exhaustive matches,
+  `mantra_fit::model_events_support`, read by every fit entry point, issue #326; the conditional first-order result
+  names subjects whose decisions differ between mode and eta = 0). Model
   `dose_values` (a moving lag; a `record` trigger on its administration fires at that moving instant),
   `lag_spread` and `processed_values` run beside rules (issue #326): a generated stop at a model-placed
   administration or a spread corner is refused when the solve reaches it, and a processed read on a

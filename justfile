@@ -1280,6 +1280,13 @@ model-events-structured-recovery:
     cargo build --release -p mantra-cli
     python3 validation/scripts/model_events_structured_recovery.py . --mode full
 
+# On demand (issue #326, Stage 7): every objective and optimizer with a generated event, the full
+# tier, eight replicates, validation/model_events/objectives/README.md. About 9 min. Run it on a
+# clean tree (`just on-demand model-events-objectives`) and commit the report.
+model-events-objectives:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/model_events_objectives.py . --mode full
+
 # Replicated recovery of a switch instant that moves with the parameters (issue #303, Stage 7),
 # the smoke tier: one replicate per arm, validation/clocks/replicates/README.smoke.md. About 70 s.
 clocks-replicates-smoke:
@@ -1848,6 +1855,8 @@ validation-serial:
     python3 validation/scripts/model_events_decision_recovery.py . --mode smoke
     # Issue #326, Stage 6: recovery through every latent structure's fitter, the smoke tier.
     python3 validation/scripts/model_events_structured_recovery.py . --mode smoke
+    # Issue #326, Stage 7: every objective and optimizer with a generated event, the smoke tier.
+    python3 validation/scripts/model_events_objectives.py . --mode smoke
     python3 validation/scripts/generate_objective_decomposition_fixtures.py . --check
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/evaluation.json
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint_likelihood_contributions/fixtures/with_failing_subject.events.json --capture-failures --output validation/multi_endpoint_likelihood_contributions/reports/evaluation_with_failure.json

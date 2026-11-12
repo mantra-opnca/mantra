@@ -398,10 +398,9 @@ effect, by that structure's own fitter, is in [`structured/`](structured/README.
 - `generic_ode` only; every other kernel refuses a rule by name. Group-, occasion- and period-level
   random effects carry events at the full derivative scope, which every structured fitter runs, and
   at a truncated one (block elimination), where an event applied after its root occasion left the
-  window is refused by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
-  the expected-curvature approximation, both first-order laws, the prior-moment law, the iterative
-  two-stage stage, population searches and priors are refused by name until each is verified with
-  generated events (`docs/model-events.md`).
+  window is refused by name. Every optimizer and objective fits a model with events
+  ([`objectives/`](objectives/README.md)); natural-gradient, fisher and euclidean end on their
+  budgets as they do without events, and the first-order laws estimate their own laws.
 - Derivatives are validated here to order two against closed forms and central differences away
   from collisions (orders three and four in `crates/mantra-engine/tests/model_events_execution.rs`); the objective is discontinuous where a timing parameter crosses an observation
   time, and a collision of a generated instant with a record is refused, not smoothed.

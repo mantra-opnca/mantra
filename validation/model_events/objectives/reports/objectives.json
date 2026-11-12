@@ -1,0 +1,1747 @@
+{
+  "schema": "mantra.validation.model-events-objectives/v1",
+  "mode": "full",
+  "subjects": 40,
+  "truth": {
+    "K": 0.3,
+    "TRES": 6.0,
+    "SIGMA_PROP": 0.1,
+    "omega_ETA_K": 0.09,
+    "omega_ETA_T": 0.0025
+  },
+  "z_bound": 3.0,
+  "same_optimum": 0.001,
+  "fo_agreement": 1e-06,
+  "replicates": [
+    {
+      "seed": 194,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -107.5433342005545,
+          "K": 0.30226562531958284,
+          "TRES": 6.063224263872361
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54332274220175,
+          "K": 0.30230069930394393,
+          "TRES": 6.063241972025915,
+          "objective_gap": 1.1458352744853073e-05
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54332522153248,
+          "K": 0.30230412662863615,
+          "TRES": 6.063193093578054,
+          "objective_gap": 8.979022013022586e-06
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54331940043772,
+          "K": 0.3023173359134126,
+          "TRES": 6.063216222947783,
+          "objective_gap": 1.480011677301718e-05
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54311125097257,
+          "K": 0.3022574145910475,
+          "TRES": 6.062917905417667,
+          "objective_gap": 0.000222949581925036
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54311129117033,
+          "K": 0.302257414251042,
+          "TRES": 6.062917969869438,
+          "objective_gap": 0.00022290938416347217
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.5433342005545,
+          "K": 0.30226562531958284,
+          "TRES": 6.063224263872361,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.5433342005545,
+          "K": 0.30226562531958284,
+          "TRES": 6.063224263872361,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54333420312545,
+          "K": 0.3022651282048083,
+          "TRES": 6.063224258666002,
+          "objective_gap": -2.5709567808007705e-09
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -103.56185138076934,
+          "K": 0.2608542877792062,
+          "TRES": 6.067172128962731,
+          "objective_gap": 3.981482819785157
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -103.55764667236161,
+          "K": 0.26083204936611826,
+          "TRES": 6.067184949995427,
+          "objective_gap": 3.9856875281928836
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -107.54316339772163,
+          "K": 0.3022619749735581,
+          "TRES": 6.06310039242029,
+          "objective_gap": 0.00017080283286929898
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -107.73629497067007,
+          "K": 0.3022616041594511,
+          "TRES": 6.063012622514018,
+          "z": {
+            "K": 0.15009524045821782,
+            "TRES": 0.7251594692002596
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -107.59457847816944,
+          "K": 0.30260621610325344,
+          "TRES": 6.0732712031899565,
+          "z": {
+            "K": 0.17296600338710438,
+            "TRES": 0.8432168777148299
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -108.9280809259939,
+          "K": 0.3022157366169577,
+          "TRES": 6.063200755820592,
+          "z": {
+            "K": 0.14705116230201234,
+            "TRES": 0.7273245377736866
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.3027266711773443,
+          "TRES": 6.0735437286354115,
+          "z": {
+            "K": 0.18096021105360813,
+            "TRES": 0.8463531446957151
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": false,
+          "objective": -59.96989895964543,
+          "K": 0.2974871413567403,
+          "TRES": 5.916237446684745,
+          "below_start": 44.34766619504577
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -60.294943938220946,
+          "K": 0.30158079295646306,
+          "TRES": 6.021331580531987,
+          "below_start": 44.67271117362129
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.22457313820441033,
+          "TRES": 4.243947005355495
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.23078865062406895,
+          "TRES": 6.017590549617643
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.3075916533401095,
+          "TRES": 6.045181268746597
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -107.54333420499566,
+          "K": 0.3022644999859739,
+          "TRES": 6.063224342186598,
+          "objective_gap": -4.441162104740215e-09
+        }
+      ],
+      "first_order_value": {
+        "mantra": 397.06255537340564,
+        "numpy": 397.06255727455203
+      }
+    },
+    {
+      "seed": 195,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -183.22937614443808,
+          "K": 0.3094596207595918,
+          "TRES": 5.888106787329737
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22935816023028,
+          "K": 0.3095068738464195,
+          "TRES": 5.88811695318664,
+          "objective_gap": 1.7984207801191587e-05
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22934405723288,
+          "K": 0.3095613409346395,
+          "TRES": 5.888182863596758,
+          "objective_gap": 3.2087205198649826e-05
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22935657789745,
+          "K": 0.30952812396897905,
+          "TRES": 5.888035932892022,
+          "objective_gap": 1.956654062951202e-05
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22933180922763,
+          "K": 0.30945413817503653,
+          "TRES": 5.888046825408923,
+          "objective_gap": 4.4335210446888595e-05
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22933181147192,
+          "K": 0.3094533675174512,
+          "TRES": 5.888046293707971,
+          "objective_gap": 4.433296615502513e-05
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22937614443808,
+          "K": 0.3094596207595918,
+          "TRES": 5.888106787329737,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22937614443808,
+          "K": 0.3094596207595918,
+          "TRES": 5.888106787329737,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.2293761905295,
+          "K": 0.3094579645673109,
+          "TRES": 5.888107868598039,
+          "objective_gap": -4.609142933986732e-08
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -178.62195902676643,
+          "K": 0.2552510583296293,
+          "TRES": 5.847489001470598,
+          "objective_gap": 4.607417117671645
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -178.4600689688763,
+          "K": 0.25436428223273433,
+          "TRES": 5.85065476196088,
+          "objective_gap": 4.769307175561778
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -182.09351196946085,
+          "K": 0.3098231580147528,
+          "TRES": 5.874445276506098,
+          "objective_gap": 1.135864174977229
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -183.34398091790695,
+          "K": 0.30945799954406983,
+          "TRES": 5.8882258269615075,
+          "z": {
+            "K": 0.5102354118693962,
+            "TRES": -1.6310551837172653
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -183.2904283299837,
+          "K": 0.30978708277638173,
+          "TRES": 5.895176322031261,
+          "z": {
+            "K": 0.5279886288996565,
+            "TRES": -1.5296306711957612
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -184.61005013793675,
+          "K": 0.3091442377842775,
+          "TRES": 5.887829831568666,
+          "z": {
+            "K": 0.493308749947862,
+            "TRES": -1.636833713056054
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.3098760810409928,
+          "TRES": 5.896398676386196,
+          "z": {
+            "K": 0.5327898626053569,
+            "TRES": -1.5117935684665866
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": false,
+          "objective": -116.90431879149972,
+          "K": 0.2974871413567403,
+          "TRES": 5.916237446684745,
+          "below_start": 36.016833859231525
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -117.14266796044174,
+          "K": 0.30910753568307914,
+          "TRES": 5.807707800692404,
+          "below_start": 36.25518302817355
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": false,
+          "objective": null,
+          "K": 0.21538267761963797,
+          "TRES": 4.000000000022411
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.209013927690324,
+          "TRES": 5.933985001648326
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.3592181638950214,
+          "TRES": 6.017083272540999
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -183.22937619040667,
+          "K": 0.30945794129457954,
+          "TRES": 5.8881078608926485,
+          "objective_gap": -4.596859071170911e-08
+        }
+      ],
+      "first_order_value": {
+        "mantra": 927.9819537608122,
+        "numpy": 927.9819551269279
+      }
+    },
+    {
+      "seed": 196,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -96.6495051115624,
+          "K": 0.2971808445520903,
+          "TRES": 6.0818551461066725
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.64950423828076,
+          "K": 0.2971946925502196,
+          "TRES": 6.081837667276361,
+          "objective_gap": 8.732816496603846e-07
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.6495035484862,
+          "K": 0.29719678599025534,
+          "TRES": 6.081851495598434,
+          "objective_gap": 1.5630762106866314e-06
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.64950337491968,
+          "K": 0.29719732789178793,
+          "TRES": 6.081835036829485,
+          "objective_gap": 1.736642730065796e-06
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.64927306791299,
+          "K": 0.29717429111470517,
+          "TRES": 6.081507458382932,
+          "objective_gap": 0.0002320436494187561
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.64927306826345,
+          "K": 0.29717429122939854,
+          "TRES": 6.0815074569809795,
+          "objective_gap": 0.00023204329895065712
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.6495051115624,
+          "K": 0.2971808445520903,
+          "TRES": 6.0818551461066725,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.6495051115624,
+          "K": 0.2971808445520903,
+          "TRES": 6.0818551461066725,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.64950511339453,
+          "K": 0.29718086404861693,
+          "TRES": 6.081855081959904,
+          "objective_gap": -1.8321202333027031e-09
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -92.84261199346375,
+          "K": 0.2637222706236476,
+          "TRES": 6.1196276353684755,
+          "objective_gap": 3.8068931180986567
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -92.8460613919198,
+          "K": 0.2637377003923949,
+          "TRES": 6.119591143130791,
+          "objective_gap": 3.803443719642601
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -96.64894516846331,
+          "K": 0.2971774853658649,
+          "TRES": 6.080952692772794,
+          "objective_gap": 0.0005599430990912424
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -96.82923476395632,
+          "K": 0.2971764572200331,
+          "TRES": 6.08149991946245,
+          "z": {
+            "K": -0.22908173393792175,
+            "TRES": 1.007960976132583
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -97.00225304066937,
+          "K": 0.29750491508252,
+          "TRES": 6.090433719521692,
+          "z": {
+            "K": -0.20243305087283658,
+            "TRES": 1.1184509237016182
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -98.03411102478142,
+          "K": 0.29722304430172136,
+          "TRES": 6.081840709936875,
+          "z": {
+            "K": -0.22530199681901825,
+            "TRES": 1.012175747159644
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.29778487597205733,
+          "TRES": 6.102057352506607,
+          "z": {
+            "K": -0.17971905961864348,
+            "TRES": 1.2622077338550342
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": false,
+          "objective": -41.7183109157665,
+          "K": 0.2974871413567403,
+          "TRES": 5.916237446684745,
+          "below_start": 42.1438489823359
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -41.92394561204436,
+          "K": 0.29877985791344724,
+          "TRES": 6.0116736946263885,
+          "below_start": 42.349483678613765
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.23679858830824776,
+          "TRES": 4.873567382993056
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2539990457016491,
+          "TRES": 6.032270345016198
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.3111691131034382,
+          "TRES": 6.179856432816097
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -96.64950509776253,
+          "K": 0.29718084879763046,
+          "TRES": 6.081855141742064,
+          "objective_gap": 1.3799876796838362e-08
+        }
+      ],
+      "first_order_value": {
+        "mantra": 265.1279454178809,
+        "numpy": 265.12794705127743
+      }
+    },
+    {
+      "seed": 197,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -115.92583979662253,
+          "K": 0.29469289160019696,
+          "TRES": 5.956452801642345
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583835029147,
+          "K": 0.2947142579904077,
+          "TRES": 5.956436794222453,
+          "objective_gap": 1.4463310549217567e-06
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583863898471,
+          "K": 0.2947092920662124,
+          "TRES": 5.956437693138705,
+          "objective_gap": 1.1576378113886676e-06
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583759985357,
+          "K": 0.29471416686941126,
+          "TRES": 5.956404243522298,
+          "objective_gap": 2.1967689605162377e-06
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92570753756877,
+          "K": 0.294688393725435,
+          "TRES": 5.956264919998926,
+          "objective_gap": 0.00013225905375691127
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92570754536641,
+          "K": 0.29468839518143175,
+          "TRES": 5.956264940837649,
+          "objective_gap": 0.0001322512561188205
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583979662253,
+          "K": 0.29469289160019696,
+          "TRES": 5.956452801642345,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583979662253,
+          "K": 0.29469289160019696,
+          "TRES": 5.956452801642345,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583979662264,
+          "K": 0.2946928916001834,
+          "TRES": 5.956452801642351,
+          "objective_gap": -1.1368683772161603e-13
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -112.442350156009,
+          "K": 0.26012789540875436,
+          "TRES": 5.976523093611111,
+          "objective_gap": 3.483489640613527
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -112.4490997100245,
+          "K": 0.26016215414370464,
+          "TRES": 5.976499965546861,
+          "objective_gap": 3.476740086598028
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -115.92060974899609,
+          "K": 0.29446920553761113,
+          "TRES": 5.955227203206717,
+          "objective_gap": 0.005230047626440637
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -116.08248075983707,
+          "K": 0.29469053242630366,
+          "TRES": 5.956287105316751,
+          "z": {
+            "K": -0.3967096263486875,
+            "TRES": -0.5538017161041464
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -115.70099888263867,
+          "K": 0.2950074077531091,
+          "TRES": 5.965751649291317,
+          "z": {
+            "K": -0.3730335249785876,
+            "TRES": -0.4338947473884361
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -117.30945366823794,
+          "K": 0.29478632139407135,
+          "TRES": 5.956455173078131,
+          "z": {
+            "K": -0.38955252347839164,
+            "TRES": -0.551672453895627
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.2951422722468443,
+          "TRES": 5.967966893993253,
+          "z": {
+            "K": -0.3629568003023764,
+            "TRES": -0.40582965752392935
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": false,
+          "objective": -53.3406139609884,
+          "K": 0.2974871413567403,
+          "TRES": 5.916237446684745,
+          "below_start": 32.994642989827156
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -53.38281883402499,
+          "K": 0.2909386643300473,
+          "TRES": 5.883263946425457,
+          "below_start": 33.03684786286375
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.23524595308051918,
+          "TRES": 4.574430736906609
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2496204973870368,
+          "TRES": 6.092204031003725
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.3050680710904108,
+          "TRES": 5.961075537401874
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -115.92583979455944,
+          "K": 0.29469291451020146,
+          "TRES": 5.95645280494411,
+          "objective_gap": 2.0630892549888813e-09
+        }
+      ],
+      "first_order_value": {
+        "mantra": 245.84374547777213,
+        "numpy": 245.84374695628784
+      }
+    },
+    {
+      "seed": 198,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -131.70953504177783,
+          "K": 0.2986360492007629,
+          "TRES": 6.083453524510592
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70939857510203,
+          "K": 0.29880674390098305,
+          "TRES": 6.083317579312063,
+          "objective_gap": 0.00013646667579791938
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.7093650185115,
+          "K": 0.29877494831284546,
+          "TRES": 6.083381834195709,
+          "objective_gap": 0.00017002326632109543
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70948198366037,
+          "K": 0.29862258803600644,
+          "TRES": 6.0833492680098304,
+          "objective_gap": 5.3058117458704146e-05
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70943410091454,
+          "K": 0.2986303389267232,
+          "TRES": 6.083447931511405,
+          "objective_gap": 0.00010094086329104357
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70943410176596,
+          "K": 0.29863050818119635,
+          "TRES": 6.083447839817281,
+          "objective_gap": 0.00010094001186189416
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70953504177783,
+          "K": 0.2986360492007629,
+          "TRES": 6.083453524510592,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70953504177783,
+          "K": 0.2986360492007629,
+          "TRES": 6.083453524510592,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.7095350341798,
+          "K": 0.2986358610820981,
+          "TRES": 6.083453885596387,
+          "objective_gap": 7.598032425448764e-09
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -128.29211912585527,
+          "K": 0.25895527959544223,
+          "TRES": 6.113630270147613,
+          "objective_gap": 3.417415915922561
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -127.88961105308711,
+          "K": 0.25661504135438545,
+          "TRES": 6.113871567462703,
+          "objective_gap": 3.819923988690718
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -130.00581454130975,
+          "K": 0.29864721164994085,
+          "TRES": 6.068716205652632,
+          "objective_gap": 1.70372050046808
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -131.7976952950094,
+          "K": 0.29863320267473076,
+          "TRES": 6.083404888347516,
+          "z": {
+            "K": -0.08730844502941341,
+            "TRES": 1.3536249229222894
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -131.88672059026607,
+          "K": 0.2989837497570657,
+          "TRES": 6.0896031659362375,
+          "z": {
+            "K": -0.06491615606130789,
+            "TRES": 1.4542202619907294
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -133.09444131413716,
+          "K": 0.2986687304469785,
+          "TRES": 6.083441100473392,
+          "z": {
+            "K": -0.08503899769222405,
+            "TRES": 1.354212629914871
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": true,
+          "objective": null,
+          "K": 0.29907654483349283,
+          "TRES": 6.092261023016729,
+          "z": {
+            "K": -0.05898858093407267,
+            "TRES": 1.4973561219744738
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": false,
+          "objective": -66.94578400882163,
+          "K": 0.2974871413567403,
+          "TRES": 5.916237446684745,
+          "below_start": 41.03984266954972
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -67.10398741692879,
+          "K": 0.29877985791344724,
+          "TRES": 6.0116736946263885,
+          "below_start": 41.198046077656876
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": false,
+          "objective": null,
+          "K": 0.22314687946721126,
+          "TRES": 4.00000000007968
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2533434776276139,
+          "TRES": 5.97401030505495
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.32195416356856277,
+          "TRES": 6.185033611761476
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -131.70953503238496,
+          "K": 0.2986359136195527,
+          "TRES": 6.083453850460465,
+          "objective_gap": 9.392863375978777e-09
+        }
+      ],
+      "first_order_value": {
+        "mantra": 459.99798413588735,
+        "numpy": 459.99798579198466
+      }
+    },
+    {
+      "seed": 199,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -88.28648173060026,
+          "K": 0.28291342224702737,
+          "TRES": 6.140999561300751
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28647107188999,
+          "K": 0.2829458827930582,
+          "TRES": 6.1409985506196945,
+          "objective_gap": 1.0658710266397975e-05
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28647116387458,
+          "K": 0.28297048561684096,
+          "TRES": 6.141033607671519,
+          "objective_gap": 1.0566725677563227e-05
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.286469342747,
+          "K": 0.2829711749095419,
+          "TRES": 6.1409826506541965,
+          "objective_gap": 1.2387853260520387e-05
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28643975375049,
+          "K": 0.2829098495883436,
+          "TRES": 6.1409652370672445,
+          "objective_gap": 4.197684977214067e-05
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28643974058245,
+          "K": 0.2829098492223766,
+          "TRES": 6.140965289030598,
+          "objective_gap": 4.199001780591516e-05
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28648173060026,
+          "K": 0.28291342224702737,
+          "TRES": 6.140999561300751,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28648173060026,
+          "K": 0.28291342224702737,
+          "TRES": 6.140999561300751,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28648173057833,
+          "K": 0.2829134805814818,
+          "TRES": 6.140999521308387,
+          "objective_gap": 2.1927348825556692e-11
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -86.9143304837964,
+          "K": 0.2563282502542656,
+          "TRES": 6.149642410059293,
+          "objective_gap": 1.3721512468038526
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -86.89795071780627,
+          "K": 0.25617739435599296,
+          "TRES": 6.150011659345775,
+          "objective_gap": 1.3885310127939903
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -88.19699295111471,
+          "K": 0.28291271932893475,
+          "TRES": 6.137226081730553,
+          "objective_gap": 0.08948877948554923
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -88.40838443686702,
+          "K": 0.2829120791678208,
+          "TRES": 6.14094872898923,
+          "z": {
+            "K": -1.0291528000260755,
+            "TRES": 1.8440389574860148
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -88.2948728507558,
+          "K": 0.28324092951140695,
+          "TRES": 6.1495114663432355,
+          "z": {
+            "K": -1.0093471574780426,
+            "TRES": 1.956065659512636
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -89.65727341837861,
+          "K": 0.2833729066665369,
+          "TRES": 6.141008393593427,
+          "z": {
+            "K": -1.0013985802300893,
+            "TRES": 1.844819552354181
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.283443413621165,
+          "TRES": 6.158732412063978,
+          "z": {
+            "K": -0.9971521636830194,
+            "TRES": 2.076703733057894
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": true,
+          "objective": -22.53581186522599,
+          "K": 0.2904057134833381,
+          "TRES": 5.916237446684745,
+          "below_start": 40.5701003119116
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -23.289350235561706,
+          "K": 0.2846511467695344,
+          "TRES": 6.075447034740991,
+          "below_start": 41.323638682247314
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.21785223081740188,
+          "TRES": 4.068017933806536
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.24289744016177017,
+          "TRES": 6.287549207840625
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.3118647034691001,
+          "TRES": 6.171165580637419
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -88.28648172903243,
+          "K": 0.28291356082920394,
+          "TRES": 6.140999508768973,
+          "objective_gap": 1.5678267573093763e-09
+        }
+      ],
+      "first_order_value": {
+        "mantra": 517.2672704858865,
+        "numpy": 517.2672719592309
+      }
+    },
+    {
+      "seed": 200,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -79.97275022827937,
+          "K": 0.29222845758423,
+          "TRES": 5.9102071170910495
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97274864271351,
+          "K": 0.2922460041271794,
+          "TRES": 5.910213375159595,
+          "objective_gap": 1.5855658546115592e-06
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97274861352913,
+          "K": 0.29224634410391737,
+          "TRES": 5.910225618637625,
+          "objective_gap": 1.6147502321928187e-06
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97274863423785,
+          "K": 0.2922455656168884,
+          "TRES": 5.910179140511594,
+          "objective_gap": 1.5940415210025094e-06
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97236800932967,
+          "K": 0.29222015497702947,
+          "TRES": 5.909682940936041,
+          "objective_gap": 0.0003822189496958117
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97236795631758,
+          "K": 0.2922201275167064,
+          "TRES": 5.909683336687506,
+          "objective_gap": 0.0003822719617829762
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97275022827937,
+          "K": 0.29222845758423,
+          "TRES": 5.9102071170910495,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97275022827937,
+          "K": 0.29222845758423,
+          "TRES": 5.9102071170910495,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97275022827944,
+          "K": 0.29222845758423277,
+          "TRES": 5.9102071170910495,
+          "objective_gap": -7.105427357601002e-14
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -76.8526781861462,
+          "K": 0.2611152480466431,
+          "TRES": 5.902644288191329,
+          "objective_gap": 3.1200720421331596
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -76.85096646396461,
+          "K": 0.261106857772937,
+          "TRES": 5.902665840041465,
+          "objective_gap": 3.121783764314756
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -79.96774535597088,
+          "K": 0.29224700680066434,
+          "TRES": 5.9095985258722905,
+          "objective_gap": 0.005004872308489894
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -80.17263579150631,
+          "K": 0.2922233116575217,
+          "TRES": 5.909812811905303,
+          "z": {
+            "K": -0.6106050674455947,
+            "TRES": -0.9829767473403339
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -80.11104560907923,
+          "K": 0.2925643819184486,
+          "TRES": 5.921842368705482,
+          "z": {
+            "K": -0.5838251297001943,
+            "TRES": -0.8518630618468913
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -81.35477592522412,
+          "K": 0.2923525811855215,
+          "TRES": 5.910336027616514,
+          "z": {
+            "K": -0.600455164892367,
+            "TRES": -0.9772740650765923
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.29278104946438577,
+          "TRES": 5.9283657429383885,
+          "z": {
+            "K": -0.566812965180549,
+            "TRES": -0.7807628832005278
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": true,
+          "objective": -32.3939737824527,
+          "K": 0.2904057134833381,
+          "TRES": 5.916237446684745,
+          "below_start": 31.48972484460519
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -32.399339044525945,
+          "K": 0.28482046290217855,
+          "TRES": 5.852516228147611,
+          "below_start": 31.495090106678436
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2501422865380827,
+          "TRES": 4.9162123440256185
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.27148777247625067,
+          "TRES": 5.9065991796881905
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.30535399989554934,
+          "TRES": 5.974538845052576
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -79.97275021837856,
+          "K": 0.292228458002954,
+          "TRES": 5.910207117039358,
+          "objective_gap": 9.900801956064242e-09
+        }
+      ],
+      "first_order_value": {
+        "mantra": 203.1331534486154,
+        "numpy": 203.13315512308785
+      }
+    },
+    {
+      "seed": 201,
+      "rows": [
+        {
+          "name": "rtr",
+          "judged": "reference",
+          "converged": true,
+          "objective": -103.0001329087896,
+          "K": 0.29585496607484624,
+          "TRES": 5.867595566784854
+        },
+        {
+          "name": "bfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00012969014979,
+          "K": 0.2958816713534399,
+          "TRES": 5.8676118192141224,
+          "objective_gap": 3.2186398044586895e-06
+        },
+        {
+          "name": "lbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00013002494592,
+          "K": 0.29585017615024395,
+          "TRES": 5.867569090393788,
+          "objective_gap": 2.8838436776368326e-06
+        },
+        {
+          "name": "rbfgs",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00013064026263,
+          "K": 0.2958416503098156,
+          "TRES": 5.867558852496332,
+          "objective_gap": 2.2685269698285992e-06
+        },
+        {
+          "name": "joint-simultaneous",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00003423986918,
+          "K": 0.2958489168870923,
+          "TRES": 5.867339693728923,
+          "objective_gap": 9.866892041543451e-05
+        },
+        {
+          "name": "joint-simultaneous (non-centered)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00003426675106,
+          "K": 0.2958489231692614,
+          "TRES": 5.867339805668587,
+          "objective_gap": 9.864203853737763e-05
+        },
+        {
+          "name": "saddle audit",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.0001329087896,
+          "K": 0.29585496607484624,
+          "TRES": 5.867595566784854,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "saddle escape",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.0001329087896,
+          "K": 0.29585496607484624,
+          "TRES": 5.867595566784854,
+          "objective_gap": 0.0
+        },
+        {
+          "name": "multistart",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00013297788762,
+          "K": 0.29585508484422635,
+          "TRES": 5.867595626476352,
+          "objective_gap": -6.909802152677003e-08
+        },
+        {
+          "name": "natural-gradient",
+          "judged": "budget",
+          "converged": false,
+          "objective": -99.53153221981002,
+          "K": 0.25955080091666544,
+          "TRES": 5.848073323570009,
+          "objective_gap": 3.4686006889795777
+        },
+        {
+          "name": "fisher",
+          "judged": "budget",
+          "converged": false,
+          "objective": -99.50061673737196,
+          "K": 0.2594015020636298,
+          "TRES": 5.848945732309,
+          "objective_gap": 3.499516171417639
+        },
+        {
+          "name": "euclidean",
+          "judged": "budget",
+          "converged": false,
+          "objective": -102.8724049422018,
+          "K": 0.2957932185468977,
+          "TRES": 5.854622310965959,
+          "objective_gap": 0.1277279665877984
+        },
+        {
+          "name": "AGQ, 3 nodes",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -103.15499631136113,
+          "K": 0.2958495557230953,
+          "TRES": 5.867138498669226,
+          "z": {
+            "K": -0.2938204869973084,
+            "TRES": -1.657494305773562
+          }
+        },
+        {
+          "name": "expected curvature",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -102.89600225498549,
+          "K": 0.29621069691366314,
+          "TRES": 5.87708475518558,
+          "z": {
+            "K": -0.26825438529636764,
+            "TRES": -1.5334112314857238
+          }
+        },
+        {
+          "name": "MAP under a prior on K",
+          "judged": "recovery",
+          "converged": true,
+          "objective": -104.38428794995447,
+          "K": 0.29593608814129035,
+          "TRES": 5.867678048659991,
+          "z": {
+            "K": -0.287694637435466,
+            "TRES": -1.6507632284605955
+          }
+        },
+        {
+          "name": "iterative two-stage",
+          "judged": "recovery",
+          "converged": false,
+          "objective": null,
+          "K": 0.2964565868616794,
+          "TRES": 5.887437398529089,
+          "z": {
+            "K": -0.2508472116412703,
+            "TRES": -1.4042583375345201
+          }
+        },
+        {
+          "name": "gage",
+          "judged": "search",
+          "converged": false,
+          "objective": -52.6130282706946,
+          "K": 0.2974871413567403,
+          "TRES": 5.916237446684745,
+          "below_start": 29.49234332353393
+        },
+        {
+          "name": "cma-es",
+          "judged": "search",
+          "converged": false,
+          "objective": -52.64536232944056,
+          "K": 0.2956223640599676,
+          "TRES": 5.722033222402681,
+          "below_start": 29.52467738227989
+        },
+        {
+          "name": "first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2270416361730502,
+          "TRES": 4.187916021896466
+        },
+        {
+          "name": "conditional first-order",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2264140039230392,
+          "TRES": 5.791490352222963
+        },
+        {
+          "name": "prior-moment, 3 nodes (additive twin)",
+          "judged": "law",
+          "converged": true,
+          "objective": null,
+          "K": 0.2982125008609939,
+          "TRES": 5.793836232202664
+        },
+        {
+          "name": "fit-pipeline (first-order, then Laplace)",
+          "judged": "same_optimum",
+          "converged": true,
+          "objective": -103.00013293885645,
+          "K": 0.2958549671706381,
+          "TRES": 5.8675955670612066,
+          "objective_gap": -3.00668574482188e-08
+        }
+      ],
+      "first_order_value": {
+        "mantra": 367.4516017397163,
+        "numpy": 367.45160305776034
+      }
+    }
+  ],
+  "gate6": {
+    "first-order": {
+      "decisions": "made at eta = 0 for every subject: the first-order law's own",
+      "named_subjects": 0
+    },
+    "conditional first-order": {
+      "decisions": "the law linearizes at each subject's mode and reads its residual variance at eta = 0; `decision_differences` names each subject whose decisions differ between the two (issue #326)",
+      "named_subjects": 9
+    }
+  }
+}

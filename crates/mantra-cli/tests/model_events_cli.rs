@@ -168,49 +168,24 @@ fn a_fit_of_a_threshold_trigger_records_its_transversality() {
     let _ = fs::remove_file(output);
 }
 
-/// Issue #326: the single-level `mantra fit` went straight to the library's fit without reading
-/// the events table, so these ran on a model with rules.
+/// Issue #326: `fit-pipeline` is taught model-triggered events, and every optimizer reaches the
+/// fitter on a model with rules (the one-subject fixture is too small to estimate Omega, which is
+/// what refuses here, by its own name).
 #[test]
-fn a_fit_outside_the_verified_table_is_refused_by_name() {
+fn the_pipeline_and_every_optimizer_reach_the_fitter_with_rules() {
     for optimizer in ["lbfgs", "bfgs", "natural-gradient"] {
         let result = run(
             "fit",
             MODEL,
             &["--optimizer", optimizer, "--no-uncertainty"],
         );
-        assert!(!result.status.success(), "{optimizer} ran");
         let error = String::from_utf8_lossy(&result.stderr);
         assert!(
-            error.contains(&format!("the `{optimizer}` optimizer"))
-                && error.contains("not verified with model-triggered events"),
-            "{error}"
+            !error.contains("not verified with model-triggered events")
+                && error.contains("fewer subjects than Omega has free parameters"),
+            "{optimizer}: {error}"
         );
     }
-    let prior = temporary_path("events-prior");
-    fs::write(
-        &prior,
-        serde_json::to_vec(&serde_json::json!({
-            "schema_version": "mantra.population-prior/v1alpha1",
-            "factors": [{"kind": "scalar", "parameter": "K", "measure": "natural",
-                         "family": {"kind": "normal", "mean": 0.3, "dispersion": {"sd": 0.1}},
-                         "support": "truncate_to_parameter_domain"}]
-        }))
-        .unwrap(),
-    )
-    .unwrap();
-    let result = run(
-        "fit",
-        MODEL,
-        &[
-            "--population-prior",
-            prior.to_str().unwrap(),
-            "--no-uncertainty",
-        ],
-    );
-    fs::remove_file(&prior).unwrap();
-    assert!(!result.status.success());
-    let error = String::from_utf8_lossy(&result.stderr);
-    assert!(error.contains("a population prior"), "{error}");
     let request = temporary_path("events-pipeline");
     fs::write(
         &request,
@@ -223,10 +198,9 @@ fn a_fit_outside_the_verified_table_is_refused_by_name() {
     .unwrap();
     let result = run("fit-pipeline", MODEL, &[request.to_str().unwrap()]);
     fs::remove_file(&request).unwrap();
-    assert!(!result.status.success());
     let error = String::from_utf8_lossy(&result.stderr);
     assert!(
-        error.contains("does not support a model with `model_events`"),
+        !error.contains("does not support a model with `model_events`"),
         "{error}"
     );
 }

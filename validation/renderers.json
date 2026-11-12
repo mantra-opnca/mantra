@@ -858,6 +858,25 @@
   ]
  },
  {
+  "script": "model_events_objectives.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": false
+ },
+ {
+  "script": "model_events_objectives.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/model_events/objectives/reports/objectives.json"
+  ]
+ },
+ {
   "script": "model_events_platelet.py",
   "args": [],
   "write": false,
