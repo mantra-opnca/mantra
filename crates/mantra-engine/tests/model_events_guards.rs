@@ -397,9 +397,23 @@ fn a_guard_decided_within_rounding_of_its_limit_is_refused_by_name() {
         .unwrap_err()
         .to_string();
     assert!(
-        message.contains("within rounding of zero") && message.contains("rule hold"),
+        message.contains("within the runtime policy's guard margin")
+            && message.contains("rule hold"),
         "{message}"
     );
+    // The margin is runtime policy (decision gate 1): a limit 1e-4 from the amount is decided at
+    // the default and refused under a margin of 1e-3.
+    let plan = load(&held_model(at_72.amount * (1.0 + 1e-4))).unwrap();
+    let subject = document_of(&held_events());
+    assert!(simulate_subject(&plan, &subject, &ETA, policy()).is_ok());
+    let wide = GenericOdeSolverPolicy {
+        guard_margin: 1e-3,
+        ..policy()
+    };
+    let message = simulate_subject(&plan, &subject, &ETA, wide)
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("guard margin 0.001"), "{message}");
 }
 
 // ---- Generated values that read the state ----

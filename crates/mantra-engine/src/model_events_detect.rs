@@ -273,7 +273,7 @@ pub(crate) fn decide_subject_in(
         loop {
             let at = map_for(&pending);
             let state = assessed_state(plan, subject, fixed, &at, &pending, &capture, &schedule)?;
-            let decision = decide_guard(plan, subject, fixed, &at, &pending, &state)?;
+            let decision = decide_guard(plan, subject, fixed, &at, &pending, &state, solver)?;
             log.guards.insert(pending.key, decision);
             total += 1;
             if total > 100 * MAX_FIRINGS {
@@ -508,10 +508,6 @@ fn assessed_state(
     }
 }
 
-/// A comparison's margin within this fraction of its sides' magnitude (at least one) is rounding:
-/// a guard whose outcome it would change is refused by name (issue #326, decision gate 1).
-pub(crate) const GUARD_MARGIN: f64 = 1e-6;
-
 /// Decides a pending guard from `state` and the registers in force (issue #326).
 fn decide_guard(
     plan: &ExecutableModelPlan,
@@ -520,6 +516,7 @@ fn decide_guard(
     random: &BTreeMap<SemanticId, ForwardValue>,
     pending: &PendingGuard,
     state: &[f64],
+    solver: GenericOdeSolverPolicy,
 ) -> Result<GuardDecision> {
     let rule = &plan.model_events.rules[pending.key.rule];
     let guard = rule.guard.as_ref().expect("a pending firing is guarded");
@@ -599,13 +596,15 @@ fn decide_guard(
         if guard.outcome(&flipped) == outcome {
             continue;
         }
-        if margin.abs() <= GUARD_MARGIN {
+        // Within the runtime policy's margin (issue #326, decision gate 1) the comparison is
+        // rounding.
+        if margin.abs() <= solver.guard_margin {
             return Err(MantraError::Unsupported(format!(
                 "subject {}: model event rule {}: its guard at {} is decided by a comparison \
-                 whose margin is {margin:e} of its sides, within rounding of zero, where the \
-                 guard's outcome changes; such a decision does not move smoothly with the \
-                 parameters and is refused (issue #326)",
-                subject.subject.0, rule.id.0, pending.time
+                 whose margin is {margin:e} of its sides, within the runtime policy's guard \
+                 margin {} of zero, where the guard's outcome changes; such a decision does not \
+                 move smoothly with the parameters and is refused (issue #326)",
+                subject.subject.0, rule.id.0, pending.time, solver.guard_margin
             )));
         }
         decisive = Some(decisive.map_or(margin.abs(), |least| least.min(margin.abs())));

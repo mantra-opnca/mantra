@@ -71,9 +71,10 @@ its instant before it acts, and the state as the actions there leave it otherwis
 two actions at one instant is refused); at a generated event, the state its jump leaves. A guard is
 read just before the rule's first event at that firing, with the registers in force there. `eq`
 compares literals and registers only. A comparison whose sides move with the parameters is decided
-by its margin `(lhs - rhs) / max(|lhs|, |rhs|, 1)`: within `1e-6` of zero where flipping it would
+by its margin `(lhs - rhs) / max(|lhs|, |rhs|, 1)`: within the guard margin (default `1e-6`) of zero where flipping it would
 change the guard's outcome, the decision is refused by name rather than made by rounding (decision
-gate 1 of issue #326; `mantra_engine`'s `GUARD_MARGIN`). The trace lists every guarded firing with its
+gate 1 of issue #326: runtime policy, `GenericOdeSolverPolicy::guard_margin`, `--guard-margin`,
+recorded in run bundles). The trace lists every guarded firing with its
 outcome and its smallest decisive margin (of the comparisons that alone would change the outcome).
 
 A `set` or a `breakpoint` may be at its trigger's own instant (`delay` 0): it sits immediately after

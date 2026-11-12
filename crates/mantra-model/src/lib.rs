@@ -27355,6 +27355,26 @@ pub struct GenericOdeSolverPolicy {
     /// serialized policy at its default.
     #[serde(default, skip_serializing_if = "GenericOdeBackendChoice::is_auto")]
     pub backend: GenericOdeBackendChoice,
+    /// The margin, as a fraction of a guard comparison's sides (at least one), within which a
+    /// decisive model-event guard comparison is refused by name (issue #326, decision gate 1):
+    /// within it the decision solve does not decide which way the comparison goes. Default
+    /// `1e-6`; omitted from a serialized policy at its default.
+    #[serde(
+        default = "default_guard_margin",
+        skip_serializing_if = "is_default_guard_margin"
+    )]
+    pub guard_margin: f64,
+}
+
+/// The default [`GenericOdeSolverPolicy::guard_margin`] (issue #326).
+pub const DEFAULT_GUARD_MARGIN: f64 = 1e-6;
+
+fn default_guard_margin() -> f64 {
+    DEFAULT_GUARD_MARGIN
+}
+
+fn is_default_guard_margin(margin: &f64) -> bool {
+    *margin == DEFAULT_GUARD_MARGIN
 }
 
 /// Which backend executes a `generic_ode` component (issue #139); see
@@ -27395,6 +27415,7 @@ impl Default for GenericOdeSolverPolicy {
             higher_order: GenericOdeSolverMethod::Bdf,
             tolerances: GenericOdeTolerances::default(),
             backend: GenericOdeBackendChoice::Auto,
+            guard_margin: DEFAULT_GUARD_MARGIN,
         }
     }
 }

@@ -677,7 +677,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `guard` (DNF over `gt`/`ge`/`eq`) reads literals, parameters, registers and `assessed` (an endpoint's
   prediction from the state as the trigger leaves it), decided in time order by the decision pass
   (`model_events_detect::decide_subject`, one value-only solve per crossing and per guard instant), and refused by
-  name where a margin within `GUARD_MARGIN` (1e-6) would flip it; a `set` or breakpoint may sit at its trigger's
+  name where a margin within the runtime policy's `guard_margin` (default 1e-6, `--guard-margin`) would flip it; a `set` or breakpoint may sit at its trigger's
   instant (the total order gains the trigger record's place). A generated dose value may read the state with a
   declared `state_read` (`at_trigger`, captured where the solve applies the trigger; `before_application`, read
   inside the jump at its moving instant), exact at every order. On a group-level plan the decisions are made on

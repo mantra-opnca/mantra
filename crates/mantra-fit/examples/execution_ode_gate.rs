@@ -201,6 +201,7 @@ fn rosenbrock(rtol: f64) -> GenericOdeSolverPolicy {
         higher_order: GenericOdeSolverMethod::Rodas4Jet,
         tolerances: tolerances(rtol),
         backend: GenericOdeBackendChoice::Integrator,
+        guard_margin: mantra_model::DEFAULT_GUARD_MARGIN,
     }
 }
 
@@ -214,6 +215,7 @@ fn every_order(method: GenericOdeSolverMethod, rtol: f64) -> GenericOdeSolverPol
         tolerances: tolerances(rtol),
         // The gate measures the integrator's steppers, also on a model proved affine (#139).
         backend: GenericOdeBackendChoice::Integrator,
+        guard_margin: mantra_model::DEFAULT_GUARD_MARGIN,
     }
 }
 

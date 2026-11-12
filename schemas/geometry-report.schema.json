@@ -605,6 +605,11 @@
           "$ref": "#/$defs/GenericOdeSolverMethod",
           "default": "bdf"
         },
+        "guard_margin": {
+          "description": "The margin, as a fraction of a guard comparison's sides (at least one), within which a\ndecisive model-event guard comparison is refused by name (issue #326, decision gate 1):\nwithin it the decision solve does not decide which way the comparison goes. Default\n`1e-6`; omitted from a serialized policy at its default.",
+          "format": "double",
+          "type": "number"
+        },
         "higher_order": {
           "$ref": "#/$defs/GenericOdeSolverMethod",
           "default": "bdf"

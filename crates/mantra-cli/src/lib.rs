@@ -72,6 +72,11 @@ pub struct Cli {
     /// solver and tolerance flags apply only where the integrator runs.
     #[arg(long, global = true, value_name = "BACKEND")]
     generic_ode_backend: Option<String>,
+    /// The margin, as a fraction of a comparison's sides (at least one), within which a
+    /// model-event guard's decisive comparison is refused by name (issue #326): runtime policy,
+    /// recorded in run bundles. Default `1e-6`. Must be positive and below `1e-2`.
+    #[arg(long, global = true, value_name = "MARGIN")]
+    guard_margin: Option<f64>,
     /// Absolute error tolerance of every `generic_ode` solve. Default `1e-10`. Must be positive.
     #[arg(long, global = true, value_name = "ATOL")]
     generic_ode_atol: Option<f64>,
@@ -737,6 +742,13 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
             Some("integrator") => model::GenericOdeBackendChoice::Integrator,
             Some(other) => {
                 anyhow::bail!("--generic-ode-backend must be `auto` or `integrator`, got `{other}`")
+            }
+        },
+        guard_margin: match cli.guard_margin {
+            None => defaults.guard_margin,
+            Some(margin) if margin > 0.0 && margin < 1e-2 => margin,
+            Some(margin) => {
+                anyhow::bail!("--guard-margin must be positive and below 1e-2, got {margin}")
             }
         },
     })
