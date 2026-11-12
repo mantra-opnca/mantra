@@ -340,6 +340,20 @@ pub(crate) struct LocatedRoot {
     pub rule: usize,
     pub time: f64,
     pub status: GeneratedStatus,
+    /// The crossing's transversality, where the decision pass located it (issue #326).
+    pub transversality: Option<f64>,
+}
+
+/// A located threshold crossing as the trace states it (issue #326).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct CrossingRecord {
+    pub rule: String,
+    pub time: f64,
+    /// Its rate times the subject's span over the threshold's scale: a crossing at or below
+    /// `1e-6` is tangential and refused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transversality: Option<f64>,
+    pub status: GeneratedStatus,
 }
 
 /// One subject's generated events, in the total order.
@@ -481,6 +495,7 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
         )?;
         for firing in firings.iter() {
             if matches!(firing.lazy, Some(LazyBase::Root { .. })) {
+                let firing_index = roots.iter().filter(|r| r.rule == rule.position).count();
                 roots.push(LocatedRoot {
                     rule: rule.position,
                     time: firing.time.value(),
@@ -489,6 +504,11 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
                     } else {
                         GeneratedStatus::Applied
                     },
+                    transversality: decisions
+                        .transversality
+                        .get(rule.position)
+                        .and_then(|rates| rates.get(firing_index))
+                        .copied(),
                 });
             }
         }
@@ -1604,6 +1624,15 @@ pub struct SubjectModelEvents {
     /// Every guarded firing's decision (issue #326), in rule order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<GuardRecord>,
+    /// Every located threshold crossing (issue #326), in rule order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crossings: Vec<CrossingRecord>,
+    /// The smallest transversality of a crossing and the smallest decisive margin of a guard:
+    /// how far the subject's decisions are from the refusal bands (issue #326).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_transversality: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_guard_margin: Option<f64>,
 }
 
 /// The declared rules, in order, as the trace names them.
@@ -1714,6 +1743,26 @@ pub fn trace_population(
                     applied,
                     beyond_horizon: events.len() - applied,
                     events,
+                    min_transversality: schedule
+                        .roots
+                        .iter()
+                        .filter_map(|root| root.transversality)
+                        .reduce(f64::min),
+                    min_guard_margin: schedule
+                        .guards
+                        .iter()
+                        .filter_map(|guard| guard.margin)
+                        .reduce(f64::min),
+                    crossings: schedule
+                        .roots
+                        .iter()
+                        .map(|root| CrossingRecord {
+                            rule: plan.model_events.rules[root.rule].id.0.clone(),
+                            time: root.time,
+                            transversality: root.transversality,
+                            status: root.status,
+                        })
+                        .collect(),
                     guards: schedule.guards,
                 });
             }
@@ -1729,6 +1778,9 @@ pub fn trace_population(
                     beyond_horizon: 0,
                     events: Vec::new(),
                     guards: Vec::new(),
+                    crossings: Vec::new(),
+                    min_transversality: None,
+                    min_guard_margin: None,
                 });
             }
         }

@@ -1,0 +1,77 @@
+{
+  "schema": "mantra.validation.model-events-decision-recovery/v1",
+  "mode": "smoke",
+  "subjects": 40,
+  "z_bound": 3.0,
+  "refusal_band": 1e-06,
+  "scenarios": {
+    "threshold": {
+      "truth": {
+        "K": 0.3,
+        "LEV": 20.0,
+        "SIGMA_PROP": 0.1,
+        "omega_ETA_K": 0.04,
+        "omega_ETA_L": 0.01
+      },
+      "replicates": [
+        {
+          "seed": 326,
+          "converged": true,
+          "qualified": true,
+          "objective": 734.4021642148518,
+          "min_transversality": 4.31025342867442,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.3004071745583136,
+            "sd": 0.010354620744614938,
+            "z": 0.03932298133906878,
+            "relative_error": 0.0013572485277120925
+          },
+          "LEV": {
+            "estimate": 18.837711591019563,
+            "sd": 0.7410519866416778,
+            "z": -1.568430325985268,
+            "relative_error": -0.05811442044902186
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09801002796802778,
+            "sd": 0.0033164886015769977,
+            "z": -0.6000237814856312,
+            "relative_error": -0.01989972031972223
+          }
+        }
+      ]
+    },
+    "guard": {
+      "truth": {
+        "K": 0.05,
+        "SIGMA_PROP": 0.1,
+        "omega_ETA_K": 0.01
+      },
+      "replicates": [
+        {
+          "seed": 326,
+          "converged": true,
+          "qualified": true,
+          "objective": 395.10906667019566,
+          "min_transversality": null,
+          "min_guard_margin": 0.26149423146630285,
+          "applied": 160,
+          "K": {
+            "estimate": 0.04902377304343985,
+            "sd": 0.0009100528305151365,
+            "z": -1.0727145983465154,
+            "relative_error": -0.019524539131203084
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10225943257954465,
+            "sd": 0.0034639158634425338,
+            "z": 0.6522769803361086,
+            "relative_error": 0.0225943257954464
+          }
+        }
+      ]
+    }
+  }
+}

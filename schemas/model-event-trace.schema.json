@@ -1,5 +1,34 @@
 {
   "$defs": {
+    "CrossingRecord": {
+      "description": "A located threshold crossing as the trace states it (issue #326).",
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/GeneratedStatus"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "transversality": {
+          "description": "Its rate times the subject's span over the threshold's scale: a crossing at or below\n`1e-6` is tangential and refused.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "time",
+        "status"
+      ],
+      "type": "object"
+    },
     "GeneratedEventRecord": {
       "description": "One generated event as the trace states it.",
       "properties": {
@@ -264,6 +293,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "crossings": {
+          "description": "Every located threshold crossing (issue #326), in rule order.",
+          "items": {
+            "$ref": "#/$defs/CrossingRecord"
+          },
+          "type": "array"
+        },
         "emitted": {
           "format": "uint",
           "minimum": 0,
@@ -281,6 +317,21 @@
             "$ref": "#/$defs/GuardRecord"
           },
           "type": "array"
+        },
+        "min_guard_margin": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_transversality": {
+          "description": "The smallest transversality of a crossing and the smallest decisive margin of a guard:\nhow far the subject's decisions are from the refusal bands (issue #326).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "random_effects": {
           "description": "The random effects the schedule was resolved at.",

@@ -6,7 +6,6 @@
 //! generated events (`docs/model-events.md`); everything else is refused by name.
 
 use mantra_engine::LatentStructure;
-use mantra_model::model_events::{CompiledTrigger, ModelEventRule, ModelEventTrigger};
 use mantra_model::quadrature::ApproximationKind;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
@@ -34,26 +33,9 @@ pub fn check_model_events_fit(
     if plan.model_events.is_empty() {
         return Ok(());
     }
-    if plan
-        .model_events
-        .rules
-        .iter()
-        .any(|rule| matches!(rule.trigger, CompiledTrigger::Threshold { .. }))
-    {
-        return Err(refuse(
-            "a fit with a threshold trigger, whose crossing is located by root finding",
-        ));
-    }
-    if plan
-        .model_events
-        .rules
-        .iter()
-        .any(|rule| rule.guard.is_some())
-    {
-        return Err(refuse(
-            "a fit with a guarded rule, whose decision is read from the trajectory",
-        ));
-    }
+    // Thresholds and guards are decided on the trajectory at each evaluation; a trial whose
+    // decision falls in a refusal band (a tangential crossing, a near-zero guard margin) is a
+    // refused trial named in the trace, and a start in one is the fit's error (issue #326).
     if structure != LatentStructure::SingleLevel {
         return Err(refuse(&format!("the fit of a {} plan", structure.name())));
     }
@@ -102,26 +84,4 @@ pub fn check_model_events_fit_on(
     }
     let structure = mantra_engine::latent_structure(plan, entry_point)?;
     check_model_events_fit(optimizer, plan, structure, config)
-}
-
-/// The trigger part of the table, read from the declared rules before a plan is compiled (the
-/// CLI checks a command's model on load): `None` when every trigger is verified for a fit.
-pub fn unverified_fit_trigger(rules: &[ModelEventRule]) -> Option<String> {
-    rules
-        .iter()
-        .find(|rule| {
-            matches!(rule.trigger, ModelEventTrigger::Threshold { .. }) || rule.guard.is_some()
-        })
-        .map(|rule| {
-            let what = if rule.guard.is_some() {
-                "a guard, whose decision is read from the trajectory"
-            } else {
-                "a threshold trigger, whose crossing is located by root finding"
-            };
-            format!(
-                "rule `{}` has {what}; a fit with one is not verified with model-triggered events \
-                 (issues #194, #326)",
-                rule.id.0
-            )
-        })
 }

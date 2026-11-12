@@ -1592,6 +1592,147 @@ fn the_located_crossings_equal_the_oracles_closed_form() {
     }
 }
 
+/// Issue #326: each decision round stops at the crossings found before it, and the solve may reach
+/// such a stop a rounding short of the threshold. The round then saw no sign change there and
+/// refused the subject ("a crossing located in an earlier round was not found again"); a segment
+/// that begins at a known crossing is that crossing. Found by a scan of 16 800 points of the
+/// decision study's threshold model, three of which failed; this is one of them.
+#[test]
+fn a_known_crossing_reached_a_rounding_short_of_the_threshold_is_found_again() {
+    let mut model: Value = serde_json::from_slice(THRESHOLD).unwrap();
+    let science = &mut model["scientific_model"];
+    science["parameters"][0]["value"] = json!(0.42);
+    science["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "LEV", "value": 12.0, "unit": {"symbol": "mg"},
+                     "domain": "positive", "role": "structural"}));
+    science["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "LEV_i", "unit": {"symbol": "mg"},
+                     "expression": {"op": "multiply", "args": [
+                         {"op": "fixed", "id": "LEV"},
+                         {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_T"}}]}}));
+    science["model_events"][0]["trigger"]["threshold"] =
+        json!({"source": "individual", "id": "LEV_i"});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let mut records = vec![dose_record(0.0, 100.0, 0)];
+    for (row, time) in [
+        0.5, 1.0, 2.0, 3.0, 4.5, 6.5, 8.5, 11.0, 13.5, 16.0, 19.0, 23.0,
+    ]
+    .iter()
+    .enumerate()
+    {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 5.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let rows = simulate_subject(
+        &plan,
+        &subject,
+        &[-0.372, -0.344],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    assert_eq!(rows.len(), 12);
+}
+
+/// Issue #326: a crossing located a rounding after an observation (here at 1.0000000000000002 h,
+/// against a record at 1 h) cannot be ordered with the record by the decision solve, whose
+/// accuracy is far coarser; the second-order solve was left a segment of no length and failed with
+/// the integrator's own words. It is a tie with the record, refused by name in every carrier. The
+/// point is the one a grazing fit's mode search reached (`validation/model_events`, "Grazing").
+#[test]
+fn a_crossing_within_the_solves_accuracy_of_a_record_ties_with_it() {
+    let mut model: Value = serde_json::from_slice(include_bytes!(
+        "../../../validation/model_events/fixtures/threshold_rising.model.json"
+    ))
+    .unwrap();
+    let science = &mut model["scientific_model"];
+    science["parameters"] = json!([
+        {"id": "KA", "value": 1.1998847200842828, "unit": {"symbol": "1/h"},
+         "domain": "positive", "role": "structural"},
+        {"id": "KE", "value": 0.30001335742159296, "unit": {"symbol": "1/h"},
+         "domain": "positive", "role": "structural"},
+        {"id": "LEV", "value": 60.03779038385385, "unit": {"symbol": "mg"},
+         "domain": "positive", "role": "structural"},
+        {"id": "SIGMA_PROP", "value": 0.10001242677604906, "unit": {"symbol": "1"},
+         "domain": "nonnegative", "role": "residual"}]);
+    science["random_effects"] =
+        json!([{"id": "IIV", "effects": ["ETA_K"], "covariance": [[0.04]]}]);
+    science["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "LEV_i", "unit": {"symbol": "mg"},
+                     "expression": {"op": "fixed", "id": "LEV"}}));
+    science["model_events"][0]["trigger"]["threshold"] =
+        json!({"source": "individual", "id": "LEV_i"});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let mut records = vec![
+        json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+                                  "kind": "dose", "administration": "extravascular",
+                                  "amount": 100.0}),
+    ];
+    for (row, time) in [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0]
+        .iter()
+        .enumerate()
+    {
+        records.push(
+            json!({"subject": "1", "time": time, "order": 1, "source_row": row + 1,
+                            "kind": "observation", "value": 30.0}),
+        );
+    }
+    let mut document: Value = serde_json::from_slice(EVENTS).unwrap();
+    document["records"] = json!(records);
+    let document: CanonicalEventDocument = serde_json::from_value(document).unwrap();
+    let subject = compile_event_document(&document)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let eta = [-0.1496994882154251];
+    let errors = [
+        simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).map(|_| ()),
+        simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .map(|_| ()),
+        simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .map(|_| ()),
+    ];
+    for error in errors {
+        let error = error.unwrap_err().to_string();
+        assert!(
+            error.contains("ties with the record") && error.contains("source row 2"),
+            "{error}"
+        );
+    }
+}
+
 #[test]
 fn a_once_rule_fires_at_its_first_crossing_only() {
     let plan = threshold_variant(|rule| rule["lifecycle"] = json!("once"));

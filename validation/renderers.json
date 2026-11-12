@@ -820,6 +820,25 @@
   "write": false
  },
  {
+  "script": "model_events_decision_recovery.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": false
+ },
+ {
+  "script": "model_events_decision_recovery.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/model_events/reports/decision_recovery.json"
+  ]
+ },
+ {
   "script": "model_events_platelet.py",
   "args": [],
   "write": false,

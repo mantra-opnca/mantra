@@ -1,6 +1,6 @@
 //! Issue #194: the CLI surface of model-triggered events. `mantra model-events` writes the trace,
 //! the commands taught events carry the generated events' counts in their results, and every other
-//! command (and a fit of a threshold trigger) refuses a model with rules by name.
+//! command refuses a model with rules by name.
 
 use serde_json::Value;
 use std::fs;
@@ -107,15 +107,65 @@ fn a_command_not_taught_events_refuses_by_name() {
     );
 }
 
+/// Issue #326: a fit of a threshold trigger runs, and its result says how far each crossing at
+/// the estimates and modes is from the tangency band.
 #[test]
-fn a_fit_of_a_threshold_trigger_is_refused_by_name() {
-    let result = run("fit", THRESHOLD, &[]);
-    assert!(!result.status.success());
-    let error = String::from_utf8_lossy(&result.stderr);
+fn a_fit_of_a_threshold_trigger_records_its_transversality() {
+    let events = temporary_path("threshold-events");
+    let mut records = Vec::new();
+    for subject in 1..=4 {
+        records.push(
+            serde_json::json!({"subject": subject.to_string(), "time": 0.0,
+            "order": 0, "source_row": records.len(), "kind": "dose", "administration": "iv",
+            "amount": 100.0}),
+        );
+        // The fixture's own predictions at its values (a 60 mg dose each time `A` falls to 20),
+        // a few percent apart by subject: data the model fits.
+        let predicted = [
+            74.0818, 54.8812, 30.1194, 66.1196, 26.8822, 43.718, 71.0976, 63.4561,
+        ];
+        for (time, prediction) in [1.0, 2.0, 4.0, 6.0, 9.0, 12.0, 15.0, 20.0]
+            .into_iter()
+            .zip(predicted)
+        {
+            let value: f64 = prediction * (1.0 + 0.03 * (f64::from(subject) - 2.5));
+            records.push(
+                serde_json::json!({"subject": subject.to_string(), "time": time,
+                "order": 1, "source_row": records.len(), "kind": "observation",
+                "value": value}),
+            );
+        }
+    }
+    fs::write(
+        &events,
+        serde_json::json!({"schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "records": records})
+        .to_string(),
+    )
+    .unwrap();
+    let output = temporary_path("threshold-fit");
+    let result = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["fit", THRESHOLD])
+        .arg(&events)
+        .args(["--max-iterations", "2", "--no-uncertainty", "--output"])
+        .arg(&output)
+        .output()
+        .unwrap();
     assert!(
-        error.contains("threshold trigger") && error.contains("#194"),
-        "{error}"
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
     );
+    let fitted: Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+    let summary = &fitted["model_events"];
+    assert!(
+        summary["min_transversality"].as_f64().unwrap() > 1e-6,
+        "{summary}"
+    );
+    let _ = fs::remove_file(events);
+    let _ = fs::remove_file(output);
 }
 
 /// Issue #326: the single-level `mantra fit` went straight to the library's fit without reading

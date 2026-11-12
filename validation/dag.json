@@ -2324,6 +2324,13 @@
    "after": [
     352
    ]
+  },
+  {
+   "command": "python3 validation/scripts/model_events_decision_recovery.py . --mode smoke",
+   "seconds": 300.0,
+   "after": [
+    353
+   ]
   }
  ],
  "epilogue": [

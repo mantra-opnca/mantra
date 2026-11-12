@@ -1266,6 +1266,13 @@ covariate-trajectories-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_trajectories_evidence.py . --page recovery --mode full
     python3 validation/scripts/render_covariate_trajectories.py . --page recovery --mode full
 
+# On demand (issue #326): recovery through decisions read from the trajectory, the full tier, eight
+# replicates of a threshold and a guard fit and the grazing study, validation/model_events/README.md. About 3 min.
+# Run it on a clean tree (`just on-demand model-events-decision-recovery`) and commit the report.
+model-events-decision-recovery:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/model_events_decision_recovery.py . --mode full
+
 # Replicated recovery of a switch instant that moves with the parameters (issue #303, Stage 7),
 # the smoke tier: one replicate per arm, validation/clocks/replicates/README.smoke.md. About 70 s.
 clocks-replicates-smoke:
@@ -1829,6 +1836,9 @@ validation-serial:
     ./target/release/mantra model-events validation/model_events/fixtures/rescue.model.json validation/model_events/fixtures/rescue.events.json --output validation/model_events/reports/rescue_trace.json
     # Issue #194, stage 2: recovery of a model-computed rescue time by `mantra fit` from a perturbed start.
     python3 validation/scripts/model_events_recovery.py .
+    # Issue #326: recovery through decisions read from the trajectory (a threshold, a guard), the
+    # smoke tier: one replicate each, validation/model_events/README.smoke.md.
+    python3 validation/scripts/model_events_decision_recovery.py . --mode smoke
     python3 validation/scripts/generate_objective_decomposition_fixtures.py . --check
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint_likelihood_contributions/reports/evaluation.json
     ./target/release/mantra evaluate-population validation/multi_endpoint_likelihood_contributions/fixtures/three_endpoint.model.json validation/multi_endpoint_likelihood_contributions/fixtures/with_failing_subject.events.json --capture-failures --output validation/multi_endpoint_likelihood_contributions/reports/evaluation_with_failure.json

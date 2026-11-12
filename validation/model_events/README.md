@@ -90,16 +90,16 @@ plus the hysteresis, which on a decay is at the rescue dose or never.
 <!-- generated:model-events-threshold:begin -->
 | threshold rule | value | d/dETA_K | d2/dETA_K2 |
 |---|---:|---:|---:|
-| a 60 mg dose each time `A` falls to 20 | 9.02e-09 | 6.69e-09 | 7.87e-09 |
+| a 60 mg dose each time `A` falls to 20 | 9.26e-09 | 7.15e-09 | 8.34e-09 |
 | 10 mg into the central compartment each time it rises through 20 | 5.99e-10 | 3.70e-10 | 2.44e-09 |
 
 Relative to the largest magnitude on the grid; the derivatives of the closed form are Richardson-extrapolated central differences. The crossing's time is `ln(5)/k` and the state just after it is 80, so `d(tau)/dETA_K = -tau`.
 
 | rescue delay (h) | hysteresis (mg) | events the engine applies (h) | max abs error to closed form |
 |---:|---:|---|---:|
-| 0 | 0 | 4.854265, 9.035502, 13.216739, 17.397976 | 4.30e-08 |
-| 3 | 0 | 7.854265, 14.518461 | 2.26e-08 |
-| 3 | 10 | 7.854265, 14.518461 | 2.26e-08 |
+| 0 | 0 | 4.854265, 9.035502, 13.216739, 17.397976 | 4.46e-08 |
+| 3 | 0 | 7.854265, 14.518461 | 2.28e-08 |
+| 3 | 10 | 7.854265, 14.518461 | 2.28e-08 |
 | 3 | 100 | 7.854265 | 1.27e-08 |
 <!-- generated:model-events-threshold:end -->
 
@@ -118,13 +118,14 @@ of the state's scale at its tightened `rtol` of `1e-10`) does not decide whether
 | case | located (h) | closed form (h) | pair or jump to crossing (h) | relative residual |
 |---|---|---|---:|---:|
 | rising and falling crossings of a level 1e-5 below the central peak | 1.474063, 1.488243 | 1.474063, 1.488243 | 0.0142 | 1.32e-09 |
-| falling crossings of 25 mg; 6.3 mg into the central compartment at 6 h | 5.121030, 6.011945 | 5.121030, 6.011945 | 0.0119 | 1.95e-10 |
+| falling crossings of 25 mg; 6.3 mg into the central compartment at 6 h | 5.121030, 6.011945 | 5.121030, 6.011945 | 0.0119 | 1.90e-10 |
 
 The old scan's cell on this 12 h course was 12/256 = 0.047 h: the close pair, and the jump and the crossing after it, each lie inside one cell. The residual is the closed-form amount at the located time against the level, relative to the level: near the peak the slope is small and the time is ill conditioned, so this, not the time, is what the solve's accuracy bounds. A level 1e-12 below the peak is refused: "unsupported feature: subject 1: model event rule up: the function touches the threshold at about 1.4811402658139132 without crossing it; a tangential crossing is refused (issue #194)"
 <!-- generated:model-events-detection:end -->
 
 A crossing whose rate vanishes against the function's scale and a function that jumps across the
-threshold at a record are refused by name, and a fit of a model with a threshold is refused.
+threshold at a record are refused by name. A fit of a model with a threshold or a guard is the
+subject of "Recovery through decisions" below.
 
 ## Beside the model's dose values and processed values (issue #326)
 
@@ -255,6 +256,135 @@ cannot say whether a 95% interval covers 95% of the time.
 8 replicates of 40 subjects. Every fit converged: True; uncertainty reports qualified: 6 of 8 (the others stopped at the trust region's plateau with the gradient above its tolerance, which a fit resolved only to an integrator's tolerance can do, and are unqualified by name). The control without the rescue rule has an objective 718.6 higher on the first replicate's data. Bounds: |z| at most 3, mean relative error at most 3% (K) and 2% (TRES), control gap at least 50.
 <!-- generated:model-events-recovery:end -->
 
+## Recovery through decisions (issue #326)
+
+A fit of a model whose events depend on the trajectory: each evaluation decides them on its own
+point's trajectory (every conditional-mode iterate included), a decision adds no derivative term,
+and the timing derivatives of a located crossing are the exact ones shown above.
+`validation/scripts/model_events_decision_recovery.py` simulates each population from closed forms
+with NumPy and fits it with `mantra fit` (`rtr`, `LaplaceContinuous`) from a perturbed start: a
+falling threshold at a subject-level `LEV exp(ETA_L)` with one 60 mg rescue, and the monitored
+regimen of the guard tests (visits at 24, 60 and 96 h, a hold above 4.25 mg, a stepped-down
+resume). A decision is piecewise constant in the parameters, so the objective jumps where one
+changes: a rescue that moves across an observation time moves that observation by 60 mg, and a
+flipped hold changes every later dose. The designs keep both away from where the fit goes (no
+observation between 2.5 and 12 h, where the crossings are; the guard's decisions are the same for
+every `k` from 0.031 to 0.08). Each result states its smallest crossing transversality and decisive
+guard margin at the estimates and modes. Every commit runs one replicate of each
+([`README.smoke.md`](README.smoke.md)); the full study is `just on-demand
+model-events-decision-recovery`.
+
+<!-- model-events-decision-recovery:start -->
+| scenario | seed | parameter | truth | estimate | SE | z | converged | smallest transversality | smallest decisive margin |
+|---|---:|---|---:|---:|---:|---:|---|---:|---:|
+| threshold | 326 | K | 0.3 | 0.3004 | 0.01 | +0.04 | yes | 4.31 | - |
+| threshold | 326 | LEV | 20 | 18.84 | 0.74 | -1.57 | yes | 4.31 | - |
+| threshold | 326 | SIGMA_PROP | 0.1 | 0.09801 | 0.0033 | -0.60 | yes | 4.31 | - |
+| threshold | 327 | K | 0.3 | 0.3001 | 0.0079 | +0.01 | yes | 5.07 | - |
+| threshold | 327 | LEV | 20 | 19.74 | 0.79 | -0.32 | yes | 5.07 | - |
+| threshold | 327 | SIGMA_PROP | 0.1 | 0.1012 | 0.0034 | +0.34 | yes | 5.07 | - |
+| threshold | 328 | K | 0.3 | 0.3043 | 0.008 | +0.54 | yes | 5.02 | - |
+| threshold | 328 | LEV | 20 | 19.94 | 0.71 | -0.08 | yes | 5.02 | - |
+| threshold | 328 | SIGMA_PROP | 0.1 | 0.1013 | 0.0033 | +0.40 | yes | 5.02 | - |
+| threshold | 329 | K | 0.3 | 0.2955 | 0.0094 | -0.48 | yes | 3.92 | - |
+| threshold | 329 | LEV | 20 | 19.53 | 0.63 | -0.76 | yes | 3.92 | - |
+| threshold | 329 | SIGMA_PROP | 0.1 | 0.1034 | 0.0034 | +1.02 | yes | 3.92 | - |
+| threshold | 330 | K | 0.3 | 0.3105 | 0.0093 | +1.13 | yes | 5.27 | - |
+| threshold | 330 | LEV | 20 | 19.89 | 0.74 | -0.16 | yes | 5.27 | - |
+| threshold | 330 | SIGMA_PROP | 0.1 | 0.09715 | 0.0033 | -0.87 | yes | 5.27 | - |
+| threshold | 331 | K | 0.3 | 0.29 | 0.006 | -1.67 | yes | 5.2 | - |
+| threshold | 331 | LEV | 20 | 19.71 | 0.72 | -0.40 | yes | 5.2 | - |
+| threshold | 331 | SIGMA_PROP | 0.1 | 0.09633 | 0.0032 | -1.13 | yes | 5.2 | - |
+| threshold | 332 | K | 0.3 | 0.2945 | 0.0097 | -0.57 | yes | 4.63 | - |
+| threshold | 332 | LEV | 20 | 20.11 | 0.65 | +0.17 | yes | 4.63 | - |
+| threshold | 332 | SIGMA_PROP | 0.1 | 0.1006 | 0.0033 | +0.18 | yes | 4.63 | - |
+| threshold | 333 | K | 0.3 | 0.2971 | 0.0096 | -0.31 | yes | 5.05 | - |
+| threshold | 333 | LEV | 20 | 19.99 | 0.74 | -0.02 | yes | 5.05 | - |
+| threshold | 333 | SIGMA_PROP | 0.1 | 0.1012 | 0.0034 | +0.36 | yes | 5.05 | - |
+| guard | 326 | K | 0.05 | 0.04902 | 0.00091 | -1.07 | yes | - | 0.261 |
+| guard | 326 | SIGMA_PROP | 0.1 | 0.1023 | 0.0035 | +0.65 | yes | - | 0.261 |
+| guard | 327 | K | 0.05 | 0.05011 | 0.00081 | +0.13 | yes | - | 0.301 |
+| guard | 327 | SIGMA_PROP | 0.1 | 0.09916 | 0.0034 | -0.25 | yes | - | 0.301 |
+| guard | 328 | K | 0.05 | 0.05108 | 0.00074 | +1.45 | yes | - | 0.319 |
+| guard | 328 | SIGMA_PROP | 0.1 | 0.09985 | 0.0034 | -0.05 | yes | - | 0.319 |
+| guard | 329 | K | 0.05 | 0.04933 | 0.00078 | -0.86 | yes | - | 0.352 |
+| guard | 329 | SIGMA_PROP | 0.1 | 0.1027 | 0.0035 | +0.77 | yes | - | 0.352 |
+| guard | 330 | K | 0.05 | 0.05091 | 0.00073 | +1.25 | yes | - | 0.339 |
+| guard | 330 | SIGMA_PROP | 0.1 | 0.1015 | 0.0034 | +0.43 | yes | - | 0.339 |
+| guard | 331 | K | 0.05 | 0.04962 | 0.00064 | -0.59 | yes | - | 0.361 |
+| guard | 331 | SIGMA_PROP | 0.1 | 0.0971 | 0.0033 | -0.88 | yes | - | 0.361 |
+| guard | 332 | K | 0.05 | 0.04958 | 0.00085 | -0.50 | yes | - | 0.3 |
+| guard | 332 | SIGMA_PROP | 0.1 | 0.09964 | 0.0034 | -0.11 | yes | - | 0.3 |
+| guard | 333 | K | 0.05 | 0.04877 | 0.0008 | -1.54 | yes | - | 0.32 |
+| guard | 333 | SIGMA_PROP | 0.1 | 0.1001 | 0.0034 | +0.04 | yes | - | 0.32 |
+
+40 subjects per replicate, 8 replicate(s) per scenario. Each estimate lies within 3 standard errors of the truth and every decision at the estimates and modes stays out of its refusal band (1e-06).
+<!-- model-events-decision-recovery:end -->
+
+### Grazing
+
+The full tier also places a rising threshold (an oral dose, a 10 mg IV rescue where the central
+amount rises through `LEV`) at the peak. First the objective of one subject through the level where
+its peak at the conditional mode just reaches the threshold, bisected to the switch; then fits of
+40 subjects whose peaks straddle the threshold, from a perturbed start and from the truth. A subject
+whose conditional mode sits where a decision changes (its peak at the threshold, or its crossing at
+an observation time) has no Laplace term there: its mode search converges onto the jump, meets a
+touch or a tie with the record, and the evaluation fails by name.
+
+<!-- model-events-grazing:start -->
+| level (mg) | objective | rescues applied | transversality |
+|---:|---:|---:|---:|
+| 60.000 | 21.7285 | 1 | 2.9 |
+| 60.175 | 21.7291 | 1 | 2.78 |
+| 60.350 | 21.7298 | 1 | 2.66 |
+| 60.525 | 21.7305 | 1 | 2.54 |
+| 60.700 | 21.7313 | 1 | 2.42 |
+| 60.875 | 21.7321 | 1 | 2.3 |
+| 61.049 | 21.7330 | 1 | 2.17 |
+| 61.224 | 21.7338 | 1 | 2.04 |
+| 61.399 | 21.7347 | 1 | 1.91 |
+| 61.574 | 21.7356 | 1 | 1.76 |
+| 61.749 | 21.7364 | 1 | 1.62 |
+| 61.924 | 21.7371 | 1 | 1.46 |
+| 62.099 | 21.7376 | 1 | 1.3 |
+| 62.274 | 21.7374 | 1 | 1.11 |
+| 62.449 | 21.7358 | 1 | 0.907 |
+| 62.624 | 21.7310 | 1 | 0.656 |
+| 62.798 | 21.7922 | 1 | 0.286 |
+| 62.973 | 23.1754 | 1 | 0.179 |
+| 63.148 | refused | - | - |
+| 63.323 | refused | - | - |
+| 63.498 | refused | - | - |
+| 63.673 | 33.1977 | 1 | 0.00152 |
+| 63.848 | 23.4495 | 0 | - |
+| 64.023 | 23.4495 | 0 | - |
+| 64.198 | 23.4495 | 0 | - |
+| 64.373 | 23.4495 | 0 | - |
+| 64.547 | 23.4495 | 0 | - |
+| 64.722 | 23.4495 | 0 | - |
+| 64.897 | 23.4495 | 0 | - |
+| 65.072 | 23.4495 | 0 | - |
+| 65.247 | 23.4495 | 0 | - |
+| 65.422 | 23.4495 | 0 | - |
+| 65.597 | 23.4495 | 0 | - |
+| 65.772 | 23.4495 | 0 | - |
+| 65.947 | 23.4495 | 0 | - |
+| 66.122 | 23.4495 | 0 | - |
+| 66.296 | 23.4495 | 0 | - |
+| 66.471 | 23.4495 | 0 | - |
+| 66.646 | 23.4495 | 0 | - |
+| 66.821 | 23.4495 | 0 | - |
+| 66.996 | 23.4495 | 0 | - |
+
+Bisected, the crossing disappears between 63.7579919742 and 63.7579976622 mg, where the objective jumps by +10.9095 (from 34.358979 with the rescue to 23.449496 without it); the last crossing's transversality there is 0.000997. 13 bisection level(s) were refused by name, the first: "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+
+The fits' 40 subjects straddle the threshold (31 peaks above it at the truth).
+
+From the start: the fit stopped: "numerical failure: subject 9 failed during ConditionalModeSearch: unsupported feature: subject 9: model event rule rescue: the function touches the threshold at about 1.3512770283823214 without crossing it; a tangential crossing is refused (issue #194)"
+
+From the truth: the fit stopped: "numerical failure: subject 12 failed during ConditionalModeSearch: unsupported feature: subject 12: model event rule rescue: the crossing at 1.0000000031275498 is within the decision solve's accuracy of the record at source row 123 (1): which comes first is not decided, so it ties with the record and is refused (issue #194)"
+<!-- model-events-grazing:end -->
+
 ## What is not claimed
 
 - `generic_ode` only; every other kernel refuses a rule by name. Group-, occasion- and period-level
@@ -277,3 +407,5 @@ python3 validation/scripts/model_events_evidence.py .
 
 `just validation` runs both and `python3 validation/scripts/model_events_evidence.py . --check`
 fails if this page is not what the reports render to.
+
+<!-- evidence-tier: full -->

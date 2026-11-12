@@ -1,0 +1,782 @@
+{
+  "schema": "mantra.validation.model-events-decision-recovery/v1",
+  "mode": "full",
+  "subjects": 40,
+  "z_bound": 3.0,
+  "refusal_band": 1e-06,
+  "scenarios": {
+    "threshold": {
+      "truth": {
+        "K": 0.3,
+        "LEV": 20.0,
+        "SIGMA_PROP": 0.1,
+        "omega_ETA_K": 0.04,
+        "omega_ETA_L": 0.01
+      },
+      "replicates": [
+        {
+          "seed": 326,
+          "converged": true,
+          "qualified": true,
+          "objective": 734.4021642148518,
+          "min_transversality": 4.31025342867442,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.3004071745583136,
+            "sd": 0.010354620744614938,
+            "z": 0.03932298133906878,
+            "relative_error": 0.0013572485277120925
+          },
+          "LEV": {
+            "estimate": 18.837711591019563,
+            "sd": 0.7410519866416778,
+            "z": -1.568430325985268,
+            "relative_error": -0.05811442044902186
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09801002796802778,
+            "sd": 0.0033164886015769977,
+            "z": -0.6000237814856312,
+            "relative_error": -0.01989972031972223
+          }
+        },
+        {
+          "seed": 327,
+          "converged": true,
+          "qualified": true,
+          "objective": 745.3316735758734,
+          "min_transversality": 5.072965460774229,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.30008655009958723,
+            "sd": 0.00794372037406712,
+            "z": 0.010895411156439406,
+            "relative_error": 0.00028850033195748637
+          },
+          "LEV": {
+            "estimate": 19.744954279424405,
+            "sd": 0.7886859806766106,
+            "z": -0.3233805682165062,
+            "relative_error": -0.012752286028779735
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10116361734444715,
+            "sd": 0.003419950301950664,
+            "z": 0.3402439338909228,
+            "relative_error": 0.011636173444471432
+          }
+        },
+        {
+          "seed": 328,
+          "converged": true,
+          "qualified": false,
+          "objective": 704.3592086649609,
+          "min_transversality": 5.0167183687029455,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.30432096004270326,
+            "sd": 0.008036198428778625,
+            "z": 0.5376870769180332,
+            "relative_error": 0.014403200142344235
+          },
+          "LEV": {
+            "estimate": 19.940936799706293,
+            "sd": 0.7134516814087456,
+            "z": -0.08278514415592074,
+            "relative_error": -0.002953160014685352
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10129843946863495,
+            "sd": 0.003283399104762462,
+            "z": 0.3954558758183266,
+            "relative_error": 0.012984394686349487
+          }
+        },
+        {
+          "seed": 329,
+          "converged": true,
+          "qualified": false,
+          "objective": 771.8693563201276,
+          "min_transversality": 3.9231365252517048,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.2955266755545984,
+            "sd": 0.00938364970298155,
+            "z": -0.476714773781491,
+            "relative_error": -0.014911081484672017
+          },
+          "LEV": {
+            "estimate": 19.52667373017502,
+            "sd": 0.6265315142545873,
+            "z": -0.7554708088197571,
+            "relative_error": -0.023666313491249015
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10340479978674082,
+            "sd": 0.003352626300957691,
+            "z": 1.0155619747325304,
+            "relative_error": 0.034047997867408114
+          }
+        },
+        {
+          "seed": 330,
+          "converged": true,
+          "qualified": true,
+          "objective": 655.5625097170497,
+          "min_transversality": 5.27334310126161,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.31048870179868593,
+            "sd": 0.009292914244239852,
+            "z": 1.1286773473872622,
+            "relative_error": 0.03496233932895314
+          },
+          "LEV": {
+            "estimate": 19.885664683590097,
+            "sd": 0.7364659414491674,
+            "z": -0.1552486136492911,
+            "relative_error": -0.005716765820495162
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09714968559791365,
+            "sd": 0.0032804927039490595,
+            "z": -0.8688677766773102,
+            "relative_error": -0.02850314402086357
+          }
+        },
+        {
+          "seed": 331,
+          "converged": true,
+          "qualified": true,
+          "objective": 777.3194339211108,
+          "min_transversality": 5.199455756086891,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.2899827373847139,
+            "sd": 0.00601136457261144,
+            "z": -1.6663874723097023,
+            "relative_error": -0.03339087538428691
+          },
+          "LEV": {
+            "estimate": 19.71141261329725,
+            "sd": 0.7164718644325908,
+            "z": -0.40278955954718165,
+            "relative_error": -0.014429369335137564
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09632831902496282,
+            "sd": 0.0032403323143393743,
+            "z": -1.1331186492166172,
+            "relative_error": -0.036716809750371865
+          }
+        },
+        {
+          "seed": 332,
+          "converged": true,
+          "qualified": false,
+          "objective": 753.7439155089747,
+          "min_transversality": 4.63002818711632,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.29445813900730733,
+            "sd": 0.009661027368759845,
+            "z": -0.5736306068868999,
+            "relative_error": -0.018472869975642202
+          },
+          "LEV": {
+            "estimate": 20.112454047683723,
+            "sd": 0.6515188698817912,
+            "z": 0.17260290205274703,
+            "relative_error": 0.005622702384186162
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10060042818973325,
+            "sd": 0.0032606109682527164,
+            "z": 0.18414591485441706,
+            "relative_error": 0.006004281897332431
+          }
+        },
+        {
+          "seed": 333,
+          "converged": true,
+          "qualified": true,
+          "objective": 751.3726358936965,
+          "min_transversality": 5.045816977845354,
+          "min_guard_margin": null,
+          "applied": 40,
+          "K": {
+            "estimate": 0.29705638614478513,
+            "sd": 0.009637045995991224,
+            "z": -0.3054477333032681,
+            "relative_error": -0.009812046184049517
+          },
+          "LEV": {
+            "estimate": 19.986021540227384,
+            "sd": 0.7403309547317392,
+            "z": -0.018881366074556993,
+            "relative_error": -0.0006989229886308123
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10124326812578711,
+            "sd": 0.003424320615522529,
+            "z": 0.36307001165467506,
+            "relative_error": 0.012432681257871087
+          }
+        }
+      ]
+    },
+    "guard": {
+      "truth": {
+        "K": 0.05,
+        "SIGMA_PROP": 0.1,
+        "omega_ETA_K": 0.01
+      },
+      "replicates": [
+        {
+          "seed": 326,
+          "converged": true,
+          "qualified": true,
+          "objective": 395.10906667019566,
+          "min_transversality": null,
+          "min_guard_margin": 0.26149423146630285,
+          "applied": 160,
+          "K": {
+            "estimate": 0.04902377304343985,
+            "sd": 0.0009100528305151365,
+            "z": -1.0727145983465154,
+            "relative_error": -0.019524539131203084
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10225943257954465,
+            "sd": 0.0034639158634425338,
+            "z": 0.6522769803361086,
+            "relative_error": 0.0225943257954464
+          }
+        },
+        {
+          "seed": 327,
+          "converged": true,
+          "qualified": true,
+          "objective": 362.54356423758367,
+          "min_transversality": null,
+          "min_guard_margin": 0.3008439366887565,
+          "applied": 160,
+          "K": {
+            "estimate": 0.05010773762747779,
+            "sd": 0.0008078551122056519,
+            "z": 0.13336256198668744,
+            "relative_error": 0.0021547525495557718
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09915512225771003,
+            "sd": 0.0033583554942067995,
+            "z": -0.25157483886008997,
+            "relative_error": -0.008448777422899734
+          }
+        },
+        {
+          "seed": 328,
+          "converged": true,
+          "qualified": true,
+          "objective": 349.10432269114443,
+          "min_transversality": null,
+          "min_guard_margin": 0.3189009236781878,
+          "applied": 160,
+          "K": {
+            "estimate": 0.051080930764179674,
+            "sd": 0.0007429413555434325,
+            "z": 1.4549341695873335,
+            "relative_error": 0.021618615283593434
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09984519895845351,
+            "sd": 0.0033820584678266883,
+            "z": -0.045771249379367954,
+            "relative_error": -0.0015480104154649843
+          }
+        },
+        {
+          "seed": 329,
+          "converged": true,
+          "qualified": true,
+          "objective": 387.7641428862038,
+          "min_transversality": null,
+          "min_guard_margin": 0.3520691775352192,
+          "applied": 160,
+          "K": {
+            "estimate": 0.049328225129387934,
+            "sd": 0.000781370064387501,
+            "z": -0.8597397075080657,
+            "relative_error": -0.01343549741224137
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.102673729020659,
+            "sd": 0.003479396386363527,
+            "z": 0.7684462256550832,
+            "relative_error": 0.02673729020658988
+          }
+        },
+        {
+          "seed": 330,
+          "converged": true,
+          "qualified": true,
+          "objective": 357.8652894244861,
+          "min_transversality": null,
+          "min_guard_margin": 0.338962476995509,
+          "applied": 160,
+          "K": {
+            "estimate": 0.05091294106125575,
+            "sd": 0.0007314547702303153,
+            "z": 1.2481169012928628,
+            "relative_error": 0.01825882122511488
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.10146339222212408,
+            "sd": 0.0034377994059836756,
+            "z": 0.42567702454569156,
+            "relative_error": 0.01463392222124077
+          }
+        },
+        {
+          "seed": 331,
+          "converged": true,
+          "qualified": true,
+          "objective": 351.49139343289727,
+          "min_transversality": null,
+          "min_guard_margin": 0.36104572795467504,
+          "applied": 160,
+          "K": {
+            "estimate": 0.04962496895227592,
+            "sd": 0.0006374257240864941,
+            "z": -0.5883525461127931,
+            "relative_error": -0.0075006209544815905
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09709559120001739,
+            "sd": 0.003288404200697215,
+            "z": -0.8832274327367724,
+            "relative_error": -0.02904408799982619
+          }
+        },
+        {
+          "seed": 332,
+          "converged": true,
+          "qualified": true,
+          "objective": 374.0742546035113,
+          "min_transversality": null,
+          "min_guard_margin": 0.29967611905417413,
+          "applied": 160,
+          "K": {
+            "estimate": 0.049576145149100595,
+            "sd": 0.0008534618902726006,
+            "z": -0.49663008475284837,
+            "relative_error": -0.008477097017988156
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.09964486047900459,
+            "sd": 0.0033747668841561614,
+            "z": -0.10523379338072951,
+            "relative_error": -0.003551395209954178
+          }
+        },
+        {
+          "seed": 333,
+          "converged": true,
+          "qualified": true,
+          "objective": 385.0899279559834,
+          "min_transversality": null,
+          "min_guard_margin": 0.32009520994403656,
+          "applied": 160,
+          "K": {
+            "estimate": 0.04877194759738871,
+            "sd": 0.0007959743714608461,
+            "z": -1.5428290742043063,
+            "relative_error": -0.024561048052225837
+          },
+          "SIGMA_PROP": {
+            "estimate": 0.1001437159397108,
+            "sd": 0.003391704192781977,
+            "z": 0.04237278121619379,
+            "relative_error": 0.0014371593971079788
+          }
+        }
+      ]
+    }
+  },
+  "grazing": {
+    "peak_at_truth": 62.996052494743665,
+    "profile": [
+      {
+        "level": 60.0,
+        "objective": 21.7284724835916,
+        "applied": 1,
+        "min_transversality": 2.8966757797421843,
+        "refusal": null
+      },
+      {
+        "level": 60.17490131236859,
+        "objective": 21.729119764482938,
+        "applied": 1,
+        "min_transversality": 2.781021158862756,
+        "refusal": null
+      },
+      {
+        "level": 60.34980262473718,
+        "objective": 21.729806463247105,
+        "applied": 1,
+        "min_transversality": 2.6636424588955188,
+        "refusal": null
+      },
+      {
+        "level": 60.52470393710578,
+        "objective": 21.730533496099092,
+        "applied": 1,
+        "min_transversality": 2.544294121141901,
+        "refusal": null
+      },
+      {
+        "level": 60.69960524947437,
+        "objective": 21.73130106020023,
+        "applied": 1,
+        "min_transversality": 2.4226828812751195,
+        "refusal": null
+      },
+      {
+        "level": 60.874506561842956,
+        "objective": 21.732108136131775,
+        "applied": 1,
+        "min_transversality": 2.298453460713342,
+        "refusal": null
+      },
+      {
+        "level": 61.04940787421155,
+        "objective": 21.73295166157478,
+        "applied": 1,
+        "min_transversality": 2.1711681784175343,
+        "refusal": null
+      },
+      {
+        "level": 61.22430918658014,
+        "objective": 21.73382510871175,
+        "applied": 1,
+        "min_transversality": 2.0402779489124376,
+        "refusal": null
+      },
+      {
+        "level": 61.39921049894873,
+        "objective": 21.73471600277407,
+        "applied": 1,
+        "min_transversality": 1.9050773296811152,
+        "refusal": null
+      },
+      {
+        "level": 61.57411181131732,
+        "objective": 21.735601364930638,
+        "applied": 1,
+        "min_transversality": 1.764634785039004,
+        "refusal": null
+      },
+      {
+        "level": 61.74901312368591,
+        "objective": 21.73643893681699,
+        "applied": 1,
+        "min_transversality": 1.6176764313429786,
+        "refusal": null
+      },
+      {
+        "level": 61.92391443605451,
+        "objective": 21.737149128975453,
+        "applied": 1,
+        "min_transversality": 1.4623797471350883,
+        "refusal": null
+      },
+      {
+        "level": 62.0988157484231,
+        "objective": 21.73757476931665,
+        "applied": 1,
+        "min_transversality": 1.2959758153310346,
+        "refusal": null
+      },
+      {
+        "level": 62.27371706079169,
+        "objective": 21.737381867085496,
+        "applied": 1,
+        "min_transversality": 1.1138842490885037,
+        "refusal": null
+      },
+      {
+        "level": 62.448618373160286,
+        "objective": 21.735789027787785,
+        "applied": 1,
+        "min_transversality": 0.9074723668756509,
+        "refusal": null
+      },
+      {
+        "level": 62.623519685528876,
+        "objective": 21.73103871214302,
+        "applied": 1,
+        "min_transversality": 0.6563228080642731,
+        "refusal": null
+      },
+      {
+        "level": 62.798420997897466,
+        "objective": 21.792154051084456,
+        "applied": 1,
+        "min_transversality": 0.28609557616874737,
+        "refusal": null
+      },
+      {
+        "level": 62.973322310266056,
+        "objective": 23.175389319062873,
+        "applied": 1,
+        "min_transversality": 0.1790378099385184,
+        "refusal": null
+      },
+      {
+        "level": 63.148223622634646,
+        "objective": null,
+        "applied": null,
+        "min_transversality": null,
+        "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the crossing at 1.4999998884243047 is within the decision solve's accuracy of the record at source row 3 (1.5): which comes first is not decided, so it ties with the record and is refused (issue #194)"
+      },
+      {
+        "level": 63.32312493500324,
+        "objective": null,
+        "applied": null,
+        "min_transversality": null,
+        "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the crossing at 1.4999998968848793 is within the decision solve's accuracy of the record at source row 3 (1.5): which comes first is not decided, so it ties with the record and is refused (issue #194)"
+      },
+      {
+        "level": 63.49802624737183,
+        "objective": null,
+        "applied": null,
+        "min_transversality": null,
+        "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.557262705814836 without crossing it; a tangential crossing is refused (issue #194)"
+      },
+      {
+        "level": 63.67292755974042,
+        "objective": 33.19766462607899,
+        "applied": 1,
+        "min_transversality": 0.0015181052051304656,
+        "refusal": null
+      },
+      {
+        "level": 63.84782887210902,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 64.02273018447761,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 64.1976314968462,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 64.37253280921479,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 64.54743412158338,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 64.72233543395197,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 64.89723674632057,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 65.07213805868916,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 65.24703937105775,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 65.42194068342634,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 65.59684199579493,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 65.77174330816352,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 65.94664462053211,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 66.1215459329007,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 66.29644724526929,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 66.4713485576379,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 66.64624987000649,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 66.82115118237508,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      },
+      {
+        "level": 66.99605249474367,
+        "objective": 23.449496127041492,
+        "applied": 0,
+        "min_transversality": null,
+        "refusal": null
+      }
+    ],
+    "switch": {
+      "sides": {
+        "none": {
+          "level": 63.7579976621736,
+          "objective": 23.449496127041492
+        },
+        "crossing": {
+          "level": 63.757991974191434,
+          "objective": 34.35897897604641,
+          "min_transversality": 0.0009967144008166927
+        }
+      },
+      "refusals": [
+        {
+          "level": 63.757992324609134,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799199101135,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.757991980586425,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.757991975373955,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.7579919747224,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799197439662,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799197423373,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799197419301,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799197419174,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799197419158,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.7579919741915,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.757991974191455,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        },
+        {
+          "level": 63.75799197419144,
+          "refusal": "numerical failure: subject 1 failed during ConditionalModeSearch: unsupported feature: subject 1: model event rule rescue: the function touches the threshold at about 1.5661093973935956 without crossing it; a tangential crossing is refused (issue #194)"
+        }
+      ],
+      "jump": 10.909482849004917
+    },
+    "subjects_with_crossing_at_truth": 31,
+    "fits": {
+      "start": {
+        "error": "numerical failure: subject 9 failed during ConditionalModeSearch: unsupported feature: subject 9: model event rule rescue: the function touches the threshold at about 1.3512770283823214 without crossing it; a tangential crossing is refused (issue #194)"
+      },
+      "truth": {
+        "error": "numerical failure: subject 12 failed during ConditionalModeSearch: unsupported feature: subject 12: model event rule rescue: the crossing at 1.0000000031275498 is within the decision solve's accuracy of the record at source row 123 (1): which comes first is not decided, so it ties with the record and is refused (issue #194)"
+      }
+    }
+  }
+}

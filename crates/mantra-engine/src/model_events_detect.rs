@@ -109,6 +109,7 @@ pub(crate) fn decide_subject(
     let mut log = DecisionLog {
         guards: BTreeMap::new(),
         partial: true,
+        transversality: vec![Vec::new(); rules.len()],
     };
     let thresholds: Vec<usize> = rules
         .iter()
@@ -143,15 +144,10 @@ pub(crate) fn decide_subject(
         .map(|&position| Reader::new(plan, position, fixed, random))
         .collect::<Result<_>>()?;
     let span = last - start;
-    // The rounds read the trajectory, which no observation changes: a plan whose decisions are all
-    // guards solves them without the observations but the last record (issue #326), unless a clock
-    // or a processed value reads them. A threshold's rounds keep every record, whose segments its
-    // crossings are located on.
-    let lean = if thresholds.is_empty() {
-        lean_subject(plan, subject)
-    } else {
-        subject.clone()
-    };
+    // The rounds read the trajectory, which no observation changes: they solve without the
+    // observations but the last record (issue #326), unless a clock or a processed value reads
+    // them.
+    let lean = lean_subject(plan, subject);
     let mut rounds = 0usize;
     let mut total = 0usize;
     loop {
@@ -164,9 +160,18 @@ pub(crate) fn decide_subject(
             break;
         }
         rounds += 1;
+        let horizon = next.as_ref().map_or(f64::INFINITY, |guard| guard.time);
         let mut watch = RoundWatch {
             crossings: CrossingWatch::new(&readers),
             capture: next.as_ref().map(|guard| Capture::new(guard.time)),
+            early: Early {
+                found: &found,
+                span,
+                subject,
+                plan,
+                horizon,
+                stopped: false,
+            },
         };
         // A round decides nothing past its earliest pending guard: its solve stops at the first
         // record after it.
@@ -174,19 +179,25 @@ pub(crate) fn decide_subject(
             Some(guard) => until(&solved, guard.time),
             None => solved.clone(),
         };
-        crate::ode::simulate_subject_ode_forward_integrating_watched(
+        // A round ends at the first new crossing it finds (the trajectory after it is not yet the
+        // subject's): its watcher stops the solve there.
+        match crate::ode::simulate_subject_ode_forward_integrating_watched(
             &nested, &solving, fixed, random, solver, &mut watch,
-        )?;
+        ) {
+            Ok(_) => {}
+            Err(_) if watch.early.stopped => {}
+            Err(error) => return Err(error),
+        }
         let marks = watch.crossings.finish()?;
-        let horizon = next.as_ref().map_or(f64::INFINITY, |guard| guard.time);
         let crossing = if readers.is_empty() {
             None
         } else {
             decide(&readers, &marks, &found, span, subject, plan, horizon)?
         };
-        if let Some((time, reader)) = crossing {
+        if let Some((time, reader, transversality)) = crossing {
             let position = readers[reader].position;
             found[position].push(time);
+            log.transversality[position].push(transversality);
             total += 1;
             if found[position].len() > MAX_FIRINGS || total > 10 * MAX_FIRINGS {
                 return Err(MantraError::Unsupported(format!(
@@ -252,6 +263,18 @@ pub(crate) fn decide_subject(
 struct RoundWatch<'r, 'a> {
     crossings: CrossingWatch<'r, 'a>,
     capture: Option<Capture>,
+    early: Early<'r>,
+}
+
+/// What a round needs to tell, as it steps, that it has found its new crossing.
+struct Early<'r> {
+    found: &'r [Vec<f64>],
+    span: f64,
+    subject: &'r SubjectEvents,
+    plan: &'r ExecutableModelPlan,
+    horizon: f64,
+    /// Set where the round stopped its solve at its new crossing.
+    stopped: bool,
 }
 
 impl DenseStep for RoundWatch<'_, '_> {
@@ -268,9 +291,38 @@ impl DenseStep for RoundWatch<'_, '_> {
         end: f64,
         at: &mut dyn FnMut(f64) -> Result<Vec<f64>>,
     ) -> Result<()> {
+        let before = self.crossings.marks.len();
         self.crossings.step(start, end, at)?;
         if let Some(capture) = &mut self.capture {
             capture.step(start, end, at)?;
+        }
+        let fired = self.crossings.marks[before.min(self.crossings.marks.len())..]
+            .iter()
+            .any(|mark| {
+                matches!(
+                    mark.kind,
+                    MarkKind::Cross {
+                        level: Level::Fire,
+                        ..
+                    }
+                )
+            });
+        if fired && self.crossings.error.is_none() {
+            let early = &self.early;
+            if let Ok(Some(_)) = decide(
+                self.crossings.readers,
+                &self.crossings.marks,
+                early.found,
+                early.span,
+                early.subject,
+                early.plan,
+                early.horizon,
+            ) {
+                self.early.stopped = true;
+                return Err(MantraError::Numerical(
+                    "the round found its crossing (issue #326)".into(),
+                ));
+            }
         }
         Ok(())
     }
@@ -589,6 +641,10 @@ pub(crate) struct Reader<'a> {
     sign: f64,
     hysteresis: f64,
     lifecycle: RuleLifecycle,
+    /// The kernel's state names, in state order, read once.
+    names: Vec<SemanticId>,
+    /// The state the expression is, where it is a bare state: read without evaluating.
+    bare_state: Option<usize>,
 }
 
 impl<'a> Reader<'a> {
@@ -617,12 +673,24 @@ impl<'a> Reader<'a> {
                 unreachable!("a threshold is a literal or an individual parameter (compile)")
             }
         };
+        let names: Vec<SemanticId> = plan
+            .kernel
+            .compartment_names()
+            .into_iter()
+            .map(SemanticId)
+            .collect();
+        let bare_state = match expression {
+            mantra_model::Expression::State { id } => names.iter().position(|name| name == id),
+            _ => None,
+        };
         Ok(Self {
             plan,
             position,
             fixed,
             random,
             expression,
+            names,
+            bare_state,
             threshold: threshold_value,
             threshold_scale: threshold_value.abs().max(1e-12),
             sign: match direction {
@@ -636,12 +704,13 @@ impl<'a> Reader<'a> {
 
     /// `sign * (expression(state) - threshold)`: negative before a firing, non-negative past it.
     fn signed(&self, state: &[f64]) -> Result<f64> {
+        if let Some(index) = self.bare_state {
+            return Ok(self.sign * (state[index] - self.threshold));
+        }
         let named: BTreeMap<SemanticId, ForwardValue> = self
-            .plan
-            .kernel
-            .compartment_names()
-            .into_iter()
-            .map(SemanticId)
+            .names
+            .iter()
+            .cloned()
             .zip(state.iter().map(|v| ForwardValue::constant(*v, 0)))
             .collect();
         let value = self
@@ -1075,7 +1144,7 @@ fn decide(
     subject: &SubjectEvents,
     plan: &ExecutableModelPlan,
     horizon: f64,
-) -> Result<Option<(f64, usize)>> {
+) -> Result<Option<(f64, usize, f64)>> {
     let mut armed = vec![false; readers.len()];
     let mut done = vec![false; readers.len()];
     let mut fired = vec![0usize; readers.len()];
@@ -1097,6 +1166,21 @@ fn decide(
             MarkKind::Begin { before, after } => {
                 for (index, reader) in readers.iter().enumerate() {
                     if done[index] {
+                        continue;
+                    }
+                    // A segment that begins at the next crossing found in an earlier round is that
+                    // crossing: the solve stops there, and its value at the stop is the threshold
+                    // to the solve's accuracy, on either side of it.
+                    let known = &found[reader.position];
+                    if armed[index]
+                        && fired[index] < known.len()
+                        && known[fired[index]] == mark.time
+                    {
+                        fired[index] += 1;
+                        armed[index] = false;
+                        if reader.lifecycle == RuleLifecycle::Once {
+                            done[index] = true;
+                        }
                         continue;
                     }
                     // Below the threshold by the hysteresis just before this instant, the function
@@ -1165,7 +1249,29 @@ fn decide(
                                     ),
                                 ));
                             }
-                            return Ok(Some((mark.time, index)));
+                            // A crossing where the function is within a touch of the threshold at a
+                            // supplied record ties with it: which comes first, and so what the
+                            // record reads, is not decided by the solve (issue #326; a crossing a
+                            // rounding after an observation left a second-order solve a segment of
+                            // no length).
+                            let reach = rate.abs() / reader.threshold_scale;
+                            if let Some(record) = subject.events.iter().find(|record| {
+                                !matches!(record.event, EventKind::AnalysisProbe { .. })
+                                    && (record.time - mark.time).abs() * reach <= TOUCH
+                            }) {
+                                return Err(refuse(
+                                    reader,
+                                    format!(
+                                        "the crossing at {} is within the decision solve's \
+                                         accuracy of the record at source row {} ({}): which \
+                                         comes first is not decided, so it ties with the record \
+                                         and is refused",
+                                        mark.time, record.source_row, record.time
+                                    ),
+                                ));
+                            }
+                            let transversality = rate.abs() * span / reader.threshold_scale;
+                            return Ok(Some((mark.time, index, transversality)));
                         }
                         armed[index] = false;
                         if reader.lifecycle == RuleLifecycle::Once {

@@ -627,6 +627,9 @@
   "model-composition-sequential-full": {
    "class": "heavy"
   },
+  "model-events-decision-recovery": {
+   "class": "core"
+  },
   "model-events-platelet": {
    "class": "record",
    "external": "R with mrgsolve, and network access to github.com for the pinned GPL-2.0 model files"

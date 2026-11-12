@@ -113,8 +113,8 @@ one realization (one replicate). Such a simulation's report records each subject
 and guard decisions (`model_events`), and its bundle the request (`draws.json`). Evaluation and
 fitting always read the prediction.
 
-Guards and registers are refused on plans with group-, occasion- or period-level random effects, and
-a fit of a plan with a guard is refused until it is verified (`mantra_fit::model_events_support`).
+Guards and registers are refused on plans with group-, occasion- or period-level random effects. A
+fit of a plan with a guard reads the prediction ("Fits", under threshold triggers below).
 `crates/mantra-engine/tests/model_events_guards.rs` holds a monitored regimen (hold above a limit,
 resume at a stepped-down dose) against `mantra_reference::model_events::held_decay`, the margin
 refusal, and each state read against its closed form.
@@ -167,15 +167,31 @@ span is within `1e-6` of the threshold's scale is tangential and refused; a func
 across the threshold at a record (a dose raising the amount past it) crosses by discontinuity, not by
 flow, and is refused with the record's source row (or as a generated event's); a turning point within
 `1e-8` of the function's scale of the threshold, crossing it or not, is a touch and refused, since the
-decision solve's own error (about `1e-9` of the state's scale) does not decide whether it crosses. What
+decision solve's own error (about `1e-9` of the state's scale) does not decide whether it crosses. A
+crossing at which the function is within the same `1e-8` of the threshold at a supplied record's time
+(`|rate| |t - t_record| <= 1e-8` of the threshold's scale) ties with that record: which comes first,
+and so whether the record reads the event, is not decided, and it is refused by name with the record's
+source row (issue #326: a crossing located a rounding after an observation had left a second-order
+solve a segment of no length). What
 is seen is what the integrator's dense output resolves at the decision tolerance; #194's uniform scan,
 which missed two crossings within one of its cells and a crossing in the first cell after a jump, is
 gone, and with it the `resolution` field (a package that declares one is refused as an unknown field).
 A threshold is refused together with group-, occasion- or period-level random effects (its crossing
-is located on a subject's one flow) and in `mantra fit` / `mantra uncertainty` (the derivatives are
-verified in simulation and evaluation; no fit of a model with one is). Dose and reset values that read
-the state (a dose of `f(A)` at the crossing) are refused: the state-read context is not part of this
-increment.
+is located on a subject's one flow). A dose or reset value that reads the state declares its
+`state_read` (above).
+
+**Fits (issue #326).** `mantra fit` and `mantra uncertainty` fit a model with thresholds or guards
+(single level, `LaplaceContinuous`, `rtr`): each evaluation decides the events on the trajectory at
+its own point (every conditional-mode iterate included). A decision is piecewise constant in the
+parameters and adds no derivative term; the timing derivatives of a located crossing are the ones
+above. The objective is discontinuous where a decision changes (a crossing that appears at a peak, a
+guard whose comparison flips), and the fit sees it as a step the model does not predict. An
+evaluation whose decision falls in a refusal band (a tangential crossing, a touch, a jump across the
+threshold, a guard margin within `1e-6`) fails by name: `rtr` refuses that trial with the reason in
+its trace and shrinks its radius, and a fit started in one fails. The result's `model_events` states,
+at the estimates and modes, the smallest crossing **transversality** (`|rate| * span / threshold
+scale`, the quantity refused at or below `1e-6`) and the smallest decisive guard margin, over the
+subjects and per subject. `validation/model_events` ("Recovery through decisions") is the evidence.
 Generated events of a threshold are traced with their located time and `time_located: true`
 (their derivatives are found inside the solve and are not listed).
 

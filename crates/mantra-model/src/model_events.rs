@@ -399,6 +399,10 @@ pub struct GuardDecision {
 pub struct DecisionLog {
     pub guards: BTreeMap<FiringKey, GuardDecision>,
     pub partial: bool,
+    /// Each located crossing's transversality, by threshold rule position and firing: its rate
+    /// times the subject's span over the threshold's scale, which the tangency test compares with
+    /// `1e-6` (issue #326).
+    pub transversality: Vec<Vec<f64>>,
 }
 
 /// The compiled model events of a plan (issue #194). Empty for every model that declares none.

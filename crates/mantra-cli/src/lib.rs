@@ -4320,17 +4320,8 @@ impl Ctx<'_> {
     /// Issue #194: a command not taught model-triggered events refuses a model that declares
     /// rules by name ([`MODEL_EVENT_COMMANDS`]).
     fn refuse_unsupported_model_events(&self, model: &model::ScientificModel) -> Result<()> {
-        // Which fits are verified is one table (`mantra_fit::model_events_support`).
-        if ["fit", "uncertainty"].contains(&self.command) {
-            if let Some(why) =
-                fit::model_events_support::unverified_fit_trigger(&model.model_events)
-            {
-                anyhow::bail!(
-                    "`mantra {}` does not support this model: {why} (docs/model-events.md)",
-                    self.command
-                );
-            }
-        }
+        // Which fits are verified is one table (`mantra_fit::model_events_support`), read where
+        // the fit's settings are known.
         if !model.model_events.is_empty() && !MODEL_EVENT_COMMANDS.contains(&self.command) {
             anyhow::bail!(
                 "`mantra {}` does not support a model with `model_events` rules (issue #194): it \
@@ -4470,11 +4461,16 @@ impl Ctx<'_> {
             .or_else(|| document.get("objective"))
             .filter(|value| value.is_string())
             .cloned();
+        // How far the decisions at this point are from the refusal bands (issue #326): the
+        // smallest crossing transversality and decisive guard margin over the subjects.
+        let least = |values: Vec<Option<f64>>| values.into_iter().flatten().reduce(f64::min);
         Some(serde_json::json!({
             "evaluated_at": evaluated_at,
             "random_effects": if modes.is_empty() { "zero" } else { "the conditional modes the result lists" },
             "objective_name": objective,
             "counts": trace.counts,
+            "min_transversality": least(trace.subjects.iter().map(|s| s.min_transversality).collect()),
+            "min_guard_margin": least(trace.subjects.iter().map(|s| s.min_guard_margin).collect()),
             "subjects": trace.subjects.iter().map(|subject| serde_json::json!({
                 "subject": subject.subject,
                 "status": subject.status,
@@ -4482,6 +4478,8 @@ impl Ctx<'_> {
                 "emitted": subject.emitted,
                 "applied": subject.applied,
                 "beyond_horizon": subject.beyond_horizon,
+                "min_transversality": subject.min_transversality,
+                "min_guard_margin": subject.min_guard_margin,
             })).collect::<Vec<_>>(),
         }))
     }

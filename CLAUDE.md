@@ -680,7 +680,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   instant (the total order gains the trigger record's place). A generated dose value may read the state with a
   declared `state_read` (`at_trigger`, captured where the solve applies the trigger; `before_application`, read
   inside the jump at its moving instant), exact at every order. Guards and registers are refused on structured
-  plans, a fit with a guard is refused, and a held dose is a bioavailability of 0 (amounts stay positive, #99).
+  plans, and a held dose is a bioavailability of 0 (amounts stay positive, #99).
   `mantra simulate --guard-reads measured` reads the prediction with a residual draw (shared with the record at
   that instant, every record then drawn on its own stream), `--supplied-draws` (`mantra.simulation-draws/v1alpha1`)
   fixes random effects and residual draws; the report records each subject's events and guard decisions. A
@@ -693,7 +693,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   Illinois, turning points by golden section, one solve per crossing), its timing derivatives found
   exactly at every order when the solve reaches it (`Sides::locate`, a chord iteration in the carrier's
   algebra); a tangential crossing, a jump across the threshold and a turning point within `1e-8` of it
-  are refused, and a fit with one is refused. `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
+  are refused. A fit with thresholds or guards (single level, `rtr`) decides each evaluation's events on its own
+  trajectory: decisions add no derivative term, the objective jumps where one changes, a trial in a refusal band is
+  a refused trial, and the result's `model_events` states the smallest transversality and decisive guard margin at
+  the estimates (`model_event_summary`). `mantra model-events` writes `mantra.model-event-trace/v1alpha1`. The independent
   oracle is `mantra-reference`'s `model_events.rs`; `validation/model_events/` is the evidence. No
   NONMEM/FOCEI compatibility is claimed from MTIME-like behavior.
 - Declared unit definitions (#240, `docs/unit-definitions.md`): `mantra.unit-definitions/v1alpha1`

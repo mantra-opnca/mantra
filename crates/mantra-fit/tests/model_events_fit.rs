@@ -84,16 +84,26 @@ fn a_plan_without_rules_is_not_affected() {
     .is_ok());
 }
 
+/// Issue #326: a threshold's crossing and a guard's decision are read from the trajectory at each
+/// evaluation, so a fit with either is verified through the default path and refused off it.
 #[test]
-fn a_fit_with_a_threshold_trigger_is_refused_by_name() {
+fn a_fit_with_a_threshold_trigger_runs_through_the_verified_path_only() {
     let bytes = include_bytes!("../../../validation/model_events/fixtures/threshold.model.json");
     let plan = load_model_package(bytes)
         .unwrap()
         .package
         .compile()
         .unwrap();
-    let error = AnyFitConfig::resolve(
+    assert!(AnyFitConfig::resolve(
         OptimizerKind::Rtr,
+        &plan,
+        &RuntimePolicy::default(),
+        &FitConfig::default(),
+        &LatentStructureSettings::default(),
+    )
+    .is_ok());
+    let error = AnyFitConfig::resolve(
+        OptimizerKind::Lbfgs,
         &plan,
         &RuntimePolicy::default(),
         &FitConfig::default(),
@@ -101,10 +111,7 @@ fn a_fit_with_a_threshold_trigger_is_refused_by_name() {
     )
     .unwrap_err()
     .to_string();
-    assert!(
-        error.contains("threshold trigger") && error.contains("#194"),
-        "{error}"
-    );
+    assert!(error.contains("`lbfgs` optimizer"), "{error}");
 }
 
 fn population() -> SegmentedPopulation {
