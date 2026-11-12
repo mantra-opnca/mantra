@@ -488,29 +488,29 @@ fn decide_guard(
         holds.push(row);
     }
     let outcome = guard.outcome(&holds);
+    // A comparison is decisive where flipping it alone changes the guard's outcome: its margin is
+    // how far the decision is from going the other way.
+    let mut decisive: Option<f64> = None;
     for &(c, k, margin) in &margins {
-        if margin.abs() <= GUARD_MARGIN {
-            let mut flipped = holds.clone();
-            flipped[c][k] = !flipped[c][k];
-            if guard.outcome(&flipped) != outcome {
-                return Err(MantraError::Unsupported(format!(
-                    "subject {}: model event rule {}: its guard at {} is decided by a comparison \
-                     whose margin is {margin:e} of its sides, within rounding of zero, where the \
-                     guard's outcome changes; such a decision does not move smoothly with the \
-                     parameters and is refused (issue #326)",
-                    subject.subject.0, rule.id.0, pending.time
-                )));
-            }
+        let mut flipped = holds.clone();
+        flipped[c][k] = !flipped[c][k];
+        if guard.outcome(&flipped) == outcome {
+            continue;
         }
+        if margin.abs() <= GUARD_MARGIN {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: model event rule {}: its guard at {} is decided by a comparison \
+                 whose margin is {margin:e} of its sides, within rounding of zero, where the \
+                 guard's outcome changes; such a decision does not move smoothly with the \
+                 parameters and is refused (issue #326)",
+                subject.subject.0, rule.id.0, pending.time
+            )));
+        }
+        decisive = Some(decisive.map_or(margin.abs(), |least| least.min(margin.abs())));
     }
     Ok(GuardDecision {
         outcome,
-        margin: margins
-            .iter()
-            .map(|(_, _, margin)| margin.abs())
-            .fold(None, |least: Option<f64>, m| {
-                Some(least.map_or(m, |l| l.min(m)))
-            }),
+        margin: decisive,
     })
 }
 
