@@ -998,6 +998,14 @@ fn a_group_effect_moves_the_generated_time_and_its_gradient_is_exact() {
 /// KAPPA_T)`, a new occasion at each dose, and a rule that follows every dose with a 5 mg rescue
 /// dose `tau` hours later (each under its own dose's occasion).
 fn occasion_plan() -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(&occasion_model()).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn occasion_model() -> Value {
     let mut model: Value = serde_json::from_slice(MODEL).unwrap();
     let scientific = &mut model["scientific_model"];
     scientific["random_effects"]
@@ -1026,11 +1034,7 @@ fn occasion_plan() -> ExecutableModelPlan {
                     "action": {"kind": "dose", "administration": "iv",
                                "amount": {"source": "literal", "value": 5.0}}}]
     }]);
-    load_model_package(&serde_json::to_vec(&model).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap()
+    model
 }
 
 fn occasion_subject() -> SubjectEvents {
@@ -1411,29 +1415,46 @@ fn every_occasion_aware_entry_point_carries_the_events_or_refuses_by_name() {
     );
 }
 
+/// Issue #326: block elimination's truncated scope carries a generated event inside its root
+/// occasion's window (each rescue here falls 6 h after its own occasion's dose), and refuses by
+/// name one applied after its root occasion left the window while it moves with that occasion's
+/// effect (a rescue 15 h after a dose lands in the next dose's occasion).
 #[test]
-fn the_truncated_derivative_scope_is_refused_by_name() {
-    use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
+fn block_elimination_carries_events_in_their_window_and_refuses_one_that_left_it() {
+    use mantra_engine::block_elimination::{
+        evaluate_subject_occasion_aware_block_elimination, BlockSearchDirection,
+    };
     use mantra_engine::occasions::build_subject_schedule;
-    let plan = occasion_plan();
     let subject = occasion_subject();
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
-    let error = evaluate_subject_occasion_aware_block_elimination(
-        &plan,
-        &subject,
-        &schedule,
-        None,
-        mantra_engine::block_elimination::BlockSearchDirection::TruncatedHessian,
-        1e-8,
-        50,
-        integrator(),
-    )
-    .err()
-    .map(|e| e.to_string())
-    .expect("block elimination must refuse");
+    let evaluate = |plan: &ExecutableModelPlan| {
+        let schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        evaluate_subject_occasion_aware_block_elimination(
+            plan,
+            &subject,
+            &schedule,
+            None,
+            BlockSearchDirection::TruncatedHessian,
+            1e-8,
+            50,
+            integrator(),
+        )
+    };
+    let within = evaluate(&occasion_plan()).unwrap();
+    assert!(within.laplace_nll.is_finite());
+    let mut model = occasion_model();
+    model["scientific_model"]["parameters"][1]["value"] = json!(15.0);
+    let late = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let error = evaluate(&late)
+        .err()
+        .map(|e| e.to_string())
+        .expect("a rescue whose root left the window was carried");
     assert!(
-        error.contains("truncated derivative scope") && error.contains("#194"),
+        error.contains("left a truncated derivative scope's window"),
         "{error}"
     );
 }

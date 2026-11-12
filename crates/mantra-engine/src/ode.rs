@@ -5845,6 +5845,83 @@ per occasion group, not per (occasion, period) pair"
         .collect())
 }
 
+/// The (occasion, period) pair a chain of generated events reads (issues #194, #326): a record's
+/// own, the pair in force at an instant (the last record's at or before it), or the first.
+#[derive(Debug, Clone)]
+pub(crate) struct RootPairs {
+    by_row: BTreeMap<usize, (usize, usize)>,
+    by_time: Vec<(f64, (usize, usize))>,
+    first: (usize, usize),
+}
+
+impl RootPairs {
+    fn of(lowered: &crate::occasions::GroupedStream<'_>, periods: &[usize]) -> Self {
+        let pairs: Vec<(f64, usize, (usize, usize))> = lowered
+            .events
+            .events
+            .iter()
+            .zip(lowered.groups.iter().zip(periods.iter()))
+            .map(|(record, (group, period))| (record.time, record.source_row, (*group, *period)))
+            .collect();
+        Self {
+            by_row: pairs.iter().map(|(_, row, pair)| (*row, *pair)).collect(),
+            by_time: pairs.iter().map(|(time, _, pair)| (*time, *pair)).collect(),
+            first: (
+                lowered.groups.first().copied().unwrap_or(0),
+                periods.first().copied().unwrap_or(0),
+            ),
+        }
+    }
+
+    fn pair(&self, root: crate::model_events::ChainRoot) -> (usize, usize) {
+        match root {
+            crate::model_events::ChainRoot::Start => self.first,
+            crate::model_events::ChainRoot::Row(row) => {
+                self.by_row.get(&row).copied().unwrap_or(self.first)
+            }
+            crate::model_events::ChainRoot::Time(time) => {
+                let count = self.by_time.partition_point(|(at, _)| *at <= time);
+                count
+                    .checked_sub(1)
+                    .map_or(self.first, |index| self.by_time[index].1)
+            }
+        }
+    }
+}
+
+/// Moves `dual`'s derivatives in a window of `block`-wide blocks starting at `prefix` `n` blocks
+/// older, as the carried state's are at each switch ([`shift_kappa_blocks`]); refuses, naming
+/// `tier`, a nonzero derivative that would leave the window (issue #326, decision gate 4).
+fn shift_window(
+    dual: &mut SecondOrderDual,
+    prefix: usize,
+    block: usize,
+    window: usize,
+    n: usize,
+    tier: &str,
+) -> Result<()> {
+    if n == 0 || block == 0 {
+        return Ok(());
+    }
+    let leaving = prefix..prefix + (n * block).min(window);
+    let width = dual.gradient.len();
+    let nonzero = leaving.clone().any(|i| {
+        dual.gradient[i] != 0.0
+            || (0..width).any(|j| dual.hessian[i][j] != 0.0 || dual.hessian[j][i] != 0.0)
+    });
+    if nonzero {
+        return Err(MantraError::Unsupported(format!(
+            "a generated event is applied after its {tier} left a truncated derivative scope's \
+             window, and its time or value moves with that {tier}'s effects (issue #326); use the \
+             full scope or a wider lookahead"
+        )));
+    }
+    for _ in 0..n.min(window / block) {
+        shift_kappa_blocks(dual, prefix, block, window);
+    }
+    Ok(())
+}
+
 /// One value-only solve of an occasion-level subject with `watch` shown every accepted step
 /// (issue #326): a decision round on the occasion-aware loop, its occasion and period schedules
 /// built from `subject` as the round sees it.
@@ -5903,41 +5980,14 @@ fn occasion_generated_jumps<T: DualNumber>(
     if model.model_events.is_empty() {
         return Ok(None);
     }
-    let context: BTreeMap<usize, (usize, usize)> = lowered
-        .events
-        .events
-        .iter()
-        .zip(lowered.groups.iter().zip(periods.iter()))
-        .map(|(record, (group, period))| (record.source_row, (*group, *period)))
-        .collect();
-    let first = (
-        lowered.groups.first().copied().unwrap_or(0),
-        periods.first().copied().unwrap_or(0),
-    );
-    // The (occasion, period) pair in force at an instant: the last record's at or before it
-    // (issue #326: a located crossing reads the effects in force where it falls).
-    let pair_at = |time: f64| {
-        let count = lowered
-            .events
-            .events
-            .partition_point(|record| record.time <= time);
-        count
-            .checked_sub(1)
-            .map_or(first, |index| (lowered.groups[index], periods[index]))
-    };
+    let roots = RootPairs::of(lowered, periods);
     let schedule = crate::model_events::resolve_occasion_schedule(
         model,
         subject,
         fixed,
         occasion,
         &|root| {
-            let (group, period) = match root {
-                crate::model_events::ChainRoot::Start => first,
-                crate::model_events::ChainRoot::Row(row) => {
-                    context.get(&row).copied().unwrap_or(first)
-                }
-                crate::model_events::ChainRoot::Time(time) => pair_at(time),
-            };
+            let (group, period) = roots.pair(root);
             seed_random(group, period)
         },
         solver,
@@ -10610,14 +10660,6 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
     debug_assert!(probes.is_none() || matches!(scope, DerivativeScope::Full));
-    if !model.model_events.is_empty() && matches!(scope, DerivativeScope::Truncated { .. }) {
-        return Err(MantraError::Unsupported(
-            "a truncated derivative scope (block elimination, washout, lookahead) does not carry \
-model-triggered events (issue #194): a generated instant moves with parameters outside the \
-window; use the full scope"
-                .into(),
-        ));
-    }
     // A period-block model reaching this function without a period schedule at all is rejected by
     // `split_latent`, which `occasion_execution::occasion_aware_second_order_pass_with_fixed` (this
     // function's only caller) runs before dispatch — that invariant holds here already. Truncated
@@ -10818,7 +10860,7 @@ window; use the full scope"
     let mut random = seed_random(active_group, active_period_group);
     // The model's generated events (issue #194): resolved under the occasion and period of each
     // trigger's record, at the pass's own width, and carried as stops and exact jumps.
-    let jumps = occasion_generated_jumps(
+    let mut jumps = occasion_generated_jumps(
         model,
         subject,
         &lowered,
@@ -10872,6 +10914,48 @@ window; use the full scope"
             active_period_group,
         )),
     };
+    // Issue #326: a truncated scope moves each generated event's derivatives, formed with its
+    // root occasion's effects in the window's last block, into the window in force where the
+    // solve applies it.
+    let root_pairs = RootPairs::of(&lowered, &periods);
+    let frame_for = |live: &LiveSegments| -> crate::switch_jumps::FrameFn<SecondOrderDual> {
+        let roots = root_pairs.clone();
+        let groups = live.groups.clone();
+        let period_groups = live.period_groups.clone();
+        std::rc::Rc::new(move |root, value: &SecondOrderDual| {
+            let (group, period) = roots.pair(root);
+            let mut out = value.clone();
+            let shift = groups
+                .iter()
+                .rev()
+                .position(|live| *live == Some(group))
+                .unwrap_or(lookahead + 1);
+            shift_window(&mut out, q, r, kappa_window_width, shift, "occasion")?;
+            if s > 0 {
+                let shift = if groups.last() == Some(&Some(group)) {
+                    period_groups
+                        .iter()
+                        .rev()
+                        .position(|live| *live == Some(period))
+                        .unwrap_or(period_lookahead + 1)
+                } else {
+                    period_lookahead + 1
+                };
+                shift_window(
+                    &mut out,
+                    q + kappa_window_width,
+                    s,
+                    period_window_width,
+                    shift,
+                    "period",
+                )?;
+            }
+            Ok(out)
+        })
+    };
+    if let (Some(jumps), Some(live)) = (&mut jumps, &live) {
+        jumps.set_frame(frame_for(live))?;
+    }
 
     let events = &lowered.events.events;
     let groups = &lowered.groups;
@@ -10951,6 +11035,9 @@ window; use the full scope"
                     }
                     dropped_carry_over_sensitivity.push(dropped);
                     live.enter(groups[i], periods[i]);
+                    if let Some(jumps) = &mut jumps {
+                        jumps.set_frame(frame_for(live))?;
+                    }
                 } else if s > 0 {
                     let dropped = carry_over.drop_period_at_switch(
                         &mut state.compartments,
@@ -10960,6 +11047,9 @@ window; use the full scope"
                     );
                     dropped_carry_over_sensitivity.push(dropped);
                     live.enter_period_only(periods[i]);
+                    if let Some(jumps) = &mut jumps {
+                        jumps.set_frame(frame_for(live))?;
+                    }
                 }
             }
             active_group = groups[i];

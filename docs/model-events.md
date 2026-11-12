@@ -266,9 +266,16 @@ with two) emits nothing for that subject.
   join that occasion's coordinates (`an_occasion_effect_moves_each_occasions_generated_dose...`,
   `a_period_effect_moves_...`, `a_group_effect_moves_...`). An occasion boundary is the time of the record
   that triggers it, so a generated event at a boundary is a tie with a supplied record and is refused.
-  Only the **full derivative scope** carries events: block elimination, washout and lookahead
-  (`DerivativeScope::Truncated`) drop the sensitivities of a generated instant that moves with
-  parameters outside their window and are refused by name. A structured plan is fitted with events
+  A truncated derivative scope (block elimination, washout, lookahead; `DerivativeScope::Truncated`)
+  carries events too (issue #326): a generated event's derivatives are formed with its root
+  occasion's effects in the window's last block, and when the solve applies the event they move as
+  far older as that occasion's block has moved (`switch_jumps::Frame`), so an event inside its
+  root's window is exactly what the full scope gives
+  (`a_truncated_window_carries_a_generated_event_rooted_in_an_earlier_occasion`). An event applied
+  after its root occasion has left the window while it moves with that occasion's effects is
+  refused by name (the composed treatment then falls back to the joint one for that subject), as
+  is a model-placed dose, a spread or infusion input, a moving switch or a state-read value under
+  a truncated scope. A structured plan is fitted with events
   by its structure's own `rtr` fitter (issue #326): every one (occasion, group, group chain, group
   with occasion) runs the full scope. Their reported standard errors of a fixed effect that carries a
   random effect leave that effect's variance out (issue #330); `validation/model_events/structured`

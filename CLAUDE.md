@@ -662,7 +662,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, every
-  kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, transit dosing,
+  kernel but `generic_ode`, `iov_lumped`, an event applied after its root occasion left a truncated
+  derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only, on any latent structure:
   one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). Model

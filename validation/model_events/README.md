@@ -396,8 +396,9 @@ effect, by that structure's own fitter, is in [`structured/`](structured/README.
 ## What is not claimed
 
 - `generic_ode` only; every other kernel refuses a rule by name. Group-, occasion- and period-level
-  random effects carry events at the full derivative scope, and every structured fitter runs it; block
-  elimination refuses by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
+  random effects carry events at the full derivative scope, which every structured fitter runs, and
+  at a truncated one (block elimination), where an event applied after its root occasion left the
+  window is refused by name. A fit is `LaplaceContinuous` through `rtr` only (`mantra fit`, `mantra uncertainty`); AGQ,
   the expected-curvature approximation, both first-order laws, the prior-moment law, the iterative
   two-stage stage, population searches and priors are refused by name until each is verified with
   generated events (`docs/model-events.md`).

@@ -4355,6 +4355,138 @@ mod tests {
     use mantra_types::SubjectId;
     use std::collections::BTreeMap;
 
+    /// Issue #326: a truncated window moves a generated event's derivatives, formed with its root
+    /// occasion's effects in the window's last block, to where that occasion's block sits when the
+    /// solve applies the event. A rescue `30 exp(ETA_T + KAPPA)` after the dose at 0 lands in the
+    /// occasion the dose at 24 opens: with a lookahead of one nothing leaves the window, and every
+    /// slot equals the full pass's; with none, the rescue's root has left it while the rescue
+    /// moves with that occasion's effect, and the pass is refused by name.
+    #[test]
+    fn a_truncated_window_carries_a_generated_event_rooted_in_an_earlier_occasion() {
+        let mut model: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../validation/model_events/fixtures/rescue.model.json"
+        ))
+        .unwrap();
+        let science = &mut model["scientific_model"];
+        science["parameters"][1]["value"] = serde_json::json!(30.0);
+        science["random_effects"].as_array_mut().unwrap().push(
+            serde_json::json!({"id": "IOV", "effects": ["KAPPA"], "covariance": [[0.04]],
+                "level": {"occasion": {"trigger": {"kind": "dose"},
+                                       "sharing": {"mode": "independent"},
+                                       "before_first_boundary": "own_occasion"}}}),
+        );
+        science["individual_parameters"][1]["expression"] = serde_json::json!(
+            {"op": "multiply", "args": [{"op": "fixed", "id": "TRES"},
+             {"op": "exp", "arg": {"op": "add", "args": [
+                 {"op": "random_effect", "id": "ETA_T"},
+                 {"op": "random_effect", "id": "KAPPA"}]}}]});
+        science["model_events"] = serde_json::json!([{
+            "id": "rescue",
+            "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                        "select": "each"},
+            "events": [{"delay": {"source": "individual", "id": "TRES_i"},
+                        "unit": {"symbol": "h"},
+                        "action": {"kind": "dose", "administration": "iv",
+                                   "amount": {"source": "literal", "value": 5.0}}}]}]);
+        let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let mut records = vec![
+            serde_json::json!({"subject": "1", "time": 0.0, "order": 0, "source_row": 0,
+                               "kind": "dose", "administration": "iv", "amount": 10.0}),
+            serde_json::json!({"subject": "1", "time": 24.0, "order": 0, "source_row": 1,
+                               "kind": "dose", "administration": "iv", "amount": 10.0}),
+        ];
+        for (row, time) in [1.0, 3.0, 5.0, 8.0, 26.0, 28.0, 32.0, 36.0, 40.0]
+            .iter()
+            .enumerate()
+        {
+            records.push(serde_json::json!({"subject": "1", "time": time, "order": 1,
+                "source_row": row + 2, "kind": "observation", "value": 1.0}));
+        }
+        let document = serde_json::json!({"schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "records": records});
+        let subject = compile_event_document(
+            &load_event_document(&serde_json::to_vec(&document).unwrap())
+                .unwrap()
+                .document,
+        )
+        .unwrap()
+        .subjects
+        .remove(0);
+        let schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        // The rescue after the dose at 0 lands at 30 exp(0.15) = 34.9 h, in the second occasion.
+        let latent = [0.1, 0.05, 0.1, -0.1];
+        let (q, r, k) = (2, 1, 2);
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let pass = |scope| {
+            occasion_aware_second_order_pass_with_fixed(
+                &plan, &subject, &schedule, None, &latent, solver, scope, 0,
+            )
+        };
+        let full = pass(DerivativeScope::Full).unwrap();
+        let windowed = pass(DerivativeScope::Truncated {
+            lookahead: 1,
+            period_lookahead: 0,
+        })
+        .unwrap();
+        let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0);
+        let mut moved = false;
+        for (full_record, record) in full.records.iter().zip(&windowed.records) {
+            let slots = record.global_slots(q, r, 0, k);
+            for (local, global) in slots.iter().enumerate() {
+                let Some(global) = global else { continue };
+                let (got, want) = (
+                    record.dual.gradient[local],
+                    full_record.dual.gradient[*global],
+                );
+                assert!(
+                    close(got, want),
+                    "row {}: slot {local} (global {global}) {got} against {want}",
+                    record.prediction.source_row
+                );
+                for (other, other_global) in slots.iter().enumerate() {
+                    let Some(other_global) = other_global else {
+                        continue;
+                    };
+                    let (got, want) = (
+                        record.dual.hessian[local][other],
+                        full_record.dual.hessian[*global][*other_global],
+                    );
+                    assert!(
+                        close(got, want),
+                        "row {}: hessian",
+                        record.prediction.source_row
+                    );
+                }
+            }
+            // After the rescue, the first occasion's effect moves the second occasion's records.
+            if record.prediction.time > 35.0 && full_record.dual.gradient[q] != 0.0 {
+                moved = true;
+            }
+        }
+        assert!(
+            moved,
+            "no record after the rescue moves with the first occasion's effect"
+        );
+        let Err(error) = pass(DerivativeScope::Truncated {
+            lookahead: 0,
+            period_lookahead: 0,
+        }) else {
+            panic!("a rescue whose root left the window was carried");
+        };
+        let error = error.to_string();
+        assert!(
+            error.contains("left a truncated derivative scope's window"),
+            "{error}"
+        );
+    }
+
     /// A carrier over a scalar coordinate with the given value, gradient and curvature.
     fn scalar_carrier(nll: f64, gradient: f64, curvature: f64) -> SubjectModeCarrier {
         SubjectModeCarrier {

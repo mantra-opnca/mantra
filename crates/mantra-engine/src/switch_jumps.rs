@@ -99,6 +99,27 @@ struct GeneratedStop<T> {
     /// Whether the event is a stop of the solve: a `set`, or an event at its trigger's own
     /// instant, changes no state and is not (issue #326).
     stops: bool,
+    /// The root of the event's chain: whose occasion its derivatives were formed in.
+    root: crate::model_events::ChainRoot,
+}
+
+/// How a truncated derivative scope moves a generated event's derivatives from the frame they were
+/// formed in (the root occasion's effects in the window's last block) to the window in force where
+/// the solve applies the event (issue #326). `None` at the full scope, where nothing moves.
+#[derive(Clone, Default)]
+pub(crate) struct Frame<T>(Option<FrameFn<T>>);
+
+/// A truncated scope's move of one value, formed in its chain root's frame, into the window.
+pub(crate) type FrameFn<T> = std::rc::Rc<dyn Fn(crate::model_events::ChainRoot, &T) -> Result<T>>;
+
+impl<T> std::fmt::Debug for Frame<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() {
+            "Frame(windowed)"
+        } else {
+            "Frame(full)"
+        })
+    }
 }
 
 impl<T: DualNumber> GeneratedJump<T> {
@@ -238,6 +259,8 @@ pub(crate) struct Jumps<T> {
     start_state: Option<Vec<T>>,
     /// Whether an `at_trigger` value reads the state at a crossing.
     capture_roots: bool,
+    /// Where a truncated scope's window has moved since the generated events were formed.
+    frame: Frame<T>,
 }
 
 impl<T: DualNumber> Jumps<T> {
@@ -293,6 +316,7 @@ impl<T: DualNumber> Jumps<T> {
             capture_rows: Default::default(),
             start_state: None,
             capture_roots: false,
+            frame: Frame(None),
         };
         let dimension = fixed
             .values()
@@ -382,6 +406,7 @@ impl<T: DualNumber> Jumps<T> {
             capture_rows: Default::default(),
             start_state: None,
             capture_roots: false,
+            frame: Frame(None),
         };
         jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
         crate::covariates::sort_breakpoints(breakpoints);
@@ -570,9 +595,64 @@ impl<T: DualNumber> Jumps<T> {
                 attached_switch,
                 after: std::cell::OnceCell::new(),
                 stops,
+                root: event.root,
             });
         }
         Ok(())
+    }
+
+    /// A truncated scope's window (issue #326): `frame` moves each generated event's derivatives
+    /// to the window in force when the solve applies it. A model-placed dose, a spread, an
+    /// infusion input, a moving switch, or a value read from the state is not moved and is
+    /// refused under it by name.
+    pub(crate) fn set_frame(&mut self, frame: FrameFn<T>) -> Result<()> {
+        let unmoved = !self.switches.is_empty()
+            || !self.doses.is_empty()
+            || !self.spreads.is_empty()
+            || !self.infusions.is_empty()
+            || self.generated.iter().any(|event| {
+                event.attached_switch.is_some()
+                    || matches!(event.jump, GeneratedJump::StateDose { .. })
+            });
+        if unmoved {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: a truncated derivative scope (block elimination, washout, lookahead) \
+                 carries generated events but not a model-placed dose, a spread or infusion \
+                 input, a moving switch or a value read from the state (issue #326); use the \
+                 full scope",
+                self.subject
+            )));
+        }
+        self.frame = Frame(Some(frame));
+        Ok(())
+    }
+
+    /// `value`, formed in the frame of `root`'s occasion, in the window in force.
+    fn framed(&self, root: crate::model_events::ChainRoot, value: &T) -> Result<T> {
+        match &self.frame.0 {
+            Some(frame) => frame(root, value),
+            None => Ok(value.clone()),
+        }
+    }
+
+    /// The jump of a generated event in the window in force.
+    fn framed_jump(&self, event: &GeneratedStop<T>) -> Result<GeneratedJump<T>> {
+        if self.frame.0.is_none() {
+            return Ok(event.jump.clone());
+        }
+        Ok(match &event.jump {
+            GeneratedJump::Dose { index, amount } => GeneratedJump::Dose {
+                index: *index,
+                amount: self.framed(event.root, amount)?,
+            },
+            GeneratedJump::Reset { to } => GeneratedJump::Reset {
+                to: to
+                    .iter()
+                    .map(|(index, value)| Ok((*index, self.framed(event.root, value)?)))
+                    .collect::<Result<_>>()?,
+            },
+            other => other.clone(),
+        })
     }
 
     /// The register slots in force at each supplied dose record, by source row (issue #326).
@@ -1047,8 +1127,10 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                 } else if breakpoint.id.0.starts_with(GENERATED_STOP) {
                     let event = &self.generated[index];
                     // The event's time, found before the state moves: a located event follows a
-                    // crossing already reached.
-                    let time = self.event_time(index)?;
+                    // crossing already reached. A truncated scope moves it, and its jump, into
+                    // the window in force.
+                    let time = self.framed(event.root, &self.event_time(index)?)?;
+                    let jump = self.framed_jump(event)?;
                     // An event at a moving switch's instant crossed with that switch.
                     let after = std::cell::RefCell::new(None);
                     if let GeneratedJump::StateDose { index, value } = &event.jump {
@@ -1087,7 +1169,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                     {
                         *compartments =
                             sides.cross(&time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
-                                let out = event.jump.apply(x);
+                                let out = jump.apply(x);
                                 *after.borrow_mut() = Some(out.clone());
                                 out
                             })?;
