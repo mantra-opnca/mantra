@@ -15,7 +15,8 @@ on-demand study writes: in write mode the renderer waits for its first run, and 
 missing one).
 
 `--list-unregistered` names each `render_*.py` the registry misses, and `--check` fails on it too,
-so a new renderer cannot go unrun. The scripts run in parallel (they are independent and fast).
+so a new renderer cannot go unrun. A check runs the scripts in parallel; writing runs them one at a
+time, since several write the same page.
 """
 
 import argparse
@@ -81,7 +82,11 @@ def main():
         for entry in waiting:
             print(f"render_all: {entry['script']} waits for its first run ({', '.join(entry['needs'])})")
     failures = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+    # A check only reads, so its renderers run side by side. Several renderers write one page (the
+    # generic_ode_speed README has three), and two writing it at once read each other's half-written
+    # page or lose a block, so writing runs one renderer at a time.
+    workers = min(8, os.cpu_count() or 1) if arguments.check else 1
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         for script, code, message in pool.map(lambda entry: run(root, entry, arguments.check), todo):
             if code != 0:
                 failures.append(f"{script}: {message.splitlines()[-1] if message else 'failed'}")

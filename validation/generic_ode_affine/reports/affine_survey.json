@@ -1533,6 +1533,75 @@
       ]
     },
     {
+      "path": "validation/model_events/fixtures/grazing.model.json",
+      "model": "model-events-grazing",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/guard_recovery_start.model.json",
+      "model": "model-events-guard-recovery-start",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/platelet.model.json",
+      "model": "valemetostat-platelet-monitoring",
+      "compartments": 11,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "CENT",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "sqrt"
+          }
+        },
+        {
+          "compartment": "PERIPH",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "sqrt"
+          }
+        },
+        {
+          "compartment": "PERIPH2",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "sqrt"
+          }
+        },
+        {
+          "compartment": "PP1",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "pow"
+          }
+        },
+        {
+          "compartment": "PP2",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "pow"
+          }
+        },
+        {
+          "compartment": "CE",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "sqrt"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/model_events/fixtures/reached.model.json",
       "model": "model-events-reached-leaf",
       "compartments": 1,
@@ -1577,6 +1646,15 @@
     {
       "path": "validation/model_events/fixtures/threshold.model.json",
       "model": "model-events-threshold-rescue",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_events/fixtures/threshold_recovery_start.model.json",
+      "model": "model-events-threshold-recovery-start",
       "compartments": 1,
       "compiles": true,
       "affine": true,

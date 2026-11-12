@@ -2269,8 +2269,11 @@ individual parameter, in a declared `unit` that equals the events' time unit in 
 "ordinal": N}` is 1 once that event has been reached and 0 before it; it is lowered at compile time to
 the anchored moving switch (a `select` on a `time_since` clock, guarded by `has_time_anchor`) of the
 event's trigger and cumulative delay, so its instant is exact at every derivative order and no
-evaluator sees it. `generic_ode` only, with group-, occasion- and period-level random effects at the full derivative
-scope; every other combination is refused by name.
+evaluator sees it. Rules execute on the `generic_ode` event loops, with group-, occasion- and
+period-level random effects at the full and the truncated derivative scopes; a closed-form component in
+a model with rules compiles as the `generic_ode` it solves (compilation notice
+`lowered_for_model_events`, issue #326; native closed-form execution is issue #332). Every other
+combination is refused by name.
 
 Issue #326 adds `scientific_model.model_event_registers` (`[{id, initial}]`, omitted when empty, so a
 package without registers keeps its bytes and semantic hash), a rule's optional `guard`, the `set`

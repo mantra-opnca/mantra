@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 23 |
+| affine | 26 |
 | affine, with constant input | 36 |
-| not affine | 77 |
+| not affine | 78 |
 | does not compile | 3 |
-| **total** | 139 |
+| **total** | 143 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -67,7 +67,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | product of state-reading factors | 9 |
 | state in a denominator | 31 |
-| nonlinear operation on the state | 2 |
+| nonlinear operation on the state | 3 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
 | term reads the event time | 19 |
@@ -193,11 +193,15 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/flattened/pkpd_biomarker.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/pkpd_effect_emax.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/flattened/pkpd_irm.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
+| `validation/model_events/fixtures/grazing.model.json` | 2 | affine | 3 rates, 0 constant terms |
+| `validation/model_events/fixtures/guard_recovery_start.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_events/fixtures/platelet.model.json` | 11 | not affine | `sqrt` of the state in dCENT/dt; `sqrt` of the state in dPERIPH/dt; `sqrt` of the state in dPERIPH2/dt; `pow` of the state in dPP1/dt; `pow` of the state in dPP2/dt; `sqrt` of the state in dCE/dt |
 | `validation/model_events/fixtures/reached.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/model_events/fixtures/recovery_control.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/recovery_start.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/rescue.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/threshold.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_events/fixtures/threshold_recovery_start.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/threshold_rising.model.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
