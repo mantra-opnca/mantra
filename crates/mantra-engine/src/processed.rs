@@ -74,6 +74,10 @@ pub(crate) struct Snapshot<T> {
     pub infusion_rates: Vec<f64>,
     pub transit_history: Vec<(f64, f64)>,
     pub fixed: BTreeMap<SemanticId, T>,
+    /// The instant, with its derivatives, of the jump the solve crossed at `time` where it moves
+    /// with the parameters (a deferred dose, a generated event, a moving switch; issue #326): a
+    /// read at this boundary moves with it.
+    pub instant: Option<T>,
 }
 
 impl<T: DualNumber> Snapshot<T> {
@@ -90,6 +94,7 @@ impl<T: DualNumber> Snapshot<T> {
                 .iter()
                 .map(|(id, v)| (id.clone(), value(v)))
                 .collect(),
+            instant: None,
         }
     }
 }
@@ -1063,7 +1068,13 @@ impl<T: DualNumber> SubjectProcessed<T> {
                         ),
                     ))
                 }
-                Some(None) => return Err(self.one_sided(at, "a moving switch or a spread dose")),
+                Some(None) => {
+                    return Err(self.one_sided(
+                        at,
+                        "a moving switch, a spread dose's corner, a threshold crossing or a \
+                         generated event that follows one",
+                    ))
+                }
                 None => {
                     return Err(self.one_sided(
                         at,
@@ -1789,6 +1800,15 @@ impl<T: DualNumber> Points<'_, '_, T> {
         ))
     }
 
+    /// The instant of the jump at interior boundary `time`, with its derivatives, where it moves
+    /// with the parameters (issue #326).
+    fn jump_instant(&self, time: f64) -> Option<T> {
+        self.boundaries
+            .iter()
+            .find(|b| b.time == time)
+            .and_then(|b| b.instant.clone())
+    }
+
     /// The snapshot whose dynamics hold at `(time, side)`, and whether the point sits on it.
     fn piece(&self, time: f64, side: AnalysisProbeSide) -> Result<(Snapshot<T>, bool)> {
         if side == AnalysisProbeSide::Before {
@@ -1882,6 +1902,7 @@ impl<T: DualNumber> Points<'_, '_, T> {
             infusion_rates: snapshot.infusion_rates.clone(),
             transit_history: snapshot.transit_history.clone(),
             fixed: snapshot.fixed.clone(),
+            instant: None,
         };
         let state = flowed(self.model, &at, self.random, shift)?;
         Ok((T::constant(time, dimension).add(shift), snapshot, state))
@@ -2124,7 +2145,10 @@ impl<T: DualNumber> Points<'_, '_, T> {
             )));
         }
         if crossing.at_jump {
-            return Ok(T::constant(crossing.time, dimension));
+            // A jump that moves with the parameters carries the crossing with it (issue #326).
+            return Ok(self
+                .jump_instant(crossing.time)
+                .unwrap_or_else(|| T::constant(crossing.time, dimension)));
         }
         let (t, delta, _, _) = self.located(crossing.time, Root::Crossing(threshold))?;
         Ok(T::constant(t, dimension).add(&delta))
@@ -2171,7 +2195,7 @@ impl<T: DualNumber> Points<'_, '_, T> {
                     } else if at == self.window.end {
                         self.edges[1].clone()
                     } else {
-                        None
+                        self.jump_instant(at)
                     };
                     let (clock, (y, rate)) = match instant {
                         Some(instant) => {
@@ -2391,8 +2415,21 @@ impl<T: DualNumber> Points<'_, '_, T> {
                 )));
             }
             if crossing.at_jump {
-                let (_, at) = self.state(crossing.time, AnalysisProbeSide::After)?;
-                edges.push((T::constant(crossing.time, dimension), at));
+                edges.push(match self.jump_instant(crossing.time) {
+                    // A moving jump: the stretch starts or ends with it (issue #326).
+                    Some(instant) => {
+                        let (clock, _, state) = self.moved(
+                            crossing.time,
+                            AnalysisProbeSide::After,
+                            &shift_of(&instant),
+                        )?;
+                        (clock, state)
+                    }
+                    None => {
+                        let (_, at) = self.state(crossing.time, AnalysisProbeSide::After)?;
+                        (T::constant(crossing.time, dimension), at)
+                    }
+                });
                 continue;
             }
             let (t, delta, shifted, _) = self.located(crossing.time, Root::Crossing(threshold))?;

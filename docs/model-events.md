@@ -172,8 +172,25 @@ with two) emits nothing for that subject.
   parameters outside their window and are refused by name. A structured plan is not fitted with events:
   `AnyFitConfig::resolve` refuses it by name.
 
-Refused by name, each with its own test: transit dosing and `lag_spread`, `processed_values`,
-model-level `dose_values`, `population_mixture`, `iov_lumped`, an individual parameter that reads the compartment state or the event time (a value
+- The model's own dose values, spread doses and processed values (issue #326). A dose whose lag the
+  model supplies (model-level or route-scoped `dose_values`) is administered at an instant the solve
+  resolves: a generated event or a located crossing at that instant, or at a corner of a spread
+  dose's (`lag_spread`) arrival window, is refused by name when the solve reaches the dose
+  (`Jumps::defer_dose`, `defer_spread_dose`), and only data-placed instants are tied against before
+  the solve. A `record` trigger on such a dose's `administration` fires at the dose's moving instant
+  (the record's time plus the lag, evaluated under the record's occasion with its derivatives, as
+  the solve applies the dose); a lag that reads the state or the event time is refused there. A
+  generated jump inside a spread window reads the window's inputs in force. A processed value's
+  window may hold generated jumps: a read on a jump that moves (its maximum, a crossing across it, a
+  stretch it starts) carries the jump's instant (`processed::Snapshot::instant`). The same rule now
+  holds for a supplied dose whose model lag moves its jump inside a window, which issue #317 read
+  as data (found and fixed here, `a_processed_value_on_a_model_lagged_doses_jump_moves_with_it`).
+  Still refused: a threshold expression, a delay or an event value that reads a processed value
+  (the schedule is resolved before the solve makes it available), and a `reference` processed value
+  beside rules. `crates/mantra-engine/tests/model_events_dose_values.rs` holds each case against
+  closed forms, finite differences and the explicit table.
+
+Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped`, an individual parameter that reads the compartment state or the event time (a value
 read from the state is not supported until the state-read context lands), and every command except
 `simulate`, `evaluate-population`, `fit`, `uncertainty` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
 solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,

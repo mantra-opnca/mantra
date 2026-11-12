@@ -126,6 +126,29 @@ The old scan's cell on this 12 h course was 12/256 = 0.047 h: the close pair, an
 A crossing whose rate vanishes against the function's scale and a function that jumps across the
 threshold at a record are refused by name, and a fit of a model with a threshold is refused.
 
+## Beside the model's dose values and processed values (issue #326)
+
+A rule may be triggered by the administration of a dose whose lag the model supplies: it fires at
+the dose's moving instant, so its event moves with the lag. A processed value's window may hold a
+generated jump, and a read on it (the window's maximum, the stretch above a level it starts) moves
+with the jump. Each against its closed form, to second order in `ETA_T`:
+
+<!-- generated:model-events-beside:begin -->
+| scenario | value | d/dETA_T | d2/dETA_T2 | d/dETA_K |
+|---|---:|---:|---:|---:|
+| rescue 2 h after each administration the model lags by `0.5 exp(ETA_T)`, `A` on the grid | 2.99e-10 | 2.99e-10 | 2.99e-10 | 6.45e-09 |
+| window maximum, on the generated jump | 6.63e-11 | 3.65e-10 | 3.65e-10 | 6.93e-10 |
+| its time, from the window's start | 0.00e+00 | 0.00e+00 | 0.00e+00 | 0.00e+00 |
+| time above 5.5 mg, which the jump starts | 2.88e-10 | 2.99e-10 | 1.44e-10 | 4.19e-10 |
+
+The first row is relative to the largest magnitude on the grid (the eta_K column absolute), the others to `max(|closed form|, 1)`; the tolerances are the table above's. A read on the generated jump taken as data would give the maximum the derivative `5 k tau` (10.993) in place of `-10 k tau exp(-k tau)` (-2.440).
+<!-- generated:model-events-beside:end -->
+
+A generated event at a model-lagged dose's administration or at a corner of a spread dose's arrival
+window is refused when the solve reaches the dose; a threshold, delay or event value that reads a
+processed value is refused when the model compiles
+(`crates/mantra-engine/tests/model_events_dose_values.rs`).
+
 ## Order, ties and the horizon
 
 <!-- generated:model-events-order:begin -->

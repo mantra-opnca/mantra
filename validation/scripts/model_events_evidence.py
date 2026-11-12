@@ -83,6 +83,12 @@ class Jet:
         return Jet(e, [e * a for a in self.g],
                    [[e * (self.h[i][j] + self.g[i] * self.g[j]) for j in range(2)] for i in range(2)])
 
+    def ln(self):
+        v = self.v
+        return Jet(math.log(v), [a / v for a in self.g],
+                   [[self.h[i][j] / v - self.g[i] * self.g[j] / (v * v) for j in range(2)]
+                    for i in range(2)])
+
 
 def parameters(eta, c=C0):
     ek, et = Jet.variable(eta[0], 0), Jet.variable(eta[1], 1)
@@ -105,6 +111,36 @@ def reached_closed_form(t, eta):
         return DOSE0 * (-k * t).exp()
     before = DOSE0 * (-k * tau).exp() + RESCUE
     return before * (-(k * (1.0 + c)) * (Jet(t) - tau)).exp()
+
+
+LAG0, WINDOW_START, LEVEL_ABOVE = 0.5, 3.0, 5.5
+
+
+def lagged_trigger_closed_form(t, eta):
+    """Every dose lagged by `L = 0.5 e^{ETA_T}`; a rescue of 5 two hours after each administration:
+    `A = H(t - L) 10 e^{-k(t - L)} + H(t - L - 2) 5 e^{-k(t - L - 2)}`."""
+    k, _, _ = parameters(eta)
+    lag = LAG0 * Jet.variable(eta[1], 1).exp()
+    value = Jet(0.0)
+    if t >= lag.v:
+        value = value + DOSE0 * (-k * (Jet(t) - lag)).exp()
+    if t >= lag.v + 2.0:
+        value = value + RESCUE * (-k * (Jet(t) - lag - 2.0)).exp()
+    return value
+
+
+def processed_on_jump_closed_form(metric, eta):
+    """The window `[3, 24]` of the rescue course: the rescue at `tau` lifts `A` from
+    `10 e^{-k tau}` to `A+ = 10 e^{-k tau} + 5`, the window's maximum (its time measured from the
+    window's start), and `A` stays above 5.5 mg for `ln(A+ / 5.5) / k`."""
+    k, tau, _ = parameters(eta)
+    after = DOSE0 * (-k * tau).exp() + RESCUE
+    inverse_k = (1.0 / K0) * (-Jet.variable(eta[0], 0)).exp()
+    return {
+        "CMAX": after,
+        "TMAX": tau - WINDOW_START,
+        "TABOVE": (after * (1.0 / LEVEL_ABOVE)).ln() * inverse_k,
+    }[metric]
 
 
 def threshold_falling_amount(t, eta_k):
@@ -328,6 +364,20 @@ def compare(engine):
             "max_abs_error": max((abs(a - b) for a, b in zip(got, want)), default=0.0),
         })
     agreement["threshold_located"] = located
+    beside = engine["beside_dose_values"]
+    agreement["lagged_trigger"] = compare_jets(beside["lagged_trigger"],
+                                               lagged_trigger_closed_form, eta)
+    block = beside["processed_on_jump"]
+    rows = []
+    for index, metric in enumerate(block["metric"]):
+        want = processed_on_jump_closed_form(metric, eta)
+        got = {"value": block["value"][index], "d1": block["gradient"][index][1],
+               "d2": block["hessian"][index][1][1], "d1_k": block["gradient"][index][0]}
+        expected = {"value": want.v, "d1": want.g[1], "d2": want.h[1][1], "d1_k": want.g[0]}
+        rows.append({"metric": metric, "engine": got, "closed_form": expected,
+                     "relative_error": {key: abs(got[key] - expected[key])
+                                        / max(abs(expected[key]), 1.0) for key in got}})
+    agreement["processed_on_jump"] = rows
     detection = {}
     for name, (exact, residual, level) in detection_closed_form(eta).items():
         got = engine["threshold_detection"][name]["located"].get("times", [])
@@ -415,6 +465,15 @@ def verify(engine, agreement):
         if not case["same_count"] or case["max_abs_error"] > 1e-7:
             raise SystemExit(f"threshold delay {case['delay']} hysteresis {case['hysteresis']}: "
                              f"{case['engine']} against {case['closed_form']}")
+    for key, bound in TOLERANCE.items():
+        error = agreement["lagged_trigger"]["relative_error"][key]
+        if error > bound:
+            raise SystemExit(f"lagged_trigger: {key} relative error {error:.3e} breaks {bound:g}")
+    for row in agreement["processed_on_jump"]:
+        for key, bound in (("value", TOLERANCE["value"]), ("d1", TOLERANCE["d1"]),
+                           ("d2", TOLERANCE["d2"]), ("d1_k", TOLERANCE["d1"])):
+            if row["relative_error"][key] > bound:
+                raise SystemExit(f"processed_on_jump {row['metric']}: {key} breaks {bound:g}")
     detection = agreement["threshold_detection"]
     for name in ("close_pair", "after_jump"):
         case = detection[name]
@@ -555,6 +614,31 @@ def block_order(engine, agreement):
     return text
 
 
+def block_beside(engine, agreement):
+    lagged = agreement["lagged_trigger"]["relative_error"]
+    rows = [["rescue 2 h after each administration the model lags by `0.5 exp(ETA_T)`, `A` on the grid",
+             sci(lagged["value"]), sci(lagged["d1"]), sci(lagged["d2"]),
+             sci(agreement["lagged_trigger"]["d1_eta_k_max_abs_error"])]]
+    labels = {"CMAX": "window maximum, on the generated jump",
+              "TMAX": "its time, from the window's start",
+              "TABOVE": "time above 5.5 mg, which the jump starts"}
+    for row in agreement["processed_on_jump"]:
+        error = row["relative_error"]
+        rows.append([labels[row["metric"]], sci(error["value"]), sci(error["d1"]), sci(error["d2"]),
+                     sci(error["d1_k"])])
+    return table(
+        ["scenario", "value", "d/dETA_T", "d2/dETA_T2", "d/dETA_K"],
+        ["---", "---:", "---:", "---:", "---:"],
+        rows,
+    ) + (
+        "\n\nThe first row is relative to the largest magnitude on the grid (the eta_K column absolute), "
+        "the others to `max(|closed form|, 1)`; the tolerances are the table above's. A read on the "
+        "generated jump taken as data would give the maximum the derivative `5 k tau` "
+        f"({5 * parameters(engine['eta'])[0].v * parameters(engine['eta'])[1].v:.3f}) in place of "
+        f"`-10 k tau exp(-k tau)` ({processed_on_jump_closed_form('CMAX', engine['eta']).g[1]:.3f})."
+    )
+
+
 def block_refusals(engine, agreement):
     rows = [[name.replace("_", " "), msg] for name, msg in agreement["refusals"].items()]
     return table(["case", "message"], ["---", "---"], rows)
@@ -565,6 +649,7 @@ BLOCKS = {
     "model-events-timelines": block_timelines,
     "model-events-threshold": block_threshold,
     "model-events-detection": block_detection,
+    "model-events-beside": block_beside,
     "model-events-twins": block_twins,
     "model-events-order": block_order,
     "model-events-refusals": block_refusals,

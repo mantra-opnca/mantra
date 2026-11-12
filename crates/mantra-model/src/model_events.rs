@@ -326,15 +326,6 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     if plan.model.population_mixture.is_some() {
         return unsupported("a population mixture");
     }
-    if !plan.model.processed_values.is_empty() {
-        return unsupported("processed values");
-    }
-    if plan.model.dose_values.is_some() {
-        return unsupported("model-level `dose_values`");
-    }
-    if plan.model.has_lag_spread() {
-        return unsupported("a spread (`lag_spread`) dose");
-    }
     if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
         return unsupported("transit dosing");
     }
@@ -445,9 +436,22 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                 }
                 let value = serde_json::to_value(expression.as_ref())
                     .map_err(|error| MantraError::Serialization(error.to_string()))?;
-                let mut states = Vec::new();
-                let mut clocks = false;
-                walk_expression(&value, &mut states, &mut clocks);
+                let ExpressionReads {
+                    states,
+                    clocks,
+                    processed,
+                    ..
+                } = ExpressionReads::of(&value, plan)?;
+                if let Some(id) = processed.first() {
+                    return Err(refuse(
+                        &rule.id,
+                        format!(
+                            "a threshold expression reads processed value {id}; a crossing is \
+                             located on the subject's flow, where a processed value read inside \
+                             the solve is not yet available"
+                        ),
+                    ));
+                }
                 if clocks {
                     return Err(refuse(
                         &rule.id,
@@ -572,28 +576,74 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
 }
 
 /// The compartments an expression reads, and whether it reads the event time or a clock.
-fn walk_expression(value: &Value, states: &mut Vec<SemanticId>, clocks: &mut bool) {
-    match value {
-        Value::Object(map) => {
-            match map.get("op").and_then(Value::as_str) {
-                Some("state") => {
-                    if let Some(id) = map.get("id").and_then(Value::as_str) {
-                        states.push(SemanticId(id.to_owned()));
+/// What a threshold expression reads, through the individual parameters it names as well.
+#[derive(Default)]
+struct ExpressionReads {
+    states: Vec<SemanticId>,
+    clocks: bool,
+    /// The processed values it reads (issue #326: a crossing is located on the flow, before a
+    /// value read inside the solve is available).
+    processed: Vec<String>,
+    visited: Vec<String>,
+}
+
+impl ExpressionReads {
+    fn of(value: &Value, plan: &ExecutableModelPlan) -> Result<Self> {
+        let mut reads = Self::default();
+        reads.walk(value, plan)?;
+        Ok(reads)
+    }
+
+    fn walk(&mut self, value: &Value, plan: &ExecutableModelPlan) -> Result<()> {
+        match value {
+            Value::Object(map) => {
+                let id = map.get("id").and_then(Value::as_str);
+                match map.get("op").and_then(Value::as_str) {
+                    Some("state") => {
+                        if let Some(id) = id {
+                            self.states.push(SemanticId(id.to_owned()));
+                        }
                     }
+                    Some(
+                        "time" | "time_since" | "time_until" | "nominal_time"
+                        | "regimen_cycle_time" | "phase" | "calendar" | "has_time_anchor",
+                    ) => self.clocks = true,
+                    Some("processed" | "has_processed") => {
+                        if let Some(id) = id {
+                            self.processed.push(id.to_owned());
+                        }
+                    }
+                    Some("individual") => {
+                        if let Some(id) = id.filter(|id| !self.visited.iter().any(|v| v == id)) {
+                            self.visited.push(id.to_owned());
+                            if let Some(parameter) = plan
+                                .model
+                                .individual_parameters
+                                .iter()
+                                .find(|parameter| parameter.id.0 == id)
+                            {
+                                let expression = serde_json::to_value(&parameter.expression)
+                                    .map_err(|error| {
+                                        MantraError::Serialization(error.to_string())
+                                    })?;
+                                self.walk(&expression, plan)?;
+                            }
+                        }
+                    }
+                    _ => {}
                 }
-                Some(
-                    "time" | "time_since" | "time_until" | "nominal_time" | "regimen_cycle_time"
-                    | "phase" | "calendar" | "has_time_anchor",
-                ) => *clocks = true,
-                _ => {}
+                for child in map.values() {
+                    self.walk(child, plan)?;
+                }
             }
-            map.values()
-                .for_each(|v| walk_expression(v, states, clocks));
+            Value::Array(items) => {
+                for child in items {
+                    self.walk(child, plan)?;
+                }
+            }
+            _ => {}
         }
-        Value::Array(items) => items
-            .iter()
-            .for_each(|v| walk_expression(v, states, clocks)),
-        _ => {}
+        Ok(())
     }
 }
 
@@ -653,6 +703,20 @@ fn check_individual(
                 id.0
             ),
         ));
+    }
+    if !plan.model.processed_values.is_empty() {
+        let read = serde_json::json!({"op": "individual", "id": id.0});
+        if let Some(value) = ExpressionReads::of(&read, plan)?.processed.first() {
+            return Err(refuse(
+                rule,
+                format!(
+                    "{what} reads individual parameter {}, which reads processed value {value}; \
+                     the generated schedule is resolved before the solve that makes a processed \
+                     value available",
+                    id.0
+                ),
+            ));
+        }
     }
     if plan.event_scoped_parameters.contains(id) {
         return Err(refuse(

@@ -32,7 +32,7 @@ use mantra_model::model_events::{
     CompiledModelEvent, CompiledRule, CompiledTrigger, DelaySource, EventValueSource,
     ModelEventAction, RecordSelect, RecordSelectName, RuleLifecycle,
 };
-use mantra_model::{DualNumber, ExecutableModelPlan, SemanticId};
+use mantra_model::{DoseValueSource, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{DoseAdministration, MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -243,7 +243,9 @@ pub(crate) fn resolve_schedule_in<T: DualNumber>(
     // The firings each rule's events cause, by rule position, for a rule triggered by an event.
     let mut emitted: Vec<Vec<GeneratedEvent<T>>> = Vec::new();
     for rule in rules {
-        let firings = firings_of(plan, subject, rule, &emitted, &located, dimension, start)?;
+        let firings = firings_of(
+            plan, subject, rule, &emitted, &located, fixed, random_at, dimension, start,
+        )?;
         for firing in firings.iter() {
             if matches!(firing.lazy, Some(LazyBase::Root { .. })) {
                 roots.push(LocatedRoot {
@@ -402,7 +404,29 @@ fn is_runtime_record(record: &mantra_data::EventRecord) -> bool {
     }
 }
 
-/// The instants of the supplied records that a generated event may not share, each with what it is.
+/// The source the model gives the lag of `record`'s dose, where it gives one (issue #326): such a
+/// dose is administered at an instant the solve resolves.
+fn model_lag(
+    plan: &ExecutableModelPlan,
+    record: &mantra_data::EventRecord,
+) -> Option<DoseValueSource> {
+    let mantra_data::EventKind::Dose { administration, .. } = &record.event else {
+        return None;
+    };
+    let route = match administration {
+        DoseAdministration::Iv => mantra_model::DoseRoute::Iv,
+        DoseAdministration::Extravascular => mantra_model::DoseRoute::Extravascular,
+    };
+    plan.model
+        .dose_sources_for(route)
+        .lag
+        .filter(|source| !matches!(source, DoseValueSource::Event))
+}
+
+/// The instants of the supplied records that a generated event may not share, each with what it
+/// is. A dose's administration or infusion end that the model's own `dose_values` place is left
+/// out: it is checked against the generated events when the solve resolves it
+/// (`switch_jumps::Jumps::defer_dose`, issue #326).
 fn supplied_instants(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -418,41 +442,147 @@ fn supplied_instants(
             )
         })
         .collect();
-    let reader = AnchorReader::for_model_events("a model event's tie check");
-    let each = AnchorSelect::Named(AnchorSelectName::Last);
-    for (anchor, what) in [
-        (
-            TimeAnchor::Dose {
-                administration: None,
-                basis: DoseAnchorBasis::Administration,
-                tag: None,
-                level: None,
-            },
-            "the data-lagged administration of the dose at source row",
-        ),
-        (
-            TimeAnchor::InfusionEnd {
-                administration: None,
-                tag: None,
-                level: None,
-            },
-            "the end of the infusion of the dose at source row",
-        ),
-    ] {
-        for (time, row) in anchor_matches(plan, subject, &anchor, each, &reader)? {
-            instants.push((time, format!("{what} {}", row.unwrap_or(0))));
+    for record in &subject.events {
+        let mantra_data::EventKind::Dose {
+            amount,
+            rate,
+            duration,
+            lag,
+            ..
+        } = &record.event
+        else {
+            continue;
+        };
+        let row = record.source_row;
+        let begin = match lag {
+            Some(lag) => record.time + lag,
+            None if model_lag(plan, record).is_some() => continue,
+            None => record.time,
+        };
+        if begin != record.time {
+            instants.push((
+                begin,
+                format!("the data-lagged administration of the dose at source row {row}"),
+            ));
+        }
+        let span = match (duration, rate, amount) {
+            (Some(duration), _, _) => Some(*duration),
+            (None, Some(rate), Some(amount)) if *rate > 0.0 => Some(amount / rate),
+            _ => None,
+        };
+        // A span the model supplies is an infusion, which a generic_ode with model dose values
+        // refuses when it resolves the dose (issue #99).
+        if let Some(span) = span {
+            instants.push((
+                begin + span,
+                format!("the end of the infusion of the dose at source row {row}"),
+            ));
         }
     }
     Ok(instants)
 }
 
+/// An anchor occurrence: its instant, and the source row of the record that makes it.
+type AnchorMatch<T> = (T, Option<usize>);
+
+/// The administration instants of the doses a `dose` anchor on the administration basis matches,
+/// where the model supplies a lag (issue #326): each record's time plus the lag the model gives
+/// it, evaluated under the occasion of the record and carrying its derivatives, exactly as the
+/// solve applies the dose (`dose_events::EventScheduler::resolve_in`). `None` where the model
+/// supplies no lag, so the anchor reads the records' own data.
+#[allow(clippy::too_many_arguments)]
+fn model_lagged_matches<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    rule: &CompiledRule,
+    anchor: &TimeAnchor,
+    positional: bool,
+    fixed: &BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
+    dimension: usize,
+) -> Result<Option<Vec<AnchorMatch<T>>>> {
+    if !matches!(
+        anchor,
+        TimeAnchor::Dose {
+            basis: DoseAnchorBasis::Administration,
+            ..
+        }
+    ) {
+        return Ok(None);
+    }
+    let records = crate::clocks::dose_anchor_records(subject, anchor);
+    if !records
+        .iter()
+        .any(|record| model_lag(plan, record).is_some())
+    {
+        return Ok(None);
+    }
+    let no_state = BTreeMap::new();
+    let mut matches = Vec::with_capacity(records.len());
+    for record in records {
+        let mantra_data::EventKind::Dose { lag, .. } = &record.event else {
+            unreachable!("a dose anchor matches doses")
+        };
+        let lag = match (model_lag(plan, record), lag) {
+            (Some(DoseValueSource::Literal { value }), _) => T::constant(value, dimension),
+            (Some(DoseValueSource::Individual { id }), _) => {
+                if plan.event_scoped_parameters.contains(&id)
+                    || plan.time_scoped_parameters.contains(&id)
+                {
+                    return Err(refuse_subject(
+                        subject,
+                        &rule.id.0,
+                        format!(
+                            "is triggered at the administration of the dose at source row {}, \
+                             whose lag individual parameter {} reads the state or the event time; \
+                             a trigger instant is a function of the parameters only",
+                            record.source_row, id.0
+                        ),
+                    ));
+                }
+                plan.evaluate_individual_with_state(
+                    &id,
+                    fixed,
+                    &random_at(Some(record.source_row)),
+                    &no_state,
+                )?
+            }
+            (Some(DoseValueSource::Event), _) => unreachable!("filtered by model_lag"),
+            (None, Some(lag)) => T::constant(*lag, dimension),
+            (None, None) => T::constant(0.0, dimension),
+        };
+        if !(lag.value().is_finite() && lag.value() >= 0.0) {
+            return Err(refuse_subject(
+                subject,
+                &rule.id.0,
+                format!(
+                    "the lag of the dose at source row {} that triggers it is {}",
+                    record.source_row,
+                    lag.value()
+                ),
+            ));
+        }
+        matches.push((
+            T::constant(record.time, dimension).add(&lag),
+            Some(record.source_row),
+        ));
+    }
+    if !positional {
+        matches.sort_by(|a, b| a.0.value().total_cmp(&b.0.value()));
+    }
+    Ok(Some(matches))
+}
+
 /// The firings of `rule`: one per matching occurrence of its trigger.
+#[allow(clippy::too_many_arguments)]
 fn firings_of<T: DualNumber>(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     rule: &CompiledRule,
     emitted: &[Vec<GeneratedEvent<T>>],
     located: &[Vec<f64>],
+    fixed: &BTreeMap<SemanticId, T>,
+    random_at: &dyn Fn(Option<usize>) -> BTreeMap<SemanticId, T>,
     dimension: usize,
     start: f64,
 ) -> Result<Vec<Firing<T>>> {
@@ -503,8 +633,18 @@ fn firings_of<T: DualNumber>(
             } else {
                 AnchorSelect::Named(AnchorSelectName::Last)
             };
-            let reader = AnchorReader::for_model_events(&format!("rule {}", rule.id.0));
-            let mut matches = anchor_matches(plan, subject, anchor, selection, &reader)?;
+            let mut matches = match model_lagged_matches(
+                plan, subject, rule, anchor, positional, fixed, random_at, dimension,
+            )? {
+                Some(matches) => matches,
+                None => {
+                    let reader = AnchorReader::for_model_events(&format!("rule {}", rule.id.0));
+                    anchor_matches(plan, subject, anchor, selection, &reader)?
+                        .into_iter()
+                        .map(|(time, row)| (T::constant(time, dimension), row))
+                        .collect()
+                }
+            };
             matches = match select {
                 RecordSelect::Named(RecordSelectName::Each) => matches,
                 RecordSelect::Named(RecordSelectName::First) => {
@@ -522,13 +662,13 @@ fn firings_of<T: DualNumber>(
             Ok(matches
                 .into_iter()
                 .map(|(time, row)| Firing {
-                    time: T::constant(time, dimension),
                     identity: TriggerIdentity {
                         kind: "record".into(),
                         source_row: row,
-                        time,
+                        time: time.value(),
                         parent: None,
                     },
+                    time,
                     root_row: row,
                     lazy: None,
                     // A threshold's marker in a nested solve stands for the crossing itself.

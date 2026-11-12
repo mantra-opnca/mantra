@@ -494,16 +494,8 @@ impl<T: DualNumber> Jumps<T> {
             return Ok(());
         }
         let time = shifted;
-        if self
-            .generated
-            .iter()
-            .any(|event| event.value == time.value())
-        {
-            return Err(self.one_sided(
-                time.value(),
-                "a dose at its shifted time",
-                "a generated event (issue #194)",
-            ));
+        if let Some(other) = self.generated_at(time.value()) {
+            return Err(self.one_sided(time.value(), "a dose at its shifted time", other));
         }
         if time.has_derivatives() {
             self.check_alone(time.value(), "a dose whose lag is a model parameter")?;
@@ -545,9 +537,18 @@ impl<T: DualNumber> Jumps<T> {
         if let Some(index) = id.0.strip_prefix(DOSE_STOP) {
             return Some(index.parse::<usize>().ok().map(|k| &self.doses[k].time));
         }
+        // A generated event is a jump like a deferred dose (issue #326); one that follows a
+        // crossing the solve has not reached has no instant yet.
+        if let Some(index) = id.0.strip_prefix(GENERATED_STOP) {
+            return Some(
+                index
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|k| self.generated[k].time.get()),
+            );
+        }
         (id.0.starts_with(SWITCH_STOP)
             || id.0.starts_with(SPREAD_STOP)
-            || id.0.starts_with(GENERATED_STOP)
             || id.0.starts_with(THRESHOLD_STOP))
         .then_some(None)
     }
@@ -590,6 +591,11 @@ least half its width (issue #303)",
             if at > self.last {
                 continue;
             }
+            // The generated stops are admitted before any dose is resolved, so this check sees
+            // every one (issue #326).
+            if let Some(other) = self.generated_at(at) {
+                return Err(self.one_sided(at, "a corner of a spread dose", other));
+            }
             if spread.center.has_derivatives() {
                 self.check_alone(at, "a corner of a spread dose")?;
                 let taken = self.switches.iter().any(|s| s.time.value() == at)
@@ -624,6 +630,47 @@ least half its width (issue #303)",
             }
         }
         inputs
+    }
+
+    /// What generated stop, if any, falls at `at`: a generated event or a located threshold
+    /// crossing (issue #326). A dose the model places, or a spread dose's corner, is never at one,
+    /// whether or not either moves: which one the state sees first is not declared.
+    fn generated_at(&self, at: f64) -> Option<&'static str> {
+        if self.generated.iter().any(|event| event.value == at) {
+            Some("a generated event (issues #194, #326)")
+        } else if self.roots.iter().any(|root| root.value == at) {
+            Some("a located threshold crossing (issues #194, #326)")
+        } else {
+            None
+        }
+    }
+
+    /// The instant, with its derivatives, of the jump the solve crossed at `time` where that
+    /// instant moves with the parameters: a deferred dose's, a generated event's or a moving
+    /// switch's (one instant per time; any other coincidence is refused). Read by a processed
+    /// value whose window holds that jump (issue #326), before the due stops are drained.
+    pub(crate) fn moving_instant(
+        &self,
+        breakpoints: &[SeriesCovariateBreakpoint],
+        time: f64,
+    ) -> Option<T> {
+        breakpoints
+            .iter()
+            .take_while(|bp| bp.time <= time)
+            .filter(|bp| bp.time == time)
+            .find_map(|bp| {
+                let index = bp.value as usize;
+                let instant = if bp.id.0.starts_with(DOSE_STOP) {
+                    Some(&self.doses[index].time)
+                } else if bp.id.0.starts_with(GENERATED_STOP) {
+                    self.generated[index].time.get()
+                } else if bp.id.0.starts_with(SWITCH_STOP) {
+                    Some(&self.switches[index].time)
+                } else {
+                    None
+                };
+                instant.filter(|t| t.has_derivatives()).cloned()
+            })
     }
 
     fn check_alone(&self, at: f64, what: &str) -> Result<()> {

@@ -4766,12 +4766,16 @@ pub(crate) struct WindowIntegral {
 /// A processed value's snapshot of a `generic_ode` solve state (issue #317).
 macro_rules! processed_snapshot {
     ($state:expr, $fixed:expr) => {
+        processed_snapshot!($state, $fixed, None)
+    };
+    ($state:expr, $fixed:expr, $instant:expr) => {
         crate::processed::Snapshot {
             time: $state.time,
             compartments: $state.compartments.clone(),
             infusion_rates: $state.infusion_rates.clone(),
             transit_history: $state.transit_history.clone(),
             fixed: $fixed.clone(),
+            instant: $instant,
         }
     };
 }
@@ -5154,6 +5158,9 @@ fn simulate_subject_ode_forward_integrating_with(
                     &mut fixed,
                     random,
                 )?;
+                let instant = before
+                    .as_ref()
+                    .and_then(|_| jumps.moving_instant(&breakpoints, state.time));
                 crate::covariates::apply_due_series_breakpoints(
                     &mut breakpoints,
                     &mut fixed,
@@ -5161,7 +5168,11 @@ fn simulate_subject_ode_forward_integrating_with(
                     dimension,
                 );
                 if let Some(before) = before {
-                    processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                    processed.on_stop(
+                        state.time,
+                        &before,
+                        &processed_snapshot!(state, fixed, instant),
+                    )?;
                     for k in processed.due(state.time, false) {
                         let mut branch =
                             processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
@@ -5341,6 +5352,9 @@ fn simulate_subject_ode_forward_integrating_with(
                 &mut fixed,
                 random,
             )?;
+            let instant = before
+                .as_ref()
+                .and_then(|_| jumps.moving_instant(&breakpoints, state.time));
             crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
                 &mut fixed,
@@ -5348,7 +5362,11 @@ fn simulate_subject_ode_forward_integrating_with(
                 dimension,
             );
             if let Some(before) = before {
-                processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                processed.on_stop(
+                    state.time,
+                    &before,
+                    &processed_snapshot!(state, fixed, instant),
+                )?;
                 for k in processed.due(state.time, false) {
                     let mut branch =
                         processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
@@ -9897,9 +9915,16 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 &mut fixed,
                 random,
             )?;
+            let instant = before
+                .as_ref()
+                .and_then(|_| jumps.moving_instant(&breakpoints, state.time));
             apply_due(&mut breakpoints, &mut fixed, state.time);
             if let Some(before) = before {
-                processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                processed.on_stop(
+                    state.time,
+                    &before,
+                    &processed_snapshot!(state, fixed, instant),
+                )?;
                 for k in processed.due(state.time, false) {
                     let mut branch =
                         processed_value_branch(ode, &plan, &processed_random, solver, &smooth);
@@ -12649,9 +12674,16 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 &mut fixed,
                 random,
             )?;
+            let instant = before
+                .as_ref()
+                .and_then(|_| jumps.moving_instant(&breakpoints, state.time));
             apply_due(&mut breakpoints, &mut fixed, state.time);
             if let Some(before) = before {
-                processed.on_stop(state.time, &before, &processed_snapshot!(state, fixed))?;
+                processed.on_stop(
+                    state.time,
+                    &before,
+                    &processed_snapshot!(state, fixed, instant),
+                )?;
                 for k in processed.due(state.time, false) {
                     let mut branch =
                         processed_value_branch(ode, &plan, &processed_random, solver, &smooth);

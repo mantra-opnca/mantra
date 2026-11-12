@@ -662,10 +662,16 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, every
-  kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing, `processed_values`,
-  model-level `dose_values`, state-reading values, every command but `simulate`, `evaluate-population`,
+  kernel but `generic_ode`, `iov_lumped`, a truncated derivative scope, a structured fit, transit dosing,
+  state-reading values, every command but `simulate`, `evaluate-population`,
   `fit`, `uncertainty` and `model-events` (a fit is `LaplaceContinuous` through `rtr` only:
-  one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). A `threshold` trigger (stage 4) fires where a
+  one table, `mantra_fit::model_events_support`, read by every fit entry point, issue #326). Model
+  `dose_values` (a moving lag; a `record` trigger on its administration fires at that moving instant),
+  `lag_spread` and `processed_values` run beside rules (issue #326): a generated stop at a model-placed
+  administration or a spread corner is refused when the solve reaches it, and a processed read on a
+  moving jump carries the jump's instant (`processed::Snapshot::instant`; this also fixed #317's reads on
+  a model-lagged dose's jump); a threshold, delay or event value reading a processed value stays refused.
+  A `threshold` trigger (stage 4) fires where a
   function of the amounts crosses a number in a direction (hysteresis): located inside the value-only
   solve on every accepted step's dense output (`model_events_detect.rs`, issue #326: sign changes by
   Illinois, turning points by golden section, one solve per crossing), its timing derivatives found

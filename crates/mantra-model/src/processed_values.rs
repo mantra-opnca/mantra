@@ -956,6 +956,13 @@ fn reference_plan(
              FREM covariates (issue #317)"
         )));
     }
+    if !model.model_events.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{label}: a reference value beside `model_events` rules is refused: whether the rules \
+             act on the reference regimen, which has no records of the subject, is not declared \
+             (issue #326)"
+        )));
+    }
     let crate::StructuralComponent::GenericOde {
         id,
         compartments,

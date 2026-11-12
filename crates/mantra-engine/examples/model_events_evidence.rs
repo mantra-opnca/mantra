@@ -443,6 +443,99 @@ fn main() {
                        .map(|r| r.time).collect::<Vec<_>>()},
     });
 
+    // 4e. Beside the model's own dose values and processed values (issue #326). A rescue dose 2 h
+    // after each dose's administration, which the model lags by `LAG_i = 0.5 exp(ETA_T)`; and the
+    // window `[3, 24]`'s maximum, its time and the time above 5.5 mg, which the generated rescue at
+    // `TRES_i` makes, each read at 30 h by an endpoint of its own.
+    let lagged = {
+        let mut document = with_rules(
+            &rescue,
+            json!([rule(
+                "after_administration",
+                json!({"kind": "record", "anchor": {"kind": "dose", "basis": "administration"},
+                       "select": "each"}),
+                vec![literal_dose(2.0, 5.0)],
+                None
+            )]),
+        );
+        let model = &mut document["scientific_model"];
+        model["parameters"].as_array_mut().unwrap().push(
+            json!({"id": "LAG", "value": 0.5, "unit": {"symbol": "h"}, "domain": "positive",
+                   "role": "structural"}),
+        );
+        model["individual_parameters"].as_array_mut().unwrap().push(
+            json!({"id": "LAG_i", "unit": {"symbol": "h"},
+                   "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "LAG"},
+                       {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_T"}}]}}),
+        );
+        model["dose_values"] = json!({"lag": {"source": "individual", "id": "LAG_i"}});
+        solve(&compile(&document).unwrap(), &subject(&events))
+    };
+    let metrics = [
+        ("CMAX", json!({"kind": "maximum"}), "mg"),
+        (
+            "TMAX",
+            json!({"kind": "time_of_maximum", "tie": "first"}),
+            "h",
+        ),
+        (
+            "TABOVE",
+            json!({"kind": "duration_above", "threshold": 5.5, "boundary": "strict"}),
+            "h",
+        ),
+    ];
+    let processed_on_jump = {
+        let mut document = with_rules(
+            &rescue,
+            json!([rule(
+                "rescue",
+                state_start.clone(),
+                vec![json!({"delay": {"source": "individual", "id": "TRES_i"},
+                            "unit": {"symbol": "h"},
+                            "action": {"kind": "dose", "administration": "iv",
+                                       "amount": {"source": "literal", "value": 5.0}}})],
+                None
+            )]),
+        );
+        let model = &mut document["scientific_model"];
+        let (mut outputs, mut endpoints, mut processed) = (vec![], vec![], vec![]);
+        for (id, metric, unit) in &metrics {
+            model["parameters"].as_array_mut().unwrap().push(
+                json!({"id": format!("SIGMA_{id}"), "value": 0.1, "unit": {"symbol": unit},
+                       "domain": "positive", "role": "residual"}),
+            );
+            outputs.push(json!({"id": format!("OUT_{id}"), "unit": {"symbol": unit},
+                                "expression": {"op": "processed", "id": id}}));
+            endpoints.push(json!({"id": id, "component": "PK",
+                                  "prediction": {"output": {"id": format!("OUT_{id}")}},
+                                  "likelihood": {"kind": "additive_normal",
+                                                 "sigma_add": format!("SIGMA_{id}")}}));
+            processed.push(json!({
+                "id": id,
+                "source": {"expression": {"op": "state", "id": "A"}, "unit": {"symbol": "mg"},
+                           "estimand": "continuous_prediction"},
+                "metric": metric,
+                "window": {"kind": "literal", "start": 3.0, "end": 24.0,
+                           "start_side": "after", "end_side": "before"},
+                "availability": {"kind": "after_window", "before": {"kind": "refused"}},
+                "unit": {"symbol": unit}
+            }));
+        }
+        model["endpoints"] = json!(endpoints);
+        model["interface"] = json!({"outputs": outputs});
+        model["processed_values"] = json!(processed);
+        let mut records = vec![dose_record(0.0, 10.0, 0)];
+        for (row, (id, _, _)) in metrics.iter().enumerate() {
+            records.push(json!({"subject": "1", "time": 30.0, "order": row + 1,
+                                "source_row": row + 1, "kind": "observation", "value": 1.0,
+                                "endpoint": id}));
+        }
+        let mut block = solve(&compile(&document).unwrap(), &subject(&timeline(records)));
+        block["metric"] = json!(metrics.iter().map(|(id, _, _)| *id).collect::<Vec<_>>());
+        block
+    };
+    let beside = json!({"lagged_trigger": lagged, "processed_on_jump": processed_on_jump});
+
     // 5. Refusals, each with the message it gives.
     let tied = compile(&with_rules(
         &rescue,
@@ -494,6 +587,7 @@ fn main() {
         "threshold_located": located_cases,
         "threshold_detection": detection,
         "timelines": timelines,
+        "beside_dose_values": beside,
         "refusals": refusals,
         "beyond_horizon": {
             "emitted": trace.counts.emitted,
