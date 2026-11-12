@@ -329,7 +329,10 @@ its peak at the conditional mode just reaches the threshold, bisected to the swi
 40 subjects whose peaks straddle the threshold, from a perturbed start and from the truth. A subject
 whose conditional mode sits where a decision changes (its peak at the threshold, or its crossing at
 an observation time) has no Laplace term there: its mode search converges onto the jump, meets a
-touch or a tie with the record, and the evaluation fails by name.
+touch or a tie with the record, and the evaluation fails by name. Decision gate 3 of issue #326
+(owner, 2026-11-12): a trial point in a band stays a refused trial, an evaluation at the start that
+meets one fails the fit by name, and a mode search that converges onto one fails its subject by
+name; no subject is dropped.
 
 <!-- model-events-grazing:start -->
 | level (mg) | objective | rescues applied | transversality |
