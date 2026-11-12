@@ -1210,6 +1210,13 @@
    ],
    "seconds": 122.6
   },
+  "model-events-platelet": {
+   "head": "c3a243d149ded09d930533718ba2bbf411013d99",
+   "reports": [
+    "validation/model_events/reports/platelet_mrgsolve.json"
+   ],
+   "seconds": 967.6
+  },
   "nca-check-comparison": {
    "head": "46faebb52d0d73ae23481e2bf0341e98e7591146",
    "reports": [

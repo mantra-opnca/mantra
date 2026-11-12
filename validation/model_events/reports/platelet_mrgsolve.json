@@ -1,0 +1,244 @@
+{
+  "schema": "mantra.validation.model-events-platelet/v1",
+  "sources": {
+    "repository": "https://github.com/mrgsolve/dynamic-dosing",
+    "commit": "abab83da964b49b2db69e7419c2cf5c49c8881c2",
+    "license": "GPL-2.0",
+    "files": [
+      {
+        "file": "model/platelet.mod",
+        "url": "https://raw.githubusercontent.com/mrgsolve/dynamic-dosing/abab83da964b49b2db69e7419c2cf5c49c8881c2/model/platelet.mod",
+        "sha256": "3428f2e12eb52bac774f4656097ed68c1e2ae5a0c1896b5e118ce7640047fe81"
+      },
+      {
+        "file": "model/monitor.h",
+        "url": "https://raw.githubusercontent.com/mrgsolve/dynamic-dosing/abab83da964b49b2db69e7419c2cf5c49c8881c2/model/monitor.h",
+        "sha256": "b1b3c82c1c9dc1ea05ad456970deb53ba87f5e7a4f2a140f044be1fe61706a78"
+      }
+    ],
+    "committed": false
+  },
+  "mrgsolve": "2.0.1",
+  "settings": {
+    "ADJUST": 1,
+    "BMAX": 100.0,
+    "UNTIL": 8736,
+    "end": 9240,
+    "delta": 1,
+    "subjects": 8,
+    "seed": 32601,
+    "mrgsolve_seed": 10203,
+    "etas_drawn": 194,
+    "sigma": 0.20199009876724155
+  },
+  "tolerance": {
+    "platelet_relative": 0.0001
+  },
+  "slices": {
+    "prediction": {
+      "mantra_seconds": 238.9196309999097,
+      "subjects": [
+        {
+          "subject": 1,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.1379327682345437e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.53948079878922
+        },
+        {
+          "subject": 2,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.461375203557055e-10,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.6672134363253056
+        },
+        {
+          "subject": 3,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.784993076895048e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.5242600580767618
+        },
+        {
+          "subject": 4,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 4.010759456865079e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.37727008893379754
+        },
+        {
+          "subject": 5,
+          "hours": 9241,
+          "holds": 3,
+          "step_downs": 3.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 2.0047847128705244e-07,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.015293587691611066
+        },
+        {
+          "subject": 6,
+          "hours": 9241,
+          "holds": 4,
+          "step_downs": 4.0,
+          "terminated": true,
+          "max_relative_platelet_difference": 3.820492060978064e-07,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.03022634632830517
+        },
+        {
+          "subject": 7,
+          "hours": 9241,
+          "holds": 3,
+          "step_downs": 3.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 9.353515220639389e-07,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.005396362767096576
+        },
+        {
+          "subject": 8,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 5.919139927887799e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": null,
+          "smallest_guard_margin": 0.6031398455193815
+        }
+      ]
+    },
+    "measured": {
+      "mantra_seconds": 237.99106470798142,
+      "subjects": [
+        {
+          "subject": 1,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.1379327682345437e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 2.220446049250313e-16,
+          "smallest_guard_margin": 0.09589190987578687
+        },
+        {
+          "subject": 2,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.461375203557055e-10,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 2.220446049250313e-16,
+          "smallest_guard_margin": 0.47435345616569213
+        },
+        {
+          "subject": 3,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.784993076895048e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 1.1102230246251565e-16,
+          "smallest_guard_margin": 0.5949374927659499
+        },
+        {
+          "subject": 4,
+          "hours": 9241,
+          "holds": 0,
+          "step_downs": 0.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 4.010759456865079e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 2.220446049250313e-16,
+          "smallest_guard_margin": 0.2988914217218622
+        },
+        {
+          "subject": 5,
+          "hours": 9241,
+          "holds": 3,
+          "step_downs": 3.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 3.4614058664830315e-07,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 1.1102230246251565e-16,
+          "smallest_guard_margin": 0.04517167928650943
+        },
+        {
+          "subject": 6,
+          "hours": 9241,
+          "holds": 4,
+          "step_downs": 4.0,
+          "terminated": true,
+          "max_relative_platelet_difference": 4.0657991808162983e-07,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 1.1102230246251565e-16,
+          "smallest_guard_margin": 0.016528978940438605
+        },
+        {
+          "subject": 7,
+          "hours": 9241,
+          "holds": 4,
+          "step_downs": 4.0,
+          "terminated": true,
+          "max_relative_platelet_difference": 9.353515220639389e-07,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 1.1102230246251565e-16,
+          "smallest_guard_margin": 0.026633184426831207
+        },
+        {
+          "subject": 8,
+          "hours": 9241,
+          "holds": 1,
+          "step_downs": 1.0,
+          "terminated": false,
+          "max_relative_platelet_difference": 5.919139927887799e-09,
+          "hold_mismatches": 0,
+          "dose_mismatches": 0,
+          "max_visit_draw_difference": 1.1102230246251565e-16,
+          "smallest_guard_margin": 0.24954474239454655
+        }
+      ]
+    }
+  },
+  "seconds": 480.3917500418611,
+  "head": "c3a243d149ded09d930533718ba2bbf411013d99",
+  "working_tree_dirty": false
+}

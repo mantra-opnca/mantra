@@ -820,6 +820,14 @@
   "write": false
  },
  {
+  "script": "model_events_platelet.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/model_events/reports/platelet_mrgsolve.json"
+  ]
+ },
+ {
   "script": "clocks_switch_recovery.py",
   "args": [],
   "write": false

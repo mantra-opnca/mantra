@@ -175,6 +175,43 @@ closed form; and a top-up dose whose amount reads the state just before it, at i
 The margin is the hold's comparison of the assessed amount with the limit, relative to its sides; one within `1e-6` that would change the decision is refused by name.
 <!-- generated:model-events-memory:end -->
 
+### Against mrgsolve's platelet monitoring example (on demand)
+
+mrgsolve's dynamic-dosing example doses valemetostat daily as a zero-order infusion whose duration
+and bioavailability the model supplies, and holds, restarts and steps down the dose on the platelets
+it measures at clinic visits. `fixtures/platelet.model.json` is our own re-expression of the
+published equations at the reference covariates: the monitor is four registers set by two guarded
+rules at a `VISIT` marker, read by the model's dose values. Two translation choices, both stated in
+the fixture: the Emax terms are written in the ratio to their EC50, and the effect compartment
+starts at `1e-30` mg/L, since the first Emax term's exponent is below one and its derivative is
+unbounded at exactly zero. Both simulators run the same subjects at the same random effects
+(`just on-demand model-events-platelet`, `validation/scripts/model_events_platelet.py`); the slice
+`prediction` has no residual error, and the slice `measured` gives MANTRA mrgsolve's own residual
+draw at each visit (`--supplied-draws`, `--guard-reads measured`):
+
+<!-- generated:model-events-platelet:begin -->
+| slice | subject | holds | step-downs | stopped | hold / dose hours differing | platelets (max rel.) | visit draw (max abs.) | smallest decisive margin |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| prediction | 1 | 0 | 0 | no | 0 / 0 | 3.14e-09 | - | 0.539 |
+| prediction | 2 | 0 | 0 | no | 0 / 0 | 3.46e-10 | - | 0.667 |
+| prediction | 3 | 0 | 0 | no | 0 / 0 | 3.78e-09 | - | 0.524 |
+| prediction | 4 | 0 | 0 | no | 0 / 0 | 4.01e-09 | - | 0.377 |
+| prediction | 5 | 3 | 3 | no | 0 / 0 | 2.00e-07 | - | 0.015 |
+| prediction | 6 | 4 | 4 | yes | 0 / 0 | 3.82e-07 | - | 0.030 |
+| prediction | 7 | 3 | 3 | no | 0 / 0 | 9.35e-07 | - | 0.005 |
+| prediction | 8 | 0 | 0 | no | 0 / 0 | 5.92e-09 | - | 0.603 |
+| measured | 1 | 0 | 0 | no | 0 / 0 | 3.14e-09 | 2.22e-16 | 0.096 |
+| measured | 2 | 0 | 0 | no | 0 / 0 | 3.46e-10 | 2.22e-16 | 0.474 |
+| measured | 3 | 0 | 0 | no | 0 / 0 | 3.78e-09 | 1.11e-16 | 0.595 |
+| measured | 4 | 0 | 0 | no | 0 / 0 | 4.01e-09 | 2.22e-16 | 0.299 |
+| measured | 5 | 3 | 3 | no | 0 / 0 | 3.46e-07 | 1.11e-16 | 0.045 |
+| measured | 6 | 4 | 4 | yes | 0 / 0 | 4.07e-07 | 1.11e-16 | 0.017 |
+| measured | 7 | 4 | 4 | yes | 0 / 0 | 9.35e-07 | 1.11e-16 | 0.027 |
+| measured | 8 | 1 | 1 | no | 0 / 0 | 5.92e-09 | 1.11e-16 | 0.250 |
+
+8 subjects, 9241 hours each, mrgsolve 2.0.1 on `model/platelet.mod` (sha256 `3428f2e12eb5`), `model/monitor.h` (sha256 `b1b3c82c1c9d`) at commit `abab83da964b` (GPL-2.0, fetched at run time and not committed). Random effects from the published Omega, 194 drawn to keep 8 within the truncation. The platelets agree within 0.0001 relative at every hour; every hour's hold and dose agree; in the measured slice each visit reads mrgsolve's own draw (the measured value over the prediction, `1 + sigma z`, within rounding). MANTRA revision: `c3a243d149`.
+<!-- generated:model-events-platelet:end -->
+
 ## Order, ties and the horizon
 
 <!-- generated:model-events-order:begin -->
