@@ -899,11 +899,15 @@ where
     };
     let reached = solver.state().t;
     let mut at = |time: f64| -> Result<Vec<f64>> {
-        let y = if time - base_time >= reached {
+        // A watcher names instants as `base_time + t`; taking `base_time` off again can round a
+        // step's own start to just before it, which the Runge-Kutta steppers' interpolation
+        // refuses (BDF's and Rodas4's do not), so the instant is held inside the step.
+        let relative = (time - base_time).max(previous);
+        let y = if relative >= reached {
             solver.solution()?.into_owned()
         } else {
             solver
-                .interpolate(time - base_time)
+                .interpolate(relative)
                 .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?
         };
         Ok((0..y.len()).map(|i| y.get_index(i)).collect())

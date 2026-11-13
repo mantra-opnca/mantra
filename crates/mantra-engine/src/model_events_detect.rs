@@ -213,7 +213,7 @@ pub(crate) fn decide_subject_in(
         // A round decides nothing past its earliest pending guard: its solve stops at the first
         // record after it.
         let solving = match &next {
-            Some(guard) if occasion.is_none() => until(&solved, guard.time),
+            Some(guard) if occasion.is_none() => until(&solved, guard.time, subject),
             _ => solved.clone(),
         };
         // A round ends at the first new crossing it finds (the trajectory after it is not yet the
@@ -1456,15 +1456,30 @@ fn lean_subject(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectE
     }
 }
 
-/// `subject`'s records up to `time` and the first after it.
-fn until(subject: &SubjectEvents, time: f64) -> SubjectEvents {
-    let keep = subject
-        .events
-        .iter()
-        .position(|record| record.time > time)
-        .map_or(subject.events.len(), |index| index + 1);
+/// `subject`'s records up to `time` and the first after it that the solve runs to, so that a
+/// segment begins at `time` and the state the records there leave is seen (issue #326). A marker
+/// or a covariate value is not in the execution stream; where `subject` (the lean one) has no
+/// record after `time` the solve runs to, the first such record of `full` (an observation the lean
+/// subject left out) is the end.
+fn until(subject: &SubjectEvents, time: f64, full: &SubjectEvents) -> SubjectEvents {
+    let executed = |record: &EventRecord| {
+        record.time > time
+            && !matches!(
+                record.event,
+                EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+            )
+    };
+    let mut events: Vec<EventRecord> = match subject.events.iter().position(executed) {
+        Some(index) => subject.events[..=index].to_vec(),
+        None => {
+            let mut kept = subject.events.clone();
+            kept.extend(full.events.iter().find(|record| executed(record)).cloned());
+            kept
+        }
+    };
+    events.sort_by(execution_order);
     SubjectEvents {
-        events: subject.events[..keep].to_vec(),
+        events,
         ..subject.clone()
     }
 }

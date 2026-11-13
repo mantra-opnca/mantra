@@ -655,6 +655,74 @@ fn what_a_register_or_an_assessment_may_not_be_read_by_is_refused_by_name() {
                     json!({"source": "individual", "id": "DOSE_i"});
             }),
         ),
+        (
+            "a guard has at least one clause",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][1]["guard"] = json!({"any": []});
+            }),
+        ),
+        (
+            "a guard reads the event time or a processed value",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][1]["guard"]["any"][0]["all"][0]["lhs"] =
+                    json!({"op": "time", "unit": {"symbol": "h"}});
+            }),
+        ),
+        (
+            "sets register nowhere, which `model_event_registers` does not declare",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["events"][0]["action"]["register"] =
+                    json!("nowhere");
+            }),
+        ),
+        (
+            "sets register hold to a value that reads the event time",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["events"][0]["action"]["value"] =
+                    json!({"op": "time", "unit": {"symbol": "h"}});
+            }),
+        ),
+        (
+            "occurrences are counted from 1",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["trigger"]["select"] = json!({"index": 0});
+            }),
+        ),
+        (
+            "an id is non-empty and has no `::`",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["id"] = json!("re::sume");
+            }),
+        ),
+        (
+            "dose amount -1 is negative",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["events"][0] = json!({
+                    "delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv",
+                               "amount": {"source": "literal", "value": -1.0}}});
+            }),
+        ),
+        (
+            "reads the event time, a processed value or an assessment",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["events"][0] = json!({
+                    "delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv", "amount":
+                        {"source": "expression",
+                         "expression": {"op": "time", "unit": {"symbol": "h"}}}}});
+            }),
+        ),
+        (
+            "a threshold trigger reads a register or an assessment",
+            Box::new(|d: &mut Value| {
+                d["scientific_model"]["model_events"][0]["trigger"] = json!({
+                    "kind": "threshold", "direction": "falling",
+                    "threshold": {"source": "literal", "value": 1.0},
+                    "expression": {"op": "add", "args": [
+                        {"op": "state", "id": "A"}, register("hold")]}});
+            }),
+        ),
     ];
     for (expected, change) in cases {
         let message = refused(change);
@@ -817,4 +885,312 @@ fn a_measured_guard_and_the_record_at_its_instant_read_one_draw() {
     let (predicted, _) = held_decay(K0, ETA[0], DOSE, STEP, LIMIT, &doses(), &visits(), &[140.0]);
     let last = by_prediction.last().unwrap();
     assert!((last.prediction - predicted[0].value).abs() <= 1e-8 * predicted[0].value);
+}
+
+// ---- State reads at a start and at a crossing; guards past the horizon and on a dose ----
+
+/// At the state start, before the supplied dose at its instant, the amount is the declared
+/// starting one (zero): `2 + A` given with bioavailability `0.5 + A / 100`, so 1 at `TRES_i`. The
+/// trace names the state-read dose and its context.
+#[test]
+fn a_value_read_at_the_state_start_reads_the_starting_amounts() {
+    let mut event = state_dose(
+        "at_trigger",
+        json!({"source": "individual", "id": "TRES_i"}),
+        json!({"op": "add", "args": [constant(2.0), {"op": "state", "id": "A"}]}),
+    );
+    event["action"]["bioavailability"] = json!({"source": "expression", "expression":
+        {"op": "add", "args": [constant(0.5),
+            {"op": "multiply", "args": [constant(0.01), {"op": "state", "id": "A"}]}]}});
+    let plan = state_model(json!([{"id": "opening", "trigger": {"kind": "state_start"},
+                                   "events": [event]}]));
+    check(&plan, &|t, eta| {
+        let (k, tau) = rates(eta);
+        let mut a = 10.0 * math::exp(-k * t);
+        if t >= tau {
+            a += math::exp(-k * (t - tau));
+        }
+        a
+    });
+    let population = compile_event_document(&events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 10.0}),
+        json!({"time": 20.0, "order": 1, "kind": "observation", "value": 1.0}),
+    ]))
+    .unwrap();
+    let trace = trace_population(&plan, &population, &Default::default()).unwrap();
+    let generated = serde_json::to_value(&trace.subjects[0].events[0]).unwrap();
+    assert_eq!(generated["kind"], "dose");
+    assert_eq!(generated["state_read"], "at_trigger");
+}
+
+/// Once `A` first falls to 4 (at `t* = ln(10 / 4) / k`), half of the amount there (2, whatever
+/// the parameters) is given 1 h later, and a chained rule gives 1 more 2 h after that: the
+/// crossing's instant carries the derivatives of both.
+#[test]
+fn a_value_read_at_a_crossing_and_a_chain_from_it_move_with_the_crossing() {
+    let plan = state_model(json!([
+        {"id": "low", "lifecycle": "once",
+         "trigger": {"kind": "threshold", "expression": {"op": "state", "id": "A"},
+                     "threshold": {"source": "literal", "value": 4.0}, "direction": "falling"},
+         "events": [state_dose("at_trigger", json!({"source": "literal", "value": 1.0}),
+                               json!({"op": "multiply", "args": [constant(0.5),
+                                      {"op": "state", "id": "A"}]}))]},
+        {"id": "then", "trigger": {"kind": "event", "rule": "low", "ordinal": 0},
+         "events": [{"delay": {"source": "literal", "value": 2.0}, "unit": {"symbol": "h"},
+                     "action": {"kind": "dose", "administration": "iv",
+                                "amount": {"source": "literal", "value": 1.0}}}]}
+    ]));
+    check(&plan, &|t, eta| {
+        let (k, _) = rates(eta);
+        let crossing = math::ln(10.0 / 4.0) / k;
+        let mut a = 10.0 * math::exp(-k * t);
+        if t >= crossing + 1.0 {
+            a += 2.0 * math::exp(-k * (t - crossing - 1.0));
+        }
+        if t >= crossing + 3.0 {
+            a += math::exp(-k * (t - crossing - 3.0));
+        }
+        a
+    });
+}
+
+/// Two rules whose events coincide at `ETA_T = 0` while only one moves with it (`TRES_i` against
+/// the fixed `TRES`): the derivative there is one-sided, refused by name.
+#[test]
+fn coincident_events_that_move_differently_are_refused_by_name() {
+    let mut document: Value = serde_json::from_slice(MODEL).unwrap();
+    let model = &mut document["scientific_model"];
+    model["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "TFIX_i", "unit": {"symbol": "h"},
+                     "expression": {"op": "fixed", "id": "TRES"}}));
+    let dose_after = |id: &str| {
+        json!({"delay": {"source": "individual", "id": id}, "unit": {"symbol": "h"},
+               "action": {"kind": "dose", "administration": "iv",
+                          "amount": {"source": "literal", "value": 1.0}}})
+    };
+    model["model_events"] = json!([
+        {"id": "moving", "trigger": {"kind": "state_start"}, "events": [dose_after("TRES_i")]},
+        {"id": "still", "priority": 1, "trigger": {"kind": "state_start"},
+         "events": [dose_after("TFIX_i")]}
+    ]);
+    let plan = load(&document).unwrap();
+    let error = simulate_subject_with_sensitivities(&plan, &state_events(), &[0.0, 0.0], policy())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("coincide at") && error.contains("moving differently"),
+        "{error}"
+    );
+}
+
+/// A guard on a dose record reads the state the dose leaves (10, above 5: a rescue of 1 is given
+/// 1 h later); a guarded child of an event past the last record is recorded beyond the horizon,
+/// undecided.
+#[test]
+fn guards_on_a_dose_record_and_past_the_horizon() {
+    let above = |limit: f64| {
+        json!({"any": [{"all": [{"cmp": "gt", "lhs": {"op": "assessed", "endpoint": "DV"},
+                                 "rhs": constant(limit)}]}]})
+    };
+    let one_after = |delay: f64| {
+        json!({"delay": {"source": "literal", "value": delay}, "unit": {"symbol": "h"},
+               "action": {"kind": "dose", "administration": "iv",
+                          "amount": {"source": "literal", "value": 1.0}}})
+    };
+    let plan = state_model(json!([
+        {"id": "dosed", "guard": above(5.0),
+         "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                     "select": "first"},
+         "events": [one_after(1.5)]},
+        {"id": "late", "trigger": {"kind": "state_start"},
+         "events": [{"delay": {"source": "literal", "value": 30.0}, "unit": {"symbol": "h"},
+                     "action": {"kind": "breakpoint"}}]},
+        {"id": "after_late", "guard": above(0.0),
+         "trigger": {"kind": "event", "rule": "late", "ordinal": 0},
+         "events": [one_after(1.0)]}
+    ]));
+    check(&plan, &|t, eta| {
+        let (k, _) = rates(eta);
+        let mut a = 10.0 * math::exp(-k * t);
+        if t >= 1.5 {
+            a += math::exp(-k * (t - 1.5));
+        }
+        a
+    });
+    let population = compile_event_document(&events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 10.0}),
+        json!({"time": 20.0, "order": 1, "kind": "observation", "value": 1.0}),
+    ]))
+    .unwrap();
+    let trace = trace_population(&plan, &population, &Default::default()).unwrap();
+    let guards: Vec<(String, bool, String)> = trace.subjects[0]
+        .guards
+        .iter()
+        .map(|guard| (guard.rule.clone(), guard.outcome, guard.status.clone()))
+        .collect();
+    assert!(
+        guards.contains(&("after_late".into(), false, "beyond_horizon".into())),
+        "{guards:?}"
+    );
+    assert!(
+        guards
+            .iter()
+            .any(|(rule, outcome, _)| rule == "dosed" && *outcome),
+        "{guards:?}"
+    );
+}
+
+/// Two doses at one instant, 10 then 4. A value read `at_trigger` on the first reads the state its
+/// own action leaves (10: 5 is given 1 h later). A guard there would read the state between the two
+/// actions, which the decision pass does not see: refused by name.
+#[test]
+fn a_record_between_two_actions_at_one_instant() {
+    let subject = document_of(&events(vec![
+        json!({"time": 0.0, "order": 0, "kind": "dose", "administration": "iv", "amount": 10.0}),
+        json!({"time": 0.0, "order": 1, "kind": "dose", "administration": "iv", "amount": 4.0}),
+        json!({"time": 5.0, "order": 2, "kind": "observation", "value": 1.0}),
+    ]));
+    let first_dose = json!({"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                            "select": "first"});
+    let plan = state_model(json!([{"id": "own", "trigger": first_dose.clone(),
+        "events": [state_dose("at_trigger", json!({"source": "literal", "value": 1.0}),
+                              half_of_a_plus(0.0))]}]));
+    let rows = simulate_subject(&plan, &subject, &ETA, policy()).unwrap();
+    let (k, _) = rates(ETA);
+    let exact = 14.0 * math::exp(-k * 5.0) + 5.0 * math::exp(-k * 4.0);
+    assert!(
+        (rows[0].prediction - exact).abs() <= 1e-9 * exact,
+        "{} against {exact}",
+        rows[0].prediction
+    );
+    let plan = state_model(json!([{"id": "guarded", "trigger": first_dose,
+        "guard": {"any": [{"all": [{"cmp": "gt", "lhs": {"op": "assessed", "endpoint": "DV"},
+                                    "rhs": constant(5.0)}]}]},
+        "events": [{"delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv",
+                               "amount": {"source": "literal", "value": 1.0}}}]}]));
+    let error = simulate_subject(&plan, &subject, &ETA, policy())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("between two actions"), "{error}");
+}
+
+/// A threshold on an expression of the state, `2 A` falling to 8, is the crossing of `A` at 4: the
+/// reader evaluates the expression rather than reading a bare state.
+#[test]
+fn a_threshold_on_an_expression_of_the_state_crosses_where_its_value_does() {
+    let plan = state_model(json!([{"id": "low", "lifecycle": "once",
+        "trigger": {"kind": "threshold", "direction": "falling",
+                    "expression": {"op": "multiply", "args": [constant(2.0),
+                                                              {"op": "state", "id": "A"}]},
+                    "threshold": {"source": "literal", "value": 8.0}},
+        "events": [{"delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv",
+                               "amount": {"source": "literal", "value": 2.0}}}]}]));
+    check(&plan, &|t, eta| {
+        let (k, _) = rates(eta);
+        let crossing = math::ln(10.0 / 4.0) / k;
+        let mut a = 10.0 * math::exp(-k * t);
+        if t >= crossing + 1.0 {
+            a += 2.0 * math::exp(-k * (t - crossing - 1.0));
+        }
+        a
+    });
+}
+
+/// A guard on a generated parent reads the state the parent's jump leaves (a rescue of 5 at
+/// `TRES_i`, then 1 more 1 h later where the amount is above 1). Where another rule's dose at the
+/// parent's instant follows the guard in the total order, the state the guard would read is not
+/// the one the solve leaves there: refused by name.
+#[test]
+fn a_guard_on_a_generated_parent_reads_its_jump_or_is_refused_by_name() {
+    let one_after = json!({"delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+                           "action": {"kind": "dose", "administration": "iv",
+                                      "amount": {"source": "literal", "value": 1.0}}});
+    let rules = |with_other: bool| {
+        let mut rules = vec![
+            json!({"id": "rescue", "trigger": {"kind": "state_start"},
+                   "events": [{"delay": {"source": "individual", "id": "TRES_i"},
+                               "unit": {"symbol": "h"},
+                               "action": {"kind": "dose", "administration": "iv",
+                                          "amount": {"source": "literal", "value": 5.0}}}]}),
+            json!({"id": "check", "priority": 1,
+                   "trigger": {"kind": "event", "rule": "rescue", "ordinal": 0},
+                   "guard": {"any": [{"all": [{"cmp": "gt",
+                       "lhs": {"op": "assessed", "endpoint": "DV"}, "rhs": constant(1.0)}]}]},
+                   "events": [one_after.clone()]}),
+        ];
+        if with_other {
+            rules.push(
+                json!({"id": "other", "priority": 2, "trigger": {"kind": "state_start"},
+                "events": [{"delay": {"source": "individual", "id": "TRES_i"},
+                            "unit": {"symbol": "h"},
+                            "action": {"kind": "dose", "administration": "iv",
+                                       "amount": {"source": "literal", "value": 2.0}}}]}),
+            );
+        }
+        json!(rules)
+    };
+    check(&state_model(rules(false)), &|t, eta| {
+        let (k, tau) = rates(eta);
+        let mut a = 10.0 * math::exp(-k * t);
+        if t >= tau {
+            a += 5.0 * math::exp(-k * (t - tau));
+        }
+        if t >= tau + 1.0 {
+            a += math::exp(-k * (t - tau - 1.0));
+        }
+        a
+    });
+    let error = simulate_subject(&state_model(rules(true)), &state_events(), &ETA, policy())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("another rule's dose or reset at the same instant follows it"),
+        "{error}"
+    );
+}
+
+/// The crossing is located the same way whichever stepper the value-only solve takes: under
+/// Rodas4, Tsit45, ESDIRK34 and the automatic choice, the located dose and the solution agree with
+/// the closed form as under the default BDF.
+#[test]
+fn a_crossing_is_located_under_every_value_only_stepper() {
+    use mantra_model::GenericOdeSolverMethod;
+    let plan = state_model(json!([{"id": "low", "lifecycle": "once",
+        "trigger": {"kind": "threshold", "direction": "falling",
+                    "expression": {"op": "state", "id": "A"},
+                    "threshold": {"source": "literal", "value": 4.0}},
+        "events": [{"delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "dose", "administration": "iv",
+                               "amount": {"source": "literal", "value": 2.0}}}]}]));
+    let (k, _) = rates(ETA);
+    let crossing = math::ln(10.0 / 4.0) / k;
+    for method in [
+        GenericOdeSolverMethod::Rodas4,
+        GenericOdeSolverMethod::Tsit45,
+        GenericOdeSolverMethod::Esdirk34,
+        GenericOdeSolverMethod::Auto,
+    ] {
+        let solver = GenericOdeSolverPolicy {
+            value_only: method,
+            ..policy()
+        };
+        let rows = simulate_subject(&plan, &state_events(), &ETA, solver)
+            .unwrap_or_else(|error| panic!("{method:?}: {error}"));
+        for row in rows {
+            let t = row.time;
+            let mut want = 10.0 * math::exp(-k * t);
+            if t >= crossing + 1.0 {
+                want += 2.0 * math::exp(-k * (t - crossing - 1.0));
+            }
+            assert!(
+                (row.prediction - want).abs() <= 1e-7 * (1.0 + want),
+                "{method:?}: A({t}) = {} against {want}",
+                row.prediction
+            );
+        }
+    }
 }
