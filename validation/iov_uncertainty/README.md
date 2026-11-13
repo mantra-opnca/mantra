@@ -80,15 +80,17 @@ magnitude rather than asserting how large it "should" be.
 <!-- cl-ratio:end -->
 
 The fixed block never carries a cross term against anything in either comparator, so the two are
-exactly equal for `CL`. This is not a defect of the dense metric — `V` shares the same fixed-block
-treatment and calibrates fine — but a separate, expected consequence of
-`occasion_fixed_information_at_zero`'s own declared approximation (fixed-effect information
-evaluated at `latent = 0`, mirroring `expected_fim_eta_zero`'s own eta-only precedent): at the design's
-small subject count, a lognormal-multiplicative random effect on `CL` (both `ω` and `π`)
-contributes real finite-sample averaging noise to the fixed-effect estimate that a Gauss-Newton
-sensitivity evaluated at the population-typical individual does not capture. It is a known,
-reported limitation of the shared `..._at_zero` fixed-block convention (not specific to the
-occasion-aware path, and not something the dense-vs-block-diagonal question could fix).
+exactly equal for `CL`. It is the linearized marginal law's information at each subject's joint
+conditional mode, `dmu^T V^-1 dmu` with the `V` the Omega, Pi and residual blocks read
+(`OccasionExpectedInformationBlocks::fixed_linearized_marginal`, issue #330), and the production
+`OccasionMetricField` reads the same block. Until issue #330 it was `J^T R^-1 J` at `latent = 0`
+(`occasion_fixed_information_at_zero`), the information conditional on the random effects: with a
+lognormal-multiplicative effect on `CL` (both `omega` and `pi`) the report treated every
+subject's and occasion's effect as known, which is the earlier ratio quoted above, at any subject count.
+The fit's own metric still reads that block (`FixedEffectMetric`), an optimization device rather
+than a reported uncertainty. A bound that reads no MANTRA code holds the new block
+(`occasion_information`'s `the_linearized_marginal_fixed_block_is_bounded_by_the_random_effects_variance`:
+on `CL`'s log chart at most `N / (omega + pi / K)`).
 
 ## Reproducing
 

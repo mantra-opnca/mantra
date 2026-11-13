@@ -68,15 +68,17 @@ Design: 16 groups x 4 subjects; truth `CL 5, SIGMA_ADD 0.3, V 20, omega_variance
 **`CL`'s empirical/analytic SD ratio is 4.11** (analytic SD 0.0991, empirical SD 0.408).
 <!-- cl-ratio:end -->
 
-This is the same documented phenomenon [`../iov_uncertainty`](../iov_uncertainty/README.md#evidence)
-reports for `CL` one tier up (a fixed effect
-under a lognormal-multiplicative random effect, information evaluated at `latent = 0` per
-`group_fixed_information_at_zero`'s own declared approximation), now compounded by a *second*
-variance-component tier (`Sigma_group`, on top of `Omega`) contributing real finite-sample
-averaging noise to the fixed-effect estimate that a Gauss-Newton sensitivity evaluated at the
-population-typical individual does not capture. It is a known, reported limitation of the shared
-`..._at_zero` fixed-block convention (not specific to the group-hub path), the same posture
-[`../iov_uncertainty`](../iov_uncertainty/README.md) takes.
+The analytic fixed block is the linearized marginal law's information at each group's joint
+conditional mode, `dmu^T V^-1 dmu` with the `V` the Omega, Sigma_group and residual blocks read
+(`GroupExpectedInformationBlocks::fixed_linearized_marginal`, issue #330), and the production
+`GroupMetricField` reads the same block. Until issue #330 the report read `J^T R^-1 J` at
+`latent = 0` (`group_fixed_information_at_zero`), the information conditional on the random
+effects: a fixed effect sharing a random effect's direction (`CL exp(eta + kappa)`) was reported
+as if every group's and subject's effect were known, which is the earlier ratio quoted above. The fit's
+own metric still reads that block (`FixedEffectMetric`), an optimization device rather than a
+reported uncertainty. A bound that reads no MANTRA code holds the new block per tier
+(`the_linearized_marginal_fixed_block_is_bounded_by_the_random_effects_variance` and its
+siblings: on `CL`'s log chart at most `G / (sigma_group + omega / m)`).
 
 ## Reproducing
 

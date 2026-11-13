@@ -1664,8 +1664,9 @@ coordinate) maps to `T(0)`, which is `sinh(epsilon/delta)` for `shash`. Conseque
   shape parameter has an exactly-zero row. `FitConfig::fixed_effect_metric = auto` (the default)
   therefore applies to the occasion fitter too: when that block is numerically rank-deficient it is
   replaced by conditional Gauss-Newton at each subject's joint `[eta; kappa]` mode, and the switch
-  is reported in `boundary_diagnostics`. The occasion parameter-uncertainty metric makes the same
-  choice once at the fitted point and reports it in its provenance. Without it a declared kappa
+  is reported in `boundary_diagnostics`. The occasion parameter-uncertainty metric does not read
+  that block: its fixed block is the linearized marginal law's information at each subject's joint
+  mode (issue #330), where the shape parameter is informed. Without it a declared kappa
   transform stalled
   (`validation/random_effect_transforms/kappa/README.md`); requested explicitly, the `latent = 0`
   block is now refused by name where it carries exactly no information on a `real`-domain

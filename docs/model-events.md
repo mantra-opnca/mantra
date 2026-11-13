@@ -300,9 +300,9 @@ with two) emits nothing for that subject.
   is a model-placed dose, a spread or infusion input, a moving switch or a state-read value under
   a truncated scope. A structured plan is fitted with events
   by its structure's own `rtr` fitter (issue #326): every one (occasion, group, group chain, group
-  with occasion) runs the full scope. Their reported standard errors of a fixed effect that carries a
-  random effect leave that effect's variance out (issue #330); `validation/model_events/structured`
-  judges the estimates against the design's spread for that reason.
+  with occasion) runs the full scope, and `validation/model_events/structured` judges each estimate
+  against its own reported standard error (since issue #330 the report carries the random effects'
+  variance).
   A fit's `model_events` summary is resolved at the estimates with every random effect at zero.
 
 - The model's own dose values, spread doses and processed values (issue #326). A dose whose lag the

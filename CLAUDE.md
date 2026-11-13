@@ -281,6 +281,15 @@ coordinate uninformed in chart units (the single-level fitters' Omega and residu
 occasion fitter's Omega, Pi, Rho and residual blocks, whose uninformed covariance coordinates take
 the information their effects would carry if observed; a fitter that assembles no such block on its way reads its expected-information blocks once, at the point it reports, by the same rule), never by a threshold on its number; the
 model-only boundary diagnostics are ratios.
+An expected-information uncertainty metric's fixed block carries the random effects' variance
+(issue #330): every structured fitter's report (occasion, group, group chain, group with occasion)
+and the single-level `ExpectedBlockProductInformation` operator read `dmu^T V^-1 dmu` at each unit's
+joint conditional mode through the same factor of `V` as the variance blocks
+(`fixed_linearized_marginal`, `mantra-information`'s
+`variance_component_and_mean_information_contribution`; the reduced, block-diagonal Fisher
+information), never `J^T R^-1 J` at latent = 0, which is conditional on the effects and reported
+`CL` up to fifteen times too precise; the fit's own metric (`FixedEffectMetric`) keeps that block.
+`validation/group_uncertainty` and `validation/iov_uncertainty` are the evidence.
 A covariance is never quietly the ridge's (issue #106): every uncertainty provider factors its metric
 first with no ridge and reports it before any ridge (`metric_spectrum`, `mantra-fit`'s
 `metric_spectrum.rs`: eigenvalues in chart units, inertia at the null cutoff `1e-10` of the largest

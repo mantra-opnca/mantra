@@ -16,15 +16,12 @@ exp(-k (t - r))`, NumPy, no MANTRA code) and fitted by `mantra fit` (`rtr`, the 
 fitter) from a perturbed start. A rescue that moves across an observation time moves that
 observation, so no observation falls between 1.5 h and 16 h after a dose, where the rescues are.
 
-The structured fitters' reported standard errors of a fixed effect that carries a random effect
-leave that effect's variance out (issue #330; the `CL` ratios of `validation/group_uncertainty`
-and `validation/iov_uncertainty`), so `K` and `TRES` are judged against the design's own spread:
-the standard deviation of the log estimate the truth's variances imply, each tier's variance over
-its number of units (`omega_K / N` for `K`; `omega_T / N`, `kappa / (N * occasions)`, `kappa /
-(N * periods)`, `kappa / groups` per tier for `TRES`), combined with the reported standard error
-on the log scale, which carries the measurement noise given the effects:
-`sqrt(design^2 + (SE / estimate)^2)`. `SIGMA_PROP` is judged against its reported standard error.
-Both spreads are in the report. A fit may take up to 300 iterations; one that stops when its trust
+Every estimate is judged against its own reported standard error: `K` and `TRES` on the log
+scale (`log(estimate / truth) / (SE / estimate)`), `SIGMA_PROP` on its natural scale. Since issue
+#330 the structured fitters' reported standard error of a fixed effect that carries a random
+effect includes that effect's variance (the linearized marginal law's fixed-effect information);
+before it, the report left the variance out and this study judged `K` and `TRES` against the
+design's own spread instead. A fit may take up to 300 iterations; one that stops when its trust
 region collapses (at the objective's noise floor near the optimum) is counted and named on the
 page, and its estimates are held to the same bound; any other stop fails the study.
 
@@ -188,25 +185,6 @@ def simulate(structure, seed):
     return document
 
 
-def design_log_sd(structure, name):
-    """The standard deviation of the log estimate of `name` the truth's variances imply: each
-    tier's variance over its number of units."""
-    if name == "K":
-        return math.sqrt(TRUTH["omega_ETA_K"] / SUBJECTS)
-    doses = STRUCTURES[structure]["doses"]
-    units = []
-    if structure in ("occasion", "group_occasion"):
-        units.append(SUBJECTS * doses)
-    if structure == "period":
-        units += [SUBJECTS * doses // 2, SUBJECTS * doses]
-    if structure.startswith("group"):
-        units.append(len(SITES))
-    if structure == "group_chain":
-        units.append(2)
-    return math.sqrt(TRUTH["omega_ETA_T"] / SUBJECTS
-                     + sum(TRUTH["kappa"] / count for count in units))
-
-
 def fit(root, model_path, events_path, output):
     run = subprocess.run([str(root / "target" / "release" / "mantra"), "fit", str(model_path),
                           str(events_path), "--optimizer", "rtr", "--max-iterations", "300",
@@ -258,13 +236,8 @@ def run(root, mode):
                     estimate, sd = found[name]
                     row[name] = {"estimate": estimate, "sd": sd,
                                  "z": None if sd is None else (estimate - TRUTH[name]) / sd}
-                    if name in ("K", "TRES"):
-                        design = design_log_sd(structure, name)
-                        reported = 0.0 if sd is None else sd / estimate
-                        spread = math.sqrt(design ** 2 + reported ** 2)
-                        row[name]["design_log_sd"] = design
-                        row[name]["combined_log_sd"] = spread
-                        row[name]["z"] = math.log(estimate / TRUTH[name]) / spread
+                    if name in ("K", "TRES") and sd is not None:
+                        row[name]["z"] = math.log(estimate / TRUTH[name]) / (sd / estimate)
                 rows.append(row)
             structures[structure] = rows
     report = {"schema": "mantra.validation.model-events-structured-recovery/v1", "mode": mode,
@@ -304,13 +277,11 @@ def blocks(report):
                 rows.append([structure, str(row["seed"]), name, f"{report['truth'][name]:g}",
                              f"{cell['estimate']:.4g}",
                              "-" if cell["sd"] is None else f"{cell['sd']:.2g}",
-                             "-" if "design_log_sd" not in cell
-                             else f"{cell['design_log_sd']:.2g}",
                              "-" if cell["z"] is None else f"{cell['z']:+.2f}",
                              "yes" if row["converged"] else "no", str(row["applied"])])
-    text = table(["structure", "seed", "parameter", "truth", "estimate", "reported SE",
-                  "design SD (log)", "z", "converged", "rescues applied"],
-                 ["---", "---:", "---", "---:", "---:", "---:", "---:", "---:", "---", "---:"],
+    text = table(["structure", "seed", "parameter", "truth", "estimate", "reported SE", "z",
+                  "converged", "rescues applied"],
+                 ["---", "---:", "---", "---:", "---:", "---:", "---:", "---", "---:"],
                  rows)
     unavailable = sorted({row["uncertainty_unavailable"]
                           for replicates in report["structures"].values() for row in replicates
@@ -330,9 +301,9 @@ def blocks(report):
             f"{row['iterations']} iterations with the gradient norm at "
             f"{row['final_gradient_norm']:.2g}, its estimates within the bound"
             for structure, row in stalled) + ")"
-    text += (f". Every |z| is at most {report['z_bound']:g}: `K`'s and `TRES`'s on the log scale against "
-             f"the design's spread combined with the reported SE (which alone leaves the random "
-             f"effects' variance out, issue #330), `SIGMA_PROP`'s against its reported SE.")
+    text += (f". Every |z| is at most {report['z_bound']:g}, each against the estimate's own "
+             f"reported SE: `K`'s and `TRES`'s on the log scale, `SIGMA_PROP`'s on its natural "
+             f"scale.")
     return {"model-events-structured-recovery": text}
 
 

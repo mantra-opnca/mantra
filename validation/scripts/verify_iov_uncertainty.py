@@ -3,10 +3,10 @@
 validation/iov_uncertainty/reports/occasion_uncertainty_monte_carlo.json (issue #52 Stage 4).
 
 Every Monte Carlo replicate must be accounted for (converged, non-converged, or errored — none
-silently dropped, per AGENTS.md); every analytic SD must be finite and positive; and the
-non-fixed-effect parameters (V, omega_variance, pi_variance, SIGMA_ADD — CL is a documented
-exception, see the module README) must calibrate within a generous tolerance band against the
-empirical Monte Carlo SD, for both the dense and block-diagonal analytic comparators. Which
+silently dropped, per AGENTS.md); every analytic SD must be finite and positive; and every
+parameter (CL, V, omega_variance, pi_variance, SIGMA_ADD; CL included since issue #330) must
+calibrate within a generous tolerance band against the empirical Monte Carlo SD, for both the
+dense and block-diagonal analytic comparators. Which
 comparator calibrates closer is reported, not asserted in a specific direction — like
 `occasion_information::tests::omega_pi_cross_information_relative_magnitude`, the measured
 magnitude is the evidence, not a hardcoded expectation of exactly how large it should be.
@@ -40,10 +40,9 @@ check(
 )
 check(counts["converged"] >= counts["requested"] // 4, f"fewer than 25% of replicates converged: {counts}")
 
-# CL (a fixed effect under a lognormal-multiplicative random effect, information evaluated at
-# latent=0 per `occasion_fixed_information_at_zero`) is a documented exception to the tolerance
-# band below — see validation/iov_uncertainty/README.md for why this parameter alone is excluded.
-TOLERANCE_EXEMPT_PARAMETERS = {"CL"}
+# Every parameter, CL included: since issue #330 the analytic fixed block is the linearized
+# marginal law's information, which carries the random effects' variance (CL's ratio was 4.11 one
+# tier up and 5.76 here while it was `J^T R^-1 J` at latent = 0).
 LOWER_RATIO, UPPER_RATIO = 0.4, 2.5
 
 dense_errors = []
@@ -55,8 +54,6 @@ for entry in report["per_parameter"]:
     if entry["empirical_sd"] is None:
         continue
     check(entry["empirical_sd"] > 0.0, f"{name}: empirical SD not positive")
-    if name in TOLERANCE_EXEMPT_PARAMETERS:
-        continue
     dense_ratio = entry["empirical_over_dense_ratio"]
     block_ratio = entry["empirical_over_block_diagonal_ratio"]
     check(

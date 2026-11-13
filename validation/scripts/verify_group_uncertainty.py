@@ -4,10 +4,9 @@ validation/group_uncertainty/reports/group_uncertainty_monte_carlo.json (issue #
 4b-ii-D-iv).
 
 Every Monte Carlo replicate must be accounted for (converged, non-converged, or errored — none
-silently dropped, per AGENTS.md); every analytic SD must be finite and positive; and the
-non-fixed-effect parameters (V, omega_variance, sigma_group_variance, SIGMA — CL is a documented
-exception, see the module README, the same exception `verify_iov_uncertainty.py` documents one
-tier up) must calibrate within a generous tolerance band against the empirical Monte Carlo SD.
+silently dropped, per AGENTS.md); every analytic SD must be finite and positive; and every
+parameter (CL, V, omega_variance, sigma_group_variance, SIGMA; CL included since issue #330) must
+calibrate within a generous tolerance band against the empirical Monte Carlo SD.
 """
 
 import json
@@ -40,11 +39,9 @@ check(
 )
 check(counts["converged"] >= counts["requested"] // 4, f"fewer than 25% of replicates converged: {counts}")
 
-# CL (a fixed effect under a lognormal-multiplicative random effect, information evaluated at
-# latent=0 per `group_fixed_information_at_zero`) is a documented exception to the tolerance band
-# below — a group hub adds a *second* variance-component tier of averaging noise on top of the
-# same phenomenon `verify_iov_uncertainty.py` already documents for occasion/IOV.
-TOLERANCE_EXEMPT_PARAMETERS = {"CL"}
+# Every parameter, CL included: since issue #330 the analytic fixed block is the linearized
+# marginal law's information, which carries the random effects' variance (CL's ratio was 4.11
+# while it was `J^T R^-1 J` at latent = 0).
 LOWER_RATIO, UPPER_RATIO = 0.4, 2.5
 
 errors = []
@@ -54,8 +51,6 @@ for entry in report["per_parameter"]:
     if entry["empirical_sd"] is None:
         continue
     check(entry["empirical_sd"] > 0.0, f"{name}: empirical SD not positive")
-    if name in TOLERANCE_EXEMPT_PARAMETERS:
-        continue
     ratio = entry["empirical_over_analytic_ratio"]
     check(
         LOWER_RATIO <= ratio <= UPPER_RATIO,

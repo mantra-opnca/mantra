@@ -15,7 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from readme_blocks import render, table  # noqa: E402
 
 NAMES = {"omega_variance[ETA_CL]": "omega_variance", "pi_variance[KAPPA_CL]": "pi_variance"}
-EXEMPT = "CL"
+# The run at 4f3bc5ca, before issue #330, when the analytic fixed block was `J^T R^-1 J` at
+# latent = 0 (issue #279: a superseded run the page still reads keeps its own name).
+SUPERSEDED = "occasion_uncertainty_monte_carlo_4f3bc5ca.json"
 
 
 def values(entries):
@@ -37,11 +39,10 @@ def monte_carlo_block(report):
                 f"{entry['empirical_over_block_diagonal_ratio']:.3f}",
             ]
         )
-        if entry["parameter"] != EXEMPT:
-            dense.append(entry["empirical_over_dense_ratio"])
-            block.append(entry["empirical_over_block_diagonal_ratio"])
+        dense.append(entry["empirical_over_dense_ratio"])
+        block.append(entry["empirical_over_block_diagonal_ratio"])
     ratios = dense + block
-    others = ", ".join(row[0] for row in rows if row[0] != f"`{EXEMPT}`")
+    others = ", ".join(row[0] for row in rows)
     return (
         f"Design: {design['subjects']} subjects x {design['occasions_per_subject']} occasions; truth "
         f"`{values(report['truth'])}`; start `{values(report['start'])}`.\n\n"
@@ -61,13 +62,19 @@ def monte_carlo_block(report):
     )
 
 
-def cl_block(report):
-    entry = next(item for item in report["per_parameter"] if item["parameter"] == EXEMPT)
+def cl_block(report, superseded):
+    def cl(document):
+        return next(item for item in document["per_parameter"] if item["parameter"] == "CL")
+
+    entry, before = cl(report), cl(superseded)
     same = entry["empirical_over_dense_ratio"] == entry["empirical_over_block_diagonal_ratio"]
     return (
         f"**`CL`'s empirical/analytic SD ratio is {entry['empirical_over_dense_ratio']:.2f}"
         + (", for both comparators identically.**" if same else
            f" (dense) and {entry['empirical_over_block_diagonal_ratio']:.2f} (block-diagonal).**")
+        + f" Before issue #330 it was {before['empirical_over_dense_ratio']:.2f} (dense analytic SD "
+        f"{before['dense_analytic_sd']:#.3g} against an empirical SD of "
+        f"{before['empirical_sd']:#.3g}; `reports/{SUPERSEDED}`)."
     )
 
 
@@ -80,7 +87,12 @@ def main():
     report = json.loads((layer / "reports" / "occasion_uncertainty_monte_carlo.json").read_text())
     render(
         layer / "README.md",
-        {"monte-carlo": monte_carlo_block(report), "cl-ratio": cl_block(report)},
+        {
+            "monte-carlo": monte_carlo_block(report),
+            "cl-ratio": cl_block(
+                report, json.loads((layer / "reports" / SUPERSEDED).read_text())
+            ),
+        },
         args.check,
         "python3 validation/scripts/render_iov_uncertainty.py",
     )

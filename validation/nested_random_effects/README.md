@@ -88,9 +88,12 @@ three and sequenced them axis 2, then axis 1, then axis 3.
   (the log-determinant value is in the converged Hessian's Cholesky factor), which is faster than the
   full closure, whose logdet-gradient re-solve the draws never need.
 - The single-tier group uncertainty calibration ([`../group_uncertainty`](../group_uncertainty/README.md))
-  has `CL` at an empirical/analytic SD ratio well above 1, the documented `latent = 0` fixed-block
-  limitation; item B does not close it (it is population-typical-point linearization bias, not rank
-  deficiency). No Monte Carlo calibration has been run for the multi-tier chain.
+  had `CL` at an empirical/analytic SD ratio well above 1 while the report's fixed block was
+  `J^T R^-1 J` at `latent = 0`, conditional on the random effects; since issue #330 every tier's
+  report reads the linearized marginal law's fixed-effect information at the units' joint modes
+  instead. No Monte Carlo calibration has been run for the multi-tier chain; its fixed block is
+  held by a bound that reads no MANTRA code (`group_chain_information`'s
+  `the_linearized_marginal_fixed_block_is_bounded_by_the_top_tier_variance`).
 - `bindings/r` and `adapters/pharmpy` reference no post-Subject level (occasion, period or group).
 
 ## Research questions

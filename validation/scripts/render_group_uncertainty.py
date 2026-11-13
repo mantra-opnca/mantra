@@ -19,7 +19,9 @@ NAMES = {
     "sigma_group_variance[KAPPA_SITE]": "sigma_group_variance",
     "SIGMA": "SIGMA_ADD",
 }
-EXEMPT = "CL"
+# The run at 13b10a03, before issue #330, when the analytic fixed block was `J^T R^-1 J` at
+# latent = 0 (issue #279: a superseded run the page still reads keeps its own name).
+SUPERSEDED = "group_uncertainty_monte_carlo_13b10a03.json"
 
 
 def values(entries):
@@ -32,8 +34,6 @@ def monte_carlo_block(report):
     rows = []
     ratios = []
     for entry in report["per_parameter"]:
-        if entry["parameter"] == EXEMPT:
-            continue
         ratios.append(entry["empirical_over_analytic_ratio"])
         rows.append(
             [
@@ -60,11 +60,17 @@ def monte_carlo_block(report):
     )
 
 
-def cl_block(report):
-    entry = next(item for item in report["per_parameter"] if item["parameter"] == EXEMPT)
+def cl_block(report, superseded):
+    def cl(document):
+        return next(item for item in document["per_parameter"] if item["parameter"] == "CL")
+
+    entry, before = cl(report), cl(superseded)
     return (
         f"**`CL`'s empirical/analytic SD ratio is {entry['empirical_over_analytic_ratio']:.2f}** "
-        f"(analytic SD {entry['analytic_sd']:#.3g}, empirical SD {entry['empirical_sd']:#.3g})."
+        f"(analytic SD {entry['analytic_sd']:#.3g}, empirical SD {entry['empirical_sd']:#.3g}). "
+        f"Before issue #330 it was {before['empirical_over_analytic_ratio']:.2f} (analytic SD "
+        f"{before['analytic_sd']:#.3g}, empirical SD {before['empirical_sd']:#.3g}; "
+        f"`reports/{SUPERSEDED}`)."
     )
 
 
@@ -77,7 +83,12 @@ def main():
     report = json.loads((layer / "reports" / "group_uncertainty_monte_carlo.json").read_text())
     render(
         layer / "README.md",
-        {"monte-carlo": monte_carlo_block(report), "cl-ratio": cl_block(report)},
+        {
+            "monte-carlo": monte_carlo_block(report),
+            "cl-ratio": cl_block(
+                report, json.loads((layer / "reports" / SUPERSEDED).read_text())
+            ),
+        },
         args.check,
         "python3 validation/scripts/render_group_uncertainty.py",
     )
