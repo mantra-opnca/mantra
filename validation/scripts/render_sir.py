@@ -101,6 +101,29 @@ def df_intro_block(o):
     )
 
 
+def expected_product_sentence(o, ep, candidates):
+    """The expected-product arm: under-dispersed and flagged while its fixed block was conditional on
+    the random effects (`J^T R^-1 J` at eta = 0), not since issue #330 made it the linearized marginal
+    law's. Which one the report shows is read from it, never assumed."""
+    flagged = [v for _, v in o.final(ep, "final_proposal_under_dispersed_fraction")]
+    numbers = (
+        f"df {span([v for _, v in o.first(ep, 'proposal_df_ratio')])} at iteration 1, final mean ESS "
+        f"{span([v for _, v in o.final(ep, 'final_mean_ess')], 0)} of\n  {candidates}, final proposal "
+        f"flagged in {pct_span(flagged)} of seeds"
+    )
+    if max(flagged) > 0.0:
+        return (
+            f"* The expected-product proposal is under-dispersed on both charts ({numbers}) and is "
+            "correctly flagged; it is not a better initializer here."
+        )
+    return (
+        f"* The expected-product proposal is not under-dispersed on either chart ({numbers}): its fixed "
+        "block is the linearized marginal law's information (issue #330). While that block was "
+        "`J^T R^-1 J` at eta = 0, conditional on the random effects, it was under-dispersed and flagged in "
+        "every seed."
+    )
+
+
 def observations_block(o, schedule):
     wa = "block_covariance_weighted_adaptation"
     na = "block_covariance_no_adaptation"
@@ -119,11 +142,8 @@ def observations_block(o, schedule):
             f"{span(o.its(wa, 'proposal_df_ratio', later))} after iteration 1 (it absorbs the heavy tail of",
             f"  the weights) while the resample stays at {span(o.its(wa, 'resample_df_ratio'))}; unadapted reuse of the conventional proposal is",
             f"  steadier (proposal {span(o.its(na, 'proposal_df_ratio'))}, resample {span(o.its(na, 'resample_df_ratio'))}).",
-            "* The expected-product proposal is under-dispersed on both charts (df "
-            f"{span([v for _, v in o.first(ep, 'proposal_df_ratio')])} at iteration 1, final mean ESS "
-            f"{span([v for _, v in o.final(ep, 'final_mean_ess')], 0)} of",
-            f"  {candidates}, final proposal flagged in {pct_span([v for _, v in o.final(ep, 'final_proposal_under_dispersed_fraction')])} of seeds) "
-            "and is correctly flagged; it is not a better initializer here. Full-observed geometry matches the",
+            expected_product_sentence(o, ep, candidates),
+            "  Full-observed geometry matches the",
             f"  conventional block covariance (resample df {span(o.its(fo, 'resample_df_ratio'))}, final mean ESS "
             f"{span([v for _, v in o.final(fo, 'final_mean_ess')], 0)} against {span([v for _, v in o.final(wa, 'final_mean_ess')], 0)} under the same adaptation). Judged on the",
             "  resampled-dOFV and summary criteria, no geometry proposal is *better* than the conventional one.",

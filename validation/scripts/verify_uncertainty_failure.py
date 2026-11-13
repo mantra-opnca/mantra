@@ -10,6 +10,7 @@ page describing an older run. A claim about a scenario the tier does not run is 
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -141,8 +142,11 @@ def main():
         claim("S4: the expected-information reports are unqualified by the fit, not by their metric",
               all(category("S4", m) == "unqualified" and "fit_boundary_diagnostics" in s4["methods"][m]["unqualified_because"]
                   for m in EXPECTED))
-        claim("S4: a geometry draw fails where subject s20 has no Laplace term",
-              any("s20" in reason for m in GEOMETRY for reason in (s4["methods"][m].get("draws") or {}).get("failure_reasons", {})))
+        # Which subject a draw loses its Laplace term at depends on the draws, which move with the
+        # metric (issue #330 moved the expected metric's: s20 before, s12 and s19 after).
+        claim("S4: a geometry draw fails where a subject has no Laplace term, named",
+              any(re.search(r"subject s\d+ failed during LaplaceLogDeterminant", reason)
+                  for m in GEOMETRY for reason in (s4["methods"][m].get("draws") or {}).get("failure_reasons", {})))
 
     for failure in failures:
         print(f"FAILED: {failure}")
