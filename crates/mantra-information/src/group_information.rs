@@ -55,7 +55,9 @@ use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
+use crate::{
+    add_matrix, fisher_weight, variance_component_and_mean_information_contribution, zero_matrix,
+};
 
 fn require_group_hub_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     if model.group_chain.is_empty() {
@@ -83,6 +85,10 @@ struct GroupLinearization {
     included_records: Vec<RecordData>,
     /// records x `(r + m*q)`, `[kappa_g; eta_1; ...; eta_m]` order.
     latent_jacobian: Vec<Vec<f64>>,
+    /// `records x p`: each included record's prediction derivative with respect to every fixed
+    /// effect's chart coordinate (`fixed_parameter_ids` order) at the group's joint mode, the
+    /// linearized law's mean Jacobian (issue #330).
+    fixed_jacobian: Vec<Vec<f64>>,
     /// `V = J_group * Sigma_latent * J_group^T + R`.
     covariance: Vec<Vec<f64>>,
     /// Which member (0-indexed within the group) each included record belongs to — lets the
@@ -108,6 +114,7 @@ fn group_linearization_at_conditional_mode(
     let mut member_of_row = Vec::new();
     let mut kappa_columns: Vec<Vec<f64>> = Vec::new();
     let mut eta_columns: Vec<Vec<f64>> = Vec::new();
+    let mut fixed_jacobian: Vec<Vec<f64>> = Vec::new();
 
     for (member_index, subject) in members.iter().enumerate() {
         let leaf_offset = r + member_index * q;
@@ -133,6 +140,7 @@ fn group_linearization_at_conditional_mode(
             included_records.push(sensitivity.prediction.record_data());
             member_of_row.push(member_index);
             let p = model.fixed_parameter_ids.len();
+            fixed_jacobian.push(sensitivity.gradient[..p].to_vec());
             kappa_columns.push(sensitivity.gradient[p + q..p + q + r].to_vec());
             eta_columns.push(sensitivity.gradient[p..p + q].to_vec());
         }
@@ -190,6 +198,7 @@ fn group_linearization_at_conditional_mode(
         included_endpoints,
         included_records,
         latent_jacobian,
+        fixed_jacobian,
         covariance,
         member_of_row,
     })
@@ -469,7 +478,16 @@ instead"
 /// approximated away silently.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GroupExpectedInformationBlocks {
+    /// The fixed-effect block at latent = 0, `J^T R^-1 J` conditional on the random effects
+    /// ([`group_fixed_information_at_zero`]): the fit's metric reads it.
     pub fixed: Vec<Vec<f64>>,
+    /// The fixed-effect information of the linearized marginal law at each group's joint
+    /// `[kappa_g; eta_1..eta_m]` conditional mode (issue #330): `dmu^T V^-1 dmu` with the `V` every
+    /// variance block here reads, through the same factor; the reduced (block-diagonal) Fisher
+    /// information (`crate::variance_component_and_mean_information_contribution`). An effect
+    /// relation's auxiliary has a zero row. The uncertainty report reads it.
+    #[serde(default)]
+    pub fixed_linearized_marginal: Vec<Vec<f64>>,
     pub omega: Vec<Vec<f64>>,
     pub sigma_group: Vec<Vec<f64>>,
     pub residual: Vec<Vec<f64>>,
@@ -573,11 +591,14 @@ fn group_expected_information_blocks_cached_in_region(
         .map(|subject| (&subject.subject, subject))
         .collect();
 
+    let p = model.fixed_parameter_ids.len();
+    let auxiliaries =
+        crate::effect_relation_auxiliary_positions(model, &(0..p).collect::<Vec<_>>());
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let contributions: Vec<(Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
+    let contributions: Vec<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
         mantra_exec::Axis::Group,
         &ordered,
-        |(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, f64)> {
+        |(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -662,18 +683,23 @@ fn group_expected_information_blocks_cached_in_region(
                     )
                 },
             )?);
-            let (group_values, damping) = variance_component_information_contribution(
+            let mut mean_jacobian = linearization.fixed_jacobian.clone();
+            crate::zero_mean_jacobian_columns(&mut mean_jacobian, &auxiliaries);
+            variance_component_and_mean_information_contribution(
                 &linearization.covariance,
                 &derivatives,
-            )?;
-            Ok((group_values, damping))
+                &mean_jacobian,
+                p,
+            )
         },
     )?;
 
     let mut values = zero_matrix(dimension);
+    let mut fixed_linearized_marginal = zero_matrix(p);
     let mut regularization = 0.0_f64;
-    for (group_values, damping) in &contributions {
+    for (group_values, group_fixed, damping) in &contributions {
         add_matrix(&mut values, group_values);
+        add_matrix(&mut fixed_linearized_marginal, group_fixed);
         regularization = regularization.max(*damping);
     }
 
@@ -708,6 +734,7 @@ fn group_expected_information_blocks_cached_in_region(
 
     Ok(GroupExpectedInformationBlocks {
         fixed,
+        fixed_linearized_marginal,
         omega,
         sigma_group,
         residual,
@@ -721,7 +748,10 @@ fn group_expected_information_blocks_cached_in_region(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{expected_fim_eta_zero, expected_information_omega_log_cholesky_cached};
+    use crate::{
+        expected_fim_eta_zero, expected_information_fixed_linearized_marginal,
+        expected_information_omega_log_cholesky_cached,
+    };
     use mantra_data::{
         CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
         EventRecord, MissingnessDeclaration,
@@ -1188,6 +1218,56 @@ mod tests {
                 );
             }
         }
+
+        // Issue #330: the linearized marginal fixed block reaches the single-level one, built by
+        // its own subject loop over its own linearization.
+        let eta_only_marginal =
+            expected_information_fixed_linearized_marginal(&oracle, &population, &policy, None)
+                .unwrap();
+        for (row_a, row_b) in blocks
+            .fixed_linearized_marginal
+            .iter()
+            .zip(eta_only_marginal.iter())
+        {
+            for (a, b) in row_a.iter().zip(row_b.iter()) {
+                assert!(
+                    (a - b).abs() < 1e-2 * b.abs().max(1.0),
+                    "linearized marginal fixed block: {a} vs eta-only {b}"
+                );
+            }
+        }
+    }
+
+    /// Issue #330: the fixed-effect block the uncertainty report reads carries the random effects'
+    /// variance. `CL_i = CL exp(ETA_CL + KAPPA_SITE)`, so on `CL`'s log chart the mean Jacobian is
+    /// the effects' own column in every record: per group, with `A` the members' columns
+    /// (disjoint rows) and `a = A 1`, `V >= A (sigma_g 1 1^T + omega I) A^T`, so
+    /// `a^T V^-1 a <= 1^T C^-1 1 = 1 / (sigma_g + omega / m)`. That bound reads no MANTRA code.
+    /// The `latent = 0` block `J^T R^-1 J` the report used to read is above it on the same cohort.
+    #[test]
+    fn the_linearized_marginal_fixed_block_is_bounded_by_the_random_effects_variance() {
+        let sigma_group = 0.04;
+        let omega = 0.09;
+        let groups = 4;
+        let (model, population) = fixture(sigma_group, groups);
+        let blocks =
+            group_expected_information_blocks_cached(&model, &population, &policy(), 1e-4).unwrap();
+        let cl = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let bound = groups as f64 / (sigma_group + omega / 2.0);
+        let marginal = blocks.fixed_linearized_marginal[cl][cl];
+        assert!(
+            marginal > 0.0 && marginal <= bound * (1.0 + 1e-9),
+            "marginal {marginal} vs bound {bound}"
+        );
+        assert!(
+            blocks.fixed[cl][cl] > bound,
+            "control: the latent = 0 block {} must exceed the bound {bound}",
+            blocks.fixed[cl][cl]
+        );
     }
 
     /// More subjects per group increases Sigma_group information — the monotonicity check

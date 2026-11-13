@@ -63,7 +63,9 @@ use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
+use crate::{
+    add_matrix, fisher_weight, variance_component_and_mean_information_contribution, zero_matrix,
+};
 
 /// One subject's occasion-aware linearization at its joint `(eta, kappa)` conditional mode: the
 /// occasion-aware analogue of `crate::SubjectLinearization` (private to `lib.rs`), widened to the
@@ -84,6 +86,10 @@ struct OccasionSubjectLinearization {
     mode: Vec<f64>,
     /// `records x (q + r*K + s*M)`, `[eta; kappa_group_0; ...; period_group_0; ...]` order.
     latent_jacobian: Vec<Vec<f64>>,
+    /// `records x p`: each included record's prediction derivative with respect to every fixed
+    /// effect's chart coordinate (`fixed_parameter_ids` order) at this mode, the linearized law's
+    /// mean Jacobian (issue #330).
+    fixed_jacobian: Vec<Vec<f64>>,
     /// `V = J * Sigma_latent * J^T + R`.
     covariance: Vec<Vec<f64>>,
     group_count: usize,
@@ -147,6 +153,10 @@ fn occasion_linearization_from_sensitivities(
         .collect();
     let latent_jacobian: Vec<Vec<f64>> =
         included.iter().map(|s| s.latent_gradient.clone()).collect();
+    let fixed_jacobian: Vec<Vec<f64>> = included
+        .iter()
+        .map(|s| s.fixed_log_gradient.clone())
+        .collect();
     let pi = model.occasion_block.as_ref().map(|block| &block.pi);
     let rho = model.period_block.as_ref().map(|block| &block.rho);
     let period_base = q + r * group_count;
@@ -211,6 +221,7 @@ fn occasion_linearization_from_sensitivities(
         included_period_groups,
         mode: mode.to_vec(),
         latent_jacobian,
+        fixed_jacobian,
         covariance,
         group_count,
         period_group_count,
@@ -490,7 +501,17 @@ fixed-effect metric instead"
 /// with no period-level block — additive and bit-for-bit-safe for a caller that ignores them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OccasionExpectedInformationBlocks {
+    /// The fixed-effect block at latent = 0, `J^T R^-1 J` conditional on the random effects
+    /// (`occasion_fixed_information_at_zero`): the fit's metric reads it.
     pub fixed: Vec<Vec<f64>>,
+    /// The fixed-effect information of the linearized marginal law at each subject's joint
+    /// conditional mode (issue #330): `dmu^T V^-1 dmu` with the `V` every variance block here reads,
+    /// through the same factor; the reduced (block-diagonal) Fisher information
+    /// (`crate::variance_component_and_mean_information_contribution`). An effect relation's
+    /// auxiliary has a zero row (`crate::effect_relation_auxiliary_positions`). The uncertainty
+    /// report reads it.
+    #[serde(default)]
+    pub fixed_linearized_marginal: Vec<Vec<f64>>,
     pub omega: Vec<Vec<f64>>,
     pub pi: Vec<Vec<f64>>,
     pub rho: Vec<Vec<f64>>,
@@ -619,6 +640,10 @@ pub fn occasion_expected_information_blocks_cached(
         }
     }
 
+    let p = model.fixed_parameter_ids.len();
+    let auxiliaries =
+        crate::effect_relation_auxiliary_positions(model, &(0..p).collect::<Vec<_>>());
+    let mut fixed_linearized_marginal = zero_matrix(p);
     let mut values = zero_matrix(dimension);
     let mut regularization = 0.0_f64;
     let mut occasion_groups = 0;
@@ -721,9 +746,17 @@ pub fn occasion_expected_information_blocks_cached(
                 )
             },
         )?);
-        let (subject_values, damping) =
-            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+        let mut mean_jacobian = linearization.fixed_jacobian.clone();
+        crate::zero_mean_jacobian_columns(&mut mean_jacobian, &auxiliaries);
+        let (subject_values, subject_fixed, damping) =
+            variance_component_and_mean_information_contribution(
+                &linearization.covariance,
+                &derivatives,
+                &mean_jacobian,
+                p,
+            )?;
         add_matrix(&mut values, &subject_values);
+        add_matrix(&mut fixed_linearized_marginal, &subject_fixed);
         regularization = regularization.max(damping);
     }
 
@@ -764,6 +797,7 @@ pub fn occasion_expected_information_blocks_cached(
 
     Ok(OccasionExpectedInformationBlocks {
         fixed,
+        fixed_linearized_marginal,
         omega,
         pi,
         rho,
@@ -784,7 +818,8 @@ pub fn occasion_expected_information_blocks_cached(
 mod tests {
     use super::*;
     use crate::{
-        expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
+        expected_fim_eta_zero, expected_information_fixed_linearized_marginal,
+        expected_information_omega_log_cholesky_cached,
         expected_information_residual_log_positive_cached,
     };
     use mantra_data::{compile_events, EventKind, EventRecord, SubjectEvents};
@@ -1224,6 +1259,79 @@ test cannot distinguish the fix from the bug it targets"
                 );
             }
         }
+        // Issue #330: the linearized marginal fixed block reaches the single-level one.
+        let oracle_marginal = expected_information_fixed_linearized_marginal(
+            &eta_only_truth,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        for (row, oracle_row) in blocks
+            .fixed_linearized_marginal
+            .iter()
+            .zip(&oracle_marginal)
+        {
+            for (value, oracle_value) in row.iter().zip(oracle_row) {
+                assert!(
+                    (value - oracle_value).abs() < 1e-2 * oracle_value.abs().max(1.0),
+                    "linearized marginal fixed block: {value} vs oracle {oracle_value}"
+                );
+            }
+        }
+    }
+
+    /// Issue #330: the fixed-effect block the uncertainty reports read carries the random effects'
+    /// variance, at the occasion tier and at the single level. `CL_i = CL exp(ETA_CL + KAPPA_CL)`,
+    /// so on `CL`'s log chart the mean Jacobian is the effects' own column in every record: per
+    /// subject, with `A` the occasions' columns (disjoint rows) and `a = A 1`,
+    /// `V >= A (omega 1 1^T + pi I) A^T`, so `a^T V^-1 a <= 1 / (omega + pi / K)`; with no occasion
+    /// level, `a^T V^-1 a <= 1 / omega`. Neither bound reads MANTRA code. With a small residual the
+    /// information is close to the bound (it is its limit as `R -> 0`), and the `latent = 0` block
+    /// `J^T R^-1 J` the reports used to read is far above it.
+    #[test]
+    fn the_linearized_marginal_fixed_block_is_bounded_by_the_random_effects_variance() {
+        let (omega, pi, occasions, subjects) = (0.09, 0.04, 3, 8);
+        let truth = iov_plan(4.0, 20.0, omega, pi, 0.05);
+        let population = synthetic_cohort(&truth, subjects, &[occasions]);
+        let policy = policy();
+        let blocks =
+            occasion_expected_information_blocks_cached(&truth, &population, &policy, 1e-4, None)
+                .unwrap();
+        let cl = truth
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let bound = subjects as f64 / (omega + pi / occasions as f64);
+        let marginal = blocks.fixed_linearized_marginal[cl][cl];
+        assert!(
+            marginal <= bound * (1.0 + 1e-9) && marginal > 0.5 * bound,
+            "occasion: marginal {marginal} vs bound {bound}"
+        );
+        assert!(
+            blocks.fixed[cl][cl] > 10.0 * bound,
+            "control: the latent = 0 block {} vs the bound {bound}",
+            blocks.fixed[cl][cl]
+        );
+
+        let eta_only = eta_only_plan(4.0, 20.0, omega, 0.05);
+        let single =
+            expected_information_fixed_linearized_marginal(&eta_only, &population, &policy, None)
+                .unwrap();
+        let single_bound = subjects as f64 / omega;
+        assert!(
+            single[cl][cl] <= single_bound * (1.0 + 1e-9) && single[cl][cl] > 0.5 * single_bound,
+            "single level: marginal {} vs bound {single_bound}",
+            single[cl][cl]
+        );
+        let at_zero =
+            expected_fim_eta_zero(&eta_only, &population, 1e-4, policy.generic_ode_solver).unwrap();
+        assert!(
+            at_zero.values[cl][cl] > 10.0 * single_bound,
+            "control: the eta = 0 block {} vs the bound {single_bound}",
+            at_zero.values[cl][cl]
+        );
     }
 
     /// Holding subject count fixed, more occasions per subject means more information about Pi —

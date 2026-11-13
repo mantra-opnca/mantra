@@ -43,7 +43,9 @@ use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
+use crate::{
+    add_matrix, fisher_weight, variance_component_and_mean_information_contribution, zero_matrix,
+};
 
 fn require_group_chain_hub_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     if model.group_chain.is_empty() {
@@ -69,6 +71,10 @@ struct GroupChainLinearization {
     included_records: Vec<RecordData>,
     /// records x `(hub_dim + m*q)`, `[hub; eta_1; ...; eta_m]` order.
     latent_jacobian: Vec<Vec<f64>>,
+    /// `records x p`: each included record's prediction derivative with respect to every fixed
+    /// effect's chart coordinate (`fixed_parameter_ids` order) at the unit's joint mode, the
+    /// linearized law's mean Jacobian (issue #330).
+    fixed_jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
     member_of_row: Vec<usize>,
     /// Each member's own resolved group vector (issue #81 axis 3 phase 9c) — see
@@ -97,6 +103,7 @@ fn group_chain_linearization_at_conditional_mode(
     let mut member_of_row = Vec::new();
     let mut hub_columns: Vec<Vec<f64>> = Vec::new();
     let mut eta_columns: Vec<Vec<f64>> = Vec::new();
+    let mut fixed_jacobian: Vec<Vec<f64>> = Vec::new();
     // Issue #81 axis 3 phase 9c: each member's own resolved group vector, kept for the covariance
     // diagonal's residual-effect-binding resolution below — unlike the single-tier group hub,
     // different members of the *same* unit can resolve different leaf-tier values (only the
@@ -132,6 +139,7 @@ fn group_chain_linearization_at_conditional_mode(
             included_records.push(sensitivity.prediction.record_data());
             member_of_row.push(member_index);
             let p = model.fixed_parameter_ids.len();
+            fixed_jacobian.push(sensitivity.gradient[..p].to_vec());
             let group_gradient = &sensitivity.gradient[p + q..p + q + group_dim];
             let mut hub_row = vec![0.0; hub_dim];
             for c in 0..group_dim {
@@ -201,6 +209,7 @@ fn group_chain_linearization_at_conditional_mode(
         included_endpoints,
         included_records,
         latent_jacobian,
+        fixed_jacobian,
         covariance,
         member_of_row,
         member_group,
@@ -468,7 +477,15 @@ fixed-effect metric instead"
 /// zero, and why they aren't split into named per-tier fields).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GroupChainExpectedInformationBlocks {
+    /// The fixed-effect block at latent = 0, `J^T R^-1 J` conditional on the random effects: the
+    /// fit's metric reads it.
     pub fixed: Vec<Vec<f64>>,
+    /// The fixed-effect information of the linearized marginal law at each top-level unit's joint
+    /// conditional mode (issue #330): `dmu^T V^-1 dmu` with the `V` the variance components read,
+    /// through the same factor; the reduced (block-diagonal) Fisher information. An effect
+    /// relation's auxiliary has a zero row. The uncertainty report reads it.
+    #[serde(default)]
+    pub fixed_linearized_marginal: Vec<Vec<f64>>,
     /// Dense sandwich over `[omega_log_cholesky; sigma_tier_0_log_cholesky; ...;
     /// sigma_tier_{k-1}_log_cholesky; residual_log]` coordinates, in that order.
     pub variance_component_information: Vec<Vec<f64>>,
@@ -557,10 +574,13 @@ fn group_chain_expected_information_blocks_cached_in_region(
 
     let mut ordered = units;
     ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
-    let contributions: Vec<(Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
+    let p = model.fixed_parameter_ids.len();
+    let auxiliaries =
+        crate::effect_relation_auxiliary_positions(model, &(0..p).collect::<Vec<_>>());
+    let contributions: Vec<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
         mantra_exec::Axis::Group,
         &ordered,
-        |unit| -> Result<(Vec<Vec<f64>>, f64)> {
+        |unit| -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
             let members: Vec<&SubjectEvents> = unit
                 .subject_ids
                 .iter()
@@ -664,18 +684,23 @@ fn group_chain_expected_information_blocks_cached_in_region(
                     )
                 },
             )?);
-            let (unit_values, damping) = variance_component_information_contribution(
+            let mut mean_jacobian = linearization.fixed_jacobian.clone();
+            crate::zero_mean_jacobian_columns(&mut mean_jacobian, &auxiliaries);
+            variance_component_and_mean_information_contribution(
                 &linearization.covariance,
                 &derivatives,
-            )?;
-            Ok((unit_values, damping))
+                &mean_jacobian,
+                p,
+            )
         },
     )?;
 
     let mut values = zero_matrix(dimension);
+    let mut fixed_linearized_marginal = zero_matrix(p);
     let mut regularization = 0.0_f64;
-    for (unit_values, damping) in &contributions {
+    for (unit_values, unit_fixed, damping) in &contributions {
         add_matrix(&mut values, unit_values);
+        add_matrix(&mut fixed_linearized_marginal, unit_fixed);
         regularization = regularization.max(*damping);
     }
 
@@ -683,6 +708,7 @@ fn group_chain_expected_information_blocks_cached_in_region(
 
     Ok(GroupChainExpectedInformationBlocks {
         fixed,
+        fixed_linearized_marginal,
         variance_component_information: values,
         regularization,
     })
@@ -1368,16 +1394,15 @@ mod tests {
     /// fixed and omega sub-blocks should converge to what the eta-only path computes on the same
     /// cohort -- the two-tier sibling of `group_information`'s own
     /// `fixed_omega_blocks_match_the_eta_only_oracle_when_sigma_group_variance_is_negligible`.
-    #[test]
-    fn fixed_omega_blocks_match_the_eta_only_oracle_when_both_tier_variances_are_negligible() {
-        let model = two_tier_model(1e-9, 1e-9);
+    /// Three subjects in two sites of one study (one top-level unit).
+    fn two_tier_population() -> SegmentedPopulation {
         let subjects = vec![
             two_tier_subject("a1", "S1", "T1", [2.4, 0.9]),
             two_tier_subject("a2", "S1", "T1", [2.0, 0.7]),
             two_tier_subject("b1", "S2", "T1", [3.3, 1.6]),
         ];
         let total_records = subjects.iter().map(|s| s.events.len()).sum();
-        let population = SegmentedPopulation {
+        SegmentedPopulation {
             subjects,
             total_records,
             declarations: EventDeclarations {
@@ -1399,7 +1424,13 @@ mod tests {
                 ],
                 ..EventDeclarations::default()
             },
-        };
+        }
+    }
+
+    #[test]
+    fn fixed_omega_blocks_match_the_eta_only_oracle_when_both_tier_variances_are_negligible() {
+        let model = two_tier_model(1e-9, 1e-9);
+        let population = two_tier_population();
         let policy = policy();
         let blocks =
             group_chain_expected_information_blocks_cached(&model, &population, &policy, 1e-4)
@@ -1437,6 +1468,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Issue #330: the fixed-effect block the uncertainty report reads carries the random effects'
+    /// variance. `CL_i = CL exp(ETA_CL + KAPPA_SITE + KAPPA_STUDY)`, so on `CL`'s log chart the
+    /// mean Jacobian `a` is the study effect's own column, and `V >= a sigma_study a^T` gives
+    /// `a^T V^-1 a <= 1 / sigma_study` per top-level unit (one here); the bound reads no MANTRA
+    /// code. The `latent = 0` block `J^T R^-1 J` the report used to read is above it.
+    #[test]
+    fn the_linearized_marginal_fixed_block_is_bounded_by_the_top_tier_variance() {
+        let sigma_study = 0.04;
+        let model = two_tier_model(0.04, sigma_study);
+        let population = two_tier_population();
+        let blocks =
+            group_chain_expected_information_blocks_cached(&model, &population, &policy(), 1e-4)
+                .unwrap();
+        let cl = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let bound = 1.0 / sigma_study;
+        let marginal = blocks.fixed_linearized_marginal[cl][cl];
+        assert!(
+            marginal > 0.0 && marginal <= bound * (1.0 + 1e-9),
+            "marginal {marginal} vs bound {bound}"
+        );
+        assert!(
+            blocks.fixed[cl][cl] > bound,
+            "control: the latent = 0 block {} must exceed the bound {bound}",
+            blocks.fixed[cl][cl]
+        );
     }
 
     /// Issue #81 axis 1 item B, ported to the multi-tier chain: the fixed-effect block by

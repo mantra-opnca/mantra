@@ -21,12 +21,11 @@
 //! `mantra_information::monte_carlo_group_occasion_score_information` instead of the closed-form
 //! dense assembly above, mirroring `GroupMetricField`/`OccasionMetricField`'s own item-A wiring.
 //!
-//! **Conditional-mode fixed-effect fallback** (issue #81 axis 1 items A/B, mirroring both
-//! siblings' issues #190/#191 handling): the fixed block is the `latent = 0` expected block unless
-//! that block is numerically rank-deficient (`crate::fixed_effect_metric_is_degenerate`), in which
-//! case it switches to conditional Gauss-Newton at each group's own joint `[kappa_g; latent_1;
-//! ...; latent_m]` conditional mode
-//! (`mantra_information::group_occasion_fixed_information_at_conditional_modes`).
+//! **Fixed-effect block** (issue #330): the linearized marginal law's information at each group's
+//! own joint `[kappa_g; latent_1; ...; latent_m]` conditional mode
+//! (`GroupOccasionExpectedInformationBlocks::fixed_linearized_marginal`, `dmu^T V^-1 dmu` with the
+//! `V` every variance block reads), never the `latent = 0` block `J^T R^-1 J`, which is
+//! conditional on the random effects. The fit's own metric keeps `FixedEffectMetric`'s block.
 
 #![allow(clippy::needless_range_loop)]
 use mantra_types::math;
@@ -117,10 +116,6 @@ pub struct GroupOccasionMetricField<'a> {
     /// `laplace_nll_at` consumer needs this.
     logdet_step: f64,
     ridge: f64,
-    /// Whether the fixed-effect block is conditional Gauss-Newton at each group's own joint mode
-    /// rather than the `latent = 0` expected block (issue #81 axis 1 items A/B), resolved once at
-    /// the field's base point on first use and held for every `metric_at` call.
-    conditional_fixed_block: std::sync::OnceLock<bool>,
 }
 
 impl<'a> GroupOccasionMetricField<'a> {
@@ -192,31 +187,7 @@ impl<'a> GroupOccasionMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
-            conditional_fixed_block: std::sync::OnceLock::new(),
         })
-    }
-
-    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment).
-    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
-        if let Some(resolved) = self.conditional_fixed_block.get() {
-            return Ok(*resolved);
-        }
-        if self.model.uses_monte_carlo_information() {
-            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
-            return Ok(false);
-        }
-        let at_zero = group_occasion_expected_information_blocks_cached(
-            self.model,
-            self.population,
-            self.policy,
-            self.finite_difference_step,
-        )?
-        .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(
-            &at_zero,
-            &crate::chart_units::fixed_chart_units(self.model),
-        );
-        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?;
@@ -273,34 +244,29 @@ impl<'a> GroupOccasionMetricField<'a> {
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
                         group+occasion joint-Laplace fit"
                 .into(),
-            expectation: if self.fixed_block_is_conditional()? {
-                "blockwise information: fixed effects by conditional Gauss-Newton at each \
-                 group's own joint [kappa_g; latent_1..latent_m] conditional mode, because the \
-                 latent=0 expected fixed block is numerically rank-deficient at the base point \
-                 (mirroring issues #190/#191); Omega/Pi/Rho at each group's own joint \
-                 conditional mode, block-diagonal by member; Sigma_group at each group's own \
-                 joint conditional mode, dense across every member pair; residual at each \
-                 group's own joint conditional mode"
-                    .into()
-            } else {
-                "blockwise expected information: fixed effects at latent=0 (every eta/\
-                 kappa_occasion/kappa_period/kappa_group at 0); Omega/Pi/Rho at each group's own \
-                 joint conditional mode, block-diagonal by member; Sigma_group at each group's \
-                 own joint conditional mode, dense across every member pair; residual at each \
-                 group's own joint conditional mode"
-                    .into()
-            },
+            expectation: format!(
+                "blockwise expected information of the linearized marginal law: {}; Omega/Pi/Rho \
+                 at each group's own joint [kappa_g; latent_1..latent_m] conditional mode, \
+                 block-diagonal by member; Sigma_group at each group's own joint conditional \
+                 mode, dense across every member pair; residual at each group's own joint \
+                 conditional mode",
+                crate::geometric_uncertainty_group::LINEARIZED_MARGINAL_FIXED_BLOCK
+            ),
             chart: "declared fixed-effect domain charts; residual log-positive; Omega/Pi/Rho/\
                     Sigma_group log-Cholesky"
                 .into(),
-            random_effect_treatment: "heterogeneous by declared block provider; no claim of a \
-                                      single exact marginal Fisher metric; Sigma_group is a \
+            random_effect_treatment: "marginalized by linearization at each group's own joint \
+                                      conditional mode (V = J Sigma_latent J^T + R, R the \
+                                      working variance); an expected information of that \
+                                      linearized law, not the Laplace objective's curvature; \
+                                      Sigma_group is a \
                                       single hub shared by the whole group, Pi/Rho are private \
                                       to each member (mantra_information::group_occasion_\
                                       information's module doc)"
                 .into(),
-            block_treatment: "block diagonal between fixed and {omega, pi, rho, sigma_group, \
-                               residual}; dense (every pairwise cross term among omega, pi, rho, \
+            block_treatment: "reduced (block-diagonal) Fisher information: block diagonal \
+                               between fixed and {omega, pi, rho, sigma_group, residual}, the \
+                               fixed effects' reach into V not formed; dense (every pairwise cross term among omega, pi, rho, \
                                sigma_group, and residual included) among those five"
                 .into(),
             ridge: self.ridge,
@@ -356,14 +322,7 @@ impl<'a> GroupOccasionMetricField<'a> {
             self.policy,
             self.finite_difference_step,
         )?;
-        if self.fixed_block_is_conditional()? {
-            blocks.fixed = group_occasion_fixed_information_at_conditional_modes(
-                &candidate,
-                self.population,
-                self.policy,
-                None,
-            )?;
-        }
+        blocks.fixed = std::mem::take(&mut blocks.fixed_linearized_marginal);
         Ok((assemble_group_occasion_metric_dense(&blocks), units))
     }
 

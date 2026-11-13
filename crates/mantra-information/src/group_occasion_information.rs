@@ -63,7 +63,9 @@ use mantra_model::{ExecutableModelPlan, RecordData, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
+use crate::{
+    add_matrix, fisher_weight, variance_component_and_mean_information_contribution, zero_matrix,
+};
 
 fn require_group_occasion_hub_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     if model.group_chain.is_empty() {
@@ -107,6 +109,10 @@ struct GroupOccasionLinearization {
     included_records: Vec<RecordData>,
     /// records x `(group_dim + sum(width_i))`, `[kappa_g; latent_1; ...; latent_m]` order.
     latent_jacobian: Vec<Vec<f64>>,
+    /// `records x p`: each included record's prediction derivative with respect to every fixed
+    /// effect's chart coordinate (`fixed_parameter_ids` order) at the group's joint mode, the
+    /// linearized law's mean Jacobian (issue #330).
+    fixed_jacobian: Vec<Vec<f64>>,
     /// `V = J_group * Sigma_latent * J_group^T + R`.
     covariance: Vec<Vec<f64>>,
     /// Which member (0-indexed within the group) each included record belongs to.
@@ -190,6 +196,7 @@ fn group_occasion_linearization_at_conditional_mode(
     let mut member_of_row = Vec::new();
     let mut group_columns: Vec<Vec<f64>> = Vec::new();
     let mut latent_columns: Vec<(usize, Vec<f64>)> = Vec::new();
+    let mut fixed_jacobian: Vec<Vec<f64>> = Vec::new();
 
     for (member_index, subject) in members.iter().enumerate() {
         let width_i = widths[member_index];
@@ -235,6 +242,7 @@ fn group_occasion_linearization_at_conditional_mode(
             );
             member_of_row.push(member_index);
             group_columns.push(sensitivity.group_gradient.clone());
+            fixed_jacobian.push(sensitivity.fixed_log_gradient.clone());
             latent_columns.push((member_index, sensitivity.latent_gradient.clone()));
         }
     }
@@ -340,6 +348,7 @@ fn group_occasion_linearization_at_conditional_mode(
         included_occasion_groups,
         included_period_groups,
         latent_jacobian,
+        fixed_jacobian,
         covariance,
         member_of_row,
         member_offsets: offsets,
@@ -649,7 +658,15 @@ fn sub_matrix(
 /// `occasion_information::OccasionExpectedInformationBlocks` already uses.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GroupOccasionExpectedInformationBlocks {
+    /// The fixed-effect block at latent = 0, `J^T R^-1 J` conditional on the random effects: the
+    /// fit's metric reads it.
     pub fixed: Vec<Vec<f64>>,
+    /// The fixed-effect information of the linearized marginal law at each group's joint
+    /// conditional mode (issue #330): `dmu^T V^-1 dmu` with the `V` every variance block here reads,
+    /// through the same factor; the reduced (block-diagonal) Fisher information. An effect
+    /// relation's auxiliary has a zero row. The uncertainty report reads it.
+    #[serde(default)]
+    pub fixed_linearized_marginal: Vec<Vec<f64>>,
     pub omega: Vec<Vec<f64>>,
     pub pi: Vec<Vec<f64>>,
     pub rho: Vec<Vec<f64>>,
@@ -807,10 +824,13 @@ fn group_occasion_expected_information_blocks_cached_in_region(
         .collect();
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let contributions: Vec<(Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
+    let p = model.fixed_parameter_ids.len();
+    let auxiliaries =
+        crate::effect_relation_auxiliary_positions(model, &(0..p).collect::<Vec<_>>());
+    let contributions: Vec<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> = mantra_exec::try_map(
         mantra_exec::Axis::Group,
         &ordered,
-        |(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, f64)> {
+        |(_label, subject_ids)| -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -967,18 +987,23 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                     )
                 },
             )?);
-            let (group_values, damping) = variance_component_information_contribution(
+            let mut mean_jacobian = linearization.fixed_jacobian.clone();
+            crate::zero_mean_jacobian_columns(&mut mean_jacobian, &auxiliaries);
+            variance_component_and_mean_information_contribution(
                 &linearization.covariance,
                 &derivatives,
-            )?;
-            Ok((group_values, damping))
+                &mean_jacobian,
+                p,
+            )
         },
     )?;
 
     let mut values = zero_matrix(dimension);
+    let mut fixed_linearized_marginal = zero_matrix(p);
     let mut regularization = 0.0_f64;
-    for (group_values, damping) in &contributions {
+    for (group_values, group_fixed, damping) in &contributions {
         add_matrix(&mut values, group_values);
+        add_matrix(&mut fixed_linearized_marginal, group_fixed);
         regularization = regularization.max(*damping);
     }
 
@@ -1050,6 +1075,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
 
     Ok(GroupOccasionExpectedInformationBlocks {
         fixed,
+        fixed_linearized_marginal,
         omega,
         pi,
         rho,
@@ -1279,6 +1305,37 @@ mod tests {
             eta_max_iterations: 200,
             ..RuntimePolicy::default()
         }
+    }
+
+    /// Issue #330: the fixed-effect block the uncertainty report reads carries the random effects'
+    /// variance. `CL_i = CL exp(ETA_CL + KAPPA_CL + KAPPA_SITE)`, so on `CL`'s log chart the mean
+    /// Jacobian `a` of a group is the site effect's own column, and `V >= a sigma_g a^T` gives
+    /// `a^T V^-1 a <= 1 / sigma_g` per group; the bound reads no MANTRA code. The `latent = 0`
+    /// block `J^T R^-1 J` the report used to read is above it.
+    #[test]
+    fn the_linearized_marginal_fixed_block_is_bounded_by_the_group_variance() {
+        let sigma_group = 0.04;
+        let groups = 3;
+        let (model, population) = fixture(0.04, sigma_group, groups);
+        let blocks =
+            group_occasion_expected_information_blocks_cached(&model, &population, &policy(), 1e-4)
+                .unwrap();
+        let cl = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let bound = groups as f64 / sigma_group;
+        let marginal = blocks.fixed_linearized_marginal[cl][cl];
+        assert!(
+            marginal > 0.0 && marginal <= bound * (1.0 + 1e-9),
+            "marginal {marginal} vs bound {bound}"
+        );
+        assert!(
+            blocks.fixed[cl][cl] > bound,
+            "control: the latent = 0 block {} must exceed the bound {bound}",
+            blocks.fixed[cl][cl]
+        );
     }
 
     /// Block dimensions match each component's own coordinate dimension, and every `rho*` field

@@ -9,7 +9,6 @@ mod support;
 use mantra_fit::geometric_uncertainty::{
     ExperimentalMetricKind, NaturalParameterKind, ParameterDerivation, PopulationMetricField,
 };
-use mantra_fit::FixedEffectMetric;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use serde_json::json;
 use support::two_class_mixture_model;
@@ -39,11 +38,6 @@ fn a_mixtures_expected_block_product_is_declared_as_the_monte_carlo_score_estima
         &population,
         &policy,
         ExperimentalMetricKind::ExpectedBlockProduct,
-    );
-    // No eta=0 expected FIM exists for a class marginal, so the fixed block is not switched.
-    assert_eq!(
-        field.fixed_block().unwrap(),
-        FixedEffectMetric::EtaZeroExpected
     );
     let provenance = field.provenance().unwrap();
     assert!(

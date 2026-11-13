@@ -64,10 +64,10 @@ fn new_supports_a_subject_level_residual_effect_binding() {
     }
 }
 
-/// The provenance has to name the fixed-effect block the metric was actually built from. `BETA`
-/// multiplies `ETA_CL` inside the clearance exponent, so the `latent = 0` expected block carries
-/// no information on it and the field switches to conditional Gauss-Newton at each unit's joint
-/// mode (issue #81 axis 1 item B).
+/// The provenance has to name the fixed-effect block the metric was actually built from: the
+/// linearized marginal law's information at each unit's joint mode (issue #330). `BETA` multiplies
+/// `ETA_CL` inside the clearance exponent, so the `latent = 0` block carries no information on it;
+/// at the modes it is informed.
 ///
 /// Fails under: a provenance that says "fixed effects at latent=0" whatever `metric_at` built,
 /// which is what it did before issue #231.
@@ -89,10 +89,13 @@ fn provenance_names_the_fixed_effect_block_the_metric_was_built_from() {
     let plain = model.compile().unwrap();
     let field =
         GroupChainMetricField::new(&plain, &population, &policy, kind, 1e-4, 1e-4, 1e-6).unwrap();
-    assert!(!field.fixed_block_is_conditional().unwrap());
     let expectation = field.provenance().unwrap().expectation;
     assert!(
-        expectation.contains("fixed effects at latent=0"),
+        expectation.contains("linearized marginal law"),
+        "{expectation}"
+    );
+    assert!(
+        !expectation.contains("fixed effects at latent=0"),
         "{expectation}"
     );
 
@@ -128,14 +131,9 @@ fn provenance_names_the_fixed_effect_block_the_metric_was_built_from() {
     let scaled = model.compile().unwrap();
     let field =
         GroupChainMetricField::new(&scaled, &population, &policy, kind, 1e-4, 1e-4, 1e-6).unwrap();
-    assert!(field.fixed_block_is_conditional().unwrap());
     let expectation = field.provenance().unwrap().expectation;
     assert!(
-        expectation.contains("fixed effects by conditional Gauss-Newton"),
-        "{expectation}"
-    );
-    assert!(
-        !expectation.contains("fixed effects at latent=0"),
+        expectation.contains("linearized marginal law"),
         "{expectation}"
     );
     let metric = field.metric_at(&field.coordinates().unwrap()).unwrap();

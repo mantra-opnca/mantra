@@ -10,9 +10,10 @@
 //! `[fixed; residual; omega; sigma_tiers]` order — this module simply never uses that order.
 //!
 //! **Items A/B and `ConnectionAware`, ported from the single-tier module.** Mirroring
-//! `GroupMetricField` exactly: the fixed-effect block switches to conditional Gauss-Newton at each
-//! unit's own joint mode (`mantra_information::group_chain_fixed_information_at_conditional_modes`)
-//! whenever the `latent = 0` block is rank-deficient (item B); a likelihood with no usable
+//! `GroupMetricField` exactly: the fixed-effect block is the linearized marginal law's information
+//! at each unit's own joint mode
+//! (`GroupChainExpectedInformationBlocks::fixed_linearized_marginal`, issue #330; the fit's own
+//! metric keeps the `latent = 0` block and item B's switch); a likelihood with no usable
 //! per-record Fisher weight is scored via `mantra_information::monte_carlo_group_chain_score_information`
 //! instead (item A); and `metric_jet`/`connection` support a Riemannian-connection-corrected
 //! (`ConnectionAware`) uncertainty draw, built purely by finite-differencing `metric_at` the same
@@ -111,11 +112,6 @@ pub struct GroupChainMetricField<'a> {
     #[allow(dead_code)]
     logdet_step: f64,
     ridge: f64,
-    /// Whether the fixed-effect block is conditional Gauss-Newton at each unit's own joint mode
-    /// rather than the `latent = 0` expected block (issue #81 axis 1 item B, mirroring
-    /// `GroupMetricField`'s field of the same name), resolved once at the field's base point on
-    /// first use and held for every `metric_at` call.
-    conditional_fixed_block: std::sync::OnceLock<bool>,
 }
 
 impl<'a> GroupChainMetricField<'a> {
@@ -180,32 +176,7 @@ impl<'a> GroupChainMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
-            conditional_fixed_block: std::sync::OnceLock::new(),
         })
-    }
-
-    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment),
-    /// mirroring `GroupMetricField::fixed_block_is_conditional` verbatim.
-    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
-        if let Some(resolved) = self.conditional_fixed_block.get() {
-            return Ok(*resolved);
-        }
-        if self.model.uses_monte_carlo_information() {
-            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
-            return Ok(false);
-        }
-        let at_zero = group_chain_expected_information_blocks_cached(
-            self.model,
-            self.population,
-            self.policy,
-            self.finite_difference_step,
-        )?
-        .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(
-            &at_zero,
-            &crate::chart_units::fixed_chart_units(self.model),
-        );
-        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...; residual_log]` (this
@@ -285,14 +256,10 @@ impl<'a> GroupChainMetricField<'a> {
                 ridge: self.ridge,
             });
         }
-        let fixed_block = if self.fixed_block_is_conditional()? {
-            "blockwise information: fixed effects by conditional Gauss-Newton at each unit's own \
-             joint conditional mode, because the latent=0 expected fixed block is numerically \
-             rank-deficient at the base point (mirroring issues #190/#191)"
-        } else {
-            "blockwise expected information: fixed effects at latent=0 (eta = every hub \
-             coordinate = 0)"
-        };
+        let fixed_block = format!(
+            "blockwise expected information of the linearized marginal law: {}",
+            crate::geometric_uncertainty_group::LINEARIZED_MARGINAL_FIXED_BLOCK
+        );
         Ok(GroupChainMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
@@ -307,15 +274,19 @@ impl<'a> GroupChainMetricField<'a> {
             chart: "declared fixed-effect domain charts; residual log-positive; Omega \
                     log-Cholesky; one Sigma_tier log-Cholesky block per declared tier"
                 .into(),
-            random_effect_treatment: "heterogeneous by declared block provider; no claim of a \
-                                      single exact marginal Fisher metric; each Sigma_tier is \
-                                      shared by every instance of that tier within one unit, \
-                                      unlike Omega's own per-member repetition \
+            random_effect_treatment: "marginalized by linearization at each unit's own joint \
+                                      conditional mode (V = J Sigma_latent J^T + R, R the \
+                                      working variance); an expected information of that \
+                                      linearized law, not the Laplace objective's curvature; \
+                                      each Sigma_tier is shared by every instance of that tier \
+                                      within one unit, unlike Omega's own per-member repetition \
                                       (mantra_information::group_chain_information's module doc)"
                 .into(),
-            block_treatment: "block diagonal between fixed and {omega, sigma_tiers, residual}; \
-                               dense (every pairwise cross term among omega, every sigma_tier, \
-                               and residual included) otherwise"
+            block_treatment: "reduced (block-diagonal) Fisher information: block diagonal \
+                               between fixed and {omega, sigma_tiers, residual}, the fixed \
+                               effects' reach into V not formed; dense (every pairwise cross \
+                               term among omega, every sigma_tier, and residual included) \
+                               otherwise"
                 .into(),
             ridge: self.ridge,
         })
@@ -370,14 +341,7 @@ impl<'a> GroupChainMetricField<'a> {
             self.policy,
             self.finite_difference_step,
         )?;
-        if self.fixed_block_is_conditional()? {
-            blocks.fixed = mantra_information::group_chain_fixed_information_at_conditional_modes(
-                &candidate,
-                self.population,
-                self.policy,
-                None,
-            )?;
-        }
+        blocks.fixed = std::mem::take(&mut blocks.fixed_linearized_marginal);
         Ok((assemble_group_chain_metric_dense(&blocks), units))
     }
 

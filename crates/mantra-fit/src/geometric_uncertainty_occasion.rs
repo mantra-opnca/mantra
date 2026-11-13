@@ -18,6 +18,13 @@
 //! information included) among Omega, Pi, and residual. See
 //! [`OccasionExperimentalMetricKind`]'s own doc comment for why an occasion-aware analog of the
 //! eta-only path's `ObservedLaplaceHessian` kind is out of scope.
+//!
+//! **Fixed-effect block** (issue #330): the fixed-effect information of the linearized marginal
+//! law at each subject's own joint conditional mode,
+//! `OccasionExpectedInformationBlocks::fixed_linearized_marginal` (`dmu^T V^-1 dmu`, the `V` the
+//! Omega, Pi, Rho and residual blocks read), never the `latent = 0` block `J^T R^-1 J`, which is
+//! conditional on the random effects (`CL`'s ratio in `validation/iov_uncertainty`). The fit's
+//! own metric keeps `FixedEffectMetric`'s block.
 
 #![allow(clippy::needless_range_loop)]
 use mantra_types::math;
@@ -25,8 +32,7 @@ use mantra_types::math;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_population::evaluate_population_occasion_aware;
 use mantra_information::{
-    occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,
-    OccasionExpectedInformationBlocks,
+    occasion_expected_information_blocks_cached, OccasionExpectedInformationBlocks,
 };
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
@@ -115,16 +121,6 @@ pub struct OccasionMetricField<'a> {
     kind: OccasionExperimentalMetricKind,
     finite_difference_step: f64,
     ridge: f64,
-    /// Whether the fixed-effect block is conditional Gauss-Newton at each subject's joint mode
-    /// rather than the `latent = 0` expected block (issues #190/#191), resolved once at the
-    /// field's base point on first use and then held for every `metric_at` call so a
-    /// finite-difference metric jet never mixes two sources. Conditional exactly when the base
-    /// point's `latent = 0` block is numerically rank-deficient
-    /// (`crate::fixed_effect_metric_is_degenerate`) — e.g. a `random_effect_transforms` shape
-    /// parameter on an eta or a kappa, which that block carries no information on and whose
-    /// variance would otherwise be reported at the inverse of the ridge. Lazy so constructing a
-    /// field never evaluates the model.
-    conditional_fixed_block: std::sync::OnceLock<bool>,
 }
 
 impl<'a> OccasionMetricField<'a> {
@@ -198,32 +194,7 @@ impl<'a> OccasionMetricField<'a> {
             kind,
             finite_difference_step,
             ridge,
-            conditional_fixed_block: std::sync::OnceLock::new(),
         })
-    }
-
-    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment).
-    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
-        if let Some(resolved) = self.conditional_fixed_block.get() {
-            return Ok(*resolved);
-        }
-        if self.model.uses_monte_carlo_information() {
-            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
-            return Ok(false);
-        }
-        let at_zero = occasion_expected_information_blocks_cached(
-            self.model,
-            self.population,
-            self.policy,
-            self.finite_difference_step,
-            None,
-        )?
-        .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(
-            &at_zero,
-            &crate::chart_units::fixed_chart_units(self.model),
-        );
-        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]` (this module's doc).
@@ -259,14 +230,10 @@ impl<'a> OccasionMetricField<'a> {
         Ok(OccasionMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
-            expectation: if self.fixed_block_is_conditional()? {
-                "blockwise information: fixed effects by conditional Gauss-Newton at each subject's own joint (eta, kappa) conditional mode, because the latent=0 expected fixed block is numerically rank-deficient at the base point (issues #190/#191); Omega, Pi, and residual expected information at each subject's own joint (eta, kappa) conditional mode".into()
-            } else {
-                "blockwise expected information: fixed effects at latent=0 (eta=kappa=0); Omega, Pi, and residual at each subject's own joint (eta, kappa) conditional mode".into()
-            },
+            expectation: format!("blockwise expected information of the linearized marginal law: {}; Omega, Pi, and residual at each subject's own joint (eta, kappa) conditional mode", crate::geometric_uncertainty_group::LINEARIZED_MARGINAL_FIXED_BLOCK),
             chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; Pi log-Cholesky".into(),
-            random_effect_treatment: "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric; Pi is nested within Omega (mantra_information::occasion_information's module doc)".into(),
-            block_treatment: "block diagonal between fixed and {omega, pi, residual}; dense (omega x pi, omega x residual, pi x residual cross-information included) among omega, pi, and residual".into(),
+            random_effect_treatment: "marginalized by linearization at each subject's own joint (eta, kappa) conditional mode (V = J Sigma_latent J^T + R, R the working variance); an expected information of that linearized law, not the Laplace objective's curvature; Pi is nested within Omega (mantra_information::occasion_information's module doc)".into(),
+            block_treatment: "reduced (block-diagonal) Fisher information: block diagonal between fixed and {omega, pi, residual}, the fixed effects' reach into V not formed; dense (omega x pi, omega x residual, pi x residual cross-information included) among omega, pi, and residual".into(),
             ridge: self.ridge,
         })
     }
@@ -315,14 +282,7 @@ impl<'a> OccasionMetricField<'a> {
             self.finite_difference_step,
             None,
         )?;
-        if self.fixed_block_is_conditional()? {
-            blocks.fixed = occasion_fixed_information_at_conditional_modes(
-                &candidate,
-                self.population,
-                self.policy,
-                None,
-            )?;
-        }
+        blocks.fixed = std::mem::take(&mut blocks.fixed_linearized_marginal);
         Ok((assemble_occasion_metric_dense(&blocks), units))
     }
 
@@ -989,8 +949,10 @@ mod tests {
     }
 
     /// Issue #191: a kappa transform's shape parameter has an exactly-zero row in the `latent = 0`
-    /// fixed block; the ridge would then report its variance at the inverse of the ridge. The field
-    /// must switch to conditional Gauss-Newton there (and say so), and only there.
+    /// fixed block; the ridge would then report its variance at the inverse of the ridge. The
+    /// field's fixed block is the linearized marginal law's information at each subject's joint
+    /// conditional mode (issue #330), where the parameter is informed, and its provenance says so
+    /// on every model.
     #[test]
     fn a_blind_kappa_transform_shape_gets_an_informed_metric_row_and_the_provenance_says_so() {
         let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
@@ -1003,12 +965,11 @@ mod tests {
             .position(|id| id.0 == "KAPPA_LAMBDA")
             .unwrap();
         let blind = field(&declared, &population, &policy);
-        assert!(blind.fixed_block_is_conditional().unwrap());
         assert!(blind
             .provenance()
             .unwrap()
             .expectation
-            .contains("conditional Gauss-Newton"));
+            .contains("linearized marginal law"));
         let coordinates = blind.coordinates().unwrap();
         let metric = blind.metric_at(&coordinates).unwrap();
         // Ridge-only is exactly `1e-6 * max(|0|, 1)`; an informed row is hundreds of times larger.
@@ -1017,14 +978,12 @@ mod tests {
             "{}",
             metric.values()[lambda][lambda]
         );
-        // An ordinary model keeps the latent=0 block and its historical provenance text.
         let plain = iov_plan(START.0, START.1, START.2, START.3, START.4);
         let ordinary = field(&plain, &population, &policy);
-        assert!(!ordinary.fixed_block_is_conditional().unwrap());
         assert!(ordinary
             .provenance()
             .unwrap()
             .expectation
-            .contains("fixed effects at latent=0"));
+            .contains("linearized marginal law"));
     }
 }

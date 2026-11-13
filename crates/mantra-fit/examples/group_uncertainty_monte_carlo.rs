@@ -340,7 +340,10 @@ fn random_cohort(rng: &mut KeyedRng) -> SegmentedPopulation {
 // ---------------------------------------------------------------------------------------------
 
 fn assemble(blocks: &mantra_information::GroupExpectedInformationBlocks) -> Vec<Vec<f64>> {
-    let p = blocks.fixed.len();
+    // The fixed-effect block the production uncertainty field reads (issue #330): the linearized
+    // marginal law's information at each unit's joint conditional mode, never `fixed`, the
+    // `latent = 0` block the fit's metric reads.
+    let p = blocks.fixed_linearized_marginal.len();
     let o = blocks.omega.len();
     let t = blocks.sigma_group.len();
     let r = blocks.residual.len();
@@ -348,7 +351,7 @@ fn assemble(blocks: &mantra_information::GroupExpectedInformationBlocks) -> Vec<
     let mut values = vec![vec![0.0; d]; d];
     for i in 0..p {
         for j in 0..p {
-            values[i][j] = blocks.fixed[i][j];
+            values[i][j] = blocks.fixed_linearized_marginal[i][j];
         }
     }
     for i in 0..o {

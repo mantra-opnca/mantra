@@ -16,16 +16,15 @@
 //! included) among Omega, Sigma_group, and residual — see
 //! [`GroupExperimentalMetricKind`]'s own doc comment.
 //!
-//! **Conditional-mode fixed-effect fallback** (issue #81 axis 1 item B, mirroring
-//! `OccasionMetricField`'s issues #190/#191 handling): the fixed block is the `latent = 0`
-//! expected block unless that block is numerically rank-deficient
-//! (`crate::fixed_effect_metric_is_degenerate`), in which case it switches to conditional
-//! Gauss-Newton at each group's own joint `[kappa_g; eta_1..eta_m]` conditional mode
-//! (`mantra_information::group_fixed_information_at_conditional_modes`). On the known CL
-//! uncertainty-ratio gap documented in `validation/group_uncertainty/README.md`, this switch does
-//! **not** fire — that gap is population-typical-point linearization bias, not rank-deficiency, so
-//! this fallback is not evidence it closes that specific gap (see that README for the honest
-//! finding).
+//! **Fixed-effect block** (issue #330): the fixed-effect information of the linearized marginal
+//! law at each group's own joint `[kappa_g; eta_1..eta_m]` conditional mode,
+//! `GroupExpectedInformationBlocks::fixed_linearized_marginal` (`dmu^T V^-1 dmu`, the `V` the
+//! Omega, Sigma_group and residual blocks read). It carries the random effects' variance: the
+//! `latent = 0` block `J^T R^-1 J` it replaced was conditional on them and reported a fixed effect
+//! sharing a random effect's direction many times too precise (`CL`'s ratio in
+//! `validation/group_uncertainty`). It is evaluated at the modes, so a row the `latent = 0` point
+//! is blind to (a transform shape on a kappa) is informed without a switch. The fit's own metric
+//! (`group_fit_metric_values`) keeps `FixedEffectMetric`'s `latent = 0`/conditional block.
 //!
 //! **Monte Carlo score path** (issue #81 axis 1 item A): a model whose likelihood has no usable
 //! per-record Fisher weight (a `hidden_markov_likelihood`) routes to
@@ -43,6 +42,12 @@ use mantra_information::{
     group_expected_information_blocks_cached, group_fixed_information_at_conditional_modes,
     GroupExpectedInformationBlocks,
 };
+
+/// The fixed-effect wording of every structured uncertainty field's provenance (issue #330).
+pub(crate) const LINEARIZED_MARGINAL_FIXED_BLOCK: &str =
+    "fixed effects by the linearized marginal law's information dmu^T V^-1 dmu at each unit's own \
+     joint conditional mode (dmu = df/dtheta there; V the variance blocks' own covariance), so \
+     the random effects' variance is carried";
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor,
@@ -125,12 +130,6 @@ pub struct GroupMetricField<'a> {
     #[allow(dead_code)]
     logdet_step: f64,
     ridge: f64,
-    /// Whether the fixed-effect block is conditional Gauss-Newton at each group's own joint mode
-    /// rather than the `latent = 0` expected block (issue #81 axis 1 item B, mirroring
-    /// `OccasionMetricField`'s issues #190/#191 field), resolved once at the field's base point on
-    /// first use and held for every `metric_at` call — see `fixed_block_is_conditional`'s own doc
-    /// comment.
-    conditional_fixed_block: std::sync::OnceLock<bool>,
 }
 
 impl<'a> GroupMetricField<'a> {
@@ -208,31 +207,7 @@ impl<'a> GroupMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
-            conditional_fixed_block: std::sync::OnceLock::new(),
         })
-    }
-
-    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment).
-    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
-        if let Some(resolved) = self.conditional_fixed_block.get() {
-            return Ok(*resolved);
-        }
-        if self.model.uses_monte_carlo_information() {
-            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
-            return Ok(false);
-        }
-        let at_zero = group_expected_information_blocks_cached(
-            self.model,
-            self.population,
-            self.policy,
-            self.finite_difference_step,
-        )?
-        .fixed;
-        let resolved = crate::fixed_effect_metric_is_degenerate(
-            &at_zero,
-            &crate::chart_units::fixed_chart_units(self.model),
-        );
-        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_group_log_cholesky; residual_log]` (this module's
@@ -285,36 +260,29 @@ impl<'a> GroupMetricField<'a> {
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
                         group-hub joint-Laplace fit"
                 .into(),
-            expectation: if self.fixed_block_is_conditional()? {
-                "blockwise information: fixed effects by conditional Gauss-Newton at each \
-                 group's own joint [kappa_g; eta_1..eta_m] conditional mode, because the \
-                 latent=0 expected fixed block is numerically rank-deficient at the base point \
-                 (mirroring issues #190/#191); Omega at each group's own joint conditional mode, \
-                 block-diagonal by member; Sigma_group at each group's own joint conditional \
-                 mode, dense across every member pair; residual at each group's own joint \
-                 conditional mode"
-                    .into()
-            } else {
-                "blockwise expected information: fixed effects at latent=0 (eta=kappa_g \
-                 =0); Omega at each group's own joint conditional mode, block-diagonal \
-                 by member; Sigma_group at each group's own joint conditional mode, \
-                 dense across every member pair; residual at each group's own joint \
-                 conditional mode"
-                    .into()
-            },
+            expectation: format!(
+                "blockwise expected information of the linearized marginal law: \
+                 {LINEARIZED_MARGINAL_FIXED_BLOCK}; Omega at each group's own joint \
+                 [kappa_g; eta_1..eta_m] conditional mode, block-diagonal by member; Sigma_group \
+                 at each group's own joint conditional mode, dense across every member pair; \
+                 residual at each group's own joint conditional mode"
+            ),
             chart: "declared fixed-effect domain charts; residual log-positive; Omega \
                     log-Cholesky; Sigma_group log-Cholesky"
                 .into(),
-            random_effect_treatment: "heterogeneous by declared block provider; no claim of a \
-                                      single exact marginal Fisher metric; Sigma_group is a \
-                                      single hub shared by the whole group, unlike Omega's own \
-                                      per-member repetition (mantra_information::group_information's \
-                                      module doc)"
+            random_effect_treatment: "marginalized by linearization at each group's own joint \
+                                      conditional mode (V = J Sigma_latent J^T + R, R the \
+                                      working variance); an expected information of that \
+                                      linearized law, not the Laplace objective's curvature; \
+                                      Sigma_group is a single hub shared by the whole group, \
+                                      unlike Omega's own per-member repetition \
+                                      (mantra_information::group_information's module doc)"
                 .into(),
-            block_treatment: "block diagonal between fixed and {omega, sigma_group, residual}; \
-                               dense (omega x sigma_group, omega x residual, sigma_group x \
-                               residual cross-information included) among omega, sigma_group, \
-                               and residual"
+            block_treatment: "reduced (block-diagonal) Fisher information: block diagonal \
+                               between fixed and {omega, sigma_group, residual}, the fixed \
+                               effects' reach into V not formed; dense (omega x sigma_group, \
+                               omega x residual, sigma_group x residual cross-information \
+                               included) among omega, sigma_group, and residual"
                 .into(),
             ridge: self.ridge,
         })
@@ -363,14 +331,7 @@ impl<'a> GroupMetricField<'a> {
             self.policy,
             self.finite_difference_step,
         )?;
-        if self.fixed_block_is_conditional()? {
-            blocks.fixed = group_fixed_information_at_conditional_modes(
-                &candidate,
-                self.population,
-                self.policy,
-                None,
-            )?;
-        }
+        blocks.fixed = std::mem::take(&mut blocks.fixed_linearized_marginal);
         Ok((assemble_group_metric_dense(&blocks), units))
     }
 
@@ -1180,6 +1141,42 @@ mod tests {
         .unwrap()
     }
 
+    /// Issue #330: the uncertainty metric's fixed block carries the random effects' variance.
+    /// `CL_i = CL exp(ETA_CL + KAPPA_SITE)` with `omega = 0.09`, `sigma_group = 0.04`, four sites
+    /// of two subjects: `CL`'s log-chart information is at most `G / (sigma_group + omega / m)`
+    /// (`group_information`'s bound test derives it), so its standard error is at least
+    /// `sqrt((sigma_group + omega / m) / G)`, whatever the data. The `latent = 0` block the field
+    /// read before, `J^T R^-1 J`, reported the issue's `CL` fifteen times too precise.
+    ///
+    /// Fails under: a field that reads `GroupExpectedInformationBlocks::fixed` for the report.
+    #[test]
+    fn the_uncertainty_metric_does_not_inform_a_fixed_effect_beyond_its_random_effects_variance() {
+        let model = group_model(false);
+        let population = fixture();
+        let policy = policy();
+        let field = field(&model, &population, &policy);
+        let metric = field.metric_at(&field.coordinates().unwrap()).unwrap();
+        let cl = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let bound = 4.0 / (0.04 + 0.09 / 2.0);
+        assert!(
+            metric.values()[cl][cl] <= bound * (1.0 + 1e-4),
+            "CL information {} vs the random effects' bound {bound}",
+            metric.values()[cl][cl]
+        );
+        let at_zero = group_expected_information_blocks_cached(&model, &population, &policy, 1e-4)
+            .unwrap()
+            .fixed;
+        assert!(
+            at_zero[cl][cl] > bound,
+            "control: the latent = 0 block {} vs the bound {bound}",
+            at_zero[cl][cl]
+        );
+    }
+
     /// Issue #81 axis 3 phase 9e: a Subject-level residual-effect binding is now supported end to
     /// end (phase 5 only proved it was rejected rather than silently unapplied; phase 9c built the
     /// real support).
@@ -1215,10 +1212,10 @@ mod tests {
 
     /// Issue #81 axis 1 item B (mirroring `geometric_uncertainty_occasion`'s issue #191 test): at
     /// `latent = 0` (eta = kappa_g = 0) a `box_cox` shape parameter on the subject-level eta has
-    /// an exactly-zero fixed block row (`T(0) = 0` for every `lambda`), which is the rank
-    /// deficiency the field must switch on; at each group's own joint conditional mode the same
-    /// parameter is informed. An ordinary model keeps the latent=0 block and its historical
-    /// provenance text.
+    /// an exactly-zero fixed block row (`T(0) = 0` for every `lambda`). The field's fixed block is
+    /// the linearized marginal law's information at each group's own joint conditional mode
+    /// (issue #330), where the same parameter is informed with no switch; its provenance names
+    /// that block on every model.
     #[test]
     fn a_blind_group_kappa_transform_shape_gets_an_informed_metric_row_and_the_provenance_says_so()
     {
@@ -1231,12 +1228,11 @@ mod tests {
             .position(|id| id.0 == "KAPPA_LAMBDA")
             .unwrap();
         let blind = field(&transformed, &population, &policy);
-        assert!(blind.fixed_block_is_conditional().unwrap());
         assert!(blind
             .provenance()
             .unwrap()
             .expectation
-            .contains("conditional Gauss-Newton"));
+            .contains("linearized marginal law"));
         let coordinates = blind.coordinates().unwrap();
         let metric = blind.metric_at(&coordinates).unwrap();
         // Ridge-only is exactly `1e-6 * max(|0|, 1)`; an informed row is orders of magnitude larger.
@@ -1248,12 +1244,11 @@ mod tests {
 
         let plain = group_model(false);
         let ordinary = field(&plain, &population, &policy);
-        assert!(!ordinary.fixed_block_is_conditional().unwrap());
         assert!(ordinary
             .provenance()
             .unwrap()
             .expectation
-            .contains("fixed effects at latent=0"));
+            .contains("linearized marginal law"));
     }
 }
 

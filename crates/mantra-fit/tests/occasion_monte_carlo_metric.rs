@@ -69,8 +69,6 @@ fn a_chain_with_an_occasion_effect_reports_the_monte_carlo_score_metric_as_such(
     assert!(provenance
         .block_treatment
         .ends_with("a noisy estimate, not an exact information"));
-    // There is no separate fixed block to switch to a conditional one.
-    assert!(!field.fixed_block_is_conditional().unwrap());
 }
 
 /// The closure's own layout is `[fixed; residual; omega; pi]` and the field's is

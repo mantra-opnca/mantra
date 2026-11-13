@@ -1543,6 +1543,10 @@ struct SubjectLinearization {
     /// weight is conditional on.
     included_records: Vec<RecordData>,
     jacobian: Vec<Vec<f64>>,
+    /// Each included record's prediction derivative with respect to the free fixed-effect
+    /// coordinates (`free_fixed_indices`) at this linearization's `eta` (issue #330): the mean
+    /// Jacobian of the linearized law, read by [`expected_information_fixed_linearized_marginal`].
+    fixed_jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
 }
 
@@ -1581,6 +1585,16 @@ fn subject_linearization(
         .iter()
         .map(|&row| sensitivities[row].eta_derivatives.clone())
         .collect();
+    let free_fixed = model.free_fixed_indices();
+    let fixed_jacobian: Vec<Vec<f64>> = included
+        .iter()
+        .map(|&row| {
+            free_fixed
+                .iter()
+                .map(|&index| sensitivities[row].fixed_log_derivatives[index])
+                .collect()
+        })
+        .collect();
     // The residual term is the working variance `1 / fisher_weight` (`ResidualTerm::WorkingVariance`,
     // see `linearization`): this linearization feeds information blocks, not a density.
     //
@@ -1607,6 +1621,7 @@ fn subject_linearization(
         included_endpoints,
         included_records,
         jacobian,
+        fixed_jacobian,
         covariance,
     })
 }
@@ -1670,13 +1685,46 @@ fn variance_component_information_contribution(
     covariance: &[Vec<f64>],
     derivatives: &[Vec<Vec<f64>>],
 ) -> Result<(Vec<Vec<f64>>, f64)> {
+    let (information, _, damping) =
+        variance_component_and_mean_information_contribution(covariance, derivatives, &[], 0)?;
+    Ok((information, damping))
+}
+
+/// [`variance_component_information_contribution`], together with the fixed-effect information of
+/// the same linearized law (issue #330): `dmu^T V^-1 dmu`, where `mean_jacobian` holds one row per
+/// included record (in `covariance`'s order) of the prediction's derivative with respect to the
+/// `mean_dimension` fixed-effect coordinates at the linearization point. It is read through the
+/// same factor of `V`, with the same damping, so the two blocks never disagree about `V`. An empty
+/// `mean_jacobian` gives a `mean_dimension`-square zero block and leaves the variance block bit
+/// for bit what [`variance_component_information_contribution`] returns.
+///
+/// This is the reduced (block-diagonal) Fisher information of the linearized Gaussian law: the
+/// fixed effects' `1/2 tr(V^-1 dV V^-1 dV)` term (their reach into `V` through the Jacobian and
+/// the residual variance) and the fixed x variance cross block are not formed.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn variance_component_and_mean_information_contribution(
+    covariance: &[Vec<f64>],
+    derivatives: &[Vec<Vec<f64>>],
+    mean_jacobian: &[Vec<f64>],
+    mean_dimension: usize,
+) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>, f64)> {
     let m = covariance.len();
     let dimension = derivatives.len();
+    let mut mean_information = vec![vec![0.0; mean_dimension]; mean_dimension];
     // A subject with no observed record has an empty marginal covariance: its records carry no
     // information on the block, and its contribution is zero (it was refused as a factor that
     // does not exist, and failed the default fit of any population holding such a subject).
     if m == 0 {
-        return Ok((vec![vec![0.0; dimension]; dimension], 0.0));
+        return Ok((vec![vec![0.0; dimension]; dimension], mean_information, 0.0));
+    }
+    if !mean_jacobian.is_empty()
+        && (mean_jacobian.len() != m || mean_jacobian.iter().any(|row| row.len() != mean_dimension))
+    {
+        return Err(MantraError::Validation(format!(
+            "linearized mean Jacobian is {} x {:?}, expected {m} x {mean_dimension}",
+            mean_jacobian.len(),
+            mean_jacobian.first().map(Vec::len)
+        )));
     }
     let mut damping = 0.0_f64;
     let lower = mantra_model::cholesky_with_damping_floor_in_units(
@@ -1708,7 +1756,28 @@ fn variance_component_information_contribution(
             information[a][b] = 0.5 * trace;
         }
     }
-    Ok((information, damping))
+    if !mean_jacobian.is_empty() {
+        // `L^-1 dmu_a` for every fixed coordinate, then `F_ab = (L^-1 dmu_a)^T (L^-1 dmu_b)`.
+        let mut whitened = Vec::with_capacity(mean_dimension);
+        for a in 0..mean_dimension {
+            let column: Vec<f64> = (0..m).map(|row| mean_jacobian[row][a]).collect();
+            whitened.push(mantra_engine::solve_cholesky_forward_substitution(
+                &lower, &column,
+            )?);
+        }
+        for a in 0..mean_dimension {
+            for b in 0..=a {
+                let value: f64 = whitened[a]
+                    .iter()
+                    .zip(&whitened[b])
+                    .map(|(x, y)| x * y)
+                    .sum();
+                mean_information[a][b] = value;
+                mean_information[b][a] = value;
+            }
+        }
+    }
+    Ok((information, mean_information, damping))
 }
 
 /// The standard linearized (REML-style) expected Fisher information for Omega's log-Cholesky
@@ -1899,6 +1968,96 @@ pub fn expected_information_omega_log_cholesky_metric_cached(
         model, population, policy, step, cache, false,
     )?
     .information)
+}
+
+/// The positions, among `fixed_indices` (indices into `fixed_parameter_ids`), of every auxiliary of
+/// a relation between effects (issue #98). Such an auxiliary scales a covariance
+/// (`Omega_BB = s Omega_AA`) but sits among the fixed coordinates: the linearized law's mean
+/// `f(theta, eta_hat) - J eta_hat` does not depend on it to first order (the dependents read
+/// `sqrt(s) eta'`, so `df/ds` at the mode is the linearization's own `dJ/ds eta_hat`), and its
+/// information is a covariance coordinate's, which the fit's metric adds on its own.
+pub(crate) fn effect_relation_auxiliary_positions(
+    model: &ExecutableModelPlan,
+    fixed_indices: &[usize],
+) -> Vec<usize> {
+    let auxiliaries: Vec<&SemanticId> = model
+        .parameter_relations
+        .iter()
+        .filter(|relation| {
+            matches!(
+                relation.target,
+                mantra_model::parameter_relations::RelationTarget::Effects { .. }
+            )
+        })
+        .filter_map(|relation| relation.auxiliary.as_ref())
+        .collect();
+    fixed_indices
+        .iter()
+        .enumerate()
+        .filter(|(_, &index)| auxiliaries.contains(&&model.fixed_parameter_ids[index]))
+        .map(|(position, _)| position)
+        .collect()
+}
+
+/// Zeroes the given columns of a mean Jacobian in place (see
+/// [`effect_relation_auxiliary_positions`]).
+pub(crate) fn zero_mean_jacobian_columns(jacobian: &mut [Vec<f64>], columns: &[usize]) {
+    for row in jacobian {
+        for &column in columns {
+            row[column] = 0.0;
+        }
+    }
+}
+
+/// The fixed-effect information of the linearized marginal Gaussian law (issue #330), over the
+/// free fixed-effect coordinates (`free_fixed_indices`) in their declared charts: at each subject's
+/// own conditional mode (`subject_linearization_at_conditional_mode`, the linearization the Omega and
+/// residual blocks read), `dmu^T V^-1 dmu` with `dmu = df/dtheta` at the mode and
+/// `V = J Omega J^T + R` (`R` the working variance `1 / fisher_weight`), summed over subjects.
+///
+/// Unlike [`expected_fim_eta_zero`] (`J^T R^-1 J` at `eta = 0`, conditional on the random
+/// effects), this carries the random effects' variance: a fixed effect that shares its direction
+/// with a random effect (`CL exp(eta)`) is informed no more than `N / omega`. It is the reduced
+/// (block-diagonal) Fisher information: no `1/2 tr(V^-1 dV V^-1 dV)` term for the fixed effects and
+/// no fixed x variance cross block. An effect relation's auxiliary (issue #98) has a zero row here
+/// ([`effect_relation_auxiliary_positions`]). A subject whose mode search fails is left out, as in
+/// the Omega block. A metric block, not an information report: it has no `InformationKind`.
+pub fn expected_information_fixed_linearized_marginal(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "expected_information_fixed_linearized_marginal",
+    )?;
+    let free_fixed = model.free_fixed_indices();
+    let p = free_fixed.len();
+    let auxiliaries = effect_relation_auxiliary_positions(model, &free_fixed);
+    let (subject_results, _failed_subjects) = subject_axis::map_subjects(
+        population,
+        policy,
+        "fixed-effect linearized marginal information",
+        |subject| {
+            let linearization =
+                subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
+            let mut mean_jacobian = linearization.fixed_jacobian.clone();
+            zero_mean_jacobian_columns(&mut mean_jacobian, &auxiliaries);
+            let (_, mean_information, _) = variance_component_and_mean_information_contribution(
+                &linearization.covariance,
+                &[],
+                &mean_jacobian,
+                p,
+            )?;
+            Ok(mean_information)
+        },
+    )?;
+    let mut values = zero_matrix(p);
+    for (_, subject_values) in subject_results {
+        add_matrix(&mut values, &subject_values);
+    }
+    Ok(values)
 }
 
 /// Same as [`expected_information_omega_log_cholesky`], but warm-starts each subject's
@@ -3724,6 +3883,50 @@ mod tests {
             }
             other => panic!("expected an explicit rejection, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn the_mean_information_is_the_jacobians_contraction_with_the_inverse_covariance() {
+        // `V = [[2, 1], [1, 3]]`, `V^-1 = [[3, -1], [-1, 2]] / 5`, written out by hand.
+        let covariance = vec![vec![2.0, 1.0], vec![1.0, 3.0]];
+        let inverse = [[0.6, -0.2], [-0.2, 0.4]];
+        let jacobian = vec![vec![1.0, 0.5], vec![-2.0, 4.0]];
+        let derivatives = vec![vec![vec![1.0, 0.0], vec![0.0, 2.0]]];
+        let (variance, mean, damping) = variance_component_and_mean_information_contribution(
+            &covariance,
+            &derivatives,
+            &jacobian,
+            2,
+        )
+        .unwrap();
+        assert_eq!(damping, 0.0);
+        for a in 0..2 {
+            for b in 0..2 {
+                let mut expected = 0.0;
+                for r in 0..2 {
+                    for c in 0..2 {
+                        expected += jacobian[r][a] * inverse[r][c] * jacobian[c][b];
+                    }
+                }
+                assert!(
+                    (mean[a][b] - expected).abs() < 1e-12,
+                    "({a},{b}): {} vs {expected}",
+                    mean[a][b]
+                );
+            }
+        }
+        // The variance block is what the variance-only function returns, bit for bit.
+        let (alone, _) =
+            variance_component_information_contribution(&covariance, &derivatives).unwrap();
+        assert_eq!(variance, alone);
+        // A mean Jacobian whose rows do not match `V` is refused.
+        assert!(variance_component_and_mean_information_contribution(
+            &covariance,
+            &derivatives,
+            &jacobian[..1],
+            2
+        )
+        .is_err());
     }
 
     #[test]
