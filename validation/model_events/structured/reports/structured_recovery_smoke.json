@@ -33,17 +33,13 @@
         "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.3068452214556026,
-          "sd": 0.0017007796367105859,
-          "z": 0.47241290609609315,
-          "design_log_sd": 0.04743416490252569,
-          "combined_log_sd": 0.0477569110970719
+          "sd": 0.012461071430985767,
+          "z": 0.5555484773425738
         },
         "TRES": {
           "estimate": 5.065377901581483,
-          "sd": 0.12937810208481898,
-          "z": 0.4228060835305826,
-          "design_log_sd": 0.01707825127659933,
-          "combined_log_sd": 0.03072527423491937
+          "sd": 0.14214075943781196,
+          "z": 0.46294587123424247
         },
         "SIGMA_PROP": {
           "estimate": 0.09992791717562824,
@@ -62,25 +58,21 @@
         "stop": "converged",
         "final_gradient_norm": 4.5205509514571774e-05,
         "applied": 160,
-        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.2940446071925359,
-          "sd": null,
-          "z": -0.4227120625637389,
-          "design_log_sd": 0.04743416490252569,
-          "combined_log_sd": 0.04743416490252569
+          "sd": 0.013397344538762318,
+          "z": -0.4400787442590707
         },
         "TRES": {
           "estimate": 4.929700447010337,
-          "sd": null,
-          "z": -0.6332404749556692,
-          "design_log_sd": 0.022360679774997897,
-          "combined_log_sd": 0.022360679774997897
+          "sd": 0.14269544114820001,
+          "z": -0.48917482677228286
         },
         "SIGMA_PROP": {
           "estimate": 0.09938389524188376,
-          "sd": null,
-          "z": null
+          "sd": 0.002573823455421463,
+          "z": -0.2393733559380263
         }
       }
     ],
@@ -97,17 +89,13 @@
         "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.3000930685648751,
-          "sd": 0.0020658326465129405,
-          "z": 0.006471383375588968,
-          "design_log_sd": 0.04743416490252569,
-          "combined_log_sd": 0.047931086856527826
+          "sd": 0.014416269772447806,
+          "z": 0.0064568020101393175
         },
         "TRES": {
           "estimate": 5.078885092580223,
-          "sd": 0.1623507854102678,
-          "z": 0.25921759670781713,
-          "design_log_sd": 0.051234753829797995,
-          "combined_log_sd": 0.06038885979779663
+          "sd": 0.4184050591825868,
+          "z": 0.19001713671446938
         },
         "SIGMA_PROP": {
           "estimate": 0.09907810000498066,
@@ -129,17 +117,13 @@
         "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.3069983736124511,
-          "sd": 0.001693615513513321,
-          "z": 0.4828920918128658,
-          "design_log_sd": 0.04743416490252569,
-          "combined_log_sd": 0.04775388876442282
+          "sd": 0.012392294424333171,
+          "z": 0.5712723286820396
         },
         "TRES": {
           "estimate": 5.415471684083169,
-          "sd": 0.12211137174588518,
-          "z": 1.3895014647852675,
-          "design_log_sd": 0.05283622494715786,
-          "combined_log_sd": 0.057446554169819905
+          "sd": 0.36818022630049574,
+          "z": 1.1740830584709954
         },
         "SIGMA_PROP": {
           "estimate": 0.09950374258015864,
@@ -161,17 +145,13 @@
         "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.30030771999518163,
-          "sd": 0.002069132445908274,
-          "z": 0.021388811153737225,
-          "design_log_sd": 0.04743416490252569,
-          "combined_log_sd": 0.04793195867419096
+          "sd": 0.014392345538171493,
+          "z": 0.021391771046509887
         },
         "TRES": {
           "estimate": 4.681278093127099,
-          "sd": 0.1726881697960656,
-          "z": -0.5569579854500838,
-          "design_log_sd": 0.11236102527122116,
-          "combined_log_sd": 0.11826160085205868
+          "sd": 0.38800794359672397,
+          "z": -0.7946758462139986
         },
         "SIGMA_PROP": {
           "estimate": 0.09923772760345417,

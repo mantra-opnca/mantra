@@ -17,30 +17,30 @@
 | S0 | geometry, expected block-product information | **estimated** | `positive_definite` | 0 | — | — | 0 / 64 draws |
 | S0 | SIR from the fitted block covariance | **estimated** | `positive_definite` | 0 | — | — | 0 / 400 candidates |
 | S0 | SIR from the full observed geometry | **estimated** | `positive_definite` | 0 | — | — | 0 / 400 candidates |
-| S0 | SIR from the expected-product geometry | **unqualified** | `positive_definite` | 0 | `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
+| S0 | SIR from the expected-product geometry | **estimated** | `positive_definite` | 0 | — | — | 0 / 400 candidates |
 | S1 | geometry, full observed Laplace Hessian | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
 | S1 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
 | S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
 | S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
-| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `sir_proposal_under_dispersed` | — | 315 / 400 candidates |
+| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
 | S3 | geometry, full observed Laplace Hessian | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
 | S3 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
 | S3 | SIR from the fitted block covariance | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
 | S3 | SIR from the full observed geometry | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
-| S3 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_below_fitted_objective` | — | 375 / 400 candidates |
+| S3 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_below_fitted_objective` | — | 378 / 400 candidates |
 <!-- outcomes:end -->
 
 <!-- spectra:start -->
 | Scenario | Metric | Smallest eigenvalue | Its reference | Largest | Rank tolerance | + / − / 0 | Condition | Factors unregularized | Weakest direction (chart units) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
 | S0 | full observed Laplace Hessian | 45.73 | 45.73 | 5402 | 5.40e-07 | 8 / 0 / 0 | 118 | yes | +0.990 `omega_log_cholesky_1_0`, +0.139 `omega_log_cholesky_0_0` |
-| S0 | expected block-product information | 45.83 | — | 8.424e+04 | 8.42e-06 | 8 / 0 / 0 | 1.84e+03 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
+| S0 | expected block-product information | 45.83 | — | 5464 | 5.46e-07 | 8 / 0 / 0 | 119 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
 | S0 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 46.74 | 46.74 | 5401 | 5.40e-07 | 8 / 0 / 0 | 116 | yes | +1.000 `omega_log_cholesky_1_0` |
 | S1 | full observed Laplace Hessian | 1.277e-06 | -6.242e-13 | 5416 | 5.42e-07 | 8 / 0 / 1 | 4.24e+09 | yes | +0.906 `logit_F`, +0.299 `log_CL`, +0.299 `log_V` |
-| S1 | expected block-product information | 2.911e-13 | — | 7.71e+04 | 7.71e-06 | 8 / 0 / 1 | — | no | +0.906 `logit_F`, +0.299 `log_V`, +0.299 `log_CL` |
+| S1 | expected block-product information | 2.510e-14 | — | 5478 | 5.48e-07 | 8 / 0 / 1 | — | no | +0.906 `logit_F`, +0.299 `log_CL`, +0.299 `log_V` |
 | S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 1.277e-06 | -5.972e-13 | 5415 | 5.42e-07 | 8 / 0 / 1 | 4.24e+09 | yes | +0.906 `logit_F`, +0.299 `log_CL`, +0.299 `log_V` |
 | S3 | full observed Laplace Hessian | -270.2 | -270.2 | 4046 | 4.05e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
-| S3 | expected block-product information | 1.991e-13 | — | 1.643e+04 | 1.64e-06 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
+| S3 | expected block-product information | -2.274e-13 | — | 4690 | 4.69e-07 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
 | S3 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -270.2 | -270.2 | 4022 | 4.02e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
 <!-- spectra:end -->
 
@@ -59,7 +59,7 @@
 |---|---:|
 | objective along the weakest direction has the reported curvature | 2 / 2 |
 | category follows from spectrum and qualification | 15 / 15 |
-| a qualified report has a positive definite metric of full rank | 4 / 4 |
+| a qualified report has a positive definite metric of full rank | 5 / 5 |
 | eigenvalues agree with numpy.linalg.eigh | 15 / 15 |
 | inertia by the declared tolerance | 6 / 6 |
 | the smallest ridge leaves the weakest direction's variance where the unregularized metric puts it | 2 / 2 |

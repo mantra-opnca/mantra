@@ -8,7 +8,7 @@ Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal �
 | Block cov., no adapt. | 1.18 → 0.92 (100%) | 1.18 → 1.00 (100%) |
 | Block cov. + PsN-compat policy | 1.18 → 0.89 (100%) | 0.95 → 0.88 (100%) |
 | Full observed geometry | 1.16 → 0.94 (100%) | 1.26 → 1.00 (100%) |
-| Expected-product geometry | 0.91 → 0.67 (100%) | 0.89 → 0.79 (100%) |
+| Expected-product geometry | 1.17 → 0.96 (100%) | 1.25 → 0.98 (100%) |
 | Under-dispersed (control) | 0.05 → 0.12 (0%) | 0.05 → 0.13 (0%) |
 | Under-dispersed + inflation | 0.05 → 0.12 (0%) | 1.20 → 0.97 (100%) |
 | Under-dispersed + first-proposal screening | 1.17 → 1.04 (67%) | 1.16 → 0.99 (100%) |
@@ -22,7 +22,7 @@ Final-iteration summary over seeds:
 | Block cov., no adapt. | 100% | 1.00 [0.94, 1.04] | 0% | 89 | 0.045 |
 | Block cov. + PsN-compat policy | 100% | 0.88 [0.82, 0.91] | 33% | 48 | 0.093 |
 | Full observed geometry | 100% | 1.00 [0.86, 1.16] | 0% | 52 | 0.099 |
-| Expected-product geometry | 100% | 0.79 [0.76, 0.84] | 100% | 6 | 0.308 |
+| Expected-product geometry | 100% | 0.98 [0.84, 1.14] | 0% | 52 | 0.099 |
 | Under-dispersed (control) | 100% | 0.13 [0.11, 0.14] | 100% | 6 | 0.374 |
 | Under-dispersed + inflation | 100% | 0.97 [0.94, 1.00] | 0% | 88 | 0.046 |
 | Under-dispersed + first-proposal screening | 100% | 0.99 [0.96, 1.01] | 0% | 90 | 0.043 |
@@ -38,7 +38,7 @@ Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal �
 | Block cov., no adapt. | 1.18 → 0.89 (100%) | 1.18 → 1.00 (100%) |
 | Block cov. + PsN-compat policy | 1.18 → 0.92 (100%) | 1.04 → 0.89 (100%) |
 | Full observed geometry | 1.16 → 0.96 (100%) | 1.26 → 1.00 (100%) |
-| Expected-product geometry | 0.91 → 0.67 (100%) | 0.89 → 0.79 (100%) |
+| Expected-product geometry | 1.17 → 0.98 (100%) | 1.26 → 0.99 (100%) |
 | Under-dispersed (control) | 0.05 → 0.12 (0%) | 0.05 → 0.13 (0%) |
 | Under-dispersed + inflation | 0.05 → 0.12 (0%) | 1.20 → 0.99 (100%) |
 | Under-dispersed + first-proposal screening | 1.17 → 1.07 (67%) | 1.16 → 0.99 (67%) |
@@ -52,7 +52,7 @@ Final-iteration summary over seeds:
 | Block cov., no adapt. | 100% | 1.00 [0.97, 1.02] | 0% | 89 | 0.045 |
 | Block cov. + PsN-compat policy | 100% | 0.89 [0.84, 0.92] | 33% | 43 | 0.114 |
 | Full observed geometry | 100% | 1.00 [0.90, 1.16] | 0% | 51 | 0.104 |
-| Expected-product geometry | 100% | 0.79 [0.77, 0.82] | 100% | 6 | 0.308 |
+| Expected-product geometry | 100% | 0.99 [0.89, 1.16] | 0% | 51 | 0.104 |
 | Under-dispersed (control) | 100% | 0.13 [0.11, 0.14] | 100% | 6 | 0.374 |
 | Under-dispersed + inflation | 100% | 0.99 [0.95, 1.03] | 0% | 88 | 0.046 |
 | Under-dispersed + first-proposal screening | 100% | 0.99 [0.97, 1.03] | 0% | 90 | 0.043 |

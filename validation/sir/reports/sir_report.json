@@ -258,7 +258,7 @@
           "below_fitted_objective": 0
         },
         "dkw_effective_sample_size": 32.84344426838999,
-        "maximum_empirical_cdf_excess_over_chi_square": 0.1035247169066259,
+        "maximum_empirical_cdf_excess_over_chi_square": 0.10352471690662579,
         "significantly_below_chi_square": false,
         "mean_d_ofv": 7.375374896599673,
         "empirical_df_ratio": 0.9219218620749591,

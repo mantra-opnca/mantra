@@ -5,7 +5,7 @@
       "draw_construction": "affine",
       "replicates": 20,
       "records": 240,
-      "median_prediction_cv_across_replicates": 0.2079734329063505,
+      "median_prediction_cv_across_replicates": 0.2079734329063504,
       "record_keys": [
         "eta",
         "prediction",
@@ -55,7 +55,7 @@
       ]
     }
   },
-  "spread_ratio_sir_over_geometry": 0.9158178859482018,
+  "spread_ratio_sir_over_geometry": 0.9158178859482022,
   "failures": [],
   "passed": true
 }
