@@ -1037,6 +1037,14 @@
    ],
    "seconds": 2.5
   },
+  "iov-uncertainty-spike": {
+   "head": "26647fae2272639213502d0f8071243129389e16",
+   "reports": [
+    "validation/iov_uncertainty/reports/occasion_uncertainty_monte_carlo.json",
+    "validation/iov_uncertainty/reports/occasion_uncertainty_round_trip.json"
+   ],
+   "seconds": 160.0
+  },
   "iov-variance-components-cohort": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
    "reports": [

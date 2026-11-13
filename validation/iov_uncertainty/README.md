@@ -62,13 +62,13 @@ Design: 8 subjects x 2 occasions; truth `CL 4, SIGMA_ADD 0.2, V 20, omega_varian
 
 | parameter | empirical SD | dense SD | empirical / dense | block-diagonal SD | empirical / block-diagonal |
 |---|--:|--:|--:|--:|--:|
-| `CL` | 0.500 | 0.0868 | 5.760 | 0.0868 | 5.760 |
-| `V` | 0.333 | 0.321 | 1.039 | 0.321 | 1.039 |
+| `CL` | 0.500 | 0.477 | 1.048 | 0.477 | 1.048 |
+| `V` | 0.333 | 0.325 | 1.026 | 0.325 | 1.026 |
 | `omega_variance` | 0.0581 | 0.0578 | 1.005 | 0.0566 | 1.027 |
 | `pi_variance` | 0.0217 | 0.0238 | 0.915 | 0.0232 | 0.938 |
 | `SIGMA_ADD` | 0.0257 | 0.0250 | 1.029 | 0.0249 | 1.032 |
 
-`CL`, `V`, `omega_variance`, `pi_variance`, `SIGMA_ADD` calibrate close to 1 (empirical/analytic SD ratio 0.92–5.76 over both comparators); which comparator is closer varies by parameter and is close either way (mean `abs(ratio - 1)` over those 5 parameters: dense 0.984, block-diagonal 0.984).
+`CL`, `V`, `omega_variance`, `pi_variance`, `SIGMA_ADD` calibrate close to 1 (empirical/analytic SD ratio 0.92–1.05 over both comparators); which comparator is closer varies by parameter and is close either way (mean `abs(ratio - 1)` over those 5 parameters: dense 0.038, block-diagonal 0.039).
 <!-- monte-carlo:end -->
 
 Which comparator calibrates closer is reported as measured, not asserted in a specific direction,
@@ -76,7 +76,7 @@ mirroring how `omega_pi_cross_information_relative_magnitude` itself only report
 magnitude rather than asserting how large it "should" be.
 
 <!-- cl-ratio:start -->
-**`CL`'s empirical/analytic SD ratio is 5.76, for both comparators identically.** Before issue #330 it was 5.76 (dense analytic SD 0.0868 against an empirical SD of 0.500; `reports/occasion_uncertainty_monte_carlo_4f3bc5ca.json`).
+**`CL`'s empirical/analytic SD ratio is 1.05, for both comparators identically.** Before issue #330 it was 5.76 (dense analytic SD 0.0868 against an empirical SD of 0.500; `reports/occasion_uncertainty_monte_carlo_4f3bc5ca.json`).
 <!-- cl-ratio:end -->
 
 The fixed block never carries a cross term against anything in either comparator, so the two are

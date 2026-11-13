@@ -1410,6 +1410,18 @@
    "recipe": "adapter-commutability",
    "working_tree_dirty": false
   },
+  "validation/iov_uncertainty/reports/occasion_uncertainty_monte_carlo.json": {
+   "finished": "2026-11-13T12:25:08Z",
+   "head": "26647fae2272639213502d0f8071243129389e16",
+   "recipe": "iov-uncertainty-spike",
+   "working_tree_dirty": false
+  },
+  "validation/iov_uncertainty/reports/occasion_uncertainty_round_trip.json": {
+   "finished": "2026-11-13T12:25:08Z",
+   "head": "26647fae2272639213502d0f8071243129389e16",
+   "recipe": "iov-uncertainty-spike",
+   "working_tree_dirty": false
+  },
   "validation/large_scale/reports/large_scale_validation_benchmark.json": {
    "finished": "2026-10-27T22:55:06Z",
    "head": "3e5747429d14c68a9441ad9d3b057344f4a1d230",
