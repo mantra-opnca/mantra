@@ -1267,14 +1267,32 @@
    "working_tree_dirty": false
   },
   "validation/geometric_uncertainty/reports/draws.json": {
-   "finished": "2026-10-17T13:37:39Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "finished": "2026-11-13T14:14:04Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "recipe": "geometric-uncertainty-full",
    "working_tree_dirty": false
   },
   "validation/geometric_uncertainty/reports/external_oracle.json": {
-   "finished": "2026-10-17T13:37:39Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "finished": "2026-11-13T14:14:04Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/mixed_domain_fit.json": {
+   "finished": "2026-11-13T14:14:04Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/positive_fit.json": {
+   "finished": "2026-11-13T14:14:04Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/positive_observed_affine.json": {
+   "finished": "2026-11-13T14:14:04Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "recipe": "geometric-uncertainty-full",
    "working_tree_dirty": false
   },
@@ -1699,8 +1717,8 @@
    "working_tree_dirty": false
   },
   "validation/model_events/structured/reports/structured_recovery.json": {
-   "finished": "2026-11-13T12:39:31Z",
-   "head": "60a1895e90c0e0c1622061a5e616b4f2085aba34",
+   "finished": "2026-11-13T14:10:06Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "recipe": "model-events-structured-recovery",
    "working_tree_dirty": false
   },
@@ -1870,6 +1888,60 @@
    "finished": "2026-10-29T18:03:30Z",
    "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
    "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/external_oracle.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_oracle_runs.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_report.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_simulation.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_simulation_parity.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_simulation_parity_check.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_study.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_uncertainty.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
+   "working_tree_dirty": false
+  },
+  "validation/sir/reports/sir_uncertainty_parity.json": {
+   "finished": "2026-11-13T14:40:36Z",
+   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "recipe": "sir-full",
    "working_tree_dirty": false
   },
   "validation/tui/reports/terminal_rows.json": {

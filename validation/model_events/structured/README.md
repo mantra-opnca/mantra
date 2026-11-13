@@ -25,18 +25,18 @@ model-events-structured-recovery`.
 | occasion | 3269 | K | 0.3 | 0.3077 | 0.015 | +0.52 | yes | 120 |
 | occasion | 3269 | TRES | 5 | 5.14 | 0.13 | +1.13 | yes | 120 |
 | occasion | 3269 | SIGMA_PROP | 0.1 | 0.1005 | 0.003 | +0.15 | yes | 120 |
-| period | 3266 | K | 0.3 | 0.294 | - | - | yes | 160 |
-| period | 3266 | TRES | 5 | 4.93 | - | - | yes | 160 |
-| period | 3266 | SIGMA_PROP | 0.1 | 0.09938 | - | - | yes | 160 |
-| period | 3267 | K | 0.3 | 0.305 | - | - | yes | 160 |
-| period | 3267 | TRES | 5 | 5.087 | - | - | yes | 160 |
-| period | 3267 | SIGMA_PROP | 0.1 | 0.09732 | - | - | yes | 160 |
-| period | 3268 | K | 0.3 | 0.2971 | - | - | yes | 160 |
-| period | 3268 | TRES | 5 | 4.998 | - | - | yes | 160 |
-| period | 3268 | SIGMA_PROP | 0.1 | 0.09522 | - | - | yes | 160 |
-| period | 3269 | K | 0.3 | 0.2696 | - | - | yes | 160 |
-| period | 3269 | TRES | 5 | 4.918 | - | - | yes | 160 |
-| period | 3269 | SIGMA_PROP | 0.1 | 0.1018 | - | - | yes | 160 |
+| period | 3266 | K | 0.3 | 0.294 | 0.013 | -0.44 | yes | 160 |
+| period | 3266 | TRES | 5 | 4.93 | 0.14 | -0.49 | yes | 160 |
+| period | 3266 | SIGMA_PROP | 0.1 | 0.09938 | 0.0026 | -0.24 | yes | 160 |
+| period | 3267 | K | 0.3 | 0.305 | 0.015 | +0.35 | yes | 160 |
+| period | 3267 | TRES | 5 | 5.087 | 0.13 | +0.67 | yes | 160 |
+| period | 3267 | SIGMA_PROP | 0.1 | 0.09732 | 0.0025 | -1.06 | yes | 160 |
+| period | 3268 | K | 0.3 | 0.2971 | 0.014 | -0.20 | yes | 160 |
+| period | 3268 | TRES | 5 | 4.998 | 0.14 | -0.02 | yes | 160 |
+| period | 3268 | SIGMA_PROP | 0.1 | 0.09522 | 0.0025 | -1.94 | yes | 160 |
+| period | 3269 | K | 0.3 | 0.2696 | 0.011 | -2.61 | yes | 160 |
+| period | 3269 | TRES | 5 | 4.918 | 0.15 | -0.56 | yes | 160 |
+| period | 3269 | SIGMA_PROP | 0.1 | 0.1018 | 0.0026 | +0.67 | yes | 160 |
 | group | 3266 | K | 0.3 | 0.3001 | 0.014 | +0.01 | yes | 80 |
 | group | 3266 | TRES | 5 | 5.079 | 0.42 | +0.19 | yes | 80 |
 | group | 3266 | SIGMA_PROP | 0.1 | 0.09908 | 0.0035 | -0.26 | yes | 80 |
@@ -73,8 +73,6 @@ model-events-structured-recovery`.
 | group_chain | 3269 | K | 0.3 | 0.3232 | 0.017 | +1.40 | yes | 80 |
 | group_chain | 3269 | TRES | 5 | 4.929 | 0.38 | -0.19 | yes | 80 |
 | group_chain | 3269 | SIGMA_PROP | 0.1 | 0.09961 | 0.0035 | -0.11 | yes | 80 |
-
-Uncertainty unavailable (the fit kept, issue #323): "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported"
 
 40 subjects per replicate, 4 replicate(s) per structure, each fitted by its structure's own `rtr` fitter: 19 of 20 fits converged (group_occasion seed 3268 stopped when its trust region collapsed after 75 iterations with the gradient norm at 0.001, its estimates within the bound). Every |z| is at most 3, each against the estimate's own reported SE: `K`'s and `TRES`'s on the log scale, `SIGMA_PROP`'s on its natural scale.
 <!-- model-events-structured-recovery:end -->

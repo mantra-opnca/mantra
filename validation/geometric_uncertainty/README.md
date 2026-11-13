@@ -26,8 +26,8 @@ The geometry-first methods achieve both parts of the spike's objective.
 <!-- headline:start -->
 First, they produce useful uncertainty draws and summaries in one pass. All geometric dOFV
 quantile curves meet the at-or-below-$\chi^2_8$ rule within the declared sampling allowance. The
-expected-product affine and connection constructions place 100% of their evaluated quantile
-ordinates at or below $\chi^2_8$ in both charts. In the mixed real/bounded chart, the full-observed
+expected-product affine and connection constructions place 7.8%–31.2% of their evaluated quantile
+ordinates at or below $\chi^2_8$ across the two charts. In the mixed real/bounded chart, the full-observed
 affine construction places 35.2% below (and block covariance places 46.1%), accurately matching the
 $\chi^2_8$ expectation in the central region while remaining within the finite-sample boundary
 allowance at the tails, compared with 95.5% for the conventional SIR final resample.
@@ -95,10 +95,12 @@ Four methods receive the same 128 keyed standard-normal vectors:
 <!-- draw-count:end -->
 the current block-covariance
 approximation, affine draws from the full realized-data Hessian of `LaplaceContinuous`, and affine
-or connection-corrected draws from the expected block-product metric. That expected metric combines
-continuous expected fixed-effect information at $\eta=0$ with conditional-mode expected residual
-and Omega information and declares zero cross-block entries. It is not a single exact marginal
-Fisher information matrix.
+or connection-corrected draws from the expected block-product metric. That expected metric is the
+linearized marginal law's information at each subject's conditional mode: its fixed-effect block
+$d\mu^\top V^{-1} d\mu$ (issue #330; it was the conditional $J^\top R^{-1} J$ at $\eta=0$ before,
+whose draws were overconfident) beside the residual and Omega blocks of the same $V$, with zero
+cross-block entries. It is the reduced Fisher information of that linearized law, not the exact
+marginal Fisher information.
 
 For each draw,
 
@@ -127,13 +129,13 @@ are directly comparable as dOFV distribution diagnostics, not as iteration count
 | Positive | **SIR final resample** (iter 2, n=400) | **7.38** | **0.92** | 100.0% | ✅ |
 | Positive | Block covariance (n=128) | 8.35 | 1.04 | 15.6% | ✅ |
 | Positive | Full observed affine (n=128) | 8.31 | 1.04 | 15.6% | ✅ |
-| Positive | Expected-product affine (n=128) | 6.41 | 0.80 | 100.0% | ✅ |
-| Positive | Expected-product connection (n=128) | 6.42 | 0.80 | 100.0% | ✅ |
+| Positive | Expected-product affine (n=128) | 8.37 | 1.05 | 10.2% | ✅ |
+| Positive | Expected-product connection (n=128) | 8.42 | 1.05 | 7.8% | ✅ |
 | Real/bounded | **SIR final resample** (iter 2, n=400) | **6.97** | **0.87** | 95.5% | ✅ |
 | Real/bounded | Block covariance (n=128) | 8.09 | 1.01 | 46.1% | ✅ |
 | Real/bounded | Full observed affine (n=128) | 8.12 | 1.02 | 35.2% | ✅ |
-| Real/bounded | Expected-product affine (n=128) | 6.11 | 0.76 | 100.0% | ✅ |
-| Real/bounded | Expected-product connection (n=128) | 6.15 | 0.77 | 100.0% | ✅ |
+| Real/bounded | Expected-product affine (n=128) | 8.15 | 1.02 | 31.2% | ✅ |
+| Real/bounded | Expected-product connection (n=128) | 8.22 | 1.03 | 28.1% | ✅ |
 <!-- primary-table:end -->
 
 <!-- primary-prose:start -->
@@ -142,7 +144,7 @@ produce $\hat{k} \approx 8.1–8.3$ ($\hat{k}/D \approx 1.01–1.04$), matching 
 $\chi^2_8$ expectation closely. Their quantile curves sit along and slightly above the reference
 in the central region (16%–46% ordinates below $\chi^2_8$), which is typical of un-inflated
 covariance proposals before iterative resampling. Expected-product geometry yields conservative draws
-($\hat{k} \approx 6.1–6.4$, 100% ordinates below $\chi^2_8$). All single-pass methods meet the
+($\hat{k} \approx 8.1–8.4$, 8%–31% ordinates below $\chi^2_8$). All single-pass methods meet the
 one-sided DKW adequacy threshold.
 <!-- primary-prose:end -->
 
@@ -198,19 +200,19 @@ The conventional block-covariance SIR resample satisfies the dOFV-quantile rule 
 for both charts. At iteration 2 the maximum chi-square-CDF excess over the empirical CDF is 0.0016
 and 0.0123, respectively, against a 0.076 allowance. The full-observed arm also satisfies the rule
 on both charts (excess 0.0030 and 0.0018). The expected-product arm satisfies it on both charts
-after Box-Cox adaptation (excess 0.0010 and 0.0001), but its $\hat{k}$ is consistently lower
-(5.58–5.64), indicating a more concentrated resample.
+after Box-Cox adaptation (excess 0.0013 and 0.0030), but its $\hat{k}$ is consistently lower
+(7.10–7.45), indicating a more concentrated resample.
 <!-- cdf-excess:end -->
 
 <!-- sir-table:start -->
 | chart | SIR initializer | iter 2 $\hat{k}$ | $\hat{k}/D$ | dOFV p97.5 / $\chi^2_{8,\,0.975}$ | adequate |
 |---|---|---:|---:|---:|:---:|
-| Positive | Block covariance | **7.38** | **0.92** | 0.914 | ✅ |
+| Positive | Block covariance | 7.38 | 0.92 | 0.914 | ✅ |
 | Positive | Full observed geometry | 7.22 | 0.90 | 0.892 | ✅ |
-| Positive | Expected-product geometry | 5.64 | 0.71 | 0.725 | ✅ |
+| Positive | Expected-product geometry | **7.45** | **0.93** | 0.959 | ✅ |
 | Real/bounded | Block covariance | 6.97 | 0.87 | 0.815 | ✅ |
 | Real/bounded | Full observed geometry | **7.30** | **0.91** | 0.854 | ✅ |
-| Real/bounded | Expected-product geometry | 5.58 | 0.70 | 0.746 | ✅ |
+| Real/bounded | Expected-product geometry | 7.10 | 0.89 | 0.831 | ✅ |
 <!-- sir-table:end -->
 
 <!-- sir-prose:start -->
@@ -219,11 +221,11 @@ percentile (17.53). All values are below 1, confirming the resampled distributio
 left-shifted — the resample draws are modestly concentrated near the MLE — and all `sir_result_cdf_adequacy`
 gates pass (Kolmogorov–Smirnov excess $\le$ DKW allowance).
 
-The expected-product arm's lower $\hat{k}/D$ (0.70–0.71) is an efficiency deficit, not an adequacy
+The expected-product arm's lower $\hat{k}/D$ (0.89–0.93) is an efficiency deficit, not an adequacy
 failure. Its `sir_result_cdf_adequacy` passes in both charts.
 
 At iteration 2, ESS/N for the block-covariance and full-observed arms is 9.9%–40.2%, and for the
-expected-product arm 1.2%–6.5%. ESS is reported in the machine-readable report and oracle for transparency.
+expected-product arm 5.7%–22.3%. ESS is reported in the machine-readable report and oracle for transparency.
 <!-- sir-prose:end -->
 
 

@@ -136,21 +136,21 @@
         "stop": "converged",
         "final_gradient_norm": 4.5205509514571774e-05,
         "applied": 160,
-        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.2940446071925359,
-          "sd": null,
-          "z": null
+          "sd": 0.013397344538762318,
+          "z": -0.4400787442590707
         },
         "TRES": {
           "estimate": 4.929700447010337,
-          "sd": null,
-          "z": null
+          "sd": 0.14269544114820001,
+          "z": -0.48917482677228286
         },
         "SIGMA_PROP": {
           "estimate": 0.09938389524188376,
-          "sd": null,
-          "z": null
+          "sd": 0.002573823455421463,
+          "z": -0.2393733559380263
         }
       },
       {
@@ -162,21 +162,21 @@
         "stop": "converged",
         "final_gradient_norm": 7.178792296140596e-06,
         "applied": 160,
-        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.3050173222598925,
-          "sd": null,
-          "z": null
+          "sd": 0.014539882543820768,
+          "z": 0.3479427125028187
         },
         "TRES": {
           "estimate": 5.086742426895859,
-          "sd": null,
-          "z": null
+          "sd": 0.1312721730853542,
+          "z": 0.6664819810055262
         },
         "SIGMA_PROP": {
           "estimate": 0.09731688671442354,
-          "sd": null,
-          "z": null
+          "sd": 0.00251969629583682,
+          "z": -1.0648558280653317
         }
       },
       {
@@ -188,21 +188,21 @@
         "stop": "converged",
         "final_gradient_norm": 4.540932355322068e-06,
         "applied": 160,
-        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "uncertainty_unavailable": null,
         "K": {
-          "estimate": 0.29711705443814596,
-          "sd": null,
-          "z": null
+          "estimate": 0.297117054438146,
+          "sd": 0.014310593824827921,
+          "z": -0.20048425089864153
         },
         "TRES": {
           "estimate": 4.997644286575393,
-          "sd": null,
-          "z": null
+          "sd": 0.1396326591656068,
+          "z": -0.016866816208575754
         },
         "SIGMA_PROP": {
           "estimate": 0.09522073361130654,
-          "sd": null,
-          "z": null
+          "sd": 0.0024637063018937695,
+          "z": -1.9398685569866045
         }
       },
       {
@@ -214,21 +214,21 @@
         "stop": "converged",
         "final_gradient_norm": 3.376095663593194e-06,
         "applied": 160,
-        "uncertainty_unavailable": "unsupported feature: OccasionMetricField does not yet extend its chart or dense assembly to a period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a model with a period-level random-effect block is not yet supported",
+        "uncertainty_unavailable": null,
         "K": {
           "estimate": 0.2695914677558164,
-          "sd": null,
-          "z": null
+          "sd": 0.01102814210966063,
+          "z": -2.61263581752125
         },
         "TRES": {
           "estimate": 4.918018317607325,
-          "sd": null,
-          "z": null
+          "sd": 0.1455322948785591,
+          "z": -0.5586792890045331
         },
         "SIGMA_PROP": {
           "estimate": 0.10175851947666636,
-          "sd": null,
-          "z": null
+          "sd": 0.002627186964348767,
+          "z": 0.6693545227384549
         }
       }
     ],

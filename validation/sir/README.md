@@ -64,7 +64,7 @@ Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal �
 | Block cov., no adapt. | 1.17 → 1.03 (100%) | 1.16 → 1.00 (100%) | 1.15 → 1.00 (100%) |
 | Block cov. + PsN-compat policy | 1.17 → 0.95 (100%) | 1.06 → 0.92 (100%) | 0.99 → 0.90 (100%) |
 | Full observed geometry | 1.16 → 1.02 (100%) | 2.03 → 1.02 (100%) | 2.10 → 1.05 (100%) |
-| Expected-product geometry | 0.90 → 0.73 (100%) | 1.32 → 0.69 (100%) | 1.12 → 0.81 (90%) |
+| Expected-product geometry | 1.17 → 1.02 (100%) | 2.01 → 1.02 (100%) | 2.08 → 1.05 (100%) |
 | Under-dispersed (control) | 0.05 → 0.14 (0%) | 0.05 → 0.15 (0%) | 0.05 → 0.15 (0%) |
 | Under-dispersed + inflation | 0.05 → 0.14 (0%) | 1.15 → 1.00 (100%) | 1.14 → 1.00 (100%) |
 | Under-dispersed + first-proposal screening | 1.29 → 1.08 (90%) | 1.29 → 1.01 (90%) | 1.27 → 1.01 (90%) |
@@ -78,7 +78,7 @@ Final-iteration summary over seeds:
 | Block cov., no adapt. | 100% | 1.00 [0.92, 1.09] | 0% | 186 | 0.057 |
 | Block cov. + PsN-compat policy | 100% | 0.90 [0.85, 0.97] | 70% | 207 | 0.052 |
 | Full observed geometry | 100% | 1.05 [1.01, 1.08] | 0% | 309 | 0.035 |
-| Expected-product geometry | 100% | 0.81 [0.36, 1.28] | 100% | 40 | 0.217 |
+| Expected-product geometry | 100% | 1.05 [1.02, 1.08] | 0% | 310 | 0.035 |
 | Under-dispersed (control) | 100% | 0.15 [0.11, 0.22] | 100% | 11 | 0.424 |
 | Under-dispersed + inflation | 100% | 1.00 [0.92, 1.05] | 0% | 184 | 0.058 |
 | Under-dispersed + first-proposal screening | 100% | 1.01 [0.93, 1.10] | 20% | 213 | 0.051 |
@@ -94,7 +94,7 @@ Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal �
 | Block cov., no adapt. | 1.16 → 1.02 (100%) | 1.16 → 0.98 (100%) | 1.15 → 1.01 (100%) |
 | Block cov. + PsN-compat policy | 1.16 → 0.95 (100%) | 1.06 → 0.92 (100%) | 0.99 → 0.90 (100%) |
 | Full observed geometry | 1.16 → 1.02 (100%) | 2.01 → 1.02 (100%) | 2.08 → 1.04 (100%) |
-| Expected-product geometry | 0.90 → 0.73 (100%) | 1.32 → 0.69 (100%) | 1.12 → 0.81 (90%) |
+| Expected-product geometry | 1.17 → 1.00 (100%) | 2.01 → 1.02 (100%) | 2.12 → 1.04 (100%) |
 | Under-dispersed (control) | 0.05 → 0.14 (0%) | 0.05 → 0.15 (0%) | 0.05 → 0.15 (0%) |
 | Under-dispersed + inflation | 0.05 → 0.14 (0%) | 1.15 → 0.99 (100%) | 1.14 → 1.01 (100%) |
 | Under-dispersed + first-proposal screening | 1.22 → 1.01 (100%) | 1.22 → 1.00 (100%) | 1.20 → 1.00 (100%) |
@@ -108,7 +108,7 @@ Final-iteration summary over seeds:
 | Block cov., no adapt. | 100% | 1.01 [0.92, 1.07] | 0% | 185 | 0.058 |
 | Block cov. + PsN-compat policy | 100% | 0.90 [0.85, 0.94] | 60% | 190 | 0.056 |
 | Full observed geometry | 100% | 1.04 [0.97, 1.08] | 0% | 318 | 0.033 |
-| Expected-product geometry | 100% | 0.81 [0.36, 1.28] | 100% | 40 | 0.217 |
+| Expected-product geometry | 100% | 1.04 [0.97, 1.09] | 0% | 319 | 0.034 |
 | Under-dispersed (control) | 100% | 0.15 [0.11, 0.22] | 100% | 11 | 0.424 |
 | Under-dispersed + inflation | 100% | 1.01 [0.90, 1.07] | 0% | 183 | 0.059 |
 | Under-dispersed + first-proposal screening | 100% | 1.00 [0.92, 1.08] | 30% | 207 | 0.051 |
@@ -121,8 +121,9 @@ Final-iteration summary over seeds:
 * Weighted second-moment adaptation raises the *next proposal's* df to 1.92-2.07 after iteration 1 (it absorbs the heavy tail of
   the weights) while the resample stays at 1.02-1.04; unadapted reuse of the conventional proposal is
   steadier (proposal 1.15-1.17, resample 0.98-1.03).
-* The expected-product proposal is under-dispersed on both charts (df 0.90 at iteration 1, final mean ESS 40 of
-  1000, final proposal flagged in 100% of seeds) and is correctly flagged; it is not a better initializer here. Full-observed geometry matches the
+* The expected-product proposal is not under-dispersed on either chart (df 1.17 at iteration 1, final mean ESS 310-319 of
+  1000, final proposal flagged in 0% of seeds): its fixed block is the linearized marginal law's information (issue #330). While that block was `J^T R^-1 J` at eta = 0, conditional on the random effects, it was under-dispersed and flagged in every seed.
+  Full-observed geometry matches the
   conventional block covariance (resample df 1.02-1.05, final mean ESS 309-318 against 310-315 under the same adaptation). Judged on the
   resampled-dOFV and summary criteria, no geometry proposal is *better* than the conventional one.
 * The PsN-compatibility arm (capped no-replacement + Box-Cox + correlation cap 0.8) produces a resample
