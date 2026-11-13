@@ -444,27 +444,6 @@ fn refuse(rule: &SemanticId, why: impl std::fmt::Display) -> MantraError {
     MantraError::Validation(format!("model event rule {}: {why} (issue #194)", rule.0))
 }
 
-/// Every kernel that executes model-triggered events: the generic ODE event loops. A closed-form
-/// component in a model with rules is compiled as the `generic_ode` it solves before this is asked
-/// (`ScientificModel::compile`, issue #326); native closed-form execution is issue #332.
-pub fn model_events_supported(kernel: &CompiledComponent) -> bool {
-    matches!(kernel, CompiledComponent::GenericOde(_))
-}
-
-fn kernel_name(kernel: &CompiledComponent) -> &'static str {
-    match kernel {
-        CompiledComponent::OneCompartmentLinear(_) => "one_compartment_linear",
-        CompiledComponent::MammillaryLinear(_) => "mammillary_linear",
-        CompiledComponent::OneCompartmentMichaelisMenten(_) => "one_compartment_michaelis_menten",
-        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            "one_compartment_zero_order_elimination"
-        }
-        CompiledComponent::TransitAbsorptionLinear(_) => "transit_absorption_linear",
-        CompiledComponent::MatrixExponential(_) => "matrix_exponential",
-        CompiledComponent::GenericOde(_) => "generic_ode",
-    }
-}
-
 /// Compiles and validates the plan's `model_events`. Called once the plan's kernel and structure
 /// are known; every refusal names the rule and says what is supported instead.
 pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
@@ -482,18 +461,10 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         return Ok(CompiledModelEvents::default());
     }
     let first = &rules[0].id;
-    if !model_events_supported(&plan.kernel) {
-        return Err(refuse(
-            first,
-            format!(
-                "the component is a {}, but model-triggered events run on a generic_ode component \
-                 only; every other kernel is refused rather than ignoring the rules",
-                kernel_name(&plan.kernel)
-            ),
-        ));
-    }
+    // `ScientificModel::compile` writes a closed-form component in a model with rules as the
+    // generic_ode it solves (issue #326, Stage 8), or refuses it by name: a plan with rules has one.
     let CompiledComponent::GenericOde(ode) = &plan.kernel else {
-        unreachable!("checked by model_events_supported")
+        unreachable!("a model with rules compiles to a generic_ode (`ScientificModel::compile`)")
     };
     let unsupported = |what: &str| -> Result<CompiledModelEvents> {
         Err(refuse(

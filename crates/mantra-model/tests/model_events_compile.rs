@@ -333,3 +333,286 @@ fn every_unsupported_threshold_is_refused_by_name() {
     };
     assert!(error.contains("threshold trigger"), "{error}");
 }
+
+/// Issue #326: what registers, thresholds, state reads, anchors and the reached leaf may not be,
+/// each refused by name.
+#[test]
+fn every_unsupported_register_threshold_read_and_anchor_is_refused_by_name() {
+    fn guard_on(lhs: Value) -> Value {
+        json!({"any": [{"all": [{"cmp": "gt", "lhs": lhs,
+                                 "rhs": {"op": "constant", "value": 0.0}}]}]})
+    }
+    fn state_read_dose(amount: Value) -> Value {
+        json!({"delay": {"source": "literal", "value": 1.0}, "unit": {"symbol": "h"},
+               "state_read": "at_trigger",
+               "action": {"kind": "dose", "administration": "iv", "amount": amount}})
+    }
+    fn with_individual(model: &mut Value, id: &str, unit: &str, expression: Value) {
+        model["scientific_model"]["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id": id, "unit": {"symbol": unit}, "expression": expression}));
+    }
+    fn central() -> Value {
+        json!({"op": "state", "id": "Central"})
+    }
+    type Case = (&'static str, Box<dyn Fn() -> Value>);
+    let cases: Vec<Case> = vec![
+        (
+            "is declared, but the model declares no model event rule",
+            Box::new(|| {
+                let mut model = base();
+                model["scientific_model"]["model_event_registers"] =
+                    json!([{"id": "hold", "initial": 0.0}]);
+                model
+            }),
+        ),
+        (
+            "model event register `a::b`: an id is non-empty and has no `::`",
+            Box::new(|| {
+                let mut model = with_events(json!([rescue_rule()]));
+                model["scientific_model"]["model_event_registers"] =
+                    json!([{"id": "a::b", "initial": 0.0}]);
+                model
+            }),
+        ),
+        (
+            "model event register hold is declared more than once",
+            Box::new(|| {
+                let mut model = with_events(json!([rescue_rule()]));
+                model["scientific_model"]["model_event_registers"] =
+                    json!([{"id": "hold", "initial": 0.0}, {"id": "hold", "initial": 1.0}]);
+                model
+            }),
+        ),
+        (
+            "a threshold is a literal or an individual parameter",
+            Box::new(|| {
+                let mut rule = threshold_rule(json!({"op": "state", "id": "Central"}));
+                rule["trigger"]["threshold"] = json!({"source": "expression",
+                    "expression": {"op": "constant", "value": 20.0}});
+                with_events(json!([rule]))
+            }),
+        ),
+        (
+            "a guarded threshold rule fires once",
+            Box::new(|| {
+                let mut rule = threshold_rule(json!({"op": "state", "id": "Central"}));
+                rule["lifecycle"] = json!("once");
+                rule["guard"] = guard_on(json!({"op": "assessed", "endpoint": "DV"}));
+                with_events(json!([rule]))
+            }),
+        ),
+        (
+            "which reads the compartment state",
+            Box::new(|| {
+                let mut model = base();
+                with_individual(
+                    &mut model,
+                    "HALF_i",
+                    "mg",
+                    json!({"op": "multiply", "args": [{"op": "constant", "value": 0.5}, central()]}),
+                );
+                // A supplied dose's amount may read the state (issue #99), so the parameter is
+                // consumed; a generated dose reading it must still say which state it reads.
+                model["scientific_model"]["components"][0]["dosing"]["iv"]["dose_values"] =
+                    json!({"amount": {"source": "individual", "id": "HALF_i"}});
+                let mut rule = rescue_rule();
+                rule["events"][0]["action"]["amount"] =
+                    json!({"source": "individual", "id": "HALF_i"});
+                model["scientific_model"]["model_events"] = json!([rule]);
+                model
+            }),
+        ),
+        (
+            "which reads the event time",
+            Box::new(|| {
+                let mut model = base();
+                with_individual(
+                    &mut model,
+                    "CLOCK_i",
+                    "h",
+                    json!({"op": "time", "unit": {"symbol": "h"}}),
+                );
+                let mut rule = rescue_rule();
+                rule["events"][0]["delay"] = json!({"source": "individual", "id": "CLOCK_i"});
+                model["scientific_model"]["model_events"] = json!([rule]);
+                model
+            }),
+        ),
+        (
+            "reads compartment Nowhere, which the component does not declare",
+            Box::new(|| {
+                let mut rule = rescue_rule();
+                rule["events"][0] = state_read_dose(json!({"source": "expression",
+                    "expression": {"op": "state", "id": "Nowhere"}}));
+                with_events(json!([rule]))
+            }),
+        ),
+        (
+            "a record trigger on anchor `occasion_start`",
+            Box::new(|| {
+                let mut rule = rescue_rule();
+                rule["trigger"] = json!({"kind": "record", "anchor": {"kind": "occasion_start"},
+                                         "select": "each"});
+                with_events(json!([rule]))
+            }),
+        ),
+        (
+            "a record trigger on anchor `period_start`",
+            Box::new(|| {
+                let mut rule = rescue_rule();
+                rule["trigger"] = json!({"kind": "record", "anchor": {"kind": "period_start"},
+                                         "select": "each"});
+                with_events(json!([rule]))
+            }),
+        ),
+        (
+            "so there is no event 5",
+            Box::new(|| {
+                let mut model = with_events(json!([rescue_rule()]));
+                model["scientific_model"]["components"][0]["derivatives"][0] = json!({
+                    "op": "multiply", "args": [
+                        {"op": "model_event_reached", "rule": "rescue", "ordinal": 5},
+                        central()]});
+                model
+            }),
+        ),
+        (
+            "the chain mixes delay units",
+            Box::new(|| {
+                let mut child = rescue_rule();
+                child["id"] = json!("child");
+                child["trigger"] = json!({"kind": "event", "rule": "rescue", "ordinal": 0});
+                child["events"][0]["delay"] = json!({"source": "literal", "value": 30.0});
+                child["events"][0]["unit"] = json!({"symbol": "min"});
+                let mut model = with_events(json!([rescue_rule(), child]));
+                model["scientific_model"]["components"][0]["derivatives"][0] = json!({
+                    "op": "multiply", "args": [
+                        {"op": "model_event_reached", "rule": "child", "ordinal": 0},
+                        central()]});
+                model
+            }),
+        ),
+        (
+            "reads register nope, which `model_event_registers` does not declare",
+            Box::new(|| {
+                let mut rule = rescue_rule();
+                rule["guard"] = guard_on(json!({"op": "register", "id": "nope"}));
+                with_events(json!([rule]))
+            }),
+        ),
+        (
+            "reads what endpoint NOPE assesses, but the model declares no such endpoint",
+            Box::new(|| {
+                let mut rule = rescue_rule();
+                rule["guard"] = guard_on(json!({"op": "assessed", "endpoint": "NOPE"}));
+                with_events(json!([rule]))
+            }),
+        ),
+    ];
+    for (needle, model) in cases {
+        let error = compile(&model()).expect_err(needle);
+        assert!(error.contains(needle), "wanted `{needle}` in: {error}");
+        assert!(
+            error.contains("#194") || error.contains("#326"),
+            "a refusal names the issue: {error}"
+        );
+    }
+}
+
+/// Issue #326, Stage 8, over every closed-form fixture: with a rule, each compiles as the
+/// generic_ode it solves (named in its notice), or is refused by name, by the lowering or as a
+/// combination native support would need (issue #332); no other outcome.
+#[test]
+fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
+    let directory = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
+    let mut names: Vec<String> = std::fs::read_dir(&directory)
+        .unwrap()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".model.json"))
+        .collect();
+    names.sort();
+    let (mut lowered, mut refused_by_name) = (0, 0);
+    for name in names {
+        let Ok(mut model) =
+            serde_json::from_slice::<Value>(&std::fs::read(format!("{directory}/{name}")).unwrap())
+        else {
+            continue;
+        };
+        let Some(components) = model["scientific_model"]["components"].as_array() else {
+            continue;
+        };
+        if components.len() != 1 || components[0]["kind"] == "generic_ode" {
+            continue;
+        }
+        if compile(&model).is_err() {
+            continue;
+        }
+        model["scientific_model"]["model_events"] = json!([{
+            "id": "mark", "trigger": {"kind": "state_start"},
+            "events": [{"delay": {"source": "literal", "value": 1.0e-3},
+                        "unit": {"symbol": "h"}, "action": {"kind": "breakpoint"}}]}]);
+        match compile(&model) {
+            Ok(plan) => {
+                let notice = serde_json::to_value(&plan.compilation_notices()[0]).unwrap();
+                assert_eq!(notice["code"], "lowered_for_model_events", "{name}");
+                assert_eq!(notice["authored_kind"], components_kind(&model), "{name}");
+                lowered += 1;
+            }
+            Err(error) => {
+                assert!(
+                    error.contains("cannot be written as one")
+                        || error.contains("native support is issue #332"),
+                    "{name}: {error}"
+                );
+                refused_by_name += 1;
+            }
+        }
+    }
+    eprintln!("lowered {lowered}, refused {refused_by_name}");
+    assert!(
+        lowered >= 10 && refused_by_name >= 3,
+        "{lowered} {refused_by_name}"
+    );
+}
+
+fn components_kind(model: &Value) -> Value {
+    model["scientific_model"]["components"][0]["kind"].clone()
+}
+
+/// Issue #326, Stage 8: a model-level `dose_values` block of a single-route kernel becomes its
+/// lowered route's own (the two are mutually exclusive on a route set); a smooth-imputed
+/// covariate, which the closed form resamples at events and a generic_ode reads continuously, is
+/// refused by the lowering by name.
+#[test]
+fn the_lowering_moves_model_dose_values_and_refuses_a_smooth_covariate() {
+    let read = |path: &str| -> Value {
+        let path = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    };
+    let mark = json!([{"id": "mark", "trigger": {"kind": "state_start"},
+                       "events": [{"delay": {"source": "literal", "value": 1.0},
+                                   "unit": {"symbol": "h"}, "action": {"kind": "breakpoint"}}]}]);
+    let mut model = read("fixtures/one_compartment_oral.model.json");
+    let science = &mut model["scientific_model"];
+    science["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "LAG_i", "unit": {"symbol": "h"},
+                     "expression": {"op": "constant", "value": 0.5}}));
+    science["dose_values"] = json!({"lag": {"source": "individual", "id": "LAG_i"}});
+    science["model_events"] = mark.clone();
+    let plan = compile(&model).unwrap();
+    assert!(plan.model.dose_values.is_none());
+    let dosing = serde_json::to_value(&plan.model.components[0]).unwrap()["dosing"].clone();
+    assert_eq!(
+        dosing["extravascular"]["dose_values"]["lag"]["id"], "LAG_i",
+        "{dosing}"
+    );
+    let mut smooth =
+        read("validation/covariates_time_varying/fixtures/oracle_smooth_one_compartment_linear.model.json");
+    smooth["scientific_model"]["model_events"] = mark;
+    let error = compile(&smooth).unwrap_err();
+    assert!(error.contains("is smooth-imputed"), "{error}");
+}
