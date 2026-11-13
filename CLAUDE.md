@@ -289,7 +289,9 @@ joint conditional mode through the same factor of `V` as the variance blocks
 `variance_component_and_mean_information_contribution`; the reduced, block-diagonal Fisher
 information), never `J^T R^-1 J` at latent = 0, which is conditional on the effects and reported
 `CL` up to fifteen times too precise; the fit's own metric (`FixedEffectMetric`) keeps that block.
-`validation/group_uncertainty` and `validation/iov_uncertainty` are the evidence.
+The occasion report covers a period-level block too (Rho one more covariance tier, where it
+refused one before). `validation/group_uncertainty`, `validation/iov_uncertainty` and
+`validation/model_events/structured` are the evidence.
 A covariance is never quietly the ridge's (issue #106): every uncertainty provider factors its metric
 first with no ridge and reports it before any ridge (`metric_spectrum`, `mantra-fit`'s
 `metric_spectrum.rs`: eigenvalues in chart units, inertia at the null cutoff `1e-10` of the largest

@@ -2540,6 +2540,7 @@ pub(crate) fn group_covariance_tier<'a>(
 
 impl CovarianceTier<'_> {
     /// Whether this is the occasion tier (Pi), as against the period tier (Rho).
+    #[cfg(test)]
     pub(crate) fn is_occasion(&self) -> bool {
         self.family == TierFamily::Pi
     }

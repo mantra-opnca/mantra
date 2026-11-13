@@ -84,6 +84,10 @@ pub enum OccasionNaturalParameterKind {
     OmegaCovariance,
     PiVariance,
     PiCovariance,
+    /// A period-level effect's variance, a diagonal cell of Rho (issue #330).
+    RhoVariance,
+    /// An off-diagonal cell of Rho (issue #330).
+    RhoCovariance,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -144,22 +148,10 @@ impl<'a> OccasionMetricField<'a> {
                     .into(),
             ));
         }
-        if model.period_block.is_some() {
-            // Issue #81 Stage 2a phase 4: `occasion_expected_information_blocks_cached` now
-            // computes a real Rho block for a period-block model, but this module's own chart
-            // (`[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]`) and dense
-            // assembly (`assemble_occasion_metric_dense`) have no Rho coordinate or Rho/`*_rho_
-            // cross` term at all — reaching them with a period-block model would silently produce
-            // a metric missing the period-level random effect's own uncertainty entirely, rather
-            // than an explicit gap. Defense in depth alongside the still-unlanded fitting-path
-            // support this metric field is meant to report uncertainty for.
-            return Err(MantraError::Unsupported(
-                "OccasionMetricField does not yet extend its chart or dense assembly to a \
-                 period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a \
-                 model with a period-level random-effect block is not yet supported"
-                    .into(),
-            ));
-        }
+        // A period-level block (issue #330) is one more covariance tier: its Rho coordinates follow
+        // Pi's in the chart (`crate::read_coordinates`), its information blocks and crosses are
+        // `occasion_expected_information_blocks_cached`'s own, and its natural rows the shared
+        // tier listing's (`covariance_tiers`).
         if !model.omega_replicas.is_empty() {
             // Issues #98/#186: covariance replication is landed for the eta-only
             // `PopulationMetricField`/`ParameterUncertaintyReport` path, but this occasion-aware
@@ -182,9 +174,8 @@ impl<'a> OccasionMetricField<'a> {
                 "metric ridge must be finite and nonnegative".into(),
             ));
         }
-        // Issue #81 axis 3 phase 8e: `occasion_expected_information_blocks_cached` now resolves a
-        // Subject-/Occasion-level binding correctly (phase 8d); a `Period`-level binding can never
-        // actually reach here (it would require a period block, already rejected above), and
+        // Issue #81 axis 3 phase 8e: `occasion_expected_information_blocks_cached` resolves a
+        // Subject-, Occasion- or Period-level binding at each record's own group (phase 8d);
         // `Group` still needs phase 9's own structure.
         mantra_engine::reject_group_residual_effect_bindings(model, "OccasionMetricField::new")?;
         Ok(Self {
@@ -197,12 +188,13 @@ impl<'a> OccasionMetricField<'a> {
         })
     }
 
-    /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]` (this module's doc).
+    /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?; residual_log]` (this
+    /// module's doc; Rho with a period-level block, issue #330).
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         Ok(crate::read_coordinates(self.model)?.to_vec())
     }
 
-    /// One name per coordinate, in the same `[fixed; omega; pi; residual]` order as `coordinates()`:
+    /// One name per coordinate, in the same `[fixed; omega; pi; rho?; residual]` order as `coordinates()`:
     /// the free ones only (issue #325), so a held parameter, group or cell has none here and a row
     /// in `natural_parameter_descriptors()` instead.
     pub fn parameter_names(&self) -> Vec<String> {
@@ -221,7 +213,7 @@ impl<'a> OccasionMetricField<'a> {
                 kind: self.kind,
                 objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
                 expectation: format!("Monte Carlo score outer product of the occasion-aware closure over {} simulated population replicates (fixed keyed seed): E[score score^T] estimated subject by subject; the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form)", MONTE_CARLO_UNCERTAINTY_SAMPLES),
-                chart: "declared fixed-effect domain charts; residual on its declared chart; Omega log-Cholesky; Pi log-Cholesky".into(),
+                chart: format!("declared fixed-effect domain charts; residual on its declared chart; Omega log-Cholesky; Pi log-Cholesky{}", rho_chart(self.model)),
                 random_effect_treatment: "marginalized by the joint_laplace closure at each simulated subject's own conditional mode".into(),
                 block_treatment: "dense over every coordinate (cross-information included); a noisy estimate, not an exact information".into(),
                 ridge: self.ridge,
@@ -230,10 +222,10 @@ impl<'a> OccasionMetricField<'a> {
         Ok(OccasionMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
-            expectation: format!("blockwise expected information of the linearized marginal law: {}; Omega, Pi, and residual at each subject's own joint (eta, kappa) conditional mode", crate::geometric_uncertainty_group::LINEARIZED_MARGINAL_FIXED_BLOCK),
-            chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; Pi log-Cholesky".into(),
+            expectation: format!("blockwise expected information of the linearized marginal law: {}; Omega, Pi, Rho (with a period-level block) and residual at each subject's own joint (eta, kappa) conditional mode", crate::geometric_uncertainty_group::LINEARIZED_MARGINAL_FIXED_BLOCK),
+            chart: format!("declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; Pi log-Cholesky{}", rho_chart(self.model)),
             random_effect_treatment: "marginalized by linearization at each subject's own joint (eta, kappa) conditional mode (V = J Sigma_latent J^T + R, R the working variance); an expected information of that linearized law, not the Laplace objective's curvature; Pi is nested within Omega (mantra_information::occasion_information's module doc)".into(),
-            block_treatment: "reduced (block-diagonal) Fisher information: block diagonal between fixed and {omega, pi, residual}, the fixed effects' reach into V not formed; dense (omega x pi, omega x residual, pi x residual cross-information included) among omega, pi, and residual".into(),
+            block_treatment: "reduced (block-diagonal) Fisher information: block diagonal between fixed and {omega, pi, rho, residual}, the fixed effects' reach into V not formed; dense (every pairwise cross term among omega, pi, rho and residual included) among those".into(),
             ridge: self.ridge,
         })
     }
@@ -269,6 +261,7 @@ impl<'a> OccasionMetricField<'a> {
                 ChartBlock::Fixed,
                 ChartBlock::Omega,
                 ChartBlock::Pi,
+                ChartBlock::Rho,
                 ChartBlock::Residual,
             ],
         )?;
@@ -286,8 +279,8 @@ impl<'a> OccasionMetricField<'a> {
         Ok((assemble_occasion_metric_dense(&blocks), units))
     }
 
-    /// The dense Monte Carlo score information in `[fixed; omega; pi; residual]` order (the closure's
-    /// own layout is `[fixed; residual; omega; pi]`).
+    /// The dense Monte Carlo score information in `[fixed; omega; pi; rho?; residual]` order (the
+    /// closure's own layout is `[fixed; residual; omega; pi; rho?]`).
     fn monte_carlo_metric_values(&self, candidate: &ExecutableModelPlan) -> Result<Vec<Vec<f64>>> {
         let information = mantra_information::monte_carlo_occasion_score_information(
             candidate,
@@ -301,8 +294,8 @@ impl<'a> OccasionMetricField<'a> {
         let p = candidate.free_fixed_parameter_ids().len();
         let r = candidate.free_residual_parameter_ids().len();
         let dimension = information.values.len();
-        // theta index of each output coordinate: fixed, then omega and pi (theta order after the
-        // residual block), then residual.
+        // theta index of each output coordinate: fixed, then omega, pi and rho (theta order after
+        // the residual block), then residual.
         let mut order: Vec<usize> = (0..p).collect();
         order.extend(p + r..dimension);
         order.extend(p..p + r);
@@ -465,20 +458,19 @@ impl<'a> OccasionMetricField<'a> {
                 });
             }
         }
-        // Pi's cells, held ones tagged as Omega's are (issue #325): the shared tier listing.
-        for tier in crate::geometric_uncertainty::covariance_tiers(self.model)
-            .into_iter()
-            .filter(|tier| tier.is_occasion())
-        {
+        // Pi's and (with a period-level block, issue #330) Rho's cells, held ones tagged as Omega's
+        // are (issue #325): the shared tier listing.
+        for tier in crate::geometric_uncertainty::covariance_tiers(self.model) {
             for descriptor in tier.descriptors() {
+                use crate::geometric_uncertainty::NaturalParameterKind as Natural;
                 descriptors.push(OccasionNaturalParameterDescriptor {
                     parameter: descriptor.parameter,
                     coordinate_parameter: descriptor.coordinate_parameter,
                     kind: match descriptor.kind {
-                        crate::geometric_uncertainty::NaturalParameterKind::PiVariance => {
-                            OccasionNaturalParameterKind::PiVariance
-                        }
-                        _ => OccasionNaturalParameterKind::PiCovariance,
+                        Natural::PiVariance => OccasionNaturalParameterKind::PiVariance,
+                        Natural::PiCovariance => OccasionNaturalParameterKind::PiCovariance,
+                        Natural::RhoVariance => OccasionNaturalParameterKind::RhoVariance,
+                        _ => OccasionNaturalParameterKind::RhoCovariance,
                     },
                     chart: descriptor.chart,
                     lower_bound: descriptor.lower_bound,
@@ -584,12 +576,10 @@ impl<'a> OccasionMetricField<'a> {
         let q = candidate.eta_dimension();
         let omega_natural = q * (q + 1) / 2;
         let omega_coordinates = candidate.omega_coordinate_dimension();
-        let tiers: Vec<_> = crate::geometric_uncertainty::covariance_tiers(&candidate)
-            .into_iter()
-            .filter(|tier| tier.is_occasion())
-            .collect();
-        let pi_natural: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
-        let natural_count = p_full + omega_natural + pi_natural + r_full;
+        // Pi's tier, then Rho's with a period-level block (issue #330).
+        let tiers = crate::geometric_uncertainty::covariance_tiers(&candidate);
+        let tier_natural: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
+        let natural_count = p_full + omega_natural + tier_natural + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
         let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
         let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
@@ -654,8 +644,8 @@ impl<'a> OccasionMetricField<'a> {
         let p = crate::relation_rows::natural_fixed_ids(self.model).len();
         let q = self.model.eta_dimension();
         let o = q * (q + 1) / 2;
-        let k_dim = self.model.kappa_dimension();
-        let k = k_dim * (k_dim + 1) / 2;
+        let tiers = crate::geometric_uncertainty::covariance_tiers(self.model);
+        let k: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
         let r = self.model.residual_parameter_ids().len();
         // A relation's dependents (issue #98) are trailing entries with no coordinate.
         let dependents = crate::relation_rows::dependent_ids(self.model).len();
@@ -676,12 +666,13 @@ impl<'a> OccasionMetricField<'a> {
                 &natural_values[p..p + o],
             )?,
         );
-        // Pi's free sub-block.
-        for tier in crate::geometric_uncertainty::covariance_tiers(self.model)
-            .into_iter()
-            .filter(|tier| tier.is_occasion())
-        {
-            coordinates.extend(tier.coordinates_from_natural(&natural_values[p + o..p + o + k])?);
+        // Pi's free sub-block, then Rho's (issue #330).
+        let mut offset = p + o;
+        for tier in &tiers {
+            let count = tier.natural_count();
+            coordinates
+                .extend(tier.coordinates_from_natural(&natural_values[offset..offset + count])?);
+            offset += count;
         }
         coordinates.extend(
             crate::geometric_uncertainty::residual_coordinates_from_natural(
@@ -693,10 +684,19 @@ impl<'a> OccasionMetricField<'a> {
     }
 }
 
-/// Places `blocks.{fixed,omega,pi,residual}` on the diagonal at the same offsets
-/// `crate::occasion_fit::assemble_occasion_metric` uses, plus writes the `omega_pi_cross`,
-/// `omega_residual_cross`, and `pi_residual_cross` blocks (and their transposes) into the
-/// off-diagonal cells that function leaves at zero. `fixed` stays block-diagonal against every
+/// The provenance chart's Rho entry: with a period-level block (issue #330), none without.
+fn rho_chart(model: &ExecutableModelPlan) -> &'static str {
+    if model.period_block.is_some() {
+        "; Rho log-Cholesky"
+    } else {
+        ""
+    }
+}
+
+/// Places `blocks.{fixed,omega,pi,rho,residual}` on the diagonal at the same offsets
+/// `crate::occasion_fit::assemble_occasion_metric` uses, plus writes every cross block among
+/// omega, pi, rho and residual (and their transposes) into the off-diagonal cells that function
+/// leaves at zero. `fixed` stays block-diagonal against every
 /// other block — `occasion_expected_information_blocks_cached` never computes a fixed-cross term,
 /// matching the eta-only `ExpectedBlockProduct` metric's own precedent.
 ///
@@ -713,50 +713,42 @@ fn assemble_occasion_metric_dense(blocks: &OccasionExpectedInformationBlocks) ->
     let p = blocks.fixed.len();
     let o = blocks.omega.len();
     let k = blocks.pi.len();
+    // Rho (issue #330): empty with no period-level block, so the layout is then the historical
+    // `[fixed; omega; pi; residual]` bit for bit.
+    let u = blocks.rho.len();
     let r = blocks.residual.len();
-    let d = p + o + k + r;
+    let (omega_start, pi_start) = (p, p + o);
+    let rho_start = pi_start + k;
+    let residual_start = rho_start + u;
+    let d = residual_start + r;
     let mut values = vec![vec![0.0; d]; d];
-    for i in 0..p {
-        for j in 0..p {
-            values[i][j] = blocks.fixed[i][j];
+    let mut set_block = |start: usize, block: &[Vec<f64>]| {
+        for (i, row) in block.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                values[start + i][start + j] = *value;
+            }
         }
-    }
-    for i in 0..o {
-        for j in 0..o {
-            values[p + i][p + j] = blocks.omega[i][j];
+    };
+    set_block(0, &blocks.fixed);
+    set_block(omega_start, &blocks.omega);
+    set_block(pi_start, &blocks.pi);
+    set_block(rho_start, &blocks.rho);
+    set_block(residual_start, &blocks.residual);
+    let mut set_cross = |row_start: usize, col_start: usize, block: &[Vec<f64>]| {
+        for (i, row) in block.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                values[row_start + i][col_start + j] = *value;
+                values[col_start + j][row_start + i] = *value;
+            }
         }
-    }
-    for i in 0..k {
-        for j in 0..k {
-            values[p + o + i][p + o + j] = blocks.pi[i][j];
-        }
-    }
-    for i in 0..r {
-        for j in 0..r {
-            values[p + o + k + i][p + o + k + j] = blocks.residual[i][j];
-        }
-    }
-    for i in 0..o {
-        for j in 0..k {
-            let value = blocks.omega_pi_cross[i][j];
-            values[p + i][p + o + j] = value;
-            values[p + o + j][p + i] = value;
-        }
-    }
-    for i in 0..o {
-        for j in 0..r {
-            let value = blocks.omega_residual_cross[i][j];
-            values[p + i][p + o + k + j] = value;
-            values[p + o + k + j][p + i] = value;
-        }
-    }
-    for i in 0..k {
-        for j in 0..r {
-            let value = blocks.pi_residual_cross[i][j];
-            values[p + o + i][p + o + k + j] = value;
-            values[p + o + k + j][p + o + i] = value;
-        }
-    }
+    };
+    set_cross(omega_start, pi_start, &blocks.omega_pi_cross);
+    set_cross(omega_start, residual_start, &blocks.omega_residual_cross);
+    set_cross(pi_start, residual_start, &blocks.pi_residual_cross);
+    set_cross(omega_start, rho_start, &blocks.omega_rho_cross);
+    set_cross(pi_start, rho_start, &blocks.pi_rho_cross);
+    // `residual_rho_cross` is residual rows by Rho columns.
+    set_cross(residual_start, rho_start, &blocks.residual_rho_cross);
     values
 }
 
@@ -847,12 +839,12 @@ mod tests {
         );
     }
 
-    /// Issue #81 Stage 2a phase 4: `occasion_expected_information_blocks_cached` now computes a
-    /// real Rho block for a period-block model, but this module's own chart has no Rho coordinate
-    /// at all — `OccasionMetricField::new` must reject a period-block model explicitly rather than
-    /// silently building a metric that omits the period-level random effect's own uncertainty.
+    /// Issue #330: a period-level block is one more covariance tier of the report. Its Rho cell
+    /// has a coordinate after Pi's, a natural row of its own kind, a positive metric entry when
+    /// the period effect is read, and the provenance names its chart. Before, the field refused a
+    /// period-level plan, and every such fit's uncertainty was unavailable (issue #323).
     #[test]
-    fn new_rejects_a_period_block_model() {
+    fn a_period_block_model_reports_its_rho_tier() {
         let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
         let mut value = serde_json::to_value(&model.model).unwrap();
         value["random_effects"]
@@ -868,11 +860,15 @@ mod tests {
                     "before_first_boundary": "own_occasion"
                 }}
             }));
+        value["individual_parameters"][0]["expression"]["args"][1]["arg"]["args"]
+            .as_array_mut()
+            .expect("CL_i is CL * exp(ETA_CL + KAPPA_CL)")
+            .push(serde_json::json!({"op": "random_effect", "id": "KAPPA_PERIOD_SYNTHETIC"}));
         let synthetic_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
         let period_model = synthetic_model.compile().unwrap();
         let population = synthetic_cohort(&model, 8);
         let policy = policy();
-        let error = OccasionMetricField::new(
+        let field = OccasionMetricField::new(
             &period_model,
             &population,
             &policy,
@@ -880,12 +876,50 @@ mod tests {
             1e-4,
             1e-6,
         )
-        .err()
         .unwrap();
+        let names = field.parameter_names();
+        let coordinates = field.coordinates().unwrap();
+        assert_eq!(names.len(), coordinates.len());
+        let rho = names
+            .iter()
+            .position(|name| name.starts_with("rho"))
+            .unwrap_or_else(|| panic!("no Rho coordinate in {names:?}"));
+        let pi = names
+            .iter()
+            .position(|name| name.starts_with("pi"))
+            .unwrap();
+        assert!(pi < rho, "Rho follows Pi in the chart: {names:?}");
+        let (metric, units) = field.unregularized_metric_at(&coordinates).unwrap();
+        assert_eq!(metric.len(), coordinates.len());
+        assert_eq!(units.len(), coordinates.len());
         assert!(
-            error.to_string().contains("period-level Rho block"),
-            "{error}"
+            metric[rho][rho] > 0.0,
+            "Rho is informed: {}",
+            metric[rho][rho]
         );
+        for (i, row) in metric.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                assert_eq!(*value, metric[j][i], "symmetric at ({i}, {j})");
+            }
+        }
+        let descriptors = field.natural_parameter_descriptors().unwrap();
+        assert!(descriptors
+            .iter()
+            .any(|d| d.kind == OccasionNaturalParameterKind::RhoVariance
+                && d.parameter == "rho_variance[KAPPA_PERIOD_SYNTHETIC]"));
+        let point = field.parameter_point_at(&coordinates).unwrap();
+        assert_eq!(point.natural_values.len(), descriptors.len());
+        let round_trip = field
+            .coordinates_from_natural_values(&point.natural_values)
+            .unwrap();
+        for (a, b) in round_trip.iter().zip(&coordinates) {
+            assert!((a - b).abs() < 1e-12, "{a} vs {b}");
+        }
+        assert!(field
+            .provenance()
+            .unwrap()
+            .chart
+            .contains("Rho log-Cholesky"));
     }
 
     /// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a

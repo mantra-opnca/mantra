@@ -63,8 +63,9 @@ three and sequenced them axis 2, then axis 1, then axis 3.
   contribution is not group-aware).
 - `fit_with_optimizer` (the single-level fit every catalog optimizer runs) rejects every
   occasion-level model, period or not; `mantra fit` fits period models through the occasion fitter
-  (issue #185; `mantra fit-occasion` before it). Occasion-aware parameter uncertainty for a period
-  block is not supported (`mantra fit --no-uncertainty` in the fixture runs). Execution-time dose resolution
+  (issue #185; `mantra fit-occasion` before it). Occasion-aware parameter uncertainty covers a
+  period block since issue #330 (Rho is one more covariance tier of the report); the fixture runs
+  keep `--no-uncertainty`. Execution-time dose resolution
   together with a period block is rejected.
 - `LogdetGradientCandidate::OccasionBlockDirectionalContraction` (non-default, not a validated
   production replacement) rejects a period block and residual-effect bindings by name.

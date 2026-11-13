@@ -406,9 +406,15 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         provenance: OccasionUncertaintyProvenance {
             provider: request.provider,
             metric: metric_provenance,
-            chart: "declared fixed-effect domains; declared residual domains; Omega row-major \
-                    log-Cholesky; Pi row-major log-Cholesky"
-                .into(),
+            chart: format!(
+                "declared fixed-effect domains; declared residual domains; Omega row-major \
+                 log-Cholesky; Pi row-major log-Cholesky{}",
+                if model.period_block.is_some() {
+                    "; Rho row-major log-Cholesky"
+                } else {
+                    ""
+                }
+            ),
             covariance_approximation: COVARIANCE_APPROXIMATION.into(),
             draw_construction: request.draws.as_ref().map(|draws| draws.construction),
             draw_approximation: draw_approximation(request.draws.as_ref()),

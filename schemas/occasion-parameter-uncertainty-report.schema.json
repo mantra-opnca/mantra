@@ -1009,6 +1009,16 @@
           "const": "fixed_nonnegative",
           "description": "A `nonnegative` fixed effect on its square chart (issue #190).",
           "type": "string"
+        },
+        {
+          "const": "rho_variance",
+          "description": "A period-level effect's variance, a diagonal cell of Rho (issue #330).",
+          "type": "string"
+        },
+        {
+          "const": "rho_covariance",
+          "description": "An off-diagonal cell of Rho (issue #330).",
+          "type": "string"
         }
       ]
     },

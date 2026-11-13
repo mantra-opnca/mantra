@@ -757,7 +757,7 @@ fn a_group_occasion_field_refuses_a_model_missing_either_level_or_with_a_chain_b
 }
 
 #[test]
-fn an_occasion_field_refuses_a_model_without_an_occasion_block_or_with_a_period_block_by_name() {
+fn an_occasion_field_refuses_a_model_without_an_occasion_block_by_name_and_takes_a_period_block() {
     let policy = policy();
     let kind = OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
     let build = |plan: &ExecutableModelPlan, population: &SegmentedPopulation, step, ridge| {
@@ -768,11 +768,8 @@ fn an_occasion_field_refuses_a_model_without_an_occasion_block_or_with_a_period_
         true,
         "OccasionMetricField needs an occasion-level random-effect block",
     );
-    assert_refused(
-        build(&occasion_period_plan(), &period_population(), 1e-4, 1e-6).unwrap(),
-        false,
-        "does not yet extend its chart or dense assembly to a period-level Rho block",
-    );
+    // A period-level block is one more covariance tier of the report (issue #330).
+    assert!(build(&occasion_period_plan(), &period_population(), 1e-4, 1e-6).is_none());
     let (plan, population) = (occasion_plan(), occasion_population());
     for step in [0.0, -1.0, f64::NAN] {
         assert_refused(
