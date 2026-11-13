@@ -56,16 +56,17 @@ Design: 16 groups x 4 subjects; truth `CL 5, SIGMA_ADD 0.3, V 20, omega_variance
 
 | parameter | analytic SD | empirical SD | empirical / analytic |
 |---|--:|--:|--:|
+| `CL` | 0.408 | 0.408 | 1.00 |
 | `V` | 0.176 | 0.183 | 1.04 |
 | `omega_variance` | 0.0125 | 0.0143 | 1.15 |
 | `sigma_group_variance` | 0.0372 | 0.0384 | 1.03 |
 | `SIGMA_ADD` | 0.0187 | 0.0190 | 1.01 |
 
-`V`, `omega_variance`, `sigma_group_variance`, `SIGMA_ADD` calibrate close to 1 (empirical/analytic SD ratio 1.01–1.15), on a single-seed run rather than a repeated-seed sweep; the occasion tier's comparators are in [`../iov_uncertainty`](../iov_uncertainty/README.md#evidence).
+`CL`, `V`, `omega_variance`, `sigma_group_variance`, `SIGMA_ADD` calibrate close to 1 (empirical/analytic SD ratio 1.00–1.15), on a single-seed run rather than a repeated-seed sweep; the occasion tier's comparators are in [`../iov_uncertainty`](../iov_uncertainty/README.md#evidence).
 <!-- monte-carlo:end -->
 
 <!-- cl-ratio:start -->
-**`CL`'s empirical/analytic SD ratio is 4.11** (analytic SD 0.0991, empirical SD 0.408).
+**`CL`'s empirical/analytic SD ratio is 1.00** (analytic SD 0.408, empirical SD 0.408). Before issue #330 it was 4.11 (analytic SD 0.0991, empirical SD 0.408; `reports/group_uncertainty_monte_carlo_13b10a03.json`).
 <!-- cl-ratio:end -->
 
 The analytic fixed block is the linearized marginal law's information at each group's joint

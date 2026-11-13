@@ -920,12 +920,12 @@
    "seconds": 115.1
   },
   "group-uncertainty-full": {
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "head": "44666b780c0fbebb932191c35267e9649f28cc0b",
    "reports": [
     "validation/group_uncertainty/reports/group_uncertainty_monte_carlo.json",
     "validation/group_uncertainty/reports/group_uncertainty_round_trip.json"
    ],
-   "seconds": 81.4
+   "seconds": 234.1
   },
   "hidden-markov-evidence-full": {
    "head": "79b4b8ae5c3fe0bd23c09af1394e77424aa6f307",

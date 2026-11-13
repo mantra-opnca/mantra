@@ -1291,14 +1291,14 @@
    "working_tree_dirty": true
   },
   "validation/group_uncertainty/reports/group_uncertainty_monte_carlo.json": {
-   "finished": "2026-10-17T13:43:02Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "finished": "2026-11-13T12:22:20Z",
+   "head": "44666b780c0fbebb932191c35267e9649f28cc0b",
    "recipe": "group-uncertainty-full",
    "working_tree_dirty": false
   },
   "validation/group_uncertainty/reports/group_uncertainty_round_trip.json": {
-   "finished": "2026-10-17T13:43:02Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "finished": "2026-11-13T12:22:20Z",
+   "head": "44666b780c0fbebb932191c35267e9649f28cc0b",
    "recipe": "group-uncertainty-full",
    "working_tree_dirty": false
   },
