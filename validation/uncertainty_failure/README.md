@@ -69,14 +69,14 @@ The pipeline shared by every geometry and SIR provider (`uncertainty_pipeline::e
   stops with a gradient left, which a null that is curved in the chart turns into curvature along it.
   Each put S1's exact null at about `6e-10` of the largest eigenvalue, six times the cutoff, with a
   sign that differed between macOS and Windows. The reference is the same operator with its modes
-  solved to `1.0e-10`, read where `4` Newton steps over its informed directions
-  took the gradient from `4.8e-5` to `1.8e-12` (chart units). A step is taken only where its predicted decrease is
+  solved to `1.0e-10`, read where `1` Newton steps over its informed directions
+  took the gradient from `8.4e-6` to `2.2e-12` (chart units). A step is taken only where its predicted decrease is
   within the objective's own evaluation error at the fitted point (`3.5e-8` here, what polishing the modes
   moves it by): a correction the fit could not have resolved, never a descent it stopped short of
   (S2's variance drifting to its boundary, S4's unconverged fit). A direction is classified by
   the reference's value along it, and one the reference resolves while the metric is no closer to
   it than it is to zero is `indeterminate` and unqualifies the report. Here the metric puts the null
-  at `8.2e-7` and the reference at `3.2e-13`, against a largest eigenvalue of
+  at `1.3e-6` and the reference at `-6.2e-13`, against a largest eigenvalue of
   `5.4e3`: rank-deficient, whatever sign the evaluation gave it. An expected
   information has no mode search at the fitted point and no gradient term, and is classified as it is.
 <!-- null-cutoff:end -->
@@ -134,10 +134,10 @@ positive control (its events, unchanged). The models are written by `generate_fi
 | Scenario | What it is | Converged | Objective | Iterations | Subjects evaluated | Boundary diagnostics | Conditional-Hessian audit |
 |---|---|---|---:|---:|---:|---:|---|
 | S0 | positive control: the well-characterized 48-subject oral population | yes | 18.1781 | 6 | 48 / 48 | 0 | — |
-| S1 | absolute bioavailability from oral data only (exact structural null) | yes | 18.1781 | 37 | 48 / 48 | 1 | — |
+| S1 | absolute bioavailability from oral data only (exact structural null) | yes | 18.1781 | 38 | 48 / 48 | 1 | — |
 | S2 | an inter-individual variance on Ka the data were simulated without | yes | 17.2624 | 17 | 48 / 48 | 3 | — |
 | S3 | a converged fit at the exchange-symmetry saddle of a flip-flop parameterization | yes | 639.7079 | 1 | 48 / 48 | 1 | — |
-| S4 | a nearly singular conditional Hessian (stiff target binding, subject s20) | **no** | 1654.0607 | 200 | 36 / 36 | 2 | `s20` (0.0020) |
+| S4 | a nearly singular conditional Hessian (stiff target binding, subject s20) | **no** | 1654.0159 | 200 | 36 / 36 | 2 | `s20` (0.0019) |
 <!-- fits:end -->
 
 ## What each method did
@@ -149,27 +149,27 @@ positive control (its events, unchanged). The models are written by `generate_fi
 | S0 | geometry, expected block-product information | **estimated** | `positive_definite` | 0 | — | — | 0 / 1000 draws |
 | S0 | SIR from the fitted block covariance | **estimated** | `positive_definite` | 0 | — | — | 0 / 2000 candidates |
 | S0 | SIR from the full observed geometry | **estimated** | `positive_definite` | 0 | — | — | 0 / 2000 candidates |
-| S0 | SIR from the expected-product geometry | **unqualified** | `positive_definite` | 0 | `sir_proposal_under_dispersed` | — | 0 / 2000 candidates |
+| S0 | SIR from the expected-product geometry | **estimated** | `positive_definite` | 0 | — | — | 0 / 2000 candidates |
 | S1 | geometry, full observed Laplace Hessian | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 1000 draws |
 | S1 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 1000 draws |
-| S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 1942 / 2000 candidates |
-| S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 1942 / 2000 candidates |
-| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `sir_proposal_under_dispersed` | — | 1525 / 2000 candidates |
+| S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 1943 / 2000 candidates |
+| S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 1943 / 2000 candidates |
+| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 1943 / 2000 candidates |
 | S2 | geometry, full observed Laplace Hessian | **unqualified** | `positive_definite` | 0 | `fit_boundary_diagnostics`, `draw_failure_fraction`, `d_ofv_cdf_above_chi_square` | — | 134 / 1000 draws |
 | S2 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `draw_failure_fraction`, `d_ofv_cdf_above_chi_square` | — | 717 / 1000 draws |
 | S2 | SIR from the fitted block covariance | **unqualified** | `positive_definite` | 0 | `fit_boundary_diagnostics` | — | 1991 / 2000 candidates |
 | S2 | SIR from the full observed geometry | **unqualified** | `positive_definite` | 0 | `fit_boundary_diagnostics` | — | 1995 / 2000 candidates |
-| S2 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `sir_proposal_under_dispersed` | — | 1985 / 2000 candidates |
+| S2 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 1985 / 2000 candidates |
 | S3 | geometry, full observed Laplace Hessian | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective` | — | 0 / 1000 draws |
 | S3 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square`, `d_ofv_below_fitted_objective` | — | 0 / 1000 draws |
 | S3 | SIR from the fitted block covariance | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 2000 candidates |
 | S3 | SIR from the full observed geometry | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 2000 candidates |
-| S3 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 1851 / 2000 candidates |
+| S3 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 1901 / 2000 candidates |
 | S4 | geometry, full observed Laplace Hessian | **regularized** | `regularized_indefinite` | 10 | `fit_not_converged`, `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective` | — | 0 / 1000 draws |
-| S4 | geometry, expected block-product information | **unqualified** | `positive_definite` | 0 | `fit_not_converged`, `fit_boundary_diagnostics`, `draw_failure_fraction`, `d_ofv_cdf_above_chi_square` | — | 1 / 1000 draws |
+| S4 | geometry, expected block-product information | **unqualified** | `positive_definite` | 0 | `fit_not_converged`, `fit_boundary_diagnostics`, `draw_failure_fraction`, `d_ofv_cdf_above_chi_square` | — | 2 / 1000 draws |
 | S4 | SIR from the fitted block covariance | **regularized** | `regularized_indefinite` | 10 | `fit_not_converged`, `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 2000 candidates |
 | S4 | SIR from the full observed geometry | **regularized** | `regularized_indefinite` | 10 | `fit_not_converged`, `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 2000 candidates |
-| S4 | SIR from the expected-product geometry | **unqualified** | `positive_definite` | 0 | `fit_not_converged`, `fit_boundary_diagnostics` | — | 125 / 2000 candidates |
+| S4 | SIR from the expected-product geometry | **unqualified** | `positive_definite` | 0 | `fit_not_converged`, `fit_boundary_diagnostics`, `d_ofv_cdf_above_chi_square`, `sir_final_resample_not_adequate` | — | 125 / 2000 candidates |
 <!-- outcomes:end -->
 
 How to read it:
@@ -216,8 +216,8 @@ How to read it:
     negative direction the objective, evaluated alone, **rises** on both sides (the S4 profile
     check). Where a block's conditional Hessian is nearly singular the Laplace objective is not
     locally quadratic, and a Hessian read there describes nothing a covariance could use.
-  - A geometry draw fails because `s20` has no Laplace term at it (issue #276), and it is counted
-    in the table above.
+  - A geometry draw fails because a subject has no Laplace term at it (issue #276); the failure
+    names the subject and is counted in the table above.
 - **Unavailable.** No method ended without a covariance in any scenario. The ridge reaches every
   metric that has a unit in every coordinate. The one matrix it cannot lift, a `real`-domain
   coordinate (no unit of its own) carrying no information, is refused by the fitters first
@@ -230,20 +230,20 @@ How to read it:
 | Scenario | Metric | Smallest eigenvalue | Its reference | Largest | Rank tolerance | + / − / 0 | Condition | Factors unregularized | Weakest direction (chart units) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
 | S0 | full observed Laplace Hessian | 45.73 | 45.73 | 5402 | 5.40e-07 | 8 / 0 / 0 | 118 | yes | +0.990 `omega_log_cholesky_1_0`, +0.139 `omega_log_cholesky_0_0` |
-| S0 | expected block-product information | 45.83 | — | 8.424e+04 | 8.42e-06 | 8 / 0 / 0 | 1.84e+03 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
+| S0 | expected block-product information | 45.83 | — | 5464 | 5.46e-07 | 8 / 0 / 0 | 119 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
 | S0 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 46.74 | 46.74 | 5401 | 5.40e-07 | 8 / 0 / 0 | 116 | yes | +1.000 `omega_log_cholesky_1_0` |
-| S1 | full observed Laplace Hessian | 8.151e-07 | 3.156e-13 | 5417 | 5.42e-07 | 8 / 0 / 1 | 6.65e+09 | yes | +0.902 `logit_F`, +0.306 `log_CL`, +0.306 `log_V` |
-| S1 | expected block-product information | 1.178e-13 | — | 7.711e+04 | 7.71e-06 | 8 / 0 / 1 | — | no | +0.902 `logit_F`, +0.306 `log_V`, +0.306 `log_CL` |
-| S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 8.151e-07 | 3.142e-13 | 5416 | 5.42e-07 | 8 / 0 / 1 | 6.64e+09 | yes | +0.902 `logit_F`, +0.306 `log_CL`, +0.306 `log_V` |
+| S1 | full observed Laplace Hessian | 1.277e-06 | -6.242e-13 | 5416 | 5.42e-07 | 8 / 0 / 1 | 4.24e+09 | yes | +0.906 `logit_F`, +0.299 `log_CL`, +0.299 `log_V` |
+| S1 | expected block-product information | 2.510e-14 | — | 5478 | 5.48e-07 | 8 / 0 / 1 | — | no | +0.906 `logit_F`, +0.299 `log_CL`, +0.299 `log_V` |
+| S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 1.277e-06 | -5.972e-13 | 5415 | 5.42e-07 | 8 / 0 / 1 | 4.24e+09 | yes | +0.906 `logit_F`, +0.299 `log_CL`, +0.299 `log_V` |
 | S2 | full observed Laplace Hessian | 1.765e-05 | 1.765e-05 | 5628 | 5.63e-07 | 11 / 0 / 0 | 3.19e+08 | yes | +1.000 `omega_log_cholesky_2_2` |
-| S2 | expected block-product information | 4.121e-11 | — | 8.435e+04 | 8.44e-06 | 10 / 0 / 1 | — | yes | +1.000 `omega_log_cholesky_2_2` |
+| S2 | expected block-product information | 4.121e-11 | — | 5684 | 5.68e-07 | 10 / 0 / 1 | — | yes | +1.000 `omega_log_cholesky_2_2` |
 | S2 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 1.765e-05 | 1.765e-05 | 5628 | 5.63e-07 | 11 / 0 / 0 | 3.19e+08 | yes | +1.000 `omega_log_cholesky_2_2` |
 | S3 | full observed Laplace Hessian | -270.2 | -270.2 | 4046 | 4.05e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
-| S3 | expected block-product information | 2.829e-13 | — | 1.643e+04 | 1.64e-06 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
+| S3 | expected block-product information | -2.274e-13 | — | 4690 | 4.69e-07 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
 | S3 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -270.2 | -270.2 | 4022 | 4.02e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
-| S4 | full observed Laplace Hessian | -6.443e+06 | -6.443e+06 | 2.472e+06 | 6.44e-04 | 7 / 3 / 0 | — | no | +0.681 `log_KEL`, +0.596 `omega_log_cholesky_1_0`, +0.388 `omega_log_cholesky_0_0`, +0.113 `log_KDEG` |
-| S4 | expected block-product information | 10.79 | — | 3.314e+04 | 3.31e-06 | 10 / 0 / 0 | 3.07e+03 | yes | +0.875 `omega_log_cholesky_1_1`, +0.428 `omega_log_cholesky_1_0`, -0.228 `omega_log_cholesky_0_0` |
-| S4 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -2.804e+06 | -2.804e+06 | 1.320e+06 | 2.80e-04 | 7 / 3 / 0 | — | no | +0.966 `log_KEL`, -0.246 `log_R0` |
+| S4 | full observed Laplace Hessian | -7.849e+06 | -7.849e+06 | 2.223e+06 | 7.85e-04 | 7 / 3 / 0 | — | no | +0.651 `log_KEL`, +0.608 `omega_log_cholesky_1_0`, +0.411 `omega_log_cholesky_0_0`, +0.107 `log_SIG_PROP`, -0.104 `log_R0` |
+| S4 | expected block-product information | 10.79 | — | 9146 | 9.15e-07 | 10 / 0 / 0 | 848 | yes | +0.875 `omega_log_cholesky_1_1`, +0.428 `omega_log_cholesky_1_0`, -0.228 `omega_log_cholesky_0_0` |
+| S4 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -3.201e+06 | -3.201e+06 | 1.267e+06 | 3.20e-04 | 6 / 4 / 0 | — | no | +0.957 `log_KEL`, -0.285 `log_R0` |
 <!-- spectra:end -->
 
 ## Telling a genuine non-estimable direction from a numerical defect or a ridge limit
@@ -282,7 +282,7 @@ five things:
 |---|---:|---:|---|
 | S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda) | 0.00276 | 0.02 | pass |
 | S1: along the straight weakest line the objective grows as step^4 (order from s = 0.01 to 0.1) | 3.99 | 4.0 | pass |
-| S1: objective is constant along the exact null curve (F, CL, V scaled together; max \|dObj\| up to step 0.3) | 6.04e-14 | 1e-09 | pass |
+| S1: objective is constant along the exact null curve (F, CL, V scaled together; max \|dObj\| up to step 0.3) | 7.46e-14 | 1e-09 | pass |
 | S3: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda) | 3.37e-05 | 0.02 | pass |
 | S3: objective falls on both sides of the fitted point along the negative direction (a saddle) | yes | True | pass |
 | S4: along the observed Hessian's negative direction the objective rises on both sides: it is not the objective's local curvature where a conditional Hessian is nearly singular | yes | True | pass |
@@ -293,7 +293,7 @@ five things:
 |---|---:|
 | objective along the weakest direction has the reported curvature | 2 / 2 |
 | category follows from spectrum and qualification | 25 / 25 |
-| a qualified report has a positive definite metric of full rank | 4 / 4 |
+| a qualified report has a positive definite metric of full rank | 5 / 5 |
 | eigenvalues agree with numpy.linalg.eigh | 25 / 25 |
 | inertia by the declared tolerance | 10 / 10 |
 | the smallest ridge leaves the weakest direction's variance where the unregularized metric puts it | 4 / 4 |
@@ -346,10 +346,10 @@ antisymmetric component is zero by symmetry and stays so.
 | Fit | Converged | Objective | KA | KE |
 |---|---|---:|---:|---:|
 | `rtr` | yes | 391.4926 | 1.083 | 0.1025 |
-| `bfgs` | yes | 1455.0930 | 1.092e-07 | 1.092e-07 |
-| `lbfgs` | yes | 391.4926 | 1.083 | 0.1025 |
+| `bfgs` | yes | 1455.0930 | 7.693e-11 | 7.693e-11 |
+| `lbfgs` | yes | 391.4926 | 0.1025 | 1.083 |
 | `natural_gradient` | yes | 391.4926 | 1.083 | 0.1025 |
-| `fisher` | yes | 1473.6582 | 0.001826 | 3.718e+43 |
+| `fisher` | yes | 1473.6582 | 2.469e-05 | 1.995e+20 |
 | tied model (`K = KA = KE`), `rtr` | yes | 639.7079 | 0.3279 | 0.3279 |
 | S3: full model from the tied optimum, `rtr` | yes | 639.7079 | 0.3279 | 0.3279 |
 <!-- symmetric-start:end -->
