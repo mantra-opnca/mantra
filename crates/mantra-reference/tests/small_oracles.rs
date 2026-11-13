@@ -195,3 +195,17 @@ fn gauss_hermite_moments_recover_an_off_centre_gaussian() {
     assert!((m[0] - 0.5).abs() < 1e-10, "{}", m[0]);
     assert!((c[0][0] - 1.0).abs() < 1e-9, "{}", c[0][0]);
 }
+
+/// A closed-form CDF or survival that rounds to zero has no logarithm: the reference says so
+/// rather than returning `-inf` (an exponential at its support's edge and far in its tail).
+#[test]
+fn a_tail_mass_that_rounds_to_zero_is_reported_not_logged() {
+    use mantra_model::DistributionFamily;
+    use mantra_reference::distributions::{reference_log_cdf, reference_log_sf};
+    let cdf = reference_log_cdf(DistributionFamily::Exponential, 0.0, &[1.0]).unwrap();
+    assert!(cdf.unwrap_err().contains("not representable"));
+    let sf = reference_log_sf(DistributionFamily::Exponential, 1.0e4, &[1.0]).unwrap();
+    assert!(sf.unwrap_err().contains("not representable"));
+    let inside = reference_log_sf(DistributionFamily::Exponential, 2.0, &[0.5]).unwrap();
+    assert!((inside.unwrap() + 1.0).abs() <= 1e-15);
+}

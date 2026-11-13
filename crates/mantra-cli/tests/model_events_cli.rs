@@ -109,9 +109,9 @@ fn a_command_not_taught_events_refuses_by_name() {
 
 /// Issue #326: a fit of a threshold trigger runs, and its result says how far each crossing at
 /// the estimates and modes is from the tangency band.
-#[test]
-fn a_fit_of_a_threshold_trigger_records_its_transversality() {
-    let events = temporary_path("threshold-events");
+/// Four subjects of the threshold fixture's own predictions, a few percent apart: data it fits.
+fn threshold_events(label: &str) -> PathBuf {
+    let events = temporary_path(label);
     let mut records = Vec::new();
     for subject in 1..=4 {
         records.push(
@@ -144,6 +144,12 @@ fn a_fit_of_a_threshold_trigger_records_its_transversality() {
         .to_string(),
     )
     .unwrap();
+    events
+}
+
+#[test]
+fn a_fit_of_a_threshold_trigger_records_its_transversality() {
+    let events = threshold_events("threshold-events");
     let output = temporary_path("threshold-fit");
     let result = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
@@ -251,4 +257,71 @@ fn simulate_checks_guard_reads_and_supplied_draws_by_name() {
     assert_eq!(at_three["simulated_observation"], 4.0);
     assert_eq!(report["model_events"][0]["subject"], "1");
     let _ = fs::remove_file(draws);
+}
+
+/// Issue #326, decision gate 6: a first-order fit's event summary says where its decisions are
+/// made, and the conditional law's names the subjects whose decisions differ between their modes
+/// and eta = 0 (here a list, possibly empty). `--guard-margin` is checked by name.
+#[test]
+fn first_order_fits_say_where_their_decisions_are_made() {
+    let events = threshold_events("first-order-events");
+    for (objective, conditional) in [
+        ("first-order-gaussian-continuous", false),
+        ("first-order-conditional-gaussian-continuous", true),
+    ] {
+        let output = temporary_path(objective);
+        let result = Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .current_dir(root())
+            .args(["fit", THRESHOLD])
+            .arg(&events)
+            .args([
+                "--population-objective",
+                objective,
+                "--optimizer",
+                "full-fisher-rao-trust-region",
+                "--max-iterations",
+                "2",
+                "--no-uncertainty",
+                "--output",
+            ])
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{objective}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let fitted: Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+        let summary = &fitted["model_events"];
+        let decisions = summary["decisions"].as_str().unwrap_or_default();
+        if conditional {
+            assert!(decisions.contains("decision_differences"), "{summary}");
+            assert!(summary["decision_differences"].is_array(), "{summary}");
+            assert_eq!(
+                summary["random_effects"],
+                "the conditional modes the result lists"
+            );
+        } else {
+            assert!(decisions.contains("eta = 0"), "{summary}");
+            assert!(summary.get("decision_differences").is_none(), "{summary}");
+        }
+        let _ = fs::remove_file(output);
+    }
+    for margin in ["0", "0.5"] {
+        let refused = Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .current_dir(root())
+            .args(["model-events", THRESHOLD])
+            .arg(&events)
+            .args(["--guard-margin", margin])
+            .output()
+            .unwrap();
+        assert!(!refused.status.success());
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            stderr.contains("--guard-margin must be positive and below 1e-2"),
+            "{stderr}"
+        );
+    }
+    let _ = fs::remove_file(events);
 }

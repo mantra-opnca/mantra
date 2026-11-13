@@ -2339,3 +2339,73 @@ fn a_crossing_just_after_a_jump_is_located() {
     assert!((located[0] - first).abs() <= 1e-8, "{located:?} {first}");
     assert!((located[1] - second).abs() <= 1e-8, "{located:?} {second}");
 }
+
+/// The leaf over a chain: `parent` fires once at the first dose (a record trigger with `each` and
+/// `once`), `child` follows its event 0 with a series `0.25 + j TRES` (`j = 0, 1, 2`), and the
+/// dynamics switch at the child's event 2, `tau = 1.5 + 0.25 + 2 TRES`, an anchored clock the leaf
+/// lowers to with every delay of the chain summed (issue #326).
+fn chained_amount(t: f64, eta: [f64; 2]) -> f64 {
+    let (k, tres) = rates(eta);
+    let tau = 1.75 + 2.0 * tres;
+    if t < tau {
+        10.0 * math::exp(-k * t)
+    } else {
+        10.0 * math::exp(-k * tau) * math::exp(-k * 2.0 * (t - tau))
+    }
+}
+
+#[test]
+fn a_reached_leaf_over_a_chain_of_rules_lowers_every_delay_in_it() {
+    fn retarget(value: &mut Value) {
+        match value {
+            Value::Object(map) if map.get("op") == Some(&json!("model_event_reached")) => {
+                map.insert("rule".into(), json!("child"));
+                map.insert("ordinal".into(), json!(2));
+            }
+            Value::Object(map) => map.values_mut().for_each(retarget),
+            Value::Array(items) => items.iter_mut().for_each(retarget),
+            _ => {}
+        }
+    }
+    let mut model: Value = serde_json::from_slice(REACHED).unwrap();
+    retarget(&mut model);
+    let breakpoint = |delay: Value| json!({"delay": delay, "unit": {"symbol": "h"}, "action": {"kind": "breakpoint"}});
+    let mut series = breakpoint(json!({"source": "literal", "value": 0.25}));
+    series["repeat"] = json!({"count": 3, "interval": {"source": "individual", "id": "TRES_i"}});
+    model["scientific_model"]["model_events"] = json!([
+        {"id": "parent", "lifecycle": "once",
+         "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                     "select": "each"},
+         "events": [breakpoint(json!({"source": "literal", "value": 1.5}))]},
+        {"id": "child", "trigger": {"kind": "event", "rule": "parent", "ordinal": 0},
+         "events": [series]}
+    ]);
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let rows =
+        simulate_subject_with_second_order_sensitivities(&plan, &subject(), &ETA, integrator())
+            .unwrap();
+    for row in rows {
+        let t = row.prediction.time;
+        let exact = chained_amount(t, ETA);
+        assert!(
+            (row.prediction.prediction - exact).abs() <= 2e-6 * exact,
+            "A({t}) = {} against {exact}",
+            row.prediction.prediction
+        );
+        let h = 1e-5;
+        for index in 0..2 {
+            let fd = (chained_amount(t, shifted(ETA, index, h))
+                - chained_amount(t, shifted(ETA, index, -h)))
+                / (2.0 * h);
+            let got = row.eta_gradient[index];
+            assert!(
+                (got - fd).abs() <= 5e-5 * (1.0 + fd.abs()),
+                "dA/dETA[{index}] at {t}: {got} against {fd}"
+            );
+        }
+    }
+}

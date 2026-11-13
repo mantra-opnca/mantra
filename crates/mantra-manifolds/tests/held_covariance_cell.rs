@@ -222,3 +222,31 @@ fn the_slice_does_not_depend_on_which_entry_is_solved() {
     assert_eq!(moved(&a).matrix()[2][0], m[2][0]);
     assert_eq!(moved(&b).matrix()[2][0], m[0][2]);
 }
+
+/// The factor's values alone are the values of its jets, entry for entry to a few rounding units
+/// (the jets carry the held entry's solve in their own order), the held cell's entry solved so that `(L L^T)_ij` is the held number; a coordinate vector of the wrong length is refused.
+#[test]
+fn factor_values_are_the_jets_values() {
+    let pattern = pattern(&[(1, 0), (2, 1)], &matrix());
+    let coordinates: Vec<f64> = (0..pattern.coordinate_count())
+        .map(|k| 0.3 * k as f64 - 0.4)
+        .collect();
+    let values = pattern.factor_values(&coordinates).unwrap();
+    let jets = pattern.factor_jets(&coordinates, false).unwrap();
+    for (row, jet_row) in values.iter().zip(&jets.lower) {
+        for (value, jet) in row.iter().zip(jet_row) {
+            assert!(
+                (value - jet).abs() <= 4.0 * f64::EPSILON * jet.abs(),
+                "{value} {jet}"
+            );
+        }
+    }
+    let cell = |i: usize, j: usize| (0..=j).map(|k| values[i][k] * values[j][k]).sum::<f64>();
+    assert!((cell(1, 0) - MATRIX[1][0]).abs() <= 1e-15, "{}", cell(1, 0));
+    assert!((cell(2, 1) - MATRIX[2][1]).abs() <= 1e-15, "{}", cell(2, 1));
+    let message = pattern
+        .factor_values(&coordinates[1..])
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("coordinate count mismatch"), "{message}");
+}
