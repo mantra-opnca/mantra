@@ -1717,8 +1717,8 @@
    "working_tree_dirty": false
   },
   "validation/model_events/structured/reports/structured_recovery.json": {
-   "finished": "2026-11-13T14:10:06Z",
-   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "finished": "2026-11-14T20:42:57Z",
+   "head": "f1dfe50ac80db43bca92aedb51a93a8bb6949974",
    "recipe": "model-events-structured-recovery",
    "working_tree_dirty": false
   },

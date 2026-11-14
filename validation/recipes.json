@@ -1240,11 +1240,11 @@
    "seconds": 967.6
   },
   "model-events-structured-recovery": {
-   "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
+   "head": "f1dfe50ac80db43bca92aedb51a93a8bb6949974",
    "reports": [
     "validation/model_events/structured/reports/structured_recovery.json"
    ],
-   "seconds": 419.5
+   "seconds": 625.0
   },
   "nca-check-comparison": {
    "head": "46faebb52d0d73ae23481e2bf0341e98e7591146",
@@ -1478,11 +1478,11 @@
    "seconds": 459.9
   },
   "structured-optimizers": {
-   "head": "dfc0496c6ab0b7e5af44660bde7fd11d1cbfe6a4",
+   "head": "f1dfe50ac80db43bca92aedb51a93a8bb6949974",
    "reports": [
     "validation/structured_optimizers/reports/structured_optimizers.json"
    ],
-   "seconds": 333.1
+   "seconds": 333.7
   },
   "tui-stage0-measure": {
    "head": "5ee21e21bafdf625e96720a8b6fc4ea34aeec3b9",

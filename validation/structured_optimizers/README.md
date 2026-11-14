@@ -7,7 +7,7 @@ exactly where it reaches `rtr`'s optimum on that structure's acceptance cohort, 
 name, with the measured reason, everywhere else.
 
 <!-- stamp:start -->
-Computed at `dfc0496c6a` (clean tree), 14 threads, a budget of 600 iterations, objective agreement 0.0001 nats.
+Computed at `f1dfe50ac8` (clean tree), 14 threads, a budget of 600 iterations, objective agreement 0.0001 nats.
 <!-- stamp:end -->
 
 <!-- outcome:start -->
@@ -84,46 +84,46 @@ Converged at a worse point: `fisher` on `occasion` (+0.94 nats, `IOV_CL[0]` 13 c
 <!-- runs:start -->
 | structure | optimizer | listed | converged | objective − rtr | largest chart difference | iterations | final gradient norm | wall (s) |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| `occasion` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 15 | 2.98e-07 | 0.09 |
-| `occasion` | `natural-gradient` | yes | yes | +1.45e-08 | 3.34e-05 | 548 | 9.85e-04 | 1.81 |
-| `occasion` | `fisher` | **no** | yes | +9.37e-01 | 1.34e+01 | 440 | 9.89e-04 | 1.43 |
-| `occasion` | `euclidean` | **no** | **no** | +1.97e-04 | 1.69e-02 | 600 | 1.78e-01 | 3.69 |
-| `occasion` | `bfgs` | yes | yes | +4.92e-12 | 2.61e-07 | 22 | 5.09e-05 | 0.08 |
-| `occasion` | `lbfgs` | yes | yes | +1.69e-10 | 1.39e-05 | 27 | 4.27e-04 | 0.09 |
-| `occasion` | `rbfgs` | **no** | yes | +9.37e-01 | 1.28e+02 | 16 | 1.55e-04 | 0.07 |
-| `occasion` | `gage` | yes | yes | +6.03e-12 | 2.33e-07 | 22 | 2.57e-08 | 0.07 |
-| `occasion` | `cma-es` | yes | yes | +2.74e-12 | 4.05e-07 | 17 | 1.90e-06 | 0.05 |
-| `occasion` | `multistart` | yes | yes | -7.11e-15 | 2.64e-12 | 15 | 2.98e-07 | 0.21 |
-| `group` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 9 | 4.14e-06 | 0.03 |
-| `group` | `natural-gradient` | **no** | **no** | +4.79e-04 | 1.01e-02 | 600 | 1.29e-01 | 2.02 |
-| `group` | `fisher` | **no** | **no** | +4.72e-04 | 1.00e-02 | 600 | 1.28e-01 | 2.03 |
-| `group` | `euclidean` | **no** | **no** | +2.97e-04 | 1.45e-02 | 600 | 2.42e-01 | 18.62 |
-| `group` | `bfgs` | yes | yes | +2.69e-12 | 7.39e-08 | 17 | 1.58e-04 | 0.16 |
-| `group` | `lbfgs` | yes | yes | +1.61e-11 | 4.89e-07 | 23 | 9.91e-05 | 0.11 |
-| `group` | `rbfgs` | yes | yes | +1.46e-09 | 1.12e-05 | 18 | 4.54e-04 | 0.07 |
-| `group` | `gage` | yes | yes | -7.32e-12 | 2.09e-08 | 10 | 1.00e-07 | 0.04 |
-| `group` | `cma-es` | yes | yes | -6.32e-12 | 1.08e-07 | 9 | 8.70e-06 | 0.04 |
-| `group` | `multistart` | yes | yes | -6.93e-12 | 2.16e-08 | 9 | 1.96e-08 | 0.14 |
-| `group_occasion` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 9 | 3.70e-06 | 0.07 |
-| `group_occasion` | `natural-gradient` | **no** | **no** | +2.22e-03 | 2.75e-02 | 600 | 1.80e-01 | 4.09 |
-| `group_occasion` | `fisher` | **no** | **no** | +2.12e-03 | 2.69e-02 | 600 | 1.76e-01 | 4.12 |
-| `group_occasion` | `euclidean` | **no** | **no** | +2.14e-02 | 1.23e-01 | 600 | 4.71e+00 | 34.88 |
-| `group_occasion` | `bfgs` | yes | yes | -5.03e-12 | 7.91e-08 | 36 | 2.40e-04 | 0.42 |
-| `group_occasion` | `lbfgs` | yes | yes | +4.18e-11 | 5.75e-06 | 31 | 7.27e-04 | 0.27 |
-| `group_occasion` | `rbfgs` | **no** | yes | +9.81e-01 | 3.21e+01 | 19 | 9.36e-04 | 0.14 |
-| `group_occasion` | `gage` | yes | yes | +5.68e-13 | 1.45e-07 | 11 | 7.74e-07 | 0.11 |
-| `group_occasion` | `cma-es` | yes | yes | -1.63e-12 | 8.20e-08 | 18 | 1.00e-06 | 0.15 |
-| `group_occasion` | `multistart` | yes | yes | -5.07e-12 | 7.15e-08 | 10 | 1.35e-06 | 0.29 |
-| `group_chain` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 12 | 1.56e-07 | 0.09 |
-| `group_chain` | `natural-gradient` | **no** | **no** | +3.88e-01 | 6.18e+01 | 600 | 6.54e-01 | 4.55 |
-| `group_chain` | `fisher` | **no** | **no** | +1.51e-02 | 7.33e-02 | 600 | 6.39e-01 | 4.52 |
-| `group_chain` | `euclidean` | **no** | **no** | +8.54e-02 | 4.72e-01 | 600 | 4.08e+00 | 35.95 |
-| `group_chain` | `bfgs` | yes | yes | -5.26e-13 | 9.64e-08 | 25 | 1.48e-04 | 0.38 |
-| `group_chain` | `lbfgs` | yes | yes | +9.31e-10 | 1.66e-05 | 35 | 3.91e-04 | 0.37 |
-| `group_chain` | `rbfgs` | yes | yes | +8.47e-09 | 3.55e-05 | 18 | 5.29e-04 | 0.15 |
-| `group_chain` | `gage` | yes | yes | +4.16e-11 | 2.25e-07 | 12 | 6.62e-06 | 0.10 |
-| `group_chain` | `cma-es` | yes | yes | +2.29e-12 | 6.11e-08 | 13 | 1.16e-06 | 0.10 |
-| `group_chain` | `multistart` | yes | yes | +1.42e-14 | 7.72e-11 | 12 | 1.56e-07 | 0.41 |
+| `occasion` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 15 | 2.98e-07 | 0.12 |
+| `occasion` | `natural-gradient` | yes | yes | +1.45e-08 | 3.34e-05 | 548 | 9.85e-04 | 2.94 |
+| `occasion` | `fisher` | **no** | yes | +9.37e-01 | 1.34e+01 | 440 | 9.89e-04 | 2.37 |
+| `occasion` | `euclidean` | **no** | **no** | +1.97e-04 | 1.69e-02 | 600 | 1.78e-01 | 5.87 |
+| `occasion` | `bfgs` | yes | yes | +1.54e-12 | 3.16e-07 | 30 | 1.04e-04 | 0.15 |
+| `occasion` | `lbfgs` | yes | yes | +6.60e-12 | 6.90e-07 | 28 | 5.65e-05 | 0.15 |
+| `occasion` | `rbfgs` | **no** | yes | +9.37e-01 | 1.28e+02 | 16 | 1.55e-04 | 0.10 |
+| `occasion` | `gage` | yes | yes | +6.03e-12 | 2.33e-07 | 22 | 2.57e-08 | 0.12 |
+| `occasion` | `cma-es` | yes | yes | +2.74e-12 | 4.05e-07 | 17 | 1.90e-06 | 0.08 |
+| `occasion` | `multistart` | yes | yes | -7.11e-15 | 2.64e-12 | 15 | 2.98e-07 | 0.35 |
+| `group` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 9 | 4.14e-06 | 0.06 |
+| `group` | `natural-gradient` | **no** | **no** | +4.79e-04 | 1.01e-02 | 600 | 1.29e-01 | 3.35 |
+| `group` | `fisher` | **no** | **no** | +4.72e-04 | 1.00e-02 | 600 | 1.28e-01 | 3.34 |
+| `group` | `euclidean` | **no** | **no** | +2.97e-04 | 1.45e-02 | 600 | 2.42e-01 | 31.68 |
+| `group` | `bfgs` | yes | yes | +1.86e-11 | 1.89e-06 | 34 | 3.96e-04 | 0.19 |
+| `group` | `lbfgs` | yes | yes | +5.08e-11 | 1.28e-06 | 32 | 2.56e-04 | 0.21 |
+| `group` | `rbfgs` | yes | yes | +1.46e-09 | 1.12e-05 | 18 | 4.54e-04 | 0.11 |
+| `group` | `gage` | yes | yes | -7.32e-12 | 2.09e-08 | 10 | 1.00e-07 | 0.07 |
+| `group` | `cma-es` | yes | yes | -6.32e-12 | 1.08e-07 | 9 | 8.70e-06 | 0.06 |
+| `group` | `multistart` | yes | yes | -6.93e-12 | 2.16e-08 | 9 | 1.96e-08 | 0.23 |
+| `group_occasion` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 9 | 3.70e-06 | 0.10 |
+| `group_occasion` | `natural-gradient` | **no** | **no** | +2.22e-03 | 2.75e-02 | 600 | 1.80e-01 | 6.47 |
+| `group_occasion` | `fisher` | **no** | **no** | +2.12e-03 | 2.69e-02 | 600 | 1.76e-01 | 6.54 |
+| `group_occasion` | `euclidean` | **no** | **no** | +2.14e-02 | 1.23e-01 | 600 | 4.71e+00 | 56.87 |
+| `group_occasion` | `bfgs` | yes | yes | +1.52e-09 | 2.07e-05 | 41 | 8.51e-04 | 0.43 |
+| `group_occasion` | `lbfgs` | yes | yes | +3.07e-09 | 2.64e-05 | 27 | 6.12e-04 | 0.38 |
+| `group_occasion` | `rbfgs` | **no** | yes | +9.81e-01 | 3.21e+01 | 19 | 9.36e-04 | 0.24 |
+| `group_occasion` | `gage` | yes | yes | +5.68e-13 | 1.45e-07 | 11 | 7.74e-07 | 0.18 |
+| `group_occasion` | `cma-es` | yes | yes | -1.63e-12 | 8.20e-08 | 18 | 1.00e-06 | 0.24 |
+| `group_occasion` | `multistart` | yes | yes | -5.07e-12 | 7.15e-08 | 10 | 1.35e-06 | 0.46 |
+| `group_chain` | `rtr` | reference | yes | +0.00e+00 | 0.00e+00 | 12 | 1.56e-07 | 0.13 |
+| `group_chain` | `natural-gradient` | **no** | **no** | +3.88e-01 | 6.18e+01 | 600 | 6.54e-01 | 6.71 |
+| `group_chain` | `fisher` | **no** | **no** | +1.51e-02 | 7.33e-02 | 600 | 6.39e-01 | 6.71 |
+| `group_chain` | `euclidean` | **no** | **no** | +8.54e-02 | 4.72e-01 | 600 | 4.08e+00 | 55.36 |
+| `group_chain` | `bfgs` | yes | yes | +3.79e-12 | 8.72e-07 | 49 | 2.51e-04 | 0.54 |
+| `group_chain` | `lbfgs` | yes | yes | +1.01e-09 | 1.27e-05 | 38 | 6.83e-04 | 0.51 |
+| `group_chain` | `rbfgs` | yes | yes | +8.47e-09 | 3.55e-05 | 18 | 5.29e-04 | 0.22 |
+| `group_chain` | `gage` | yes | yes | +4.16e-11 | 2.25e-07 | 12 | 6.62e-06 | 0.15 |
+| `group_chain` | `cma-es` | yes | yes | +2.29e-12 | 6.11e-08 | 13 | 1.16e-06 | 0.16 |
+| `group_chain` | `multistart` | yes | yes | +1.42e-14 | 7.72e-11 | 12 | 1.56e-07 | 0.63 |
 <!-- runs:end -->
 
 ## Reproduce

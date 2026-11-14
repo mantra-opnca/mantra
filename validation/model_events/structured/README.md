@@ -75,6 +75,23 @@ model-events-structured-recovery`.
 | group_chain | 3269 | SIGMA_PROP | 0.1 | 0.09961 | 0.0035 | -0.11 | yes | 80 |
 
 40 subjects per replicate, 4 replicate(s) per structure, each fitted by its structure's own `rtr` fitter: 19 of 20 fits converged (group_occasion seed 3268 stopped when its trust region collapsed after 75 iterations with the gradient norm at 0.001, its estimates within the bound). Every |z| is at most 3, each against the estimate's own reported SE: `K`'s and `TRES`'s on the log scale, `SIGMA_PROP`'s on its natural scale.
+
+| structure | seed | optimizer | converged | iterations | objective - rtr (nats) | wall time (s) |
+|---|---:|---|---|---:|---:|---:|
+| occasion | 3266 | `bfgs` | yes | 25 | -1.0e-07 | 2.2 |
+| occasion | 3266 | `lbfgs` | yes | 25 | -2.3e-07 | 2.2 |
+| period | 3266 | `bfgs` | yes | 47 | +1.8e-07 | 8.8 |
+| period | 3266 | `lbfgs` | yes | 47 | +2.4e-06 | 8.7 |
+| group | 3266 | `bfgs` | yes | 27 | -1.6e-09 | 5.5 |
+| group | 3266 | `lbfgs` | yes | 23 | -4.6e-08 | 5.1 |
+| group | 3266 | `rbfgs` | yes | 22 | +1.9e-09 | 10.4 |
+| group_occasion | 3266 | `bfgs` | yes | 32 | -1.2e-08 | 18.9 |
+| group_occasion | 3266 | `lbfgs` | yes | 27 | +4.7e-07 | 18.3 |
+| group_chain | 3266 | `bfgs` | yes | 51 | -2.1e-06 | 44.2 |
+| group_chain | 3266 | `lbfgs` | yes | 41 | +3.4e-05 | 40.1 |
+| group_chain | 3266 | `rbfgs` | yes | 28 | -2.6e-06 | 61.2 |
+
+Each line search the structure's fitter lists, fitted to the first replicate from the same start (issue #331): every fit converged to `rtr`'s objective within 0.0001 nats.
 <!-- model-events-structured-recovery:end -->
 
 <!-- evidence-tier: full -->
