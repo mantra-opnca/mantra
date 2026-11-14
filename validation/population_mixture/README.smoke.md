@@ -7,7 +7,7 @@
 |---|---|---|---|
 | Truth | 2.00 | 8.00 | 6.00 |
 | Rtr (from exact shared midpoint) | 2.023 | 7.980 | 5.956 |
-| Lbfgs (from a slightly perturbed start) | 2.032 | 7.988 | 5.956 |
+| Lbfgs (from a slightly perturbed start) | 2.025 | 7.972 | 5.947 |
 | Naive single-class control | 4.015 (shared) | — | none: one clearance, at the classes' geometric mean (4.00) |
 
 `MixtureWeights::Fit` recovers `w_slow = 0.300` from a misspecified 0.5 starting guess, against a true split of 0.3/0.7.
@@ -17,7 +17,7 @@
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
 | Rtr, two-class | yes | gradient tolerance | 26 of 60 | 7 | -60.888 | 8.4e-06 | 2.7e-13 |
-| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.659 | 6.9e+00 | 2.0e-04 |
+| Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.610 | 9.4e+00 | 2.7e-04 |
 | Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
 | Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 1.3e-06 | 1.2e-10 |
 

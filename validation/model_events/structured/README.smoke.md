@@ -22,6 +22,12 @@
 | group_chain | 3266 | SIGMA_PROP | 0.1 | 0.09924 | 0.0035 | -0.22 | yes | 80 |
 
 40 subjects per replicate, 1 replicate(s) per structure, each fitted by its structure's own `rtr` fitter: 5 of 5 fits converged. Every |z| is at most 3, each against the estimate's own reported SE: `K`'s and `TRES`'s on the log scale, `SIGMA_PROP`'s on its natural scale.
+
+| structure | seed | optimizer | converged | iterations | objective - rtr (nats) |
+|---|---:|---|---|---:|---:|
+| group | 3266 | `bfgs` | yes | 27 | -1.6e-09 |
+
+Each line search the structure's fitter lists, fitted to the first replicate from the same start (issue #331): every fit converged to `rtr`'s objective within 0.0001 nats.
 <!-- model-events-structured-recovery:end -->
 
 <!-- evidence-tier: smoke -->

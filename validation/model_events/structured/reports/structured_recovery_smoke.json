@@ -19,6 +19,7 @@
     "omega_ETA_T": 0.015,
     "kappa": 0.05
   },
+  "agreement": 0.0001,
   "structures": {
     "occasion": [
       {
@@ -160,5 +161,17 @@
         }
       }
     ]
-  }
+  },
+  "line_searches": [
+    {
+      "structure": "group",
+      "seed": 3266,
+      "optimizer": "bfgs",
+      "converged": true,
+      "stop": "converged",
+      "iterations": 27,
+      "objective_minus_rtr": -1.610089839232387e-09,
+      "wall_seconds": 17.836522415746003
+    }
+  ]
 }

@@ -109,9 +109,9 @@ Outcome: **selected** c2 (selection; stop `completed`). The decision recorded 2 
 | Candidate | Status | Objective (nats) | AIC | BIC | Held-out (nats) | k | Trials | Why |
 |---|---|---:|---:|---:|---:|---:|---|---|
 | c1 | eligible_not_selected | -57.8124 | -93.6247 | -55.3377 | -42.2360001 | 11 | full:completed x1, score0:completed x1, score1:completed x1, score2:completed x1, train0:completed x1, train1:completed x1, train2:completed x1 |  |
-| c2 | selected | -57.8124 | -93.6247 | -55.3377 | -42.2360194 | 11 | full:completed x1, score0:completed x1, score1:completed x1, score2:completed x1, train0:completed x1, train1:completed x1, train2:completed x1 |  |
+| c2 | selected | -57.8124 | -93.6247 | -55.3377 | -42.2360271 | 11 | full:completed x1, score0:completed x1, score1:completed x1, score2:completed x1, train0:completed x1, train1:completed x1, train2:completed x1 |  |
 | c3 | ineligible | -53.7031 | -81.4061 | -36.1578 | -41.8384875 | 13 | full:completed x1, score0:completed x1, score1:completed x1, score2:completed x1, train0:completed x1, train1:completed x1, train2:completed x1 | failed converged (false) |
-| c4 | ineligible | -57.8125 | -89.6250 | -44.3767 |  | 13 | full:completed x1, train0:completed x1 | failed metric held_out_objective (held-out fold 0: the training fit <attempt> did not converge and the protocol scores only converged training fits) |
+| c4 | ineligible | -57.8153 | -89.6306 | -44.3823 |  | 13 | full:completed x1, train0:completed x1 | failed converged (false), metric held_out_objective (held-out fold 0: the training fit <attempt> did not converge and the protocol scores only converged training fits) |
 | c5 | failed |  |  |  |  | 0 | full:failed x1 | the full-data attempt <attempt> failed: numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite |
 | c6 | failed |  |  |  |  | 0 | full:failed x1 | the full-data attempt <attempt> failed: numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite |
 <!-- sweep:end -->

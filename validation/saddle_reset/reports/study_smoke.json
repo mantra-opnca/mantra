@@ -1641,7 +1641,7 @@
       }
     }
   ],
-  "head": "e43b41e4ab5008a651ce08ce2bf7a0aca4054d7e",
+  "head": "d1fdd716ef77d3e91120a48008f7dacdbbda44b1",
   "max_iterations": 200,
   "mode": "smoke",
   "s3": {
@@ -2290,17 +2290,17 @@
         }
       },
       {
-        "KA": 0.10254332392744586,
-        "KE": 1.082811932371924,
+        "KA": 0.10254332550379891,
+        "KE": 1.0828119288087596,
         "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
-        "objective_relative_difference": 1.7645606361765998e-11,
+        "objective_relative_difference": 4.148268921456234e-12,
         "optimizer": "bfgs",
-        "prediction_relative_difference": 1.4794005711451422e-8,
-        "rate_relative_difference": 3.219602463473991e-9,
+        "prediction_relative_difference": 1.1508472575922894e-7,
+        "rate_relative_difference": 1.7542528365023163e-8,
         "with_escape": {
           "converged": true,
-          "iterations": 22,
-          "objective": 391.4925737877485,
+          "iterations": 28,
+          "objective": 391.4925737962806,
           "saddle_audit": {
             "audits": [
               {
@@ -2352,7 +2352,7 @@
                 "resumed": {
                   "converged": true,
                   "first_iteration": 1,
-                  "iterations": 21,
+                  "iterations": 27,
                   "stop": "plateau"
                 },
                 "smallest_eigenvalue": -270.20988208684196,
@@ -2382,58 +2382,58 @@
                 "witness_curvature": -270.2098820868417
               },
               {
-                "anchor_iteration": 22,
+                "anchor_iteration": 28,
                 "classification": "no_negative_curvature_to_tolerance",
                 "cluster_size": 1,
-                "curvature_allowance": 5.94792696076372e-7,
-                "curvature_tolerance": 3.907757673005108e-8,
+                "curvature_allowance": 5.947929894253859e-7,
+                "curvature_tolerance": 1.1460315363365225e-8,
                 "detail": null,
                 "direction": [
                   {
                     "coordinate": "log_KA",
-                    "value": -0.0045429068458946965
+                    "value": -0.004543048906925458
                   },
                   {
                     "coordinate": "log_KE",
-                    "value": 0.006018156592555114
+                    "value": 0.006018308440648931
                   },
                   {
                     "coordinate": "log_A",
-                    "value": -0.0025407534690446206
+                    "value": -0.0025407040915307426
                   },
                   {
                     "coordinate": "omega_log_cholesky_0_0",
-                    "value": 0.966912071697416
+                    "value": 0.966910778528292
                   },
                   {
                     "coordinate": "log_SIGMA_ADD",
-                    "value": -0.12016190435041456
+                    "value": -0.12016410944458146
                   },
                   {
                     "coordinate": "log_SIGMA_PROP",
-                    "value": 0.2248974226377864
+                    "value": 0.22490179781421246
                   }
                 ],
                 "eigenvalues": [
-                  5947.706658446475,
-                  1525.346095513326,
-                  635.3716293808842,
-                  573.7483638064157,
-                  86.95109927509124,
-                  83.18832696275817
+                  5947.709490595733,
+                  1525.3476041045285,
+                  635.3718298844512,
+                  573.7483593799703,
+                  86.95112867245615,
+                  83.18843668616975
                 ],
-                "gradient_metric_norm": 2.6576860983819756e-6,
+                "gradient_metric_norm": 0.00010338283153067175,
                 "metric_usable": true,
-                "objective": 391.4925737877485,
-                "objective_allowance": 9.76939418251277e-9,
+                "objective": 391.4925737962806,
+                "objective_allowance": 2.8650788408413064e-9,
                 "reset_accepted": false,
                 "resumed": null,
-                "smallest_eigenvalue": 83.18832696275817,
+                "smallest_eigenvalue": 83.18843668616975,
                 "stationary": true,
                 "tied_sign": false,
                 "trials": [],
                 "trigger": "plateau",
-                "witness_curvature": 83.18832696275821
+                "witness_curvature": 83.18843668616978
               }
             ],
             "final_stop": "plateau",
@@ -2445,26 +2445,32 @@
           "trace": [
             639.707868552256,
             544.7944062731224,
-            517.3668686739331,
-            468.26206830431846,
-            467.76960905615107,
-            467.20881272383536,
-            466.118466213956,
-            465.1591388497353,
-            444.37010445140703,
-            411.16138919090696,
-            407.77764808311423,
-            396.18549556940803,
-            394.16626312766397,
-            391.9409203698106,
-            391.64005438174826,
-            391.5058908432432,
-            391.4954892505331,
-            391.4926533823421,
-            391.4925990236758,
-            391.49257409491713,
-            391.49257380368147,
-            391.4925737946697
+            516.5850361295213,
+            480.6457991001031,
+            431.9493957202611,
+            408.0317899592859,
+            394.26867687642687,
+            392.1593877457594,
+            391.69352483664335,
+            391.62542685466485,
+            391.5621917719877,
+            391.5526515297319,
+            391.5336302369948,
+            391.5291048373798,
+            391.5220435417624,
+            391.51209102882007,
+            391.49987453906965,
+            391.49378310836926,
+            391.4927248530742,
+            391.492658831507,
+            391.49265301900925,
+            391.4926427421386,
+            391.4926223215068,
+            391.49259588871126,
+            391.4925784038836,
+            391.49257412990323,
+            391.49257380178176,
+            391.4925737962808
           ]
         },
         "without_audit": {
@@ -2478,17 +2484,17 @@
         }
       },
       {
-        "KA": 0.10254332603392209,
-        "KE": 1.0828119217092624,
+        "KA": 0.10254332367180954,
+        "KE": 1.0828119303841561,
         "nearest_reference": "KA = 0.1, KE = 1 (rtr)",
-        "objective_relative_difference": 5.751443456610831e-11,
+        "objective_relative_difference": 9.447947452543125e-13,
         "optimizer": "lbfgs",
-        "prediction_relative_difference": 1.0954411863376742e-7,
-        "rate_relative_difference": 2.271227674366022e-8,
+        "prediction_relative_difference": 2.8880963824318558e-8,
+        "rate_relative_difference": 5.055348713042883e-9,
         "with_escape": {
           "converged": true,
-          "iterations": 24,
-          "objective": 391.49257377214013,
+          "iterations": 23,
+          "objective": 391.4925737950265,
           "saddle_audit": {
             "audits": [
               {
@@ -2540,8 +2546,8 @@
                 "resumed": {
                   "converged": true,
                   "first_iteration": 1,
-                  "iterations": 23,
-                  "stop": "plateau"
+                  "iterations": 22,
+                  "stop": "noise_floor"
                 },
                 "smallest_eigenvalue": -270.20988208684196,
                 "stationary": true,
@@ -2570,61 +2576,61 @@
                 "witness_curvature": -270.2098820868417
               },
               {
-                "anchor_iteration": 24,
+                "anchor_iteration": 23,
                 "classification": "no_negative_curvature_to_tolerance",
                 "cluster_size": 1,
-                "curvature_allowance": 5.947927123771947e-7,
-                "curvature_tolerance": 1.0151666174351703e-7,
+                "curvature_allowance": 5.947927850159679e-7,
+                "curvature_tolerance": 1.1460087989689782e-8,
                 "detail": null,
                 "direction": [
                   {
                     "coordinate": "log_KA",
-                    "value": 0.004542865071393252
+                    "value": -0.0045429546729462665
                   },
                   {
                     "coordinate": "log_KE",
-                    "value": -0.006018108559700375
+                    "value": 0.006018207394598512
                   },
                   {
                     "coordinate": "log_A",
-                    "value": 0.0025408941815715925
+                    "value": -0.002540730498867511
                   },
                   {
                     "coordinate": "omega_log_cholesky_0_0",
-                    "value": -0.9669124947172492
+                    "value": 0.9669116141039048
                   },
                   {
                     "coordinate": "log_SIGMA_ADD",
-                    "value": 0.12016119749818154
+                    "value": -0.12016267301237282
                   },
                   {
                     "coordinate": "log_SIGMA_PROP",
-                    "value": -0.22489598213070228
+                    "value": 0.22489897722450938
                   }
                 ],
                 "eigenvalues": [
-                  5947.706690599107,
-                  1525.3461423888573,
-                  635.3716397751506,
-                  573.7483256651896,
-                  86.9511227397726,
-                  83.18832139787075
+                  5947.70729983826,
+                  1525.3465694004076,
+                  635.3716672067306,
+                  573.7483388742331,
+                  86.95110833712494,
+                  83.1883657823752
                 ],
-                "gradient_metric_norm": 0.00029101232123353006,
+                "gradient_metric_norm": 0.00004233684391740821,
                 "metric_usable": true,
-                "objective": 391.4925737721401,
-                "objective_allowance": 2.537916543587926e-8,
+                "objective": 391.4925737950265,
+                "objective_allowance": 2.8650219974224456e-9,
                 "reset_accepted": false,
                 "resumed": null,
-                "smallest_eigenvalue": 83.18832139787075,
+                "smallest_eigenvalue": 83.1883657823752,
                 "stationary": true,
                 "tied_sign": false,
                 "trials": [],
-                "trigger": "plateau",
-                "witness_curvature": 83.18832139787074
+                "trigger": "noise_floor",
+                "witness_curvature": 83.1883657823752
               }
             ],
-            "final_stop": "plateau",
+            "final_stop": "noise_floor",
             "first_stop": "plateau",
             "outcome": "no_negative_curvature_to_tolerance",
             "resets_accepted": 1,
@@ -2633,28 +2639,27 @@
           "trace": [
             639.707868552256,
             544.7944062731224,
-            517.3668686739331,
-            480.82914313174405,
-            397.85320365322485,
-            393.03147654892683,
-            391.6736661613782,
-            391.59898754903384,
-            391.5700077846672,
-            391.55313756409583,
-            391.5433361668776,
-            391.5186779820576,
-            391.49451619023074,
-            391.4940178783684,
-            391.4926456664801,
-            391.49260373004836,
-            391.49259751841896,
-            391.49258624170346,
-            391.4925754052902,
-            391.4925748902828,
-            391.4925738783033,
-            391.49257379889207,
-            391.4925737958913,
-            391.49257379465456
+            516.5850361295213,
+            480.6457991001031,
+            433.64805865463575,
+            407.02998740911585,
+            393.57742241950126,
+            392.11386446725766,
+            391.6096985331227,
+            391.59221261093995,
+            391.52934811174265,
+            391.498929028316,
+            391.4936911222222,
+            391.49270661948054,
+            391.4926657711439,
+            391.4926450613601,
+            391.49263536884223,
+            391.49261644509596,
+            391.49259217454073,
+            391.492575366221,
+            391.4925738370691,
+            391.49257379554257,
+            391.4925737950265
           ]
         },
         "without_audit": {

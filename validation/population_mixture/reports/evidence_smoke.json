@@ -145,20 +145,20 @@
   },
   "two_class_recovery": {
     "lbfgs": {
-      "cl_fast": 7.988266803509272,
-      "cl_slow": 2.0322977636259503,
+      "cl_fast": 7.9720931947589575,
+      "cl_slow": 2.025143315689587,
       "converged": false,
       "fit": {
         "boundary_diagnostics": [],
         "converged": false,
-        "final_gradient_norm": 6.877543593226705,
+        "final_gradient_norm": 9.44704903248311,
         "final_trust_region_radius": null,
         "iterations": 60,
         "max_iterations": 60,
-        "objective": -60.65874518155046,
-        "omega_cl": 0.005374283752201206,
-        "omega_eigenvalue_ratio": 27.653426364474374,
-        "omega_min_eigenvalue": 0.00020450540530006863,
+        "objective": -60.6098579700636,
+        "omega_cl": 0.003997485539449551,
+        "omega_eigenvalue_ratio": 15.683907987571892,
+        "omega_min_eigenvalue": 0.0002676147201375678,
         "rejected_steps": 0,
         "termination": "iteration_budget"
       }

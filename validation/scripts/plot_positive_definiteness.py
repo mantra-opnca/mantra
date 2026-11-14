@@ -685,7 +685,8 @@ for section, title, what in (
         a("")
     if section == "real_units":
         a("The four optimizers that step in a metric give the same fit in every unit, iteration for "
-          "iteration. `Bfgs` and `Lbfgs` step in the chart's own coordinates with an identity start, so "
+          "iteration. `Bfgs` and `Lbfgs` step in the chart's own coordinates, from the gradient scaled "
+          "to at most one chart unit and then a scaled identity (issue #331), so "
           "their path depends on the units by construction; that is what a Euclidean quasi-Newton "
           "method is, and it is shown here, not gated.\n")
 evaluations = units["eta_units"]["evaluation_at_the_start"]

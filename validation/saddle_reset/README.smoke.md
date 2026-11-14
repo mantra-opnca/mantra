@@ -33,8 +33,8 @@
 |---|---:|---:|---|---|---:|---|---:|---:|---:|
 | `rtr` | 639.70787 (1) | 391.4925738 (10) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 7.2e-13 | 3.0e-09 | 6.1e-09 |
 | `rbfgs` | 639.70787 (1) | 391.492574 (14) | yes | `not_stationary` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 6.2e-10 | 5.4e-06 | 1.5e-05 |
-| `bfgs` | 639.70787 (1) | 391.4925738 (22) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 1.8e-11 | 3.2e-09 | 1.5e-08 |
-| `lbfgs` | 639.70787 (1) | 391.4925738 (24) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 5.8e-11 | 2.3e-08 | 1.1e-07 |
+| `bfgs` | 639.70787 (1) | 391.4925738 (28) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 4.1e-12 | 1.8e-08 | 1.2e-07 |
+| `lbfgs` | 639.70787 (1) | 391.4925738 (23) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 9.4e-13 | 5.1e-09 | 2.9e-08 |
 | `natural-gradient` | 639.70787 (1) | 391.4925738 (185) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 4.2e-13 | 1.2e-09 | 4.2e-08 |
 | `fisher` | 639.70787 (1) | 391.4925738 (185) | yes | `no_negative_curvature_to_tolerance` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 3.9e-13 | 9.8e-10 | 4.0e-08 |
 | `euclidean` | 639.70787 (1) | 391.4925738 (200) | **no** | `not_audited` | 1, 94.91 | KA = 0.1, KE = 1 (rtr) | 1.4e-10 | 7.1e-07 | 5.3e-06 |

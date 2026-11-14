@@ -127,12 +127,12 @@ Each row is a survival family driven by the structural prediction `dose / V` (ev
 
 | family | hazard | S(t) | interval | KM gap | DKW bound | inverted | censored (observed / S(c)) | z | KM Rust vs Python |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| `exponential` | 2.2e-16 | 0 | 4.4e-16 | 0.0078 | 0.0308 | 0.777 | 0.225 / 0.223 | +0.32 | 1.1e-16 |
-| `weibull` | 7.5e-16 | 0 | 4.4e-16 | 0.0078 | 0.0308 | 0.759 | 0.241 / 0.241 | -0.01 | 0 |
+| `exponential` | 2.2e-16 | 5.6e-17 | 4.4e-16 | 0.0078 | 0.0308 | 0.777 | 0.225 / 0.223 | +0.32 | 1.1e-16 |
+| `weibull` | 7.5e-16 | 5.6e-17 | 4.4e-16 | 0.0078 | 0.0308 | 0.759 | 0.241 / 0.241 | -0.01 | 0 |
 | `weibull_ph` | 6.5e-16 | 0 | 2.2e-16 | 0.0078 | 0.0308 | 0.812 | 0.194 / 0.188 | +0.89 | 0 |
-| `gompertz` | 6.1e-16 | 1.1e-16 | 1.1e-16 | 0.0078 | 0.0308 | 0.806 | 0.199 / 0.194 | +0.70 | 0 |
+| `gompertz` | 6.1e-16 | 1.7e-16 | 4.4e-16 | 0.0078 | 0.0308 | 0.806 | 0.199 / 0.194 | +0.70 | 0 |
 | `log_logistic` | 1.2e-15 | 2.2e-16 | 1.3e-15 | 0.0100 | 0.0308 | 0.827 | 0.179 / 0.173 | +1.02 | 0 |
-| `lognormal` | 1.4e-15 | 3.3e-16 | 4.4e-16 | 0.0082 | 0.0308 | 0.841 | 0.162 / 0.159 | +0.48 | 1.1e-16 |
+| `lognormal` | 1.5e-15 | 3.3e-16 | 4.4e-16 | 0.0082 | 0.0308 | 0.841 | 0.162 / 0.159 | +0.48 | 1.1e-16 |
 
 ### Parameter recovery through the production optimizer
 
@@ -158,12 +158,12 @@ The recovery fits above use the default `Rtr`. `Lbfgs`, which shares no step log
 
 | family | truth | start | `Rtr` converged | `Rtr` median | `Rtr` worst gradient | `Lbfgs` converged | `Lbfgs` median | `Lbfgs` worst gradient |
 |---|--:|--:|:-:|--:|--:|:-:|--:|--:|
-| `exponential` | 0.25 | 0.167 | 9/9 | 0.251 | 9.5e-06 | 9/9 | 0.251 | 9.4e-04 |
-| `weibull` | 5 | 3.33 | 9/9 | 4.95 | 2.2e-06 | 9/9 | 4.95 | 6.2e-04 |
-| `weibull_ph` | 0.06 | 0.04 | 9/9 | 0.0575 | 6.6e-06 | 9/9 | 0.0575 | 8.2e-04 |
-| `gompertz` | 0.08 | 0.0533 | 9/9 | 0.076 | 4.3e-06 | 9/9 | 0.076 | 9.9e-04 |
-| `log_logistic` | 4 | 2.67 | 9/9 | 3.98 | 2.0e-07 | 9/9 | 3.98 | 7.7e-04 |
-| `lognormal` | 1.4 | 0.933 | 9/9 | 1.41 | 1.0e-07 | 9/9 | 1.41 | 6.1e-04 |
+| `exponential` | 0.25 | 0.167 | 9/9 | 0.251 | 9.5e-06 | 9/9 | 0.251 | 2.9e-04 |
+| `weibull` | 5 | 3.33 | 9/9 | 4.95 | 2.2e-06 | 9/9 | 4.95 | 5.8e-04 |
+| `weibull_ph` | 0.06 | 0.04 | 9/9 | 0.0575 | 6.6e-06 | 9/9 | 0.0575 | 9.0e-04 |
+| `gompertz` | 0.08 | 0.0533 | 9/9 | 0.076 | 4.3e-06 | 9/9 | 0.076 | 7.5e-04 |
+| `log_logistic` | 4 | 2.67 | 9/9 | 3.98 | 2.0e-07 | 9/9 | 3.98 | 6.9e-04 |
+| `lognormal` | 1.4 | 0.933 | 9/9 | 1.41 | 1.0e-07 | 9/9 | 1.41 | 9.5e-04 |
 
 Families where `Rtr` did not converge: none. Before issue #200 was resolved this was `weibull_ph` and `gompertz` (see *Why `Rtr` stalled here and what fixed it* above).
 

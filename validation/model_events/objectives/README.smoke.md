@@ -6,8 +6,8 @@
 | seed | optimizer or objective | judged against | converged | K | TRES |  |
 |---:|---|---|---|---:|---:|---|
 | 194 | rtr | the reference | yes | 0.3023 | 6.063 | - |
-| 194 | bfgs | rtr's optimum | yes | 0.3023 | 6.063 | objective +1.15e-05 from rtr's |
-| 194 | lbfgs | rtr's optimum | yes | 0.3023 | 6.063 | objective +8.98e-06 from rtr's |
+| 194 | bfgs | rtr's optimum | yes | 0.3023 | 6.063 | objective +1.18e-05 from rtr's |
+| 194 | lbfgs | rtr's optimum | yes | 0.3023 | 6.063 | objective +1.18e-05 from rtr's |
 | 194 | rbfgs | rtr's optimum | yes | 0.3023 | 6.063 | objective +1.48e-05 from rtr's |
 | 194 | joint-simultaneous | rtr's optimum | yes | 0.3023 | 6.063 | objective +2.23e-04 from rtr's |
 | 194 | joint-simultaneous (non-centered) | rtr's optimum | yes | 0.3023 | 6.063 | objective +2.23e-04 from rtr's |

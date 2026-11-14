@@ -28,19 +28,19 @@
           "name": "bfgs",
           "judged": "same_optimum",
           "converged": true,
-          "objective": -107.54332274220175,
-          "K": 0.30230069930394393,
-          "TRES": 6.063241972025915,
-          "objective_gap": 1.1458352744853073e-05
+          "objective": -107.54332244598622,
+          "K": 0.3023111877781463,
+          "TRES": 6.063224091579288,
+          "objective_gap": 1.1754568276955979e-05
         },
         {
           "name": "lbfgs",
           "judged": "same_optimum",
           "converged": true,
-          "objective": -107.54332522153248,
-          "K": 0.30230412662863615,
-          "TRES": 6.063193093578054,
-          "objective_gap": 8.979022013022586e-06
+          "objective": -107.5433224088031,
+          "K": 0.30231122990084647,
+          "TRES": 6.063223064196172,
+          "objective_gap": 1.1791751390433092e-05
         },
         {
           "name": "rbfgs",

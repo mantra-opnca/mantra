@@ -146,31 +146,31 @@ Mode: `smoke`. Every fit that errored or hit the iteration cap is reported; none
 
 | pair | optimizer | conv A/B | iters A/B | stop reason | endpoint Δ (natural) | objective Δ | max trajectory Δ | max step rel Δ | wall ms A/B |
 |---|---|---|---|---|---|---|---|---|---|
-| `units` | rtr | True/True | 7/7 | converged / converged | 2.4e-13 | 3.6e-14 | 4.3e-13 | 9.4e-11 | 91/68 |
-| `units` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.5e-13 | 5.7e-14 | 1.4e-13 | 0.0e+00 | 355/328 |
-| `units` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 3.8e-13 | 1.6e-13 | 8.7e-13 | 0.0e+00 | 259/285 |
-| `units` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.8e-13 | 1.5e-13 | 4.3e-13 | 0.0e+00 | 343/624 |
-| `units` | bfgs | True/True | 25/25 | converged / converged | 3.9e-13 | 8.5e-14 | 6.5e-12 | 0.0e+00 | 329/298 |
-| `log_authored` | rtr | True/True | 7/7 | converged / converged | 1.0e-13 | 0.0e+00 | 1.5e-13 | 7.8e-10 | 66/143 |
-| `log_authored` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 9.1e-13 | 2.1e-14 | 4.3e-14 | 0.0e+00 | 258/436 |
-| `log_authored` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.9e-13 | 2.1e-14 | 3.6e-14 | 0.0e+00 | 407/812 |
-| `log_authored` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.6e-14 | 1.4e-14 | 4.3e-13 | 0.0e+00 | 673/394 |
-| `log_authored` | bfgs | True/True | 25/25 | converged / converged | 3.0e-13 | 7.1e-15 | 6.9e-12 | 0.0e+00 | 164/255 |
-| `raw_vs_log` | rtr | True/True | 7/7 | converged / converged | 9.8e-07 | 1.7e-09 | 9.2e-02 | 1.3e+01 | 48/38 |
-| `raw_vs_log` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 5.4e-05 | 1.3e-05 | 4.5e-04 | 0.0e+00 | 123/138 |
-| `raw_vs_log` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 8.0e-05 | 7.0e-07 | 6.7e-04 | 0.0e+00 | 156/194 |
-| `raw_vs_log` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.7e-01 | 1.7e-02 | 2.1e+00 | 3.0e+00 | 220/173 |
-| `raw_vs_log` | bfgs | True/True | 25/20 | converged / converged | 2.4e-06 | 8.9e-11 | 1.9e+00 | 1.5e+01 | 151/132 |
-| `logit_bounded` | rtr | True/True | 7/7 | converged / converged | 5.6e-13 | 2.1e-14 | 3.6e-14 | 4.3e-10 | 52/70 |
-| `logit_bounded` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.9e-13 | 1.4e-14 | 3.6e-14 | 0.0e+00 | 138/210 |
-| `logit_bounded` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.5e-13 | 3.6e-14 | 2.8e-14 | 0.0e+00 | 124/195 |
-| `logit_bounded` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.2e-14 | 5.7e-14 | 9.4e-13 | 0.0e+00 | 187/294 |
-| `logit_bounded` | bfgs | True/True | 24/24 | converged / converged | 1.6e-13 | 7.1e-15 | 1.7e-12 | 0.0e+00 | 151/195 |
-| `omega_swap_q2` | rtr | True/True | 7/7 | converged / converged | 2.4e-07 | 6.0e-09 | 3.3e-02 | 5.4e+00 | 28/31 |
-| `omega_swap_q2` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 7.7e-04 | 3.5e-04 | 9.3e-01 | 0.0e+00 | 119/85 |
-| `omega_swap_q2` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.0e-04 | 1.0e-05 | 3.8e-01 | 0.0e+00 | 129/126 |
-| `omega_swap_q2` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.5e-01 | 2.0e-01 | 1.4e+00 | 7.0e+00 | 182/131 |
-| `omega_swap_q2` | bfgs | True/True | 20/20 | converged / converged | 9.6e-07 | 5.1e-12 | 6.5e+00 | 3.0e+00 | 91/125 |
+| `units` | rtr | True/True | 7/7 | converged / converged | 2.4e-13 | 3.6e-14 | 4.3e-13 | 9.4e-11 | 49/45 |
+| `units` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.5e-13 | 5.7e-14 | 1.4e-13 | 0.0e+00 | 141/136 |
+| `units` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 3.8e-13 | 1.6e-13 | 8.7e-13 | 0.0e+00 | 138/139 |
+| `units` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.8e-13 | 1.5e-13 | 4.3e-13 | 0.0e+00 | 203/200 |
+| `units` | bfgs | True/True | 27/27 | converged / converged | 4.4e-13 | 1.2e-13 | 1.7e-12 | 0.0e+00 | 104/103 |
+| `log_authored` | rtr | True/True | 7/7 | converged / converged | 1.0e-13 | 0.0e+00 | 1.5e-13 | 7.8e-10 | 39/45 |
+| `log_authored` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 9.1e-13 | 2.1e-14 | 4.3e-14 | 0.0e+00 | 127/147 |
+| `log_authored` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.9e-13 | 2.1e-14 | 3.6e-14 | 0.0e+00 | 136/155 |
+| `log_authored` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.6e-14 | 1.4e-14 | 4.3e-13 | 0.0e+00 | 195/242 |
+| `log_authored` | bfgs | True/True | 27/27 | converged / converged | 2.1e-13 | 7.1e-15 | 2.9e-13 | 0.0e+00 | 100/114 |
+| `raw_vs_log` | rtr | True/True | 7/7 | converged / converged | 9.8e-07 | 1.7e-09 | 9.2e-02 | 1.3e+01 | 39/39 |
+| `raw_vs_log` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 5.4e-05 | 1.3e-05 | 4.5e-04 | 0.0e+00 | 125/122 |
+| `raw_vs_log` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 8.0e-05 | 7.0e-07 | 6.7e-04 | 0.0e+00 | 134/136 |
+| `raw_vs_log` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.7e-01 | 1.7e-02 | 2.1e+00 | 3.0e+00 | 198/183 |
+| `raw_vs_log` | bfgs | True/True | 27/28 | converged / converged | 1.3e-04 | 2.6e-08 | 1.4e+00 | 1.0e+00 | 100/101 |
+| `logit_bounded` | rtr | True/True | 7/7 | converged / converged | 5.6e-13 | 2.1e-14 | 3.6e-14 | 4.3e-10 | 39/47 |
+| `logit_bounded` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.9e-13 | 1.4e-14 | 3.6e-14 | 0.0e+00 | 131/148 |
+| `logit_bounded` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 4.5e-13 | 3.6e-14 | 2.8e-14 | 0.0e+00 | 134/160 |
+| `logit_bounded` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 6.2e-14 | 5.7e-14 | 9.4e-13 | 0.0e+00 | 198/232 |
+| `logit_bounded` | bfgs | True/True | 30/30 | converged / converged | 3.8e-13 | 0.0e+00 | 1.6e-12 | 0.0e+00 | 111/133 |
+| `omega_swap_q2` | rtr | True/True | 7/7 | converged / converged | 2.4e-07 | 6.0e-09 | 3.3e-02 | 5.4e+00 | 25/26 |
+| `omega_swap_q2` | natural-gradient | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 7.7e-04 | 3.5e-04 | 9.3e-01 | 0.0e+00 | 82/80 |
+| `omega_swap_q2` | fisher | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 2.0e-04 | 1.0e-05 | 3.8e-01 | 0.0e+00 | 91/90 |
+| `omega_swap_q2` | euclidean | False/False | 30/30 | not_converged:max_iterations / not_converged:max_iterations | 1.5e-01 | 2.0e-01 | 1.4e+00 | 7.0e+00 | 143/129 |
+| `omega_swap_q2` | bfgs | False/True | 30/30 | not_converged:max_iterations / converged | 1.3e-05 | 1.7e-09 | 9.2e-01 | 0.0e+00 | 79/68 |
 
 A common endpoint is necessary, not sufficient: on `raw_vs_log` and `omega_swap_q2` the default RTR reaches the same optimum on the natural scale but along a different trajectory (objective path and step sizes differ), while `NaturalGradient`/`Fisher` reach the 30-iteration cap on both authorings — a pre-existing property of those two optimizers on this problem, not something this study changes — and the Euclidean control's endpoint depends on the chart.
 
@@ -184,27 +184,27 @@ Totals over the whole fit, side A / side B. `objective` = population Laplace eva
 | `units` | natural-gradient | 32/32 | 31/31 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `units` | fisher | 31/31 | 30/30 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `units` | euclidean | 148/148 | 147/147 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
-| `units` | bfgs | 84/84 | 83/83 | 25/25 | 0/0 | 25/25 | 0/0 | — / — | — | 0/0 |
+| `units` | bfgs | 30/30 | 29/29 | 27/27 | 0/0 | 27/27 | 0/0 | — / — | — | 0/0 |
 | `log_authored` | rtr | 8/8 | 7/7 | 8/8 | 8/8 | 7/7 | 0/0 | — / — | 1–4 | 0/0 |
 | `log_authored` | natural-gradient | 32/32 | 31/31 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `log_authored` | fisher | 31/31 | 30/30 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `log_authored` | euclidean | 148/148 | 147/147 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
-| `log_authored` | bfgs | 84/84 | 83/83 | 25/25 | 0/0 | 25/25 | 0/0 | — / — | — | 0/0 |
+| `log_authored` | bfgs | 30/30 | 29/29 | 27/27 | 0/0 | 27/27 | 0/0 | — / — | — | 0/0 |
 | `raw_vs_log` | rtr | 8/8 | 7/7 | 8/8 | 8/8 | 7/7 | 0/0 | — / — | 1–4 | 0/0 |
 | `raw_vs_log` | natural-gradient | 32/32 | 31/31 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `raw_vs_log` | fisher | 31/31 | 30/30 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `raw_vs_log` | euclidean | 148/153 | 147/152 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
-| `raw_vs_log` | bfgs | 84/65 | 83/64 | 25/20 | 0/0 | 25/20 | 0/0 | — / — | — | 0/0 |
+| `raw_vs_log` | bfgs | 30/30 | 29/29 | 27/28 | 0/0 | 27/28 | 0/0 | — / — | — | 0/0 |
 | `logit_bounded` | rtr | 8/8 | 7/7 | 8/8 | 8/8 | 7/7 | 0/0 | — / — | 1–4 | 0/0 |
 | `logit_bounded` | natural-gradient | 32/32 | 31/31 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `logit_bounded` | fisher | 31/31 | 30/30 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `logit_bounded` | euclidean | 148/148 | 147/147 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
-| `logit_bounded` | bfgs | 82/82 | 81/81 | 24/24 | 0/0 | 24/24 | 0/0 | — / — | — | 0/0 |
+| `logit_bounded` | bfgs | 33/33 | 32/32 | 30/30 | 0/0 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `omega_swap_q2` | rtr | 8/8 | 7/7 | 8/8 | 8/8 | 7/7 | 0/0 | — / — | 1–8 | 0/0 |
 | `omega_swap_q2` | natural-gradient | 34/34 | 33/33 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `omega_swap_q2` | fisher | 31/31 | 30/30 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
 | `omega_swap_q2` | euclidean | 150/129 | 149/128 | 30/30 | 30/30 | 30/30 | 0/0 | — / — | — | 0/0 |
-| `omega_swap_q2` | bfgs | 64/66 | 63/65 | 20/20 | 0/0 | 20/20 | 0/0 | — / — | — | 0/0 |
+| `omega_swap_q2` | bfgs | 32/32 | 31/31 | 30/30 | 0/0 | 30/30 | 0/0 | — / — | — | 0/0 |
 
 ### Stopping
 

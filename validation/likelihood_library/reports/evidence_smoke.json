@@ -17528,18 +17528,18 @@
     {
       "converged": 2,
       "estimates": [
-        46.19418365498542,
-        40.12272016918118
+        46.19417273080248,
+        40.12272148659395
       ],
       "family": "beta_proportion",
       "fits": 2,
-      "max_final_gradient_norm": 0.0000706385265202884,
-      "median": 46.19418365498542,
+      "max_final_gradient_norm": 0.0005588612048534712,
+      "median": 46.19417273080248,
       "observations": 360,
       "optimizer": "Lbfgs",
       "parameter": "KAPPA",
-      "q25": 40.12272016918118,
-      "q75": 46.19418365498542,
+      "q25": 40.12272148659395,
+      "q75": 46.19417273080248,
       "scenario": "beta_proportion (bounded responses)",
       "start": 15.0,
       "subjects": 60,
@@ -17548,18 +17548,18 @@
     {
       "converged": 2,
       "estimates": [
-        0.2796844513449168,
-        0.3132297616538606
+        0.27968445075353293,
+        0.3132297054618145
       ],
       "family": "skew_normal",
       "fits": 2,
-      "max_final_gradient_norm": 0.0006412975592609997,
-      "median": 0.3132297616538606,
+      "max_final_gradient_norm": 0.0005354156239746495,
+      "median": 0.3132297054618145,
       "observations": 360,
       "optimizer": "Lbfgs",
       "parameter": "OMEGA_SN",
-      "q25": 0.2796844513449168,
-      "q75": 0.3132297616538606,
+      "q25": 0.27968445075353293,
+      "q75": 0.3132297054618145,
       "scenario": "skew_normal (skewed continuous responses)",
       "start": 0.7,
       "subjects": 60,

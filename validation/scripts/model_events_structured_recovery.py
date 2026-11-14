@@ -25,8 +25,15 @@ design's own spread instead. A fit may take up to 300 iterations; one that stops
 region collapses (at the objective's noise floor near the optimum) is counted and named on the
 page, and its estimates are held to the same bound; any other stop fails the study.
 
-`--mode smoke` (every commit) fits one replicate of each structure; `--mode full` (on demand,
-`just on-demand model-events-structured-recovery`) four. `--check` writes nothing.
+Beside `rtr`, each line search the structure's fitter lists is fitted to the first replicate from
+the same start (issue #331): `bfgs` and `lbfgs` on every structure, and `rbfgs` on group and
+group-chain plans. (The occasion fitter's `natural-gradient` crept with events, 4.1 nats above
+`rtr`'s objective after 600 iterations on the occasion plan, and is refused by name.) Each must converge to `rtr`'s objective within `AGREEMENT` nats; this is the evidence
+`mantra_fit::model_events_support` lists them by.
+
+`--mode smoke` (every commit) fits one replicate of each structure by `rtr` and `SMOKE_LINE_SEARCHES`;
+`--mode full` (on demand, `just on-demand model-events-structured-recovery`) four replicates and
+every line search. `--check` writes nothing.
 
 Usage: model_events_structured_recovery.py [ROOT] --mode smoke|full [--check]
 """
@@ -37,6 +44,7 @@ import math
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -87,6 +95,19 @@ STRUCTURES = {
         ("IOG_STUDY", "KAPPA_STUDY", {"group": {"covariate": "STUDY"}})]},
 }
 SITES = ["T0S0", "T0S1", "T0S2", "T0S3", "T1S0", "T1S1", "T1S2", "T1S3"]
+
+# The line searches each structure's fitter lists (`mantra-fit`'s `structure_refusal`) and the
+# fit with events accepts: the occasion fitter's `natural-gradient` creeps with events (4.1 nats
+# above `rtr`'s objective after 600 iterations here) and is refused by name.
+OCCASION_LINE_SEARCHES = ["bfgs", "lbfgs"]
+GROUP_LINE_SEARCHES = ["bfgs", "lbfgs", "rbfgs"]
+LINE_SEARCHES = {"occasion": OCCASION_LINE_SEARCHES, "period": OCCASION_LINE_SEARCHES,
+                 "group": GROUP_LINE_SEARCHES, "group_chain": GROUP_LINE_SEARCHES,
+                 "group_occasion": ["bfgs", "lbfgs"]}
+SMOKE_LINE_SEARCHES = {"group": ["bfgs"]}
+# The objective difference from `rtr`'s fit a line search's fit is held to, in nats (as in
+# `validation/structured_optimizers`).
+AGREEMENT = 1e-4
 
 
 def site_of(subject):
@@ -185,14 +206,21 @@ def simulate(structure, seed):
     return document
 
 
-def fit(root, model_path, events_path, output):
+def fit(root, model_path, events_path, output, optimizer="rtr"):
     run = subprocess.run([str(root / "target" / "release" / "mantra"), "fit", str(model_path),
-                          str(events_path), "--optimizer", "rtr", "--max-iterations", "300",
+                          str(events_path), "--optimizer", optimizer, "--max-iterations", "300",
                           "--output", str(output)], cwd=root, capture_output=True, text=True)
     if run.returncode != 0:
         lines = [line for line in run.stderr.splitlines() if line.startswith("Error")]
-        raise SystemExit(f"{model_path.name}: {lines[-1] if lines else run.stderr[-400:]}")
+        raise SystemExit(f"{model_path.name} ({optimizer}): "
+                         f"{lines[-1] if lines else run.stderr[-400:]}")
     return json.loads(output.read_text())
+
+
+def stop_of(result):
+    last = result["iterations"][-1]
+    return ("converged" if result["converged"]
+            else last.get("rejection_reason") or "iteration_limit")
 
 
 def estimates(result):
@@ -211,6 +239,7 @@ def estimates(result):
 
 def run(root, mode):
     structures = {}
+    line_searches = []
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         for structure in STRUCTURES:
@@ -240,9 +269,23 @@ def run(root, mode):
                         row[name]["z"] = math.log(estimate / TRUTH[name]) / (sd / estimate)
                 rows.append(row)
             structures[structure] = rows
+            optimizers = (LINE_SEARCHES if mode == "full" else SMOKE_LINE_SEARCHES).get(
+                structure, [])
+            for optimizer in optimizers:
+                events = scratch / f"{structure}_0.json"
+                began = time.perf_counter()
+                result = fit(root, start, events, scratch / f"{structure}_0.{optimizer}.fit.json",
+                             optimizer)
+                wall = time.perf_counter() - began
+                line_searches.append({
+                    "structure": structure, "seed": SEED, "optimizer": optimizer,
+                    "converged": bool(result["converged"]), "stop": stop_of(result),
+                    "iterations": len(result["iterations"]),
+                    "objective_minus_rtr": result["objective"] - rows[0]["objective"],
+                    "wall_seconds": wall})
     report = {"schema": "mantra.validation.model-events-structured-recovery/v1", "mode": mode,
               "subjects": SUBJECTS, "z_bound": Z_BOUND, "truth": TRUTH, "start": START,
-              "structures": structures}
+              "agreement": AGREEMENT, "structures": structures, "line_searches": line_searches}
     verify(report)
     return report
 
@@ -264,6 +307,12 @@ def verify(report):
                                     f"{row[name]['z']:.2f} standard errors from the truth")
             if not row["applied"]:
                 problems.append(f"{structure} seed {row['seed']}: no generated event applied")
+    for row in report.get("line_searches", []):
+        name = f"{row['structure']} seed {row['seed']} `{row['optimizer']}`"
+        if not row["converged"]:
+            problems.append(f"{name}: the fit stopped by {row['stop']}")
+        if abs(row["objective_minus_rtr"]) > report["agreement"]:
+            problems.append(f"{name}: objective {row['objective_minus_rtr']:+.2e} from rtr's")
     if problems:
         raise SystemExit("; ".join(problems))
 
@@ -304,6 +353,21 @@ def blocks(report):
     text += (f". Every |z| is at most {report['z_bound']:g}, each against the estimate's own "
              f"reported SE: `K`'s and `TRES`'s on the log scale, `SIGMA_PROP`'s on its natural "
              f"scale.")
+    line_searches = report.get("line_searches", [])
+    if line_searches:
+        full = report["mode"] == "full"
+        rows = [[row["structure"], str(row["seed"]), f"`{row['optimizer']}`",
+                 "yes" if row["converged"] else f"no ({row['stop']})", str(row["iterations"]),
+                 f"{row['objective_minus_rtr']:+.1e}"]
+                + ([f"{row['wall_seconds']:.1f}"] if full else [])
+                for row in line_searches]
+        text += "\n\n" + table(
+            ["structure", "seed", "optimizer", "converged", "iterations",
+             "objective - rtr (nats)"] + (["wall time (s)"] if full else []),
+            ["---", "---:", "---", "---", "---:", "---:"] + (["---:"] if full else []), rows)
+        text += (f"\n\nEach line search the structure's fitter lists, fitted to the first "
+                 f"replicate from the same start (issue #331): every fit converged to `rtr`'s "
+                 f"objective within {report['agreement']:g} nats.")
     return {"model-events-structured-recovery": text}
 
 

@@ -195,8 +195,8 @@ Now:
 | Rbfgs | 21, 0 | 21, 0 | 21, 0 | 21, 0 | 21, 0 | 21, 0 | 21, 0 |
 | NaturalGradient | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 |
 | Fisher | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 | 30 (not converged), 0 |
-| Bfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 23, 0 | 30 (not converged), +3e-07 | 21, +4e+00 | 21, +4e+00 |
-| Lbfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 20, 0 | 30 (not converged), +4e-01 | 18, +4e+00 | 18, +4e+00 |
+| Bfgs | 1 (not converged), +2e+02 | 9 (not converged), +2e+02 | 30 (not converged), +1e+01 | 19, 0 | 30 (not converged), +1e+00 | 19, +4e+00 | 19, +4e+00 |
+| Lbfgs | 1 (not converged), +2e+02 | 9 (not converged), +2e+02 | 30 (not converged), +4e+01 | 20, 0 | 30 (not converged), +4e-01 | 20, +4e+00 | 20, +4e+00 |
 
 Before (`8f1e04c2`, `reports/unit_scaling_baseline.json`; history, not regenerated):
 
@@ -209,7 +209,7 @@ Before (`8f1e04c2`, `reports/unit_scaling_baseline.json`; history, not regenerat
 | Bfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 25, 0 | 30 (not converged), +3e-07 | 21, +4e+00 | 21, +4e+00 |
 | Lbfgs | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 1 (not converged), +2e+02 | 20, 0 | 30 (not converged), +4e-01 | 18, +4e+00 | 18, +4e+00 |
 
-The four optimizers that step in a metric give the same fit in every unit, iteration for iteration. `Bfgs` and `Lbfgs` step in the chart's own coordinates with an identity start, so their path depends on the units by construction; that is what a Euclidean quasi-Newton method is, and it is shown here, not gated.
+The four optimizers that step in a metric give the same fit in every unit, iteration for iteration. `Bfgs` and `Lbfgs` step in the chart's own coordinates, from the gradient scaled to at most one chart unit and then a scaled identity (issue #331), so their path depends on the units by construction; that is what a Euclidean quasi-Newton method is, and it is shown here, not gated.
 
 ### The random effects
 
@@ -223,8 +223,8 @@ Now:
 | Rbfgs | 21, +5e-11 | 21, +5e-11 | 21, +5e-11 | 21, 0 | 21, +4e-06 | fails | fails |
 | NaturalGradient | 30 (not converged), +6e-09 | 30 (not converged), +6e-09 | 30 (not converged), +5e-09 | 30 (not converged), 0 | 30 (not converged), -3e-05 | fails | fails |
 | Fisher | 30 (not converged), +5e-09 | 30 (not converged), +5e-09 | 30 (not converged), +5e-09 | 30 (not converged), 0 | 30 (not converged), -3e-05 | fails | fails |
-| Bfgs | 1 (not converged), +6e+00 | 1 (not converged), +6e+00 | 1 (not converged), +6e+00 | 22, 0 | 30 (not converged), +2e-01 | fails | fails |
-| Lbfgs | 1 (not converged), +6e+00 | 1 (not converged), +6e+00 | 1 (not converged), +6e+00 | 26, 0 | 30 (not converged), +5e-01 | fails | fails |
+| Bfgs | 1 (not converged), +6e+00 | 30 (not converged), +5e+00 | 30 (not converged), +4e+00 | 30 (not converged), 0 | 30 (not converged), +5e-01 | fails | fails |
+| Lbfgs | 1 (not converged), +6e+00 | 30 (not converged), +5e+00 | 30 (not converged), +4e+00 | 29, 0 | 30 (not converged), +5e-01 | fails | fails |
 
 Before (`8f1e04c2`, `reports/unit_scaling_baseline.json`; history, not regenerated):
 

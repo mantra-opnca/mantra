@@ -48,8 +48,8 @@ L 471.440604 138.83808
 " clip-path="url(#peca90e8595)" style="fill: none; stroke: #243047; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_3">
-    <path d="M 67.461577 37.058007 
-L 472.025286 37.058007 
+    <path d="M 66.975606 37.058007 
+L 470.926682 37.058007 
 " clip-path="url(#peca90e8595)" style="fill: none; stroke: #243047; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="matplotlib.axis_1">
@@ -986,12 +986,12 @@ z
    </g>
    <g id="PathCollection_5">
     <g clip-path="url(#peca90e8595)">
-     <use xlink:href="#m0a35461bcc" x="67.461577" y="37.058007" style="fill: #2dd4bf; stroke: #2dd4bf"/>
+     <use xlink:href="#m0a35461bcc" x="66.975606" y="37.058007" style="fill: #2dd4bf; stroke: #2dd4bf"/>
     </g>
    </g>
    <g id="PathCollection_6">
     <g clip-path="url(#peca90e8595)">
-     <use xlink:href="#m1088d30ea3" x="472.025286" y="37.058007" style="fill: #fb923c; stroke: #fb923c"/>
+     <use xlink:href="#m1088d30ea3" x="470.926682" y="37.058007" style="fill: #fb923c; stroke: #fb923c"/>
     </g>
    </g>
    <g id="line2d_21">

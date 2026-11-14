@@ -40,9 +40,9 @@ group-chain fitters share with `rtr`; `mantra fit` runs them through `rtr` on su
 | natural-gradient | historical | yes | plateau | 8 | -32.7270 | n/a | 0 |
 | natural-gradient | absolute | yes | plateau | 46 | -32.9677 | n/a | 0 |
 | natural-gradient | relative | yes | plateau | 8 | -32.7270 | n/a | 0 |
-| bfgs | historical | yes | plateau | 17 | -32.9709 | n/a | 0 |
-| bfgs | absolute | yes | plateau | 19 | -32.9840 | n/a | 0 |
-| bfgs | relative | yes | plateau | 17 | -32.9709 | n/a | 0 |
+| bfgs | historical | yes | plateau | 11 | -32.8946 | n/a | 0 |
+| bfgs | absolute | yes | plateau | 17 | -32.9839 | n/a | 0 |
+| bfgs | relative | yes | plateau | 11 | -32.8946 | n/a | 0 |
 | rbfgs | historical | yes | plateau | 11 | -32.9673 | n/a | 0 |
 | rbfgs | absolute | yes | plateau | 13 | -32.9760 | n/a | 0 |
 | rbfgs | relative | yes | plateau | 11 | -32.9673 | n/a | 0 |
@@ -73,7 +73,7 @@ group-chain fitters share with `rtr`; `mantra fit` runs them through `rtr` on su
 | natural-gradient | armijo_c1 0.9 | no | budget | 60 | -32.9814 | n/a | 0 |
 | natural-gradient | armijo_backtrack 0.9 | no | no step found | 1 | -26.7652 | n/a | 0 |
 | natural-gradient | armijo_max_trials 1 | no | no step found | 1 | -26.7652 | n/a | 0 |
-| bfgs | default | yes | plateau | 32 | -32.9843 | n/a | 0 |
+| bfgs | default | yes | plateau | 33 | -32.9843 | n/a | 0 |
 | bfgs | armijo_c1 0.9 | no | budget | 60 | -32.9843 | n/a | 0 |
 | bfgs | armijo_backtrack 0.9 | no | no step found | 1 | -26.7652 | n/a | 0 |
 | bfgs | armijo_max_trials 1 | no | no step found | 1 | -26.7652 | n/a | 0 |

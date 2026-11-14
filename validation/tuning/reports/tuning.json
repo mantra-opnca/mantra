@@ -325,27 +325,27 @@
               "aic": {
                 "name": "aic(LaplaceContinuous)",
                 "unit": "2 nats",
-                "value": -93.62471231567122
+                "value": -93.62471231567542
               },
               "bic": {
                 "name": "bic(LaplaceContinuous)",
                 "unit": "2 nats",
-                "value": -55.33768415890931
+                "value": -55.33768415891352
               },
               "held_out_objective": {
                 "name": "held_out(LaplaceContinuous, 3 folds)",
                 "unit": "nats",
-                "value": -42.236019449628834
+                "value": -42.23602711316816
               },
               "iterations": {
                 "name": "iterations",
                 "unit": "iterations",
-                "value": 22.0
+                "value": 26.0
               },
               "objective": {
                 "name": "LaplaceContinuous",
                 "unit": "nats",
-                "value": -57.81235615783561
+                "value": -57.81235615783771
               }
             },
             "objective_name": "LaplaceContinuous",
@@ -408,33 +408,33 @@
             "unscored": {}
           },
           {
-            "converged": true,
+            "converged": false,
             "counted_coordinates": 13,
             "label": "c4",
             "metrics": {
               "aic": {
                 "name": "aic(LaplaceContinuous)",
                 "unit": "2 nats",
-                "value": -89.62502452387217
+                "value": -89.63063759994907
               },
               "bic": {
                 "name": "bic(LaplaceContinuous)",
                 "unit": "2 nats",
-                "value": -44.37671852042628
+                "value": -44.38233159650318
               },
               "iterations": {
                 "name": "iterations",
                 "unit": "iterations",
-                "value": 43.0
+                "value": 60.0
               },
               "objective": {
                 "name": "LaplaceContinuous",
                 "unit": "nats",
-                "value": -57.812512261936085
+                "value": -57.815318799974534
               }
             },
             "objective_name": "LaplaceContinuous",
-            "reason": "failed metric held_out_objective (held-out fold 0: the training fit <attempt> did not converge and the protocol scores only converged training fits)",
+            "reason": "failed converged (false), metric held_out_objective (held-out fold 0: the training fit <attempt> did not converge and the protocol scores only converged training fits)",
             "status": "ineligible",
             "trials": {
               "full:completed": 1,
@@ -500,7 +500,7 @@
           "considered": 6,
           "decision": true,
           "kind": "selected",
-          "rationale": "gates [converged]; constraints []; order [held_out_objective (minimize)]; ties to the first in canonical order. 6 candidates considered, 2 eligible after the gates: held_out_objective best -42.236019449628834 (1 within 0.000001) selects c2",
+          "rationale": "gates [converged]; constraints []; order [held_out_objective (minimize)]; ties to the first in canonical order. 6 candidates considered, 2 eligible after the gates: held_out_objective best -42.23602711316816 (1 within 0.000001) selects c2",
           "reason": null,
           "selected": "c2",
           "stop": "completed",
@@ -760,8 +760,8 @@
                 "objective": -57.81235615779018
               },
               "c2": {
-                "iterations": 22.0,
-                "objective": -57.81235615783561
+                "iterations": 26.0,
+                "objective": -57.81235615783771
               }
             },
             "outcome": {
@@ -825,8 +825,8 @@
                 "objective": -57.81235615779018
               },
               "c2": {
-                "iterations": 22.0,
-                "objective": -57.81235615783561
+                "iterations": 26.0,
+                "objective": -57.81235615783771
               }
             },
             "outcome": {
@@ -838,7 +838,7 @@
               "considered": 2,
               "decision": true,
               "kind": "selected",
-              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: objective best -57.81235615783561 (2 within 0.001); c1, c2 tie and the first in canonical order, c1, is selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: objective best -57.81235615783771 (2 within 0.001); c1, c2 tie and the first in canonical order, c1, is selected",
               "reason": null,
               "selected": "c1",
               "stop": "completed",
@@ -856,8 +856,8 @@
                 "objective": -57.81235615779018
               },
               "c2": {
-                "iterations": 22.0,
-                "objective": -57.81235615783561
+                "iterations": 26.0,
+                "objective": -57.81235615783771
               }
             },
             "outcome": {
@@ -868,7 +868,7 @@
               "considered": 2,
               "decision": true,
               "kind": "indeterminate",
-              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties select nothing. 2 candidates considered, 2 eligible after the gates: objective best -57.81235615783561 (2 within 0.001); c1, c2 tie and the tie rule selects none",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties select nothing. 2 candidates considered, 2 eligible after the gates: objective best -57.81235615783771 (2 within 0.001); c1, c2 tie and the tie rule selects none",
               "reason": "tie",
               "selected": null,
               "stop": "completed",
@@ -918,7 +918,7 @@
               "considered": 3,
               "decision": true,
               "kind": "selected",
-              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783561 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783771 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
               "reason": null,
               "selected": "c1",
               "stop": "budget",
@@ -942,7 +942,7 @@
               "considered": 3,
               "decision": true,
               "kind": "selected",
-              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783561 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783771 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
               "reason": null,
               "selected": "c1",
               "stop": "stopping_rule",
@@ -963,7 +963,7 @@
               "considered": 3,
               "decision": true,
               "kind": "selected",
-              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783561 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
+              "rationale": "gates [converged]; constraints []; order [objective (minimize)]; ties to the first in canonical order. 3 candidates considered, 3 eligible after the gates: objective best -57.81235615783771 (3 within 0.001); c1, c2, c3 tie and the first in canonical order, c1, is selected",
               "reason": null,
               "selected": "c1",
               "stop": "stopping_rule",
