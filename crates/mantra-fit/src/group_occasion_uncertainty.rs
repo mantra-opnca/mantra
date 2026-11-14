@@ -660,9 +660,19 @@ mod tests {
     }
 
     /// Fits a group+occasion fixture, estimates group+occasion uncertainty with draws and dOFV
-    /// enabled, and checks the report qualifies and a dense cross term (Omega x Sigma_group)
-    /// survived into the reported metric — mirroring
-    /// `group_uncertainty::tests::round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv`.
+    /// enabled, and checks that the fit, the metric and the draws qualify while the dOFV test
+    /// does not, and that a dense cross term (Omega x Sigma_group) survived into the reported
+    /// metric (after
+    /// `group_uncertainty::tests::round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv`).
+    ///
+    /// The dOFV test fails here because the objective is not quadratic over a draw's reach, and
+    /// that is a correct outcome. With the marginal fixed block (issue #330), the metric matches
+    /// the objective's Hessian at the fit: every diagonal within 2% and every correlation within
+    /// 0.05. CL and V are quadratic to three digits out to two standard deviations. The variance
+    /// coordinates of these 8 groups are not: `2 dOFV / k^2` along Omega's coordinate is 0.24 at
+    /// -2 SD and 2.75 at +2 SD (Pi's 0.54 and 1.59), so the draws overshoot chi-square.
+    /// The conditional fixed block used before #330 made CL and V far too precise, which held
+    /// their two degrees of freedom below chi-square and let this report qualify.
     #[test]
     #[ignore = "heavy: run with just check-heavy"]
     fn round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv() {
@@ -685,10 +695,11 @@ mod tests {
         let package = package_for(&model);
         let request = GroupOccasionParameterUncertaintyRequest {
             draws: Some(UncertaintyDrawRequest {
-                // Kept small deliberately, mirroring `group_uncertainty.rs`'s own reasoning:
-                // `GroupOccasionMetricField::laplace_nll_at` calls the full population closure
-                // per draw, a genuinely more expensive per-draw cost this unit test keeps small.
-                count: 40,
+                // Each draw calls the full population closure
+                // (`GroupOccasionMetricField::laplace_nll_at`). With 200 draws the dOFV excess
+                // (0.16) is clear of the one-sided allowance (0.11); with 40 it was 0.25 against
+                // 0.24.
+                count: 200,
                 ..UncertaintyDrawRequest::default()
             }),
             d_ofv: Some(DofvQualificationPolicy::default()),
@@ -702,9 +713,39 @@ mod tests {
             &request,
         )
         .unwrap();
-        assert_eq!(report.status, Status::Ok, "{:?}", report.diagnostics);
-        assert!(report.qualification.qualified);
-        assert!(report.qualification.d_ofv.as_ref().unwrap().cdf_adequate);
+        let qualification = &report.qualification;
+        assert!(qualification.fit.converged && qualification.fit.no_non_converged_groups);
+        assert!(qualification.fit.no_boundary_diagnostics);
+        assert_eq!(
+            qualification.metric,
+            crate::metric_spectrum::MetricOutcome::PositiveDefinite
+        );
+        assert!(
+            qualification
+                .draws
+                .as_ref()
+                .unwrap()
+                .failure_fraction_adequate
+        );
+        let d_ofv = qualification.d_ofv.as_ref().unwrap();
+        assert_eq!(d_ofv.evaluated_draws, 200);
+        assert_eq!(
+            (d_ofv.below_fitted_objective, d_ofv.unconverged_draws),
+            (0, 0)
+        );
+        let excess = d_ofv.maximum_chi_square_cdf_excess_over_empirical.unwrap();
+        let allowance = d_ofv.one_sided_dkw_allowance.unwrap();
+        assert!(
+            !d_ofv.cdf_adequate && excess > allowance,
+            "the dOFV test was expected to find the draws above chi-square: excess {excess}, \
+             allowance {allowance}"
+        );
+        assert!(!qualification.qualified);
+        assert_eq!(report.status, Status::Warning);
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "group_occasion_parameter_uncertainty_unqualified"));
 
         let omega_index = report
             .parameters
