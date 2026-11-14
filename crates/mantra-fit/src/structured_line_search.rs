@@ -17,7 +17,8 @@
 //!   the fit's model Hessian (the exact conditional-term curvature plus the secant estimate of the
 //!   log-determinant's) for every covariance and residual coordinate, the structured counterpart of
 //!   the single-level optimizer's diagonal observed-curvature blocks;
-//! - `bfgs`, `lbfgs`: Powell-damped quasi-Newton in the chart;
+//! - `bfgs`, `lbfgs`: Powell-damped quasi-Newton in the chart, whose first direction is the
+//!   gradient scaled to at most unit length (issue #331, `bfgs::QuasiNewton`);
 //! - `rbfgs`: Riemannian BFGS under the expected-information metric.
 //!
 //! The stops are the single-level line search's: the gradient test (the Euclidean chart norm, the

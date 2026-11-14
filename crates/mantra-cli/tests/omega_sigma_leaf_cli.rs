@@ -100,7 +100,9 @@ fn fitting_through_a_free_omega_leaf_reaches_a_stationary_point() {
         json!({"op": "omega", "block": "IIV", "row": "ETA_CL", "col": "ETA_CL", "form": "variance"}),
     );
     assert!(last_gradient_norm(&fit(&model, &[])) < 1e-6);
-    // The Laplace gradient backend that never forms the Hessian differentiates the same leaf.
+    // The Laplace gradient backend that never forms the Hessian differentiates the same leaf. Its
+    // `bfgs` fit takes 33 iterations since issue #331 scaled the quasi-Newton start (21 before, at
+    // an objective 5e-10 apart), past the CLI's default budget of 30, so the budget is declared.
     let adjoint = fit(
         &model,
         &[
@@ -108,6 +110,8 @@ fn fitting_through_a_free_omega_leaf_reaches_a_stationary_point() {
             "bfgs",
             "--laplace-gradient-backend",
             "implicit-adjoint",
+            "--max-iterations",
+            "100",
         ],
     );
     assert!(last_gradient_norm(&adjoint) < 1e-2);

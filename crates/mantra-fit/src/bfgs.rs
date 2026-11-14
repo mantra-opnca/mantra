@@ -128,10 +128,19 @@ pub fn compute_lbfgs_direction(g: &[f64], history: &[(Vec<f64>, Vec<f64>, f64)])
 /// (inverse Hessian `h`, Hessian `b`) or a limited-memory L-BFGS history. Shared by the
 /// single-level loop below and the structured line search (issue #314), so both take the same
 /// steps from the same gradients.
+///
+/// Until the state holds a curvature pair it knows nothing of the objective's scale, so its
+/// direction is the gradient scaled to at most unit length in the chart, `-g / max(|g|, 1)`, as the
+/// `euclidean` optimizer's is (issue #331): an unscaled `-g` made the first trial as long as the
+/// gradient, 376 chart units on a group-level `generic_ode` plan, where one evaluation did not end
+/// in 20 minutes. The dense state's first pair then sets the identity's scale, `H0 = (s'y / y'y) I`
+/// (Nocedal and Wright, eq. 6.20), which the limited-memory one applies at every direction.
 pub(crate) enum QuasiNewton {
     Dense {
         h: Vec<Vec<f64>>,
         b: Vec<Vec<f64>>,
+        /// Whether a curvature pair has been taken (and the identity scaled by it).
+        curved: bool,
     },
     Limited {
         history: Vec<(Vec<f64>, Vec<f64>, f64)>,
@@ -151,13 +160,29 @@ impl QuasiNewton {
             None => Self::Dense {
                 h: eye(dim),
                 b: eye(dim),
+                curved: false,
             },
         }
     }
 
-    /// The step direction `p` at gradient `g` and `g . p`; the steepest-descent direction where
-    /// the quasi-Newton one is not a descent direction.
+    /// Whether the state holds a curvature pair.
+    fn is_curved(&self) -> bool {
+        match self {
+            Self::Dense { curved, .. } => *curved,
+            Self::Limited { history, .. } => !history.is_empty(),
+        }
+    }
+
+    /// The step direction `p` at gradient `g` and `g . p`: the gradient scaled to at most unit
+    /// length before the first curvature pair (see the type's doc), and the steepest-descent
+    /// direction where the quasi-Newton one is not a descent direction.
     pub(crate) fn direction(&self, g: &[f64]) -> (Vec<f64>, f64) {
+        if !self.is_curved() {
+            let scale = l2_norm(g).max(1.0);
+            let p: Vec<f64> = g.iter().map(|v| -v / scale).collect();
+            let g_dot_p = dot(g, &p);
+            return (p, g_dot_p);
+        }
         let p: Vec<f64> = match self {
             Self::Limited { history, .. } => compute_lbfgs_direction(g, history),
             Self::Dense { h, .. } => mat_vec(h, g).iter().map(|v| -v).collect(),
@@ -198,7 +223,25 @@ impl QuasiNewton {
                     history.push((s_k, r_k, 1.0 / s_dot_r));
                 }
             }
-            Self::Dense { h, b } => {
+            Self::Dense { h, b, curved } => {
+                if !*curved {
+                    // Nocedal and Wright, eq. 6.20: the identity the first update starts from takes
+                    // the scale the first pair measured. A pair without positive curvature measures
+                    // no scale, so it is not taken and the next direction is the scaled gradient
+                    // again.
+                    let y_dot_y = dot(&y_k, &y_k);
+                    if s_dot_y <= 0.0 || y_dot_y <= 0.0 {
+                        return;
+                    }
+                    let gamma = s_dot_y / y_dot_y;
+                    for (i, (h_row, b_row)) in h.iter_mut().zip(b.iter_mut()).enumerate() {
+                        h_row.iter_mut().for_each(|value| *value = 0.0);
+                        b_row.iter_mut().for_each(|value| *value = 0.0);
+                        h_row[i] = gamma;
+                        b_row[i] = 1.0 / gamma;
+                    }
+                    *curved = true;
+                }
                 let bs = mat_vec(b, &s_k);
                 let s_dot_bs = dot(&s_k, &bs);
                 let r_k = if s_dot_y >= 0.2 * s_dot_bs {
@@ -245,8 +288,8 @@ pub(crate) fn run_quasi_newton(
     crate::saddle_audit::finish(driver.run, method, driven)
 }
 
-/// One episode of [`run_quasi_newton`] from the run's current point, with a fresh (identity)
-/// inverse-Hessian approximation and an empty limited-memory history.
+/// One episode of [`run_quasi_newton`] from the run's current point, with a fresh quasi-Newton
+/// state (no curvature pair, so its first step is the gradient scaled to at most unit length).
 fn quasi_newton_episode(
     run: &mut FitRunContext<'_>,
     budget: usize,

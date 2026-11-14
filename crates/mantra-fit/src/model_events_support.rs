@@ -4,8 +4,9 @@
 //! two-stage stages, the fit pipeline and `AnyFitConfig::resolve`) and by the CLI, so no entry
 //! can skip it. Since issue #326 every optimizer, marginal approximation and population objective
 //! is verified with generated events on a single-level plan (`validation/model_events/objectives`),
-//! and `rtr` on every structure, with the line searches on occasion plans
-//! (`validation/model_events/structured`); the table's matches are exhaustive, so what is added
+//! and on every structure `rtr`, `bfgs` and `lbfgs`, with `rbfgs` where the structure's fitter lists
+//! it (`validation/model_events/structured`, issue #331); the table's matches are exhaustive, so
+//! what is added
 //! later is placed here with its evidence before it compiles.
 
 use mantra_engine::LatentStructure;
@@ -35,33 +36,42 @@ pub fn check_model_events_fit(
     // refused trial named in the trace, and a start in one is the fit's error (issue #326). Every
     // latent structure's fitter runs a derivative scope that carries generated events
     // (`validation/model_events/structured`).
-    // On an occasion- or group-level plan the verified optimizers are `rtr` on every structure and
-    // the line searches measured on occasion plans; on the group study's plan `bfgs` had not
-    // finished one iteration in 20 minutes, its first trial being the unscaled negative gradient
-    // (docs/model-events.md).
+    // On an occasion- or group-level plan the verified optimizers are `rtr` and the line searches
+    // each structure's fitter lists, each fitted to `rtr`'s objective in
+    // `validation/model_events/structured`. On group plans they were refused until issue #331
+    // scaled the quasi-Newton first step: from the unscaled negative gradient (245 chart units at
+    // that study's start), a halved trial 31 units out was solved rather than refused and did not
+    // return in 7 minutes. `natural-gradient`, which the occasion fitter lists, creeps there with
+    // events: about 0.3 nats per 60 iterations, 4.1 nats above `rtr`'s objective after 600 on the
+    // study's occasion plan (and 12.5 after 300 on its period plan). The population searches are
+    // not measured with events on a structured plan.
     let structured_verified = match structure {
         LatentStructure::SingleLevel => true,
         LatentStructure::Occasion => matches!(
             optimizer,
-            OptimizerKind::Rtr
-                | OptimizerKind::Bfgs
-                | OptimizerKind::Lbfgs
-                | OptimizerKind::NaturalGradient
+            OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
         ),
-        LatentStructure::Group | LatentStructure::GroupChain | LatentStructure::GroupOccasion => {
-            optimizer == OptimizerKind::Rtr
-        }
+        LatentStructure::Group | LatentStructure::GroupChain => matches!(
+            optimizer,
+            OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rbfgs
+        ),
+        LatentStructure::GroupOccasion => matches!(
+            optimizer,
+            OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
+        ),
     };
     if !structured_verified {
         return Err(MantraError::Unsupported(format!(
             "the `{}` optimizer on a {} plan is not verified with model-triggered events (issue \
-             #326): such a plan is fitted with events by `rtr`{} (docs/model-events.md)",
+             #326): such a plan is fitted with events by {} (docs/model-events.md)",
             optimizer.name(),
             structure.name(),
-            if structure == LatentStructure::Occasion {
-                ", `bfgs`, `lbfgs` or `natural-gradient`"
-            } else {
-                ""
+            match structure {
+                LatentStructure::Group | LatentStructure::GroupChain =>
+                    "`rtr`, `bfgs`, `lbfgs` or `rbfgs`",
+                LatentStructure::Occasion
+                | LatentStructure::GroupOccasion
+                | LatentStructure::SingleLevel => "`rtr`, `bfgs` or `lbfgs`",
             }
         )));
     }

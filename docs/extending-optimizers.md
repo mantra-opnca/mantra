@@ -223,6 +223,16 @@ multiplied a variance by `e^44` and delivered `0.03%` of the predicted decrease 
 `validation/random_effect_transforms/metric_degeneracy/README.md`, section 6). `--armijo-c1 1e-4`
 is the old rule exactly.
 
+The trial a line search starts from is the direction's own length times `initial_step`, so a
+direction that knows nothing of the objective's scale must not be longer than a chart unit. The
+`euclidean` direction is `-g / max(|g|, 1)`, and since issue #331 so is a quasi-Newton state's
+until it holds a curvature pair (`bfgs::QuasiNewton`, shared by the single-level and structured
+loops); dense BFGS's first pair then scales its identity, `H0 = (s'y / y'y) I` (Nocedal and Wright,
+eq. 6.20), as L-BFGS's two-loop recursion always did. Before it, a first trial was the unscaled
+gradient, 245 chart units long on a group-level `generic_ode` plan with events, where a halved trial
+was solved rather than refused and one evaluation did not return in 7 minutes
+(`crates/mantra-fit/src/tests/quasi_newton_first_step.rs`, `validation/model_events/structured`).
+
 A new rule goes in five places, and a literal in a fitter is not one of them:
 
 1. A field on `StoppingPolicy`, with its historical value as a named constant beside it, an

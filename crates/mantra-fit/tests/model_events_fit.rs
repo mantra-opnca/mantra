@@ -36,8 +36,9 @@ fn the_default_laplace_rtr_fit_is_accepted() {
 }
 
 /// Issue #326: every latent structure's fitter runs the full derivative scope, which carries the
-/// generated events, so an occasion- or group-level plan is fitted through `rtr`, and a line search
-/// on an occasion plan; a line search on a group plan is refused by name.
+/// generated events, so an occasion- or group-level plan is fitted through `rtr` and the line
+/// searches its fitter lists (on a group plan since issue #331 scaled the quasi-Newton first step;
+/// `validation/model_events/structured`); a population search is refused by name.
 #[test]
 fn a_structured_plan_is_fitted_with_events() {
     for level in [
@@ -77,14 +78,30 @@ fn a_structured_plan_is_fitted_with_events() {
             .map_err(|e| e.to_string())
         };
         assert!(resolve(OptimizerKind::Rtr).is_ok(), "{level}");
-        // A line search is verified on occasion plans; on group plans it is refused by name.
-        let lbfgs = resolve(OptimizerKind::Lbfgs);
-        if level.get("occasion").is_some() {
-            assert!(lbfgs.is_ok(), "{level}: {lbfgs:?}");
-        } else {
-            let error = lbfgs.unwrap_err();
+        for optimizer in [OptimizerKind::Bfgs, OptimizerKind::Lbfgs] {
+            let resolved = resolve(optimizer);
             assert!(
-                error.contains("`lbfgs` optimizer on a")
+                resolved.is_ok(),
+                "{level} {}: {resolved:?}",
+                optimizer.name()
+            );
+        }
+        // `natural-gradient` creeps on an occasion plan with events, and a population search is
+        // not measured with them.
+        let refused = if level.get("occasion").is_some() {
+            assert!(
+                resolve(OptimizerKind::Rbfgs).is_err(),
+                "{level}: the catalog's refusal"
+            );
+            vec![OptimizerKind::NaturalGradient, OptimizerKind::Multistart]
+        } else {
+            assert!(resolve(OptimizerKind::Rbfgs).is_ok(), "{level}");
+            vec![OptimizerKind::Multistart]
+        };
+        for optimizer in refused {
+            let error = resolve(optimizer).unwrap_err();
+            assert!(
+                error.contains(&format!("`{}` optimizer on a", optimizer.name()))
                     && error.contains("not verified with model-triggered events"),
                 "{error}"
             );

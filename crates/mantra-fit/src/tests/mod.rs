@@ -20,6 +20,7 @@ mod omega_conditioning;
 mod population_metric_field;
 mod predictor;
 mod q3_gradient_fd;
+mod quasi_newton_first_step;
 mod recovery;
 mod resolution_stop;
 mod stopping;

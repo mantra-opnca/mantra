@@ -322,7 +322,12 @@ textbook `1e-4`: at `1e-4` the full natural-gradient step from a misspecified st
 variance by more than `1e15`, delivered a sliver of the predicted decrease, was accepted, and stranded
 `Rbfgs` and `Fisher` where the information matrix is numerically singular (the test
 `a_step_that_delivers_a_sliver_of_the_predicted_decrease_is_refused` holds both thresholds).
-`validation/positive_definiteness/README.md` is the evidence.
+`validation/positive_definiteness/README.md` is the evidence. A quasi-Newton state with no curvature
+pair steps along the gradient scaled to at most one chart unit, `-g / max(|g|, 1)`, as `euclidean`
+does, and dense BFGS's first pair scales its identity, `H0 = (s'y / y'y) I` (Nocedal and Wright
+6.20; L-BFGS already did) (issue #331, `bfgs::QuasiNewton`, every `bfgs`/`lbfgs` fit): from the
+unscaled `-g`, 245 chart units long on a group-level `generic_ode` plan with events, a halved trial
+31 units out was solved, not refused, and did not return in 7 minutes.
 A fit's convergence test reads the gradient, so it stops at a saddle (`validation/uncertainty_failure`
 S3). The opt-in saddle audit (issue #286, `docs/saddle-audit.md`; `FitConfig::saddle_audit`,
 `--saddle-policy audit|escape`, off by default and byte-identical when off) reads every converged
@@ -678,7 +683,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
   `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every optimizer, approximation and population objective on a
-  single-level plan, `rtr` on every structure and the line searches on occasion plans, each verified in
+  single-level plan, `rtr`, `bfgs` and `lbfgs` on every structure and `rbfgs` on group and group-chain plans
+  (issue #331; the occasion fitter's `natural-gradient` creeps with events and is refused), each verified in
   `validation/model_events/objectives` and `structured`: one table of exhaustive matches,
   `mantra_fit::model_events_support`, read by every fit entry point, issue #326; the conditional first-order result
   names subjects whose decisions differ between mode and eta = 0). Model

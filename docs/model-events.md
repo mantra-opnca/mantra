@@ -262,12 +262,16 @@ with two) emits nothing for that subject.
   result names each subject whose decisions differ between its mode and eta = 0
   (`model_events.decision_differences`, decision gate 6); the first-order result states that its
   decisions are made at eta = 0. `natural-gradient`, `fisher` and `euclidean` end on their budgets
-  as they do without events. On an occasion- or group-level plan, `rtr`, and on an occasion plan
-  also `bfgs`, `lbfgs` and `natural-gradient`; every other optimizer is refused there by name. A
-  line search's first trial is the unscaled negative gradient (issue #331), 376 chart units long at the group
-  study's start, and on that group plan `bfgs` had not finished one iteration after 20 minutes,
-  where `rtr` takes 1.3 s per iteration; occasion plans' line searches backtrack from the same kind
-  of trial in seconds. The optimizer's gradient and Hessian are the subject solves' exact
+  as they do without events. On an occasion- or group-level plan, `rtr`, `bfgs` and `lbfgs`, and
+  on a group or group-chain plan also `rbfgs`, each fitted to `rtr`'s objective within `1e-4` nats
+  in `validation/model_events/structured`; every other optimizer is refused there by name. The
+  occasion fitter's `natural-gradient` creeps with events (4.1 nats above `rtr`'s objective after
+  600 iterations on the study's occasion plan), and the population searches are not measured on a
+  structured plan with events. Line searches on group plans were refused until issue #331: a
+  quasi-Newton first trial was the unscaled negative gradient, 245 chart units long at the group
+  study's start, and a halved trial 31 units out was solved rather than refused and did not return
+  in 7 minutes. That first step is now the gradient scaled to at most one chart unit, as
+  `euclidean`'s is, and group `bfgs` fits in about the time `rtr` takes. The optimizer's gradient and Hessian are the subject solves' exact
   derivatives, timing derivatives included; `validation/model_events/` recovers a model-computed
   rescue time from a perturbed start. **The objective is discontinuous where a timing parameter
   crosses an observation time** (a dose just before an observation is in it, a dose just after is
