@@ -221,7 +221,7 @@ Tests in `crates/mantra-authoring/src/model_map/tests.rs`, each aimed at one wro
 A further test projects every `*.model.json` in the repository that compiles (all seven component
 kinds) and holds the invariants on each.
 
-## Open (issue #223 stays open)
+## Open (carried by issue #334)
 
 - Graphical export on the same coordinates (`mantra-plot-render`) and R-shaped node and
   relation tables: neither is built (issue #334). R reaches the JSON through
