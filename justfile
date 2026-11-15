@@ -500,6 +500,7 @@ population-screening-design-check:
 # tool's raw output is checked in. Commit the code, run on a clean tree, commit the report.
 population-screening-external:
     cargo build -q --release -p mantra-screening --example population_screening_study
+    cargo build -q --release -p mantra-api --example ferx_fixed_point
     cd validation/ferx/harness && cargo build --release
     python3 validation/scripts/screening_external_comparison.py .
     python3 validation/scripts/render_population_screening.py . --mode full
