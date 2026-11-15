@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "MapNode": {
+      "additionalProperties": false,
+      "properties": {
+        "details": {
+          "description": "What the ledger says of the node: an initial value, a derivative, the accepted dose shapes.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The node's identity, `<role>:<name>`. A matrix coordinate is never identity.",
+          "type": "string"
+        },
+        "label": {
+          "description": "The name a rendering prints.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/NodeRole"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "label"
+      ],
+      "type": "object"
+    },
+    "MapOmission": {
+      "additionalProperties": false,
+      "description": "Something the model has and this map does not draw.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "MapRelation": {
+      "additionalProperties": false,
+      "properties": {
+        "display_id": {
+          "description": "The label a matrix cell holds (`T1`): the kind's letter and an ordinal in row-major order.\nIt changes when the model does; `id` is what a reader keeps.",
+          "type": "string"
+        },
+        "equation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The relation's identity, `<kind>:<source>-><target>`, with `#n` where a component declares\nmore than one of a kind between the same two nodes.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RelationKind"
+        },
+        "provenance": {
+          "description": "The fact of the compiled plan the relation was read from.",
+          "type": "string"
+        },
+        "reads": {
+          "description": "The model ids the relation's equation names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_id",
+        "kind",
+        "source",
+        "target",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "NodeRole": {
+      "description": "What a node is. The order of the variants is the order of the lanes.",
+      "oneOf": [
+        {
+          "const": "input",
+          "description": "A dose route the compiled route table admits.",
+          "type": "string"
+        },
+        {
+          "const": "state",
+          "description": "An addressable compartment of the structural component.",
+          "type": "string"
+        },
+        {
+          "const": "readout",
+          "description": "A value computed from the state for an endpoint to observe; a view node, not an authored\nmodel object.",
+          "type": "string"
+        },
+        {
+          "const": "endpoint",
+          "description": "An endpoint with its likelihood.",
+          "type": "string"
+        },
+        {
+          "const": "sink",
+          "description": "Where an elimination goes.",
+          "type": "string"
+        }
+      ]
+    },
+    "RelationKind": {
+      "description": "What a relation is. A relation is not always a physical flow, and its kind is in every\nrendering.",
+      "oneOf": [
+        {
+          "const": "input",
+          "description": "A dose of the source route lands in the target.",
+          "type": "string"
+        },
+        {
+          "const": "transfer",
+          "description": "Amount moves from the source compartment to the target, as the component declares.",
+          "type": "string"
+        },
+        {
+          "const": "removal",
+          "description": "Amount leaves the source compartment for the sink, as the component declares.",
+          "type": "string"
+        },
+        {
+          "const": "derive",
+          "description": "The target readout is computed from the source state.",
+          "type": "string"
+        },
+        {
+          "const": "state_dependency",
+          "description": "The target state's derivative reads the source state. Never a flow.",
+          "type": "string"
+        },
+        {
+          "const": "observe",
+          "description": "The target endpoint scores observations of the source.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.model-map/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "component": {
+      "type": "string"
+    },
+    "component_kind": {
+      "type": "string"
+    },
+    "direction": {
+      "description": "`row_source_to_column_target`, stated once for every renderer.",
+      "type": "string"
+    },
+    "nodes": {
+      "description": "In matrix order: row and column `i` are `nodes[i]`.",
+      "items": {
+        "$ref": "#/$defs/MapNode"
+      },
+      "type": "array"
+    },
+    "omissions": {
+      "items": {
+        "$ref": "#/$defs/MapOmission"
+      },
+      "type": "array"
+    },
+    "profile": {
+      "description": "`structural`: the only profile this version projects.",
+      "type": "string"
+    },
+    "relations": {
+      "description": "In row-major order of the matrix.",
+      "items": {
+        "$ref": "#/$defs/MapRelation"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-map/v1alpha1"
+    },
+    "scientific_model": {
+      "type": "string"
+    },
+    "semantic_hash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "scientific_model",
+    "component",
+    "component_kind",
+    "profile",
+    "direction",
+    "nodes",
+    "relations",
+    "omissions"
+  ],
+  "title": "MANTRA model map",
+  "type": "object"
+}

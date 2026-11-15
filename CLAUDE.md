@@ -596,6 +596,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   back, round trip exact over every fixture. A component kind's slots come from the grammar's schema
   (`kinds`, the refusal naming every field, `--scaffold`), `new --template` starts from a compiling
   package, and `rename` classifies every string position or refuses by name.
+  `show --view map` (#223, research prototype, `docs/model-map.md`, `mantra-authoring`'s
+  `model_map.rs`) prints the compiled plan as an N2 matrix (row source -> column target) with a
+  relation ledger, `mantra.model-map/v1alpha1`: presentation data, never in a package or its hash;
+  a `generic_ode` gives state dependencies and never an inferred flow, an absorption history an
+  input relation and never nodes.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a

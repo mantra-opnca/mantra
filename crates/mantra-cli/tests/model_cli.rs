@@ -961,3 +961,70 @@ fn add_trajectory_writes_a_compiling_curve_trajectory_from_flags() {
         "{refused}"
     );
 }
+
+#[test]
+fn show_prints_the_model_map_in_ascii_unicode_json_and_as_a_list_when_narrow() {
+    let m = "fixtures/parent_metabolite_enterohepatic.model.json";
+    // The default view is the listing, and no map flag changes it.
+    assert_eq!(
+        text(&["model", "show", m]),
+        text(&[
+            "model",
+            "show",
+            m,
+            "--view",
+            "listing",
+            "--charset",
+            "unicode",
+            "--width",
+            "10"
+        ])
+    );
+    let map = json(&["model", "show", m, "--view", "map", "--format", "json"]);
+    assert_eq!(map["schema_version"], "mantra.model-map/v1alpha1");
+    assert_eq!(map["direction"], "row_source_to_column_target");
+    let relations = map["relations"].as_array().unwrap();
+    let one_way = relations
+        .iter()
+        .find(|r| r["id"] == "transfer:Gallbladder->Gut")
+        .unwrap();
+    assert_eq!(one_way["source"], "state:Gallbladder");
+    assert_eq!(one_way["target"], "state:Gut");
+    assert!(!relations
+        .iter()
+        .any(|r| r["id"] == "transfer:Gut->Gallbladder"));
+
+    let ascii = text(&["model", "show", m, "--view", "map"]);
+    assert_eq!(ascii, text(&["model", "show", m, "--view", "map"]));
+    assert!(ascii.is_ascii());
+    assert!(ascii.contains("row -> column"), "{ascii}");
+    let unicode = text(&["model", "show", m, "--view", "map", "--charset", "unicode"]);
+    assert!(unicode.contains("row \u{2192} column"), "{unicode}");
+    let narrow = text(&["model", "show", m, "--view", "map", "--width", "30"]);
+    assert!(
+        narrow.contains("the matrix is wider than 30 columns"),
+        "{narrow}"
+    );
+    // Every relation of the JSON is in every text rendering, whatever its width or glyphs.
+    for relation in relations {
+        let id = format!("  {}  ", relation["display_id"].as_str().unwrap());
+        for rendering in [&ascii, &unicode, &narrow] {
+            assert!(rendering.contains(&id), "{id} missing");
+        }
+    }
+
+    // A model that does not compile has a listing and no map.
+    let dir = scratch("map");
+    let broken = dir.join("broken.model.json");
+    let mut package: Value =
+        serde_json::from_slice(&std::fs::read(root().join(m)).unwrap()).unwrap();
+    package["scientific_model"]["endpoints"] = serde_json::json!([]);
+    std::fs::write(&broken, serde_json::to_vec(&package).unwrap()).unwrap();
+    let broken = broken.to_str().unwrap();
+    assert!(text(&["model", "show", broken]).contains("compiles: no"));
+    let refusal = failure(&["model", "show", broken, "--view", "map"]);
+    assert!(
+        refusal.contains("a model map is read from the compiled plan"),
+        "{refusal}"
+    );
+}

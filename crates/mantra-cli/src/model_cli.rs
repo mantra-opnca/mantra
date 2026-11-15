@@ -11,7 +11,7 @@ use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Subcommand};
 use mantra_api::authoring::{
-    self, expression_text, render, templates, DoseSlot, Gate, IdClass, ModelDiff,
+    self, expression_text, model_map, render, templates, DoseSlot, Gate, IdClass, ModelDiff,
     TransformOperation,
 };
 use mantra_api::jobs::write_file_atomically;
@@ -76,6 +76,17 @@ pub enum ModelCommand {
         model: PathBuf,
         #[arg(long, default_value = "text", value_parser = ["text", "json"])]
         format: String,
+        /// `listing` prints the model's declarations; `map` prints the compiled model's topology
+        /// as a matrix (row source -> column target) with a relation ledger (`docs/model-map.md`).
+        #[arg(long, default_value = "listing", value_parser = ["listing", "map"])]
+        view: String,
+        /// The characters a text map may use; `ascii` is 7-bit.
+        #[arg(long, default_value = "ascii", value_parser = ["ascii", "unicode"])]
+        charset: String,
+        /// The width a text map's matrix must fit in; a wider one is printed as a coordinate
+        /// list of the same relations.
+        #[arg(long, default_value_t = 100)]
+        width: usize,
     },
     /// Compiles the model and reports the outcome; fails when it does not compile.
     Check { model: PathBuf },
@@ -798,9 +809,28 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             )?;
             Ok(Exit::Success)
         }
-        ModelCommand::Show { model, format } => {
+        ModelCommand::Show {
+            model,
+            format,
+            view,
+            charset,
+            width,
+        } => {
             let package = load_package(&model)?;
-            if format == "json" {
+            if view == "map" {
+                let map = model_map::project(&package).map_err(|e| anyhow!("{e}"))?;
+                if format == "json" {
+                    print(ctx, &map)?;
+                } else {
+                    let charset = if charset == "unicode" {
+                        model_map::Charset::Unicode
+                    } else {
+                        model_map::Charset::Ascii
+                    };
+                    ctx.frontend
+                        .stdout(model_map::render(&map, charset, width).trim_end());
+                }
+            } else if format == "json" {
                 print(ctx, &render::describe(&package))?;
             } else {
                 ctx.frontend.stdout(render::render(&package).trim_end());

@@ -222,6 +222,11 @@ the same content typed: the package, the compilation, and `text`, every expressi
 its JSON pointer within `scientific_model` (`/individual_parameters/0/expression`). The TUI's
 details pane (#189, stage 5) and #223's relation ledger read this rather than rendering their own.
 
+`--view map` prints the compiled model's topology instead (issue #223, [`model-map.md`](model-map.md)):
+a matrix read row source -> column target with a relation ledger, in 7-bit ASCII or Unicode
+(`--charset`), as a coordinate list where the matrix is wider than `--width`, or as
+`mantra.model-map/v1alpha1` JSON. A model that does not compile has a listing and no map.
+
 ## Rename
 
 `rename {class, from, to}` walks the package as JSON and classifies every string by where it sits:

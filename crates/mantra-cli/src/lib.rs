@@ -3457,6 +3457,13 @@ PFIM; issue #49)",
                 "MANTRA step analysis request",
             )?,
         ),
+        (
+            "model-map.schema.json",
+            contract_schema::<mantra_api::authoring::model_map::ModelMap>(
+                mantra_api::authoring::model_map::SCHEMA_VERSION,
+                "MANTRA model map",
+            )?,
+        ),
     ])
 }
 

@@ -16,6 +16,7 @@ mod covariate_term;
 mod diff;
 pub mod expression_text;
 mod mixture;
+pub mod model_map;
 mod operations;
 mod patch;
 mod rename;
