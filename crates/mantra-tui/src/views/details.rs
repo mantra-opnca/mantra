@@ -207,6 +207,17 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
         }
         Opened::Model(m) => {
             out.push(heading("Model", theme));
+            if let Some(word) = app.draft_word() {
+                out.push(kv_styled(
+                    "editing",
+                    Span::styled(
+                        format!("{word}; this pane is the file as read"),
+                        theme.state(StateKind::Warn),
+                    ),
+                    KEY,
+                    theme,
+                ));
+            }
             out.push(kv("id", m.model.scientific_model.id.0.clone(), KEY, theme));
             out.push(kv("file", m.path.display().to_string(), KEY, theme));
             out.push(kv("schema", m.model.schema_version.clone(), KEY, theme));
@@ -259,6 +270,17 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
         }
         Opened::ModelEvents(m) => {
             out.push(heading("Model", theme));
+            if let Some(word) = app.draft_word() {
+                out.push(kv_styled(
+                    "editing",
+                    Span::styled(
+                        format!("{word}; the plots and this pane are the file as read"),
+                        theme.state(StateKind::Warn),
+                    ),
+                    KEY,
+                    theme,
+                ));
+            }
             out.push(kv("id", m.model.scientific_model.id.0.clone(), KEY, theme));
             out.push(kv("schema", m.model.schema_version.clone(), KEY, theme));
             if let Some(hash) = &m.model_semantic_hash {

@@ -1,45 +1,45 @@
- mantra ui │ run-20261016045547 · timeline                                                                                           v0.1.0
+ mantra ui │ run-20261101170310 · bundle · completed · subject simple-01 · timeline                                                  v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │>                                          ←→ cursor · +/- zoom · </> pan · 0 reset · v view · o/t/f/s/e views · l log · Esc all subjects │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 1 of 1 ┐┌ EVENT TIMELINE (SUBJECT SIMPLE-01) ────── subject simple-01 · Esc all ┐┌ DETAILS ──────── run-20261016045547 ┐
+┌ RUNS ──────────── 1 of 1 ┐┌ EVENT TIMELINE (SUBJECT SIMPLE-01) ────── subject simple-01 · Esc all ┐┌ DETAILS ──────── run-20261101170310 ┐
 │▸ 001 ✓ completed         ││↑ dose (1)  ○ observed (8)                                             ││── GENERAL                           │
-│      run-2026101…  bundle││             ⡇                                                         ││name           run-20261016045547    │
-│                          ││             ⡇                                                         ││kind           bundle                │
-│                          ││             ⡇                                                         ││execution      ✓ completed           │
-│                          ││             ⡇                                                         ││path                                 │
-│                          ││             ⡇                                                         ││validation/run-bundle/golden_bundle  │
-│                          ││dose        ↑⡇                                                         ││── SUBJECT                           │
-│                          ││             ⡇                                                         ││selected       simple-01             │
-│                          ││             ⡇                                                         ││mode search    ✓ converged           │
-│                          ││             ⡇                                                         ││iterations     1                     │
-│                          ││             ⡇                                                         ││predictions    8                     │
-│                          ││             ⡇                                                         ││── CURSOR                            │
-│                          ││             ⡇                                                         ││series         observed              │
-│                          ││             ⡇                                                         ││x              0.5000                │
-│                          ││             ⡇                                                         ││y              0                     │
-│                          ││             ⡇                                                         ││record         simple-01 row 2       │
-│                          ││            ○○○ ○    ○         ○         ○                            ○││ipred          1.6040                │
-│                          ││observed     ⡇                                                         ││pred           2.1460                │
-│                          ││             ⡇                                                         ││command        fit                   │
-│                          ││             ⡇                                                         ││created        2026-10-16T04:55:47Z  │
-│                          ││             ⡇                                                         ││engine         0.1.0                 │
-│                          ││             ⡇                                                         ││── VERIFICATION                      │
-│                          ││             ⡇                                                         ││bundle         ✓ valid               │
-│                          ││Time 0 h one lane per record state 24.0000 h                           ││files          9 verified            │
-│                          ││                                                                       ││── FIT                               │
-│                          │└───────────────────────────────────────────────────────────────────────┘│objective      LaplaceContinuous     │
-│                          │┌ EVENTS ──────────────────────────────── subject simple-01 · 9 records ┐│convergence    ✓ converged           │
-│                          ││subject      time      state        value               endpoint row   ││value          -32.9843              │
-│                          ││simple-01    0         ↑ dose       100.0                        0     ││iterations     7 (0 rejected)        │
-│                          ││simple-01    0.2500    ○ observed   0.8792                       1     ││gradient norm  4.519e-8              │
-│                          ││simple-01    0.5000    ○ observed   1.6591                       2     ││optimizer                            │
-│                          ││simple-01    1.0000    ○ observed   2.4800                       3     ││riemannian_trust_region_product_manif│
-│                          ││simple-01    2.0000    ○ observed   3.0082                       4     ││old                                  │
-│                          ││simple-01    4.0000    ○ observed   2.2819                       5     ││subjects       8 evaluated, 0 failed │
-│                          ││simple-01    8.0000    ○ observed   1.1878                       6     ││of 8                                 │
-│                          ││simple-01    12.0000   ○ observed   0.5874                       7     ││── PARAMETERS                        │
-│                          ││simple-01    24.0000   ○ observed   0.0669                       8     ││name             estimate     rse%   │
-│                          ││                                                                       ││unit                                 │
+│      run-2026110…  bundle││            ⡇                                                          ││name           run-20261101170310    │
+│                          ││            ⡇                                                          ││kind           bundle                │
+│                          ││            ⡇                                                          ││execution      ✓ completed           │
+│                          ││            ⡇                                                          ││path                                 │
+│                          ││            ⡇                                                          ││validation/run-bundle/golden_bundle  │
+│                          ││dose        ↑                                                          ││── SUBJECT                           │
+│                          ││            ⡇                                                          ││selected       simple-01             │
+│                          ││            ⡇                                                          ││mode search    ✓ converged           │
+│                          ││            ⡇                                                          ││iterations     1                     │
+│                          ││            ⡇                                                          ││predictions    8                     │
+│                          ││            ⡇                                                          ││── CURSOR                            │
+│                          ││            ⡇                                                          ││series         dose                  │
+│                          ││            ⡇                                                          ││x              0                     │
+│                          ││            ⡇                                                          ││y              1.0000                │
+│                          ││            ⡇                                                          ││record         simple-01 row 0       │
+│                          ││            ○○○ ○    ○         ○         ○                            ○││command        fit                   │
+│                          ││observed    ⡇                                                          ││created        2026-11-01T17:03:10Z  │
+│                          ││            ⡇                                                          ││engine         0.1.0                 │
+│                          ││            ⡇                                                          ││── VERIFICATION                      │
+│                          ││            ⡇                                                          ││bundle         ✓ valid               │
+│                          ││            ⡇                                                          ││files          9 verified            │
+│                          ││            ⡇                                                          ││── FIT                               │
+│                          ││Time 0 h one lane per record state 24.0000 h                           ││objective      LaplaceContinuous     │
+│                          ││                                                                       ││convergence    ✓ converged           │
+│                          │└───────────────────────────────────────────────────────────────────────┘│value          -32.9843              │
+│                          │┌ EVENTS ──────────────────────────────── subject simple-01 · 9 records ┐│iterations     7 (0 rejected)        │
+│                          ││subject      time      state        value               endpoint row   ││gradient norm  4.519e-8              │
+│                          ││simple-01    0         ↑ dose       100.0                        0     ││optimizer                            │
+│                          ││simple-01    0.2500    ○ observed   0.8792                       1     ││riemannian_trust_region_product_manif│
+│                          ││simple-01    0.5000    ○ observed   1.6591                       2     ││old                                  │
+│                          ││simple-01    1.0000    ○ observed   2.4800                       3     ││subjects       8 evaluated, 0 failed │
+│                          ││simple-01    2.0000    ○ observed   3.0082                       4     ││of 8                                 │
+│                          ││simple-01    4.0000    ○ observed   2.2819                       5     ││── PARAMETERS                        │
+│                          ││simple-01    8.0000    ○ observed   1.1878                       6     ││name             estimate     rse%   │
+│                          ││simple-01    12.0000   ○ observed   0.5874                       7     ││unit                                 │
+│                          ││simple-01    24.0000   ○ observed   0.0669                       8     ││CL                 4.0267      4.2   │
+│                          ││                                                                       ││L/h                                  │
 └──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                       plot: timeline

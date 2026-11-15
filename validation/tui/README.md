@@ -33,7 +33,7 @@ one entry of the declared matrix (macOS Terminal.app, iTerm2, kitty, tmux over s
 driven from a test; the others, and Windows, stay untried by this page.
 
 <!-- terminal:start -->
-Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `f722f80a7787`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
+Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `357946ed54de`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
 
 | Check | Terminal | Outcome |
 |---|---|---|
@@ -92,8 +92,25 @@ drops colour and `ascii` the Unicode glyphs too). The action names are `tab`, `b
   --script "tab,char:m,down,char:m,down,char:m,down,char:m,char:C,tab,tab" --dump > validation/tui/assets/compare.txt
 
 # assets/results-explorer.txt: the golden bundle, subject simple-01, the observations
+# (event-timeline.txt ends in char:t; observations-window.txt adds
+#  ",palette,type:window 0 4,enter,tab,tab"; fit-trace.txt is "tab,char:f,right,right,right";
+#  help.txt "tab,char:?";
+#  palette-fill.txt "char:p,char:l")
 ./target/release/mantra-ui --headless 140x45 --theme none validation/run-bundle/golden_bundle \
-  --script "tab,enter,type:subject simple-01,enter,char:o" --dump
+  --script "type:subject simple-01,enter,tab,tab,char:o" --dump
+
+# assets/model-map.txt: a model file on its own, its map
+./target/release/mantra-ui --headless 140x45 --theme none fixtures/parent_metabolite_enterohepatic.model.json \
+  --script "type:model map,enter" --dump
+
+# assets/model-draft.txt: two edits of a copy of a fixture, on the draft page (nothing is written)
+cp fixtures/one_compartment_oral.model.json /tmp/oral.model.json
+./target/release/mantra-ui --headless 140x45 --theme none /tmp/oral.model.json \
+  --script "type:model set-parameter CL --value 5,enter,palette,type:model add-parameter WT_EXP 0.75 --unit 1 --domain real,enter" --dump
+
+# assets/diagnostic-record.txt: a refused key under a comparison, then `report`
+./target/release/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
+  --script "tab,char:m,down,down,down,char:m,char:C,char:N,palette,type:report,enter" --dump
 
 # assets/narrow-ascii.txt: 60x20, one column, ASCII glyphs
 ./target/release/mantra-ui --headless 60x20 --theme ascii validation/run-bundle/golden_bundle --dump
@@ -116,7 +133,15 @@ real-terminal rows through tmux; both render the tables below.
   ends marked `(window)`.
 - [`assets/palette-fill.txt`](assets/palette-fill.txt): `pl` typed, the highlighted command's
   remainder and argument dimmed after the cursor, the ranked rows numbered for the digit keys.
-- [`assets/help.txt`](assets/help.txt): the help overlay, one entry per line.
+- [`assets/help.txt`](assets/help.txt): the help overlay, one entry per line, opening on the
+  focused panel's keys and what each acts on.
+- [`assets/model-map.txt`](assets/model-map.txt): a model file opened on its own, its map (the
+  N2 matrix read row source -> column target, issue #223) in the main column.
+- [`assets/model-draft.txt`](assets/model-draft.txt): two edits typed as `mantra model` leaves,
+  the draft page with each edit's operations, the compile status, the hash beside the file's
+  and the diff against the file as read; the file is not written.
+- [`assets/diagnostic-record.txt`](assets/diagnostic-record.txt): `report` after a refused key
+  under a comparison: the record that would be written, redacted by default.
 - [`assets/narrow-ascii.txt`](assets/narrow-ascii.txt): 60×20, one column, ASCII glyphs.
 - [`assets/compare.txt`](assets/compare.txt): the comparison workspace (issue #290) over the
   committed project store, its four runs marked A, B, C and D and compared: the estimates of

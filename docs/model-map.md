@@ -223,9 +223,11 @@ kinds) and holds the invariants on each.
 
 ## Open (issue #223 stays open)
 
-- Graphical export on the same coordinates (`mantra-plot-render`), R-shaped node and relation
-  tables, and the TUI view (#189): none is built. R reaches the JSON through
-  `mantra_model_show(view = "map", format = "json")`.
+- Graphical export on the same coordinates (`mantra-plot-render`) and R-shaped node and
+  relation tables: neither is built (issue #334). R reaches the JSON through
+  `mantra_model_show(view = "map", format = "json")`. The TUI view is built: `mantra ui`'s `M`
+  / `model map` shows this rendering at the panel's width and in the theme's charset
+  (`docs/tui.md`).
 - The expanded dependency profile (parameter, random-effect, covariate, mixture nodes).
 - Sparse or tiled views for a large topology beyond the coordinate list; hierarchy.
 - Reset capability, event-sourced dose values and time-varying covariates are not in the ledger.

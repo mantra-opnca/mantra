@@ -947,7 +947,12 @@ crates/
                        record into the project instead of a directory; `runtime_policy_of` resolves a
                        bundle-writing command's policy from its flags without running it
   mantra-tui           the `mantra-ui` executable `mantra ui` execs (#189, docs/tui.md); depends on mantra-cli's
-                       library, never the reverse (a test holds it)
+                       library, never the reverse (a test holds it). Every command, typed or a key, goes
+                       through `App::dispatch` (its refusal on the status line, the journal `report` reads);
+                       the selection is kept by identity across a re-read or a move (`after_selection`); a
+                       comparison names its pair apart from the selected run; `model` shows the listing and
+                       the #223 map and edits a model file as a draft by running the CLI's own `mantra model`
+                       leaf in process on a working copy (`draft.rs`), the file written only by `model save`
 adapters/pharmpy/    git submodule (private repo mantra-pharmpy) — bounded, certificate-producing
                        PharmPy model-object adapter (`just adapter-check` / `just check-pharmpy`)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per

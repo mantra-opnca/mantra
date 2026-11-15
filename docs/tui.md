@@ -1,8 +1,10 @@
 # The terminal workspace (`mantra ui`)
 
 Issue #189: Stage 0 (the interaction and rendering prototype), Stage 1 (the results explorer),
-Stage 2 (the monitor over detached local jobs) and Stage 3 (the comparison workspace over a
-project's runs, issue #290). `mantra ui PATH...` execs the
+Stage 2 (the monitor over detached local jobs), Stage 3 (the comparison workspace over a
+project's runs, issue #290), and of Stage 5 the model view and editing a model file as a draft.
+The interaction rules of the issue's 11 and 12 November comments are in "Selection, status and
+the monitor's strip", "The comparison workspace" and "The diagnostic record". `mantra ui PATH...` execs the
 `mantra-ui` executable (`crates/mantra-tui`) found at `MANTRA_UI`, beside the `mantra` binary, or
 on `PATH`; `cargo build -p mantra-tui` makes it. It is a Rust executable, not part of the R
 package: `mantra-tui` depends on the CLI library, never the reverse, and `command_spec()` marks
@@ -12,7 +14,8 @@ package: `mantra-tui` depends on the CLI library, never the reverse, and `comman
 
 The workspace reads artifacts and shows them. It changes nothing scientific, and it is not a
 result: every number on screen is one the CLI wrote, with the record states, denominators and
-names it carries.
+names it carries. The one thing it writes besides a project's comparison, decision and figure
+records is a model file, on an explicit `model save`, and the edits are the CLI's own.
 
 ## What it opens
 
@@ -20,7 +23,8 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
 
 - a run bundle directory (`manifest.json`), verified on opening with `verify_run_bundle`; an
   invalid one is listed with its verification errors and still opens what reads;
-- a model package followed by its events document;
+- a model package followed by its events document, or a model package on its own (it opens on
+  its listing; one that loads against the grammar opens whether or not it compiles);
 - a fit result, a simulation report or a diagnostics report written with `--output`;
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
@@ -31,6 +35,11 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
   `jobs/` where it holds a job. A store that does not open is listed invalid with the reason.
 - `jobs [ROOT]` in the palette opens a root by the job contract's rule (`--jobs-root`,
   `MANTRA_JOBS_ROOT`, the project's `jobs/`, the user's state directory).
+
+`open` reads its argument as a shell does: quotes and backslashes keep a space, an open quote is
+refused, a path typed or pasted exactly as it is on disk (spaces and all) is one path, `~/` is
+the home directory, and a path that does not exist is refused rather than listed. `Tab` after
+`open ` completes the path being typed to what its matches share and says how many there are.
 
 An artifact that does not parse (a report cut short, a bundle with a tampered file) is listed
 with its reason beside the ones that do, never dropped; a simulation report with failures or a
@@ -73,7 +82,12 @@ workspace serve one-off and shifting runs as well as projects.
 - The **body** is three columns at 100 columns or more (runs 20%, main 52%, inspector 28%); below
   that, one column showing the focused panel. The main column is a plot over a strip: the event
   table, or on the monitor the progress records.
-- The **footer** is the key hints and, at the right, the last status message.
+- The **header** names what is selected: its name, kind and execution state, the selected
+  subject, the view (`run-… · bundle · completed · subject 4 · observations`); while a
+  comparison is shown it names the pair instead.
+- The **footer** is the key hints and, at the right, the last status message. Every command,
+  from the palette or a key, ends on it: a key that cannot act says why, in the command's own
+  words, and never leaves the previous message standing (`App::dispatch`).
 - **Panels** have single-line borders, an uppercase title at the top left, context at the top
   right, and the accent colour on the focused one.
 
@@ -107,7 +121,8 @@ has them), and moves the strip's row to the record and back (a row selected in t
 the cursor to its point). A **time window** (`window FROM TO|all`; in the plot `+`/`-` zoom
 about the cursor, `<`/`>` pan by a quarter, `0` the whole range) applies to every plot against
 time: markers outside are counted in a note, never drawn, the axis ends read `(window)`, and the
-window is dropped when another artifact is selected. `labels` toggles display labels
+window is kept across a re-read and a change of view and dropped, by name, when another
+artifact is selected. `labels` toggles display labels
 (`docs/plotting.md` section 4): ids on the plot and in the inspector's parameter and shrinkage tables
 are shown as their symbols (`ω²(CL)`, `η_CL`, `σ_add`), spelled in ASCII where glyphs are off; the
 figures, exports and every record keep them exact. The renderer names what it could not show:
@@ -154,6 +169,29 @@ while one is selected (the plot's and the strip's context read `subject ID · Es
 then to the palette. The plots are `mantra_plot`'s builders
 (`fit`, `simulation`, `diagnostics`, `timeline`), so `mantra plot` writes the same figure and the
 SVG/PNG renderer draws it (`crates/mantra-plot/tests/parity.rs` holds the two to the same marks).
+
+## Selection, status and the monitor's strip
+
+What the views show of an artifact is an identity, not a row number (issue #189, the 11 November
+comment):
+
+- `refresh` finds the selected artifact again by its path and name and keeps the subject, the
+  replicate, the time window, the view and the strip's record (its subject and source row)
+  where they still exist. What does not is said, with the fallback: `re-read 3 paths; subject 7
+  is not in run-…: every subject shown`; an artifact that is gone, `… is no longer there: …
+  selected`.
+- Selecting another artifact keeps the subject and the replicate where it has them and the view
+  where it supports it (a comparison or a project figure stays as it is); what it lacks is
+  named on the status line, and the time window goes with the artifact it belonged to.
+- A change of view keeps the record under the cursor where the new view has it.
+- The monitor's record strip follows the tail until `↑` leaves the last record. It then holds
+  the record reached, by its sequence number: records that arrive lengthen the list below and
+  move nothing, the corner counts them (`held · 5 new · End follows`), and `End`, or walking
+  down to the last record, follows again. A held record that leaves the feed's 2000-record
+  window is let go by name.
+- `?` opens on `This panel: <name>`: the keys that act in the focused panel and what each acts
+  on now (the selected artifact, the subject, the candidate shown, what Enter would run).
+- An empty workspace lists what works from there.
 
 Scientific names stay scientific: the objective by its name (`LaplaceContinuous`,
 `AdaptiveGaussHermiteContinuous (n = 3)`), convergence as `converged`, `converged at the noise
@@ -217,13 +255,95 @@ the **subjects** totals with the failed subjects retained in the denominator; an
 metric outcome), its spectrum's operator, rank and null cutoff, and its conditional-Hessian
 audit where the fit reported one, flagged blocks named.
 
+The selected run, the reference and the candidate shown are three things (the 12 November
+comment), and every panel says which is which in the same words:
+
+- the header reads `comparison · A reference <id> vs B candidate <id> (1 of 3) · <view>`;
+- the run list writes the role beside each mark: `A ref`, `B shown` (the candidate the table
+  and the inspector show), `C cand`;
+- the strip's corner reads `B vs A: <id> (1 of 3) b/B`, and its difference columns `B−A`;
+- the inspector, titled `COMPARISON · A vs B` while a comparison is shown, says `differences: B −
+  A (the candidate less the reference)` and `selected run: <name>: <its role>`: the reference,
+  the candidate shown, a compared candidate (with the command that shows it), a failed or
+  indeterminate one with its reason, or not in this comparison.
+
+Moving over the run list changes the selection and never the pair. The pair changes by `b` /
+`B`, or by letter with `compare show LETTER` (a candidate that was not compared is refused with
+its standing). `mark` on a run that is not a fit says at once that a comparison will list it
+indeterminate. `compare with` is the two-run path: with the reference marked, it compares it
+with the selected run. `compare open [LETTER]` selects one run of the pair on its own and leaves
+the comparison standing; `C` (`compare`) then returns to it at the view, row and cursor it was
+left on, without recomputing, for as long as the marks are the ones it was built from.
+`compare clear` goes back to the run, view and panel the comparison was started from.
+
 `compare save [NAME]` records the comparison into the project (`manifests/comparisons/`, named
 in `refs.json` where a name is given) and `decide LETTER|ATTEMPT|indeterminate RATIONALE`
 records a decision over it (the comparison first, where it was not recorded yet): a letter is a
 mark, `A` the reference and `B`, `C`, ... the candidates in the order they were marked, and the
 store refuses one that was not compared by name; both are the records the
 CLI writes, through the same functions, and the inspector shows their ids. A decision made here
-carries no exclusions or criteria; `mantra project decide` takes them.
+carries no exclusions or criteria; `mantra project decide` takes them. Both end on a status that
+says what was written and where (`recorded dec:…: selected <attempt> over cmp:…, because:
+<rationale>; in <project>/manifests/decisions`).
+
+## The model view and a draft (Stage 5)
+
+`M` (`model`, `model listing`, `model map`; on the `v` ring) shows the model package of the
+selected artifact, a model file's, a pair's, or the one a bundle or a project run recorded, as
+scrollable text in the main column:
+
+- **listing**: `mantra model show`'s text, from `mantra_authoring::render::render`;
+- **map** (issue #223, `docs/model-map.md`): the N2 matrix of the compiled plan, read row source
+  -> column target, with its node list, relation ledger and "not drawn" list, from
+  `model_map::project` and `model_map::render` at the panel's own width (the coordinate list
+  where the matrix is wider) and in the theme's charset. A model that does not compile has no
+  map: the panel and the status line give the projection's refusal and point at the listing.
+
+Any other word after `model` is a `mantra model` leaf with the CLI's own arguments, the model
+path left out: `model set-parameter CL --value 5`, `model set-expression CL_i --expression "CL *
+(WT / 70) ^ 0.75 * exp(ETA_CL)"`, `model add-effect …`, `model rename --class parameter Ka KA`,
+`model apply --op …`. It edits a **draft**, never the file:
+
+- The leaf is run by the CLI's own command, in process, on a working copy of the draft
+  (`crates/mantra-tui/src/draft.rs`), so the operations, the structural diff, whether the result
+  compiles and its semantic hash are the report `mantra model` prints, by construction.
+  `--dry-run` reports and changes nothing; `--output` is refused (`model save PATH`).
+- After each edit the **draft page** shows every edit as typed with its operations, whether the
+  draft compiles (one that does not is named in progress, with the compiler's reason), its
+  semantic hash beside the file's, and the diff against the file as read. The listing and the
+  map show the draft; the plots and the details pane stay the file's and say so.
+- A refused edit changes nothing, and one that names a column of an expression puts the
+  palette's cursor on that column of the text still in the input.
+- `model undo` takes the last edit back, `model revert` all of them, `model draft` returns to
+  the page, `model check` reports on the draft.
+- `model save` writes the file atomically and is refused, by name, when the file is no longer
+  what was read (`model reload` takes the file's and drops the draft; `refresh` says so too).
+  `model save PATH` writes the draft to a path where nothing is and keeps the draft.
+- `model new PATH [--template T] [--id ID]` writes a new package and opens it; `model kinds` and
+  `model templates` show what the CLI prints.
+
+A bundle's or a project run's model is a record and is not edited. Committing a draft as a
+project revision (`mantra project transform`, under the compile gate) is not in the workspace
+yet, nor is submitting an analysis from it.
+
+## The diagnostic record
+
+`report` shows, and `report PATH` writes, a record of the screen to hand to someone else: the
+workspace version, the terminal's size and theme, the focus and view, every opened artifact by
+kind, name, state and identity (bundle id, model semantic hash, attempt), the selection, the
+marks and the comparison's pair with every candidate's standing and the verdicts, the status
+line, the latest refusal, and every command run with where it came from (`palette` or `key`)
+and how it ended. The overlay shows exactly the text that is written; `y` sends it to the
+clipboard where the terminal accepts OSC 52, `f` toggles the full form.
+
+By default the record holds no directory (a path is its file name), no subject id and no typed
+text, and no record value in either form. `report --full` adds paths, subject ids and a
+`script`: the actions since the workspace opened, as `mantra-ui --headless --script` takes
+them, which replay to the same focus, view, pair and status
+(`the_full_record_replays_to_the_same_focus_view_pair_and_status`). Where they cannot be written
+as a script (typed text holding a comma, more than 2000 actions) the record says why. It is the
+workspace's own JSON (`mantra.ui-diagnostic/v1alpha1`, `crates/mantra-tui/src/diagnostic.rs`),
+not one of the generated schemas: the CLI library cannot depend on this crate.
 
 ## Project figures (issue #87)
 
@@ -252,12 +372,14 @@ one, the spectrum, starts on it), `c` cancels and `d` detaches the selected job,
 selected project run, `C` compares the marked ones and `b` / `B` move the comparison's table to
 the next / previous compared candidate, `/` opens a run search, `r` re-reads,
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
-touched). The commands are `open`, `refresh`, `runs`, `events`, `plot observations|timeline|fit|
+touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
 `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,
-`jobs [ROOT]`, `cancel`, `detach`, `mark [clear]`, `compare [estimates|spectrum|subjects|next|
-prev|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate RATIONALE`, `search TEXT`, `help`,
-`quit` (`crates/mantra-tui/src/command.rs`). A paste is one action.
+`jobs [ROOT]`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|
+next|prev|show LETTER|open LETTER|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate
+RATIONALE`, `model [listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new
+PATH|kinds|templates]`, `report [--full] [PATH]`, `search TEXT`, `help`, `quit`
+(`crates/mantra-tui/src/command.rs`). A paste is one action.
 
 ## Implementation
 
@@ -268,9 +390,17 @@ drop and from the panic hook first. `ratatui-image` is evaluated as the transpor
 figures and is not wired: the rasterizer exists since issue #87 (`mantra plot render`), and the
 portable views are the ones the workspace must stand on.
 
-Modules: `app` (state and actions), `command` (registry and palette), `open` (what is opened,
-through `mantra-api` only; a project's runs through the store), `views/{runs,events,records,
-plot,details,monitor,compare}`, `theme`, `layout`, `keys`, `measure`. `tests/compare.rs` drives
+Modules: `app` (state and actions), `command` (registry, palette, the argument reader and path
+completion), `open` (what is opened, through `mantra-api` only; a project's runs through the
+store), `draft` (a model being edited), `diagnostic` (the record of the screen),
+`views/{runs,events,records,plot,details,monitor,compare,model}`, `theme`, `layout`, `keys`,
+`measure`. `tests/consistency.rs` holds the selection and status rules, `tests/model_view.rs`
+the listing and the map against `mantra-authoring`'s own text, `tests/comparison_roles.rs` the
+pair, `tests/diagnostic.rs` the record, its privacy and its replay, and `tests/authoring.rs` the
+draft: the committed authoring study's commands for `fixtures/one_compartment_oral.model.json`
+typed into the palette from `model new` reach the committed semantic hash and the fixture's
+listing, an edit's report and bytes are the CLI's for the same leaf, and a save is refused over
+a file changed under the draft. `tests/compare.rs` drives
 the Stage 3 workspace: a project opens its runs from the store; four marked runs compare into
 the checklist, the estimates side by side, the spectrum with its cutoff and the subject terms,
 with the exploration listed indeterminate and counted; an incompatible pair shows the box and no

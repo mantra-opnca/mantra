@@ -1,45 +1,45 @@
- mantra ui │ run-20261016045547 · observations                                                                                       v0.1.0
+ mantra ui │ run-20261101170310 · bundle · completed · observations                                                                  v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │>                                                                    ↑↓ select · Enter details · / search · v view · n/p subject · q quit │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 1 of 1 ┐┌ OBSERVATIONS · LAPLACECONTINUOUS ─────────────────────────────────────┐┌ DETAILS ──────── run-20261016045547 ┐
+┌ RUNS ──────────── 1 of 1 ┐┌ OBSERVATIONS · LAPLACECONTINUOUS ─────────────────────────────────────┐┌ DETAILS ──────── run-20261101170310 ┐
 │▸ 001 ✓ comple┌ help · ↑↓ scroll · Esc closes ─────────────────────────────────────────────────────────────────────────────┐              │
-│      run-2026│Panels                                                                                                      │1016045547    │
+│      run-2026│This panel: runs                                                                                            │1101170310    │
+│              │↑ ↓               select an artifact (selected: run-20261101170310); the subject and view come along where …│              │
+│              │Enter             the details of run-20261101170310                                                         │ted           │
+│              │d                 close run-20261101170310 here                                                             │              │
+│              │n / p             the next / previous subject of run-20261101170310 (now: every subject)                    │olden_bundle  │
+│              │Esc               to the palette                                                                            │              │
+│              │                                                                                                            │              │
+│              │Panels                                                                                                      │              │
 │              │Tab / Shift+Tab   next / previous panel; in the palette, Tab fills the highlighted command                  │              │
-│              │Ctrl+P or :       the palette                                                                               │ted           │
+│              │Ctrl+P or :       the palette                                                                               │1 row 1       │
 │              │Enter             palette: fill the highlighted command, then run it (one that takes an argument waits); ru…│              │
-│              │1 … 9             palette, nothing typed: fill that row's command                                           │olden_bundle  │
+│              │1 … 9             palette, nothing typed: fill that row's command                                           │              │
 │              │↑ ↓ j k           move in a list, scroll the details or this help                                           │              │
-│              │Esc               every subject while one is selected, else the palette (in the palette: clear, then leave) │              │
+│              │Esc               every subject while one is selected, else the palette (in the palette: clear, then leave) │01T17:03:10Z  │
 │              │/                 search the runs                                                                           │              │
 │              │r                 re-read every opened path                                                                 │              │
-│              │q  Ctrl+C         quit; a running job is not touched                                                        │1 row 1       │
-│              │                                                                                                            │              │
+│              │q  Ctrl+C         quit; a running job is not touched                                                        │              │
+│              │                                                                                                            │ed            │
 │              │Subject and views (any panel)                                                                               │              │
-│              │n / p             next / previous subject                                                                   │              │
-│              │N / P             next / previous simulation replicate                                                      │16T04:55:47Z  │
+│              │n / p             next / previous subject                                                                   │ontinuous     │
+│              │N / P             next / previous simulation replicate                                                      │ged           │
 │              │v / V             next / previous view the artifact supports                                                │              │
-│              │o                 observations, with the selected subject's individual and population predictions           │              │
+│              │o                 observations, with the selected subject's individual and population predictions           │ected)        │
 │              │t                 event timeline, one lane per record state                                                 │              │
-│              │f                 the fit trace                                                                             │ed            │
-│              │s                 simulated observations                                                                    │              │
-│              │e                 residuals                                                                                 │ontinuous     │
-│              │x / a             the next residual kind / the residual's axis (time or prediction)                         │ged           │
+│              │f                 the fit trace                                                                             │              │
+│              │s                 simulated observations                                                                    │_product_manif│
+│              │e                 residuals                                                                                 │              │
+│              │x / a             the next residual kind / the residual's axis (time or prediction)                         │ted, 0 failed │
 │              │l                 log y axis                                                                                │              │
-│              │                                                                                                            │ected)        │
+│              │M                 the model: its listing, then its map (row source -> column target); arrows scroll it      │              │
+│              │                                                                                                            │te     rse%   │
 │              │Plot panel                                                                                                  │              │
-│              │← → [ ] h         cursor over the points; the point is highlighted and the strip follows it                 │              │
-│              │+ / -             zoom the time window in / out about the cursor                                            │_product_manif│
-│              │< / >             pan the time window by a quarter                                                          │              │
-│              │0                 the whole time range                                                                      │ted, 0 failed │
-│              │                                                                                                            │              │
-│              │Jobs                                                                                                        │              │
-│              │c                 request the selected job's cancellation                                                   │te     rse%   │
-│              │d                 detach: close the entry here; the job keeps running                                       │              │
-│              │                                                                                                            │67      4.2   │
-│              │Commands                                                                                                    │              │
-│              │open      PATH [EVENTS]               open a bundle, a model and events pair, a fit output, a progress file…│10      5.5  L│
-│              │refresh                               re-read every opened path                                             │12     10.3   │
+│              │← → [ ] h         cursor over the points; the point is highlighted and the strip follows it                 │67      4.2   │
+│              │+ / -             zoom the time window in / out about the cursor                                            │              │
+│              │< / >             pan the time window by a quarter                                                          │10      5.5  L│
+│              │0                 the whole time range                                                                      │12     10.3   │
 │              └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘              │
 └──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                             opened 1

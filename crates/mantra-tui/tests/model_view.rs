@@ -235,10 +235,12 @@ fn a_pair_a_bundle_and_a_project_run_show_their_model_and_a_fit_output_says_it_h
         "{seen:?}"
     );
     assert!(seen.contains(&MainView::Model(ModelView::Map)), "{seen:?}");
-    assert!(app
-        .run_command("model", "sideways")
-        .unwrap_err()
-        .contains("not listing or map"));
+    // A word that is not the workspace's own is a `mantra model` leaf, refused by its parser.
+    let refused = app.run_command("model", "sideways").unwrap_err();
+    assert!(
+        refused.starts_with("model sideways:") && refused.contains("unrecognized subcommand"),
+        "{refused}"
+    );
 
     // A fit output carries no package: the command is unavailable, by name.
     let dir = scratch("fit");

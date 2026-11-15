@@ -1,0 +1,45 @@
+ mantra ui │ oral.model.json · model · opened · model draft                                                                          v0.1.0
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│>                                                                                        ↑↓ ←→ scroll · Home top · M listing/map · v view │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ──────────── 1 of 1 ┐┌ MODEL DRAFT ──────────────────── draft: 2 edits, compiles · M listing ┐┌ DETAILS ─────────── oral.model.json ┐
+│▸ 001 · opened            ││draft of oral.model.json: 2 edits not saved                            ││── GENERAL                           │
+│      oral.model.j…  model││compiles: yes                                                          ││name           oral.model.json       │
+│                          ││semantic hash: 7986786c10d2a8fc1cf297bd8dafd943c275a620a131dbf2daaf4c07││kind           model                 │
+│                          ││                                                                       ││execution      · opened              │
+│                          ││edits                                                                  ││path           oral.model.json  │
+│                          ││  1. set-parameter CL --value 5                                        ││── MODEL                             │
+│                          ││       {"id":"CL","kind":"set_parameter","value":5.0}                  ││editing        draft: 2 edits,       │
+│                          ││  2. add-parameter WT_EXP 0.75 --unit 1 --domain real                  ││compiles; this pane is the file as   │
+│                          ││       {"domain":"real","id":"WT_EXP","kind":"add_parameter","role":"st││read                                 │
+│                          ││                                                                       ││id             oral-one-compartment  │
+│                          ││diff against the file as read (2 changes)                              ││file           oral.model.json  │
+│                          ││  changed  scientific_model.parameters[id=CL].value: 4.0 -> 5.0        ││schema                               │
+│                          ││  added    scientific_model.parameters[id=WT_EXP]: {"domain":"real","id││mantra.model-package/v1alpha5        │
+│                          ││                                                                       ││semantic hash  0b1283cddfbd          │
+│                          ││`model save` writes the file; `model undo` takes the last edit back, `m││parameters     5                     │
+│                          ││                                                                       ││random effects 1                     │
+│                          ││                                                                       ││endpoints      1                     │
+│                          ││                                                                       ││compiles       yes                   │
+│                          ││                                                                       ││  M the model view; open MODEL EVENTS│
+│                          ││                                                                       ││for its plots                        │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+│                          ││                                                                       ││                                     │
+└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+ q quit │ ? help…add-parameter: 1 operations, 1 changes; the draft compiles (semantic hash 7986786c10d2); 2 edits not saved (`model save`)

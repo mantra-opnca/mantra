@@ -17,6 +17,7 @@ pub mod action;
 pub mod app;
 pub mod command;
 pub mod diagnostic;
+pub mod draft;
 pub mod keys;
 pub mod layout;
 pub mod measure;

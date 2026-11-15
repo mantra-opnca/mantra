@@ -3,6 +3,7 @@
 
 use crate::action::Action;
 use crate::command::{spec, Availability, Palette, COMMANDS};
+use crate::draft::Draft;
 use crate::layout;
 use crate::open::{open_paths, Opened};
 use crate::theme::{kind_of_status, StateKind, Theme};
@@ -23,7 +24,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use ratatui::Frame;
 use std::collections::{BTreeSet, HashMap, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
@@ -380,6 +381,8 @@ pub struct App {
     pub monitor_hold: Option<u64>,
     /// The last sequence number that was there when the strip stopped following.
     pub monitor_seen: u64,
+    /// The models being edited, by the file each is saved to.
+    pub drafts: HashMap<PathBuf, Draft>,
     /// The model view's scroll, rows then columns.
     pub model_scroll: (u16, u16),
     /// What the last `mantra model` leaf that edits nothing printed.
@@ -431,6 +434,7 @@ impl App {
             journal: VecDeque::new(),
             monitor_hold: None,
             monitor_seen: 0,
+            drafts: HashMap::new(),
             model_scroll: (0, 0),
             model_output: String::new(),
             fell_back: false,
@@ -740,30 +744,253 @@ impl App {
         Ok(status)
     }
 
+    /// The draft of the selected artifact's model file, where one is being edited.
+    pub fn draft(&self) -> Option<&Draft> {
+        let path = self.selected_entry()?.model_file()?;
+        self.drafts.get(path)
+    }
+
     /// The model package the model view shows: the draft where one is being edited, else the
     /// selected artifact's own.
     pub fn shown_model(&self) -> Option<&mantra_api::model::ModelPackage> {
-        self.selected_entry().and_then(|e| e.model())
+        match self.draft() {
+            Some(draft) => Some(&draft.entry.model),
+            None => self.selected_entry().and_then(|e| e.model()),
+        }
     }
 
     /// The draft's state in a word, for the model view's corner; `None` where nothing is edited.
     pub fn draft_word(&self) -> Option<String> {
-        None
+        self.draft().map(|draft| draft.word())
     }
 
     /// The draft page of the model view.
     pub fn draft_text(&self) -> String {
-        String::new()
+        match self.draft() {
+            Some(draft) => draft.text(),
+            None => "no draft: an edit starts one (`model set-parameter ID --value X`, or any `mantra model` leaf; `model kinds` and `model templates` list what there is)".into(),
+        }
     }
 
-    /// `model [listing|map]`: the selected artifact's model package as text.
+    /// The model file the selected artifact's edits are saved to, or why it has none.
+    fn editable_model(&self) -> Result<PathBuf, String> {
+        match self.selected_entry() {
+            Some(entry) => entry.model_file().map(Path::to_path_buf).ok_or_else(|| {
+                if entry.model().is_some() {
+                    format!(
+                        "model: the model of a {} is a run's record and is not edited; open the model file itself",
+                        entry.kind_word()
+                    )
+                } else {
+                    format!(
+                        "model: the selected artifact ({}) carries no model package",
+                        entry.kind_word()
+                    )
+                }
+            }),
+            None => Err("model: nothing is opened; `model new PATH` starts a model".into()),
+        }
+    }
+
+    /// `model ...`: the selected model as text, or an edit of its draft. A word that is not
+    /// the workspace's own is a `mantra model` leaf, run by the CLI's own command.
     fn model_command(&mut self, argument: &str) -> Result<String, String> {
-        let view = match argument {
-            "" | "listing" | "show" => ModelView::Listing,
-            "map" => ModelView::Map,
-            other => return Err(format!("model: `{other}` is not listing or map")),
+        let words = crate::command::split_arguments(argument).map_err(|e| format!("model: {e}"))?;
+        let first = words.first().map(String::as_str).unwrap_or("");
+        match first {
+            "" | "listing" | "show" => self.show_model(ModelView::Listing),
+            "map" => self.show_model(ModelView::Map),
+            "draft" | "diff" => {
+                self.editable_model()?;
+                self.show_model(ModelView::Draft)
+            }
+            "kinds" | "templates" => {
+                self.model_output = crate::draft::run_model_leaf(&words)
+                    .map_err(|e| format!("model {first}: {e}"))?;
+                self.view = MainView::Model(ModelView::Output);
+                self.focus = Focus::Plot;
+                self.model_scroll = (0, 0);
+                Ok(format!("model {first}: what `mantra model {first}` prints"))
+            }
+            "new" => {
+                let printed =
+                    crate::draft::run_model_leaf(&words).map_err(|e| format!("model new: {e}"))?;
+                let path = words
+                    .iter()
+                    .skip(1)
+                    .find(|w| !w.starts_with("--"))
+                    .cloned()
+                    .unwrap_or_default();
+                self.model_output = printed;
+                self.run_command("open", &crate::command::escape_word(&path))?;
+                Ok(format!("model new: wrote and opened {path}"))
+            }
+            "check" => {
+                let path = self.editable_model()?;
+                // The draft is what is checked, where there is one.
+                let report = match self.drafts.get_mut(&path) {
+                    Some(draft) => draft
+                        .apply(&words, argument)
+                        .map(|(report, _)| report.to_string()),
+                    None => crate::draft::run_model_leaf(&[
+                        "check".to_string(),
+                        path.display().to_string(),
+                    ]),
+                }
+                .map_err(|e| format!("model check: {e}"))?;
+                self.model_output = serde_json::from_str::<serde_json::Value>(&report)
+                    .ok()
+                    .and_then(|v| serde_json::to_string_pretty(&v).ok())
+                    .unwrap_or(report);
+                self.view = MainView::Model(ModelView::Output);
+                self.focus = Focus::Plot;
+                self.model_scroll = (0, 0);
+                Ok("model check: what `mantra model check` reports".into())
+            }
+            "undo" => {
+                let path = self.editable_model()?;
+                let draft = self
+                    .drafts
+                    .get_mut(&path)
+                    .ok_or("model undo: no draft: nothing was edited")?;
+                let typed = draft.undo().map_err(|e| format!("model undo: {e}"))?;
+                let left = draft.steps.len();
+                self.view = MainView::Model(ModelView::Draft);
+                Ok(format!(
+                    "undid `model {typed}`; {left} edits left in the draft"
+                ))
+            }
+            "revert" => {
+                let path = self.editable_model()?;
+                let draft = self
+                    .drafts
+                    .get_mut(&path)
+                    .ok_or("model revert: no draft: nothing was edited")?;
+                let count = draft.revert().map_err(|e| format!("model revert: {e}"))?;
+                self.view = MainView::Model(ModelView::Draft);
+                Ok(format!(
+                    "reverted {count} edits: the draft is the file as read"
+                ))
+            }
+            "save" => {
+                let path = self.editable_model()?;
+                let to = match words.len() {
+                    1 => None,
+                    2 => Some(expand_home(&words[1])),
+                    _ => return Err("model save: at most one PATH".into()),
+                };
+                let draft = self
+                    .drafts
+                    .get_mut(&path)
+                    .ok_or("model save: no draft: the file is as it was read")?;
+                let edits = draft.steps.len();
+                let hash = draft.entry.model_semantic_hash.clone().unwrap_or_default();
+                let compiles = draft.entry.compile_error.is_none();
+                let written = draft
+                    .save(to.as_deref())
+                    .map_err(|e| format!("model save: {e}"))?;
+                let state = if compiles {
+                    format!("compiles, semantic hash {}", views::short_hash(&hash))
+                } else {
+                    "does not compile yet".to_string()
+                };
+                if written == path {
+                    // The draft is the file now: the artifact is read again from it.
+                    self.drafts.remove(&path);
+                    self.run_command("refresh", "")?;
+                    Ok(format!(
+                        "saved {edits} edits to {} ({state})",
+                        written.display()
+                    ))
+                } else {
+                    Ok(format!(
+                        "wrote the draft to {} ({state}); {} keeps its {edits} unsaved edits",
+                        written.display(),
+                        path.display()
+                    ))
+                }
+            }
+            "reload" => {
+                let path = self.editable_model()?;
+                let dropped = self.drafts.remove(&path).map_or(0, |d| d.steps.len());
+                self.run_command("refresh", "")?;
+                Ok(format!(
+                    "re-read {}; {dropped} draft edits dropped",
+                    path.display()
+                ))
+            }
+            _ => {
+                // An editing leaf of `mantra model`, on the draft.
+                let path = self.editable_model()?;
+                if !self.drafts.contains_key(&path) {
+                    let draft = Draft::start(&path).map_err(|e| format!("model {first}: {e}"))?;
+                    self.drafts.insert(path.clone(), draft);
+                }
+                let draft = self.drafts.get_mut(&path).expect("inserted above");
+                let outcome = draft.apply(&words, argument);
+                let edits = draft.steps.len();
+                let (report, applied) = match outcome {
+                    Ok(outcome) => outcome,
+                    Err(error) => {
+                        // A draft that was started for a refused edit is no draft.
+                        if edits == 0 {
+                            self.drafts.remove(&path);
+                        }
+                        self.place_cursor_at_error(&error, &words);
+                        return Err(format!("model {first}: {error}"));
+                    }
+                };
+                self.view = MainView::Model(ModelView::Draft);
+                self.focus = Focus::Plot;
+                self.model_scroll = (0, 0);
+                let operations = report["operations"].as_array().map_or(0, Vec::len);
+                let changes = report["diff"]["changes"].as_array().map_or(0, Vec::len);
+                let state = match report["compile_error"].as_str() {
+                    None => format!(
+                        "the draft compiles (semantic hash {})",
+                        views::short_hash(report["semantic_hash"].as_str().unwrap_or_default())
+                    ),
+                    Some(reason) => format!("the draft does not compile yet: {reason}"),
+                };
+                Ok(if applied {
+                    format!(
+                        "{first}: {operations} operations, {changes} changes; {state}; {edits} edits not saved (`model save`)"
+                    )
+                } else {
+                    format!("{first} --dry-run: {operations} operations, {changes} changes; {state}; the draft is unchanged")
+                })
+            }
+        }
+    }
+
+    /// Where an edit's refusal names a column of an expression, the palette's cursor goes to
+    /// that column of the expression as it is typed.
+    fn place_cursor_at_error(&mut self, error: &str, words: &[String]) {
+        let Some(column) = error
+            .split("column ")
+            .nth(1)
+            .and_then(|rest| {
+                rest.split(|c: char| !c.is_ascii_digit())
+                    .next()
+                    .and_then(|digits| digits.parse::<usize>().ok())
+            })
+            .filter(|column| *column >= 1)
+        else {
+            return;
         };
-        self.show_model(view)
+        let expression = words
+            .iter()
+            .position(|w| w == "--expression")
+            .and_then(|i| words.get(i + 1));
+        let Some(start) = expression.and_then(|e| self.palette.input.find(e.as_str())) else {
+            return;
+        };
+        let offset: usize = self.palette.input[start..]
+            .chars()
+            .take(column - 1)
+            .map(char::len_utf8)
+            .sum();
+        self.palette.cursor = (start + offset).min(self.palette.input.len());
     }
 
     /// Shows a page of the model view. The map is projected here once so a model that does
@@ -1431,14 +1658,6 @@ impl App {
                     unavailable("nothing is opened")
                 }
             }
-            "model" => match entry {
-                Some(e) if e.model().is_some() => Availability::Available,
-                Some(e) => unavailable(&format!(
-                    "the selected artifact ({}) carries no model package",
-                    e.kind_word()
-                )),
-                None => unavailable("nothing is opened"),
-            },
             "mark" => match entry {
                 Some(e) if e.project_run().is_some() => Availability::Available,
                 Some(_) => unavailable("the selected artifact is not a project run"),
@@ -1558,6 +1777,15 @@ impl App {
                     }
                 };
                 notes.extend(self.after_selection(Some(kept), found.is_none()));
+                for draft in self.drafts.values() {
+                    if draft.changed_on_disk() {
+                        notes.push(format!(
+                            "{} changed on disk under its draft: `model reload` takes the file's, `model save PATH` keeps the draft",
+                            draft.path.display()
+                        ));
+                        self.fell_back = true;
+                    }
+                }
                 Ok(with_notes(
                     format!("re-read {} paths", self.paths.len()),
                     &notes,
@@ -2530,9 +2758,15 @@ impl App {
                     view.word()
                 ))
             }
-            MainView::Model(_) if entry.and_then(|e| e.model()).is_none() => {
-                Err("model: the selected artifact carries no model package".into())
-            }
+            // `kinds` and `templates` print with nothing selected.
+            MainView::Model(ModelView::Output) => Ok(()),
+            MainView::Model(_) if entry.and_then(|e| e.model()).is_none() => Err(match entry {
+                Some(e) => format!(
+                    "model: the selected artifact ({}) carries no model package",
+                    e.kind_word()
+                ),
+                None => "model: nothing is opened; `model new PATH` starts a model".into(),
+            }),
             MainView::Compare(_) if self.comparison.is_none() => {
                 Err("compare: mark two project runs (m) and run `compare` (C)".into())
             }
@@ -3181,6 +3415,11 @@ impl App {
             None => "no artifact".to_string(),
         };
         let right = format!("v{} ", self.version);
+        // A long identity (a comparison's pair) is cut before it reaches the version.
+        let context = clip(
+            &context,
+            (area.width as usize).saturating_sub(14 + right.chars().count()),
+        );
         let left = vec![
             Span::styled(" mantra ui ", theme.accent()),
             Span::styled(format!("{} ", theme.glyph("│", "|")), theme.dim()),

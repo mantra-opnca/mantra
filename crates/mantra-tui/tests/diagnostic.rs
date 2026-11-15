@@ -208,7 +208,32 @@ fn the_overlay_shows_what_will_be_written_and_report_path_writes_it() {
         shown.contains("diagnostic record - y copy - f full form - Esc closes"),
         "{shown}"
     );
-    assert!(shown.contains("\"artifacts\": ["), "{shown}");
+    assert!(
+        shown.contains("\"schema_version\": \"mantra.ui-diagnostic/v1alpha1\""),
+        "{shown}"
+    );
+    // The text is the record, key for key, in reading order.
+    let text = app.report.as_ref().unwrap().0.clone();
+    // It parses as the record taken when the command ran: the state then, the refusal that
+    // was on the status line, and the commands before `report` itself.
+    let parsed: Value = serde_json::from_str(&text).unwrap();
+    let now = diagnostic::record(&app, false);
+    for field in [
+        "view",
+        "focus",
+        "comparison",
+        "selection",
+        "artifacts",
+        "latest_error",
+    ] {
+        assert!(parsed[field] == now[field], "{field} differs");
+    }
+    assert_eq!(parsed["status"]["kind"], "fail");
+    assert_eq!(
+        parsed["commands"].as_array().unwrap().len() + 1,
+        now["commands"].as_array().unwrap().len()
+    );
+    assert!(text.find("\"latest_error\"").unwrap() < text.find("\"artifacts\"").unwrap());
     // The overlay takes the keys: it scrolls, and the workspace under it does not move.
     let (focus, selected) = (app.focus, app.selected);
     app.handle(Action::Down);

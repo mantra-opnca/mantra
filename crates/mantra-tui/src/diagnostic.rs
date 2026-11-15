@@ -278,7 +278,50 @@ pub fn record(app: &App, full: bool) -> Value {
 
 /// The record as the text the overlay shows and `report PATH` writes.
 pub fn text(app: &App, full: bool) -> String {
-    serde_json::to_string_pretty(&record(app, full)).unwrap_or_default() + "\n"
+    // What a reader wants first comes first: what the screen was and what was refused, then
+    // the selection and the pair, then the lists.
+    const ORDER: [&str; 19] = [
+        "schema_version",
+        "workspace_version",
+        "full",
+        "redaction",
+        "terminal",
+        "focus",
+        "view",
+        "help_shown",
+        "status",
+        "latest_error",
+        "selection",
+        "marks",
+        "comparison",
+        "draft",
+        "commands",
+        "artifacts",
+        "actions",
+        "script",
+        "script_note",
+    ];
+    let record = record(app, full);
+    let Some(fields) = record.as_object() else {
+        return String::new();
+    };
+    let keys = ORDER
+        .iter()
+        .copied()
+        .filter(|key| fields.contains_key(*key))
+        .chain(
+            fields
+                .keys()
+                .map(String::as_str)
+                .filter(|key| !ORDER.contains(key)),
+        );
+    let body: Vec<String> = keys
+        .map(|key| {
+            let value = serde_json::to_string_pretty(&fields[key]).unwrap_or_default();
+            format!("  {}: {}", Value::from(key), value.replace('\n', "\n  "))
+        })
+        .collect();
+    format!("{{\n{}\n}}\n", body.join(",\n"))
 }
 
 /// The actions of a `--script`.

@@ -133,8 +133,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "model",
         title: "model",
-        description: "show the selected model as its listing or its map (row source -> column target)",
-        argument: Some("[listing|map]"),
+        description: "the selected model: its listing or map; or edit it as a draft with any `mantra model` leaf (set-parameter CL --value 5), then draft, undo, revert, save [PATH], reload; new PATH, kinds, templates, check",
+        argument: Some("[listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new PATH|kinds|templates]"),
         requires_argument: false,
     },
     CommandSpec {

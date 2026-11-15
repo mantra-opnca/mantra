@@ -1,20 +1,20 @@
- mantra ui | run-20261016045547 - observations       v0.1.0
+ mantra ui | run-20261101170310 - bundle - completed - obser
 ┌──────────────────────────────────────────────────────────┐
-│> up/down select - Enter details - / search - v view - n… │
+│>                                                         │
+│> 1 open       open a bundle, a model and events pair, a… │
+│  2 refresh    re-read every opened path                  │
+│  3 runs       focus the run list                         │
+│  4 events     focus the event table                      │
+│  5 plot       show a plot: observations, timeline, fit … │
+│  6 plotset    show a project plotset's figures in turn … │
 └──────────────────────────────────────────────────────────┘
 ┌ RUNS ──────────────────────────────────────────── 1 of 1 ┐
 │> 001 + completed                                         │
-│      run-20261016045547  bundle                          │
-│                                                          │
-│                                                          │
-│                                                          │
-│                                                          │
-│                                                          │
-│                                                          │
+│      run-20261101170310  bundle                          │
 │                                                          │
 │                                                          │
 │                                                          │
 │                                                          │
 │                                                          │
 └──────────────────────────────────────────────────────────┘
- q quit | ? help | Ctrl+P palette | Tab …subject simple-01
+ q quit | ? help | Ctrl+P palette | Tab panel | u…opened 1
