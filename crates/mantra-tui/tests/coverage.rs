@@ -337,10 +337,11 @@ fn every_command_runs_or_refuses_by_name_on_each_kind_of_artifact() {
     assert!(app.run_command("plot", "events").is_ok());
     assert!(app.run_command("plot", "trace").is_ok());
     assert!(app.run_command("plot", "obs").is_ok());
+    // The selected subject is not in a progress stream: the fallback is named.
     assert_eq!(
         app.run_command("open", &dir.join("partial.jsonl").display().to_string())
             .unwrap(),
-        "opened 1 more"
+        format!("opened 1 more; subject {subject} is not in partial.jsonl: every subject shown")
     );
     assert!(app.run_command("refresh", "").unwrap().contains("re-read"));
     assert_eq!(app.opened.len(), 8);
@@ -520,6 +521,7 @@ fn every_key_in_every_panel_does_its_work_and_the_help_overlay_closes() {
 
     // Events, on the synthetic records.
     app.selected = 1;
+    app.subject = None;
     app.focus = Focus::Events;
     app.handle(Action::Down);
     app.handle(Action::Char('j'));

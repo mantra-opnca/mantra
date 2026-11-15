@@ -203,10 +203,32 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let shown = records
         .len()
         .min(records_area.height.saturating_sub(3) as usize);
-    let rows: Vec<Row> = records[records.len() - shown..]
+    // Following, the strip shows the tail with the last record selected. Holding, it shows
+    // the held record where it was, by its sequence number: records that arrive lengthen the
+    // list below and move nothing on screen.
+    let held = app
+        .monitor_hold
+        .and_then(|sequence| records.iter().position(|e| e.sequence == sequence));
+    let (start, selected) = match held {
+        Some(index) => {
+            let start = index.saturating_sub(shown / 2).min(records.len() - shown);
+            (start, Some(index - start))
+        }
+        None => (records.len() - shown, shown.checked_sub(1)),
+    };
+    let rows: Vec<Row> = records[start..start + shown]
         .iter()
         .map(|e| record_row(app, e))
         .collect();
+    let context = match held {
+        Some(_) => format!(
+            "held {} {} new {} End follows",
+            theme.glyph("·", "-"),
+            app.monitor_unseen(),
+            theme.glyph("·", "-"),
+        ),
+        None => format!("{} iterations", tail.iterations_seen),
+    };
     let table = Table::new(
         rows,
         [
@@ -220,12 +242,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     .header(Row::new(vec!["#", "time", "iter", "event", "details"]).style(theme.dim()))
     .block(panel(
         "progress records",
-        Some(format!("{} iterations", tail.iterations_seen)),
+        Some(context),
         app.focus == Focus::Events,
         theme,
     ))
     .row_highlight_style(theme.accent().add_modifier(Modifier::REVERSED));
-    let mut state = TableState::default().with_selected(shown.checked_sub(1));
+    let mut state = TableState::default().with_selected(selected);
     frame.render_stateful_widget(table, records_area, &mut state);
 }
 

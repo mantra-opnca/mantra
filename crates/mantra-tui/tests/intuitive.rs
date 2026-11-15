@@ -433,8 +433,10 @@ fn the_time_window_clips_counts_and_is_moved_by_keys() {
     assert_eq!(app.window_for(&spec), None);
     app.handle(Action::Char('+'));
     assert!(app.status.contains("against time"), "{}", app.status);
-    // Selecting another artifact drops the window.
+    // A re-read of the same artifact keeps the window; `window all` drops it.
     assert_eq!(app.x_window, Some((0.0, 4.0)));
     app.run_command("refresh", "").unwrap();
+    assert_eq!(app.x_window, Some((0.0, 4.0)));
+    app.run_command("window", "all").unwrap();
     assert_eq!(app.x_window, None);
 }

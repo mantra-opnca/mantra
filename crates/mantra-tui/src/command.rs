@@ -429,3 +429,143 @@ impl Palette {
         }
     }
 }
+
+/// Splits a command's argument into words the way a shell reads them: whitespace separates,
+/// double or single quotes keep it, a backslash takes the next character as it is. An
+/// unterminated quote is refused rather than guessed at.
+pub fn split_arguments(text: &str) -> Result<Vec<String>, String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut started = false;
+    let mut quote: Option<char> = None;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some('"'), '\\') | (None, '\\') => match chars.next() {
+                Some(next) => {
+                    word.push(next);
+                    started = true;
+                }
+                None => return Err("a backslash at the end escapes nothing".into()),
+            },
+            (Some(_), c) => word.push(c),
+            (None, '"' | '\'') => {
+                quote = Some(c);
+                started = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if started {
+                    words.push(std::mem::take(&mut word));
+                    started = false;
+                }
+            }
+            (None, c) => {
+                word.push(c);
+                started = true;
+            }
+        }
+    }
+    if let Some(q) = quote {
+        return Err(format!("a {q} quote is not closed"));
+    }
+    if started {
+        words.push(word);
+    }
+    Ok(words)
+}
+
+/// Where the last word of `input` starts, and that word with its quotes and escapes read: the
+/// piece a path completion replaces. A word still inside an open quote is the last word.
+pub fn last_word(input: &str) -> (usize, String) {
+    let mut start = input.len();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut quote: Option<char> = None;
+    let mut chars = input.char_indices();
+    while let Some((i, c)) = chars.next() {
+        if !in_word && !c.is_whitespace() {
+            in_word = true;
+            start = i;
+            word.clear();
+        }
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some('"'), '\\') | (None, '\\') => {
+                if let Some((_, next)) = chars.next() {
+                    word.push(next);
+                }
+            }
+            (Some(_), c) => word.push(c),
+            (None, '"' | '\'') => quote = Some(c),
+            (None, c) if c.is_whitespace() => {
+                in_word = false;
+                start = input.len();
+                word.clear();
+            }
+            (None, c) => word.push(c),
+        }
+    }
+    (start, word)
+}
+
+/// A path written so [`split_arguments`] reads it back as one word.
+pub fn escape_word(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        if c.is_whitespace() || matches!(c, '"' | '\'' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The outcome of completing a partial path against the filesystem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PathCompletion {
+    /// The partial path extended to what every match shares (a lone directory ends in `/`).
+    pub completed: String,
+    /// The matching names, sorted.
+    pub matches: Vec<String>,
+}
+
+/// Completes `partial` to the longest prefix its matches share. `None` where the directory
+/// does not read.
+pub fn complete_path(partial: &str) -> Option<PathCompletion> {
+    let (directory, prefix) = match partial.rfind('/') {
+        Some(i) => (&partial[..=i], &partial[i + 1..]),
+        None => ("", partial),
+    };
+    let read_from = if directory.is_empty() { "." } else { directory };
+    let mut matches: Vec<(String, bool)> = std::fs::read_dir(read_from)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            (name.starts_with(prefix) && (!name.starts_with('.') || prefix.starts_with('.')))
+                .then(|| (name, e.path().is_dir()))
+        })
+        .collect();
+    matches.sort();
+    let mut shared: String = matches.first().map(|m| m.0.clone()).unwrap_or_default();
+    for (name, _) in &matches {
+        let common = shared
+            .char_indices()
+            .zip(name.chars())
+            .take_while(|((_, a), b)| a == b)
+            .last()
+            .map(|((i, a), _)| i + a.len_utf8())
+            .unwrap_or(0);
+        shared.truncate(common);
+    }
+    let completed = match matches.as_slice() {
+        [] => partial.to_string(),
+        [(name, true)] => format!("{directory}{name}/"),
+        _ => format!("{directory}{shared}"),
+    };
+    Some(PathCompletion {
+        completed,
+        matches: matches.into_iter().map(|m| m.0).collect(),
+    })
+}

@@ -159,6 +159,10 @@ fn a_diagnostics_report_opens_from_a_bundle_and_on_its_own_with_residual_and_axi
     app.focus = Focus::Runs;
     app.handle(Action::Down);
     assert!(matches!(app.selected_entry(), Some(Opened::Diagnostics(_))));
+    // The view comes along where the artifact supports it.
+    assert_eq!(app.view, MainView::Shrinkage);
+    app.run_command("plot", "residuals").unwrap();
+    app.focus = Focus::Runs;
     assert_eq!(app.view, MainView::Residuals);
     let shown = draw(&mut app, &mut terminal);
     assert!(shown.contains("RESIDUAL RECORDS"), "{shown}");

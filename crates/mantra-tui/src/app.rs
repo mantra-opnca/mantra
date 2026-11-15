@@ -24,7 +24,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use ratatui::Frame;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -214,6 +214,42 @@ impl ComparisonState {
     }
 }
 
+/// One command the workspace ran, with where it came from and how it ended: what the status
+/// line said, kept so a confusing sequence can be reported and replayed (`report`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct JournalEntry {
+    /// `palette` (typed) or `key` (a shortcut or a contextual action).
+    pub source: &'static str,
+    pub command: String,
+    pub argument: String,
+    pub ok: bool,
+    pub message: String,
+}
+
+/// How many commands the journal keeps.
+pub const JOURNAL_CAPACITY: usize = 200;
+
+/// What the views show of the selected artifact, by identity: read before a selection or a
+/// re-read, and put back after it where it still exists.
+#[derive(Debug, Clone)]
+struct Kept {
+    subject: Option<String>,
+    replicate: Option<usize>,
+    window: Option<(f64, f64)>,
+    view: MainView,
+    /// The strip's row: its subject and source row.
+    record: Option<(String, u64)>,
+}
+
+/// A status with what fell back appended, each with its reason.
+fn with_notes(status: String, notes: &[String]) -> String {
+    if notes.is_empty() {
+        status
+    } else {
+        format!("{status}; {}", notes.join("; "))
+    }
+}
+
 /// How many suggestions the palette drops below its input; the digit keys pick among these.
 pub const SUGGESTION_ROWS: usize = 6;
 
@@ -250,6 +286,15 @@ pub struct App {
     /// A recorder to stamp records with instead of the clock and the user: for the tests, so a
     /// record the workspace writes is byte for byte the one the CLI writes.
     pub fixed_recorder: Option<Recorder>,
+    /// Every command run, newest last, bounded (`JOURNAL_CAPACITY`).
+    pub journal: VecDeque<JournalEntry>,
+    /// The progress record the monitor's strip holds while the user reads above the tail, by
+    /// its sequence number; `None` follows the tail.
+    pub monitor_hold: Option<u64>,
+    /// The last sequence number that was there when the strip stopped following.
+    pub monitor_seen: u64,
+    /// Whether the command running now had to fall back on something it could not keep.
+    fell_back: bool,
     pub status: String,
     pub status_kind: StateKind,
     pub dirty: bool,
@@ -288,6 +333,10 @@ impl App {
             comparison: None,
             figures: None,
             fixed_recorder: None,
+            journal: VecDeque::new(),
+            monitor_hold: None,
+            monitor_seen: 0,
+            fell_back: false,
             status: String::new(),
             status_kind: StateKind::Neutral,
             dirty: true,
@@ -298,7 +347,7 @@ impl App {
             size: (0, 0),
             version: env!("CARGO_PKG_VERSION"),
         };
-        app.after_selection();
+        app.after_selection(None, true);
         let total = app.opened.len();
         let invalid = app
             .opened
@@ -876,20 +925,51 @@ impl App {
         spec.bounds().map(|(x, _)| x)
     }
 
-    fn after_selection(&mut self) {
+    fn kept(&self) -> Kept {
+        Kept {
+            subject: self.subject.clone(),
+            replicate: self.replicate,
+            window: self.x_window,
+            view: self.view,
+            record: self.current_record(),
+        }
+    }
+
+    /// The strip's row as an identity: its subject and source row.
+    fn current_record(&self) -> Option<(String, u64)> {
+        let subject = self.strip_subjects().get(self.events_cursor).cloned()?;
+        let row = self.strip_source_rows().get(self.events_cursor).copied()?;
+        Some((subject, row))
+    }
+
+    /// Moves the strip and the plot cursor to `record` where the views have it, else to the
+    /// first row.
+    fn seek_record(&mut self, record: &Option<(String, u64)>) {
         self.events_cursor = 0;
         self.plot_cursor = 0;
-        self.details_scroll = 0;
-        self.subject = None;
-        self.replicate = None;
-        self.x_window = None;
-        let entry = self.selected_entry();
-        if self.strip_is_comparison() {
-            // The comparison stays on screen while the selection moves over the runs.
-            self.dirty = true;
+        let Some((subject, row)) = record else {
             return;
+        };
+        let subjects = self.strip_subjects();
+        let rows = self.strip_source_rows();
+        let Some(index) = subjects
+            .iter()
+            .zip(&rows)
+            .position(|(s, r)| s == subject && r == row)
+        else {
+            return;
+        };
+        self.events_cursor = index;
+        if let Some(spec) = self.plot_spec() {
+            if let Some(cursor) = views::plot::cursor_for_row(&spec, self.window_for(&spec), *row) {
+                self.plot_cursor = cursor;
+            }
         }
-        self.view = match entry {
+    }
+
+    /// The view an artifact opens on.
+    fn default_view(&self) -> MainView {
+        match self.selected_entry() {
             Some(Opened::Progress(_)) => MainView::Monitor,
             Some(Opened::FitOutput(_)) => MainView::FitTrace,
             Some(Opened::Simulation(_)) => MainView::Simulation,
@@ -897,8 +977,104 @@ impl App {
             Some(e) if e.events().is_none() && e.simulation().is_some() => MainView::Simulation,
             Some(e) if e.events().is_none() && e.diagnostics().is_some() => MainView::Residuals,
             _ => MainView::Observations,
-        };
+        }
+    }
+
+    /// Settles the views on the selected artifact. `kept` is what they showed before: the
+    /// subject, the replicate, the view and the strip's record are put back where the artifact
+    /// has them, and the time window where the artifact is the same one re-read (`moved` is
+    /// false). What could not be kept is returned, each with its reason, for the status line.
+    fn after_selection(&mut self, kept: Option<Kept>, moved: bool) -> Vec<String> {
+        let mut notes = Vec::new();
+        self.events_cursor = 0;
+        self.plot_cursor = 0;
+        self.monitor_hold = None;
+        if moved {
+            self.details_scroll = 0;
+        }
+        self.subject = None;
+        self.replicate = None;
+        self.x_window = None;
         self.dirty = true;
+        let name = self
+            .selected_entry()
+            .map(|e| e.name())
+            .unwrap_or_else(|| "the workspace".into());
+        if let Some(kept) = &kept {
+            if let Some(subject) = &kept.subject {
+                if self.subjects().contains(subject) {
+                    self.subject = Some(subject.clone());
+                } else {
+                    notes.push(format!(
+                        "subject {subject} is not in {name}: every subject shown"
+                    ));
+                }
+            }
+            if let Some(replicate) = kept.replicate {
+                if self.replicates().contains(&replicate) {
+                    self.replicate = Some(replicate);
+                } else {
+                    notes.push(format!(
+                        "replicate {replicate} is not in {name}: every replicate shown"
+                    ));
+                }
+            }
+            if let Some(window) = kept.window {
+                if moved {
+                    notes.push("the time window was dropped with the artifact".into());
+                } else {
+                    self.x_window = Some(window);
+                }
+            }
+        }
+        self.fell_back |= !notes.is_empty();
+        if self.strip_is_comparison() {
+            // The comparison stays on screen while the selection moves over the runs.
+            return notes;
+        }
+        let default = self.default_view();
+        self.view = match &kept {
+            Some(k)
+                if !matches!(k.view, MainView::Compare(_) | MainView::Figure)
+                    && self.view_available(k.view).is_ok() =>
+            {
+                k.view
+            }
+            _ => default,
+        };
+        if let Some(kept) = &kept {
+            self.seek_record(&kept.record);
+        }
+        notes
+    }
+
+    /// Runs a command for the palette, a key or a contextual action: the status line always
+    /// says how it ended, and the journal keeps it. True when it ran.
+    pub fn dispatch(&mut self, id: &str, argument: &str, source: &'static str) -> bool {
+        self.fell_back = false;
+        let result = self.run_command(id, argument);
+        let (ok, message) = match result {
+            Ok(message) => (true, message),
+            Err(message) => (false, message),
+        };
+        let kind = match (ok, id) {
+            (false, _) => StateKind::Fail,
+            (true, "cancel") => StateKind::Warn,
+            (true, _) if self.fell_back => StateKind::Warn,
+            (true, _) => StateKind::Ok,
+        };
+        self.set_status(message.clone(), kind);
+        if self.journal.len() == JOURNAL_CAPACITY {
+            self.journal.pop_front();
+        }
+        self.journal.push_back(JournalEntry {
+            source,
+            command: id.to_string(),
+            argument: argument.to_string(),
+            ok,
+            message,
+        });
+        ok
     }
 
     /// The selected job's state, where the selected artifact is a job.
@@ -1045,20 +1221,66 @@ impl App {
                 if argument.is_empty() {
                     return Err("open: a path is needed".into());
                 }
-                let paths: Vec<PathBuf> = argument.split_whitespace().map(PathBuf::from).collect();
+                // A path typed or pasted as it is on disk, spaces and all, is one path; anything
+                // else is read as words, with quotes and backslashes.
+                let words = if std::path::Path::new(argument).exists() {
+                    vec![argument.to_string()]
+                } else {
+                    crate::command::split_arguments(argument).map_err(|e| format!("open: {e}"))?
+                };
+                let paths: Vec<PathBuf> = words.iter().map(|w| expand_home(w)).collect();
+                if let Some(missing) = paths.iter().find(|p| !p.exists()) {
+                    return Err(format!(
+                        "open: {} does not exist (a path with spaces takes quotes or a backslash before each space)",
+                        missing.display()
+                    ));
+                }
                 let before = self.opened.len();
+                let kept = self.kept();
                 self.opened.extend(open_paths(&paths));
                 self.paths.extend(paths);
                 self.selected = before.min(self.opened.len().saturating_sub(1));
-                self.after_selection();
-                Ok(format!("opened {} more", self.opened.len() - before))
+                let notes = self.after_selection(Some(kept), true);
+                Ok(with_notes(
+                    format!("opened {} more", self.opened.len() - before),
+                    &notes,
+                ))
             }
             "refresh" => {
+                // The selection is an artifact, not a row number: it is found again by its path
+                // and name, and what the views showed of it is put back where it still exists.
                 let selected = self.selected;
+                let identity = self
+                    .selected_entry()
+                    .map(|e| (e.path().to_path_buf(), e.name()));
+                let kept = self.kept();
                 self.opened = open_paths(&self.paths);
-                self.selected = selected.min(self.opened.len().saturating_sub(1));
-                self.after_selection();
-                Ok(format!("re-read {} paths", self.paths.len()))
+                let found = identity.as_ref().and_then(|(path, name)| {
+                    self.opened
+                        .iter()
+                        .position(|e| e.path() == path && &e.name() == name)
+                });
+                let mut notes = Vec::new();
+                self.selected = match found {
+                    Some(index) => index,
+                    None => {
+                        let fallback = selected.min(self.opened.len().saturating_sub(1));
+                        if let Some((_, name)) = &identity {
+                            notes.push(match self.opened.get(fallback) {
+                                Some(entry) => {
+                                    format!("{name} is no longer there: {} selected", entry.name())
+                                }
+                                None => format!("{name} is no longer there"),
+                            });
+                        }
+                        fallback
+                    }
+                };
+                notes.extend(self.after_selection(Some(kept), found.is_none()));
+                Ok(with_notes(
+                    format!("re-read {} paths", self.paths.len()),
+                    &notes,
+                ))
             }
             "runs" => {
                 self.focus = Focus::Runs;
@@ -1115,9 +1337,12 @@ impl App {
                     }
                 };
                 self.view_available(view)?;
+                // The record under the cursor stays the record under the cursor where the
+                // new view has it.
+                let record = self.current_record();
                 self.view = view;
                 self.focus = Focus::Plot;
-                self.plot_cursor = 0;
+                self.seek_record(&record);
                 Ok(format!("plot: {}", view.word()))
             }
             "window" => {
@@ -1313,12 +1538,16 @@ impl App {
                 }
                 self.opened.extend(open_paths(std::slice::from_ref(&root)));
                 self.paths.push(root.clone());
+                let kept = self.kept();
                 self.selected = before.min(self.opened.len().saturating_sub(1));
-                self.after_selection();
-                Ok(format!(
-                    "jobs: {} ({} entries)",
-                    root.display(),
-                    self.opened.len() - before
+                let notes = self.after_selection(Some(kept), true);
+                Ok(with_notes(
+                    format!(
+                        "jobs: {} ({} entries)",
+                        root.display(),
+                        self.opened.len() - before
+                    ),
+                    &notes,
                 ))
             }
             "cancel" => {
@@ -1360,7 +1589,7 @@ impl App {
                 .collect();
                 self.paths.retain(|p| !opened_as.contains(p));
                 self.selected = self.selected.min(self.opened.len().saturating_sub(1));
-                self.after_selection();
+                self.after_selection(None, true);
                 Ok(if was_job {
                     format!("detached from {name}; the job keeps running")
                 } else {
@@ -1606,17 +1835,81 @@ impl App {
             }
             "search" => {
                 self.runs_filter = argument.to_string();
+                let mut notes = Vec::new();
                 if let Some(&first) = self.visible_runs().first() {
                     if !self.visible_runs().contains(&self.selected) {
+                        let kept = self.kept();
                         self.selected = first;
-                        self.after_selection();
+                        notes = self.after_selection(Some(kept), true);
                     }
                 }
                 self.focus = Focus::Runs;
-                Ok(format!("{} runs match", self.visible_runs().len()))
+                Ok(with_notes(
+                    format!("{} runs match", self.visible_runs().len()),
+                    &notes,
+                ))
             }
             other => Err(format!("`{other}` is not a command; `help` lists them")),
         }
+    }
+
+    /// Tab after `open `: completes the path being typed from the filesystem, to what every
+    /// match shares, and says how many there are. False where the palette is not on an `open`
+    /// argument, so Tab keeps its other meanings.
+    fn complete_open_path(&mut self) -> bool {
+        let input = self.palette.input.clone();
+        let Some(rest) = input.trim_start().strip_prefix("open") else {
+            return false;
+        };
+        if !rest.starts_with(char::is_whitespace) {
+            return false;
+        }
+        let (start, word) = crate::command::last_word(&input);
+        // The command word itself is not a path.
+        let (start, word) = if start < input.len() - rest.len() {
+            (input.len(), String::new())
+        } else {
+            (start, word)
+        };
+        let partial = expand_home(&word).to_string_lossy().into_owned();
+        let Some(completion) = crate::command::complete_path(&partial) else {
+            self.set_status(
+                format!("open: {partial} is not in a directory that reads"),
+                StateKind::Fail,
+            );
+            return true;
+        };
+        let shown = |names: &[String]| {
+            let mut text = names.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+            if names.len() > 6 {
+                text.push_str(", ...");
+            }
+            text
+        };
+        match completion.matches.len() {
+            0 => self.set_status(
+                format!("open: nothing starts with {partial}"),
+                StateKind::Fail,
+            ),
+            1 => self.set_status(
+                format!("open: {}", completion.completed),
+                StateKind::Neutral,
+            ),
+            n => self.set_status(
+                format!("open: {n} match: {}", shown(&completion.matches)),
+                StateKind::Neutral,
+            ),
+        }
+        if !completion.matches.is_empty() {
+            let text = format!(
+                "{}{}",
+                &input[..start],
+                crate::command::escape_word(&completion.completed)
+            );
+            self.palette.set(&text);
+            self.refresh_palette();
+        }
+        true
     }
 
     /// Enter in the palette: a highlighted command that is not the typed word fills the input
@@ -1655,12 +1948,8 @@ impl App {
             return;
         };
         self.palette.remember();
-        match self.run_command(&id, &argument) {
-            Ok(message) => {
-                self.set_status(message, StateKind::Ok);
-                self.palette.clear();
-            }
-            Err(message) => self.set_status(message, StateKind::Fail),
+        if self.dispatch(&id, &argument, "palette") {
+            self.palette.clear();
         }
         self.refresh_palette();
     }
@@ -1676,8 +1965,15 @@ impl App {
             .unwrap_or(0) as isize;
         let next = (position + delta).clamp(0, visible.len() as isize - 1) as usize;
         if visible[next] != self.selected {
+            let kept = self.kept();
             self.selected = visible[next];
-            self.after_selection();
+            let notes = self.after_selection(Some(kept), true);
+            // The status is this move's: what could not come along, or nothing.
+            if notes.is_empty() {
+                self.set_status(String::new(), StateKind::Neutral);
+            } else {
+                self.set_status(notes.join("; "), StateKind::Warn);
+            }
         }
     }
 
@@ -1820,10 +2116,7 @@ impl App {
     /// Esc in a panel: back to every subject while one is selected, else to the palette.
     fn escape(&mut self) {
         if self.subject.is_some() {
-            match self.run_command("subject", "all") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            }
+            self.dispatch("subject", "all", "key");
         } else {
             self.focus = Focus::Palette;
         }
@@ -1898,6 +2191,16 @@ impl App {
         if changed {
             self.dirty = true;
         }
+        // A held record that left the feed's window cannot be held any more.
+        if let Some(held) = self.monitor_hold {
+            if !self.monitor_sequences().contains(&held) {
+                self.monitor_hold = None;
+                self.set_status(
+                    format!("record {held} left the feed's window: following the tail"),
+                    StateKind::Warn,
+                );
+            }
+        }
         changed
     }
 
@@ -1926,6 +2229,9 @@ impl App {
             Action::FocusNext => {
                 // In the palette, Tab fills the input with the highlighted command while
                 // there is one to fill; with nothing typed, or the word complete, it moves on.
+                if self.focus == Focus::Palette && !self.help && self.complete_open_path() {
+                    return;
+                }
                 if self.focus == Focus::Palette && !self.help && self.palette.completable() {
                     if let Some(spec) = self.palette.complete() {
                         self.refresh_palette();
@@ -2042,23 +2348,37 @@ impl App {
     }
 
     fn shortcut(&mut self, c: char) -> bool {
-        let plot = |app: &mut Self, argument: &str| match app.run_command("plot", argument) {
-            Ok(m) => app.set_status(m, StateKind::Ok),
-            Err(m) => app.set_status(m, StateKind::Fail),
-        };
-        match c {
-            'q' => self.quit = true,
+        // Every key that is a command goes through the one dispatch, so its refusal reaches
+        // the status line as the palette's would.
+        let (id, argument): (&str, String) = match c {
+            'q' => {
+                self.quit = true;
+                return true;
+            }
             '?' => {
                 self.help = true;
                 self.help_scroll = 0;
+                return true;
             }
-            'o' => plot(self, "observations"),
-            't' => plot(self, "timeline"),
-            'f' => plot(self, "fit"),
-            's' => plot(self, "simulation"),
-            'e' => plot(self, "residuals"),
-            'v' => plot(self, "next"),
-            'V' => plot(self, "prev"),
+            '/' => {
+                self.focus = Focus::Palette;
+                self.palette.set("search ");
+                self.refresh_palette();
+                return true;
+            }
+            ':' => {
+                self.focus = Focus::Palette;
+                self.palette.clear();
+                self.refresh_palette();
+                return true;
+            }
+            'o' => ("plot", "observations".into()),
+            't' => ("plot", "timeline".into()),
+            'f' => ("plot", "fit".into()),
+            's' => ("plot", "simulation".into()),
+            'e' => ("plot", "residuals".into()),
+            'v' => ("plot", "next".into()),
+            'V' => ("plot", "prev".into()),
             'x' => {
                 // The next residual kind.
                 let index = ResidualKind::ALL
@@ -2066,84 +2386,30 @@ impl App {
                     .position(|k| *k == self.residual)
                     .unwrap_or(0);
                 let next = ResidualKind::ALL[(index + 1) % ResidualKind::ALL.len()];
-                match self.run_command("residual", next.name()) {
-                    Ok(m) => self.set_status(m, StateKind::Ok),
-                    Err(m) => self.set_status(m, StateKind::Fail),
-                }
+                ("residual", next.name().to_string())
             }
             'a' => {
                 let axis = match self.residual_axis {
                     ResidualAxis::Time => "prediction",
                     ResidualAxis::Prediction => "time",
                 };
-                match self.run_command("residual", &format!("{} {axis}", self.residual.name())) {
-                    Ok(m) => self.set_status(m, StateKind::Ok),
-                    Err(m) => self.set_status(m, StateKind::Fail),
-                }
+                ("residual", format!("{} {axis}", self.residual.name()))
             }
-            'N' => match self.run_command("replicate", "next") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'P' => match self.run_command("replicate", "prev") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            '/' => {
-                self.focus = Focus::Palette;
-                self.palette.set("search ");
-                self.refresh_palette();
-            }
-            ':' => {
-                self.focus = Focus::Palette;
-                self.palette.clear();
-                self.refresh_palette();
-            }
-            'n' => {
-                let _ = self
-                    .run_command("subject", "next")
-                    .map(|m| self.set_status(m, StateKind::Ok));
-            }
-            'p' => {
-                let _ = self
-                    .run_command("subject", "prev")
-                    .map(|m| self.set_status(m, StateKind::Ok));
-            }
-            'l' => {
-                let _ = self
-                    .run_command("log", "")
-                    .map(|m| self.set_status(m, StateKind::Ok));
-            }
-            'r' => match self.run_command("refresh", "") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'c' => match self.run_command("cancel", "") {
-                Ok(m) => self.set_status(m, StateKind::Warn),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'd' => match self.run_command("detach", "") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'm' => match self.run_command("mark", "") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'C' => match self.run_command("compare", "") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'b' => match self.run_command("compare", "next") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            'B' => match self.run_command("compare", "prev") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
+            'N' => ("replicate", "next".into()),
+            'P' => ("replicate", "prev".into()),
+            'n' => ("subject", "next".into()),
+            'p' => ("subject", "prev".into()),
+            'l' => ("log", String::new()),
+            'r' => ("refresh", String::new()),
+            'c' => ("cancel", String::new()),
+            'd' => ("detach", String::new()),
+            'm' => ("mark", String::new()),
+            'C' => ("compare", String::new()),
+            'b' => ("compare", "next".into()),
+            'B' => ("compare", "prev".into()),
             _ => return false,
-        }
+        };
+        self.dispatch(id, &argument, "key");
         true
     }
 
@@ -2166,7 +2432,77 @@ impl App {
         }
     }
 
+    /// The sequence numbers of the selected feed's records, oldest first.
+    fn monitor_sequences(&self) -> Vec<u64> {
+        self.selected_entry()
+            .and_then(|e| e.progress())
+            .map(|p| p.tail.iterations.iter().map(|e| e.sequence).collect())
+            .unwrap_or_default()
+    }
+
+    /// Moves the monitor's record strip. Leaving the last record stops following the tail and
+    /// holds the record reached, by its sequence number, so records that arrive do not move
+    /// it; reaching the last record again follows.
+    fn monitor_move(&mut self, delta: isize) {
+        let sequences = self.monitor_sequences();
+        let Some(&last) = sequences.last() else {
+            return;
+        };
+        let current = self
+            .monitor_hold
+            .and_then(|held| sequences.iter().position(|s| *s == held))
+            .unwrap_or(sequences.len() - 1);
+        let next = (current as isize)
+            .saturating_add(delta)
+            .clamp(0, sequences.len() as isize - 1) as usize;
+        if next == sequences.len() - 1 {
+            self.monitor_hold = None;
+            self.set_status("following the tail", StateKind::Neutral);
+        } else {
+            if self.monitor_hold.is_none() {
+                self.monitor_seen = last;
+            }
+            self.monitor_hold = Some(sequences[next]);
+            self.set_status(
+                format!(
+                    "holding record {}; new records are counted, End follows the tail",
+                    sequences[next]
+                ),
+                StateKind::Neutral,
+            );
+        }
+    }
+
+    /// How many records arrived since the strip stopped following.
+    pub fn monitor_unseen(&self) -> usize {
+        if self.monitor_hold.is_none() {
+            return 0;
+        }
+        self.monitor_sequences()
+            .iter()
+            .filter(|s| **s > self.monitor_seen)
+            .count()
+    }
+
     fn handle_events(&mut self, action: Action) {
+        if self.view == MainView::Monitor
+            && self.selected_entry().and_then(|e| e.progress()).is_some()
+        {
+            match action {
+                Action::Up | Action::Char('k') => self.monitor_move(-1),
+                Action::Down | Action::Char('j') => self.monitor_move(1),
+                Action::PageUp => self.monitor_move(-self.page()),
+                Action::PageDown => self.monitor_move(self.page()),
+                Action::Home => self.monitor_move(-(isize::MAX / 2)),
+                Action::End => self.monitor_move(isize::MAX / 2),
+                Action::Escape => self.escape(),
+                Action::Char(c) => {
+                    self.shortcut(c);
+                }
+                _ => {}
+            }
+            return;
+        }
         match action {
             Action::Up => self.move_events(-1),
             Action::Down => self.move_events(1),
@@ -2178,9 +2514,7 @@ impl App {
             Action::Enter => {
                 // Select the row's subject, in the event table and the record strip alike.
                 if let Some(id) = self.strip_subjects().get(self.events_cursor).cloned() {
-                    let _ = self
-                        .run_command("subject", &id)
-                        .map(|m| self.set_status(m, StateKind::Ok));
+                    self.dispatch("subject", &id, "key");
                 }
             }
             Action::Char('j') => self.move_events(1),
@@ -2206,10 +2540,9 @@ impl App {
             Action::Char('-') => self.move_window(0.5, 0.0),
             Action::Char('<') | Action::Char(',') => self.move_window(1.0, -0.25),
             Action::Char('>') | Action::Char('.') => self.move_window(1.0, 0.25),
-            Action::Char('0') => match self.run_command("window", "all") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
+            Action::Char('0') => {
+                self.dispatch("window", "all", "key");
+            }
             Action::Char(c) => {
                 self.shortcut(c);
             }
@@ -2309,14 +2642,27 @@ impl App {
             ),
             None => {
                 let block = views::panel("plot", None, self.focus == Focus::Plot, &self.theme);
-                let text = match self.selected_entry() {
-                    Some(_) => "nothing to plot in the selected artifact",
-                    None => "nothing opened",
+                let lines: Vec<Line> = match self.selected_entry() {
+                    Some(_) => vec![Line::from(Span::styled(
+                        "nothing to plot in the selected artifact",
+                        self.theme.dim(),
+                    ))],
+                    // An empty workspace says what works from here.
+                    None => [
+                        "nothing opened",
+                        "",
+                        "open PATH          a bundle, a fit, simulation or diagnostics output, a job",
+                        "open MODEL EVENTS  a model package and its events document",
+                        "open DIR           a project, a jobs root or a directory of bundles",
+                        "jobs               the jobs root",
+                        "",
+                        "Tab after `open ` completes a path; a path with spaces takes quotes",
+                    ]
+                    .iter()
+                    .map(|text| Line::from(Span::styled(*text, self.theme.dim())))
+                    .collect(),
                 };
-                frame.render_widget(
-                    Paragraph::new(Span::styled(text, self.theme.dim())).block(block),
-                    plot_area,
-                );
+                frame.render_widget(Paragraph::new(lines).block(block), plot_area);
             }
         }
         if self.strip_is_comparison() {
@@ -2330,13 +2676,22 @@ impl App {
 
     fn render_header(&self, frame: &mut Frame, area: Rect) {
         let theme = &self.theme;
+        // What is selected, what it is, whether it is valid, whose records, which view.
+        let dot = theme.glyph("·", "-");
         let context = match self.selected_entry() {
-            Some(entry) => format!(
-                "{} {} {}",
-                entry.name(),
-                theme.glyph("·", "-"),
-                self.view.word()
-            ),
+            Some(entry) => {
+                let subject = match &self.subject {
+                    Some(subject) => format!(" {dot} subject {subject}"),
+                    None => String::new(),
+                };
+                format!(
+                    "{} {dot} {} {dot} {}{subject} {dot} {}",
+                    entry.name(),
+                    entry.kind_word(),
+                    entry.status_word(),
+                    self.view.word()
+                )
+            }
             None => "no artifact".to_string(),
         };
         let right = format!("v{} ", self.version);
@@ -2500,7 +2855,15 @@ impl App {
                 Span::raw(clip(text, width.saturating_sub(18))),
             ])
         };
-        let mut lines = vec![
+        let mut lines = vec![Line::from(Span::styled(
+            format!("This panel: {}", self.focus.word()),
+            theme.title(),
+        ))];
+        for (keys, text) in self.panel_keys() {
+            lines.push(key(keys, &text));
+        }
+        lines.push(Line::from(""));
+        lines.extend(vec![
             Line::from(Span::styled("Panels", theme.title())),
             key("Tab / Shift+Tab".into(), "next / previous panel; in the palette, Tab fills the highlighted command"),
             key("Ctrl+P or :".into(), "the palette"),
@@ -2540,7 +2903,7 @@ impl App {
             key("b / B".into(), "the next / previous compared candidate in the table and inspector (the plots show them all)"),
             Line::from(""),
             Line::from(Span::styled("Commands", theme.title())),
-        ];
+        ]);
         for command in COMMANDS {
             let argument = command.argument.unwrap_or("");
             lines.push(Line::from(vec![
@@ -2550,6 +2913,97 @@ impl App {
             ]));
         }
         lines
+    }
+
+    /// The keys that act in the focused panel, each with what it would act on now.
+    pub fn panel_keys(&self) -> Vec<(String, String)> {
+        let g = |unicode: &'static str, ascii: &'static str| self.theme.glyph(unicode, ascii);
+        let arrows = format!("{} {}", g("↑", "up"), g("↓", "down"));
+        let selected = self
+            .selected_entry()
+            .map(|e| e.name())
+            .unwrap_or_else(|| "nothing".into());
+        let subject = match &self.subject {
+            Some(subject) => format!("subject {subject}"),
+            None => "every subject".into(),
+        };
+        let mut keys: Vec<(String, String)> = match self.focus {
+            Focus::Palette => vec![
+                (
+                    "Enter".into(),
+                    match self.palette.resolve() {
+                        Some((id, argument)) if argument.is_empty() => format!("runs `{id}`, or fills it first where another row is highlighted"),
+                        Some((id, argument)) => format!("runs `{id} {argument}`"),
+                        None => "fills the highlighted command; nothing runs until it is in the input".into(),
+                    },
+                ),
+                ("Tab".into(), "fills the highlighted command; after `open `, completes the path".into()),
+                (arrows.clone(), "the highlighted suggestion".into()),
+                ("Esc".into(), "clears the input, then leaves the palette".into()),
+            ],
+            Focus::Runs => {
+                let mut keys = vec![
+                    (arrows.clone(), format!("select an artifact (selected: {selected}); the subject and view come along where it has them")),
+                    ("Enter".into(), format!("the details of {selected}")),
+                    ("d".into(), format!("close {selected} here")),
+                ];
+                if self.selected_entry().is_some_and(|e| e.project_run().is_some()) {
+                    keys.push(("m".into(), format!("mark or unmark {selected} for a comparison")));
+                }
+                if self.selected_entry().is_some_and(|e| e.job().is_some()) {
+                    keys.push(("c".into(), format!("request the cancellation of {selected}")));
+                }
+                keys
+            }
+            Focus::Plot => vec![
+                (
+                    format!("{} {}", g("←", "left"), g("→", "right")),
+                    format!("the cursor over the points of {} ({subject})", self.view.word()),
+                ),
+                ("+ - < > 0".into(), match self.x_window {
+                    Some(_) => format!("the time window ({})", self.window_status()),
+                    None => "the time window (the whole range now)".into(),
+                }),
+                ("v / V".into(), format!("the next / previous view of {selected}")),
+            ],
+            Focus::Events if self.view == MainView::Monitor => vec![
+                (arrows.clone(), "a progress record; leaving the last one holds the record reached while new ones are counted".into()),
+                ("End".into(), "follow the tail again".into()),
+            ],
+            Focus::Events => vec![
+                (arrows.clone(), "a row; the plot cursor follows its record".into()),
+                ("Enter".into(), match self.strip_subjects().get(self.events_cursor) {
+                    Some(id) if !id.is_empty() => format!("select subject {id}, the row's"),
+                    _ => "select the row's subject".into(),
+                }),
+            ],
+            Focus::Details => vec![(arrows.clone(), format!("scroll the details of {selected}"))],
+        };
+        if self.focus != Focus::Palette {
+            keys.push((
+                "n / p".into(),
+                format!("the next / previous subject of {selected} (now: {subject})"),
+            ));
+            keys.push((
+                "Esc".into(),
+                if self.subject.is_some() {
+                    "back to every subject".into()
+                } else {
+                    "to the palette".into()
+                },
+            ));
+        }
+        if let (Some(state), true) = (&self.comparison, self.focus != Focus::Palette) {
+            keys.push((
+                "b / B".into(),
+                format!(
+                    "the next / previous compared candidate (now: {} of {})",
+                    state.candidate_letter(),
+                    state.compared_candidates()
+                ),
+            ));
+        }
+        keys
     }
 
     fn render_help(&self, frame: &mut Frame, area: Rect) {
@@ -2606,6 +3060,14 @@ impl App {
             .unwrap_or_default();
         let ghost = format!("{remainder}{argument}");
         (!ghost.is_empty()).then_some(ghost)
+    }
+}
+
+/// A path with a leading `~/` read from the user's home directory.
+fn expand_home(text: &str) -> PathBuf {
+    match (text.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => PathBuf::from(text),
     }
 }
 
