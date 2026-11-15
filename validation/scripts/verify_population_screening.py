@@ -897,11 +897,13 @@ def main():
                   and len(n["not_comparable"]) == n["replicates"] - n["comparable"])
             # The external findings the README states, for the seventh run's comparison, the
             # eighth's (the same ten earlier scenarios, and the eighth's own refused candidates)
-            # and the ninth's and tenth's (the eighth's, unchanged: the comparison reads the fits, not the policy).
+            # and the ninth's, tenth's and eleventh's (the eighth's, unchanged: the comparison reads the
+            # fits, not the policy, and issue #330 moved only uncertainty reports).
             expected = {"35d7dce9": {"within": 36, "candidates": 40, "unsupported": 0, "comparable": 14, "replicates": 18},
                         "88548415": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28},
                         "abefab67": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28},
-                        "396bb6c5": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28}}.get(ext["campaign_head"][:8])
+                        "396bb6c5": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28},
+                        "0b065831": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28}}.get(ext["campaign_head"][:8])
             if expected:
                 records = {(r["scenario"], r["replicate"]): r for r in ext["records"]}
                 diagnosed = [(r["scenario"], c) for r in ext["records"] for c in r["candidates"] if c["ferx"] and not c["ferx"]["within_tolerance"]]
