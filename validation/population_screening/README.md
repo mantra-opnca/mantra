@@ -15,7 +15,9 @@ after `@` in a label); `docs/model-screening.md`, "Levers and presets", has the 
   fresh twenty-replicate campaign would graduate version 6 (at the pilot's margins, 0.3 and 0.3)
   in 0.20 to 0.49 of draws, version 5 in 0.13 to 0.38 and version 4 in 0.01 to 0.03 (the table
   below). The project owner chose not to run a full campaign of version 6 on that prediction; the
-  tenth run, of version 5, is the last full run.
+  tenth run, of version 5, is the last full run of a new policy; the eleventh reran it after issue
+  #330 corrected the occasion fitter's fixed-effect standard errors, and every decision is the
+  tenth's.
 - **What still stands in the way is not the policy.** Version 6 removes the strong weight
   effect's false certainty entirely and halves the false certainties over the screen's cells (20
   to 10, at 2,901 recoveries against 2,947). Its largest remaining risk is the two-compartment
@@ -24,12 +26,12 @@ after `@` in a label); `docs/model-screening.md`, "Levers and presets", has the 
   inform (14), or its peripheral is weakly informed at a fitted Q of 3 to 6 (8). Next come the V
   variance's false-certainty ceiling (0.86) and the proportional residual's paired-indeterminacy
   limit (0.88).
-- **The versions have cut false certainty about thirtyfold on the same fits.** On the tenth full
+- **The versions have cut false certainty about thirtyfold on the same fits.** On the latest full
   run's 1,800 cell-replicates, version 1 makes 246 false certainties, version 2 22, version 3 10,
   version 4 12 and version 5 8, while recoveries rose from 492 to 1,039. `objective_only/1`
   recovers a little more, 1,094, at 43 false certainties.
 - **One limit no policy meets** (the deep peripheral's 72 h envelope), so the declared criterion
-  counts 85 of the 86. On the tenth run version 5 met 84 of the 85.
+  counts 85 of the 86. On the latest run version 5 met 84 of the 85.
 - **How the prediction is made.** `validation/scripts/screening_predict.py` draws twenty-replicate
   campaigns from a report and scores them with the study's own limits, ported and held to that
   report's limit outcomes. The optimistic bound resamples whole replicates, so an outcome the
@@ -49,7 +51,7 @@ after `@` in a label); `docs/model-screening.md`, "Levers and presets", has the 
 <!-- screen:end -->
 
 <!-- progress:start -->
-Every policy on the latest full run (`396bb6c5`), over its 1,800 cell-replicates (each policy decides the same fits):
+Every policy on the latest full run (`0b065831`), over its 1,800 cell-replicates (each policy decides the same fits):
 
 | Policy | Limits met | Counted limits met | Recoveries (of 1,800) | False certainties | False indeterminacies | Limits missed |
 |---|---:|---:|---:|---:|---:|---|
@@ -74,6 +76,7 @@ The main policy on each full run. The scenario set and its limits grew over the 
 | 8 | `88548415` | v3 | 18 | 82 of 86 | 959 of 1,800 | 10 |
 | 9 | `abefab67` | v4 | 18 | 83 of 86 | 1,054 of 1,800 | 12 |
 | 10 | `396bb6c5` | v5 | 18 | 84 of 86 | 1,039 of 1,800 | 8 |
+| 11 | `0b065831` | v5 | 18 | 84 of 86 | 1,039 of 1,800 | 8 |
 <!-- progress:end -->
 
 ![progress](assets/population-screening-progress.png)
@@ -127,8 +130,10 @@ Earlier full runs are kept under their revisions:
 | `reports/study_35d7dce9.json` | seventh | The same amendments, after the mammillary kernel's three-compartment eigenvalues were corrected. Version 2 met 44 of 47 limits. |
 | `reports/study_88548415.json` | eighth | Under the seventh to tenth amendments: version 3, the graduation criterion and the eight scenarios the tenth added. Version 3 met 82 of 86 limits. |
 | `reports/study_abefab67.json` | ninth | Under the eleventh to thirteenth amendments: version 4 at `contradiction_only`. Version 4 met 83 of 86 limits, 83 of the 85 counted. |
+| `reports/study_396bb6c5.json` | tenth | Under the fourteenth and fifteenth amendments: version 5 at a nested extension band of 1. Version 5 met 84 of 86 limits. Its occasion fits' standard errors of `CL` and `V` are conditional on the random effects (issue #330). |
 
-`reports/study.json` is the tenth run, under the fourteenth and fifteenth amendments:
+`reports/study.json` is the eleventh run, under the same fourteenth and fifteenth amendments as the
+tenth (the sixteenth and seventeenth, made since, add only the screen and the version 6 pilot):
 - the fourteenth declares version 5, the diagnostic that shaped its two rules and the pilot that
   fixes its one new setting, the nested extension band, each on seeds of its own;
 - the fifteenth adds version 5 at the band the pilot rule chose, 1, and states before the run the
@@ -137,9 +142,23 @@ Earlier full runs are kept under their revisions:
 
 The earlier policies, their thresholds and every earlier limit never changed.
 
+**What the eleventh run changed.** Issue #330 made every structured fitter's uncertainty report
+read the fixed effects' information at the joint conditional modes, through the marginal variance
+of the observations, where it read the information conditional on the random effects. The
+eleventh run is the tenth's protocol at that revision:
+- **No decision moved.** Every policy decides every one of the 1,800 cell-replicates as on the
+  tenth run, and every limit has the tenth's outcome. In one replicate (`iiv_truth_no_ka`, 12 x 3)
+  a subject-fold refit that did not converge on the tenth run now converges, and its two
+  predictive-simulation failures are gone. The refit is not counted either way and the replicate's
+  outcome is unchanged. The cause is not attributed: 250 commits to the crates lie between the two runs.
+- **The occasion truth's fixed effects are now covered.** On `iov_cl_occasion` the reported
+  standard errors of `CL` and `V` rose to the size of their empirical spread, and their 95%
+  coverage rose from 10 to 45% to 90 to 100% (the parameter tables below). No other scenario's
+  reported standard errors moved.
+
 ## Findings of the full campaign
 
-`population_screening_policy/5` meets 84 of its 86 preregistered limits on the tenth full run:
+`population_screening_policy/5` meets 84 of its 86 preregistered limits on the tenth and eleventh full runs:
 - version 4 meets 83, version 3 82, version 2 81 and version 1 63;
 - `objective_only/1` meets 77 and `condition_eigenvalue_only/1` 69;
 - every policy but version 5 decides every replicate exactly as on the ninth run.
@@ -1582,7 +1601,7 @@ Design-check report at `3d9e7302`; a variance class is declared where the joint 
 | residual_truth_proportional | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 90% (18/20, ±14) | 0.55 | — |
 | residual_truth_proportional | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.2 | — |
 | residual_truth_proportional | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.2 | — |
-| iiv_truth_no_ka | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 50% (10/20, ±20) | 0.15 | predictive_simulation 2 |
+| iiv_truth_no_ka | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 50% (10/20, ±20) | 0.15 | — |
 | iiv_truth_no_ka | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.55 | — |
 | iiv_truth_no_ka | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0 | — |
 | iiv_truth_no_ka | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.5 | — |
@@ -1741,11 +1760,11 @@ budget:
 | residual_truth_proportional | 48 x 6 | geometric v3 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 18 |
 | residual_truth_proportional | 48 x 6 | geometric v4 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 18 |
 | residual_truth_proportional | 48 x 6 | geometric v5 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 18 |
-| iiv_truth_no_ka | 12 x 3 | geometric v1 | 40 | 11 | 0 | 0 | 0 | 0 | 0 | 11 | 0 |
-| iiv_truth_no_ka | 12 x 3 | geometric v2 | 40 | 11 | 0 | 4 | 0 | 0 | 0 | 11 | 9 |
-| iiv_truth_no_ka | 12 x 3 | geometric v3 | 40 | 11 | 0 | 4 | 0 | 0 | 0 | 11 | 9 |
-| iiv_truth_no_ka | 12 x 3 | geometric v4 | 40 | 11 | 0 | 1 | 0 | 0 | 0 | 11 | 9 |
-| iiv_truth_no_ka | 12 x 3 | geometric v5 (main) | 40 | 11 | 0 | 1 | 0 | 0 | 0 | 11 | 8 |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | 40 | 10 | 0 | 0 | 0 | 0 | 0 | 10 | 0 |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 | 40 | 10 | 0 | 4 | 0 | 0 | 0 | 10 | 9 |
+| iiv_truth_no_ka | 12 x 3 | geometric v3 | 40 | 10 | 0 | 4 | 0 | 0 | 0 | 10 | 9 |
+| iiv_truth_no_ka | 12 x 3 | geometric v4 | 40 | 10 | 0 | 1 | 0 | 0 | 0 | 10 | 9 |
+| iiv_truth_no_ka | 12 x 3 | geometric v5 (main) | 40 | 10 | 0 | 1 | 0 | 0 | 0 | 10 | 8 |
 | iiv_truth_no_ka | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | iiv_truth_no_ka | 12 x 6 | geometric v2 | 40 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 19 |
 | iiv_truth_no_ka | 12 x 6 | geometric v3 | 40 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 19 |
@@ -2436,16 +2455,16 @@ for the truth candidate and for the leader.
 | iov_cl_lumped | 24 x 6 | V | 20 | 20 | 0.513 | 1.28 | 1.2 | 1.22 | 95% (19/20, ±11) |
 | iov_cl_lumped | 48 x 6 | CL | 4 | 20 | -0.0238 | 0.184 | 0.187 | 0.184 | 95% (19/20, ±11) |
 | iov_cl_lumped | 48 x 6 | V | 20 | 20 | 0.231 | 0.875 | 0.866 | 0.86 | 100% (20/20, ±8) |
-| iov_cl_occasion | 12 x 3 | CL | 4 | 20 | -0.124 | 0.405 | 0.396 | 0.0513 | 25% (5/20, ±18) |
-| iov_cl_occasion | 12 x 3 | V | 20 | 20 | 0.635 | 2.01 | 1.95 | 0.342 | 30% (6/20, ±19) |
-| iov_cl_occasion | 12 x 6 | CL | 4 | 20 | -0.119 | 0.407 | 0.399 | 0.0371 | 30% (6/20, ±19) |
-| iov_cl_occasion | 12 x 6 | V | 20 | 20 | 0.661 | 2.02 | 1.96 | 0.305 | 20% (4/20, ±17) |
-| iov_cl_occasion | 24 x 3 | CL | 4 | 20 | -0.0568 | 0.284 | 0.285 | 0.0381 | 15% (3/20, ±15) |
-| iov_cl_occasion | 24 x 3 | V | 20 | 20 | 0.458 | 1.25 | 1.19 | 0.25 | 45% (9/20, ±20) |
-| iov_cl_occasion | 24 x 6 | CL | 4 | 20 | -0.0454 | 0.28 | 0.283 | 0.0272 | 15% (3/20, ±15) |
-| iov_cl_occasion | 24 x 6 | V | 20 | 20 | 0.476 | 1.19 | 1.12 | 0.218 | 35% (7/20, ±19) |
-| iov_cl_occasion | 48 x 6 | CL | 4 | 20 | -0.0931 | 0.181 | 0.159 | 0.0189 | 10% (2/20, ±14) |
-| iov_cl_occasion | 48 x 6 | V | 20 | 20 | 0.261 | 0.825 | 0.803 | 0.152 | 30% (6/20, ±19) |
+| iov_cl_occasion | 12 x 3 | CL | 4 | 20 | -0.124 | 0.405 | 0.396 | 0.346 | 90% (18/20, ±14) |
+| iov_cl_occasion | 12 x 3 | V | 20 | 20 | 0.635 | 2.01 | 1.95 | 1.76 | 95% (19/20, ±11) |
+| iov_cl_occasion | 12 x 6 | CL | 4 | 20 | -0.119 | 0.407 | 0.399 | 0.344 | 95% (19/20, ±11) |
+| iov_cl_occasion | 12 x 6 | V | 20 | 20 | 0.661 | 2.02 | 1.96 | 1.73 | 95% (19/20, ±11) |
+| iov_cl_occasion | 24 x 3 | CL | 4 | 20 | -0.0568 | 0.284 | 0.285 | 0.249 | 90% (18/20, ±14) |
+| iov_cl_occasion | 24 x 3 | V | 20 | 20 | 0.458 | 1.25 | 1.19 | 1.27 | 100% (20/20, ±8) |
+| iov_cl_occasion | 24 x 6 | CL | 4 | 20 | -0.0454 | 0.28 | 0.283 | 0.25 | 95% (19/20, ±11) |
+| iov_cl_occasion | 24 x 6 | V | 20 | 20 | 0.476 | 1.19 | 1.12 | 1.25 | 100% (20/20, ±8) |
+| iov_cl_occasion | 48 x 6 | CL | 4 | 20 | -0.0931 | 0.181 | 0.159 | 0.178 | 90% (18/20, ±14) |
+| iov_cl_occasion | 48 x 6 | V | 20 | 20 | 0.261 | 0.825 | 0.803 | 0.889 | 95% (19/20, ±11) |
 | iiv_vs_iov_sparse | 12 x 3 | CL | 4 | 20 | -0.0821 | 0.379 | 0.379 | 0.325 | 75% (15/20, ±18) |
 | iiv_vs_iov_sparse | 12 x 3 | V | 20 | 20 | -0.0718 | 1.66 | 1.7 | 1.57 | 100% (20/20, ±8) |
 | iiv_vs_iov_sparse | 12 x 6 | CL | 4 | 20 | -0.0181 | 0.406 | 0.416 | 0.332 | 95% (19/20, ±11) |
@@ -3162,38 +3181,38 @@ on it or its boundary diagnostics reported it collapsed.
 | iov_cl_lumped | 48 x 6 | `omega_variance[CL_IOV_OCC3]` | 0.04 | 20 | 0.000999 ± 0.0014 | 0.00626 | 0.00634 | 0.0062 | 0.0243 | 90% (18/20, ±14) | 0% (0/20, ±8) |
 | iov_cl_lumped | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00506 ± 0.0046 | 0.0205 | 0.0204 | 0.0241 | 0.0944 | 100% (20/20, ±8) | 0% (0/20, ±8) |
 | iov_cl_lumped | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0054 ± 0.003 | 0.014 | 0.0132 | 0.0179 | 0.0702 | 100% (20/20, ±8) | 0% (0/20, ±8) |
-| iov_cl_occasion | 12 x 3 | `CL` | 4 | 20 | -0.124 ± 0.089 | 0.405 | 0.396 | 0.0513 | 0.201 | 25% (5/20, ±18) | — |
+| iov_cl_occasion | 12 x 3 | `CL` | 4 | 20 | -0.124 ± 0.089 | 0.405 | 0.396 | 0.346 | 1.36 | 90% (18/20, ±14) | — |
 | iov_cl_occasion | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.000725 ± 0.0016 | 0.00714 | 0.00729 | 0.00708 | 0.0277 | 100% (20/20, ±8) | 0% (0/20, ±8) |
 | iov_cl_occasion | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.00562 ± 0.0037 | 0.017 | 0.0165 | 0.0134 | 0.0524 | 85% (17/20, ±15) | 0% (0/20, ±8) |
-| iov_cl_occasion | 12 x 3 | `V` | 20 | 20 | 0.635 ± 0.44 | 2.01 | 1.95 | 0.342 | 1.34 | 30% (6/20, ±19) | — |
+| iov_cl_occasion | 12 x 3 | `V` | 20 | 20 | 0.635 ± 0.44 | 2.01 | 1.95 | 1.76 | 6.88 | 95% (19/20, ±11) | — |
 | iov_cl_occasion | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00332 ± 0.007 | 0.0307 | 0.0313 | 0.0275 | 0.108 | 95% (19/20, ±11) | 0% (0/20, ±8) |
 | iov_cl_occasion | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00641 ± 0.0077 | 0.0343 | 0.0346 | 0.0406 | 0.159 | 80% (16/20, ±17) | 0% (0/20, ±8) |
 | iov_cl_occasion | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00421 ± 0.0078 | 0.0341 | 0.0347 | 0.0364 | 0.143 | 80% (16/20, ±17) | 0% (0/20, ±8) |
-| iov_cl_occasion | 12 x 6 | `CL` | 4 | 20 | -0.119 ± 0.089 | 0.407 | 0.399 | 0.0371 | 0.146 | 30% (6/20, ±19) | — |
+| iov_cl_occasion | 12 x 6 | `CL` | 4 | 20 | -0.119 ± 0.089 | 0.407 | 0.399 | 0.344 | 1.35 | 95% (19/20, ±11) | — |
 | iov_cl_occasion | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.00038 ± 0.0011 | 0.00485 | 0.00496 | 0.00444 | 0.0174 | 100% (20/20, ±8) | 0% (0/20, ±8) |
 | iov_cl_occasion | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00189 ± 0.002 | 0.00872 | 0.00874 | 0.00907 | 0.0355 | 100% (20/20, ±8) | 0% (0/20, ±8) |
-| iov_cl_occasion | 12 x 6 | `V` | 20 | 20 | 0.661 ± 0.44 | 2.02 | 1.96 | 0.305 | 1.2 | 20% (4/20, ±17) | — |
+| iov_cl_occasion | 12 x 6 | `V` | 20 | 20 | 0.661 ± 0.44 | 2.02 | 1.96 | 1.73 | 6.78 | 95% (19/20, ±11) | — |
 | iov_cl_occasion | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.0029 ± 0.0065 | 0.0284 | 0.029 | 0.027 | 0.106 | 95% (19/20, ±11) | 0% (0/20, ±8) |
 | iov_cl_occasion | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0072 ± 0.0073 | 0.0327 | 0.0327 | 0.0399 | 0.156 | 90% (18/20, ±14) | 0% (0/20, ±8) |
 | iov_cl_occasion | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0064 ± 0.0072 | 0.0319 | 0.0321 | 0.0353 | 0.138 | 80% (16/20, ±17) | 0% (0/20, ±8) |
-| iov_cl_occasion | 24 x 3 | `CL` | 4 | 20 | -0.0568 ± 0.064 | 0.284 | 0.285 | 0.0381 | 0.149 | 15% (3/20, ±15) | — |
+| iov_cl_occasion | 24 x 3 | `CL` | 4 | 20 | -0.0568 ± 0.064 | 0.284 | 0.285 | 0.249 | 0.974 | 90% (18/20, ±14) | — |
 | iov_cl_occasion | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.00113 ± 0.0012 | 0.00539 | 0.00541 | 0.00497 | 0.0195 | 95% (19/20, ±11) | 0% (0/20, ±8) |
 | iov_cl_occasion | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0013 ± 0.0024 | 0.0107 | 0.0108 | 0.00993 | 0.0389 | 95% (19/20, ±11) | 0% (0/20, ±8) |
-| iov_cl_occasion | 24 x 3 | `V` | 20 | 20 | 0.458 ± 0.27 | 1.25 | 1.19 | 0.25 | 0.98 | 45% (9/20, ±20) | — |
+| iov_cl_occasion | 24 x 3 | `V` | 20 | 20 | 0.458 ± 0.27 | 1.25 | 1.19 | 1.27 | 4.98 | 100% (20/20, ±8) | — |
 | iov_cl_occasion | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -1.84e-05 ± 0.0033 | 0.0142 | 0.0146 | 0.0194 | 0.0762 | 100% (20/20, ±8) | 0% (0/20, ±8) |
 | iov_cl_occasion | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0079 ± 0.0061 | 0.0275 | 0.0271 | 0.0283 | 0.111 | 90% (18/20, ±14) | 0% (0/20, ±8) |
 | iov_cl_occasion | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.000193 ± 0.0056 | 0.0242 | 0.0249 | 0.0271 | 0.106 | 95% (19/20, ±11) | 0% (0/20, ±8) |
-| iov_cl_occasion | 24 x 6 | `CL` | 4 | 20 | -0.0454 ± 0.063 | 0.28 | 0.283 | 0.0272 | 0.107 | 15% (3/20, ±15) | — |
+| iov_cl_occasion | 24 x 6 | `CL` | 4 | 20 | -0.0454 ± 0.063 | 0.28 | 0.283 | 0.25 | 0.978 | 95% (19/20, ±11) | — |
 | iov_cl_occasion | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000324 ± 0.00095 | 0.00416 | 0.00426 | 0.00308 | 0.0121 | 85% (17/20, ±15) | 0% (0/20, ±8) |
 | iov_cl_occasion | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000201 ± 0.0014 | 0.00603 | 0.00618 | 0.00655 | 0.0257 | 100% (20/20, ±8) | 0% (0/20, ±8) |
-| iov_cl_occasion | 24 x 6 | `V` | 20 | 20 | 0.476 ± 0.25 | 1.19 | 1.12 | 0.218 | 0.855 | 35% (7/20, ±19) | — |
+| iov_cl_occasion | 24 x 6 | `V` | 20 | 20 | 0.476 ± 0.25 | 1.19 | 1.12 | 1.25 | 4.9 | 100% (20/20, ±8) | — |
 | iov_cl_occasion | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00263 ± 0.0036 | 0.0157 | 0.0159 | 0.0192 | 0.0751 | 95% (19/20, ±11) | 0% (0/20, ±8) |
 | iov_cl_occasion | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00653 ± 0.006 | 0.027 | 0.0268 | 0.0283 | 0.111 | 85% (17/20, ±15) | 0% (0/20, ±8) |
 | iov_cl_occasion | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00226 ± 0.0052 | 0.0229 | 0.0234 | 0.0262 | 0.103 | 95% (19/20, ±11) | 0% (0/20, ±8) |
-| iov_cl_occasion | 48 x 6 | `CL` | 4 | 20 | -0.0931 ± 0.036 | 0.181 | 0.159 | 0.0189 | 0.0742 | 10% (2/20, ±14) | — |
+| iov_cl_occasion | 48 x 6 | `CL` | 4 | 20 | -0.0931 ± 0.036 | 0.181 | 0.159 | 0.178 | 0.696 | 90% (18/20, ±14) | — |
 | iov_cl_occasion | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000414 ± 0.00054 | 0.00238 | 0.0024 | 0.00218 | 0.00855 | 95% (19/20, ±11) | 0% (0/20, ±8) |
 | iov_cl_occasion | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000478 ± 0.0011 | 0.0048 | 0.0049 | 0.00461 | 0.0181 | 95% (19/20, ±11) | 0% (0/20, ±8) |
-| iov_cl_occasion | 48 x 6 | `V` | 20 | 20 | 0.261 ± 0.18 | 0.825 | 0.803 | 0.152 | 0.596 | 30% (6/20, ±19) | — |
+| iov_cl_occasion | 48 x 6 | `V` | 20 | 20 | 0.261 ± 0.18 | 0.825 | 0.803 | 0.889 | 3.49 | 95% (19/20, ±11) | — |
 | iov_cl_occasion | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.000523 ± 0.0032 | 0.014 | 0.0144 | 0.014 | 0.055 | 95% (19/20, ±11) | 0% (0/20, ±8) |
 | iov_cl_occasion | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0043 ± 0.0044 | 0.0198 | 0.0198 | 0.0205 | 0.0805 | 90% (18/20, ±14) | 0% (0/20, ±8) |
 | iov_cl_occasion | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.000514 ± 0.0049 | 0.0214 | 0.022 | 0.0191 | 0.0747 | 95% (19/20, ±11) | 0% (0/20, ±8) |
@@ -3995,38 +4014,38 @@ qualified count).
 | iov_cl_lumped | 48 x 6 | `omega_variance[CL_IOV_OCC3]` | 0.04 | 20 | 0.000999 ± 0.0014 | 0.00626 | 0.00634 | 0.0062 | 0.0243 | 90% (18/20, ±14) |
 | iov_cl_lumped | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00506 ± 0.0046 | 0.0205 | 0.0204 | 0.0241 | 0.0944 | 100% (20/20, ±8) |
 | iov_cl_lumped | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0054 ± 0.003 | 0.014 | 0.0132 | 0.0179 | 0.0702 | 100% (20/20, ±8) |
-| iov_cl_occasion | 12 x 3 | `CL` | 4 | 20 | -0.124 ± 0.089 | 0.405 | 0.396 | 0.0513 | 0.201 | 25% (5/20, ±18) |
+| iov_cl_occasion | 12 x 3 | `CL` | 4 | 20 | -0.124 ± 0.089 | 0.405 | 0.396 | 0.346 | 1.36 | 90% (18/20, ±14) |
 | iov_cl_occasion | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.000725 ± 0.0016 | 0.00714 | 0.00729 | 0.00708 | 0.0277 | 100% (20/20, ±8) |
 | iov_cl_occasion | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.00562 ± 0.0037 | 0.017 | 0.0165 | 0.0134 | 0.0524 | 85% (17/20, ±15) |
-| iov_cl_occasion | 12 x 3 | `V` | 20 | 20 | 0.635 ± 0.44 | 2.01 | 1.95 | 0.342 | 1.34 | 30% (6/20, ±19) |
+| iov_cl_occasion | 12 x 3 | `V` | 20 | 20 | 0.635 ± 0.44 | 2.01 | 1.95 | 1.76 | 6.88 | 95% (19/20, ±11) |
 | iov_cl_occasion | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00332 ± 0.007 | 0.0307 | 0.0313 | 0.0275 | 0.108 | 95% (19/20, ±11) |
 | iov_cl_occasion | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00641 ± 0.0077 | 0.0343 | 0.0346 | 0.0406 | 0.159 | 80% (16/20, ±17) |
 | iov_cl_occasion | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00421 ± 0.0078 | 0.0341 | 0.0347 | 0.0364 | 0.143 | 80% (16/20, ±17) |
-| iov_cl_occasion | 12 x 6 | `CL` | 4 | 20 | -0.119 ± 0.089 | 0.407 | 0.399 | 0.0371 | 0.146 | 30% (6/20, ±19) |
+| iov_cl_occasion | 12 x 6 | `CL` | 4 | 20 | -0.119 ± 0.089 | 0.407 | 0.399 | 0.344 | 1.35 | 95% (19/20, ±11) |
 | iov_cl_occasion | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.00038 ± 0.0011 | 0.00485 | 0.00496 | 0.00444 | 0.0174 | 100% (20/20, ±8) |
 | iov_cl_occasion | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00189 ± 0.002 | 0.00872 | 0.00874 | 0.00907 | 0.0355 | 100% (20/20, ±8) |
-| iov_cl_occasion | 12 x 6 | `V` | 20 | 20 | 0.661 ± 0.44 | 2.02 | 1.96 | 0.305 | 1.2 | 20% (4/20, ±17) |
+| iov_cl_occasion | 12 x 6 | `V` | 20 | 20 | 0.661 ± 0.44 | 2.02 | 1.96 | 1.73 | 6.78 | 95% (19/20, ±11) |
 | iov_cl_occasion | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.0029 ± 0.0065 | 0.0284 | 0.029 | 0.027 | 0.106 | 95% (19/20, ±11) |
 | iov_cl_occasion | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0072 ± 0.0073 | 0.0327 | 0.0327 | 0.0399 | 0.156 | 90% (18/20, ±14) |
 | iov_cl_occasion | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0064 ± 0.0072 | 0.0319 | 0.0321 | 0.0353 | 0.138 | 80% (16/20, ±17) |
-| iov_cl_occasion | 24 x 3 | `CL` | 4 | 20 | -0.0568 ± 0.064 | 0.284 | 0.285 | 0.0381 | 0.149 | 15% (3/20, ±15) |
+| iov_cl_occasion | 24 x 3 | `CL` | 4 | 20 | -0.0568 ± 0.064 | 0.284 | 0.285 | 0.249 | 0.974 | 90% (18/20, ±14) |
 | iov_cl_occasion | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.00113 ± 0.0012 | 0.00539 | 0.00541 | 0.00497 | 0.0195 | 95% (19/20, ±11) |
 | iov_cl_occasion | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0013 ± 0.0024 | 0.0107 | 0.0108 | 0.00993 | 0.0389 | 95% (19/20, ±11) |
-| iov_cl_occasion | 24 x 3 | `V` | 20 | 20 | 0.458 ± 0.27 | 1.25 | 1.19 | 0.25 | 0.98 | 45% (9/20, ±20) |
+| iov_cl_occasion | 24 x 3 | `V` | 20 | 20 | 0.458 ± 0.27 | 1.25 | 1.19 | 1.27 | 4.98 | 100% (20/20, ±8) |
 | iov_cl_occasion | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -1.84e-05 ± 0.0033 | 0.0142 | 0.0146 | 0.0194 | 0.0762 | 100% (20/20, ±8) |
 | iov_cl_occasion | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0079 ± 0.0061 | 0.0275 | 0.0271 | 0.0283 | 0.111 | 90% (18/20, ±14) |
 | iov_cl_occasion | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.000193 ± 0.0056 | 0.0242 | 0.0249 | 0.0271 | 0.106 | 95% (19/20, ±11) |
-| iov_cl_occasion | 24 x 6 | `CL` | 4 | 20 | -0.0454 ± 0.063 | 0.28 | 0.283 | 0.0272 | 0.107 | 15% (3/20, ±15) |
+| iov_cl_occasion | 24 x 6 | `CL` | 4 | 20 | -0.0454 ± 0.063 | 0.28 | 0.283 | 0.25 | 0.978 | 95% (19/20, ±11) |
 | iov_cl_occasion | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000324 ± 0.00095 | 0.00416 | 0.00426 | 0.00308 | 0.0121 | 85% (17/20, ±15) |
 | iov_cl_occasion | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000201 ± 0.0014 | 0.00603 | 0.00618 | 0.00655 | 0.0257 | 100% (20/20, ±8) |
-| iov_cl_occasion | 24 x 6 | `V` | 20 | 20 | 0.476 ± 0.25 | 1.19 | 1.12 | 0.218 | 0.855 | 35% (7/20, ±19) |
+| iov_cl_occasion | 24 x 6 | `V` | 20 | 20 | 0.476 ± 0.25 | 1.19 | 1.12 | 1.25 | 4.9 | 100% (20/20, ±8) |
 | iov_cl_occasion | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00263 ± 0.0036 | 0.0157 | 0.0159 | 0.0192 | 0.0751 | 95% (19/20, ±11) |
 | iov_cl_occasion | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00653 ± 0.006 | 0.027 | 0.0268 | 0.0283 | 0.111 | 85% (17/20, ±15) |
 | iov_cl_occasion | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00226 ± 0.0052 | 0.0229 | 0.0234 | 0.0262 | 0.103 | 95% (19/20, ±11) |
-| iov_cl_occasion | 48 x 6 | `CL` | 4 | 20 | -0.0931 ± 0.036 | 0.181 | 0.159 | 0.0189 | 0.0742 | 10% (2/20, ±14) |
+| iov_cl_occasion | 48 x 6 | `CL` | 4 | 20 | -0.0931 ± 0.036 | 0.181 | 0.159 | 0.178 | 0.696 | 90% (18/20, ±14) |
 | iov_cl_occasion | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000414 ± 0.00054 | 0.00238 | 0.0024 | 0.00218 | 0.00855 | 95% (19/20, ±11) |
 | iov_cl_occasion | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000478 ± 0.0011 | 0.0048 | 0.0049 | 0.00461 | 0.0181 | 95% (19/20, ±11) |
-| iov_cl_occasion | 48 x 6 | `V` | 20 | 20 | 0.261 ± 0.18 | 0.825 | 0.803 | 0.152 | 0.596 | 30% (6/20, ±19) |
+| iov_cl_occasion | 48 x 6 | `V` | 20 | 20 | 0.261 ± 0.18 | 0.825 | 0.803 | 0.889 | 3.49 | 95% (19/20, ±11) |
 | iov_cl_occasion | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.000523 ± 0.0032 | 0.014 | 0.0144 | 0.014 | 0.055 | 95% (19/20, ±11) |
 | iov_cl_occasion | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0043 ± 0.0044 | 0.0198 | 0.0198 | 0.0205 | 0.0805 | 90% (18/20, ±14) |
 | iov_cl_occasion | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.000514 ± 0.0049 | 0.0214 | 0.022 | 0.0191 | 0.0747 | 95% (19/20, ±11) |
@@ -5745,7 +5764,7 @@ a candidate is not compared with nlmixr2, since the rule over the rest would nam
 fewer candidates than the campaign compared.
 
 <!-- external:start -->
-External-comparison report at `ff456e06`, commensurate with the campaign at `396bb6c5`; the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
+External-comparison report at `ff456e06`, commensurate with the campaign at `396bb6c5` (**not this campaign**); the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
 
 - **FeRx, the same objective at the same point:** 42 of 46 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 18 unsupported by name, 0 evaluation errors; 2172 of 2208 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
 - **nlmixr2 FOCEI, a different estimator:** 40 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 28 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.

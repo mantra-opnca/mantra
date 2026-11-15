@@ -690,9 +690,13 @@ def main():
               sum(1 for c in cells.values() for r in c["replicates"]
                   if (r["policies"][v4]["outcome"], r["policies"][v4]["retained"]) != (r["policies"][v3]["outcome"], r["policies"][v3]["retained"])) == 97)
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
-    if args.mode == "full" and len(study["protocol"].get("amendments", [])) == 15:
-        # The tenth full run (version 5 at nested_extension_band 1, the fourteenth and fifteenth
-        # amendments): what the README's findings state. The ninth run is kept as study_abefab67.json.
+    # The sixteenth and seventeenth amendments add the screen and pilot_v6 tiers and change nothing
+    # the full tier runs, so a full run under them is the tenth's protocol (the eleventh, issue #330).
+    tenth_protocol = len(study["protocol"].get("amendments", [])) in (15, 17)
+    if args.mode == "full" and tenth_protocol:
+        # The tenth and eleventh full runs (version 5 at nested_extension_band 1, the fourteenth and
+        # fifteenth amendments): what the README's findings state. The ninth run is kept as
+        # study_abefab67.json.
         v5, v4, v3, v2, v1 = (f"population_screening_policy/{n}" for n in (5, 4, 3, 2, 1))
         objective = "objective_only/1"
         rank = "condition_eigenvalue_only/1"
@@ -739,8 +743,11 @@ def main():
                        for s in ninth["scenarios"] for c in s["cells"]}
         claim("the archived ninth run is the run before the fourteenth and fifteenth amendments",
               ninth["head"].startswith("abefab67") and len(ninth["protocol"].get("amendments", [])) == 13)
+        # A decision, not the arms a policy left uncounted: on the eleventh run one replicate's
+        # subject-fold refit converged where it had not (claimed against the tenth below).
+        decision = lambda record: {k: v for k, v in record.items() if k != "arms_not_counted"}
         claim("every policy but version 5 decides every replicate as in the ninth run",
-              all(ra["policies"][p] == rb["policies"][p] for p in (v4, v3, v2, v1, objective, rank)
+              all(decision(ra["policies"][p]) == decision(rb["policies"][p]) for p in (v4, v3, v2, v1, objective, rank)
                   for key in ninth_cells for ra, rb in zip(ninth_cells[key]["replicates"], cells[key]["replicates"])))
         changed = [(key, r) for key, c in cells.items() for r in c["replicates"]
                    if (r["policies"][v5]["outcome"], r["policies"][v5]["retained"]) != (r["policies"][v4]["outcome"], r["policies"][v4]["retained"])]
@@ -750,6 +757,44 @@ def main():
               sum(1 for _, r in changed if r["policies"][v4]["false_certainty"] and not r["policies"][v5]["false_certainty"]) == 4
               and sum(1 for _, r in changed if r["policies"][v4]["recovered"] and not r["policies"][v5]["recovered"]) == 15)
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
+    tenth_path = layer / "reports" / "study_396bb6c5.json"
+    if args.mode == "full" and tenth_path.exists() and not study["head"].startswith("396bb6c5"):
+        # The eleventh full run (issue #330, the marginal fixed block): what the README states of it
+        # against the tenth, kept as study_396bb6c5.json.
+        tenth = json.loads(tenth_path.read_text())
+        later = study["protocol"]["amendments"][15:]
+        claim("the archived tenth run is under the same protocol, which the sixteenth and seventeenth amendments extend only by the screen and pilot_v6 tiers",
+              tenth["head"].startswith("396bb6c5") and tenth["protocol"]["amendments"] == study["protocol"]["amendments"][:15]
+              and sorted(t for a in later for t in a.get("tiers_added", [])) == ["pilot_v6", "screen"]
+              and set(study["protocol"]["tiers"]) - set(tenth["protocol"]["tiers"]) == {"pilot_v6", "screen"}
+              and all(study["protocol"]["tiers"][t] == tenth["protocol"]["tiers"][t] for t in tenth["protocol"]["tiers"])
+              and all(study["protocol"][k] == tenth["protocol"][k] for k in tenth["protocol"] if k not in ("amendments", "tiers")))
+        claim("every limit has the tenth run's outcome", tenth["limits"] == study["limits"] and tenth["graduation"] == study["graduation"])
+        pairs = [(sa["id"], ca, cb) for sa, sb in zip(tenth["scenarios"], study["scenarios"])
+                 for ca, cb in zip(sa["cells"], sb["cells"])]
+        decided = lambda p: {k: v for k, v in p.items() if k != "arms_not_counted"}
+        claim("every policy decides every replicate as on the tenth run",
+              all(decided(ra["policies"][p]) == decided(rb["policies"][p])
+                  for _, ca, cb in pairs for ra, rb in zip(ca["replicates"], cb["replicates"]) for p in ra["policies"]))
+        moved = [(sid, ca["information"]["subjects"], ca["information"]["samples"], i)
+                 for sid, ca, cb in pairs for i, (ra, rb) in enumerate(zip(ca["replicates"], cb["replicates"]))
+                 if ra["policies"] != rb["policies"]]
+        claim("one replicate's uncounted arms moved: a subject-fold refit of iiv_truth_no_ka at 12 x 3 that now converges, its two predictive-simulation failures gone",
+              moved == [("iiv_truth_no_ka", 12, 3, 3)]
+              and [(ra.get("fold_arms_with_unconverged_refit"), rb.get("fold_arms_with_unconverged_refit"),
+                    ra["failures_by_class"].get("predictive_simulation"), rb["failures_by_class"].get("predictive_simulation"))
+                   for sid, ca, cb in pairs for i, (ra, rb) in enumerate(zip(ca["replicates"], cb["replicates"]))
+                   if (sid, ca["information"]["subjects"], ca["information"]["samples"], i) == moved[0]] == [(1, 0, 2, None)])
+        sd_moved = {sid for sid, ca, cb in pairs for ra, rb in zip(ca["replicates"], cb["replicates"])
+                    if (ra.get("truth_cl_sd"), ra.get("truth_v_sd")) != (rb.get("truth_cl_sd"), rb.get("truth_v_sd"))}
+        claim("only the occasion truth's reported standard errors moved", sd_moved == {"iov_cl_occasion"})
+        coverage = lambda report, name: [c["parameters"][name]["coverage_95"]["rate"]
+                                         for s in report["scenarios"] if s["id"] == "iov_cl_occasion" for c in s["cells"]]
+        before = coverage(tenth, "CL") + coverage(tenth, "V")
+        after = coverage(study, "CL") + coverage(study, "V")
+        claim("the occasion truth's CL and V coverage rose from 10 to 45% to 90 to 100%",
+              (round(min(before), 2), round(max(before), 2)) == (0.1, 0.45)
+              and (round(min(after), 2), round(max(after), 2)) == (0.9, 1.0))
     # The version 4 pilot (twelfth amendment) and the rule the thirteenth preregistered from it.
     pilot_path = layer / "reports" / "pilot_v4.json"
     decision_path = layer / "reports" / "pilot_v4_decision.json"
@@ -902,7 +947,7 @@ def main():
                           for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("converged")))
     # The screen (sixteenth amendment) and the figures it quotes from the tenth run's prediction.
     sixteenth = next((a for a in protocol["amendments"] if "screen" in a.get("tiers_added", [])), None)
-    if sixteenth and args.mode == "full" and len(study["protocol"].get("amendments", [])) == 15:
+    if sixteenth and args.mode == "full" and tenth_protocol:
         import screening_predict as sp
         tenth = sp.predict(study, 4000, 20, 50, "resample")
         v5, v4 = "population_screening_policy/5", "population_screening_policy/4"

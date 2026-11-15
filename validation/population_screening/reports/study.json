@@ -94,7 +94,7 @@
       }
     ]
   },
-  "head": "396bb6c593d78adab32f249fde959b7e9dd466ad",
+  "head": "0b065831a858584ea992c85093d6923c7c2bff8a",
   "limits": [
     {
       "half_width": 0.0,
@@ -5772,6 +5772,22 @@
             "to": 1.0
           }
         }
+      },
+      {
+        "change": "A screen tier (tier screen, seeds 100001 to 100013, disjoint from every other tier's and the campaign's; sixty replicates over the seventeen scenarios other than recirculation_negative_1cmt, at the full tier's five levels) is added to predict a full campaign before one is run, after the tenth full run. Its report (reports/screen.json) is read by validation/scripts/screening_predict.py, which draws campaigns of twenty replicates a cell from it and scores them with the study's own limits and graduation rule (ported, and held to the report's limit outcomes first), into reports/screen_prediction.json: each policy's probability of graduating and of meeting each limit, between an optimistic bound (whole replicates resampled: an outcome the screen never saw never happens) and a pessimistic one (every count from its Jeffreys posterior). Stated so, because it was added after the tenth run: the same prediction read from the tenth run's own twenty replicates gives version 5 at most a 0.16 probability of graduating on a fresh campaign (version 4 0.05), its V-variance and strong-weight-effect false-certainty ceilings each met with probability 0.41 and 0.58 at best, so the tenth run's one counted miss is the policy's operating characteristic and not one unlucky replicate. The screen decides version 4 and version 5 at bands 0.5, 0.75 and 1 on the same screenings. It is a screen, not a test: it chooses nothing for the campaign by itself, and a policy or setting it informs is preregistered by its own amendment before a full run. recirculation_negative_1cmt is left out by name, as from the pilots: its limits bound only preferences and failures, and its generic-ODE fits are nearly all of a full run's time; the prediction does not count its limits. No limit, seed or request setting of the campaign changed.",
+        "date": "2026-10-23",
+        "limits_changed": false,
+        "tiers_added": [
+          "screen"
+        ]
+      },
+      {
+        "change": "population_screening_policy/6 (docs/model-screening.md, \"Version 6\", at the commit that adds this entry) is declared, with a pilot on seeds of its own to fix the one setting it adds, policy.extension_equivalence (a coefficient margin and a standard-deviation margin), before it is preregistered for the campaign. Version 6 is version 5 with one more condition on nested parsimony: a subset is preferred over a nested extension within the margin only where every coefficient and random-effect variance the extension adds is shown negligible, its 95% interval within the declared margin; otherwise a passing extension stays a competitor and a gated one does not support its subset. It only withdraws preferences. A version 6 screening records every fitted candidate's parameter intervals in its report; earlier versions' reports are unchanged. Stated so, because the rule was shaped after the tenth full run on the screen tier's saved screenings (sixteenth amendment): nearly every version 5 false certainty there was an extension ahead of its subset by 0.06 to 0.62 nats with the true model passing every gate, and on the strong weight effect the exponent the extension adds had an interval holding both no effect and the truth. An offline approximation of the rule on those screenings put the predicted probability of graduating on a fresh twenty-replicate campaign at 0.19 to 0.50, against version 5's 0.11 to 0.38, flat in both margins from 0.2 to 0.3 and with the two-compartment truth's recovery floor (met with probability 0.72 at best, set by the truth candidate's own gates, not by the policy) as the largest remaining risk. The pilot (tier pilot_v6, seeds 110001 to 110013, disjoint from every other tier's and the campaign's; twenty replicates over the seventeen scenarios other than recirculation_negative_1cmt) decides version 6 at margins (0.2, 0.2), (0.2, 0.3), (0.3, 0.2) and (0.3, 0.3), with version 5 at band 1 beside them, on the same screenings. Chosen by the declared rule, applied by validation/scripts/screening_pilot_v6_decision.py to reports/pilot_v6.json: the margins under which version 6 meets the most of the full tier's limits on the pilot's cells under the graduation criterion; a tie goes to the lowest false certainty summed over the pilot's cells, then to the highest recovery summed over them, then to the larger coefficient margin and then the larger standard-deviation margin. After the pilot, and before any preregistration, version 6 at the chosen margins is re-decided on the screen tier's saved screenings (MANTRA_SCREENING_STUDY_REDECIDE, which reproduces the screen's own decisions exactly) and its predicted probability of graduating is reported to the project owner, who decides whether a full run follows. Stated in advance: a margin that withdraws more preferences lowers recovery where the truth is the subset, and the two-compartment truth's recovery floor is not something version 6 can change. No limit, seed or request setting of the campaign changed.",
+        "date": "2026-10-23",
+        "limits_changed": false,
+        "tiers_added": [
+          "pilot_v6"
+        ]
       }
     ],
     "graduation": {
@@ -6747,6 +6763,123 @@
           "screening_multistart": 80013,
           "screening_npde": 80012,
           "truth": 80001
+        }
+      },
+      "pilot_v6": {
+        "information": [
+          {
+            "samples": 3,
+            "subjects": 12
+          },
+          {
+            "samples": 6,
+            "subjects": 12
+          },
+          {
+            "samples": 3,
+            "subjects": 24
+          },
+          {
+            "samples": 6,
+            "subjects": 24
+          },
+          {
+            "samples": 6,
+            "subjects": 48
+          }
+        ],
+        "policies": [
+          "population_screening_policy/6@contradiction_only@1@0.2@0.2",
+          "population_screening_policy/6@contradiction_only@1@0.2@0.3",
+          "population_screening_policy/6@contradiction_only@1@0.3@0.2",
+          "population_screening_policy/6@contradiction_only@1@0.3@0.3",
+          "population_screening_policy/5@contradiction_only@1",
+          "objective_only/1",
+          "condition_eigenvalue_only/1"
+        ],
+        "replicates": 20,
+        "scenarios": [
+          "iv_truth_1cmt",
+          "iv_truth_2cmt",
+          "residual_truth_proportional",
+          "iiv_truth_no_ka",
+          "tiny_peripheral_sparse",
+          "negative_3cmt_on_1cmt",
+          "absorption_truth_transit",
+          "weak_iiv_ka_near_boundary",
+          "iiv_v_vs_proportional_sparse",
+          "deep_peripheral_extrapolation",
+          "blq_censored_1cmt",
+          "covariate_wt_on_cl",
+          "covariate_weak_effect",
+          "recirculation_vs_peripheral_iv",
+          "iov_cl_lumped",
+          "iov_cl_occasion",
+          "iiv_vs_iov_sparse"
+        ],
+        "seeds": {
+          "screening_folds": 110011,
+          "screening_multistart": 110013,
+          "screening_npde": 110012,
+          "truth": 110001
+        }
+      },
+      "screen": {
+        "information": [
+          {
+            "samples": 3,
+            "subjects": 12
+          },
+          {
+            "samples": 6,
+            "subjects": 12
+          },
+          {
+            "samples": 3,
+            "subjects": 24
+          },
+          {
+            "samples": 6,
+            "subjects": 24
+          },
+          {
+            "samples": 6,
+            "subjects": 48
+          }
+        ],
+        "policies": [
+          "population_screening_policy/4@contradiction_only",
+          "population_screening_policy/5@contradiction_only@0.5",
+          "population_screening_policy/5@contradiction_only@0.75",
+          "population_screening_policy/5@contradiction_only@1",
+          "objective_only/1",
+          "condition_eigenvalue_only/1"
+        ],
+        "replicates": 60,
+        "scenarios": [
+          "iv_truth_1cmt",
+          "iv_truth_2cmt",
+          "residual_truth_proportional",
+          "iiv_truth_no_ka",
+          "tiny_peripheral_sparse",
+          "negative_3cmt_on_1cmt",
+          "absorption_truth_transit",
+          "weak_iiv_ka_near_boundary",
+          "iiv_v_vs_proportional_sparse",
+          "deep_peripheral_extrapolation",
+          "blq_censored_1cmt",
+          "covariate_wt_on_cl",
+          "covariate_weak_effect",
+          "recirculation_vs_peripheral_iv",
+          "iov_cl_lumped",
+          "iov_cl_occasion",
+          "iiv_vs_iov_sparse"
+        ],
+        "seeds": {
+          "screening_folds": 100011,
+          "screening_multistart": 100013,
+          "screening_npde": 100012,
+          "truth": 100001
         }
       },
       "smoke": {
@@ -140394,11 +140527,9 @@
           },
           "duplicate_derivations": 0,
           "duplicate_rate": 0.0,
-          "failures_by_class": {
-            "predictive_simulation": 2
-          },
+          "failures_by_class": {},
           "fold_arms": 40,
-          "fold_arms_with_unconverged_refit": 11,
+          "fold_arms_with_unconverged_refit": 10,
           "held_out_best_is_truth": {
             "count": 19,
             "denominator": 20,
@@ -141076,7 +141207,7 @@
             "population_screening_policy/1": {
               "arms_not_counted": {
                 "unconverged_refit": {
-                  "subject_fold": 11
+                  "subject_fold": 10
                 }
               },
               "class_or_indeterminate": {
@@ -141230,7 +141361,7 @@
                   "leave_one_proposal_out": 9
                 },
                 "unconverged_refit": {
-                  "subject_fold": 11
+                  "subject_fold": 10
                 }
               },
               "class_or_indeterminate": {
@@ -141386,7 +141517,7 @@
                   "leave_one_proposal_out": 9
                 },
                 "unconverged_refit": {
-                  "subject_fold": 11
+                  "subject_fold": 10
                 }
               },
               "class_or_indeterminate": {
@@ -141542,7 +141673,7 @@
                   "leave_one_proposal_out": 9
                 },
                 "unconverged_refit": {
-                  "subject_fold": 11
+                  "subject_fold": 10
                 }
               },
               "class_or_indeterminate": {
@@ -141698,7 +141829,7 @@
                   "leave_one_proposal_out": 8
                 },
                 "unconverged_refit": {
-                  "subject_fold": 11
+                  "subject_fold": 10
                 }
               },
               "class_or_indeterminate": {
@@ -142989,11 +143120,9 @@
               "candidates_fitted": 2,
               "duplicate_derivations": 0,
               "evaluable": true,
-              "failures_by_class": {
-                "predictive_simulation": 2
-              },
+              "failures_by_class": {},
               "fold_arms": 2,
-              "fold_arms_with_unconverged_refit": 1,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
               "held_out_best_candidate": "cand:a6d3ff53591ae974",
               "intended_use_by_candidate": {
@@ -143079,11 +143208,7 @@
                   "underfit": false
                 },
                 "population_screening_policy/1": {
-                  "arms_not_counted": {
-                    "unconverged_refit": {
-                      "subject_fold": 1
-                    }
-                  },
+                  "arms_not_counted": {},
                   "exact": false,
                   "false_certainty": false,
                   "false_inclusion": false,
@@ -143127,9 +143252,6 @@
                   "arms_not_counted": {
                     "leader_absent": {
                       "leave_one_proposal_out": 1
-                    },
-                    "unconverged_refit": {
-                      "subject_fold": 1
                     }
                   },
                   "exact": false,
@@ -143172,9 +143294,6 @@
                   "arms_not_counted": {
                     "leader_absent": {
                       "leave_one_proposal_out": 1
-                    },
-                    "unconverged_refit": {
-                      "subject_fold": 1
                     }
                   },
                   "exact": false,
@@ -143217,9 +143336,6 @@
                   "arms_not_counted": {
                     "leader_absent": {
                       "leave_one_proposal_out": 1
-                    },
-                    "unconverged_refit": {
-                      "subject_fold": 1
                     }
                   },
                   "exact": false,
@@ -143262,9 +143378,6 @@
                   "arms_not_counted": {
                     "leader_absent": {
                       "leave_one_proposal_out": 1
-                    },
-                    "unconverged_refit": {
-                      "subject_fold": 1
                     }
                   },
                   "exact": false,
@@ -755206,17 +755319,17 @@
             "bias": -0.12376238262282957,
             "bias_se": 0.08851003704029231,
             "coverage_95": {
-              "count": 5,
+              "count": 18,
               "denominator": 20,
-              "half_width": 0.17841958810553918,
-              "rate": 0.25,
-              "wilson_high": 0.468700877618744,
-              "wilson_low": 0.11186170140766569
+              "half_width": 0.13658358200735954,
+              "rate": 0.9,
+              "wilson_high": 0.9721335187862319,
+              "wilson_low": 0.6989663547715128
             },
             "empirical_sd": 0.3958289190262358,
             "estimates": 20,
-            "mean_interval_width": 0.20095214221204577,
-            "mean_reported_sd": 0.05126330158470556,
+            "mean_interval_width": 1.3570185826434957,
+            "mean_reported_sd": 0.34617820985803455,
             "rmse": 0.4051711167310473,
             "truth": 4.0
           },
@@ -755286,17 +755399,17 @@
               "bias": -0.12376238262282957,
               "bias_se": 0.08851003704029231,
               "coverage_95": {
-                "count": 5,
+                "count": 18,
                 "denominator": 20,
-                "half_width": 0.17841958810553918,
-                "rate": 0.25,
-                "wilson_high": 0.468700877618744,
-                "wilson_low": 0.11186170140766569
+                "half_width": 0.13658358200735954,
+                "rate": 0.9,
+                "wilson_high": 0.9721335187862319,
+                "wilson_low": 0.6989663547715128
               },
               "empirical_sd": 0.3958289190262358,
               "estimates": 20,
-              "mean_interval_width": 0.20095214221204577,
-              "mean_reported_sd": 0.05126330158470556,
+              "mean_interval_width": 1.3570185826434957,
+              "mean_reported_sd": 0.34617820985803455,
               "rmse": 0.4051711167310473,
               "truth": 4.0
             },
@@ -755356,17 +755469,17 @@
               "bias": 0.6351862041476366,
               "bias_se": 0.43662797152947685,
               "coverage_95": {
-                "count": 6,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.18674778674295958,
-                "rate": 0.3,
-                "wilson_high": 0.5189728183535235,
-                "wilson_low": 0.1454772448676043
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 1.9526596504355063,
               "estimates": 20,
-              "mean_interval_width": 1.3415456108422206,
-              "mean_reported_sd": 0.34223102317403586,
+              "mean_interval_width": 6.8827835974731855,
+              "mean_reported_sd": 1.755812142212547,
               "rmse": 2.006414024785625,
               "truth": 20.0
             },
@@ -755454,17 +755567,17 @@
               "bias": -0.12376238262282957,
               "bias_se": 0.08851003704029231,
               "coverage_95": {
-                "count": 5,
+                "count": 18,
                 "denominator": 20,
-                "half_width": 0.17841958810553918,
-                "rate": 0.25,
-                "wilson_high": 0.468700877618744,
-                "wilson_low": 0.11186170140766569
+                "half_width": 0.13658358200735954,
+                "rate": 0.9,
+                "wilson_high": 0.9721335187862319,
+                "wilson_low": 0.6989663547715128
               },
               "empirical_sd": 0.3958289190262358,
               "estimates": 20,
-              "mean_interval_width": 0.20095214221204577,
-              "mean_reported_sd": 0.05126330158470556,
+              "mean_interval_width": 1.3570185826434957,
+              "mean_reported_sd": 0.34617820985803455,
               "rmse": 0.4051711167310473,
               "truth": 4.0
             },
@@ -755508,17 +755621,17 @@
               "bias": 0.6351862041476366,
               "bias_se": 0.43662797152947685,
               "coverage_95": {
-                "count": 6,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.18674778674295958,
-                "rate": 0.3,
-                "wilson_high": 0.5189728183535235,
-                "wilson_low": 0.1454772448676043
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 1.9526596504355063,
               "estimates": 20,
-              "mean_interval_width": 1.3415456108422206,
-              "mean_reported_sd": 0.34223102317403586,
+              "mean_interval_width": 6.8827835974731855,
+              "mean_reported_sd": 1.755812142212547,
               "rmse": 2.006414024785625,
               "truth": 20.0
             },
@@ -756960,14 +757073,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.686231212012327,
-              "truth_cl_sd": 0.04165030191882445,
+              "truth_cl_sd": 0.29253277713565146,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.686231212012327,
                   "kind": "fixed_positive",
-                  "sd": 0.04165030191882445
+                  "sd": 0.29253277713565146
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05215297887313278,
@@ -756982,7 +757095,7 @@
                 "V": {
                   "estimate": 22.693022350938598,
                   "kind": "fixed_positive",
-                  "sd": 0.3297383112697434
+                  "sd": 1.7765919772973484
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.011769038012861388,
@@ -757014,7 +757127,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.693022350938598,
-              "truth_v_sd": 0.3297383112697434,
+              "truth_v_sd": 1.7765919772973484,
               "tuples_planned": 2
             },
             {
@@ -757352,14 +757465,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.135280784346841,
-              "truth_cl_sd": 0.04851052972581646,
+              "truth_cl_sd": 0.37511882267761937,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.135280784346841,
                   "kind": "fixed_positive",
-                  "sd": 0.04851052972581646
+                  "sd": 0.37511882267761937
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04796125954045325,
@@ -757374,7 +757487,7 @@
                 "V": {
                   "estimate": 20.871161779179673,
                   "kind": "fixed_positive",
-                  "sd": 0.29287763931929006
+                  "sd": 1.71839180441635
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.00787105258790023,
@@ -757406,7 +757519,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.871161779179673,
-              "truth_v_sd": 0.29287763931929006,
+              "truth_v_sd": 1.71839180441635,
               "tuples_planned": 2
             },
             {
@@ -757738,14 +757851,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.491824563321461,
-              "truth_cl_sd": 0.03920621649184336,
+              "truth_cl_sd": 0.34867092450951526,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.491824563321461,
                   "kind": "fixed_positive",
-                  "sd": 0.03920621649184336
+                  "sd": 0.34867092450951526
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05368424786565158,
@@ -757760,7 +757873,7 @@
                 "V": {
                   "estimate": 18.380632083486134,
                   "kind": "fixed_positive",
-                  "sd": 0.25285834231662063
+                  "sd": 1.159192886180299
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0007691682586874407,
@@ -757792,7 +757905,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.380632083486134,
-              "truth_v_sd": 0.25285834231662063,
+              "truth_v_sd": 1.159192886180299,
               "tuples_planned": 2
             },
             {
@@ -758124,14 +758237,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.977906433875365,
-              "truth_cl_sd": 0.07593348988474545,
+              "truth_cl_sd": 0.5151576120201401,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.977906433875365,
                   "kind": "fixed_positive",
-                  "sd": 0.07593348988474545
+                  "sd": 0.5151576120201401
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05231819290320155,
@@ -758146,7 +758259,7 @@
                 "V": {
                   "estimate": 19.566299188913234,
                   "kind": "fixed_positive",
-                  "sd": 0.2964615089287253
+                  "sd": 1.7563810842227343
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02750215812835852,
@@ -758178,7 +758291,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.566299188913234,
-              "truth_v_sd": 0.2964615089287253,
+              "truth_v_sd": 1.7563810842227343,
               "tuples_planned": 2
             },
             {
@@ -758510,14 +758623,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7277972125617347,
-              "truth_cl_sd": 0.060884798489025796,
+              "truth_cl_sd": 0.45865766990346735,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7277972125617347,
                   "kind": "fixed_positive",
-                  "sd": 0.060884798489025796
+                  "sd": 0.45865766990346735
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.053494912587827896,
@@ -758532,7 +758645,7 @@
                 "V": {
                   "estimate": 22.883309701917746,
                   "kind": "fixed_positive",
-                  "sd": 0.5174274477626039
+                  "sd": 2.5728448318545016
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.11076542524572527,
@@ -758564,7 +758677,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.883309701917746,
-              "truth_v_sd": 0.5174274477626039,
+              "truth_v_sd": 2.5728448318545016,
               "tuples_planned": 2
             },
             {
@@ -758902,14 +759015,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.724352817958756,
-              "truth_cl_sd": 0.05361774227089925,
+              "truth_cl_sd": 0.36469404080026635,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.724352817958756,
                   "kind": "fixed_positive",
-                  "sd": 0.05361774227089925
+                  "sd": 0.36469404080026635
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04144086407431028,
@@ -758924,7 +759037,7 @@
                 "V": {
                   "estimate": 18.631664773396416,
                   "kind": "fixed_positive",
-                  "sd": 0.36027819025554064
+                  "sd": 1.639481633675173
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01536167280266244,
@@ -758956,7 +759069,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.631664773396416,
-              "truth_v_sd": 0.36027819025554064,
+              "truth_v_sd": 1.639481633675173,
               "tuples_planned": 2
             },
             {
@@ -759288,14 +759401,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.613559304681419,
-              "truth_cl_sd": 0.054568168348890014,
+              "truth_cl_sd": 0.24673425159123902,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.613559304681419,
                   "kind": "fixed_positive",
-                  "sd": 0.054568168348890014
+                  "sd": 0.24673425159123902
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04076121209629157,
@@ -759310,7 +759423,7 @@
                 "V": {
                   "estimate": 21.119442615769316,
                   "kind": "fixed_positive",
-                  "sd": 0.44642423504624124
+                  "sd": 1.656757521653488
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.002045056208240418,
@@ -759342,7 +759455,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.119442615769316,
-              "truth_v_sd": 0.44642423504624124,
+              "truth_v_sd": 1.656757521653488,
               "tuples_planned": 2
             },
             {
@@ -759674,14 +759787,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.308942890641534,
-              "truth_cl_sd": 0.056915515595458974,
+              "truth_cl_sd": 0.3523227095899212,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.308942890641534,
                   "kind": "fixed_positive",
-                  "sd": 0.056915515595458974
+                  "sd": 0.3523227095899212
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.06009548195200716,
@@ -759696,7 +759809,7 @@
                 "V": {
                   "estimate": 18.8098082860595,
                   "kind": "fixed_positive",
-                  "sd": 0.24189233595844126
+                  "sd": 2.043704126490477
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.037550799541675416,
@@ -759728,7 +759841,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.8098082860595,
-              "truth_v_sd": 0.24189233595844126,
+              "truth_v_sd": 2.043704126490477,
               "tuples_planned": 2
             },
             {
@@ -760060,14 +760173,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8382724605453507,
-              "truth_cl_sd": 0.048584475246030226,
+              "truth_cl_sd": 0.4046267004683801,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8382724605453507,
                   "kind": "fixed_positive",
-                  "sd": 0.048584475246030226
+                  "sd": 0.4046267004683801
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05290189075538793,
@@ -760082,7 +760195,7 @@
                 "V": {
                   "estimate": 18.215850622281074,
                   "kind": "fixed_positive",
-                  "sd": 0.2741717029860007
+                  "sd": 1.4908835096659276
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.014737230206225744,
@@ -760114,7 +760227,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.215850622281074,
-              "truth_v_sd": 0.2741717029860007,
+              "truth_v_sd": 1.4908835096659276,
               "tuples_planned": 2
             },
             {
@@ -760446,14 +760559,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.183327443784481,
-              "truth_cl_sd": 0.05639291027341717,
+              "truth_cl_sd": 0.34578213811344727,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.183327443784481,
                   "kind": "fixed_positive",
-                  "sd": 0.05639291027341717
+                  "sd": 0.34578213811344727
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05243911794088664,
@@ -760468,7 +760581,7 @@
                 "V": {
                   "estimate": 19.53600371966372,
                   "kind": "fixed_positive",
-                  "sd": 0.3084913934644318
+                  "sd": 0.9963479983926367
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.002392816657534465,
@@ -760500,7 +760613,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.53600371966372,
-              "truth_v_sd": 0.3084913934644318,
+              "truth_v_sd": 0.9963479983926367,
               "tuples_planned": 2
             },
             {
@@ -760838,14 +760951,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.668744791247392,
-              "truth_cl_sd": 0.046940363037594295,
+              "truth_cl_sd": 0.40001379204546444,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.668744791247392,
                   "kind": "fixed_positive",
-                  "sd": 0.046940363037594295
+                  "sd": 0.40001379204546444
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.03919086465999233,
@@ -760860,7 +760973,7 @@
                 "V": {
                   "estimate": 23.353177100109136,
                   "kind": "fixed_positive",
-                  "sd": 0.4203707353045004
+                  "sd": 2.42949479068752
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.03153137108990653,
@@ -760892,7 +761005,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.353177100109136,
-              "truth_v_sd": 0.4203707353045004,
+              "truth_v_sd": 2.42949479068752,
               "tuples_planned": 2
             },
             {
@@ -761224,14 +761337,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.404042683537784,
-              "truth_cl_sd": 0.044153204493195965,
+              "truth_cl_sd": 0.2774568538911071,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.404042683537784,
                   "kind": "fixed_positive",
-                  "sd": 0.044153204493195965
+                  "sd": 0.2774568538911071
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05165517509017526,
@@ -761246,7 +761359,7 @@
                 "V": {
                   "estimate": 17.790965097057512,
                   "kind": "fixed_positive",
-                  "sd": 0.30111044488826105
+                  "sd": 1.5075997507905865
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.018292685446128675,
@@ -761278,7 +761391,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 17.790965097057512,
-              "truth_v_sd": 0.30111044488826105,
+              "truth_v_sd": 1.5075997507905865,
               "tuples_planned": 2
             },
             {
@@ -761616,14 +761729,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.1128273639258515,
-              "truth_cl_sd": 0.057612708115968796,
+              "truth_cl_sd": 0.37614813821389176,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.1128273639258515,
                   "kind": "fixed_positive",
-                  "sd": 0.057612708115968796
+                  "sd": 0.37614813821389176
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04795778065300563,
@@ -761638,7 +761751,7 @@
                 "V": {
                   "estimate": 23.881747847409063,
                   "kind": "fixed_positive",
-                  "sd": 0.44615777149185754
+                  "sd": 1.9277772777457383
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.028925810540332362,
@@ -761670,7 +761783,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.881747847409063,
-              "truth_v_sd": 0.44615777149185754,
+              "truth_v_sd": 1.9277772777457383,
               "tuples_planned": 2
             },
             {
@@ -762002,14 +762115,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.015952766190637,
-              "truth_cl_sd": 0.055435581625563564,
+              "truth_cl_sd": 0.2343706981044966,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.015952766190637,
                   "kind": "fixed_positive",
-                  "sd": 0.055435581625563564
+                  "sd": 0.2343706981044966
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0421279503540651,
@@ -762024,7 +762137,7 @@
                 "V": {
                   "estimate": 20.78415349683712,
                   "kind": "fixed_positive",
-                  "sd": 0.3810252769341668
+                  "sd": 1.7218328944252967
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.006987605725357269,
@@ -762056,7 +762169,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.78415349683712,
-              "truth_v_sd": 0.3810252769341668,
+              "truth_v_sd": 1.7218328944252967,
               "tuples_planned": 2
             },
             {
@@ -762409,14 +762522,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.173160194090996,
-              "truth_cl_sd": 0.05497665674357738,
+              "truth_cl_sd": 0.46954569317904654,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.173160194090996,
                   "kind": "fixed_positive",
-                  "sd": 0.05497665674357738
+                  "sd": 0.46954569317904654
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04986652765033742,
@@ -762431,7 +762544,7 @@
                 "V": {
                   "estimate": 20.150423072273774,
                   "kind": "fixed_positive",
-                  "sd": 0.3204033465500949
+                  "sd": 1.2548771486735024
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.04787026343690507,
@@ -762463,7 +762576,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.150423072273774,
-              "truth_v_sd": 0.3204033465500949,
+              "truth_v_sd": 1.2548771486735024,
               "tuples_planned": 2
             },
             {
@@ -762795,14 +762908,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.921069332516409,
-              "truth_cl_sd": 0.05171152821729463,
+              "truth_cl_sd": 0.31784383037581404,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.921069332516409,
                   "kind": "fixed_positive",
-                  "sd": 0.05171152821729463
+                  "sd": 0.31784383037581404
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.039620001347498504,
@@ -762817,7 +762930,7 @@
                 "V": {
                   "estimate": 23.519558395198374,
                   "kind": "fixed_positive",
-                  "sd": 0.4292150481126887
+                  "sd": 2.6747244921137514
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.016613462342059963,
@@ -762849,7 +762962,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.519558395198374,
-              "truth_v_sd": 0.4292150481126887,
+              "truth_v_sd": 2.6747244921137514,
               "tuples_planned": 2
             },
             {
@@ -763181,14 +763294,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.95293793109176,
-              "truth_cl_sd": 0.046519480047798746,
+              "truth_cl_sd": 0.267719852625878,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.95293793109176,
                   "kind": "fixed_positive",
-                  "sd": 0.046519480047798746
+                  "sd": 0.267719852625878
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05644826295150076,
@@ -763203,7 +763316,7 @@
                 "V": {
                   "estimate": 23.017209212071457,
                   "kind": "fixed_positive",
-                  "sd": 0.32562012398202406
+                  "sd": 1.8347352857220942
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0073342075341220545,
@@ -763235,7 +763348,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.017209212071457,
-              "truth_v_sd": 0.32562012398202406,
+              "truth_v_sd": 1.8347352857220942,
               "tuples_planned": 2
             },
             {
@@ -763567,14 +763680,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.202597674573422,
-              "truth_cl_sd": 0.041141392620705625,
+              "truth_cl_sd": 0.3003181748938158,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.202597674573422,
                   "kind": "fixed_positive",
-                  "sd": 0.041141392620705625
+                  "sd": 0.3003181748938158
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05464659819750588,
@@ -763589,7 +763702,7 @@
                 "V": {
                   "estimate": 19.741548635594178,
                   "kind": "fixed_positive",
-                  "sd": 0.34559998849760276
+                  "sd": 1.2008570630248134
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01586236784829893,
@@ -763621,7 +763734,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.741548635594178,
-              "truth_v_sd": 0.34559998849760276,
+              "truth_v_sd": 1.2008570630248134,
               "tuples_planned": 2
             },
             {
@@ -763953,14 +764066,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.4130950865809986,
-              "truth_cl_sd": 0.038258386164300294,
+              "truth_cl_sd": 0.3086627943946942,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.4130950865809986,
                   "kind": "fixed_positive",
-                  "sd": 0.038258386164300294
+                  "sd": 0.3086627943946942
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05993776575678671,
@@ -763975,7 +764088,7 @@
                 "V": {
                   "estimate": 19.983974446871198,
                   "kind": "fixed_positive",
-                  "sd": 0.27510938165469784
+                  "sd": 1.9205459807101384
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02604088708267182,
@@ -764007,7 +764120,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.983974446871198,
-              "truth_v_sd": 0.27510938165469784,
+              "truth_v_sd": 1.9205459807101384,
               "tuples_planned": 2
             },
             {
@@ -764339,14 +764452,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.972829400058902,
-              "truth_cl_sd": 0.05225258238316074,
+              "truth_cl_sd": 0.2671867226268362,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.972829400058902,
                   "kind": "fixed_positive",
-                  "sd": 0.05225258238316074
+                  "sd": 0.2671867226268362
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.06579774894841539,
@@ -764361,7 +764474,7 @@
                 "V": {
                   "estimate": 19.773771657925504,
                   "kind": "fixed_positive",
-                  "sd": 0.2793872387571844
+                  "sd": 1.8332207865085723
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.03573899291416898,
@@ -764393,7 +764506,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.773771657925504,
-              "truth_v_sd": 0.2793872387571844,
+              "truth_v_sd": 1.8332207865085723,
               "tuples_planned": 2
             }
           ],
@@ -764454,17 +764567,17 @@
             "bias": 0.6351862041476366,
             "bias_se": 0.43662797152947685,
             "coverage_95": {
-              "count": 6,
+              "count": 19,
               "denominator": 20,
-              "half_width": 0.18674778674295958,
-              "rate": 0.3,
-              "wilson_high": 0.5189728183535235,
-              "wilson_low": 0.1454772448676043
+              "half_width": 0.11362487232297334,
+              "rate": 0.95,
+              "wilson_high": 0.9911185511992047,
+              "wilson_low": 0.763868806553258
             },
             "empirical_sd": 1.9526596504355063,
             "estimates": 20,
-            "mean_interval_width": 1.3415456108422206,
-            "mean_reported_sd": 0.34223102317403586,
+            "mean_interval_width": 6.8827835974731855,
+            "mean_reported_sd": 1.755812142212547,
             "rmse": 2.006414024785625,
             "truth": 20.0
           }
@@ -764474,17 +764587,17 @@
             "bias": -0.11882953188888701,
             "bias_se": 0.08921370151637968,
             "coverage_95": {
-              "count": 6,
+              "count": 19,
               "denominator": 20,
-              "half_width": 0.18674778674295958,
-              "rate": 0.3,
-              "wilson_high": 0.5189728183535235,
-              "wilson_low": 0.1454772448676043
+              "half_width": 0.11362487232297334,
+              "rate": 0.95,
+              "wilson_high": 0.9911185511992047,
+              "wilson_low": 0.763868806553258
             },
             "empirical_sd": 0.39897580223000206,
             "estimates": 20,
-            "mean_interval_width": 0.14556035555036623,
-            "mean_reported_sd": 0.03713274376284853,
+            "mean_interval_width": 1.349123504603759,
+            "mean_reported_sd": 0.3441641593376937,
             "rmse": 0.40662398339959227,
             "truth": 4.0
           },
@@ -764554,17 +764667,17 @@
               "bias": -0.11882953188888701,
               "bias_se": 0.08921370151637968,
               "coverage_95": {
-                "count": 6,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.18674778674295958,
-                "rate": 0.3,
-                "wilson_high": 0.5189728183535235,
-                "wilson_low": 0.1454772448676043
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 0.39897580223000206,
               "estimates": 20,
-              "mean_interval_width": 0.14556035555036623,
-              "mean_reported_sd": 0.03713274376284853,
+              "mean_interval_width": 1.349123504603759,
+              "mean_reported_sd": 0.3441641593376937,
               "rmse": 0.40662398339959227,
               "truth": 4.0
             },
@@ -764624,17 +764737,17 @@
               "bias": 0.6614746570534713,
               "bias_se": 0.43817922557577527,
               "coverage_95": {
-                "count": 4,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.1676798848360478,
-                "rate": 0.2,
-                "wilson_high": 0.41601743225189364,
-                "wilson_low": 0.08065766257979806
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 1.9595970694312959,
               "estimates": 20,
-              "mean_interval_width": 1.196950284096506,
-              "mean_reported_sd": 0.3053444602287005,
+              "mean_interval_width": 6.777107025880372,
+              "mean_reported_sd": 1.7288538331327477,
               "rmse": 2.0212788928600496,
               "truth": 20.0
             },
@@ -764722,17 +764835,17 @@
               "bias": -0.11882953188888701,
               "bias_se": 0.08921370151637968,
               "coverage_95": {
-                "count": 6,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.18674778674295958,
-                "rate": 0.3,
-                "wilson_high": 0.5189728183535235,
-                "wilson_low": 0.1454772448676043
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 0.39897580223000206,
               "estimates": 20,
-              "mean_interval_width": 0.14556035555036623,
-              "mean_reported_sd": 0.03713274376284853,
+              "mean_interval_width": 1.349123504603759,
+              "mean_reported_sd": 0.3441641593376937,
               "rmse": 0.40662398339959227,
               "truth": 4.0
             },
@@ -764776,17 +764889,17 @@
               "bias": 0.6614746570534713,
               "bias_se": 0.43817922557577527,
               "coverage_95": {
-                "count": 4,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.1676798848360478,
-                "rate": 0.2,
-                "wilson_high": 0.41601743225189364,
-                "wilson_low": 0.08065766257979806
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 1.9595970694312959,
               "estimates": 20,
-              "mean_interval_width": 1.196950284096506,
-              "mean_reported_sd": 0.3053444602287005,
+              "mean_interval_width": 6.777107025880372,
+              "mean_reported_sd": 1.7288538331327477,
               "rmse": 2.0212788928600496,
               "truth": 20.0
             },
@@ -766219,14 +766332,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.690073168831768,
-              "truth_cl_sd": 0.03464833597813735,
+              "truth_cl_sd": 0.2917067011404531,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.690073168831768,
                   "kind": "fixed_positive",
-                  "sd": 0.03464833597813735
+                  "sd": 0.2917067011404531
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.044033792154857365,
@@ -766241,7 +766354,7 @@
                 "V": {
                   "estimate": 22.56056695519041,
                   "kind": "fixed_positive",
-                  "sd": 0.3371361935385634
+                  "sd": 1.6907005540623823
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.01630453706501654,
@@ -766273,7 +766386,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.56056695519041,
-              "truth_v_sd": 0.3371361935385634,
+              "truth_v_sd": 1.6907005540623823,
               "tuples_planned": 2
             },
             {
@@ -766605,14 +766718,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.056997751260818,
-              "truth_cl_sd": 0.04260006080728503,
+              "truth_cl_sd": 0.33141006300929576,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.056997751260818,
                   "kind": "fixed_positive",
-                  "sd": 0.04260006080728503
+                  "sd": 0.33141006300929576
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0484112183563052,
@@ -766627,7 +766740,7 @@
                 "V": {
                   "estimate": 21.285474542041886,
                   "kind": "fixed_positive",
-                  "sd": 0.3474247740241377
+                  "sd": 1.765661970945325
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01177108608322581,
@@ -766659,7 +766772,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.285474542041886,
-              "truth_v_sd": 0.3474247740241377,
+              "truth_v_sd": 1.765661970945325,
               "tuples_planned": 2
             },
             {
@@ -766991,14 +767104,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.501766991236234,
-              "truth_cl_sd": 0.029915450663022106,
+              "truth_cl_sd": 0.333013958009596,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.501766991236234,
                   "kind": "fixed_positive",
-                  "sd": 0.029915450663022106
+                  "sd": 0.333013958009596
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05555612200384736,
@@ -767013,7 +767126,7 @@
                 "V": {
                   "estimate": 18.93371433641525,
                   "kind": "fixed_positive",
-                  "sd": 0.25141467751098234
+                  "sd": 1.2249811650355493
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.01038572630045829,
@@ -767045,7 +767158,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.93371433641525,
-              "truth_v_sd": 0.25141467751098234,
+              "truth_v_sd": 1.2249811650355493,
               "tuples_planned": 2
             },
             {
@@ -767383,14 +767496,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 5.0202829429580795,
-              "truth_cl_sd": 0.059518016089204255,
+              "truth_cl_sd": 0.546659128842347,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 5.0202829429580795,
                   "kind": "fixed_positive",
-                  "sd": 0.059518016089204255
+                  "sd": 0.546659128842347
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.050325583692513456,
@@ -767405,7 +767518,7 @@
                 "V": {
                   "estimate": 19.666663863912113,
                   "kind": "fixed_positive",
-                  "sd": 0.34946717062806715
+                  "sd": 1.774797763352709
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.023194655708198324,
@@ -767437,7 +767550,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.666663863912113,
-              "truth_v_sd": 0.34946717062806715,
+              "truth_v_sd": 1.774797763352709,
               "tuples_planned": 2
             },
             {
@@ -767775,14 +767888,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.817961188342239,
-              "truth_cl_sd": 0.040181901085957,
+              "truth_cl_sd": 0.4559474208126958,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.817961188342239,
                   "kind": "fixed_positive",
-                  "sd": 0.040181901085957
+                  "sd": 0.4559474208126958
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0447075015519741,
@@ -767797,7 +767910,7 @@
                 "V": {
                   "estimate": 23.46740215343162,
                   "kind": "fixed_positive",
-                  "sd": 0.3930689442026901
+                  "sd": 2.3402931808541734
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.094585939777372,
@@ -767829,7 +767942,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.46740215343162,
-              "truth_v_sd": 0.3930689442026901,
+              "truth_v_sd": 2.3402931808541734,
               "tuples_planned": 2
             },
             {
@@ -768167,14 +768280,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.6907025794851513,
-              "truth_cl_sd": 0.039409629118961294,
+              "truth_cl_sd": 0.3605051049497472,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.6907025794851513,
                   "kind": "fixed_positive",
-                  "sd": 0.039409629118961294
+                  "sd": 0.3605051049497472
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04539247522932038,
@@ -768189,7 +768302,7 @@
                 "V": {
                   "estimate": 18.227924438368607,
                   "kind": "fixed_positive",
-                  "sd": 0.2995055659861279
+                  "sd": 1.4886670847562413
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.026433611150262836,
@@ -768221,7 +768334,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.227924438368607,
-              "truth_v_sd": 0.2995055659861279,
+              "truth_v_sd": 1.4886670847562413,
               "tuples_planned": 2
             },
             {
@@ -768553,14 +768666,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.6348357585192677,
-              "truth_cl_sd": 0.032294818613903487,
+              "truth_cl_sd": 0.24989329356325798,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.6348357585192677,
                   "kind": "fixed_positive",
-                  "sd": 0.032294818613903487
+                  "sd": 0.24989329356325798
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.059182133604648954,
@@ -768575,7 +768688,7 @@
                 "V": {
                   "estimate": 20.63054683827827,
                   "kind": "fixed_positive",
-                  "sd": 0.285966163647112
+                  "sd": 1.332086141275538
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0038099807367294684,
@@ -768607,7 +768720,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.63054683827827,
-              "truth_v_sd": 0.285966163647112,
+              "truth_v_sd": 1.332086141275538,
               "tuples_planned": 2
             },
             {
@@ -768939,14 +769052,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.315285697083699,
-              "truth_cl_sd": 0.04513326232420308,
+              "truth_cl_sd": 0.3595929618745544,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.315285697083699,
                   "kind": "fixed_positive",
-                  "sd": 0.04513326232420308
+                  "sd": 0.3595929618745544
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.056999848712546645,
@@ -768961,7 +769074,7 @@
                 "V": {
                   "estimate": 19.062955148369937,
                   "kind": "fixed_positive",
-                  "sd": 0.3016156511635365
+                  "sd": 2.1111599149490003
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.04431434337689849,
@@ -768993,7 +769106,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.062955148369937,
-              "truth_v_sd": 0.3016156511635365,
+              "truth_v_sd": 2.1111599149490003,
               "tuples_planned": 2
             },
             {
@@ -769331,14 +769444,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8632075062533637,
-              "truth_cl_sd": 0.03787108228049653,
+              "truth_cl_sd": 0.3989424223504877,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8632075062533637,
                   "kind": "fixed_positive",
-                  "sd": 0.03787108228049653
+                  "sd": 0.3989424223504877
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05609033080993276,
@@ -769353,7 +769466,7 @@
                 "V": {
                   "estimate": 18.752433769318557,
                   "kind": "fixed_positive",
-                  "sd": 0.28202464482388995
+                  "sd": 1.6993773979909241
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.011883274132936496,
@@ -769385,7 +769498,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.752433769318557,
-              "truth_v_sd": 0.28202464482388995,
+              "truth_v_sd": 1.6993773979909241,
               "tuples_planned": 2
             },
             {
@@ -769723,14 +769836,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.241890605904291,
-              "truth_cl_sd": 0.0398350493485992,
+              "truth_cl_sd": 0.3558145832772593,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.241890605904291,
                   "kind": "fixed_positive",
-                  "sd": 0.0398350493485992
+                  "sd": 0.3558145832772593
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05016700133406185,
@@ -769745,7 +769858,7 @@
                 "V": {
                   "estimate": 19.121890481316424,
                   "kind": "fixed_positive",
-                  "sd": 0.2727886057821747
+                  "sd": 1.0702469605096372
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.00012038144746520588,
@@ -769777,7 +769890,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.121890481316424,
-              "truth_v_sd": 0.2727886057821747,
+              "truth_v_sd": 1.0702469605096372,
               "tuples_planned": 2
             },
             {
@@ -770115,14 +770228,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.609295156348835,
-              "truth_cl_sd": 0.031287327765625914,
+              "truth_cl_sd": 0.38405342194574316,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.609295156348835,
                   "kind": "fixed_positive",
-                  "sd": 0.031287327765625914
+                  "sd": 0.38405342194574316
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04185051041970706,
@@ -770137,7 +770250,7 @@
                 "V": {
                   "estimate": 22.69194282799977,
                   "kind": "fixed_positive",
-                  "sd": 0.31468292966341727
+                  "sd": 2.239145706270688
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.034710963906443966,
@@ -770169,7 +770282,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.69194282799977,
-              "truth_v_sd": 0.31468292966341727,
+              "truth_v_sd": 2.239145706270688,
               "tuples_planned": 2
             },
             {
@@ -770507,14 +770620,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.4761650875030914,
-              "truth_cl_sd": 0.03108501198167134,
+              "truth_cl_sd": 0.2999454818853651,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.4761650875030914,
                   "kind": "fixed_positive",
-                  "sd": 0.03108501198167134
+                  "sd": 0.2999454818853651
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04977789030811203,
@@ -770529,7 +770642,7 @@
                 "V": {
                   "estimate": 17.820267342807018,
                   "kind": "fixed_positive",
-                  "sd": 0.24689697797792107
+                  "sd": 1.5620784124166407
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.018116877846012607,
@@ -770561,7 +770674,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 17.820267342807018,
-              "truth_v_sd": 0.24689697797792107,
+              "truth_v_sd": 1.5620784124166407,
               "tuples_planned": 2
             },
             {
@@ -770899,14 +771012,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.139378635390778,
-              "truth_cl_sd": 0.03845058260842749,
+              "truth_cl_sd": 0.3903806998091537,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.139378635390778,
                   "kind": "fixed_positive",
-                  "sd": 0.03845058260842749
+                  "sd": 0.3903806998091537
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.052850602039662534,
@@ -770921,7 +771034,7 @@
                 "V": {
                   "estimate": 23.718925975851032,
                   "kind": "fixed_positive",
-                  "sd": 0.3448365754420568
+                  "sd": 1.7057179087897552
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01593722267394212,
@@ -770953,7 +771066,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.718925975851032,
-              "truth_v_sd": 0.3448365754420568,
+              "truth_v_sd": 1.7057179087897552,
               "tuples_planned": 2
             },
             {
@@ -771291,14 +771404,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.0223712636966695,
-              "truth_cl_sd": 0.036253941840194585,
+              "truth_cl_sd": 0.2330071877652813,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.0223712636966695,
                   "kind": "fixed_positive",
-                  "sd": 0.036253941840194585
+                  "sd": 0.2330071877652813
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.043723395354240975,
@@ -771313,7 +771426,7 @@
                 "V": {
                   "estimate": 20.70153407387283,
                   "kind": "fixed_positive",
-                  "sd": 0.2892179161423312
+                  "sd": 1.7592297111083004
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01025351248476688,
@@ -771345,7 +771458,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.70153407387283,
-              "truth_v_sd": 0.2892179161423312,
+              "truth_v_sd": 1.7592297111083004,
               "tuples_planned": 2
             },
             {
@@ -771683,14 +771796,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.056286077487777,
-              "truth_cl_sd": 0.036343888674012906,
+              "truth_cl_sd": 0.39463492387805754,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.056286077487777,
                   "kind": "fixed_positive",
-                  "sd": 0.036343888674012906
+                  "sd": 0.39463492387805754
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04825224017256885,
@@ -771705,7 +771818,7 @@
                 "V": {
                   "estimate": 20.487320513775963,
                   "kind": "fixed_positive",
-                  "sd": 0.2831584820687833
+                  "sd": 1.4240646340760676
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.04651171544025865,
@@ -771737,7 +771850,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.487320513775963,
-              "truth_v_sd": 0.2831584820687833,
+              "truth_v_sd": 1.4240646340760676,
               "tuples_planned": 2
             },
             {
@@ -772075,14 +772188,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9544127551560275,
-              "truth_cl_sd": 0.03602888217129655,
+              "truth_cl_sd": 0.30295390902636876,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9544127551560275,
                   "kind": "fixed_positive",
-                  "sd": 0.03602888217129655
+                  "sd": 0.30295390902636876
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05220494380096791,
@@ -772097,7 +772210,7 @@
                 "V": {
                   "estimate": 24.12149600245534,
                   "kind": "fixed_positive",
-                  "sd": 0.3482331230406142
+                  "sd": 2.6775303589955874
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.007356645414993531,
@@ -772129,7 +772242,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 24.12149600245534,
-              "truth_v_sd": 0.3482331230406142,
+              "truth_v_sd": 2.6775303589955874,
               "tuples_planned": 2
             },
             {
@@ -772461,14 +772574,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9973054150327334,
-              "truth_cl_sd": 0.03478274537419582,
+              "truth_cl_sd": 0.2760285727736176,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9973054150327334,
                   "kind": "fixed_positive",
-                  "sd": 0.03478274537419582
+                  "sd": 0.2760285727736176
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.053603260841928006,
@@ -772483,7 +772596,7 @@
                 "V": {
                   "estimate": 23.050783753686414,
                   "kind": "fixed_positive",
-                  "sd": 0.3133178481869864
+                  "sd": 1.6945723998451003
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.00886166060786877,
@@ -772515,7 +772628,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.050783753686414,
-              "truth_v_sd": 0.3133178481869864,
+              "truth_v_sd": 1.6945723998451003,
               "tuples_planned": 2
             },
             {
@@ -772853,14 +772966,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.146254928509541,
-              "truth_cl_sd": 0.02759259487993099,
+              "truth_cl_sd": 0.2890622966017007,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.146254928509541,
                   "kind": "fixed_positive",
-                  "sd": 0.02759259487993099
+                  "sd": 0.2890622966017007
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05306564187767782,
@@ -772875,7 +772988,7 @@
                 "V": {
                   "estimate": 19.27145999007032,
                   "kind": "fixed_positive",
-                  "sd": 0.26914558116425763
+                  "sd": 1.2263191424240958
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.016666796148563593,
@@ -772907,7 +773020,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.27145999007032,
-              "truth_v_sd": 0.26914558116425763,
+              "truth_v_sd": 1.2263191424240958,
               "tuples_planned": 2
             },
             {
@@ -773245,14 +773358,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.4580846375464587,
-              "truth_cl_sd": 0.02976657234928128,
+              "truth_cl_sd": 0.35356603667144093,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.4580846375464587,
                   "kind": "fixed_positive",
-                  "sd": 0.02976657234928128
+                  "sd": 0.35356603667144093
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05493298657233073,
@@ -773267,7 +773380,7 @@
                 "V": {
                   "estimate": 19.98033693785969,
                   "kind": "fixed_positive",
-                  "sd": 0.27037879324172587
+                  "sd": 1.9903321156344291
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02302817736827128,
@@ -773299,7 +773412,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.98033693785969,
-              "truth_v_sd": 0.27037879324172587,
+              "truth_v_sd": 1.9903321156344291,
               "tuples_planned": 2
             },
             {
@@ -773631,14 +773744,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9308512156754487,
-              "truth_cl_sd": 0.03965572130256434,
+              "truth_cl_sd": 0.2761650185674515,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9308512156754487,
                   "kind": "fixed_positive",
-                  "sd": 0.03965572130256434
+                  "sd": 0.2761650185674515
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04647808976778473,
@@ -773653,7 +773766,7 @@
                 "V": {
                   "estimate": 19.675853196048017,
                   "kind": "fixed_positive",
-                  "sd": 0.3066085863386339
+                  "sd": 1.8001141393628126
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.038755086789224166,
@@ -773685,7 +773798,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.675853196048017,
-              "truth_v_sd": 0.3066085863386339,
+              "truth_v_sd": 1.8001141393628126,
               "tuples_planned": 2
             }
           ],
@@ -773746,17 +773859,17 @@
             "bias": 0.6614746570534713,
             "bias_se": 0.43817922557577527,
             "coverage_95": {
-              "count": 4,
+              "count": 19,
               "denominator": 20,
-              "half_width": 0.1676798848360478,
-              "rate": 0.2,
-              "wilson_high": 0.41601743225189364,
-              "wilson_low": 0.08065766257979806
+              "half_width": 0.11362487232297334,
+              "rate": 0.95,
+              "wilson_high": 0.9911185511992047,
+              "wilson_low": 0.763868806553258
             },
             "empirical_sd": 1.9595970694312959,
             "estimates": 20,
-            "mean_interval_width": 1.196950284096506,
-            "mean_reported_sd": 0.3053444602287005,
+            "mean_interval_width": 6.777107025880372,
+            "mean_reported_sd": 1.7288538331327477,
             "rmse": 2.0212788928600496,
             "truth": 20.0
           }
@@ -773766,17 +773879,17 @@
             "bias": -0.05675794641843712,
             "bias_se": 0.06376007241396,
             "coverage_95": {
-              "count": 3,
+              "count": 18,
               "denominator": 20,
-              "half_width": 0.15402505942227018,
-              "rate": 0.15,
-              "wilson_high": 0.36041886474075696,
-              "wilson_low": 0.052368745896216595
+              "half_width": 0.13658358200735954,
+              "rate": 0.9,
+              "wilson_high": 0.9721335187862319,
+              "wilson_low": 0.6989663547715128
             },
             "empirical_sd": 0.2851437123358474,
             "estimates": 20,
-            "mean_interval_width": 0.14948054499934993,
-            "mean_reported_sd": 0.038132792091670906,
+            "mean_interval_width": 0.9744600629041742,
+            "mean_reported_sd": 0.24858675074086078,
             "rmse": 0.28366010352545723,
             "truth": 4.0
           },
@@ -773846,17 +773959,17 @@
               "bias": -0.05675794641843712,
               "bias_se": 0.06376007241396,
               "coverage_95": {
-                "count": 3,
+                "count": 18,
                 "denominator": 20,
-                "half_width": 0.15402505942227018,
-                "rate": 0.15,
-                "wilson_high": 0.36041886474075696,
-                "wilson_low": 0.052368745896216595
+                "half_width": 0.13658358200735954,
+                "rate": 0.9,
+                "wilson_high": 0.9721335187862319,
+                "wilson_low": 0.6989663547715128
               },
               "empirical_sd": 0.2851437123358474,
               "estimates": 20,
-              "mean_interval_width": 0.14948054499934993,
-              "mean_reported_sd": 0.038132792091670906,
+              "mean_interval_width": 0.9744600629041742,
+              "mean_reported_sd": 0.24858675074086078,
               "rmse": 0.28366010352545723,
               "truth": 4.0
             },
@@ -773916,17 +774029,17 @@
               "bias": 0.45754912120251845,
               "bias_se": 0.266056299967745,
               "coverage_95": {
-                "count": 9,
+                "count": 20,
                 "denominator": 20,
-                "half_width": 0.19985839964701674,
-                "rate": 0.45,
-                "wilson_high": 0.6579146575496577,
-                "wilson_low": 0.2581978582556243
+                "half_width": 0.08056257902640969,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.8388748419471806
               },
               "empirical_sd": 1.189839945139906,
               "estimates": 20,
-              "mean_interval_width": 0.9796312597332919,
-              "mean_reported_sd": 0.24990593360543162,
+              "mean_interval_width": 4.982871154406762,
+              "mean_reported_sd": 1.2711406006139705,
               "rmse": 1.246709404236289,
               "truth": 20.0
             },
@@ -774014,17 +774127,17 @@
               "bias": -0.05675794641843712,
               "bias_se": 0.06376007241396,
               "coverage_95": {
-                "count": 3,
+                "count": 18,
                 "denominator": 20,
-                "half_width": 0.15402505942227018,
-                "rate": 0.15,
-                "wilson_high": 0.36041886474075696,
-                "wilson_low": 0.052368745896216595
+                "half_width": 0.13658358200735954,
+                "rate": 0.9,
+                "wilson_high": 0.9721335187862319,
+                "wilson_low": 0.6989663547715128
               },
               "empirical_sd": 0.2851437123358474,
               "estimates": 20,
-              "mean_interval_width": 0.14948054499934993,
-              "mean_reported_sd": 0.038132792091670906,
+              "mean_interval_width": 0.9744600629041742,
+              "mean_reported_sd": 0.24858675074086078,
               "rmse": 0.28366010352545723,
               "truth": 4.0
             },
@@ -774068,17 +774181,17 @@
               "bias": 0.45754912120251845,
               "bias_se": 0.266056299967745,
               "coverage_95": {
-                "count": 9,
+                "count": 20,
                 "denominator": 20,
-                "half_width": 0.19985839964701674,
-                "rate": 0.45,
-                "wilson_high": 0.6579146575496577,
-                "wilson_low": 0.2581978582556243
+                "half_width": 0.08056257902640969,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.8388748419471806
               },
               "empirical_sd": 1.189839945139906,
               "estimates": 20,
-              "mean_interval_width": 0.9796312597332919,
-              "mean_reported_sd": 0.24990593360543162,
+              "mean_interval_width": 4.982871154406762,
+              "mean_reported_sd": 1.2711406006139705,
               "rmse": 1.246709404236289,
               "truth": 20.0
             },
@@ -775511,14 +775624,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8971504736664095,
-              "truth_cl_sd": 0.03920540299032332,
+              "truth_cl_sd": 0.2018547747143008,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8971504736664095,
                   "kind": "fixed_positive",
-                  "sd": 0.03920540299032332
+                  "sd": 0.2018547747143008
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05811656598256016,
@@ -775533,7 +775646,7 @@
                 "V": {
                   "estimate": 20.019897731291675,
                   "kind": "fixed_positive",
-                  "sd": 0.24896974972851393
+                  "sd": 1.351539457014401
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.020750880096344702,
@@ -775565,7 +775678,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.019897731291675,
-              "truth_v_sd": 0.24896974972851393,
+              "truth_v_sd": 1.351539457014401,
               "tuples_planned": 2
             },
             {
@@ -775903,14 +776016,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.649694487567473,
-              "truth_cl_sd": 0.03128298734205959,
+              "truth_cl_sd": 0.26006596179771374,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.649694487567473,
                   "kind": "fixed_positive",
-                  "sd": 0.03128298734205959
+                  "sd": 0.26006596179771374
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.046742927076259044,
@@ -775925,7 +776038,7 @@
                 "V": {
                   "estimate": 21.871653551851658,
                   "kind": "fixed_positive",
-                  "sd": 0.25211371797976234
+                  "sd": 1.2167901042641691
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0029007045015234756,
@@ -775957,7 +776070,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.871653551851658,
-              "truth_v_sd": 0.25211371797976234,
+              "truth_v_sd": 1.2167901042641691,
               "tuples_planned": 2
             },
             {
@@ -776295,14 +776408,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.140778574143202,
-              "truth_cl_sd": 0.03720732385637661,
+              "truth_cl_sd": 0.30661887705765134,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.140778574143202,
                   "kind": "fixed_positive",
-                  "sd": 0.03720732385637661
+                  "sd": 0.30661887705765134
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.052346566384760713,
@@ -776317,7 +776430,7 @@
                 "V": {
                   "estimate": 20.24342894693902,
                   "kind": "fixed_positive",
-                  "sd": 0.21330257820663578
+                  "sd": 1.1241551660685742
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0005651429360949117,
@@ -776349,7 +776462,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.24342894693902,
-              "truth_v_sd": 0.21330257820663578,
+              "truth_v_sd": 1.1241551660685742,
               "tuples_planned": 2
             },
             {
@@ -776687,14 +776800,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.779765592558084,
-              "truth_cl_sd": 0.051391368845799625,
+              "truth_cl_sd": 0.3474632930389291,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.779765592558084,
                   "kind": "fixed_positive",
-                  "sd": 0.051391368845799625
+                  "sd": 0.3474632930389291
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0502678447392669,
@@ -776709,7 +776822,7 @@
                 "V": {
                   "estimate": 19.92251859110473,
                   "kind": "fixed_positive",
-                  "sd": 0.23724448428889786
+                  "sd": 1.08258379660094
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.00913027511710977,
@@ -776741,7 +776854,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.92251859110473,
-              "truth_v_sd": 0.23724448428889786,
+              "truth_v_sd": 1.08258379660094,
               "tuples_planned": 2
             },
             {
@@ -777073,14 +777186,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.578893845876878,
-              "truth_cl_sd": 0.04028362798660569,
+              "truth_cl_sd": 0.27126713844794925,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.578893845876878,
                   "kind": "fixed_positive",
-                  "sd": 0.04028362798660569
+                  "sd": 0.27126713844794925
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0517819606924359,
@@ -777095,7 +777208,7 @@
                 "V": {
                   "estimate": 20.477931975546106,
                   "kind": "fixed_positive",
-                  "sd": 0.31624227036210145
+                  "sd": 1.5669008472383659
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.05418271280973258,
@@ -777127,7 +777240,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.477931975546106,
-              "truth_v_sd": 0.31624227036210145,
+              "truth_v_sd": 1.5669008472383659,
               "tuples_planned": 2
             },
             {
@@ -777465,14 +777578,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8604332954097544,
-              "truth_cl_sd": 0.03870361982047747,
+              "truth_cl_sd": 0.221968011935462,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8604332954097544,
                   "kind": "fixed_positive",
-                  "sd": 0.03870361982047747
+                  "sd": 0.221968011935462
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04616315044985314,
@@ -777487,7 +777600,7 @@
                 "V": {
                   "estimate": 19.550043882191744,
                   "kind": "fixed_positive",
-                  "sd": 0.25742732312351685
+                  "sd": 1.243895854076503
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02251421642323918,
@@ -777519,7 +777632,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.550043882191744,
-              "truth_v_sd": 0.25742732312351685,
+              "truth_v_sd": 1.243895854076503,
               "tuples_planned": 2
             },
             {
@@ -777851,14 +777964,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.124401211958063,
-              "truth_cl_sd": 0.04424314324205948,
+              "truth_cl_sd": 0.24941186815092392,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.124401211958063,
                   "kind": "fixed_positive",
-                  "sd": 0.04424314324205948
+                  "sd": 0.24941186815092392
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.056555134845826416,
@@ -777873,7 +777986,7 @@
                 "V": {
                   "estimate": 21.518858842310088,
                   "kind": "fixed_positive",
-                  "sd": 0.2906412131851415
+                  "sd": 1.439850102709424
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.018131581093391472,
@@ -777905,7 +778018,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.518858842310088,
-              "truth_v_sd": 0.2906412131851415,
+              "truth_v_sd": 1.439850102709424,
               "tuples_planned": 2
             },
             {
@@ -778243,14 +778356,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.859710988165933,
-              "truth_cl_sd": 0.035273758476090135,
+              "truth_cl_sd": 0.2605796863781666,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.859710988165933,
                   "kind": "fixed_positive",
-                  "sd": 0.035273758476090135
+                  "sd": 0.2605796863781666
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0554019960639814,
@@ -778265,7 +778378,7 @@
                 "V": {
                   "estimate": 18.538379498015203,
                   "kind": "fixed_positive",
-                  "sd": 0.19983150079778067
+                  "sd": 1.330539843035267
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.007789325528990886,
@@ -778297,7 +778410,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.538379498015203,
-              "truth_v_sd": 0.19983150079778067,
+              "truth_v_sd": 1.330539843035267,
               "tuples_planned": 2
             },
             {
@@ -778635,14 +778748,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.789896665515811,
-              "truth_cl_sd": 0.033298554904822135,
+              "truth_cl_sd": 0.22599538620559817,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.789896665515811,
                   "kind": "fixed_positive",
-                  "sd": 0.033298554904822135
+                  "sd": 0.22599538620559817
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04665217584705129,
@@ -778657,7 +778770,7 @@
                 "V": {
                   "estimate": 18.2457964290387,
                   "kind": "fixed_positive",
-                  "sd": 0.2005478296826538
+                  "sd": 0.998886805612735
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.009149276132595495,
@@ -778689,7 +778802,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.2457964290387,
-              "truth_v_sd": 0.2005478296826538,
+              "truth_v_sd": 0.998886805612735,
               "tuples_planned": 2
             },
             {
@@ -779021,14 +779134,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.313276178170562,
-              "truth_cl_sd": 0.040945271597353824,
+              "truth_cl_sd": 0.2267083000126738,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.313276178170562,
                   "kind": "fixed_positive",
-                  "sd": 0.040945271597353824
+                  "sd": 0.2267083000126738
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05151870839774009,
@@ -779043,7 +779156,7 @@
                 "V": {
                   "estimate": 19.62512607961432,
                   "kind": "fixed_positive",
-                  "sd": 0.21318329078579798
+                  "sd": 1.1202012965047192
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.00726694562347883,
@@ -779075,7 +779188,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.62512607961432,
-              "truth_v_sd": 0.21318329078579798,
+              "truth_v_sd": 1.1202012965047192,
               "tuples_planned": 2
             },
             {
@@ -779413,14 +779526,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.053572639243188,
-              "truth_cl_sd": 0.037945071671662396,
+              "truth_cl_sd": 0.25296331885466206,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.053572639243188,
                   "kind": "fixed_positive",
-                  "sd": 0.037945071671662396
+                  "sd": 0.25296331885466206
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04598646873686328,
@@ -779435,7 +779548,7 @@
                 "V": {
                   "estimate": 21.888813482477147,
                   "kind": "fixed_positive",
-                  "sd": 0.2676450315426554
+                  "sd": 1.5222603102467354
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.005057397741031389,
@@ -779467,7 +779580,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.888813482477147,
-              "truth_v_sd": 0.2676450315426554,
+              "truth_v_sd": 1.5222603102467354,
               "tuples_planned": 2
             },
             {
@@ -779805,14 +779918,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.66154996144438,
-              "truth_cl_sd": 0.03600029983430588,
+              "truth_cl_sd": 0.19969692886387475,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.66154996144438,
                   "kind": "fixed_positive",
-                  "sd": 0.03600029983430588
+                  "sd": 0.19969692886387475
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04540173623440837,
@@ -779827,7 +779940,7 @@
                 "V": {
                   "estimate": 19.899757194246483,
                   "kind": "fixed_positive",
-                  "sd": 0.26429104341082355
+                  "sd": 1.0509506479197348
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0023170154905157478,
@@ -779859,7 +779972,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.899757194246483,
-              "truth_v_sd": 0.26429104341082355,
+              "truth_v_sd": 1.0509506479197348,
               "tuples_planned": 2
             },
             {
@@ -780197,14 +780310,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8414202177867605,
-              "truth_cl_sd": 0.03386753285609791,
+              "truth_cl_sd": 0.2764256871507038,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8414202177867605,
                   "kind": "fixed_positive",
-                  "sd": 0.03386753285609791
+                  "sd": 0.2764256871507038
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05441481199631363,
@@ -780219,7 +780332,7 @@
                 "V": {
                   "estimate": 20.095184373361988,
                   "kind": "fixed_positive",
-                  "sd": 0.2161285627027625
+                  "sd": 1.3576032632815664
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.024510629009245593,
@@ -780251,7 +780364,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.095184373361988,
-              "truth_v_sd": 0.2161285627027625,
+              "truth_v_sd": 1.3576032632815664,
               "tuples_planned": 2
             },
             {
@@ -780583,14 +780696,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.124412549327748,
-              "truth_cl_sd": 0.03873439815921886,
+              "truth_cl_sd": 0.24158500718170656,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.124412549327748,
                   "kind": "fixed_positive",
-                  "sd": 0.03873439815921886
+                  "sd": 0.24158500718170656
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0467696184012272,
@@ -780605,7 +780718,7 @@
                 "V": {
                   "estimate": 20.66707898442196,
                   "kind": "fixed_positive",
-                  "sd": 0.24509883158901855
+                  "sd": 1.473895996468689
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.008481778206975269,
@@ -780637,7 +780750,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.66707898442196,
-              "truth_v_sd": 0.24509883158901855,
+              "truth_v_sd": 1.473895996468689,
               "tuples_planned": 2
             },
             {
@@ -780975,14 +781088,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7976722542228694,
-              "truth_cl_sd": 0.03607695661788701,
+              "truth_cl_sd": 0.2616470748831819,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7976722542228694,
                   "kind": "fixed_positive",
-                  "sd": 0.03607695661788701
+                  "sd": 0.2616470748831819
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04769381847265703,
@@ -780997,7 +781110,7 @@
                 "V": {
                   "estimate": 20.736474451458804,
                   "kind": "fixed_positive",
-                  "sd": 0.2607358112340995
+                  "sd": 1.295626399620524
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.002001577716285309,
@@ -781029,7 +781142,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.736474451458804,
-              "truth_v_sd": 0.2607358112340995,
+              "truth_v_sd": 1.295626399620524,
               "tuples_planned": 2
             },
             {
@@ -781361,14 +781474,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.01965671876981,
-              "truth_cl_sd": 0.04082984332183921,
+              "truth_cl_sd": 0.24879015514236358,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.01965671876981,
                   "kind": "fixed_positive",
-                  "sd": 0.04082984332183921
+                  "sd": 0.24879015514236358
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.039193737950202645,
@@ -781383,7 +781496,7 @@
                 "V": {
                   "estimate": 22.93810704830095,
                   "kind": "fixed_positive",
-                  "sd": 0.3216476657342597
+                  "sd": 1.6319864076516055
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0028457041899004444,
@@ -781415,7 +781528,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.93810704830095,
-              "truth_v_sd": 0.3216476657342597,
+              "truth_v_sd": 1.6319864076516055,
               "tuples_planned": 2
             },
             {
@@ -781747,14 +781860,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.1214717671539525,
-              "truth_cl_sd": 0.03981028373547636,
+              "truth_cl_sd": 0.21532272681827888,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.1214717671539525,
                   "kind": "fixed_positive",
-                  "sd": 0.03981028373547636
+                  "sd": 0.21532272681827888
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05427567721634147,
@@ -781769,7 +781882,7 @@
                 "V": {
                   "estimate": 21.14895969122402,
                   "kind": "fixed_positive",
-                  "sd": 0.24962931823058757
+                  "sd": 1.1457004061657563
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0008363686946287824,
@@ -781801,7 +781914,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.14895969122402,
-              "truth_v_sd": 0.24962931823058757,
+              "truth_v_sd": 1.1457004061657563,
               "tuples_planned": 2
             },
             {
@@ -782139,14 +782252,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7165220461274013,
-              "truth_cl_sd": 0.03802232630856045,
+              "truth_cl_sd": 0.30114021678035985,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7165220461274013,
                   "kind": "fixed_positive",
-                  "sd": 0.03802232630856045
+                  "sd": 0.30114021678035985
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05987697611141464,
@@ -782161,7 +782274,7 @@
                 "V": {
                   "estimate": 19.36794283661272,
                   "kind": "fixed_positive",
-                  "sd": 0.24934237407920273
+                  "sd": 0.8620639551877892
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01630652054168275,
@@ -782193,7 +782306,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.36794283661272,
-              "truth_v_sd": 0.24934237407920273,
+              "truth_v_sd": 0.8620639551877892,
               "tuples_planned": 2
             },
             {
@@ -782531,14 +782644,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.5787790224752087,
-              "truth_cl_sd": 0.03334176616871039,
+              "truth_cl_sd": 0.21287793357619705,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.5787790224752087,
                   "kind": "fixed_positive",
-                  "sd": 0.03334176616871039
+                  "sd": 0.21287793357619705
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05641352983773676,
@@ -782553,7 +782666,7 @@
                 "V": {
                   "estimate": 20.294529707247854,
                   "kind": "fixed_positive",
-                  "sd": 0.24514582287804443
+                  "sd": 1.1119119071604149
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01520737488518621,
@@ -782585,7 +782698,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.294529707247854,
-              "truth_v_sd": 0.24514582287804443,
+              "truth_v_sd": 1.1119119071604149,
               "tuples_planned": 2
             },
             {
@@ -782917,14 +783030,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9557825820477883,
-              "truth_cl_sd": 0.036192304097691655,
+              "truth_cl_sd": 0.1893526678265182,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9557825820477883,
                   "kind": "fixed_positive",
-                  "sd": 0.036192304097691655
+                  "sd": 0.1893526678265182
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.057079003395439046,
@@ -782939,7 +783052,7 @@
                 "V": {
                   "estimate": 22.10049912679516,
                   "kind": "fixed_positive",
-                  "sd": 0.2489502525663762
+                  "sd": 1.4954694454514963
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.018551668140029887,
@@ -782971,7 +783084,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.10049912679516,
-              "truth_v_sd": 0.2489502525663762,
+              "truth_v_sd": 1.4954694454514963,
               "tuples_planned": 2
             }
           ],
@@ -783032,17 +783145,17 @@
             "bias": 0.45754912120251845,
             "bias_se": 0.266056299967745,
             "coverage_95": {
-              "count": 9,
+              "count": 20,
               "denominator": 20,
-              "half_width": 0.19985839964701674,
-              "rate": 0.45,
-              "wilson_high": 0.6579146575496577,
-              "wilson_low": 0.2581978582556243
+              "half_width": 0.08056257902640969,
+              "rate": 1.0,
+              "wilson_high": 1.0,
+              "wilson_low": 0.8388748419471806
             },
             "empirical_sd": 1.189839945139906,
             "estimates": 20,
-            "mean_interval_width": 0.9796312597332919,
-            "mean_reported_sd": 0.24990593360543162,
+            "mean_interval_width": 4.982871154406762,
+            "mean_reported_sd": 1.2711406006139705,
             "rmse": 1.246709404236289,
             "truth": 20.0
           }
@@ -783052,17 +783165,17 @@
             "bias": -0.04537126728830998,
             "bias_se": 0.06338873086599241,
             "coverage_95": {
-              "count": 3,
+              "count": 19,
               "denominator": 20,
-              "half_width": 0.15402505942227018,
-              "rate": 0.15,
-              "wilson_high": 0.36041886474075696,
-              "wilson_low": 0.052368745896216595
+              "half_width": 0.11362487232297334,
+              "rate": 0.95,
+              "wilson_high": 0.9911185511992047,
+              "wilson_low": 0.763868806553258
             },
             "empirical_sd": 0.28348302244759627,
             "estimates": 20,
-            "mean_interval_width": 0.10671370172589123,
-            "mean_reported_sd": 0.0272228830933396,
+            "mean_interval_width": 0.9782633946947422,
+            "mean_reported_sd": 0.24955698844253624,
             "rmse": 0.28000543693037533,
             "truth": 4.0
           },
@@ -783132,17 +783245,17 @@
               "bias": -0.04537126728830998,
               "bias_se": 0.06338873086599241,
               "coverage_95": {
-                "count": 3,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.15402505942227018,
-                "rate": 0.15,
-                "wilson_high": 0.36041886474075696,
-                "wilson_low": 0.052368745896216595
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 0.28348302244759627,
               "estimates": 20,
-              "mean_interval_width": 0.10671370172589123,
-              "mean_reported_sd": 0.0272228830933396,
+              "mean_interval_width": 0.9782633946947422,
+              "mean_reported_sd": 0.24955698844253624,
               "rmse": 0.28000543693037533,
               "truth": 4.0
             },
@@ -783202,17 +783315,17 @@
               "bias": 0.47622066411735986,
               "bias_se": 0.2512818757371491,
               "coverage_95": {
-                "count": 7,
+                "count": 20,
                 "denominator": 20,
-                "half_width": 0.19297694960684084,
-                "rate": 0.35,
-                "wilson_high": 0.5671457233147638,
-                "wilson_low": 0.18119182410108206
+                "half_width": 0.08056257902640969,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.8388748419471806
               },
               "empirical_sd": 1.123766711323841,
               "estimates": 20,
-              "mean_interval_width": 0.8550708505305528,
-              "mean_reported_sd": 0.2181303190128961,
+              "mean_interval_width": 4.898743318856907,
+              "mean_reported_sd": 1.2496794180757418,
               "rmse": 1.194359728615294,
               "truth": 20.0
             },
@@ -783300,17 +783413,17 @@
               "bias": -0.04537126728830998,
               "bias_se": 0.06338873086599241,
               "coverage_95": {
-                "count": 3,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.15402505942227018,
-                "rate": 0.15,
-                "wilson_high": 0.36041886474075696,
-                "wilson_low": 0.052368745896216595
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 0.28348302244759627,
               "estimates": 20,
-              "mean_interval_width": 0.10671370172589123,
-              "mean_reported_sd": 0.0272228830933396,
+              "mean_interval_width": 0.9782633946947422,
+              "mean_reported_sd": 0.24955698844253624,
               "rmse": 0.28000543693037533,
               "truth": 4.0
             },
@@ -783354,17 +783467,17 @@
               "bias": 0.47622066411735986,
               "bias_se": 0.2512818757371491,
               "coverage_95": {
-                "count": 7,
+                "count": 20,
                 "denominator": 20,
-                "half_width": 0.19297694960684084,
-                "rate": 0.35,
-                "wilson_high": 0.5671457233147638,
-                "wilson_low": 0.18119182410108206
+                "half_width": 0.08056257902640969,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.8388748419471806
               },
               "empirical_sd": 1.123766711323841,
               "estimates": 20,
-              "mean_interval_width": 0.8550708505305528,
-              "mean_reported_sd": 0.2181303190128961,
+              "mean_interval_width": 4.898743318856907,
+              "mean_reported_sd": 1.2496794180757418,
               "rmse": 1.194359728615294,
               "truth": 20.0
             },
@@ -784797,14 +784910,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9462471338690928,
-              "truth_cl_sd": 0.0288990783441542,
+              "truth_cl_sd": 0.21119453068717595,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9462471338690928,
                   "kind": "fixed_positive",
-                  "sd": 0.0288990783441542
+                  "sd": 0.21119453068717595
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0510395928964377,
@@ -784819,7 +784932,7 @@
                 "V": {
                   "estimate": 19.960754404989153,
                   "kind": "fixed_positive",
-                  "sd": 0.22607201877660152
+                  "sd": 1.3660643804639983
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.03177106069575645,
@@ -784851,7 +784964,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.960754404989153,
-              "truth_v_sd": 0.22607201877660152,
+              "truth_v_sd": 1.3660643804639983,
               "tuples_planned": 2
             },
             {
@@ -785189,14 +785302,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.639913044990898,
-              "truth_cl_sd": 0.025356053400360717,
+              "truth_cl_sd": 0.24606188547082472,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.639913044990898,
                   "kind": "fixed_positive",
-                  "sd": 0.025356053400360717
+                  "sd": 0.24606188547082472
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0465426685647032,
@@ -785211,7 +785324,7 @@
                 "V": {
                   "estimate": 22.35164337800694,
                   "kind": "fixed_positive",
-                  "sd": 0.24798176065110228
+                  "sd": 1.2017633999837014
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0018514343719012592,
@@ -785243,7 +785356,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.35164337800694,
-              "truth_v_sd": 0.24798176065110228,
+              "truth_v_sd": 1.2017633999837014,
               "tuples_planned": 2
             },
             {
@@ -785581,14 +785694,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.162708877078803,
-              "truth_cl_sd": 0.02910929339678981,
+              "truth_cl_sd": 0.2964333113658363,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.162708877078803,
                   "kind": "fixed_positive",
-                  "sd": 0.02910929339678981
+                  "sd": 0.2964333113658363
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05169628845690908,
@@ -785603,7 +785716,7 @@
                 "V": {
                   "estimate": 20.37954132544147,
                   "kind": "fixed_positive",
-                  "sd": 0.21898980784906996
+                  "sd": 1.065795268534241
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.011423977871160356,
@@ -785635,7 +785748,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.37954132544147,
-              "truth_v_sd": 0.21898980784906996,
+              "truth_v_sd": 1.065795268534241,
               "tuples_planned": 2
             },
             {
@@ -785973,14 +786086,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.768649041234309,
-              "truth_cl_sd": 0.03550427626249172,
+              "truth_cl_sd": 0.3443240142176931,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.768649041234309,
                   "kind": "fixed_positive",
-                  "sd": 0.03550427626249172
+                  "sd": 0.3443240142176931
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05020430350981807,
@@ -785995,7 +786108,7 @@
                 "V": {
                   "estimate": 20.314478446842184,
                   "kind": "fixed_positive",
-                  "sd": 0.22825650720506208
+                  "sd": 1.1189214521297648
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0064230041955231024,
@@ -786027,7 +786140,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.314478446842184,
-              "truth_v_sd": 0.22825650720506208,
+              "truth_v_sd": 1.1189214521297648,
               "tuples_planned": 2
             },
             {
@@ -786365,14 +786478,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.581596439599606,
-              "truth_cl_sd": 0.025184856202584278,
+              "truth_cl_sd": 0.26848179789977483,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.581596439599606,
                   "kind": "fixed_positive",
-                  "sd": 0.025184856202584278
+                  "sd": 0.26848179789977483
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04913918478110228,
@@ -786387,7 +786500,7 @@
                 "V": {
                   "estimate": 20.535420766245487,
                   "kind": "fixed_positive",
-                  "sd": 0.22738362357454103
+                  "sd": 1.52185318593493
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.04897767872254908,
@@ -786419,7 +786532,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.535420766245487,
-              "truth_v_sd": 0.22738362357454103,
+              "truth_v_sd": 1.52185318593493,
               "tuples_planned": 2
             },
             {
@@ -786757,14 +786870,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8768446663863854,
-              "truth_cl_sd": 0.029241074090161127,
+              "truth_cl_sd": 0.22219993913334748,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8768446663863854,
                   "kind": "fixed_positive",
-                  "sd": 0.029241074090161127
+                  "sd": 0.22219993913334748
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04632112892648743,
@@ -786779,7 +786892,7 @@
                 "V": {
                   "estimate": 19.47417067398521,
                   "kind": "fixed_positive",
-                  "sd": 0.22682081128630807
+                  "sd": 1.138191532108672
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02588819013783543,
@@ -786811,7 +786924,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.47417067398521,
-              "truth_v_sd": 0.22682081128630807,
+              "truth_v_sd": 1.138191532108672,
               "tuples_planned": 2
             },
             {
@@ -787149,14 +787262,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.133496153391205,
-              "truth_cl_sd": 0.026762720136302556,
+              "truth_cl_sd": 0.25547671137317984,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.133496153391205,
                   "kind": "fixed_positive",
-                  "sd": 0.026762720136302556
+                  "sd": 0.25547671137317984
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05997068481620691,
@@ -787171,7 +787284,7 @@
                 "V": {
                   "estimate": 21.25395538373648,
                   "kind": "fixed_positive",
-                  "sd": 0.20963534892923041
+                  "sd": 1.3607251611533235
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01703138348699368,
@@ -787203,7 +787316,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.25395538373648,
-              "truth_v_sd": 0.20963534892923041,
+              "truth_v_sd": 1.3607251611533235,
               "tuples_planned": 2
             },
             {
@@ -787541,14 +787654,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8693649899293057,
-              "truth_cl_sd": 0.02811214484394274,
+              "truth_cl_sd": 0.26010357372398146,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8693649899293057,
                   "kind": "fixed_positive",
-                  "sd": 0.02811214484394274
+                  "sd": 0.26010357372398146
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05477259153160976,
@@ -787563,7 +787676,7 @@
                 "V": {
                   "estimate": 18.854350093143964,
                   "kind": "fixed_positive",
-                  "sd": 0.21067406509550618
+                  "sd": 1.3655786065735869
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.006798584648177562,
@@ -787595,7 +787708,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.854350093143964,
-              "truth_v_sd": 0.21067406509550618,
+              "truth_v_sd": 1.3655786065735869,
               "tuples_planned": 2
             },
             {
@@ -787933,14 +788046,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.833320007418052,
-              "truth_cl_sd": 0.02601554740616404,
+              "truth_cl_sd": 0.22625047021409092,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.833320007418052,
                   "kind": "fixed_positive",
-                  "sd": 0.02601554740616404
+                  "sd": 0.22625047021409092
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.051077798007667846,
@@ -787955,7 +788068,7 @@
                 "V": {
                   "estimate": 18.630484574084193,
                   "kind": "fixed_positive",
-                  "sd": 0.1944375725801864
+                  "sd": 1.0147002400082672
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0059784319864400306,
@@ -787987,7 +788100,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 18.630484574084193,
-              "truth_v_sd": 0.1944375725801864,
+              "truth_v_sd": 1.0147002400082672,
               "tuples_planned": 2
             },
             {
@@ -788325,14 +788438,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.376458653112493,
-              "truth_cl_sd": 0.03079562843720597,
+              "truth_cl_sd": 0.23042153708592222,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.376458653112493,
                   "kind": "fixed_positive",
-                  "sd": 0.03079562843720597
+                  "sd": 0.23042153708592222
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04906024624171538,
@@ -788347,7 +788460,7 @@
                 "V": {
                   "estimate": 19.597302348487013,
                   "kind": "fixed_positive",
-                  "sd": 0.2097160270515263
+                  "sd": 1.1140307791683415
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.009786310483203312,
@@ -788379,7 +788492,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.597302348487013,
-              "truth_v_sd": 0.2097160270515263,
+              "truth_v_sd": 1.1140307791683415,
               "tuples_planned": 2
             },
             {
@@ -788717,14 +788830,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.0330053441880285,
-              "truth_cl_sd": 0.026025103403589243,
+              "truth_cl_sd": 0.25017480415670035,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.0330053441880285,
                   "kind": "fixed_positive",
-                  "sd": 0.026025103403589243
+                  "sd": 0.25017480415670035
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.042121910931908674,
@@ -788739,7 +788852,7 @@
                 "V": {
                   "estimate": 21.381458236800285,
                   "kind": "fixed_positive",
-                  "sd": 0.2147834320752951
+                  "sd": 1.4412944483836543
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.00387435597352495,
@@ -788771,7 +788884,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.381458236800285,
-              "truth_v_sd": 0.2147834320752951,
+              "truth_v_sd": 1.4412944483836543,
               "tuples_planned": 2
             },
             {
@@ -789109,14 +789222,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.6998879044850166,
-              "truth_cl_sd": 0.025548845529562644,
+              "truth_cl_sd": 0.20452818746101706,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.6998879044850166,
                   "kind": "fixed_positive",
-                  "sd": 0.025548845529562644
+                  "sd": 0.20452818746101706
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04551518029562422,
@@ -789131,7 +789244,7 @@
                 "V": {
                   "estimate": 20.020370921707656,
                   "kind": "fixed_positive",
-                  "sd": 0.21573050083968542
+                  "sd": 1.0916244835627902
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0015291785080358044,
@@ -789163,7 +789276,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.020370921707656,
-              "truth_v_sd": 0.21573050083968542,
+              "truth_v_sd": 1.0916244835627902,
               "tuples_planned": 2
             },
             {
@@ -789501,14 +789614,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8251588746024687,
-              "truth_cl_sd": 0.024875321704853376,
+              "truth_cl_sd": 0.26637716024463093,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8251588746024687,
                   "kind": "fixed_positive",
-                  "sd": 0.024875321704853376
+                  "sd": 0.26637716024463093
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05110605005709546,
@@ -789523,7 +789636,7 @@
                 "V": {
                   "estimate": 20.07657265036648,
                   "kind": "fixed_positive",
-                  "sd": 0.2026047611015032
+                  "sd": 1.2627213849988281
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.013885990225884172,
@@ -789555,7 +789668,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.07657265036648,
-              "truth_v_sd": 0.2026047611015032,
+              "truth_v_sd": 1.2627213849988281,
               "tuples_planned": 2
             },
             {
@@ -789893,14 +790006,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.135729800470203,
-              "truth_cl_sd": 0.027252175214938,
+              "truth_cl_sd": 0.26124001972324706,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.135729800470203,
                   "kind": "fixed_positive",
-                  "sd": 0.027252175214938
+                  "sd": 0.26124001972324706
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04461179571799911,
@@ -789915,7 +790028,7 @@
                 "V": {
                   "estimate": 20.349668123845873,
                   "kind": "fixed_positive",
-                  "sd": 0.2066167487629197
+                  "sd": 1.5056610625076274
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.013526029442184494,
@@ -789947,7 +790060,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.349668123845873,
-              "truth_v_sd": 0.2066167487629197,
+              "truth_v_sd": 1.5056610625076274,
               "tuples_planned": 2
             },
             {
@@ -790285,14 +790398,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7704729479174715,
-              "truth_cl_sd": 0.025510345555377012,
+              "truth_cl_sd": 0.24817826086231584,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7704729479174715,
                   "kind": "fixed_positive",
-                  "sd": 0.025510345555377012
+                  "sd": 0.24817826086231584
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.049014339176759944,
@@ -790307,7 +790420,7 @@
                 "V": {
                   "estimate": 20.82395227855364,
                   "kind": "fixed_positive",
-                  "sd": 0.2205957014211754
+                  "sd": 1.30021025144229
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.002258747133481314,
@@ -790339,7 +790452,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.82395227855364,
-              "truth_v_sd": 0.2205957014211754,
+              "truth_v_sd": 1.30021025144229,
               "tuples_planned": 2
             },
             {
@@ -790677,14 +790790,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.041474398992918,
-              "truth_cl_sd": 0.028060550904499323,
+              "truth_cl_sd": 0.2509340461008412,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.041474398992918,
                   "kind": "fixed_positive",
-                  "sd": 0.028060550904499323
+                  "sd": 0.2509340461008412
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.051213973376881015,
@@ -790699,7 +790812,7 @@
                 "V": {
                   "estimate": 23.061474817428113,
                   "kind": "fixed_positive",
-                  "sd": 0.2515995010531739
+                  "sd": 1.572691242598325
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0015965870666227037,
@@ -790731,7 +790844,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 23.061474817428113,
-              "truth_v_sd": 0.2515995010531739,
+              "truth_v_sd": 1.572691242598325,
               "tuples_planned": 2
             },
             {
@@ -791069,14 +791182,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.124468866270982,
-              "truth_cl_sd": 0.026724018631484336,
+              "truth_cl_sd": 0.21209746395688797,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.124468866270982,
                   "kind": "fixed_positive",
-                  "sd": 0.026724018631484336
+                  "sd": 0.21209746395688797
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05627053439838839,
@@ -791091,7 +791204,7 @@
                 "V": {
                   "estimate": 20.887651379152764,
                   "kind": "fixed_positive",
-                  "sd": 0.20709181691244835
+                  "sd": 1.1032573985475804
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0032290454770684024,
@@ -791123,7 +791236,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.887651379152764,
-              "truth_v_sd": 0.20709181691244835,
+              "truth_v_sd": 1.1032573985475804,
               "tuples_planned": 2
             },
             {
@@ -791461,14 +791574,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.734962135748602,
-              "truth_cl_sd": 0.025105719436107902,
+              "truth_cl_sd": 0.31304081558809504,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.734962135748602,
                   "kind": "fixed_positive",
-                  "sd": 0.025105719436107902
+                  "sd": 0.31304081558809504
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05435328386542188,
@@ -791483,7 +791596,7 @@
                 "V": {
                   "estimate": 19.138981851558796,
                   "kind": "fixed_positive",
-                  "sd": 0.19896820299622786
+                  "sd": 0.9097604917708991
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.008680186731861453,
@@ -791515,7 +791628,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.138981851558796,
-              "truth_v_sd": 0.19896820299622786,
+              "truth_v_sd": 0.9097604917708991,
               "tuples_planned": 2
             },
             {
@@ -791853,14 +791966,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.6334666560941433,
-              "truth_cl_sd": 0.0234393346797963,
+              "truth_cl_sd": 0.23471717087351807,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.6334666560941433,
                   "kind": "fixed_positive",
-                  "sd": 0.0234393346797963
+                  "sd": 0.23471717087351807
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05401093379660013,
@@ -791875,7 +791988,7 @@
                 "V": {
                   "estimate": 20.627095417207883,
                   "kind": "fixed_positive",
-                  "sd": 0.20879762750945552
+                  "sd": 1.1691737952647445
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.016477292784235858,
@@ -791907,7 +792020,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.627095417207883,
-              "truth_v_sd": 0.20879762750945552,
+              "truth_v_sd": 1.1691737952647445,
               "tuples_planned": 2
             },
             {
@@ -792245,14 +792358,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9053487184538245,
-              "truth_cl_sd": 0.02693557428642666,
+              "truth_cl_sd": 0.1889040687116447,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9053487184538245,
                   "kind": "fixed_positive",
-                  "sd": 0.02693557428642666
+                  "sd": 0.1889040687116447
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04844519238870692,
@@ -792267,7 +792380,7 @@
                 "V": {
                   "estimate": 21.805086210763587,
                   "kind": "fixed_positive",
-                  "sd": 0.23585054458690308
+                  "sd": 1.36956979637927
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02075518289174116,
@@ -792299,7 +792412,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.805086210763587,
-              "truth_v_sd": 0.23585054458690308,
+              "truth_v_sd": 1.36956979637927,
               "tuples_planned": 2
             }
           ],
@@ -792360,17 +792473,17 @@
             "bias": 0.47622066411735986,
             "bias_se": 0.2512818757371491,
             "coverage_95": {
-              "count": 7,
+              "count": 20,
               "denominator": 20,
-              "half_width": 0.19297694960684084,
-              "rate": 0.35,
-              "wilson_high": 0.5671457233147638,
-              "wilson_low": 0.18119182410108206
+              "half_width": 0.08056257902640969,
+              "rate": 1.0,
+              "wilson_high": 1.0,
+              "wilson_low": 0.8388748419471806
             },
             "empirical_sd": 1.123766711323841,
             "estimates": 20,
-            "mean_interval_width": 0.8550708505305528,
-            "mean_reported_sd": 0.2181303190128961,
+            "mean_interval_width": 4.898743318856907,
+            "mean_reported_sd": 1.2496794180757418,
             "rmse": 1.194359728615294,
             "truth": 20.0
           }
@@ -792380,17 +792493,17 @@
             "bias": -0.09308102554887165,
             "bias_se": 0.03564002735907889,
             "coverage_95": {
-              "count": 2,
+              "count": 18,
               "denominator": 20,
               "half_width": 0.13658358200735954,
-              "rate": 0.1,
-              "wilson_high": 0.3010336452284873,
-              "wilson_low": 0.027866481213768224
+              "rate": 0.9,
+              "wilson_high": 0.9721335187862319,
+              "wilson_low": 0.6989663547715128
             },
             "empirical_sd": 0.1593870477897054,
             "estimates": 20,
-            "mean_interval_width": 0.07418587769201068,
-            "mean_reported_sd": 0.018924968798982318,
+            "mean_interval_width": 0.6959352247728663,
+            "mean_reported_sd": 0.17753449611552713,
             "rmse": 0.18110244827221808,
             "truth": 4.0
           },
@@ -792460,17 +792573,17 @@
               "bias": -0.09308102554887165,
               "bias_se": 0.03564002735907889,
               "coverage_95": {
-                "count": 2,
+                "count": 18,
                 "denominator": 20,
                 "half_width": 0.13658358200735954,
-                "rate": 0.1,
-                "wilson_high": 0.3010336452284873,
-                "wilson_low": 0.027866481213768224
+                "rate": 0.9,
+                "wilson_high": 0.9721335187862319,
+                "wilson_low": 0.6989663547715128
               },
               "empirical_sd": 0.1593870477897054,
               "estimates": 20,
-              "mean_interval_width": 0.07418587769201068,
-              "mean_reported_sd": 0.018924968798982318,
+              "mean_interval_width": 0.6959352247728663,
+              "mean_reported_sd": 0.17753449611552713,
               "rmse": 0.18110244827221808,
               "truth": 4.0
             },
@@ -792530,17 +792643,17 @@
               "bias": 0.2606084015068575,
               "bias_se": 0.17948168858738642,
               "coverage_95": {
-                "count": 6,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.18674778674295958,
-                "rate": 0.3,
-                "wilson_high": 0.5189728183535235,
-                "wilson_low": 0.1454772448676043
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 0.8026665127956885,
               "estimates": 20,
-              "mean_interval_width": 0.5960021326056005,
-              "mean_reported_sd": 0.15204136035857152,
+              "mean_interval_width": 3.4857692386441697,
+              "mean_reported_sd": 0.8892268465929005,
               "rmse": 0.8246069325208046,
               "truth": 20.0
             },
@@ -792628,17 +792741,17 @@
               "bias": -0.09308102554887165,
               "bias_se": 0.03564002735907889,
               "coverage_95": {
-                "count": 2,
+                "count": 18,
                 "denominator": 20,
                 "half_width": 0.13658358200735954,
-                "rate": 0.1,
-                "wilson_high": 0.3010336452284873,
-                "wilson_low": 0.027866481213768224
+                "rate": 0.9,
+                "wilson_high": 0.9721335187862319,
+                "wilson_low": 0.6989663547715128
               },
               "empirical_sd": 0.1593870477897054,
               "estimates": 20,
-              "mean_interval_width": 0.07418587769201068,
-              "mean_reported_sd": 0.018924968798982318,
+              "mean_interval_width": 0.6959352247728663,
+              "mean_reported_sd": 0.17753449611552713,
               "rmse": 0.18110244827221808,
               "truth": 4.0
             },
@@ -792682,17 +792795,17 @@
               "bias": 0.2606084015068575,
               "bias_se": 0.17948168858738642,
               "coverage_95": {
-                "count": 6,
+                "count": 19,
                 "denominator": 20,
-                "half_width": 0.18674778674295958,
-                "rate": 0.3,
-                "wilson_high": 0.5189728183535235,
-                "wilson_low": 0.1454772448676043
+                "half_width": 0.11362487232297334,
+                "rate": 0.95,
+                "wilson_high": 0.9911185511992047,
+                "wilson_low": 0.763868806553258
               },
               "empirical_sd": 0.8026665127956885,
               "estimates": 20,
-              "mean_interval_width": 0.5960021326056005,
-              "mean_reported_sd": 0.15204136035857152,
+              "mean_interval_width": 3.4857692386441697,
+              "mean_reported_sd": 0.8892268465929005,
               "rmse": 0.8246069325208046,
               "truth": 20.0
             },
@@ -794125,14 +794238,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.785292688598694,
-              "truth_cl_sd": 0.01829214455409339,
+              "truth_cl_sd": 0.1834734313611152,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.785292688598694,
                   "kind": "fixed_positive",
-                  "sd": 0.01829214455409339
+                  "sd": 0.1834734313611152
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05181832351340277,
@@ -794147,7 +794260,7 @@
                 "V": {
                   "estimate": 19.692730345470974,
                   "kind": "fixed_positive",
-                  "sd": 0.14765058013464769
+                  "sd": 0.9962126625548837
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.015259013851313697,
@@ -794179,7 +794292,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.692730345470974,
-              "truth_v_sd": 0.14765058013464769,
+              "truth_v_sd": 0.9962126625548837,
               "tuples_planned": 2
             },
             {
@@ -794517,14 +794630,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7749736501751894,
-              "truth_cl_sd": 0.017480778740837973,
+              "truth_cl_sd": 0.1882309209458909,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7749736501751894,
                   "kind": "fixed_positive",
-                  "sd": 0.017480778740837973
+                  "sd": 0.1882309209458909
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05180056487284657,
@@ -794539,7 +794652,7 @@
                 "V": {
                   "estimate": 21.330116225742888,
                   "kind": "fixed_positive",
-                  "sd": 0.15496131341881056
+                  "sd": 0.8909533380140419
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01847899431354607,
@@ -794571,7 +794684,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.330116225742888,
-              "truth_v_sd": 0.15496131341881056,
+              "truth_v_sd": 0.8909533380140419,
               "tuples_planned": 2
             },
             {
@@ -794909,14 +795022,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9830369626436894,
-              "truth_cl_sd": 0.019772198162853572,
+              "truth_cl_sd": 0.19024904605501217,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9830369626436894,
                   "kind": "fixed_positive",
-                  "sd": 0.019772198162853572
+                  "sd": 0.19024904605501217
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.051730624427970925,
@@ -794931,7 +795044,7 @@
                 "V": {
                   "estimate": 19.471384615155657,
                   "kind": "fixed_positive",
-                  "sd": 0.14869658541663872
+                  "sd": 0.7674526330281358
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.0035166938159948333,
@@ -794963,7 +795076,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.471384615155657,
-              "truth_v_sd": 0.14869658541663872,
+              "truth_v_sd": 0.7674526330281358,
               "tuples_planned": 2
             },
             {
@@ -795301,14 +795414,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.241909568710873,
-              "truth_cl_sd": 0.020699934636848296,
+              "truth_cl_sd": 0.2055969963950279,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.241909568710873,
                   "kind": "fixed_positive",
-                  "sd": 0.020699934636848296
+                  "sd": 0.2055969963950279
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04987948234066872,
@@ -795323,7 +795436,7 @@
                 "V": {
                   "estimate": 20.452421723860567,
                   "kind": "fixed_positive",
-                  "sd": 0.15309372051238232
+                  "sd": 0.9453071500548919
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0011405944000716845,
@@ -795355,7 +795468,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.452421723860567,
-              "truth_v_sd": 0.15309372051238232,
+              "truth_v_sd": 0.9453071500548919,
               "tuples_planned": 2
             },
             {
@@ -795693,14 +795806,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.637335426572367,
-              "truth_cl_sd": 0.017295839517713855,
+              "truth_cl_sd": 0.1789508734879311,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.637335426572367,
                   "kind": "fixed_positive",
-                  "sd": 0.017295839517713855
+                  "sd": 0.1789508734879311
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.046967606916497345,
@@ -795715,7 +795828,7 @@
                 "V": {
                   "estimate": 19.697395595818087,
                   "kind": "fixed_positive",
-                  "sd": 0.14622900038465428
+                  "sd": 0.927373794385488
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.023574380915085034,
@@ -795747,7 +795860,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.697395595818087,
-              "truth_v_sd": 0.14622900038465428,
+              "truth_v_sd": 0.927373794385488,
               "tuples_planned": 2
             },
             {
@@ -796085,14 +796198,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9317321400020275,
-              "truth_cl_sd": 0.02106936512117278,
+              "truth_cl_sd": 0.1700836433864576,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9317321400020275,
                   "kind": "fixed_positive",
-                  "sd": 0.02106936512117278
+                  "sd": 0.1700836433864576
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04926584095901625,
@@ -796107,7 +796220,7 @@
                 "V": {
                   "estimate": 19.348000987052092,
                   "kind": "fixed_positive",
-                  "sd": 0.15980717566466585
+                  "sd": 0.7474657699492803
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.001434966262750553,
@@ -796139,7 +796252,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.348000987052092,
-              "truth_v_sd": 0.15980717566466585,
+              "truth_v_sd": 0.7474657699492803,
               "tuples_planned": 2
             },
             {
@@ -796477,14 +796590,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.8917230980111888,
-              "truth_cl_sd": 0.01863019844513738,
+              "truth_cl_sd": 0.17819762822850344,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.8917230980111888,
                   "kind": "fixed_positive",
-                  "sd": 0.01863019844513738
+                  "sd": 0.17819762822850344
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05557533281080705,
@@ -796499,7 +796612,7 @@
                 "V": {
                   "estimate": 20.390682454296073,
                   "kind": "fixed_positive",
-                  "sd": 0.15111344018355477
+                  "sd": 1.0628968158403302
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.014524123383796357,
@@ -796531,7 +796644,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.390682454296073,
-              "truth_v_sd": 0.15111344018355477,
+              "truth_v_sd": 1.0628968158403302,
               "tuples_planned": 2
             },
             {
@@ -796869,14 +796982,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7070270326329364,
-              "truth_cl_sd": 0.018807274412536358,
+              "truth_cl_sd": 0.1674134997315136,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7070270326329364,
                   "kind": "fixed_positive",
-                  "sd": 0.018807274412536358
+                  "sd": 0.1674134997315136
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0518239072993736,
@@ -796891,7 +797004,7 @@
                 "V": {
                   "estimate": 19.67292407998562,
                   "kind": "fixed_positive",
-                  "sd": 0.1553888520817615
+                  "sd": 0.8751178793235
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.004527344611347399,
@@ -796923,7 +797036,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.67292407998562,
-              "truth_v_sd": 0.1553888520817615,
+              "truth_v_sd": 0.8751178793235,
               "tuples_planned": 2
             },
             {
@@ -797261,14 +797374,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9241835378390775,
-              "truth_cl_sd": 0.019923589208421473,
+              "truth_cl_sd": 0.1834551177378769,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9241835378390775,
                   "kind": "fixed_positive",
-                  "sd": 0.019923589208421473
+                  "sd": 0.1834551177378769
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05139226935656369,
@@ -797283,7 +797396,7 @@
                 "V": {
                   "estimate": 19.978008555808394,
                   "kind": "fixed_positive",
-                  "sd": 0.15696949909183525
+                  "sd": 0.817126165780061
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.00043969857302041614,
@@ -797315,7 +797428,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.978008555808394,
-              "truth_v_sd": 0.15696949909183525,
+              "truth_v_sd": 0.817126165780061,
               "tuples_planned": 2
             },
             {
@@ -797653,14 +797766,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.052008368711741,
-              "truth_cl_sd": 0.020502696954568522,
+              "truth_cl_sd": 0.1702374525092533,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.052008368711741,
                   "kind": "fixed_positive",
-                  "sd": 0.020502696954568522
+                  "sd": 0.1702374525092533
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.046827108913599085,
@@ -797675,7 +797788,7 @@
                 "V": {
                   "estimate": 20.48136873034676,
                   "kind": "fixed_positive",
-                  "sd": 0.1602890220031978
+                  "sd": 0.7608544333940522
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.004881965178024042,
@@ -797707,7 +797820,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.48136873034676,
-              "truth_v_sd": 0.1602890220031978,
+              "truth_v_sd": 0.7608544333940522,
               "tuples_planned": 2
             },
             {
@@ -798045,14 +798158,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.075244709536988,
-              "truth_cl_sd": 0.018361740873402504,
+              "truth_cl_sd": 0.16931680072614014,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.075244709536988,
                   "kind": "fixed_positive",
-                  "sd": 0.018361740873402504
+                  "sd": 0.16931680072614014
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.047720162508332414,
@@ -798067,7 +798180,7 @@
                 "V": {
                   "estimate": 22.457827585520995,
                   "kind": "fixed_positive",
-                  "sd": 0.1580490907717087
+                  "sd": 1.1297074473524003
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.029986794335425223,
@@ -798099,7 +798212,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 22.457827585520995,
-              "truth_v_sd": 0.1580490907717087,
+              "truth_v_sd": 1.1297074473524003,
               "tuples_planned": 2
             },
             {
@@ -798437,14 +798550,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.715702523661081,
-              "truth_cl_sd": 0.01812127224944991,
+              "truth_cl_sd": 0.14206443731104515,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.715702523661081,
                   "kind": "fixed_positive",
-                  "sd": 0.01812127224944991
+                  "sd": 0.14206443731104515
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0478172090001044,
@@ -798459,7 +798572,7 @@
                 "V": {
                   "estimate": 20.039242772443416,
                   "kind": "fixed_positive",
-                  "sd": 0.15249897529037854
+                  "sd": 0.7810548424937793
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.012626241328650074,
@@ -798491,7 +798604,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.039242772443416,
-              "truth_v_sd": 0.15249897529037854,
+              "truth_v_sd": 0.7810548424937793,
               "tuples_planned": 2
             },
             {
@@ -798829,14 +798942,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7884826814554353,
-              "truth_cl_sd": 0.017431678995516977,
+              "truth_cl_sd": 0.15807959543436714,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7884826814554353,
                   "kind": "fixed_positive",
-                  "sd": 0.017431678995516977
+                  "sd": 0.15807959543436714
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05112475372645836,
@@ -798851,7 +798964,7 @@
                 "V": {
                   "estimate": 19.905398002983752,
                   "kind": "fixed_positive",
-                  "sd": 0.14218819572417246
+                  "sd": 0.804270567407613
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.008107356013551408,
@@ -798883,7 +798996,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.905398002983752,
-              "truth_v_sd": 0.14218819572417246,
+              "truth_v_sd": 0.804270567407613,
               "tuples_planned": 2
             },
             {
@@ -799221,14 +799334,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.014825289904852,
-              "truth_cl_sd": 0.01873580738915104,
+              "truth_cl_sd": 0.17040641632415116,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.014825289904852,
                   "kind": "fixed_positive",
-                  "sd": 0.01873580738915104
+                  "sd": 0.17040641632415116
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.046516604302038134,
@@ -799243,7 +799356,7 @@
                 "V": {
                   "estimate": 20.095947441564142,
                   "kind": "fixed_positive",
-                  "sd": 0.144796663147084
+                  "sd": 0.9312758204779829
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.01796022007846083,
@@ -799275,7 +799388,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.095947441564142,
-              "truth_v_sd": 0.144796663147084,
+              "truth_v_sd": 0.9312758204779829,
               "tuples_planned": 2
             },
             {
@@ -799613,14 +799726,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.9311082412993885,
-              "truth_cl_sd": 0.019638445987275443,
+              "truth_cl_sd": 0.17926924196732436,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.9311082412993885,
                   "kind": "fixed_positive",
-                  "sd": 0.019638445987275443
+                  "sd": 0.17926924196732436
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05180047572986381,
@@ -799635,7 +799748,7 @@
                 "V": {
                   "estimate": 19.724509646852304,
                   "kind": "fixed_positive",
-                  "sd": 0.1521429832832771
+                  "sd": 0.879910992686008
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.01492000158403988,
@@ -799667,7 +799780,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.724509646852304,
-              "truth_v_sd": 0.1521429832832771,
+              "truth_v_sd": 0.879910992686008,
               "tuples_planned": 2
             },
             {
@@ -800005,14 +800118,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.7422610622274224,
-              "truth_cl_sd": 0.01804378180023946,
+              "truth_cl_sd": 0.18825450230780005,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.7422610622274224,
                   "kind": "fixed_positive",
-                  "sd": 0.01804378180023946
+                  "sd": 0.18825450230780005
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.051655868860769616,
@@ -800027,7 +800140,7 @@
                 "V": {
                   "estimate": 21.23238809265764,
                   "kind": "fixed_positive",
-                  "sd": 0.16088517762164573
+                  "sd": 0.9982626054355691
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.02175601057741183,
@@ -800059,7 +800172,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.23238809265764,
-              "truth_v_sd": 0.16088517762164573,
+              "truth_v_sd": 0.9982626054355691,
               "tuples_planned": 2
             },
             {
@@ -800397,14 +800510,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.08361446067554,
-              "truth_cl_sd": 0.01900537239695006,
+              "truth_cl_sd": 0.14449997990431454,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.08361446067554,
                   "kind": "fixed_positive",
-                  "sd": 0.01900537239695006
+                  "sd": 0.14449997990431454
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05222154591545834,
@@ -800419,7 +800532,7 @@
                 "V": {
                   "estimate": 21.033533098609414,
                   "kind": "fixed_positive",
-                  "sd": 0.1510968425450377
+                  "sd": 0.8182125508152822
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0030005141077768588,
@@ -800451,7 +800564,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 21.033533098609414,
-              "truth_v_sd": 0.1510968425450377,
+              "truth_v_sd": 0.8182125508152822,
               "tuples_planned": 2
             },
             {
@@ -800789,14 +800902,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 4.108513361914492,
-              "truth_cl_sd": 0.01952405170829701,
+              "truth_cl_sd": 0.22936922405325152,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 4.108513361914492,
                   "kind": "fixed_positive",
-                  "sd": 0.01952405170829701
+                  "sd": 0.22936922405325152
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.0523105023211013,
@@ -800811,7 +800924,7 @@
                 "V": {
                   "estimate": 19.117881294530292,
                   "kind": "fixed_positive",
-                  "sd": 0.13853788823751428
+                  "sd": 0.7190953133576539
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.0029062423370395064,
@@ -800843,7 +800956,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 19.117881294530292,
-              "truth_v_sd": 0.13853788823751428,
+              "truth_v_sd": 0.7190953133576539,
               "tuples_planned": 2
             },
             {
@@ -801181,14 +801294,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.822574798018299,
-              "truth_cl_sd": 0.017605478520252123,
+              "truth_cl_sd": 0.17745595617725407,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.822574798018299,
                   "kind": "fixed_positive",
-                  "sd": 0.017605478520252123
+                  "sd": 0.17745595617725407
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.05200288614654938,
@@ -801203,7 +801316,7 @@
                 "V": {
                   "estimate": 20.273909664278488,
                   "kind": "fixed_positive",
-                  "sd": 0.14504548537555542
+                  "sd": 0.8215275635193844
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": -0.008411465522757438,
@@ -801235,7 +801348,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.273909664278488,
-              "truth_v_sd": 0.14504548537555542,
+              "truth_v_sd": 0.8215275635193844,
               "tuples_planned": 2
             },
             {
@@ -801573,14 +801686,14 @@
               "stability_transitions": 0,
               "truth_candidate": "cand:4350746a87941278",
               "truth_cl": 3.926829886431308,
-              "truth_cl_sd": 0.01955772630492821,
+              "truth_cl_sd": 0.17608515826631213,
               "truth_collapsed": false,
               "truth_converged": true,
               "truth_estimates": {
                 "CL": {
                   "estimate": 3.926829886431308,
                   "kind": "fixed_positive",
-                  "sd": 0.01955772630492821
+                  "sd": 0.17608515826631213
                 },
                 "SIGMA_ADD": {
                   "estimate": 0.04802103462140351,
@@ -801595,7 +801708,7 @@
                 "V": {
                   "estimate": 20.81649711715958,
                   "kind": "fixed_positive",
-                  "sd": 0.16138671628290846
+                  "sd": 1.1104585859876726
                 },
                 "omega_covariance[ETA_V,ETA_CL]": {
                   "estimate": 0.04571486701322062,
@@ -801627,7 +801740,7 @@
               "truth_uncertainty_qualified": true,
               "truth_uninformed_coordinates": [],
               "truth_v": 20.81649711715958,
-              "truth_v_sd": 0.16138671628290846,
+              "truth_v_sd": 1.1104585859876726,
               "tuples_planned": 2
             }
           ],
@@ -801688,17 +801801,17 @@
             "bias": 0.2606084015068575,
             "bias_se": 0.17948168858738642,
             "coverage_95": {
-              "count": 6,
+              "count": 19,
               "denominator": 20,
-              "half_width": 0.18674778674295958,
-              "rate": 0.3,
-              "wilson_high": 0.5189728183535235,
-              "wilson_low": 0.1454772448676043
+              "half_width": 0.11362487232297334,
+              "rate": 0.95,
+              "wilson_high": 0.9911185511992047,
+              "wilson_low": 0.763868806553258
             },
             "empirical_sd": 0.8026665127956885,
             "estimates": 20,
-            "mean_interval_width": 0.5960021326056005,
-            "mean_reported_sd": 0.15204136035857152,
+            "mean_interval_width": 3.4857692386441697,
+            "mean_reported_sd": 0.8892268465929005,
             "rmse": 0.8246069325208046,
             "truth": 20.0
           }

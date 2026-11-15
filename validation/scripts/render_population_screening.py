@@ -517,7 +517,7 @@ def limits_block(study):
     )
 
 
-ARCHIVED_RUNS = ["b2161dbd", "947c9691", "cf975acf", "3ebe250f", "1f84d892", "35d7dce9", "88548415", "abefab67"]
+ARCHIVED_RUNS = ["b2161dbd", "947c9691", "cf975acf", "3ebe250f", "1f84d892", "35d7dce9", "88548415", "abefab67", "396bb6c5"]
 SHORT_LIMIT = {
     "false_certainty_ceiling": "false-certainty ceiling",
     "recovery_floor_at_highest_information": "recovery floor",
