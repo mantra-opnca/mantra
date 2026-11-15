@@ -1,5 +1,5 @@
 {
-  "head": "f722f80a77877246e05c5657a30dd8fd224ec9ab",
+  "head": "722791bb22f8f39a935a3616d49d59f5217d110a",
   "rows": [
     {
       "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
@@ -29,5 +29,5 @@
   ],
   "schema_version": "mantra.tui-terminal-rows/v1alpha1",
   "terminal": "tmux 3.8 with TERM=xterm-256color, 140x45",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }
