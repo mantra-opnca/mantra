@@ -247,10 +247,14 @@ fn escape_leaves_the_subject_and_the_view_keys_work_from_every_panel() {
             MainView::FitTrace,
             MainView::Residuals,
             MainView::Shrinkage,
-            MainView::Observations,
-            MainView::Timeline,
+            MainView::Model(mantra_tui::app::ModelView::Listing),
+            MainView::Model(mantra_tui::app::ModelView::Map),
         ]
     );
+    app.focus = Focus::Runs;
+    app.handle(Action::Char('v'));
+    app.handle(Action::Char('v'));
+    assert_eq!(app.view, MainView::Timeline, "and round to the plots again");
     app.handle(Action::Char('V'));
     assert_eq!(app.view, MainView::Observations);
     assert!(app

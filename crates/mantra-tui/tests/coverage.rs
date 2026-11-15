@@ -745,7 +745,8 @@ fn paths_open_as_what_they_are_or_say_why_not() {
         matches!(&opened[4], Opened::Invalid { reason, .. } if reason.contains("not a fit result"))
     );
     assert!(
-        matches!(&opened[5], Opened::Invalid { reason, .. } if reason.contains("model needs its events"))
+        matches!(&opened[5], Opened::Model(_)),
+        "a model package opens on its own"
     );
     assert!(
         matches!(&opened[6], Opened::Bundle(_)),
@@ -767,7 +768,10 @@ fn paths_open_as_what_they_are_or_say_why_not() {
         matches!(&opened[9], Opened::Invalid { .. }),
         "events then model is not a pair"
     );
-    assert!(matches!(&opened[10], Opened::Invalid { .. }));
+    assert!(
+        matches!(&opened[10], Opened::Model(_)),
+        "the model after it opens on its own"
+    );
     for entry in &opened {
         let _ = (
             entry.command(),

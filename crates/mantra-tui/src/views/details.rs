@@ -205,6 +205,58 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
                 theme,
             ));
         }
+        Opened::Model(m) => {
+            out.push(heading("Model", theme));
+            out.push(kv("id", m.model.scientific_model.id.0.clone(), KEY, theme));
+            out.push(kv("file", m.path.display().to_string(), KEY, theme));
+            out.push(kv("schema", m.model.schema_version.clone(), KEY, theme));
+            if let Some(hash) = &m.model_semantic_hash {
+                out.push(kv("semantic hash", short_hash(hash), KEY, theme));
+            }
+            out.push(kv(
+                "parameters",
+                m.model.scientific_model.parameters.len().to_string(),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "random effects",
+                m.model.scientific_model.random_effects.len().to_string(),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "endpoints",
+                m.model.scientific_model.endpoints.len().to_string(),
+                KEY,
+                theme,
+            ));
+            match &m.compile_error {
+                None => out.push(kv("compiles", "yes", KEY, theme)),
+                Some(reason) => {
+                    out.push(kv_styled(
+                        "compiles",
+                        Span::styled("no", theme.state(StateKind::Warn)),
+                        KEY,
+                        theme,
+                    ));
+                    out.push(Line::from(Span::styled(
+                        format!("  {reason}"),
+                        theme.state(StateKind::Warn),
+                    )));
+                }
+            }
+            for notice in &m.compilation_notices {
+                out.push(Line::from(Span::styled(
+                    format!("  notice: {notice}"),
+                    theme.state(StateKind::Warn),
+                )));
+            }
+            out.push(Line::from(Span::styled(
+                "  M the model view; open MODEL EVENTS for its plots",
+                theme.dim(),
+            )));
+        }
         Opened::ModelEvents(m) => {
             out.push(heading("Model", theme));
             out.push(kv("id", m.model.scientific_model.id.0.clone(), KEY, theme));

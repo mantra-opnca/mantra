@@ -328,6 +328,17 @@ pub struct ModelEventsEntry {
     pub compilation_notices: Vec<String>,
 }
 
+/// A model package opened on its own: read, shown and edited, with nothing to plot.
+#[derive(Debug)]
+pub struct ModelEntry {
+    pub path: PathBuf,
+    pub model: ModelPackage,
+    pub model_semantic_hash: Option<String>,
+    /// Why the package does not compile, where it does not.
+    pub compile_error: Option<String>,
+    pub compilation_notices: Vec<String>,
+}
+
 #[derive(Debug)]
 pub struct FitOutputEntry {
     pub path: PathBuf,
@@ -360,6 +371,7 @@ pub struct DiagnosticsEntry {
 pub enum Opened {
     Bundle(Box<BundleEntry>),
     ModelEvents(Box<ModelEventsEntry>),
+    Model(Box<ModelEntry>),
     FitOutput(Box<FitOutputEntry>),
     Simulation(Box<SimulationEntry>),
     Diagnostics(Box<DiagnosticsEntry>),
@@ -376,6 +388,7 @@ impl Opened {
                 BundleOrigin::Directory => b.manifest.bundle_id.clone(),
             },
             Self::ModelEvents(m) => file_name(&m.model_path),
+            Self::Model(m) => file_name(&m.path),
             Self::FitOutput(f) => file_name(&f.path),
             Self::Simulation(s) => file_name(&s.path),
             Self::Diagnostics(d) => file_name(&d.path),
@@ -394,6 +407,7 @@ impl Opened {
                 BundleOrigin::Directory => "bundle",
             },
             Self::ModelEvents(_) => "model + events",
+            Self::Model(_) => "model",
             Self::FitOutput(_) => "fit output",
             Self::Simulation(_) => "simulation report",
             Self::Diagnostics(_) => "diagnostics report",
@@ -412,6 +426,7 @@ impl Opened {
         match self {
             Self::Bundle(b) => &b.path,
             Self::ModelEvents(m) => &m.model_path,
+            Self::Model(m) => &m.path,
             Self::FitOutput(f) => &f.path,
             Self::Simulation(s) => &s.path,
             Self::Diagnostics(d) => &d.path,
@@ -424,7 +439,7 @@ impl Opened {
     pub fn command(&self) -> String {
         match self {
             Self::Bundle(b) => b.manifest.command.clone(),
-            Self::ModelEvents(_) => "open".into(),
+            Self::ModelEvents(_) | Self::Model(_) => "open".into(),
             Self::FitOutput(f) => f.fit.optimizer.clone().unwrap_or_else(|| "fit".into()),
             Self::Simulation(_) => "simulate".into(),
             Self::Diagnostics(_) => "diagnostics".into(),
@@ -447,7 +462,7 @@ impl Opened {
                     }
                 }
             }
-            Self::ModelEvents(_) => "opened".into(),
+            Self::ModelEvents(_) | Self::Model(_) => "opened".into(),
             Self::FitOutput(_) => "completed".into(),
             Self::Simulation(s) => {
                 if s.report.simulation_failure.is_some() {
@@ -482,6 +497,26 @@ impl Opened {
         match self {
             Self::Bundle(b) => b.events.as_ref(),
             Self::ModelEvents(m) => Some(&m.events),
+            _ => None,
+        }
+    }
+
+    /// The model package the artifact carries: a model file's, a pair's, or the one a bundle
+    /// or a project run recorded.
+    pub fn model(&self) -> Option<&ModelPackage> {
+        match self {
+            Self::Bundle(b) => b.model.as_ref(),
+            Self::ModelEvents(m) => Some(&m.model),
+            Self::Model(m) => Some(&m.model),
+            _ => None,
+        }
+    }
+
+    /// The model file an edit would be saved to: a model opened as a file, never a run's record.
+    pub fn model_file(&self) -> Option<&Path> {
+        match self {
+            Self::ModelEvents(m) => Some(&m.model_path),
+            Self::Model(m) => Some(&m.path),
             _ => None,
         }
     }
@@ -978,6 +1013,12 @@ fn open_file(path: &Path) -> Opened {
                         reason: format!("diagnostics report: {e}"),
                     },
                 }
+            } else if value
+                .get("schema_version")
+                .and_then(|s| s.as_str())
+                .is_some_and(|s| s.starts_with("mantra.model-package/"))
+            {
+                open_model(path)
             } else {
                 Opened::Invalid {
                     path: path.to_path_buf(),
@@ -993,6 +1034,56 @@ fn open_file(path: &Path) -> Opened {
             reason,
         },
     }
+}
+
+/// A model package on its own. One that loads against the grammar opens whether or not it
+/// compiles (a model is built step by step); one that does not load is listed with the reason.
+pub fn open_model(path: &Path) -> Opened {
+    let invalid = |reason: String| Opened::Invalid {
+        path: path.to_path_buf(),
+        reason,
+    };
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) => return invalid(format!("read {}: {error}", path.display())),
+    };
+    match model_entry(path, &bytes) {
+        Ok(entry) => Opened::Model(Box::new(entry)),
+        Err(reason) => invalid(reason),
+    }
+}
+
+/// The entry of a model package's bytes, as if read from `path`.
+pub fn model_entry(path: &Path, bytes: &[u8]) -> Result<ModelEntry, String> {
+    // A package that validates loads as every command loads it (older schema versions
+    // migrated); one still being built is read as the authoring commands read it, against the
+    // grammar alone.
+    let model = match mantra_api::model::load_model_package(bytes) {
+        Ok(loaded) => loaded.package,
+        Err(_) => {
+            let document =
+                mantra_api::authoring::package_document(bytes, mantra_api::authoring::Gate::Load)
+                    .map_err(|e| format!("model package: {e}"))?;
+            serde_json::from_value(document).map_err(|e| format!("model package: {e}"))?
+        }
+    };
+    let (compile_error, compilation_notices) = match model.compile() {
+        Ok(plan) => (
+            None,
+            plan.compilation_notices()
+                .iter()
+                .map(|n| n.reason.clone())
+                .collect(),
+        ),
+        Err(error) => (Some(error.to_string()), Vec::new()),
+    };
+    Ok(ModelEntry {
+        path: path.to_path_buf(),
+        model_semantic_hash: model.semantic_hash().ok(),
+        model,
+        compile_error,
+        compilation_notices,
+    })
 }
 
 fn open_progress(path: &Path, job_dir: Option<&Path>) -> Opened {

@@ -325,8 +325,14 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     app.focus = Focus::Events;
     app.handle(Action::Down);
     app.handle(Action::Enter);
-    // `v` from the last comparison view wraps to the run's own first view; the comparison
-    // stays and `compare` brings it back.
+    // `v` from the last comparison view goes on to the run's own views (its model, then its
+    // observations); the comparison stays and `compare` brings it back.
+    app.handle(Action::Char('v'));
+    assert_eq!(
+        app.view,
+        MainView::Model(mantra_tui::app::ModelView::Listing)
+    );
+    app.handle(Action::Char('v'));
     app.handle(Action::Char('v'));
     assert_eq!(app.view, MainView::Observations);
     assert!(app.comparison.is_some());

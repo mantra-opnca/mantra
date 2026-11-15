@@ -131,6 +131,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "model",
+        title: "model",
+        description: "show the selected model as its listing or its map (row source -> column target)",
+        argument: Some("[listing|map]"),
+        requires_argument: false,
+    },
+    CommandSpec {
         id: "jobs",
         title: "jobs",
         description: "open the jobs root (the one given, the project's, or the user's)",

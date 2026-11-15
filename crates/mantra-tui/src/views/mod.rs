@@ -3,6 +3,7 @@
 pub mod compare;
 pub mod details;
 pub mod events;
+pub mod model;
 pub mod monitor;
 pub mod plot;
 pub mod records;

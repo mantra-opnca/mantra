@@ -91,6 +91,21 @@ pub enum MainView {
     Compare(CompareView),
     /// A project figure (issue #87): its recorded specification, or a plotset's figures in turn.
     Figure,
+    /// The selected artifact's model package as text (issues #189, #223).
+    Model(ModelView),
+}
+
+/// The pages of the model view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelView {
+    /// `mantra model show`'s listing.
+    Listing,
+    /// The N2 map of the compiled plan with its relation ledger.
+    Map,
+    /// The draft's edits: each operation, the diff against the saved file, whether it compiles.
+    Draft,
+    /// What a `mantra model` leaf that edits nothing printed (`kinds`, `templates`, `check`).
+    Output,
 }
 
 /// The three views of a comparison: the estimates side by side as relative differences with
@@ -105,7 +120,7 @@ pub enum CompareView {
 
 impl MainView {
     /// The order `v` (`plot next`) cycles the views in; the unavailable ones are skipped.
-    pub const RING: [MainView; 11] = [
+    pub const RING: [MainView; 13] = [
         MainView::Observations,
         MainView::Timeline,
         MainView::FitTrace,
@@ -117,6 +132,8 @@ impl MainView {
         MainView::Compare(CompareView::Spectrum),
         MainView::Compare(CompareView::Subjects),
         MainView::Figure,
+        MainView::Model(ModelView::Listing),
+        MainView::Model(ModelView::Map),
     ];
 
     pub fn word(self) -> &'static str {
@@ -132,6 +149,10 @@ impl MainView {
             MainView::Compare(CompareView::Spectrum) => "compare: spectrum",
             MainView::Compare(CompareView::Subjects) => "compare: subjects",
             MainView::Figure => "figure",
+            MainView::Model(ModelView::Listing) => "model",
+            MainView::Model(ModelView::Map) => "model map",
+            MainView::Model(ModelView::Draft) => "model draft",
+            MainView::Model(ModelView::Output) => "model output",
         }
     }
 }
@@ -293,6 +314,10 @@ pub struct App {
     pub monitor_hold: Option<u64>,
     /// The last sequence number that was there when the strip stopped following.
     pub monitor_seen: u64,
+    /// The model view's scroll, rows then columns.
+    pub model_scroll: (u16, u16),
+    /// What the last `mantra model` leaf that edits nothing printed.
+    pub model_output: String,
     /// Whether the command running now had to fall back on something it could not keep.
     fell_back: bool,
     pub status: String,
@@ -336,6 +361,8 @@ impl App {
             journal: VecDeque::new(),
             monitor_hold: None,
             monitor_seen: 0,
+            model_scroll: (0, 0),
+            model_output: String::new(),
             fell_back: false,
             status: String::new(),
             status_kind: StateKind::Neutral,
@@ -518,6 +545,57 @@ impl App {
         self.focus = Focus::Plot;
         self.plot_cursor = 0;
         Ok(status)
+    }
+
+    /// The model package the model view shows: the draft where one is being edited, else the
+    /// selected artifact's own.
+    pub fn shown_model(&self) -> Option<&mantra_api::model::ModelPackage> {
+        self.selected_entry().and_then(|e| e.model())
+    }
+
+    /// The draft's state in a word, for the model view's corner; `None` where nothing is edited.
+    pub fn draft_word(&self) -> Option<String> {
+        None
+    }
+
+    /// The draft page of the model view.
+    pub fn draft_text(&self) -> String {
+        String::new()
+    }
+
+    /// `model [listing|map]`: the selected artifact's model package as text.
+    fn model_command(&mut self, argument: &str) -> Result<String, String> {
+        let view = match argument {
+            "" | "listing" | "show" => ModelView::Listing,
+            "map" => ModelView::Map,
+            other => return Err(format!("model: `{other}` is not listing or map")),
+        };
+        self.show_model(view)
+    }
+
+    /// Shows a page of the model view. The map is projected here once so a model that does
+    /// not compile is refused in the status line as well as in the panel.
+    fn show_model(&mut self, view: ModelView) -> Result<String, String> {
+        self.view_available(MainView::Model(view))?;
+        self.view = MainView::Model(view);
+        self.focus = Focus::Plot;
+        self.model_scroll = (0, 0);
+        if view == ModelView::Map {
+            let model = self.shown_model().ok_or("model: no model package")?;
+            let map = mantra_api::authoring::model_map::project(model)
+                .map_err(|e| format!("model map: {e}"))?;
+            return Ok(format!(
+                "model map: {} nodes, {} relations, {} not drawn; row source -> column target",
+                map.nodes.len(),
+                map.relations.len(),
+                map.omissions.len()
+            ));
+        }
+        Ok(format!(
+            "{}: {}",
+            MainView::Model(view).word(),
+            self.selected_entry().map(|e| e.name()).unwrap_or_default()
+        ))
     }
 
     /// `plotset NAME`: a plotset's plots in turn, each as its current figure; `plotset NAME
@@ -896,7 +974,7 @@ impl App {
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
             MainView::Compare(view) => self.comparison_figure(view),
-            MainView::Figure => None,
+            MainView::Figure | MainView::Model(_) => None,
         }
     }
 
@@ -971,6 +1049,7 @@ impl App {
     fn default_view(&self) -> MainView {
         match self.selected_entry() {
             Some(Opened::Progress(_)) => MainView::Monitor,
+            Some(Opened::Model(_)) => MainView::Model(ModelView::Listing),
             Some(Opened::FitOutput(_)) => MainView::FitTrace,
             Some(Opened::Simulation(_)) => MainView::Simulation,
             Some(Opened::Diagnostics(_)) => MainView::Residuals,
@@ -1159,6 +1238,14 @@ impl App {
                     unavailable("nothing is opened")
                 }
             }
+            "model" => match entry {
+                Some(e) if e.model().is_some() => Availability::Available,
+                Some(e) => unavailable(&format!(
+                    "the selected artifact ({}) carries no model package",
+                    e.kind_word()
+                )),
+                None => unavailable("nothing is opened"),
+            },
             "mark" => match entry {
                 Some(e) if e.project_run().is_some() => Availability::Available,
                 Some(_) => unavailable("the selected artifact is not a project run"),
@@ -1596,6 +1683,7 @@ impl App {
                     format!("closed {name}")
                 })
             }
+            "model" => self.model_command(argument),
             "plotset" => self.plotset_command(argument),
             "figure" => self.figure_command(argument),
             "export" => self.export_command(argument),
@@ -2146,6 +2234,9 @@ impl App {
                     view.word()
                 ))
             }
+            MainView::Model(_) if entry.and_then(|e| e.model()).is_none() => {
+                Err("model: the selected artifact carries no model package".into())
+            }
             MainView::Compare(_) if self.comparison.is_none() => {
                 Err("compare: mark two project runs (m) and run `compare` (C)".into())
             }
@@ -2404,6 +2495,13 @@ impl App {
             'c' => ("cancel", String::new()),
             'd' => ("detach", String::new()),
             'm' => ("mark", String::new()),
+            'M' => (
+                "model",
+                match self.view {
+                    MainView::Model(ModelView::Listing) => "map".into(),
+                    _ => "listing".into(),
+                },
+            ),
             'C' => ("compare", String::new()),
             'b' => ("compare", "next".into()),
             'B' => ("compare", "prev".into()),
@@ -2485,6 +2583,10 @@ impl App {
     }
 
     fn handle_events(&mut self, action: Action) {
+        if matches!(self.view, MainView::Model(_)) {
+            self.handle_model(action);
+            return;
+        }
         if self.view == MainView::Monitor
             && self.selected_entry().and_then(|e| e.progress()).is_some()
         {
@@ -2526,7 +2628,31 @@ impl App {
         }
     }
 
+    /// The model view scrolls as text: rows, and columns for a wide map.
+    fn handle_model(&mut self, action: Action) {
+        let page = self.page() as u16;
+        let (rows, columns) = &mut self.model_scroll;
+        match action {
+            Action::Up | Action::Char('k') => *rows = rows.saturating_sub(1),
+            Action::Down | Action::Char('j') => *rows = rows.saturating_add(1),
+            Action::PageUp => *rows = rows.saturating_sub(page),
+            Action::PageDown => *rows = rows.saturating_add(page),
+            Action::Left | Action::Char('h') => *columns = columns.saturating_sub(8),
+            Action::Right => *columns = columns.saturating_add(8),
+            Action::Home => self.model_scroll = (0, 0),
+            Action::Escape => self.escape(),
+            Action::Char(c) => {
+                self.shortcut(c);
+            }
+            _ => {}
+        }
+    }
+
     fn handle_plot(&mut self, action: Action) {
+        if matches!(self.view, MainView::Model(_)) {
+            self.handle_model(action);
+            return;
+        }
         match action {
             Action::Left | Action::Char('[') | Action::Char('h') => self.move_cursor(-1),
             Action::Right | Action::Char(']') => self.move_cursor(1),
@@ -2622,6 +2748,10 @@ impl App {
     fn render_main(&self, frame: &mut Frame, area: Rect) {
         if self.view == MainView::Monitor {
             views::monitor::render(frame, area, self);
+            return;
+        }
+        if let MainView::Model(view) = self.view {
+            views::model::render(frame, area, self, view);
             return;
         }
         let (plot_area, strip) = layout::main_split(area);
@@ -2731,6 +2861,12 @@ impl App {
                 (false, _) => "",
             };
             let hint = match (self.focus, theme.glyphs) {
+                (Focus::Plot | Focus::Events, true) if matches!(self.view, MainView::Model(_)) => {
+                    "↑↓ ←→ scroll · Home top · M listing/map · v view"
+                }
+                (Focus::Plot | Focus::Events, false) if matches!(self.view, MainView::Model(_)) => {
+                    "up/down left/right scroll - Home top - M listing/map - v view"
+                }
                 (Focus::Runs, true) => {
                     "↑↓ select · Enter details · / search · v view · n/p subject · q quit"
                 }
@@ -2886,6 +3022,7 @@ impl App {
             key("e".into(), "residuals"),
             key("x / a".into(), "the next residual kind / the residual's axis (time or prediction)"),
             key("l".into(), "log y axis"),
+            key("M".into(), "the model: its listing, then its map (row source -> column target); arrows scroll it"),
             Line::from(""),
             Line::from(Span::styled("Plot panel", theme.title())),
             key(format!("{} {} [ ] h", g("←", "left"), g("→", "right")), "cursor over the points; the point is highlighted and the strip follows it"),
