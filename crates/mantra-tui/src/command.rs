@@ -168,8 +168,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "compare",
         title: "compare",
-        description: "compare the marked project runs (reference first); then estimates, spectrum or subjects, next/prev candidate, save [NAME] records it",
-        argument: Some("[estimates|spectrum|subjects|next|prev|save [NAME]|clear]"),
+        description: "compare the marked project runs (reference first), or return to the comparison; `with` compares the reference with the selected run; then estimates, spectrum or subjects, next/prev or show LETTER for the candidate, open LETTER for a run, save [NAME] records it",
+        argument: Some("[with|estimates|spectrum|subjects|next|prev|show LETTER|open LETTER|save [NAME]|clear]"),
         requires_argument: false,
     },
     CommandSpec {
@@ -178,6 +178,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         description: "record a decision over the shown comparison: select A, B or an attempt id, or indeterminate, with the rationale",
         argument: Some("A|B|ATTEMPT|indeterminate RATIONALE"),
         requires_argument: true,
+    },
+    CommandSpec {
+        id: "report",
+        title: "report",
+        description: "show a diagnostic record of this screen (state, commands run, the latest refusal), or write it to PATH; --full adds paths, subject ids and a replay script",
+        argument: Some("[--full] [PATH]"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "search",

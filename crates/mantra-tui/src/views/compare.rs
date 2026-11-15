@@ -239,7 +239,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     // candidates, and the keys that move to the next and the previous one.
     let context = app.comparison.as_ref().map(|state| {
         format!(
-            "{} {} ({} of {}) b/B",
+            "{} vs A: {} ({} of {}) b/B",
             state.candidate_letter(),
             state
                 .candidate_result()
@@ -300,14 +300,14 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_stateful_widget(table, area, &mut state);
 }
 
-fn verdict_word(ranking: &RankingVerdict) -> &'static str {
+pub fn verdict_word(ranking: &RankingVerdict) -> &'static str {
     match ranking {
         RankingVerdict::Commensurate => "commensurate",
         RankingVerdict::Incompatible { .. } => "incompatible",
     }
 }
 
-fn uncertainty_word(verdict: &UncertaintyVerdict) -> &'static str {
+pub fn uncertainty_word(verdict: &UncertaintyVerdict) -> &'static str {
     match verdict {
         UncertaintyVerdict::Commensurate => "commensurate",
         UncertaintyVerdict::Incompatible { .. } => "incompatible",
@@ -345,6 +345,29 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         KEY,
         theme,
     ));
+    // Which way every difference reads, and what the run list's selection is to this pair:
+    // moving over the runs never changes the pair.
+    out.push(kv(
+        "differences",
+        format!(
+            "{letter} {} A (the candidate less the reference)",
+            theme.glyph("−", "-")
+        ),
+        KEY,
+        theme,
+    ));
+    if let Some(entry) = app.selected_entry() {
+        let role = match entry.project_run() {
+            Some((_, attempt)) => state.role_of(attempt),
+            None => "not a project run".to_string(),
+        };
+        out.push(kv(
+            "selected run",
+            format!("{}: {role}", entry.name()),
+            KEY,
+            theme,
+        ));
+    }
     let ranking = verdict_word(&comparison.ranking);
     out.push(kv_styled(
         "ranking",

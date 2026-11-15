@@ -30,6 +30,35 @@ pub enum Action {
 }
 
 impl Action {
+    /// The action as `--script` writes it, where it can be written: a comma separates the
+    /// script's actions, so text holding one has no script form.
+    pub fn script(&self) -> Option<String> {
+        Some(match self {
+            Self::Quit => "quit".into(),
+            Self::FocusNext => "tab".into(),
+            Self::FocusPrev => "backtab".into(),
+            Self::FocusPalette => "palette".into(),
+            Self::Up => "up".into(),
+            Self::Down => "down".into(),
+            Self::Left => "left".into(),
+            Self::Right => "right".into(),
+            Self::PageUp => "pageup".into(),
+            Self::PageDown => "pagedown".into(),
+            Self::Home => "home".into(),
+            Self::End => "end".into(),
+            Self::Enter => "enter".into(),
+            Self::Escape => "escape".into(),
+            Self::Backspace => "backspace".into(),
+            Self::Delete => "delete".into(),
+            Self::Tick => "tick".into(),
+            Self::Char(',') => return None,
+            Self::Char(c) => format!("char:{c}"),
+            Self::Paste(text) if text.contains(',') => return None,
+            Self::Paste(text) => format!("type:{text}"),
+            Self::Resize(w, h) => format!("resize:{w}x{h}"),
+        })
+    }
+
     /// Parses a scripted action name (`--script tab,down,down,char:q`).
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {

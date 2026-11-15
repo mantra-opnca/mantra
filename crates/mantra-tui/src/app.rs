@@ -12,9 +12,7 @@ use mantra_api::jobs::{self, JobState};
 use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
 use mantra_api::plot::v1alpha1::{AxisScale, PlotSpec};
 use mantra_api::plot::{self, Figure};
-use mantra_api::project::comparison::{
-    CandidateResult, Comparison, RankingVerdict, UncertaintyVerdict,
-};
+use mantra_api::project::comparison::{CandidateResult, Comparison};
 use mantra_api::project::decision::{DecisionInput, Outcome};
 use mantra_api::project::{
     self as project, Agent, FigureManifest, Recorder, RefKind, RefTarget, Store,
@@ -199,6 +197,12 @@ pub struct ComparisonState {
     pub recorded: Option<String>,
     /// The last decision `decide` recorded over it.
     pub decided: Option<String>,
+    /// The marks it was built from: `compare` returns to it for as long as they stand.
+    pub built_from: Vec<(PathBuf, String)>,
+    /// The run, view and panel the comparison was started from: `compare clear` goes back.
+    pub origin: (usize, MainView, Focus),
+    /// The comparison view and cursors `compare open` left, for the way back.
+    pub left_at: Option<(CompareView, usize, usize)>,
 }
 
 impl ComparisonState {
@@ -227,6 +231,56 @@ impl ComparisonState {
             .map(|c| c.attempt_id.as_str())
     }
 
+    /// The pair every comparison view is about, in the words every panel uses.
+    pub fn pair(&self) -> String {
+        match self.candidate_result() {
+            Some(candidate) => format!(
+                "A reference {} vs {} candidate {} ({} of {})",
+                self.comparison.reference,
+                self.candidate_letter(),
+                candidate.attempt_id,
+                self.candidate.max(1),
+                self.compared_candidates()
+            ),
+            None => format!(
+                "A reference {}, no compared candidate",
+                self.comparison.reference
+            ),
+        }
+    }
+
+    /// What an attempt is to this comparison, and how to bring it into the pair.
+    pub fn role_of(&self, attempt_id: &str) -> String {
+        let Some(letter) = self.letter_of(attempt_id) else {
+            return "not in this comparison (m marks it, then C compares again)".into();
+        };
+        if attempt_id == self.comparison.reference {
+            return "A, the reference".into();
+        }
+        if self
+            .candidate_result()
+            .is_some_and(|c| c.attempt_id == attempt_id)
+        {
+            return format!("{letter}, the candidate shown");
+        }
+        let standing = self
+            .comparison
+            .candidates
+            .iter()
+            .find(|c| c.attempt_id == attempt_id)
+            .map(|c| &c.standing);
+        match standing {
+            Some(
+                project::comparison::Standing::Failed { reason }
+                | project::comparison::Standing::Indeterminate { reason },
+            ) => format!(
+                "{letter}, {}: {reason}",
+                standing.map(|s| s.word()).unwrap_or_default()
+            ),
+            _ => format!("{letter}, a compared candidate (`compare show {letter}` shows it)"),
+        }
+    }
+
     /// The letter of the candidate shown (`B` where none was compared).
     pub fn candidate_letter(&self) -> char {
         self.candidate_result()
@@ -249,6 +303,9 @@ pub struct JournalEntry {
 
 /// How many commands the journal keeps.
 pub const JOURNAL_CAPACITY: usize = 200;
+
+/// How many actions are kept for a replay script.
+pub const ACTIONS_CAPACITY: usize = 2_000;
 
 /// What the views show of the selected artifact, by identity: read before a selection or a
 /// re-read, and put back after it where it still exists.
@@ -307,6 +364,15 @@ pub struct App {
     /// A recorder to stamp records with instead of the clock and the user: for the tests, so a
     /// record the workspace writes is byte for byte the one the CLI writes.
     pub fixed_recorder: Option<Recorder>,
+    /// Every action handled but the ticks, newest last, bounded (`ACTIONS_CAPACITY`); with
+    /// how many were dropped from the front. `report --full` writes them as a script.
+    pub actions: VecDeque<Action>,
+    pub actions_dropped: usize,
+    /// The diagnostic record shown over the workspace (`report`): its text, whether it is the
+    /// full form, and the overlay's scroll.
+    pub report: Option<(String, bool, u16)>,
+    /// Text the terminal loop is to put on the clipboard (OSC 52), then forget.
+    pub clipboard: Option<String>,
     /// Every command run, newest last, bounded (`JOURNAL_CAPACITY`).
     pub journal: VecDeque<JournalEntry>,
     /// The progress record the monitor's strip holds while the user reads above the tail, by
@@ -358,6 +424,10 @@ impl App {
             comparison: None,
             figures: None,
             fixed_recorder: None,
+            actions: VecDeque::new(),
+            actions_dropped: 0,
+            report: None,
+            clipboard: None,
             journal: VecDeque::new(),
             monitor_hold: None,
             monitor_seen: 0,
@@ -487,6 +557,129 @@ impl App {
             .iter()
             .position(|(p, a)| p == project && a == attempt)?;
         char::from_u32('A' as u32 + position as u32)
+    }
+
+    /// The role beside a mark in the run list: the reference, the candidate the comparison
+    /// shows, or a candidate.
+    pub fn mark_role(&self, index: usize) -> &'static str {
+        let Some((project, attempt)) = self.opened.get(index).and_then(|e| e.project_run()) else {
+            return "";
+        };
+        if self
+            .marks
+            .first()
+            .is_some_and(|(p, a)| p == project && a == attempt)
+        {
+            return "ref";
+        }
+        let shown = self.comparison.as_ref().is_some_and(|state| {
+            state.project == project
+                && state
+                    .candidate_result()
+                    .is_some_and(|c| c.attempt_id == attempt)
+        });
+        if shown {
+            "shown"
+        } else {
+            "cand"
+        }
+    }
+
+    /// Builds the comparison of the marked runs and shows it.
+    fn build_comparison(&mut self) -> Result<String, String> {
+        let (project_dir, attempts) = self.marked_runs()?;
+        let store = Store::open(&project_dir).map_err(|e| format!("compare: {e}"))?;
+        let comparison =
+            project::compare(&store, &attempts[0], &attempts[1..], None, &self.recorder())
+                .map_err(|e| format!("compare: {e}"))?;
+        let status = format!(
+            "compared {} with {}: ranking {}, uncertainty {}",
+            attempts[1..].join(", "),
+            attempts[0],
+            views::compare::verdict_word(&comparison.ranking),
+            views::compare::uncertainty_word(&comparison.uncertainty),
+        );
+        // Where `compare clear` goes back to: the run and view this started from, or those
+        // an earlier comparison started from.
+        let origin = match &self.comparison {
+            Some(state) => state.origin,
+            None => (
+                self.selected,
+                if matches!(self.view, MainView::Compare(_)) {
+                    self.default_view()
+                } else {
+                    self.view
+                },
+                self.focus,
+            ),
+        };
+        self.comparison = Some(ComparisonState {
+            project: project_dir,
+            comparison,
+            candidate: 1,
+            recorded: None,
+            decided: None,
+            built_from: self.marks.clone(),
+            origin,
+            left_at: None,
+        });
+        self.view = MainView::Compare(CompareView::Estimates);
+        self.focus = Focus::Plot;
+        self.plot_cursor = 0;
+        self.events_cursor = 0;
+        self.details_scroll = 0;
+        Ok(status)
+    }
+
+    /// Back to the comparison as it was left: the same candidate, view and cursors.
+    fn return_to_comparison(&mut self) -> Result<String, String> {
+        let Some(state) = &mut self.comparison else {
+            return Err("compare: no comparison is shown; `compare` first".into());
+        };
+        let (view, plot_cursor, events_cursor) =
+            state
+                .left_at
+                .take()
+                .unwrap_or((CompareView::Estimates, 0, 0));
+        let pair = state.pair();
+        self.view = MainView::Compare(view);
+        self.focus = Focus::Plot;
+        self.plot_cursor = plot_cursor;
+        self.events_cursor = events_cursor;
+        Ok(format!("back to the comparison: {pair}"))
+    }
+
+    /// `report [--full] [PATH]`: the diagnostic record of this screen, shown or written.
+    fn report_command(&mut self, argument: &str) -> Result<String, String> {
+        let words =
+            crate::command::split_arguments(argument).map_err(|e| format!("report: {e}"))?;
+        let full = words.iter().any(|w| w == "--full");
+        let rest: Vec<&String> = words.iter().filter(|w| *w != "--full").collect();
+        let form = if full {
+            "full: paths, subject ids and the replay script are in it"
+        } else {
+            "paths are file names, subject ids and typed text withheld"
+        };
+        match rest.as_slice() {
+            [] => {
+                self.report = Some((crate::diagnostic::text(self, full), full, 0));
+                Ok(format!(
+                    "this is what `report PATH` writes ({form}); y copies it, f toggles the full form, Esc closes"
+                ))
+            }
+            [path] => {
+                let path = expand_home(path);
+                let text = crate::diagnostic::text(self, full);
+                std::fs::write(&path, &text)
+                    .map_err(|e| format!("report: write {}: {e}", path.display()))?;
+                Ok(format!(
+                    "wrote the diagnostic record to {} ({} commands; {form})",
+                    path.display(),
+                    self.journal.len()
+                ))
+            }
+            _ => Err("report: [--full] and at most one PATH".into()),
+        }
     }
 
     fn recorder(&self) -> Recorder {
@@ -1252,7 +1445,8 @@ impl App {
                 None => unavailable("nothing is opened"),
             },
             "compare" => {
-                if self.comparison.is_some() || self.marks.len() >= 2 {
+                // One mark is enough for `compare with`; the bare command says what it lacks.
+                if self.comparison.is_some() || !self.marks.is_empty() {
                     Availability::Available
                 } else {
                     unavailable("mark two project runs first (m)")
@@ -1684,6 +1878,7 @@ impl App {
                 })
             }
             "model" => self.model_command(argument),
+            "report" => self.report_command(argument),
             "plotset" => self.plotset_command(argument),
             "figure" => self.figure_command(argument),
             "export" => self.export_command(argument),
@@ -1707,62 +1902,159 @@ impl App {
                 self.marks.push(key);
                 let letter =
                     char::from_u32('A' as u32 + self.marks.len() as u32 - 1).unwrap_or('?');
-                Ok(if self.marks.len() == 1 {
-                    format!("marked {attempt} as A, the reference")
+                // A run that is not a fit can be named in a comparison and is never compared:
+                // said at the mark, not found later as a missing series.
+                let not_a_fit = if self.selected_entry().is_some_and(|e| e.fit().is_none()) {
+                    "; it is not a fit, so a comparison lists it indeterminate"
                 } else {
-                    format!("marked {attempt} as {letter}")
+                    ""
+                };
+                Ok(if self.marks.len() == 1 {
+                    format!("marked {attempt} as A, the reference{not_a_fit}")
+                } else {
+                    format!("marked {attempt} as {letter}, a candidate{not_a_fit}")
                 })
             }
             "compare" => {
                 let mut words = argument.split_whitespace();
                 match words.next() {
+                    // `compare` is the comparison of the marks. While they stand it is the
+                    // one already built, at the candidate and cursor it was left on.
                     None | Some("marked") => {
-                        let (project_dir, attempts) = self.marked_runs()?;
-                        let store = Store::open(&project_dir)
-                            .map_err(|e| format!("compare: {e}"))?;
-                        let comparison = project::compare(
-                            &store,
-                            &attempts[0],
-                            &attempts[1..],
-                            None,
-                            &self.recorder(),
-                        )
-                        .map_err(|e| format!("compare: {e}"))?;
-                        let status = format!(
-                            "compared {} with {}: ranking {}, uncertainty {}",
-                            attempts[1..].join(", "),
-                            attempts[0],
-                            match &comparison.ranking {
-                                RankingVerdict::Commensurate => "commensurate",
-                                RankingVerdict::Incompatible { .. } => "incompatible",
-                            },
-                            match &comparison.uncertainty {
-                                UncertaintyVerdict::Commensurate => "commensurate",
-                                UncertaintyVerdict::Incompatible { .. } => "incompatible",
-                                UncertaintyVerdict::Unavailable { .. } => "unavailable",
-                            }
-                        );
-                        self.comparison = Some(ComparisonState {
-                            project: project_dir,
-                            comparison,
-                            candidate: 1,
-                            recorded: None,
-                            decided: None,
-                        });
-                        self.view = MainView::Compare(CompareView::Estimates);
-                        self.focus = Focus::Plot;
+                        let stands = self
+                            .comparison
+                            .as_ref()
+                            .is_some_and(|state| state.built_from == self.marks);
+                        if stands && !matches!(self.view, MainView::Compare(_)) {
+                            self.return_to_comparison()
+                        } else {
+                            self.build_comparison()
+                        }
+                    }
+                    // The reference against the selected run, as the one candidate.
+                    Some("with") => {
+                        let Some(key) = self
+                            .selected_entry()
+                            .and_then(|e| e.project_run())
+                            .map(|(p, a)| (p.to_path_buf(), a.to_string()))
+                        else {
+                            return Err(
+                                "compare with: the selected artifact is not a project run".into()
+                            );
+                        };
+                        let Some(reference) = self.marks.first().cloned() else {
+                            return Err(
+                                "compare with: mark the reference first (m on it), then select the candidate"
+                                    .into(),
+                            );
+                        };
+                        if reference == key {
+                            return Err(format!(
+                                "compare with: {} is the reference A; select the candidate",
+                                key.1
+                            ));
+                        }
+                        self.marks = vec![reference, key];
+                        self.build_comparison()
+                    }
+                    Some("show") => {
+                        let Some(state) = &mut self.comparison else {
+                            return Err("compare: no comparison is shown; `compare` first".into());
+                        };
+                        let letter = words
+                            .next()
+                            .and_then(|w| w.chars().next())
+                            .ok_or("compare show: name a candidate by its letter (B, C, ...)")?
+                            .to_ascii_uppercase();
+                        let attempt = state
+                            .attempt_of(letter)
+                            .ok_or_else(|| format!("compare show: no run is marked {letter}"))?
+                            .to_string();
+                        let Some(position) = state
+                            .comparison
+                            .results
+                            .iter()
+                            .skip(1)
+                            .position(|r| r.attempt_id == attempt)
+                        else {
+                            return Err(format!(
+                                "compare show: {attempt} is {}",
+                                state.role_of(&attempt)
+                            ));
+                        };
+                        state.candidate = position + 1;
+                        let pair = state.pair();
+                        if !matches!(self.view, MainView::Compare(_)) {
+                            self.view = MainView::Compare(CompareView::Estimates);
+                        }
                         self.plot_cursor = 0;
                         self.events_cursor = 0;
-                        self.details_scroll = 0;
-                        Ok(status)
+                        Ok(pair)
+                    }
+                    // One of the pair's runs on its own; the comparison stands and `compare`
+                    // (C) returns to it where it was.
+                    Some("open") => {
+                        let Some(state) = &self.comparison else {
+                            return Err("compare: no comparison is shown; `compare` first".into());
+                        };
+                        let letter = match words.next().and_then(|w| w.chars().next()) {
+                            Some(letter) => letter.to_ascii_uppercase(),
+                            None => state.candidate_letter(),
+                        };
+                        let attempt = state
+                            .attempt_of(letter)
+                            .ok_or_else(|| format!("compare open: no run is marked {letter}"))?
+                            .to_string();
+                        let project_dir = state.project.clone();
+                        let index = self
+                            .opened
+                            .iter()
+                            .position(|e| {
+                                e.project_run()
+                                    .is_some_and(|(p, a)| p == project_dir && a == attempt)
+                            })
+                            .ok_or_else(|| {
+                                format!("compare open: {attempt} is not opened in the run list")
+                            })?;
+                        let left = match self.view {
+                            MainView::Compare(view) => {
+                                Some((view, self.plot_cursor, self.events_cursor))
+                            }
+                            _ => None,
+                        };
+                        if let (Some(state), Some(left)) = (&mut self.comparison, left) {
+                            state.left_at = Some(left);
+                        }
+                        self.selected = index;
+                        self.view = MainView::Observations;
+                        self.after_selection(None, true);
+                        self.focus = Focus::Runs;
+                        Ok(format!(
+                            "opened {letter} {attempt}; the comparison stands: C (`compare`) returns to it"
+                        ))
                     }
                     Some("clear") => {
-                        self.comparison = None;
+                        let origin = self.comparison.take().map(|state| state.origin);
                         self.marks.clear();
                         if matches!(self.view, MainView::Compare(_)) {
                             self.view = MainView::Observations;
                         }
-                        Ok("comparison and marks cleared".into())
+                        // Back to the run, view and panel the comparison was started from.
+                        let Some((selected, view, focus)) = origin else {
+                            return Ok("marks cleared".into());
+                        };
+                        if selected < self.opened.len() {
+                            self.selected = selected;
+                        }
+                        self.after_selection(None, true);
+                        if self.view_available(view).is_ok() {
+                            self.view = view;
+                        }
+                        self.focus = focus;
+                        Ok(format!(
+                            "comparison and marks cleared; back to {}",
+                            self.selected_entry().map(|e| e.name()).unwrap_or_default()
+                        ))
                     }
                     Some(word @ ("estimates" | "spectrum" | "subjects")) => {
                         if self.comparison.is_none() {
@@ -1829,16 +2121,17 @@ impl App {
                         }
                         state.recorded = Some(id.clone());
                         Ok(format!(
-                            "recorded {id}{}{}",
+                            "recorded {id}{}{} in {}",
                             match write {
                                 project::ManifestWrite::Written => "",
                                 project::ManifestWrite::Identical => " (already recorded)",
                             },
-                            name.map(|n| format!(" as `{n}`")).unwrap_or_default()
+                            name.map(|n| format!(" as `{n}`")).unwrap_or_default(),
+                            state.project.join("manifests/comparisons").display()
                         ))
                     }
                     Some(other) => Err(format!(
-                        "compare: `{other}` is not estimates, spectrum, subjects, next, prev, save or clear"
+                        "compare: `{other}` is not with, estimates, spectrum, subjects, next, prev, show, open, save or clear"
                     )),
                 }
             }
@@ -1913,12 +2206,15 @@ impl App {
                     .map_err(|e| format!("decide: {e}"))?;
                 state.decided = Some(decision.decision_id.clone());
                 Ok(format!(
-                    "recorded {}: {}",
+                    "recorded {}: {} over {}, because: {}; in {}",
                     decision.decision_id,
                     match &decision.outcome {
                         Outcome::Selected { attempt_id } => format!("selected {attempt_id}"),
                         Outcome::Indeterminate => "indeterminate".into(),
-                    }
+                    },
+                    decision.comparison,
+                    decision.rationale,
+                    state.project.join("manifests/decisions").display()
                 ))
             }
             "search" => {
@@ -2302,6 +2598,15 @@ impl App {
             return;
         }
         self.dirty = true;
+        if self.actions.len() == ACTIONS_CAPACITY {
+            self.actions.pop_front();
+            self.actions_dropped += 1;
+        }
+        self.actions.push_back(action.clone());
+        if self.report.is_some() && !matches!(action, Action::Quit | Action::Resize(..)) {
+            self.handle_report(action);
+            return;
+        }
         match action {
             Action::Tick => unreachable!("handled above"),
             Action::Quit => {
@@ -2370,6 +2675,34 @@ impl App {
             Focus::Events => self.handle_events(action),
             Focus::Plot => self.handle_plot(action),
             Focus::Details => self.handle_details(action),
+        }
+    }
+
+    /// The diagnostic record's overlay: it scrolls, copies, toggles its full form and closes.
+    fn handle_report(&mut self, action: Action) {
+        let page = self.page() as u16;
+        let Some((text, full, scroll)) = &mut self.report else {
+            return;
+        };
+        match action {
+            Action::Up | Action::Char('k') => *scroll = scroll.saturating_sub(1),
+            Action::Down | Action::Char('j') => *scroll = scroll.saturating_add(1),
+            Action::PageUp => *scroll = scroll.saturating_sub(page),
+            Action::PageDown => *scroll = scroll.saturating_add(page),
+            Action::Home => *scroll = 0,
+            Action::Char('y') => {
+                self.clipboard = Some(text.clone());
+                self.set_status(
+                    "the record was sent to the clipboard (OSC 52; a terminal that refuses it copies nothing: `report PATH` writes a file)",
+                    StateKind::Neutral,
+                );
+            }
+            Action::Char('f') => {
+                let full = !*full;
+                self.report = Some((crate::diagnostic::text(self, full), full, 0));
+            }
+            Action::Escape | Action::Enter | Action::Char('q') => self.report = None,
+            _ => {}
         }
     }
 
@@ -2742,6 +3075,18 @@ impl App {
         if self.help {
             self.render_help(frame, frame_layout.body);
         }
+        if let Some((text, full, scroll)) = &self.report {
+            let title = format!(
+                " diagnostic record{} {} y copy {} f {} {} Esc closes ",
+                if *full { " (full)" } else { "" },
+                self.theme.glyph("·", "-"),
+                self.theme.glyph("·", "-"),
+                if *full { "redacted form" } else { "full form" },
+                self.theme.glyph("·", "-"),
+            );
+            let lines: Vec<Line> = text.lines().map(|l| Line::from(l.to_string())).collect();
+            self.render_overlay(frame, frame_layout.body, &title, lines, *scroll);
+        }
         self.dirty = false;
     }
 
@@ -2808,7 +3153,18 @@ impl App {
         let theme = &self.theme;
         // What is selected, what it is, whether it is valid, whose records, which view.
         let dot = theme.glyph("·", "-");
+        let pair = self
+            .comparison
+            .as_ref()
+            .filter(|_| self.strip_is_comparison())
+            .map(|state| state.pair());
         let context = match self.selected_entry() {
+            // A comparison is about its pair, whichever run the list has selected.
+            Some(_) if pair.is_some() => format!(
+                "comparison {dot} {} {dot} {}",
+                pair.unwrap_or_default(),
+                self.view.word()
+            ),
             Some(entry) => {
                 let subject = match &self.subject {
                     Some(subject) => format!(" {dot} subject {subject}"),
@@ -3038,6 +3394,9 @@ impl App {
             key("m".into(), "mark the selected run: the first mark is the reference A, the next B, ..."),
             key("C".into(), "compare the marked runs; then v cycles estimates, spectrum and subjects"),
             key("b / B".into(), "the next / previous compared candidate in the table and inspector (the plots show them all)"),
+            key("compare with".into(), "compare the reference A with the selected run"),
+            key("compare open B".into(), "one run of the pair on its own; C returns to the comparison where it was left"),
+            key("report".into(), "a diagnostic record of this screen, to show someone what happened"),
             Line::from(""),
             Line::from(Span::styled("Commands", theme.title())),
         ]);
@@ -3144,9 +3503,27 @@ impl App {
     }
 
     fn render_help(&self, frame: &mut Frame, area: Rect) {
-        let theme = &self.theme;
         let width = area.width.saturating_sub(2).clamp(1, 110);
         let lines = self.help_lines(width.saturating_sub(2) as usize);
+        let title = if self.theme.glyphs {
+            " help · ↑↓ scroll · Esc closes "
+        } else {
+            " help - up/down scroll - Esc closes "
+        };
+        self.render_overlay(frame, area, title, lines, self.help_scroll);
+    }
+
+    /// A scrollable box over the body: the help and the diagnostic record.
+    fn render_overlay(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        title: &str,
+        lines: Vec<Line>,
+        scroll: u16,
+    ) {
+        let theme = &self.theme;
+        let width = area.width.saturating_sub(2).clamp(1, 110);
         let height = area
             .height
             .saturating_sub(2)
@@ -3161,13 +3538,10 @@ impl App {
         frame.render_widget(Clear, popup);
         let visible = height.saturating_sub(2) as usize;
         let max_scroll = lines.len().saturating_sub(visible) as u16;
-        let scroll = self.help_scroll.min(max_scroll);
-        let title = if theme.glyphs {
-            " help · ↑↓ scroll · Esc closes "
-        } else {
-            " help - up/down scroll - Esc closes "
-        };
-        let block = Block::bordered().title(title).border_style(theme.accent());
+        let scroll = scroll.min(max_scroll);
+        let block = Block::bordered()
+            .title(title.to_string())
+            .border_style(theme.accent());
         frame.render_widget(
             Paragraph::new(lines).block(block).scroll((scroll, 0)),
             popup,

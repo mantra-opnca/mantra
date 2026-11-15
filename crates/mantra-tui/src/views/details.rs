@@ -704,8 +704,19 @@ fn diagnostics_lines(
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let focused = app.focus == Focus::Details;
-    let context = app.selected_entry().map(|e| e.name());
-    let block = panel("details", context, focused, &app.theme);
+    // While a comparison is shown the pane is the pair's, not the selected run's.
+    let comparison = app
+        .comparison
+        .as_ref()
+        .filter(|_| app.strip_is_comparison());
+    let (title, context) = match comparison {
+        Some(state) => (
+            "comparison",
+            Some(format!("A vs {}", state.candidate_letter())),
+        ),
+        None => ("details", app.selected_entry().map(|e| e.name())),
+    };
+    let block = panel(title, context, focused, &app.theme);
     let paragraph = Paragraph::new(lines(app))
         .block(block)
         .wrap(Wrap { trim: false })

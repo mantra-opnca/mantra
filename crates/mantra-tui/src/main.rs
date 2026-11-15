@@ -254,6 +254,14 @@ where
             action_name = format!("{action:?}");
             let was_tick = action == Action::Tick;
             app.handle(action);
+            // The diagnostic record's copy: the terminal's clipboard, where it accepts OSC 52.
+            if let Some(text) = app.clipboard.take() {
+                if !headless {
+                    let mut stdout = io::stdout();
+                    let _ = write!(stdout, "{}", mantra_tui::diagnostic::osc52(&text));
+                    let _ = stdout.flush();
+                }
+            }
             if was_tick && !app.dirty {
                 measure.idle();
                 if headless {

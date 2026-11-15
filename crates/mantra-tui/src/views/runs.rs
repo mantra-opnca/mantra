@@ -38,7 +38,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                 theme.state_span(kind, &status),
             ];
             if let Some(letter) = app.mark_letter(index) {
-                first.push(Span::styled(format!("  {letter}"), theme.accent()));
+                // The mark with its role: the reference, the candidate the comparison shows,
+                // or another candidate.
+                first.push(Span::styled(
+                    format!("  {letter} {}", app.mark_role(index)),
+                    theme.accent(),
+                ));
             }
             let counts = match (entry.warnings_count(), entry.failures_count()) {
                 (0, 0) => String::new(),

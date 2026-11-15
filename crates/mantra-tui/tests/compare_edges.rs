@@ -205,7 +205,10 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     select(&mut app, "import-20261018-163000-0001");
     run(&mut app, "mark", "");
     let error = app.run_command("compare", "").unwrap_err();
-    assert!(error.contains("mark two project runs first"), "{error}");
+    assert!(
+        error.contains("one run is marked; mark a candidate too"),
+        "{error}"
+    );
     // The command's own count, past the palette's availability.
     app.marks.push((project_dir.clone(), "nobody".into()));
     app.marks.pop();
@@ -352,7 +355,10 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
         assert!(error.contains(expect), "decide {argument}: {error}");
     }
     let error = app.run_command("compare", "bogus").unwrap_err();
-    assert!(error.contains("is not estimates, spectrum"), "{error}");
+    assert!(
+        error.contains("is not with, estimates, spectrum"),
+        "{error}"
+    );
     assert!(run(&mut app, "decide", "indeterminate not yet").contains("indeterminate"));
     // A letter is the mark, whichever candidate the table shows.
     assert!(run(&mut app, "decide", "C the one without a report")
