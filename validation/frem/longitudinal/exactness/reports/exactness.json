@@ -23,8 +23,10 @@
       "omega_log_cholesky_3_3",
       "omega_log_cholesky_4_4"
     ],
+    "hessian_differences": "implicit_adjoint_gradient",
+    "largest_adjoint_closure_gradient_difference": 3.0390119111736793e-05,
     "largest_gradient_relative_error": 7.25305989567871e-06,
-    "largest_hessian_error_over_scale": 2.336975406947813e-06,
+    "largest_hessian_error_over_scale": 3.4430300093788366e-06,
     "model": "weight_pk_frem",
     "step": 1e-05,
     "subjects": 8

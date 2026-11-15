@@ -21,8 +21,10 @@
 //!   against the simulator's smoothed switch, and its exact-switch twin against the exact switch,
 //!   across nine infusion boundaries and weights asynchronous with the samples; and how far the
 //!   smoothing moves the simulator's own truth;
-//! - **derivatives**: the dense Laplace closure's gradient and Hessian on the coupled nonlinear
-//!   weight/PK model against central differences of the engine's objective;
+//! - **derivatives**: the dense Laplace closure's gradient on the coupled nonlinear weight/PK
+//!   model against central differences of the engine's objective, and its Hessian against central
+//!   differences of the implicit adjoint gradient, which is held to the closure's gradient at the
+//!   point (issue #333: differencing the closure itself made this the run's slowest node);
 //! - **overlap**: the pathway-overlap statistic of a flat trajectory (an exact null) and of one
 //!   with a random slope, and the flat one's refusal;
 //! - **identification**: the efficient information of a measurement-only trajectory's variance
@@ -367,15 +369,34 @@ fn derivatives_section() -> Value {
             .unwrap()
     };
     let point = theta(&plan);
-    let closure = |p: &ExecutableModelPlan| {
+    let (gradient, hessian) =
         mantra_information::population_laplace_nll_implicit_function_theorem_closure(
+            &plan,
+            &pop,
+            &policy(),
+        )
+        .unwrap();
+    // The Hessian's columns are differenced from the implicit adjoint gradient, a separate
+    // algorithm from the closure's (one adjoint solve per subject, no population Hessian), whose
+    // value at the point is held to the closure's own gradient. The two differ by the integrator's
+    // error, the closure's derivatives coming from a higher-order solve than the adjoint's.
+    let adjoint = |p: &ExecutableModelPlan| {
+        let result = mantra_information::population_laplace_nll_implicit_adjoint_gradient(
             p,
             &pop,
             &policy(),
         )
-        .unwrap()
+        .unwrap();
+        assert!(
+            result.failed_subjects.is_empty() && result.unconverged_subjects.is_empty(),
+            "the adjoint gradient left subjects out: {:?} failed, {:?} unconverged",
+            result.failed_subjects,
+            result.unconverged_subjects
+        );
+        result.gradient.gradient
     };
-    let (gradient, hessian) = closure(&plan);
+    let at_point = adjoint(&plan);
+    assert_eq!(at_point.parameters, gradient.gradient.parameters);
     let objective = |t: &[f64]| {
         evaluate_population(&at(t), &pop, &policy())
             .unwrap()
@@ -390,17 +411,19 @@ fn derivatives_section() -> Value {
         .flatten()
         .fold(0.0f64, |a, b| a.max(b.abs()));
     let mut worst_gradient = 0.0f64;
+    let mut worst_adjoint = 0.0f64;
     let mut worst_hessian = 0.0f64;
     for i in 0..point.len() {
+        let closure_i = gradient.gradient.values[i];
+        worst_adjoint =
+            worst_adjoint.max((at_point.values[i] - closure_i).abs() / closure_i.abs().max(1.0));
         let (mut plus, mut minus) = (point.clone(), point.clone());
         plus[i] += h;
         minus[i] -= h;
         let fd = (objective(&plus) - objective(&minus)) / (2.0 * h);
-        worst_gradient = worst_gradient.max(
-            (fd - gradient.gradient.values[i]).abs() / gradient.gradient.values[i].abs().max(1.0),
-        );
-        let gp = closure(&at(&plus)).0.gradient.values;
-        let gm = closure(&at(&minus)).0.gradient.values;
+        worst_gradient = worst_gradient.max((fd - closure_i).abs() / closure_i.abs().max(1.0));
+        let gp = adjoint(&at(&plus)).values;
+        let gm = adjoint(&at(&minus)).values;
         for j in 0..point.len() {
             let fd = (gp[j] - gm[j]) / (2.0 * h);
             worst_hessian =
@@ -409,7 +432,9 @@ fn derivatives_section() -> Value {
     }
     json!({"model": "weight_pk_frem", "subjects": pop.subjects.len(),
            "coordinates": gradient.gradient.parameters, "step": h,
+           "hessian_differences": "implicit_adjoint_gradient",
            "largest_gradient_relative_error": worst_gradient,
+           "largest_adjoint_closure_gradient_difference": worst_adjoint,
            "largest_hessian_error_over_scale": worst_hessian})
 }
 

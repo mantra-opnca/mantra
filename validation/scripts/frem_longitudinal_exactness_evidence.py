@@ -79,7 +79,8 @@ TOLERANCES = {
     "prediction: mean": 1e-8, "prediction: variance (4000 draws)": 0.1,
     "integration: weight": 1e-6, "integration: concentration": 1e-5,
     "integration: weight, exact switch": 1e-6, "integration: concentration, exact switch": 1e-5,
-    "derivatives: gradient": 1e-4, "derivatives: Hessian": 1e-4,
+    "derivatives: gradient": 1e-4, "derivatives: adjoint gradient": 1e-4,
+    "derivatives: Hessian": 1e-4,
 }
 
 
@@ -99,6 +100,8 @@ def checks(r):
         "integration: concentration, exact switch":
             r["integration"]["exact_switch"]["largest_concentration_relative_error"],
         "derivatives: gradient": r["derivatives"]["largest_gradient_relative_error"],
+        "derivatives: adjoint gradient":
+            r["derivatives"]["largest_adjoint_closure_gradient_difference"],
         "derivatives: Hessian": r["derivatives"]["largest_hessian_error_over_scale"],
     }
 

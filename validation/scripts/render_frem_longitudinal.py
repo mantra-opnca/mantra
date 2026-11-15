@@ -101,6 +101,10 @@ def exactness_blocks(r):
         need(c <= 1e-5, f"the {label} package's concentration is off the independent integration")
     d = r["derivatives"]
     need(d["largest_gradient_relative_error"] <= 1e-4, "the closure's gradient is off")
+    need(d["largest_adjoint_closure_gradient_difference"] <= 1e-4,
+         "the adjoint gradient is off the closure's")
+    need(d["hessian_differences"] == "implicit_adjoint_gradient",
+         "the page states the Hessian is differenced from the adjoint gradient")
     need(d["largest_hessian_error_over_scale"] <= 1e-4, "the closure's Hessian is off")
     blocks["integration"] = table(
         ["check", "subjects", "records or coordinates", "largest error"],
@@ -114,7 +118,9 @@ def exactness_blocks(r):
           str(i["records"]), g(x["largest_concentration_relative_error"], ".2g")],
          ["closure gradient against central differences (relative)", str(d["subjects"]),
           str(len(d["coordinates"])), g(d["largest_gradient_relative_error"], ".2g")],
-         ["closure Hessian against differences of the gradient (over its largest entry)",
+         ["implicit adjoint gradient against the closure's (relative)", str(d["subjects"]),
+          str(len(d["coordinates"])), g(d["largest_adjoint_closure_gradient_difference"], ".2g")],
+         ["closure Hessian against differences of the adjoint gradient (over its largest entry)",
           str(d["subjects"]), str(len(d["coordinates"])), g(d["largest_hessian_error_over_scale"], ".2g")]])
     sim = r["simulator"]
     need(sim["smoothing"]["relative"] <= 1e-3,

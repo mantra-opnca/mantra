@@ -76,10 +76,15 @@ random effect.
   engine's default relative tolerance of `1e-8` accumulates over a week of integration, and to
   `1e-5` in concentration. Weights are asynchronous with the concentration samples, and every
   infusion boundary is a breakpoint.
-- **The derivatives.** The dense Laplace closure's gradient and Hessian over every chart
-  coordinate are compared with central differences of the engine's own objective and gradient,
-  at a step of `1e-5`. These derivatives pass through the coupled dynamics, the measurement-error
-  parameter and the Laplace term.
+- **The derivatives.** The dense Laplace closure's gradient over every chart coordinate is
+  compared with central differences of the engine's own objective, and its Hessian with central
+  differences of the implicit adjoint gradient, at a step of `1e-5`. The adjoint is a separate
+  algorithm (one adjoint solve per subject, no population Hessian) and is held to the closure's
+  gradient at the point. The two differ by the integrator's error, since the closure's derivatives
+  come from a higher-order solve than the adjoint's, and the difference shrinks with the
+  integrator's tolerance. The adjoint is differenced rather than the closure itself because one
+  closure on this model costs about seven adjoint gradients (issue #333). These derivatives pass through the
+  coupled dynamics, the measurement-error parameter and the Laplace term.
 
 <!-- integration:start -->
 | check | subjects | records or coordinates | largest error |
@@ -89,7 +94,8 @@ random effect.
 | weight, exact switch, against scipy DOP853 (relative) | 8 | 168 | 2e-07 |
 | concentration, exact switch, against scipy DOP853 (relative) | 8 | 168 | 4.1e-07 |
 | closure gradient against central differences (relative) | 8 | 21 | 7.3e-06 |
-| closure Hessian against differences of the gradient (over its largest entry) | 8 | 21 | 2.3e-06 |
+| implicit adjoint gradient against the closure's (relative) | 8 | 21 | 3e-05 |
+| closure Hessian against differences of the adjoint gradient (over its largest entry) | 8 | 21 | 3.4e-06 |
 <!-- integration:end -->
 
 The model makes two approximations of the paper, which the simulator measures on the same eight
