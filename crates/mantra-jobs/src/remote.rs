@@ -177,3 +177,32 @@ pub fn record_observation(dir: &Path, observation: &RemoteObservation) -> std::i
     file.write_all(line.as_bytes())?;
     file.sync_all()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RemoteState;
+
+    #[test]
+    fn every_remote_state_has_its_own_word() {
+        let all = [
+            RemoteState::Queued,
+            RemoteState::Running,
+            RemoteState::Ended,
+            RemoteState::Absent,
+            RemoteState::Unreachable,
+            RemoteState::Unknown,
+        ];
+        let words: Vec<&str> = all.iter().map(|s| s.word()).collect();
+        assert_eq!(
+            words,
+            [
+                "queued",
+                "running",
+                "ended",
+                "absent",
+                "unreachable",
+                "unknown"
+            ]
+        );
+    }
+}

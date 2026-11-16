@@ -5280,12 +5280,14 @@ impl App {
         scroll: u16,
     ) {
         let theme = &self.theme;
-        let width = area.width.saturating_sub(2).clamp(1, 110);
+        // Never larger than the screen, however small the terminal is.
+        let width = area.width.saturating_sub(2).clamp(1, 110).min(area.width);
         let height = area
             .height
             .saturating_sub(2)
             .min(lines.len() as u16 + 2)
-            .max(3);
+            .max(3)
+            .min(area.height);
         let popup = Rect::new(
             area.x + (area.width - width) / 2,
             area.y + (area.height - height) / 2,

@@ -9,6 +9,8 @@ use mantra_tui::action::Action;
 use mantra_tui::agent::{AgentConfig, ProposalStatus};
 use mantra_tui::theme::Theme;
 use mantra_tui::{App, MainView};
+use ratatui::backend::TestBackend;
+use ratatui::Terminal;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -194,6 +196,57 @@ fn a_broken_failing_or_hung_agent_is_said_so_and_leaves_the_workspace_as_it_was(
         missing.status.contains("did not start"),
         "{}",
         missing.status
+    );
+}
+
+fn draw(app: &mut App) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(160, 50)).unwrap();
+    terminal.draw(|frame| app.render(frame)).unwrap();
+    mantra_tui::screen_lines(terminal.backend().buffer()).join("\n")
+}
+
+#[test]
+fn the_agent_page_says_what_it_waits_for_and_shows_the_answer_with_each_proposals_effect() {
+    // No agent configured: the page says how to configure one.
+    let mut none = workspace(None);
+    none.view = MainView::Agent;
+    let page = draw(&mut none);
+    assert!(
+        page.contains("no agent: start the workspace with --agent CMD"),
+        "{page}"
+    );
+
+    // An agent, no question yet: the page says how to ask.
+    let mut app = workspace(Some(&fake_agent()));
+    app.view = MainView::Agent;
+    let page = draw(&mut app);
+    assert!(
+        page.contains("no question asked: `@TEXT` in the palette asks the agent"),
+        "{page}"
+    );
+
+    // Waiting: the question, and how to stop it.
+    ask(&mut app, "hang forever");
+    let page = draw(&mut app);
+    assert!(page.contains("asked fake-agent: hang forever"), "{page}");
+    assert!(
+        page.contains("waiting for its answer; Esc stops it"),
+        "{page}"
+    );
+    app.handle(Action::Escape);
+    assert!(app.agent_waiting.is_none());
+
+    // Answered: the message, each proposal with its effect, and the refused ones by name.
+    ask(&mut app, "propose a fit");
+    answered(&mut app, Duration::from_secs(30));
+    app.view = MainView::Agent;
+    let page = draw(&mut app);
+    assert!(page.contains("5 proposals"), "{page}");
+    assert!(page.contains("1. fit --max-iterations 2"), "{page}");
+    assert!(page.contains("it submits a job"), "{page}");
+    assert!(
+        page.contains("refused: `rm` is not a workspace command"),
+        "{page}"
     );
 }
 

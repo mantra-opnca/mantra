@@ -1105,9 +1105,9 @@ fn open_bundle_from(
             None
         }
     });
-    // A `simulate` bundle's report is its `report` artifact; any other command's `report`
-    // artifact is left alone by its schema.
-    let simulation = artifact("report").and_then(|p| match read_value(&p) {
+    // A `simulate` bundle's report is its `simulation_report` artifact, read only when its
+    // schema is the simulation report's.
+    let simulation = artifact("simulation_report").and_then(|p| match read_value(&p) {
         Ok(value)
             if value.get("schema_version").and_then(|s| s.as_str())
                 == Some(SIMULATION_REPORT_SCHEMA) =>

@@ -211,6 +211,56 @@ fn reports_that_do_not_parse_a_fit_with_failures_and_unavailable_residuals_are_s
 }
 
 #[test]
+fn a_simulate_bundle_written_by_the_cli_opens_with_its_simulation() {
+    // The kind `simulate --bundle` writes (`simulation_report`), not a guess at it: a bundle the
+    // workspace read with another kind opened valid, with no simulation and no problem named.
+    let dir = scratch("simulate-bundle");
+    let bundle = dir.join("bundle");
+    let s = |p: PathBuf| p.display().to_string();
+    let capture = mantra_tui::draft::Capture::default();
+    mantra_cli::run_args(
+        [
+            "mantra".to_string(),
+            "simulate".into(),
+            s(root().join("fixtures/one_compartment_oral.model.json")),
+            s(root().join("fixtures/one_compartment_oral.events.json")),
+            "--seed".into(),
+            "7".into(),
+            "--replicates".into(),
+            "3".into(),
+            "--bundle".into(),
+            s(bundle.clone()),
+        ],
+        &capture,
+    )
+    .unwrap();
+    let app = app(vec![bundle]);
+    let entry = app.selected_entry().unwrap();
+    assert_eq!(entry.status_word(), "completed");
+    let simulation = entry.simulation().expect("the bundle's simulation is read");
+    assert_eq!(simulation.provenance.replicates, 3);
+    match entry {
+        Opened::Bundle(b) => assert!(b.problems.is_empty(), "{:?}", b.problems),
+        _ => panic!("a bundle opens as a bundle"),
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_overlay_on_a_screen_smaller_than_it_fits_the_screen() {
+    // The help and report overlays are at least three rows: on a two-row or empty screen they
+    // are cut to the screen, never placed past it.
+    let mut app = app(vec![golden()]);
+    app.handle(Action::FocusNext);
+    app.handle(Action::Char('?'));
+    for (width, height) in [(80, 2), (1, 1), (0, 0)] {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        assert_eq!(terminal.backend().buffer().area.height, height);
+    }
+}
+
+#[test]
 fn a_bundle_carrying_a_simulation_report_and_a_broken_diagnostics_file_opens_both_by_name() {
     let dir = scratch("bundle");
     let bundle = dir.join("bundle");
@@ -225,7 +275,7 @@ fn a_bundle_carrying_a_simulation_report_and_a_broken_diagnostics_file_opens_bot
         serde_json::from_slice(&fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
     let template = manifest["artifacts"][0].clone();
     let mut report = template.clone();
-    report["kind"] = json!("report");
+    report["kind"] = json!("simulation_report");
     report["path"] = json!("report.json");
     manifest["artifacts"].as_array_mut().unwrap().push(report);
     fs::write(

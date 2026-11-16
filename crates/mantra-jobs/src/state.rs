@@ -253,3 +253,15 @@ pub fn local_hostname() -> String {
         .filter(|h| !h.is_empty())
         .unwrap_or_else(|| "localhost".to_string())
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    #[test]
+    fn a_process_of_another_user_is_alive_and_a_free_pid_is_not() {
+        // pid 1 always exists; to anyone but root it is another user's (EPERM).
+        assert_eq!(super::alive(1), Some(true));
+        assert_eq!(super::alive(std::process::id()), Some(true));
+        // The largest pid the kernel would never hand out.
+        assert_eq!(super::alive(i32::MAX as u32), Some(false));
+    }
+}
