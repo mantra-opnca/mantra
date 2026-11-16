@@ -1,0 +1,32 @@
+{
+  "accepted_except_submit": [
+    {
+      "argument": "--max-iterations 5",
+      "command": "fit",
+      "proposal": 1,
+      "ran": true,
+      "status": "accepted proposal 1 (`fit --max-iterations 5`): fit: previewed; the request is ready: `submit` submits it"
+    }
+  ],
+  "agent": "agents/claude-sonnet (claude -p --model sonnet, no tools)",
+  "message": "The model and events are opened and selected, so a fit request can be prepared now. I put the iteration cap on the `fit` command. `submit` stays unavailable until that request exists, so it comes second. Accept `fit` first and check the preview, which shows every setting and anything the CLI would refuse. Then accept `submit` to start the detached job. Nothing has run yet.",
+  "proposals": [
+    {
+      "argument": "--max-iterations 5",
+      "command": "fit",
+      "rationale": "Prepares a fit request for the selected model and events with the iteration limit set to 5. Its preview shows the objective and optimizer the CLI resolves by default.",
+      "status": "pending"
+    },
+    {
+      "argument": "",
+      "command": "submit",
+      "rationale": "Submits the prepared request as a detached job and opens its monitor. It only becomes available once the fit request exists.",
+      "status": "pending"
+    }
+  ],
+  "question": "Fit this model to these data with at most 5 iterations, then submit it.",
+  "request_page_objective": "LaplaceContinuous",
+  "schema_version": "mantra.validation-report/tui-agent",
+  "head": "8a6a0cb68238f721f92b627cb22a45d89ce7ed41",
+  "working_tree_dirty": false
+}

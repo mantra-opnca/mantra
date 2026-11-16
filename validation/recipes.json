@@ -1484,6 +1484,13 @@
    ],
    "seconds": 333.7
   },
+  "tui-agent": {
+   "head": "8a6a0cb68238f721f92b627cb22a45d89ce7ed41",
+   "reports": [
+    "validation/tui/reports/agent_session.json"
+   ],
+   "seconds": 23.3
+  },
   "tui-stage0-measure": {
    "head": "5ee21e21bafdf625e96720a8b6fc4ea34aeec3b9",
    "reports": [
