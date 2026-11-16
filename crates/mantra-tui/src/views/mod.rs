@@ -99,6 +99,55 @@ pub fn clip(text: &str, width: usize) -> String {
     }
 }
 
+/// `text` in lines of at most `width` columns, broken after a `/` or at a space where it can be,
+/// so a path is never cut inside a name; a continuation keeps the line's indent plus two.
+pub fn wrap_at_separators(text: &str, width: usize) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    if width < 8 || chars.len() <= width {
+        return vec![text.to_string()];
+    }
+    let indent = chars
+        .iter()
+        .take_while(|c| **c == ' ')
+        .count()
+        .min(width / 2)
+        + 2;
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut first = true;
+    while start < chars.len() {
+        let room = if first { width } else { width - indent };
+        let rest = &chars[start..];
+        if rest.len() <= room {
+            out.push(rest.iter().collect::<String>());
+            break;
+        }
+        // The last separator inside the room; none, and the line is cut at the room.
+        let cut = (1..=room)
+            .rev()
+            .find(|&i| matches!(rest[i - 1], '/' | ' ') && i > room / 3)
+            .unwrap_or(room);
+        let piece: String = rest[..cut].iter().collect();
+        out.push(piece.trim_end().to_string());
+        start += cut;
+        while start < chars.len() && chars[start] == ' ' {
+            start += 1;
+        }
+        first = false;
+    }
+    let pad = " ".repeat(indent);
+    out.iter()
+        .enumerate()
+        .map(|(i, line)| {
+            if i == 0 {
+                line.clone()
+            } else {
+                format!("{pad}{line}")
+            }
+        })
+        .collect()
+}
+
 pub fn empty_style() -> Style {
     Style::default()
 }

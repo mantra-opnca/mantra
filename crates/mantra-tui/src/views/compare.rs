@@ -51,7 +51,10 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
     let letter = state.candidate_letter();
     match view {
         CompareView::Estimates => {
+            // Names and values whole: the standard deviations and RSEs are in the selected
+            // row's line under the table, which has the room for them.
             let mut rows = Vec::new();
+            let dash = || Cell::from("—");
             for parameter in &reference.parameters {
                 let other =
                     candidate.and_then(|c| c.parameters.iter().find(|p| p.id == parameter.id));
@@ -59,18 +62,14 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                 rows.push(CompareRow {
                     subject: None,
                     cells: vec![
-                        Cell::from(clip(&app.shown(&parameter.id), 34)),
-                        Cell::from(Span::styled(short_kind(&parameter.kind), theme.dim())),
+                        Cell::from(app.shown(&parameter.id)),
                         Cell::from(fmt_num(parameter.estimate)),
-                        Cell::from(opt(parameter.standard_deviation)),
-                        Cell::from(opt(parameter.rse_percent)),
                         Cell::from(opt(other.map(|o| o.estimate))),
-                        Cell::from(opt(other.and_then(|o| o.standard_deviation))),
-                        Cell::from(opt(other.and_then(|o| o.rse_percent))),
-                        Cell::from(match delta {
-                            Some(d) => format!("{d:+.1}"),
-                            None => "—".into(),
-                        }),
+                        Cell::from(opt(other.map(|o| o.estimate - parameter.estimate))),
+                        match delta {
+                            Some(d) => Cell::from(format!("{d:+.1}")),
+                            None => dash(),
+                        },
                     ],
                 });
             }
@@ -83,15 +82,11 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                     rows.push(CompareRow {
                         subject: None,
                         cells: vec![
-                            Cell::from(clip(&app.shown(&parameter.id), 34)),
-                            Cell::from(Span::styled(short_kind(&parameter.kind), theme.dim())),
-                            Cell::from("—"),
-                            Cell::from("—"),
-                            Cell::from("—"),
+                            Cell::from(app.shown(&parameter.id)),
+                            dash(),
                             Cell::from(fmt_num(parameter.estimate)),
-                            Cell::from(opt(parameter.standard_deviation)),
-                            Cell::from(opt(parameter.rse_percent)),
-                            Cell::from("—"),
+                            dash(),
+                            dash(),
                         ],
                     });
                 }
@@ -99,24 +94,16 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
             (
                 vec![
                     "parameter".into(),
-                    "kind".into(),
                     "A estimate".into(),
-                    "A sd".into(),
-                    "A rse%".into(),
                     format!("{letter} estimate"),
-                    format!("{letter} sd"),
-                    format!("{letter} rse%"),
+                    format!("{letter}−A"),
                     format!("{letter}−A %"),
                 ],
                 vec![
-                    Constraint::Min(26),
-                    Constraint::Length(8),
+                    Constraint::Min(20),
                     Constraint::Length(11),
-                    Constraint::Length(10),
-                    Constraint::Length(7),
                     Constraint::Length(11),
-                    Constraint::Length(10),
-                    Constraint::Length(7),
+                    Constraint::Length(11),
                     Constraint::Length(8),
                 ],
                 rows,
@@ -287,10 +274,19 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .take(end - start)
         .map(|r| Row::new(r.cells))
         .collect();
+    // The selected row in full where the table cuts it.
+    let block = match estimate_detail(app) {
+        Some(detail) => block.title_bottom(Line::from(Span::styled(
+            format!(" {} ", clip(&detail, area.width.saturating_sub(4) as usize)),
+            theme.accent(),
+        ))),
+        None => block,
+    };
     let table = Table::new(table_rows, widths)
         .header(Row::new(header).style(theme.dim()))
         .block(block)
         .column_spacing(1)
+        .highlight_symbol(theme.glyph("▸ ", "> "))
         .row_highlight_style(if focused {
             theme.accent().add_modifier(Modifier::REVERSED)
         } else {
@@ -298,6 +294,83 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         });
     let mut state = TableState::default().with_selected(Some(cursor - start));
     frame.render_stateful_widget(table, area, &mut state);
+}
+
+/// The selected estimate in full: its name and kind, each run's estimate with its standard
+/// deviation and RSE, and the difference in the reference's standard deviations.
+pub fn estimate_detail(app: &App) -> Option<String> {
+    let state = app.comparison.as_ref()?;
+    if app.view != MainView::Compare(CompareView::Estimates) {
+        return None;
+    }
+    let reference = &state.comparison.results[0];
+    let candidate = state.candidate_result();
+    let letter = state.candidate_letter();
+    let mut ids: Vec<&str> = reference.parameters.iter().map(|p| p.id.as_str()).collect();
+    if let Some(candidate) = candidate {
+        ids.extend(
+            candidate
+                .parameters
+                .iter()
+                .filter(|p| !reference.parameters.iter().any(|r| r.id == p.id))
+                .map(|p| p.id.as_str()),
+        );
+    }
+    let id = *ids.get(app.events_cursor.min(ids.len().checked_sub(1)?))?;
+    let a = reference.parameters.iter().find(|p| p.id == id);
+    let b = candidate.and_then(|c| c.parameters.iter().find(|p| p.id == id));
+    let one = |p: Option<&mantra_api::project::comparison::ParameterEstimate>| match p {
+        Some(p) => format!(
+            "{}{}{}",
+            precise(p.estimate),
+            p.standard_deviation
+                .map(|sd| format!(" sd {}", fmt_num(sd)))
+                .unwrap_or_default(),
+            p.rse_percent
+                .map(|r| format!(" ({}%)", fmt_num(r)))
+                .unwrap_or_default()
+        ),
+        None => "—".into(),
+    };
+    let kind = a.or(b).map(|p| short_kind(&p.kind)).unwrap_or_default();
+    let in_sd = match (a, b) {
+        (Some(a), Some(b)) => a
+            .standard_deviation
+            .filter(|sd| *sd > 0.0)
+            .map(|sd| format!(", {:+.2} A sd", (b.estimate - a.estimate) / sd))
+            .unwrap_or_default(),
+        _ => String::new(),
+    };
+    Some(format!(
+        "{} ({kind}): A {} {} {letter} {}{in_sd}",
+        app.shown(id),
+        one(a),
+        app.theme.glyph("·", "-"),
+        one(b)
+    ))
+}
+
+/// Six significant figures: more than the table's four decimals, short enough for one line.
+fn precise(value: f64) -> String {
+    let magnitude = value.abs();
+    if !value.is_finite() || magnitude == 0.0 {
+        return fmt_num(value);
+    }
+    if !(1e-3..1e6).contains(&magnitude) {
+        return format!("{value:.5e}");
+    }
+    // Five decimals at one, one fewer per power of ten above it, one more per power below.
+    let (mut scaled, mut decimals) = (magnitude, 5_i32);
+    while scaled >= 10.0 {
+        scaled /= 10.0;
+        decimals -= 1;
+    }
+    while scaled < 1.0 {
+        scaled *= 10.0;
+        decimals += 1;
+    }
+    let decimals = decimals.max(0) as usize;
+    format!("{value:.decimals$}")
 }
 
 pub fn verdict_word(ranking: &RankingVerdict) -> &'static str {
@@ -378,20 +451,37 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
             theme,
         ));
     }
+    // Commensurate is about definitions, never convergence: a run that did not converge is
+    // named on the same line, so the check mark is not read as "fine".
+    let unconverged: Vec<&str> = [("A", Some(reference)), (letter.as_str(), candidate)]
+        .into_iter()
+        .filter_map(|(l, r)| r.filter(|r| !r.converged).map(|_| l))
+        .collect();
+    let caveat = |word: &str| -> Vec<Span<'static>> {
+        let mut spans = vec![theme.state_span(kind_of_status(word), word)];
+        if word == "commensurate" && !unconverged.is_empty() {
+            spans.push(Span::styled(
+                format!(
+                    "  {} but {} did not converge",
+                    theme.glyph("△", "!"),
+                    unconverged.join(" and ")
+                ),
+                theme.state(StateKind::Warn),
+            ));
+        }
+        spans
+    };
     let ranking = verdict_word(&comparison.ranking);
-    out.push(kv_styled(
-        "ranking",
-        theme.state_span(kind_of_status(ranking), ranking),
-        KEY,
-        theme,
-    ));
+    let mut line = vec![Span::styled(format!("{:<KEY$} ", "ranking"), theme.dim())];
+    line.extend(caveat(ranking));
+    out.push(Line::from(line));
     let uncertainty = uncertainty_word(&comparison.uncertainty);
-    out.push(kv_styled(
-        "uncertainty",
-        theme.state_span(kind_of_status(uncertainty), uncertainty),
-        KEY,
-        theme,
-    ));
+    let mut line = vec![Span::styled(
+        format!("{:<KEY$} ", "uncertainty"),
+        theme.dim(),
+    )];
+    line.extend(caveat(uncertainty));
+    out.push(Line::from(line));
     out.push(Line::from(Span::styled(
         "commensurate: same data cut, objective, likelihood and definitions; it says nothing of convergence",
         theme.dim(),
@@ -417,11 +507,14 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
             theme.state(crate::theme::StateKind::Warn),
         )));
     }
+    // The counts include the reference: it is the first run compared.
+    let others = comparison.counts.candidates.saturating_sub(1);
     out.push(kv(
-        "candidates",
+        "runs",
         format!(
-            "{} ({} compared, {} failed, {} indeterminate)",
+            "{} (A and {others} candidate{}): {} compared, {} failed, {} indeterminate",
             comparison.counts.candidates,
+            if others == 1 { "" } else { "s" },
             comparison.counts.compared,
             comparison.counts.failed,
             comparison.counts.indeterminate
@@ -433,18 +526,49 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         "record",
         match &state.recorded {
             Some(id) => format!("{} (recorded)", short_hash(id)),
-            None => "not recorded: `compare save [NAME]`".into(),
+            None => "not recorded yet".into(),
         },
         KEY,
         theme,
     ));
-    if let Some(id) = &state.decided {
-        out.push(kv(
-            "decision",
-            format!("{} (recorded)", short_hash(id)),
-            KEY,
-            theme,
-        ));
+    match (&state.decided, &state.decided_detail) {
+        (Some(id), detail) => {
+            out.push(kv_styled(
+                "decision",
+                Span::styled(
+                    format!(
+                        "{} (recorded){}",
+                        short_hash(id),
+                        detail
+                            .as_ref()
+                            .map(|(outcome, _)| format!(": {outcome}"))
+                            .unwrap_or_default()
+                    ),
+                    theme.state(StateKind::Ok),
+                ),
+                KEY,
+                theme,
+            ));
+            if let Some((_, rationale)) = detail {
+                out.push(kv("because", rationale.clone(), KEY, theme));
+            }
+            out.push(kv(
+                "in",
+                state
+                    .project
+                    .join("manifests/decisions")
+                    .display()
+                    .to_string(),
+                KEY,
+                theme,
+            ));
+        }
+        (None, _) => out.push(Line::from(Span::styled(
+            format!(
+                "`decide A|{letter}|indeterminate RATIONALE` records a verdict (and the comparison with it); `compare save [NAME]` records the comparison alone"
+            ),
+            theme.dim(),
+        ))),
     }
     let earlier = std::fs::read_dir(state.project.join("manifests/decisions"))
         .map(|entries| entries.flatten().count())
@@ -454,7 +578,7 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         out.push(kv(
             "earlier",
             format!(
-                "{earlier} decision(s) already in this project: `project ls --project {} --kind decisions`",
+                "{earlier} earlier decision(s) in this project; `project ls --project {} --kind decisions` lists them",
                 state.project.display()
             ),
             KEY,
@@ -770,8 +894,17 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     for (letter, result) in &runs {
         match &result.spectrum {
             Some(s) => {
+                // A report is qualified only for a converged fit whose metric has full rank:
+                // name the reason that applies, never the metric's outcome as if it were one.
                 let word = if s.qualified {
                     "qualified".to_string()
+                } else if !result.converged {
+                    format!(
+                        "not qualified: the fit did not converge (metric {})",
+                        s.outcome.replace('_', " ")
+                    )
+                } else if s.outcome == "positive_definite" {
+                    "not qualified (metric positive definite; the run's uncertainty report names why)".to_string()
                 } else {
                     format!("not qualified: metric {}", s.outcome.replace('_', " "))
                 };

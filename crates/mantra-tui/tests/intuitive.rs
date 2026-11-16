@@ -100,9 +100,9 @@ fn the_palette_fills_the_highlighted_command_before_it_runs() {
     app.handle(Action::Enter);
     assert!(app.status.starts_with("re-read"), "{}", app.status);
     app.palette.clear();
-    // A row beyond the list says so.
+    // A row beyond the list says so (the list is shown: Ctrl+P).
     app.palette.clear();
-    app.refresh_palette();
+    app.handle(Action::FocusPalette);
     app.handle(Action::Char('9'));
     assert!(app.status.contains("no suggestion 9"), "{}", app.status);
     // The ghost text shows what Enter fills in.

@@ -245,13 +245,16 @@ impl Term for Tmux {
 struct Kitty {
     socket: String,
     site: Site,
+    /// The kitty process this harness started: closing its window leaves it running (and
+    /// holding its memory), so `stop` ends it.
+    pid: u32,
 }
 
 impl Kitty {
     fn start(site: Site) -> Result<Self, String> {
         let socket = format!("/tmp/mantra-tui-kitty-{}.sock", std::process::id());
         let _ = std::fs::remove_file(&socket);
-        Command::new("/Applications/kitty.app/Contents/MacOS/kitty")
+        let pid = Command::new("/Applications/kitty.app/Contents/MacOS/kitty")
             .args([
                 "--single-instance=no",
                 "-o",
@@ -274,8 +277,9 @@ impl Kitty {
                 "/bin/sh",
             ])
             .spawn()
-            .map_err(|e| format!("kitty: {e}"))?;
-        let term = Self { socket, site };
+            .map_err(|e| format!("kitty: {e}"))?
+            .id();
+        let term = Self { socket, site, pid };
         wait_for(
             &term,
             |s| !s.trim().is_empty(),
@@ -353,6 +357,8 @@ impl Term for Kitty {
     }
     fn stop(&self) {
         let _ = self.kitten(&["close-window"]);
+        let _ = Command::new("kill").arg(self.pid.to_string()).status();
+        let _ = std::fs::remove_file(&self.socket);
     }
 }
 
@@ -459,12 +465,20 @@ impl Term for ITerm {
         // What a terminal sends for a paste when the program asked for bracketed paste.
         self.write(&format!("\u{1b}[200~{text}\u{1b}[201~"), false)
     }
+    /// `contents` is the scrollback and the screen: the screen is its last `rows` lines.
     fn capture(&self) -> String {
-        osascript(&format!(
-            "tell application \"iTerm\" to tell {} to get contents",
+        let text = osascript(&format!(
+            "tell application \"iTerm\" to tell {}\n return (rows as string) & linefeed & contents\nend tell",
             self.session()
         ))
-        .unwrap_or_default()
+        .unwrap_or_default();
+        let mut lines = text.lines();
+        let rows: usize = lines
+            .next()
+            .and_then(|r| r.trim().parse().ok())
+            .unwrap_or(ROWS as usize);
+        let lines: Vec<&str> = lines.collect();
+        lines[lines.len().saturating_sub(rows)..].join("\n")
     }
     fn resize(&self, cols: u16, rows: u16) -> Result<(), String> {
         osascript(&format!(
@@ -574,9 +588,9 @@ impl Term for TerminalApp {
         Path::new(path).exists()
     }
     fn stop(&self) {
-        let _ = osascript(&format!(
-            "tell application \"Terminal\" to close (first window whose custom title of selected tab is \"mantra-ui-terminal-rows\") saving no"
-        ));
+        let _ = osascript(
+            "tell application \"Terminal\" to close (first window whose custom title of selected tab is \"mantra-ui-terminal-rows\") saving no",
+        );
     }
 }
 
@@ -672,16 +686,34 @@ fn restored(term: &dyn Term, marker: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Leaves no workspace open from a row that failed or could not be driven, so the next row
+/// starts at the shell.
+fn recover(term: &dyn Term) {
+    let open = |s: &str| s.contains("RUNS") || s.contains("PHASES");
+    if open(&term.capture()) {
+        let _ = term.keys(&[Key::CtrlC]);
+        let _ = wait_for(
+            term,
+            |s| !open(s),
+            Duration::from_secs(10),
+            "the workspace gone",
+        );
+    }
+}
+
 fn rows_for(term: &dyn Term) -> Vec<Row> {
     let site = term.site();
     let launch = format!("{} {} {} {}", site.ui, site.golden, site.model, site.events);
     let mut rows = Vec::new();
+    // The palette has the focus whenever no panel was given it, so a terminal that cannot send
+    // Ctrl-P types into it directly.
     let palette = |text: &str| -> Result<(), String> {
-        term.keys(&[Key::CtrlP])?;
+        let _ = term.keys(&[Key::CtrlP]);
         term.line(text);
         Ok(())
     };
 
+    recover(term);
     rows.push(row("open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`", attempt(|| {
         term.line(&launch);
         wait_for(term, |s| s.contains("RUNS") && s.contains("completed"), Duration::from_secs(20), "the workspace")?;
@@ -699,6 +731,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         Ok("palette, subject, fit trace and details reached".into())
     })));
 
+    recover(term);
     rows.push(row(
         "Tab through the panels; resize to 60 columns and back",
         attempt(|| {
@@ -737,6 +770,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         }),
     ));
 
+    recover(term);
     rows.push(row(
         "paste into the palette",
         attempt(|| {
@@ -759,6 +793,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         }),
     ));
 
+    recover(term);
     rows.push(row("tail a live `simulate --progress-file`; quitting the workspace leaves the job running", attempt(|| {
         let feed = format!("{}/simulate.progress.jsonl", site.scratch);
         let result = format!("{}/simulation.json", site.scratch);
@@ -795,6 +830,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         Ok(format!("running with its simulated-subject count, still running after the workspace quit, {outcome} when reopened"))
     })));
 
+    recover(term);
     rows.push(row(
         "`q`, Ctrl-C and a forced panic leave the terminal restored",
         attempt(|| {

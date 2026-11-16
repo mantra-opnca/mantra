@@ -323,7 +323,10 @@ fn a_jobs_root_and_a_projects_jobs_open_as_one_with_each_jobs_own_state() {
     let shown = draw(&mut app, &mut terminal);
     assert!(shown.contains("unknown"), "{shown}");
     let controls = inspector_text(&app);
-    assert!(controls.contains("(dead)"), "{controls}");
+    assert!(
+        controls.contains("(gone, with no exit record)"),
+        "{controls}"
+    );
     assert!(
         matches!(app.availability("cancel"), Availability::Unavailable(ref r) if r.contains("unknown")),
         "{:?}",

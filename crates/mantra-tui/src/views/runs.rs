@@ -15,7 +15,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let focused = app.focus == Focus::Runs;
     let visible = app.visible_runs();
     let context = if app.runs_filter.is_empty() {
-        format!("{} of {}", visible.len(), app.opened.len())
+        // The list is in the order things were opened, never sorted by time.
+        format!(
+            "{} of {} {} as opened",
+            visible.len(),
+            app.opened.len(),
+            theme.glyph("·", "-")
+        )
     } else {
         format!(
             "/{} {} {} of {}",
@@ -84,7 +90,29 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                     ])
                 }
             };
-            ListItem::new(vec![Line::from(first), second])
+            let mut lines = vec![Line::from(first), second];
+            // A bundle says what made it and when, so runs can be told apart without opening
+            // each: its command and its creation time.
+            if let crate::open::Opened::Bundle(b) = entry {
+                let created = b
+                    .manifest
+                    .created_at
+                    .replacen('T', " ", 1)
+                    .chars()
+                    .take(16)
+                    .collect::<String>();
+                lines.push(Line::from(vec![
+                    Span::raw("    "),
+                    Span::styled(
+                        clip(
+                            &format!("{} {} {created}", b.manifest.command, theme.glyph("·", "-")),
+                            inner_width.saturating_sub(4),
+                        ),
+                        theme.dim(),
+                    ),
+                ]));
+            }
+            ListItem::new(lines)
         })
         .collect();
     let selected_position = visible.iter().position(|&i| i == app.selected);

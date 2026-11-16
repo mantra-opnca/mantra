@@ -12,13 +12,14 @@ pub struct Frame {
     pub footer: Rect,
 }
 
-/// `palette_rows` is 1 for the input line alone, more while suggestions drop below it.
-pub fn frame(area: Rect, palette_rows: u16) -> Frame {
+/// `palette_rows` is 1 for the input line alone, more while suggestions drop below it;
+/// `footer_rows` is 1, more while a long status is shown whole.
+pub fn frame(area: Rect, palette_rows: u16, footer_rows: u16) -> Frame {
     let [header, palette, body, footer] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(palette_rows.max(1) + 2),
         Constraint::Min(3),
-        Constraint::Length(1),
+        Constraint::Length(footer_rows.max(1)),
     ])
     .areas(area);
     Frame {

@@ -33,7 +33,7 @@ one entry of the declared matrix (macOS Terminal.app, iTerm2, kitty, tmux over s
 driven from a test; the others, and Windows, stay untried by this page.
 
 <!-- terminal:start -->
-Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `722791bb22f8`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
+Driven by `crates/mantra-tui/tests/terminal.rs` in each terminal (`just tui-terminal`); revision `722791bb22f8`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
 
 | Check | Terminal | Outcome |
 |---|---|---|
@@ -84,6 +84,32 @@ would bring.
 | `decide`'s confirmation was cut off, did not say where it went, and recorded the comparison silently | it says the project's decisions directory first, the selected run by its letter, and that the comparison was recorded with it |
 | The project's earlier decisions were invisible from a comparison | the inspector counts them and names the command that lists them |
 | `--bundle` listed as set though the workspace chose it; the budget's meaning at the limit | `(chosen by the workspace)`; a fit reaching the budget without converging is reported not converged |
+
+### Second round
+
+Two fresh agents took the fit and the comparison tasks again, on the workspace with the first
+round's fixes. Both finished from the screen alone. What still made them hesitate:
+
+| Finding | Fix |
+|---|---|
+| The palette's first screen listed six commands, none of them `fit`; nothing said what to type | an empty palette says `type a command: fit, open, compare, model, decide, help`, that Enter lists every one, and that keys like `m`, `C` and `n` act in the panels |
+| The command list stayed drawn under the result of the command just run, so it looked as though nothing ran; `?` drew the list behind the help | the list drops below the input only when asked for (Ctrl+P, `:`, Enter or an arrow on an empty palette) or while typing; never under the help |
+| A refusal was cut at the terminal's edge (`…the result of job fit-…, whic`) | a status that does not fit beside the keys is shown whole on up to three lines |
+| What the request changed was below the fold; the resolved objective and optimizer had no default mark | `CHANGED FROM THE DEFAULTS` follows the command line, each with its default (`--max-iterations 5   (default 30)`), from the same command previewed with nothing set; the fit's lines say `(default)` or `(changed here; default 30)` |
+| Paths on the request page broke inside a name (`model.jso` / `n`) | lines are broken after a `/` or at a space |
+| A finished fit's monitor said `no points yet` and `0 iterations` beside a result with 5 | the live feed samples the latest iteration at its interval, so a short fit may report none: the ended job's trace comes from its result, and the records say `0 of 5 iterations sampled by the feed` |
+| `supervisor … (alive)` beside `completed` | once the exit record is written the supervisor is `ended`, whatever a pid check says |
+| `not converged` on an ended fit gave no next step | a fit stopped by its budget says so and names `request`, `set --max-iterations N`, `submit again`; the line is in the warning colour |
+| `result` before the job ended said `(submitted) has not written` | it says the job is still running and where its result will be; after the end, that it ended without writing one |
+| The run list did not say when each run was made or what made it; "earliest" meant opening each run | each bundle's command and creation time under its name; the list says it is in the order opened |
+| The estimates table cut values to five characters and names to a stem; the selected row was invisible without colour | names and both estimates whole, the difference and its percentage; the sd and RSE of both runs and the difference in A's sds on the selected row's line; a `>` marks the row |
+| `✓ commensurate` read as "fine" beside an unconverged run | the verdict line names the run that did not converge |
+| `not qualified: metric positive definite` | `not qualified: the fit did not converge (metric positive definite)`: the reason that applies |
+| `candidates 2 (2 compared…)` for one pair | `runs 2 (A and 1 candidate)`: the reference is counted |
+| `compare save` was advertised beside "not recorded"; `decide` was found only in the help | the pane names `decide` (A, B or indeterminate, with a rationale) beside `compare save`; a recorded decision shows its outcome, its rationale and the directory it went to |
+
+A decision is recorded without a confirmation step. That is by design. The command carries its
+rationale in the same line, a decision is never removed, and a later one supersedes it.
 
 Some reports came from the harness rather than the tool. The agents shared `/tmp` helper scripts,
 and the fit agent's replays overlapped. That accounts for one agent's "state bleed" between

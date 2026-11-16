@@ -110,11 +110,12 @@ fn a_request_is_previewed_set_and_refused_before_anything_is_submitted() {
     assert!(app.status.contains("ready"), "{}", app.status);
     let text = page(&app);
     for line in [
-        "objective        LaplaceContinuous",
-        "optimizer        rtr",
-        "max iterations   3 (a budget, not a measure of progress: a fit that reaches it without meeting its convergence test is reported not converged)",
-        "SET IN THIS REQUEST",
-        "  --max-iterations 3",
+        "objective        LaplaceContinuous (default)",
+        "optimizer        rtr (default)",
+        "max iterations   3 (changed here; default 30)",
+        "a budget, not a measure of progress",
+        "CHANGED FROM THE DEFAULTS",
+        "  --max-iterations 3   (default 30)",
         "chosen by the workspace",
         "numerical  strict (default)",
     ] {

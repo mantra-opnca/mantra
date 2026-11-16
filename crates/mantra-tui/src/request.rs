@@ -56,6 +56,8 @@ pub struct Request {
     /// The artifact the request was made from, by name.
     pub source: String,
     pub preview: Result<RequestPreview, String>,
+    /// The same command previewed with no option set: what each setting is by default.
+    pub baseline: Option<RequestPreview>,
     pub submitted: Vec<Submitted>,
     /// The execution profile of the site the request is submitted to; none runs it here.
     pub profile: Option<PathBuf>,
@@ -105,6 +107,7 @@ impl Request {
             jobs_root,
             source,
             preview: Err("not previewed yet".into()),
+            baseline: None,
             submitted: Vec::new(),
             profile: None,
         };
@@ -185,7 +188,7 @@ impl Request {
 
     /// Runs the CLI's own dry run over the request.
     pub fn refresh(&mut self) {
-        let mut words = vec![
+        let words = vec![
             "job".to_string(),
             "submit".into(),
             "--jobs-root".into(),
@@ -193,11 +196,55 @@ impl Request {
             "--dry-run".into(),
             "--".into(),
         ];
-        words.extend(self.argv());
-        self.preview = run_cli(&words).and_then(|out| {
-            serde_json::from_str::<RequestPreview>(&out)
-                .map_err(|e| format!("the preview did not read: {e}"))
-        });
+        let preview = |argv: Vec<String>| {
+            let mut words = words.clone();
+            words.extend(argv);
+            run_cli(&words).and_then(|out| {
+                serde_json::from_str::<RequestPreview>(&out)
+                    .map_err(|e| format!("the preview did not read: {e}"))
+            })
+        };
+        self.preview = preview(self.argv());
+        if self.baseline.is_none() {
+            self.baseline = if self.options.is_empty() {
+                self.preview.as_ref().ok().cloned()
+            } else {
+                preview(self.clone_without_options().argv()).ok()
+            };
+        }
+    }
+
+    fn clone_without_options(&self) -> Self {
+        Self {
+            command: self.command.clone(),
+            target: self.target.clone(),
+            inputs: self.inputs.clone(),
+            options: Vec::new(),
+            destination: self.destination.clone(),
+            jobs_root: self.jobs_root.clone(),
+            source: self.source.clone(),
+            preview: Err(String::new()),
+            baseline: None,
+            submitted: Vec::new(),
+            profile: None,
+        }
+    }
+
+    /// What `flag` is when it is not given: its declared default, or the value the command
+    /// resolved for it with nothing set.
+    pub fn default_of(&self, flag: &str) -> Option<String> {
+        let baseline = self.baseline.as_ref()?;
+        if let Some(setting) = baseline.settings.iter().find(|s| s.flag == flag) {
+            if !setting.value.is_empty() {
+                return Some(setting.value.join(" "));
+            }
+        }
+        let fit = baseline.fit.as_ref()?;
+        match flag {
+            "--max-iterations" => Some(fit.max_iterations.to_string()),
+            "--optimizer" => Some(fit.optimizer.clone()),
+            _ => None,
+        }
     }
 
     /// Sets an option (or the destination) to `values`, replacing what it was.
@@ -522,6 +569,36 @@ impl Request {
             );
         }
         push(format!("command      mantra {command}"));
+        // What this request changes, first: everything else is the command's default.
+        let project = self.target != Target::OneOff;
+        push(String::new());
+        if self.options.is_empty() {
+            push("CHANGED FROM THE DEFAULTS: nothing (`set --FLAG VALUE` changes one)".into());
+        } else {
+            push("CHANGED FROM THE DEFAULTS".into());
+            for (flag, values) in &self.options {
+                push(format!(
+                    "  {flag} {}{}",
+                    values.join(" "),
+                    match self.default_of(flag) {
+                        Some(default) => format!("   (default {default})"),
+                        None => "   (not given by default)".into(),
+                    }
+                ));
+            }
+        }
+        if !project {
+            push(format!(
+                "  {} {}{}",
+                self.destination.flag,
+                self.destination.path.display(),
+                if self.destination.chosen {
+                    "   (the result's path, chosen by the workspace)"
+                } else {
+                    "   (the result's path)"
+                }
+            ));
+        }
         if !preview.refusals.is_empty() {
             push(String::new());
             push("REFUSED".into());
@@ -550,13 +627,36 @@ impl Request {
         if let Some(fit) = &preview.fit {
             push(String::new());
             push("FIT, AS IT RESOLVED".into());
-            push(format!("  objective        {}", fit.objective));
-            push(format!("  optimizer        {}", fit.optimizer));
-            push(format!("  latent structure {}", fit.latent_structure));
+            let base = self.baseline.as_ref().and_then(|b| b.fit.as_ref());
+            // `(default)` where the value is the one the command resolves with nothing set.
+            let mark = |value: String, default: Option<String>| match default {
+                Some(default) if default == value => format!("{value} (default)"),
+                Some(default) => format!("{value} (changed here; default {default})"),
+                None => value,
+            };
             push(format!(
-                "  max iterations   {} (a budget, not a measure of progress: a fit that reaches it without meeting its convergence test is reported not converged)",
-                fit.max_iterations
+                "  objective        {}",
+                mark(fit.objective.clone(), base.map(|b| b.objective.clone()))
             ));
+            push(format!(
+                "  optimizer        {}",
+                mark(fit.optimizer.clone(), base.map(|b| b.optimizer.clone()))
+            ));
+            push(format!(
+                "  latent structure {} (the model's)",
+                fit.latent_structure
+            ));
+            push(format!(
+                "  max iterations   {}",
+                mark(
+                    fit.max_iterations.to_string(),
+                    base.map(|b| b.max_iterations.to_string())
+                )
+            ));
+            push(
+                "                   a budget, not a measure of progress: a fit that reaches it without meeting its convergence test is reported not converged"
+                    .into(),
+            );
             push(format!(
                 "  held             {}",
                 if fit.held.is_some() {
@@ -639,28 +739,7 @@ impl Request {
                 .unwrap_or_else(|| "strict (default)".into());
             push(format!("  numerical  {mode}"));
         }
-        let (given, defaults): (Vec<_>, Vec<_>) = preview.settings.iter().partition(|s| !s.default);
-        push(String::new());
-        push("SET IN THIS REQUEST".into());
-        let project = self.target != Target::OneOff;
-        for setting in given
-            .iter()
-            .filter(|s| s.flag.starts_with("--"))
-            .filter(|s| !(project && matches!(s.flag.as_str(), "--bundle" | "--output")))
-        {
-            let chosen =
-                self.destination.chosen && matches!(setting.flag.as_str(), "--bundle" | "--output");
-            push(format!(
-                "  {} {}{}",
-                setting.flag,
-                setting.value.join(" "),
-                if chosen {
-                    "   (chosen by the workspace)"
-                } else {
-                    ""
-                }
-            ));
-        }
+        let defaults: Vec<_> = preview.settings.iter().filter(|s| s.default).collect();
         push(String::new());
         push(format!("AT THEIR DEFAULTS ({})", defaults.len()));
         for setting in &defaults {

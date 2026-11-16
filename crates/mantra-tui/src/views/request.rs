@@ -5,7 +5,7 @@ use super::panel;
 use crate::app::{App, Focus};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
@@ -24,11 +24,14 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         app.focus == Focus::Plot,
         theme,
     );
+    let width = area.width.saturating_sub(2) as usize;
     let lines: Vec<Line> = match &app.request {
         Some(request) => request
             .text(theme.glyphs)
             .lines()
+            .flat_map(|line| super::wrap_at_separators(line, width))
             .map(|line| {
+                let line = line.as_str();
                 if line == "REFUSED" || line.starts_with("status       refused") {
                     Line::from(Span::styled(line.to_string(), theme.state(kind)))
                 } else if line.chars().next().is_some_and(|c| c.is_ascii_uppercase())
@@ -49,10 +52,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let max_scroll = lines.len().saturating_sub(visible) as u16;
     let scroll = (app.model_scroll.0.min(max_scroll), app.model_scroll.1);
     frame.render_widget(
-        Paragraph::new(lines)
-            .block(block)
-            .wrap(Wrap { trim: false })
-            .scroll((scroll.0, 0)),
+        Paragraph::new(lines).block(block).scroll((scroll.0, 0)),
         area,
     );
 }

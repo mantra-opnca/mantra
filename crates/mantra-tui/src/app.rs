@@ -204,6 +204,8 @@ pub struct ComparisonState {
     pub recorded: Option<String>,
     /// The last decision `decide` recorded over it.
     pub decided: Option<String>,
+    /// That decision's outcome in words and its rationale, as the inspector shows them.
+    pub decided_detail: Option<(String, String)>,
     /// The marks it was built from: `compare` returns to it for as long as they stand.
     pub built_from: Vec<(PathBuf, String)>,
     /// The run, view and panel the comparison was started from: `compare clear` goes back.
@@ -375,6 +377,10 @@ pub struct App {
     pub selected: usize,
     pub focus: Focus,
     pub palette: Palette,
+    /// The command list was asked for (Ctrl+P, `:`, Enter or an arrow on an empty palette);
+    /// otherwise it drops below the input only once something is typed, so the result of a
+    /// command is never drawn under a stale list.
+    pub palette_list: bool,
     pub theme: Theme,
     pub view: MainView,
     pub subject: Option<String>,
@@ -465,6 +471,7 @@ impl App {
             selected: 0,
             focus: Focus::Palette,
             palette: Palette::new(),
+            palette_list: false,
             theme,
             view: MainView::Observations,
             subject: None,
@@ -766,6 +773,7 @@ impl App {
             candidate: 1,
             recorded: None,
             decided: None,
+            decided_detail: None,
             built_from: self.marks.clone(),
             origin,
             left_at: None,
@@ -2182,12 +2190,23 @@ impl App {
                             .then(|| (dir.to_path_buf(), jobs::job_state(files)))
                     });
                     if let Some((dir, state)) = job {
-                        return Err(format!(
-                            "open: {} is the result of job {}, which has not written it ({}); open it when the job has ended, or `result` on the job",
-                            missing.display(),
-                            dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-                            state.word()
-                        ));
+                        let name = dir
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        return Err(if state.is_terminal() {
+                            format!(
+                                "open: {} is the result job {name} was to write; it ended {} without writing it",
+                                missing.display(),
+                                state.word()
+                            )
+                        } else {
+                            format!(
+                                "open: {} will be the result of job {name}, which is {} and has not written it yet; `result` opens it once the job has ended",
+                                missing.display(),
+                                state.word()
+                            )
+                        });
                     }
                     return Err(format!(
                         "open: {} does not exist (a path with spaces takes quotes or a backslash before each space)",
@@ -2702,13 +2721,21 @@ impl App {
                 };
                 let path = request.result.path();
                 if !Path::new(&path).exists() {
-                    return Err(format!(
-                        "result: job {} ({}) has not written {path}",
-                        dir.file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_default(),
-                        state.word()
-                    ));
+                    let job = dir
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    return Err(if state.is_terminal() {
+                        format!(
+                            "result: job {job} ended {} without writing {path}; its exit record and log say why (`open` the job)",
+                            state.word()
+                        )
+                    } else {
+                        format!(
+                            "result: job {job} is still {}; its result will be at {path} when it ends, and the monitor shows when",
+                            state.word()
+                        )
+                    });
                 }
                 let target = match &request.result {
                     jobs::JobResult::RunRecord { project, .. } => project.clone(),
@@ -3138,6 +3165,19 @@ impl App {
                     .record_decision(&decision)
                     .map_err(|e| format!("decide: {e}"))?;
                 state.decided = Some(decision.decision_id.clone());
+                state.decided_detail = Some((
+                    match &decision.outcome {
+                        Outcome::Selected { attempt_id } => format!(
+                            "{} {attempt_id} selected",
+                            state
+                                .letter_of(attempt_id)
+                                .map(String::from)
+                                .unwrap_or_default()
+                        ),
+                        Outcome::Indeterminate => "indeterminate".into(),
+                    },
+                    decision.rationale.clone(),
+                ));
                 Ok(format!(
                     "decision recorded in the project ({}): {}, because: {}; decision {}, over comparison {}{}",
                     state.project.join("manifests/decisions").display(),
@@ -3861,6 +3901,7 @@ impl App {
         self.palette.remember();
         if self.dispatch(&id, &argument, "palette") {
             self.palette.clear();
+            self.palette_list = false;
             // What was typed came from the palette, and the next thing typed goes there too:
             // a command moves focus only where moving focus is what it is for.
             if !matches!(
@@ -4208,6 +4249,7 @@ impl App {
             }
             Action::FocusPalette => {
                 self.focus = Focus::Palette;
+                self.palette_list = true;
                 self.refresh_palette();
                 return;
             }
@@ -4303,8 +4345,18 @@ impl App {
                 self.help = true;
                 self.help_scroll = 0;
             }
+            Action::Enter | Action::Up | Action::Down
+                if self.palette.input.trim().is_empty() && !self.palette_list =>
+            {
+                self.palette_list = true;
+                self.set_status(
+                    "every command: type to narrow the list, ↑↓ to choose, Enter to run",
+                    StateKind::Neutral,
+                );
+            }
             Action::Char(d)
                 if d.is_ascii_digit()
+                    && self.palette_list
                     && self.palette.parsed().0.is_empty()
                     && !self.palette.suggestions.is_empty() =>
             {
@@ -4356,6 +4408,7 @@ impl App {
             Action::Enter => self.run_palette(),
             Action::Escape => {
                 if self.palette.input.is_empty() {
+                    self.palette_list = false;
                     self.focus = Focus::Runs;
                 } else {
                     self.palette.clear();
@@ -4387,6 +4440,7 @@ impl App {
             }
             ':' => {
                 self.focus = Focus::Palette;
+                self.palette_list = true;
                 self.palette.clear();
                 self.refresh_palette();
                 return true;
@@ -4638,12 +4692,16 @@ impl App {
     pub fn render(&mut self, frame: &mut Frame) {
         let area = frame.area();
         self.size = (area.width, area.height);
-        let suggestion_rows = if self.focus == Focus::Palette {
+        let suggestion_rows = if self.palette_list_shown() {
             self.palette.suggestions.len().min(SUGGESTION_ROWS) as u16
         } else {
             0
         };
-        let frame_layout = layout::frame(area, 1 + suggestion_rows);
+        let frame_layout = layout::frame(
+            area,
+            1 + suggestion_rows,
+            self.status_lines(area.width as usize).len() as u16,
+        );
         self.render_header(frame, frame_layout.header);
         self.render_palette(frame, frame_layout.palette, suggestion_rows);
         let body = layout::body(frame_layout.body, self.focus.column());
@@ -4886,6 +4944,19 @@ impl App {
             let pad = (input_area.width as usize).saturating_sub(used + hint.chars().count() + 1);
             spans.push(Span::raw(" ".repeat(pad)));
             spans.push(Span::styled(hint, theme.dim()));
+        } else if self.palette.input.is_empty() && !self.palette_list_shown() {
+            // An empty palette says what it is for and where single-key commands go.
+            spans.push(Span::styled(
+                clip(
+                    &format!(
+                        "type a command: fit, open, compare, model, decide, help {} Enter lists every one {} Tab to the panels, where keys like m, C and n act",
+                        theme.glyph("·", "-"),
+                        theme.glyph("·", "-")
+                    ),
+                    (input_area.width as usize).saturating_sub(3),
+                ),
+                theme.dim(),
+            ));
         } else if let Some(ghost) = self.palette_ghost() {
             // The highlighted command's remainder, dimmed after the cursor: what Enter or Tab
             // fills in.
@@ -4899,6 +4970,8 @@ impl App {
                 cursor_x.min(input_area.right().saturating_sub(1)),
                 input_area.y,
             ));
+        }
+        if focused && self.palette_list_shown() {
             // The window follows the highlighted row, so one below the sixth is still seen.
             let first = (self.palette.selected + 1).saturating_sub(suggestion_rows as usize);
             let lines: Vec<Line> = self
@@ -4955,8 +5028,37 @@ impl App {
         }
     }
 
+    /// The status in lines of the terminal's width, when it does not fit beside the shortest
+    /// key hint: a status is never cut, and three lines hold the longest the workspace says.
+    /// Empty when it fits on the footer's one line.
+    fn status_lines(&self, width: usize) -> Vec<String> {
+        const ROOM_FOR_KEYS: usize = 24;
+        let count = self.status.chars().count();
+        if count + ROOM_FOR_KEYS + 3 <= width || width < 20 {
+            return vec![String::new()];
+        }
+        let mut lines = views::wrap_at_separators(&format!(" {}", self.status), width);
+        if lines.len() > 3 {
+            lines.truncate(3);
+            if let Some(last) = lines.last_mut() {
+                *last = clip(last, width.saturating_sub(18));
+                last.push_str(" (`report` has it)");
+            }
+        }
+        lines
+    }
+
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
         let theme = &self.theme;
+        let wrapped = self.status_lines(area.width as usize);
+        if wrapped.len() > 1 || !wrapped[0].is_empty() {
+            let lines: Vec<Line> = wrapped
+                .into_iter()
+                .map(|l| Line::from(Span::styled(l, theme.state(self.status_kind))))
+                .collect();
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
         let keys = if theme.glyphs {
             "q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back"
         } else {
@@ -5205,6 +5307,13 @@ impl App {
 
     /// The highlighted command's remainder after what is typed, with its argument's name:
     /// shown dimmed after the palette's cursor.
+    /// Whether the command list drops below the palette's input.
+    pub fn palette_list_shown(&self) -> bool {
+        self.focus == Focus::Palette
+            && !self.help
+            && (self.palette_list || !self.palette.input.trim().is_empty())
+    }
+
     fn palette_ghost(&self) -> Option<String> {
         let (word, argument) = self.palette.parsed();
         let selected = self.palette.suggestions.get(self.palette.selected)?;

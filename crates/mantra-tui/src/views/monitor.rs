@@ -55,6 +55,67 @@ pub fn trace_spec(tail: &ProgressTail) -> Figure {
     spec
 }
 
+/// An ended job's fit bundle, read: its estimates and its configuration.
+fn ended_fit_bundle(
+    progress: &crate::open::ProgressEntry,
+) -> Option<(serde_json::Value, Option<serde_json::Value>)> {
+    let state = progress.job_state()?;
+    if !state.is_terminal() {
+        return None;
+    }
+    let (_, files) = progress.job.as_ref()?;
+    let request = files.request.as_ref()?;
+    let mantra_api::jobs::JobResult::Bundle { path } = &request.result else {
+        return None;
+    };
+    let path = std::path::Path::new(path);
+    let read = |name: &str| -> Option<serde_json::Value> {
+        serde_json::from_slice(&std::fs::read(path.join(name)).ok()?).ok()
+    };
+    let estimates = read("estimates.json")?;
+    estimates.get("converged")?.as_bool()?;
+    Some((estimates, read("configuration.json")))
+}
+
+/// The fit's own trace, from its result: every iteration, where the feed holds a sample.
+/// The feed reports the latest iteration at its interval, so a short fit may report none.
+fn result_trace_spec(estimates: &serde_json::Value, sampled: usize) -> Option<Figure> {
+    let iterations = estimates.get("iterations")?.as_array()?;
+    if iterations.len() <= sampled {
+        return None;
+    }
+    let mut spec = Figure::new(
+        "fit trace",
+        Scale::continuous("iteration"),
+        Scale::continuous("value"),
+    );
+    spec.analysis = Some("fit_trace".into());
+    let mut objective = SeriesData::new("objective", SeriesRole::Iteration, Geom::Line);
+    let mut gradient = SeriesData::new("gradient norm", SeriesRole::Other, Geom::Line);
+    for (i, record) in iterations.iter().enumerate() {
+        let x = record
+            .get("iteration")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(i as u64) as f64;
+        if let Some(value) = record.get("objective").and_then(|v| v.as_f64()) {
+            objective.push_labeled(x, value, format!("iteration {}", x as u64));
+        }
+        if let Some(value) = record.get("gradient_norm").and_then(|v| v.as_f64()) {
+            gradient.push(x, value);
+        }
+    }
+    for series in [objective, gradient] {
+        if !series.is_empty() {
+            spec.push_series(series);
+        }
+    }
+    spec.notes.push(format!(
+        "from the result: {} iteration(s); the live feed sampled {sampled}",
+        iterations.len()
+    ));
+    Some(spec)
+}
+
 fn stepper(app: &App, tail: &ProgressTail) -> Line<'static> {
     let theme = &app.theme;
     let mut spans: Vec<Span<'static>> = Vec::new();
@@ -185,7 +246,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Paragraph::new(stepper(app, tail)).block(panel("phases", context, false, theme)),
         stepper_area,
     );
-    let spec = mantra_api::plot::flat(&trace_spec(tail));
+    let bundle = ended_fit_bundle(progress);
+    let result_iterations = bundle
+        .as_ref()
+        .and_then(|(e, _)| e.get("iterations").and_then(|i| i.as_array()).map(Vec::len));
+    let figure = bundle
+        .as_ref()
+        .and_then(|(e, _)| result_trace_spec(e, tail.iterations_seen as usize))
+        .unwrap_or_else(|| trace_spec(tail));
+    let spec = mantra_api::plot::flat(&figure);
     super::plot::render(
         frame,
         plot_area,
@@ -227,7 +296,14 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             app.monitor_unseen(),
             theme.glyph("·", "-"),
         ),
-        None => format!("{} iterations", tail.iterations_seen),
+        // The feed samples the latest iteration at its interval: say what it sampled.
+        None => match result_iterations {
+            Some(total) => format!(
+                "{} of {total} iterations sampled by the feed",
+                tail.iterations_seen
+            ),
+            None => format!("{} iterations sampled", tail.iterations_seen),
+        },
     };
     let table = Table::new(
         rows,
@@ -251,59 +327,61 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_stateful_widget(table, records_area, &mut state);
 }
 
-/// The monitor's inspector sections.
 /// An ended job's fit, read from the bundle it wrote: whether it converged, after how many
-/// iterations of its budget, and its objective. `None` while the job runs or where its result
-/// is not a fit bundle.
-fn fit_outcome(
-    progress: &crate::open::ProgressEntry,
-) -> Option<(Line<'static>, Vec<Line<'static>>)> {
-    let state = progress.job_state()?;
-    if !state.is_terminal() {
-        return None;
-    }
-    let (_, files) = progress.job.as_ref()?;
-    let request = files.request.as_ref()?;
-    let mantra_api::jobs::JobResult::Bundle { path } = &request.result else {
-        return None;
-    };
-    let path = std::path::Path::new(path);
-    let read = |name: &str| -> Option<serde_json::Value> {
-        serde_json::from_slice(&std::fs::read(path.join(name)).ok()?).ok()
-    };
-    let estimates = read("estimates.json")?;
+/// iterations of its budget, and its objective; a fit stopped by its budget says how to raise
+/// it. `None` while the job runs or where its result is not a fit bundle.
+fn fit_outcome(app: &App, progress: &crate::open::ProgressEntry) -> Option<Vec<Line<'static>>> {
+    let theme = &app.theme;
+    let (estimates, configuration) = ended_fit_bundle(progress)?;
     let converged = estimates.get("converged")?.as_bool()?;
     let iterations = estimates
         .get("iterations")
         .and_then(|i| i.as_array())
         .map_or(0, Vec::len);
-    let budget =
-        read("configuration.json").and_then(|c| c.get("max_iterations").and_then(|m| m.as_u64()));
+    let budget = configuration
+        .as_ref()
+        .and_then(|c| c.get("max_iterations").and_then(|m| m.as_u64()));
     let word = if converged {
         "converged"
     } else {
         "not converged"
     };
-    let theme_free = |text: String| Line::from(text);
-    Some((
-        Line::from(format!(
-            "fit {word} after {iterations} iteration(s){}",
-            budget
-                .map(|b| format!(" of a budget of {b}"))
-                .unwrap_or_default()
-        )),
-        vec![
-            theme_free(format!(
-                "objective {}",
-                estimates
-                    .get("objective")
-                    .and_then(|o| o.as_f64())
-                    .map(fmt_num)
-                    .unwrap_or_else(|| "—".into())
-            )),
-            theme_free("`result` opens it".into()),
-        ],
-    ))
+    let mut lines = vec![kv_styled(
+        "fit",
+        theme.state_span(
+            if converged {
+                StateKind::Ok
+            } else {
+                StateKind::Warn
+            },
+            &format!(
+                "{word} after {iterations} iteration(s){}",
+                budget
+                    .map(|b| format!(" of a budget of {b}"))
+                    .unwrap_or_default()
+            ),
+        ),
+        KEY,
+        theme,
+    )];
+    lines.push(kv(
+        "objective",
+        estimates
+            .get("objective")
+            .and_then(|o| o.as_f64())
+            .map(fmt_num)
+            .unwrap_or_else(|| "—".into()),
+        KEY,
+        theme,
+    ));
+    if !converged && budget.is_some_and(|b| iterations as u64 >= b) {
+        lines.push(Line::from(Span::styled(
+            "it stopped at its iteration budget, not at a minimum: `request`, `set --max-iterations N`, then `submit again`",
+            theme.state(StateKind::Warn),
+        )));
+    }
+    lines.push(Line::from(Span::styled("`result` opens it", theme.dim())));
+    Some(lines)
 }
 
 pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
@@ -367,9 +445,8 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     }
     out.push(heading("Scientific state", theme));
     // An ended fit's result says how it ended: read from the bundle it wrote.
-    if let Some(summary) = fit_outcome(progress) {
-        out.push(summary.0);
-        out.extend(summary.1);
+    if let Some(summary) = fit_outcome(app, progress) {
+        out.extend(summary);
     } else {
         match tail.iterations.back().and_then(|e| e.metrics.clone()) {
             Some(m) => {
@@ -449,10 +526,13 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
                         "pid {} on {}{}",
                         supervisor.supervisor_pid,
                         supervisor.hostname,
-                        match files.supervisor_alive {
-                            Some(true) => " (alive)",
-                            Some(false) => " (dead)",
-                            None => " (not on this host)",
+                        // Once the exit record is written the job has ended, whatever a pid
+                        // check says now (the number may be another process's by then).
+                        match (files.exit.is_some(), files.supervisor_alive) {
+                            (true, _) => " (ended: its exit record is written)",
+                            (false, Some(true)) => " (alive)",
+                            (false, Some(false)) => " (gone, with no exit record)",
+                            (false, None) => " (not on this host)",
                         }
                     ),
                     KEY,

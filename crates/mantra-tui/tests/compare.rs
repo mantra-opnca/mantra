@@ -149,7 +149,7 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
         "COMPARISON",
         "reference A    import-20261017-120000-0001",
         "candidate B    import-20261017-120000-0002 (1 of 2 compared; b/B cycle)",
-        "candidates     4 (3 compared, 0 failed, 1 indeterminate)",
+        "runs           4 (A and 3 candidates): 3 compared, 0 failed, 1 indeterminate",
         "+ commensurate",
         "COMPATIBILITY",
         "+ data cut same",
@@ -168,7 +168,7 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
         "0 retained of 8",
         "QUALIFICATION",
         "A report       + qualified",
-        "B report       ! not qualified: metric positive definite",
+        "B report       ! not qualified: the fit did not converge (metric positive definite)",
         "null cutoff",
         "not recorded",
     ] {
@@ -219,7 +219,7 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
     );
     let shown = draw(&mut app, &mut terminal);
     assert!(
-        shown.contains("D sd") && (shown.contains("D-A %") || shown.contains("D−A %")),
+        shown.contains("D estimate") && (shown.contains("D-A %") || shown.contains("D−A %")),
         "{shown}"
     );
     assert!(shown.contains("(2 of 2) b/B"), "{shown}");
