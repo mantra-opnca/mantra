@@ -101,8 +101,10 @@ def main():
     work = pathlib.Path(tempfile.mkdtemp(prefix="mantra-remote-slurm-"))
     context = work / "context"
     shutil.copytree(root / "validation/remote_execution/docker", context)
+    # Only what the build reads, so a change to a script or a page keeps the image's cache.
     with open(context / "source.tar", "wb") as tar:
-        subprocess.run(["git", "-C", str(root), "archive", "HEAD"], stdout=tar, check=True)
+        subprocess.run(["git", "-C", str(root), "archive", "HEAD", "Cargo.toml", "Cargo.lock",
+                        "rust-toolchain.toml", "crates"], stdout=tar, check=True)
     keys = work / "keys"
     keys.mkdir()
     run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(keys / "id")])
@@ -238,15 +240,22 @@ def study(root, work, mantra, key, stranger):
     faults.append({"fault": "a job held in Slurm's queue, cancelled",
                    "outcome": f"site said {queued['observation']['raw']} ({queued['observation']['state']}); job {final['state']}",
                    "said": cancelled.stderr.strip().replace("\n", "; ")})
-    # A running job cancelled through its cancel file.
+    # A running job cancelled through its cancel file: a simulation long enough to catch running.
     slow = work / "slow.json"
     slow.write_bytes((json.dumps(profile("slow", ssh, SLURM_TABLE))).encode())
-    submitted = json.loads(m("job", "submit", "--jobs-root", jobs, "--profile", slow, "--", "fit", MODEL,
-                             EVENTS, "--max-iterations", "400", "--no-uncertainty", "--bundle",
-                             work / "results/slow").stdout)
+    submitted = json.loads(m("job", "submit", "--jobs-root", jobs, "--profile", slow, "--", "simulate",
+                             "validation/large_scale/fixtures/sparse_multidose_study.model.json",
+                             "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+                             "--replicates", "8000", "--seed", "1", "--output", work / "results/slow.json").stdout)
     job = submitted["request"]["job_id"]
-    wait_for(lambda: json.loads(m("job", "sync", job, "--jobs-root", jobs).stdout)["state"] == "running"
-             or None, 300, f"{job} to run")
+
+    def running():
+        state = json.loads(m("job", "sync", job, "--jobs-root", jobs).stdout)["state"]
+        if state in ("completed", "partial", "failed"):
+            raise SystemExit(f"{job} ended ({state}) before a sync saw it running")
+        return state == "running" or None
+
+    wait_for(running, 300, f"{job} to run")
     m("job", "cancel", job, "--jobs-root", jobs)
     ended = wait_for(lambda: (lambda r: r if r["state"] not in ("running", "cancelling") else None)(
         json.loads(m("job", "sync", job, "--jobs-root", jobs).stdout)), 300, f"{job} to end")
