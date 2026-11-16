@@ -53,9 +53,12 @@ def main():
     for entry in terminals:
         if entry.get("error"):
             rows.append(["(the terminal did not start)", entry["terminal"], f"✕ fail: {entry['error']}"])
+        name = entry["terminal"] + (f", {entry['size']}" if entry.get("size") else "")
         for row in entry["rows"]:
             detail = row["detail"].replace("|", "/").replace("\n", " ")
-            rows.append([row["check"], entry["terminal"], f"{outcome.get(row['outcome'], row['outcome'])}: {detail}"])
+            # A row that was not driven says so in its outcome; its detail is the reason.
+            detail = detail.removeprefix("not driven: ")
+            rows.append([row["check"], name, f"{outcome.get(row['outcome'], row['outcome'])}: {detail}"])
     terminal_block = (
         "Driven by `crates/mantra-tui/tests/terminal.rs` in each terminal (`just tui-terminal`); revision "
         f"`{terminal.get('head', 'unknown')[:12]}`. Rendered from "

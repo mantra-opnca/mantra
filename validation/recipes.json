@@ -1506,11 +1506,11 @@
    "seconds": 35.1
   },
   "tui-terminal": {
-   "head": "ea32de495175b7554a518f5244fb34d2a0ed6053",
+   "head": "9f8d2b12bc880f79986e56adbecd02c38d694d8d",
    "reports": [
     "validation/tui/reports/terminal_rows.json"
    ],
-   "seconds": 23.7
+   "seconds": 122.7
   },
   "uncertainty-failure-full": {
    "head": "c6461b59ed6d7b3605a5ad6cf0637eaea746580e",

@@ -25,23 +25,55 @@ Off-screen at 140x45, release build, Apple M4 Pro (14 cores), macOS 26.6.2; revi
 
 ## Terminal checks
 
-The rows the headless tests cannot see, run in a real pseudo-terminal under tmux's emulator: raw
-mode and the alternate screen on entry and exit, a resize delivered as `SIGWINCH`, a bracketed
-paste, a live fit feed that keeps running after the workspace quits, and the terminal after `q`,
-`Ctrl-C` and a forced panic (`mantra-ui --panic-after N` exercises the panic hook). tmux is the
-one entry of the declared matrix (macOS Terminal.app, iTerm2, kitty, tmux over ssh) that can be
-driven from a test; the others, and Windows, stay untried by this page.
+The rows the headless tests cannot see, run in real terminals: raw mode and the alternate screen
+on entry and exit, a resize delivered as `SIGWINCH`, a bracketed paste, a live fit feed that keeps
+running after the workspace quits, and the terminal after `q`, `Ctrl-C` and a forced panic
+(`mantra-ui --panic-after N` exercises the panic hook). Every entry of the declared matrix is
+driven: tmux, kitty (remote control), iTerm2 and Terminal.app (AppleScript) on this Mac, and tmux
+whose shell is an `ssh -t` into the remote-execution site's Linux container. Every row starts at
+the shell and opens its own workspace. A row a terminal's automation cannot send is `not driven`,
+never a pass: Terminal.app's scripting types Return after every text and cannot paste without the
+Accessibility permission, so it quits by the palette's `quit` and its paste row is not driven.
+Windows is untried.
+
+Getting the matrix to pass found four harness defects and no workspace defect. iTerm2's
+`contents` ends with a newline that `osascript` doubles, which cost the screen its first row. An
+8000-replicate `simulate` used as the live job needed 14 GB, so the 8 GB site killed it; the
+job is now a single-thread fit of 16 s in 250 MB. macOS `tar` copied extended attributes to the
+site as AppleDouble `._*` files, and the workspace correctly refused the golden bundle there for
+untracked files. Over ssh, an Escape and a `q` sent together arrive as Alt-q, so the harness sends
+Escape alone, as a person types it.
 
 <!-- terminal:start -->
-Driven by `crates/mantra-tui/tests/terminal.rs` in each terminal (`just tui-terminal`); revision `722791bb22f8`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
+Driven by `crates/mantra-tui/tests/terminal.rs` in each terminal (`just tui-terminal`); revision `9f8d2b12bc88`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
 
 | Check | Terminal | Outcome |
 |---|---|---|
 | open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: palette, subject, fit trace and details reached |
 | Tab through the panels; resize to 60 columns and back | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: one column at 60x20 (20 rows), three at 140x45 |
 | paste into the palette | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: one paste, one command |
-| tail a live `simulate --progress-file`; quitting the workspace leaves the job running | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: running with its simulated-subject count, still running after the workspace quit, completed when reopened |
+| tail a live `fit --progress-file`; quitting the workspace leaves the job running | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: running with its fit trace, still running after the workspace quit, completed when reopened |
 | `q`, Ctrl-C and a forced panic leave the terminal restored | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
+| open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | kitty 0.50.0 with TERM=xterm-kitty, 140x45 | ✓ pass: palette, subject, fit trace and details reached |
+| Tab through the panels; resize to 60 columns and back | kitty 0.50.0 with TERM=xterm-kitty, 140x45 | ✓ pass: one column at 60x20 (20 rows), three at 140x45 |
+| paste into the palette | kitty 0.50.0 with TERM=xterm-kitty, 140x45 | ✓ pass: one paste, one command |
+| tail a live `fit --progress-file`; quitting the workspace leaves the job running | kitty 0.50.0 with TERM=xterm-kitty, 140x45 | ✓ pass: running with its fit trace, still running after the workspace quit, completed when reopened |
+| `q`, Ctrl-C and a forced panic leave the terminal restored | kitty 0.50.0 with TERM=xterm-kitty, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
+| open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | iTerm2 3.7.7 with TERM=xterm-256color, 140x45 | ✓ pass: palette, subject, fit trace and details reached |
+| Tab through the panels; resize to 60 columns and back | iTerm2 3.7.7 with TERM=xterm-256color, 140x45 | ✓ pass: one column at 60x20 (20 rows), three at 140x45 |
+| paste into the palette | iTerm2 3.7.7 with TERM=xterm-256color, 140x45 | ✓ pass: one paste, one command |
+| tail a live `fit --progress-file`; quitting the workspace leaves the job running | iTerm2 3.7.7 with TERM=xterm-256color, 140x45 | ✓ pass: running with its fit trace, still running after the workspace quit, completed when reopened |
+| `q`, Ctrl-C and a forced panic leave the terminal restored | iTerm2 3.7.7 with TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
+| open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | Terminal.app 2.15 with TERM=xterm-256color, 140x45 | ✓ pass: palette, subject, fit trace and details reached |
+| Tab through the panels; resize to 60 columns and back | Terminal.app 2.15 with TERM=xterm-256color, 140x45 | ✓ pass: one column at 60x20 (20 rows), three at 140x45 |
+| paste into the palette | Terminal.app 2.15 with TERM=xterm-256color, 140x45 | · not driven: Terminal.app's scripting cannot paste without the Accessibility permission |
+| tail a live `fit --progress-file`; quitting the workspace leaves the job running | Terminal.app 2.15 with TERM=xterm-256color, 140x45 | ✓ pass: running with its fit trace, still running after the workspace quit, completed when reopened |
+| `q`, Ctrl-C and a forced panic leave the terminal restored | Terminal.app 2.15 with TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
+| open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | tmux 3.8 over ssh to the remote-execution site (Linux), TERM=xterm-256color, 140x45 | ✓ pass: palette, subject, fit trace and details reached |
+| Tab through the panels; resize to 60 columns and back | tmux 3.8 over ssh to the remote-execution site (Linux), TERM=xterm-256color, 140x45 | ✓ pass: one column at 60x20 (20 rows), three at 140x45 |
+| paste into the palette | tmux 3.8 over ssh to the remote-execution site (Linux), TERM=xterm-256color, 140x45 | ✓ pass: one paste, one command |
+| tail a live `fit --progress-file`; quitting the workspace leaves the job running | tmux 3.8 over ssh to the remote-execution site (Linux), TERM=xterm-256color, 140x45 | ✓ pass: running with its fit trace, still running after the workspace quit, completed when reopened |
+| `q`, Ctrl-C and a forced panic leave the terminal restored | tmux 3.8 over ssh to the remote-execution site (Linux), TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
 <!-- terminal:end -->
 
 ## Usability: cold-user walkthroughs

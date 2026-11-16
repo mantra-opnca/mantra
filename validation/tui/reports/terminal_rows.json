@@ -1,33 +1,162 @@
 {
-  "head": "722791bb22f8f39a935a3616d49d59f5217d110a",
-  "rows": [
+  "head": "9f8d2b12bc880f79986e56adbecd02c38d694d8d",
+  "schema_version": "mantra.tui-terminal-rows/v1alpha2",
+  "terminals": [
     {
-      "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
-      "detail": "palette, subject, fit trace and details reached",
-      "outcome": "pass"
+      "rows": [
+        {
+          "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
+          "detail": "palette, subject, fit trace and details reached",
+          "outcome": "pass"
+        },
+        {
+          "check": "Tab through the panels; resize to 60 columns and back",
+          "detail": "one column at 60x20 (20 rows), three at 140x45",
+          "outcome": "pass"
+        },
+        {
+          "check": "paste into the palette",
+          "detail": "one paste, one command",
+          "outcome": "pass"
+        },
+        {
+          "check": "tail a live `fit --progress-file`; quitting the workspace leaves the job running",
+          "detail": "running with its fit trace, still running after the workspace quit, completed when reopened",
+          "outcome": "pass"
+        },
+        {
+          "check": "`q`, Ctrl-C and a forced panic leave the terminal restored",
+          "detail": "icanon and echo back on, the shell visible, after each",
+          "outcome": "pass"
+        }
+      ],
+      "size": "140x45",
+      "terminal": "tmux 3.8 with TERM=xterm-256color"
     },
     {
-      "check": "Tab through the panels; resize to 60 columns and back",
-      "detail": "one column at 60x20 (20 rows), three at 140x45",
-      "outcome": "pass"
+      "rows": [
+        {
+          "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
+          "detail": "palette, subject, fit trace and details reached",
+          "outcome": "pass"
+        },
+        {
+          "check": "Tab through the panels; resize to 60 columns and back",
+          "detail": "one column at 60x20 (20 rows), three at 140x45",
+          "outcome": "pass"
+        },
+        {
+          "check": "paste into the palette",
+          "detail": "one paste, one command",
+          "outcome": "pass"
+        },
+        {
+          "check": "tail a live `fit --progress-file`; quitting the workspace leaves the job running",
+          "detail": "running with its fit trace, still running after the workspace quit, completed when reopened",
+          "outcome": "pass"
+        },
+        {
+          "check": "`q`, Ctrl-C and a forced panic leave the terminal restored",
+          "detail": "icanon and echo back on, the shell visible, after each",
+          "outcome": "pass"
+        }
+      ],
+      "size": "140x45",
+      "terminal": "kitty 0.50.0 with TERM=xterm-kitty"
     },
     {
-      "check": "paste into the palette",
-      "detail": "one paste, one command",
-      "outcome": "pass"
+      "rows": [
+        {
+          "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
+          "detail": "palette, subject, fit trace and details reached",
+          "outcome": "pass"
+        },
+        {
+          "check": "Tab through the panels; resize to 60 columns and back",
+          "detail": "one column at 60x20 (20 rows), three at 140x45",
+          "outcome": "pass"
+        },
+        {
+          "check": "paste into the palette",
+          "detail": "one paste, one command",
+          "outcome": "pass"
+        },
+        {
+          "check": "tail a live `fit --progress-file`; quitting the workspace leaves the job running",
+          "detail": "running with its fit trace, still running after the workspace quit, completed when reopened",
+          "outcome": "pass"
+        },
+        {
+          "check": "`q`, Ctrl-C and a forced panic leave the terminal restored",
+          "detail": "icanon and echo back on, the shell visible, after each",
+          "outcome": "pass"
+        }
+      ],
+      "size": "140x45",
+      "terminal": "iTerm2 3.7.7 with TERM=xterm-256color"
     },
     {
-      "check": "tail a live `simulate --progress-file`; quitting the workspace leaves the job running",
-      "detail": "running with its simulated-subject count, still running after the workspace quit, completed when reopened",
-      "outcome": "pass"
+      "rows": [
+        {
+          "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
+          "detail": "palette, subject, fit trace and details reached",
+          "outcome": "pass"
+        },
+        {
+          "check": "Tab through the panels; resize to 60 columns and back",
+          "detail": "one column at 60x20 (20 rows), three at 140x45",
+          "outcome": "pass"
+        },
+        {
+          "check": "paste into the palette",
+          "detail": "not driven: Terminal.app's scripting cannot paste without the Accessibility permission",
+          "outcome": "not driven"
+        },
+        {
+          "check": "tail a live `fit --progress-file`; quitting the workspace leaves the job running",
+          "detail": "running with its fit trace, still running after the workspace quit, completed when reopened",
+          "outcome": "pass"
+        },
+        {
+          "check": "`q`, Ctrl-C and a forced panic leave the terminal restored",
+          "detail": "icanon and echo back on, the shell visible, after each",
+          "outcome": "pass"
+        }
+      ],
+      "size": "140x45",
+      "terminal": "Terminal.app 2.15 with TERM=xterm-256color"
     },
     {
-      "check": "`q`, Ctrl-C and a forced panic leave the terminal restored",
-      "detail": "icanon and echo back on, the shell visible, after each",
-      "outcome": "pass"
+      "rows": [
+        {
+          "check": "open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`",
+          "detail": "palette, subject, fit trace and details reached",
+          "outcome": "pass"
+        },
+        {
+          "check": "Tab through the panels; resize to 60 columns and back",
+          "detail": "one column at 60x20 (20 rows), three at 140x45",
+          "outcome": "pass"
+        },
+        {
+          "check": "paste into the palette",
+          "detail": "one paste, one command",
+          "outcome": "pass"
+        },
+        {
+          "check": "tail a live `fit --progress-file`; quitting the workspace leaves the job running",
+          "detail": "running with its fit trace, still running after the workspace quit, completed when reopened",
+          "outcome": "pass"
+        },
+        {
+          "check": "`q`, Ctrl-C and a forced panic leave the terminal restored",
+          "detail": "icanon and echo back on, the shell visible, after each",
+          "outcome": "pass"
+        }
+      ],
+      "size": "140x45",
+      "terminal": "tmux 3.8 over ssh to the remote-execution site (Linux), TERM=xterm-256color"
     }
   ],
-  "schema_version": "mantra.tui-terminal-rows/v1alpha1",
-  "terminal": "tmux 3.8 with TERM=xterm-256color, 140x45",
   "working_tree_dirty": false
 }
