@@ -59,6 +59,11 @@ struct Args {
     /// terminal harness, `tests/terminal.rs`).
     #[arg(long, hide = true)]
     panic_after: Option<usize>,
+    /// A coding agent behind the palette (`@TEXT`): a command that reads a
+    /// `mantra.ui-agent-request/v1alpha1` on stdin and answers with proposed commands, which run
+    /// only when accepted. Also `MANTRA_UI_AGENT`; none by default.
+    #[arg(long)]
+    agent: Option<String>,
 }
 
 /// Puts the terminal back however the program leaves: on drop, and from the panic hook first.
@@ -141,6 +146,17 @@ fn main() -> Result<()> {
     let frames = args.frames;
     let mut app = App::open(paths.clone(), theme);
     app.jobs_root = args.jobs_root.clone();
+    let agent = args.agent.clone().or_else(|| {
+        std::env::var("MANTRA_UI_AGENT")
+            .ok()
+            .filter(|a| !a.trim().is_empty())
+    });
+    if let Some(agent) = agent {
+        app.agent = Some(
+            mantra_tui::agent::AgentConfig::parse(&agent)
+                .map_err(|e| anyhow::anyhow!("--agent: {e}"))?,
+        );
+    }
     app.project = args.project.clone();
     let mut measure = Measure {
         workload: paths.iter().map(|p| p.display().to_string()).collect(),

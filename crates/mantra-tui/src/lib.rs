@@ -14,6 +14,7 @@
 //! on a `TestBackend` without a terminal.
 
 pub mod action;
+pub mod agent;
 pub mod app;
 pub mod command;
 pub mod diagnostic;

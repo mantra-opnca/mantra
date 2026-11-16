@@ -852,6 +852,10 @@
   "transit-absorption-recovery-full": {
    "class": "core"
   },
+  "tui-agent": {
+   "class": "record",
+   "external": "claude"
+  },
   "tui-stage0-measure": {
    "class": "record"
   },

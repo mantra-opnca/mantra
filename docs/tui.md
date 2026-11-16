@@ -444,6 +444,42 @@ run's model committed (its bytes, operations and diff equal to `mantra project t
 the same operation), a fit of that revision, the two attempts compared and a decision recorded,
 and `compare revise B`.
 
+## An optional agent (Stage 6)
+
+A coding agent can sit behind the palette. None is configured by default, and without one the
+workspace is the same workspace (`@` and `ask` say no agent is configured and how to start one).
+`--agent CMD` (or `MANTRA_UI_AGENT`) names a command; `@TEXT` (or `ask TEXT`) starts it with a
+`mantra.ui-agent-request/v1alpha1` on its standard input:
+
+- the question;
+- the rules it answers by;
+- every workspace command with whether it can run now and why not;
+- the screen's diagnostic record in its redacted form, with no directory, subject id or typed
+  text.
+
+The request and the answer pass through files, never a thread, and the tick loop polls the
+agent: the workspace stays live while it thinks, `Esc` stops it, and past 300 s it is stopped.
+
+It answers with `mantra.ui-agent-response/v1alpha1`: a message and proposed palette commands,
+each with its argument and rationale. The answer opens the **agent page**, the review:
+
+- Each proposal shows whether it can run now.
+- A proposal that writes or starts something says so (`it submits a job`, `it records a decision
+  in the project`).
+- A proposal that is not a workspace command, or is `ask`, `accept`, `reject` or `quit`, is
+  refused and never runs.
+
+Nothing runs until `accept N`. An accepted proposal runs once, through the same dispatch as a
+typed command, journaled with the source `agent`, so `report` names what the agent's
+commands did. `reject N|all` sets proposals aside. The agent never reaches a file, a job or a
+model except through the commands the user accepts.
+
+`crates/mantra-tui/agents/claude-sonnet` is one such agent: the Claude Code CLI on Sonnet with
+no tools, asked once per question, its answer held to the response's JSON schema.
+`tests/agent.rs` holds the contract with a deterministic stand-in agent
+(`tests/fixtures/fake-agent`), and `just on-demand tui-agent` records one real session in
+`validation/tui/reports/agent_session.json`.
+
 ## The diagnostic record
 
 `report` shows, and `report PATH` writes, a record of the screen to hand to someone else: the
@@ -493,7 +529,7 @@ the next / previous compared candidate, `/` opens a run search, `r` re-reads,
 touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]|save EVENTS
 [REPORT]`, `select NAME|NUMBER`, `fit|simulate|diagnostics|evaluate-population [--FLAG VALUE...]`,
 `request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
-`retrieve`, `project LEAF ARGS...`,
+`retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
 `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,

@@ -3091,6 +3091,11 @@ remote-slurm:
     python3 validation/scripts/remote_slurm.py .
     python3 validation/scripts/render_remote_execution.py .
 
+# Issue #189, Stage 6: one question to a real agent (the Claude Code CLI on Sonnet, no tools) through
+# `crates/mantra-tui/agents/claude-sonnet`; writes validation/tui/reports/agent_session.json. Needs `claude`.
+tui-agent:
+    cargo test -p mantra-tui --test agent -- --ignored --nocapture
+
 tui-terminal:
     cargo build --release -p mantra-cli -p mantra-tui
     cargo test --release -p mantra-tui --test terminal -- --ignored --nocapture

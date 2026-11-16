@@ -94,6 +94,8 @@ pub enum MainView {
     Model(ModelView),
     /// The analysis request being prepared, as the CLI's dry run resolves it (issue #189).
     Request,
+    /// The agent's answer under review (issue #189, Stage 6).
+    Agent,
 }
 
 /// The pages of the model view.
@@ -155,6 +157,7 @@ impl MainView {
             MainView::Model(ModelView::Draft) => "model draft",
             MainView::Model(ModelView::Output) => "model output",
             MainView::Request => "request",
+            MainView::Agent => "agent",
         }
     }
 }
@@ -415,6 +418,11 @@ pub struct App {
     pub monitor_hold: Option<u64>,
     /// The last sequence number that was there when the strip stopped following.
     pub monitor_seen: u64,
+    /// The configured agent (`--agent`, `MANTRA_UI_AGENT`); none by default (issue #189, Stage 6).
+    pub agent: Option<crate::agent::AgentConfig>,
+    /// The agent being asked, and its last answer under review.
+    pub agent_waiting: Option<crate::agent::Waiting>,
+    pub exchange: Option<crate::agent::Exchange>,
     /// The analysis request being prepared (`fit`, `set`, `submit`).
     pub request: Option<crate::request::Request>,
     /// The `mantra` executable a submission runs and its job's supervisor is: `MANTRA_CLI`,
@@ -482,6 +490,9 @@ impl App {
             journal: VecDeque::new(),
             monitor_hold: None,
             monitor_seen: 0,
+            agent: None,
+            agent_waiting: None,
+            exchange: None,
             request: None,
             revision_drafts: HashMap::new(),
             committed: None,
@@ -1655,7 +1666,7 @@ impl App {
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
             MainView::Compare(view) => self.comparison_figure(view),
-            MainView::Figure | MainView::Model(_) | MainView::Request => None,
+            MainView::Figure | MainView::Model(_) | MainView::Request | MainView::Agent => None,
         }
     }
 
@@ -1939,6 +1950,18 @@ impl App {
                     unavailable("mark two project runs first (m)")
                 }
             }
+            "ask" => match (&self.agent, &self.agent_waiting) {
+                (None, _) => unavailable("no agent: start the workspace with --agent CMD (or MANTRA_UI_AGENT); none is configured by default"),
+                (Some(_), Some(_)) => unavailable("the agent is still answering; Esc stops it"),
+                (Some(_), None) => Availability::Available,
+            },
+            "accept" | "reject" | "agent" => {
+                if self.exchange.is_some() || self.agent_waiting.is_some() {
+                    Availability::Available
+                } else {
+                    unavailable("the agent has not answered anything (`@TEXT` asks it)")
+                }
+            }
             "sync" | "retrieve" => {
                 if self.selected_remote_job().is_some() {
                     Availability::Available
@@ -2132,6 +2155,43 @@ impl App {
                 ))
             }
             "bind" => self.bind_command(argument),
+            "ask" => {
+                let question = argument.trim();
+                if question.is_empty() {
+                    return Err("ask: a question is needed (`@TEXT`)".into());
+                }
+                let config = self.agent.clone().expect("available only with an agent");
+                let screen = crate::diagnostic::record(self, false);
+                let table: Vec<(&'static str, Availability)> = COMMANDS
+                    .iter()
+                    .map(|c| (c.id, self.availability(c.id)))
+                    .collect();
+                let availability = |id: &str| {
+                    table
+                        .iter()
+                        .find(|(c, _)| *c == id)
+                        .map(|(_, a)| a.clone())
+                        .unwrap_or(Availability::Available)
+                };
+                let request = crate::agent::AgentRequest::new(question, screen, &availability);
+                self.agent_waiting = Some(
+                    crate::agent::Waiting::start(&config, &request)
+                        .map_err(|e| format!("ask: {e}"))?,
+                );
+                self.view = MainView::Agent;
+                self.model_scroll = (0, 0);
+                Ok(format!(
+                    "asked {}; its answer arrives on this page (Esc stops it); nothing it proposes runs until accepted",
+                    config.name()
+                ))
+            }
+            "agent" => {
+                self.view = MainView::Agent;
+                self.focus = Focus::Plot;
+                self.model_scroll = (0, 0);
+                Ok("the agent's last answer".into())
+            }
+            "accept" | "reject" => self.review_command(id, argument),
             "fit" | "simulate" | "diagnostics" | "evaluate-population" => {
                 self.request_command(id, argument)
             }
@@ -3161,6 +3221,74 @@ impl App {
         Ok(with_notes(status, &notes))
     }
 
+    /// `accept N` runs proposal N through the one dispatch, journaled as the agent's; `reject
+    /// N|all` sets proposals aside. A proposal runs once.
+    fn review_command(&mut self, id: &str, argument: &str) -> Result<String, String> {
+        let Some(exchange) = &self.exchange else {
+            return Err(format!("{id}: the agent has not answered yet"));
+        };
+        let count = exchange.proposals.len();
+        let pending =
+            |p: &crate::agent::Proposal| p.status == crate::agent::ProposalStatus::Pending;
+        if id == "reject" && argument.trim() == "all" {
+            let exchange = self.exchange.as_mut().expect("checked");
+            let mut rejected = 0;
+            for proposal in exchange.proposals.iter_mut().filter(|p| pending(p)) {
+                proposal.status = crate::agent::ProposalStatus::Rejected;
+                rejected += 1;
+            }
+            return Ok(format!("rejected {rejected} proposals; none ran"));
+        }
+        let index = argument
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=count).contains(n))
+            .ok_or_else(|| format!("{id}: a proposal's number, 1 to {count}"))?
+            - 1;
+        let proposal = exchange.proposals[index].clone();
+        if !pending(&proposal) {
+            return Err(format!(
+                "{id}: proposal {} is not pending ({})",
+                index + 1,
+                serde_json::to_value(&proposal.status)
+                    .ok()
+                    .and_then(|v| v["status"].as_str().map(str::to_string))
+                    .unwrap_or_default()
+            ));
+        }
+        if id == "reject" {
+            self.exchange.as_mut().expect("checked").proposals[index].status =
+                crate::agent::ProposalStatus::Rejected;
+            return Ok(format!(
+                "rejected proposal {}: `{} {}`",
+                index + 1,
+                proposal.command,
+                proposal.argument
+            ));
+        }
+        let ok = self.dispatch(&proposal.command, &proposal.argument, "agent");
+        let message = self.status.clone();
+        if let Some(exchange) = self.exchange.as_mut() {
+            exchange.proposals[index].status = crate::agent::ProposalStatus::Accepted {
+                ok,
+                message: message.clone(),
+            };
+        }
+        // The command's own outcome is the status line; it is said to be the agent's.
+        let line = format!(
+            "accepted proposal {} (`{} {}`): {message}",
+            index + 1,
+            proposal.command,
+            proposal.argument
+        );
+        if ok {
+            Ok(line)
+        } else {
+            Err(line)
+        }
+    }
+
     /// The selected job's directory, where it runs at another site.
     pub fn selected_remote_job(&self) -> Option<PathBuf> {
         let (dir, files) = self.selected_entry()?.job()?;
@@ -3575,6 +3703,15 @@ impl App {
     /// typed at all (a bare Enter never runs a command the user has not seen in the input); then
     /// what the input says runs.
     fn run_palette(&mut self) {
+        if let Some(question) = self.palette.input.trim_start().strip_prefix('@') {
+            let question = question.trim().to_string();
+            self.palette.remember();
+            if self.dispatch("ask", &question, "palette") {
+                self.palette.clear();
+            }
+            self.refresh_palette();
+            return;
+        }
         let (word, _) = self.palette.parsed();
         let nothing_typed = word.is_empty();
         if self.palette.completable() || (nothing_typed && !self.palette.suggestions.is_empty()) {
@@ -3869,6 +4006,34 @@ impl App {
                 changed |= progress.poll();
             }
         }
+        if let Some(waiting) = self.agent_waiting.as_mut() {
+            if let Some(answer) = waiting.poll() {
+                self.agent_waiting = None;
+                changed = true;
+                match answer {
+                    Ok(exchange) => {
+                        let (pending, refused) = exchange.proposals.iter().fold(
+                            (0, 0),
+                            |(p, r), proposal| match proposal.status {
+                                crate::agent::ProposalStatus::Refused { .. } => (p, r + 1),
+                                _ => (p + 1, r),
+                            },
+                        );
+                        self.set_status(
+                            format!(
+                                "{} answered: {pending} proposals to review (`accept N`, `reject N|all`){}",
+                                exchange.agent,
+                                if refused > 0 { format!("; {refused} refused, not workspace commands") } else { String::new() }
+                            ),
+                            StateKind::Ok,
+                        );
+                        self.exchange = Some(exchange);
+                        self.view = MainView::Agent;
+                    }
+                    Err(error) => self.set_status(format!("ask: {error}"), StateKind::Fail),
+                }
+            }
+        }
         self.disk_ticks += 1;
         if self.disk_ticks >= DISK_CHECK_TICKS {
             self.disk_ticks = 0;
@@ -3902,6 +4067,17 @@ impl App {
             self.actions_dropped += 1;
         }
         self.actions.push_back(action.clone());
+        if action == Action::Escape && self.agent_waiting.is_some() {
+            if let Some(waiting) = self.agent_waiting.take() {
+                let agent = waiting.agent.clone();
+                waiting.abandon();
+                self.set_status(
+                    format!("stopped {agent}; nothing it would have said was read"),
+                    StateKind::Warn,
+                );
+            }
+            return;
+        }
         if self.report.is_some() && !matches!(action, Action::Quit | Action::Resize(..)) {
             self.handle_report(action);
             return;
@@ -4215,7 +4391,10 @@ impl App {
     }
 
     fn handle_events(&mut self, action: Action) {
-        if matches!(self.view, MainView::Model(_) | MainView::Request) {
+        if matches!(
+            self.view,
+            MainView::Model(_) | MainView::Request | MainView::Agent
+        ) {
             self.handle_model(action);
             return;
         }
@@ -4281,7 +4460,10 @@ impl App {
     }
 
     fn handle_plot(&mut self, action: Action) {
-        if matches!(self.view, MainView::Model(_) | MainView::Request) {
+        if matches!(
+            self.view,
+            MainView::Model(_) | MainView::Request | MainView::Agent
+        ) {
             self.handle_model(action);
             return;
         }
@@ -4400,6 +4582,10 @@ impl App {
         }
         if self.view == MainView::Request {
             views::request::render(frame, area, self);
+            return;
+        }
+        if self.view == MainView::Agent {
+            views::agent::render(frame, area, self);
             return;
         }
         let (plot_area, strip) = layout::main_split(area);

@@ -1,5 +1,6 @@
 //! The panels. Each draws from `&App` and the theme; input is handled by the app.
 
+pub mod agent;
 pub mod compare;
 pub mod details;
 pub mod events;
