@@ -867,9 +867,14 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         "`q`, Ctrl-C and a forced panic leave the terminal restored",
         attempt(|| {
             open()?;
-            // `q` quits from a panel; the palette is focused at start, so leave it first. A
-            // terminal that cannot send Escape alone quits by the palette's `quit` instead.
-            if term.keys(&[Key::Escape, Key::Char('q')]).is_err() {
+            // `q` quits from a panel; the palette is focused at start, so leave it first. Escape
+            // goes alone, then a pause, as a person types it: an Escape and a `q` that arrive in
+            // one read (over ssh) are Alt-q to any terminal program. A terminal that cannot send
+            // Escape alone quits by the palette's `quit` instead.
+            if term.keys(&[Key::Escape]).is_ok() {
+                std::thread::sleep(Duration::from_millis(500));
+                term.keys(&[Key::Char('q')])?;
+            } else {
                 term.line("quit");
             }
             wait_for(
