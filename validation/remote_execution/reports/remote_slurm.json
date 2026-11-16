@@ -1,0 +1,105 @@
+{
+  "schema_version": "mantra.validation-report/remote-slurm",
+  "local_mantra": "mantra 0.1.0",
+  "runs": [
+    {
+      "profile": "slurm (pattern and table)",
+      "site_check": "usable",
+      "capabilities": [
+        "submit",
+        "status",
+        "cancel_running",
+        "logs",
+        "retrieve",
+        "cancel_queued",
+        "find"
+      ],
+      "manager_job_id": "1",
+      "submission": "acknowledged",
+      "observations": [
+        "ended:the exit record was retrieved",
+        "queued:PENDING"
+      ],
+      "state": "completed",
+      "files_retrieved": 8,
+      "identical_to_the_direct_run_at_the_site": true,
+      "max_relative_difference_to_this_machine": 0.0
+    },
+    {
+      "profile": "slurm (Lua hooks)",
+      "site_check": "usable",
+      "capabilities": [
+        "submit",
+        "status",
+        "cancel_running",
+        "logs",
+        "retrieve",
+        "cancel_queued",
+        "find"
+      ],
+      "manager_job_id": "2",
+      "submission": "acknowledged",
+      "observations": [
+        "absent:"
+      ],
+      "state": "completed",
+      "files_retrieved": 8,
+      "identical_to_the_direct_run_at_the_site": true,
+      "max_relative_difference_to_this_machine": 0.0
+    },
+    {
+      "profile": "no manager (direct)",
+      "site_check": "usable",
+      "capabilities": [
+        "submit",
+        "status",
+        "cancel_running",
+        "logs",
+        "retrieve",
+        "find"
+      ],
+      "manager_job_id": null,
+      "submission": "acknowledged",
+      "observations": [
+        "ended:the exit record was retrieved"
+      ],
+      "state": "completed",
+      "files_retrieved": 8,
+      "identical_to_the_direct_run_at_the_site": true,
+      "max_relative_difference_to_this_machine": 0.0
+    }
+  ],
+  "faults": [
+    {
+      "fault": "a key the site does not accept",
+      "outcome": "submission refused, job failed",
+      "said": "Error: the site refused the job: while staging: the site refused the credentials: mantra@127.0.0.1: Permission denied (publickey,password). (authentication is the transport's own: renew the key, ticket or agent and try again)"
+    },
+    {
+      "fault": "a port nothing listens on (site check)",
+      "outcome": "transport failed, staging root skipped",
+      "said": "the site was not reached: ssh: connect to host 127.0.0.1 port 2299: Connection refused"
+    },
+    {
+      "fault": "a job held in Slurm's queue, cancelled",
+      "outcome": "site said PENDING (queued); job cancelled",
+      "said": "warning: the cancellation is requested here; warning: and at the site, where the supervisor ends the command; warning: withdrawn from slurm's queue"
+    },
+    {
+      "fault": "a running Slurm job cancelled",
+      "outcome": "job cancelled (states seen: cancelled); exit record cancelled: True",
+      "said": ""
+    }
+  ],
+  "build_seconds": 426.0,
+  "image": "mantra-slurm-site",
+  "site_log_tail": [
+    "Received disconnect from 192.168.65.1 port 27598:11: disconnected by user",
+    "Disconnected from user mantra 192.168.65.1 port 27598",
+    "Accepted publickey for mantra from 192.168.65.1 port 50117 ssh2: ED25519 SHA256:EAsbMi+LsELFAXQgwMtyaTD1TdpOUwejqxvoLJI8ohY",
+    "Received disconnect from 192.168.65.1 port 50117:11: disconnected by user",
+    "Disconnected from user mantra 192.168.65.1 port 50117"
+  ],
+  "head": "ddb7d12067856ae45db495650e95484e29db04fc",
+  "working_tree_dirty": false
+}

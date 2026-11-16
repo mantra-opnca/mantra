@@ -40,13 +40,24 @@ Two layers of evidence:
 ## Runs
 
 <!-- runs:start -->
-Not run yet: `just on-demand remote-slurm` writes [`reports/remote_slurm.json`](reports/remote_slurm.json).
+Revision `ddb7d1206785`; the site's image built in 426 s. Rendered from [`reports/remote_slurm.json`](reports/remote_slurm.json) by `validation/scripts/render_remote_execution.py`.
+
+| Profile | Site check | Submission | Observations (state:raw) | Job | Estimates identical to the site's direct run | Largest relative difference to this machine's run |
+|---|---|---|---|---|---|---:|
+| slurm (pattern and table) | usable | acknowledged (id 1) | ended:the exit record was retrieved, queued:PENDING | completed | yes | 0.0e+00 |
+| slurm (Lua hooks) | usable | acknowledged (id 2) | absent: | completed | yes | 0.0e+00 |
+| no manager (direct) | usable | acknowledged | ended:the exit record was retrieved | completed | yes | 0.0e+00 |
 <!-- runs:end -->
 
 ## Faults at a real site
 
 <!-- faults:start -->
-Not run yet: `just on-demand remote-slurm` writes [`reports/remote_slurm.json`](reports/remote_slurm.json).
+| Fault | Outcome | What was said |
+|---|---|---|
+| a key the site does not accept | submission refused, job failed | Error: the site refused the job: while staging: the site refused the credentials: mantra@127.0.0.1: Permission denied (publickey,password). (authentication is the transport's own: renew the key, ticket or agent and try again) |
+| a port nothing listens on (site check) | transport failed, staging root skipped | the site was not reached: ssh: connect to host 127.0.0.1 port 2299: Connection refused |
+| a job held in Slurm's queue, cancelled | site said PENDING (queued); job cancelled | warning: the cancellation is requested here; warning: and at the site, where the supervisor ends the command; warning: withdrawn from slurm's queue |
+| a running Slurm job cancelled | job cancelled (states seen: cancelled); exit record cancelled: True |  |
 <!-- faults:end -->
 
 A lost acknowledgement, a misleading completion, an unmapped status and a copy cut short are
