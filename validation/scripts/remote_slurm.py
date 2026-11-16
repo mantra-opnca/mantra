@@ -258,10 +258,18 @@ def study(root, work, mantra, key, stranger):
 
     wait_for(running, 300, f"{job} to run")
     m("job", "cancel", job, "--jobs-root", jobs)
-    ended = wait_for(lambda: (lambda r: r if r["state"] not in ("running", "cancelling") else None)(
-        json.loads(m("job", "sync", job, "--jobs-root", jobs).stdout)), 300, f"{job} to end")
+    passed = []
+
+    def ended_state():
+        report = json.loads(m("job", "sync", job, "--jobs-root", jobs).stdout)
+        if not passed or passed[-1] != report["state"]:
+            passed.append(report["state"])
+        return report if report["state"] in ("cancelled", "completed", "partial", "failed") else None
+
+    ended = wait_for(ended_state, 300, f"{job} to end")
+    exit_record = json.loads(m("job", "status", job, "--jobs-root", jobs).stdout).get("exit") or {}
     faults.append({"fault": "a running Slurm job cancelled",
-                   "outcome": f"job {ended['state']}",
+                   "outcome": f"job {ended['state']} (states seen: {' > '.join(passed)}); exit record cancelled: {exit_record.get('cancelled')}",
                    "said": (ended.get("observation") or {}).get("raw", "")})
     version = m("--version").stdout.strip()
     return {"schema_version": "mantra.validation-report/remote-slurm",

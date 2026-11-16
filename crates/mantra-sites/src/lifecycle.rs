@@ -818,7 +818,22 @@ pub fn sync(site: &Site, job_dir: &Path) -> Result<SyncReport, SiteError> {
             "the exit record was retrieved",
             "exit",
         ),
-        Ok(()) => status(site, &record, job_dir),
+        Ok(()) => {
+            let observation = status(site, &record, job_dir);
+            // The supervisor writes its exit record and then ends, and the manager forgets the
+            // job when it does: a sync that copied the records just before the record appeared
+            // then finds the job ended or gone. Its record is looked for once more, so that race
+            // costs nothing; where it is still not there the job stays unknown.
+            if matches!(observation.state, RemoteState::Ended | RemoteState::Absent) {
+                let exit = format!("{remote}/{EXIT_FILE}");
+                if let Ok(bytes) = site.get(&exit) {
+                    write_file_atomically(&job_dir.join(EXIT_FILE), &bytes)
+                        .map_err(|e| SiteError::Transfer(format!("write {EXIT_FILE}: {e}")))?;
+                    report.mirrored.push(EXIT_FILE.to_string());
+                }
+            }
+            observation
+        }
     };
     report.observation = Some(observation);
     report.state = job_state(&JobFiles::read(job_dir));

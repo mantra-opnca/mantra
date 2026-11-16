@@ -653,3 +653,41 @@ fn a_status_hook_that_errs_leaves_the_raw_answer_unknown() {
         observation.raw
     );
 }
+
+#[test]
+fn an_exit_record_written_between_the_copy_and_the_status_is_still_read() {
+    // The supervisor writes its exit record and then ends, and the manager forgets the job when
+    // it does. Here the record appears exactly while the manager is asked (after the records
+    // were copied), and the manager answers that it holds no such job.
+    let dir = scratch("race");
+    let job_id = "fit-20261116-120000-abcd";
+    let remote = dir.join("site").join(job_id);
+    let manager = batch(
+        "echo job 4 {script}",
+        &format!(
+            "cp {r}/exit.ready {r}/exit.json 2>/dev/null; true # {{manager_id}}",
+            r = s(&remote)
+        ),
+        json!({"empty_status_is_absent": true}),
+    );
+    let site = load(&dir, &profile(&dir, manager)).unwrap();
+    let job_dir = job(&dir, bundle(&dir), &[]);
+    lifecycle::submit(&site, &job_dir).unwrap();
+    let exit = json!({
+        "schema_version": "mantra.job-exit/v1alpha1",
+        "ended_at": "2026-11-16T12:01:00Z",
+        "outcome": {"kind": "exited", "code": 0},
+        "cancelled": true,
+        "result_present": false,
+        "last_progress": {"status": "completed", "sequence": 3, "event": "run_completed"}
+    });
+    fs::write(
+        remote.join("exit.ready"),
+        serde_json::to_vec(&exit).unwrap(),
+    )
+    .unwrap();
+    let report = lifecycle::sync(&site, &job_dir).unwrap();
+    assert_eq!(report.observation.unwrap().state, RemoteState::Absent);
+    assert_eq!(report.mirrored, vec!["exit.json"], "looked for once more");
+    assert_eq!(report.state, mantra_jobs::JobState::Cancelled);
+}
