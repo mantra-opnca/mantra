@@ -336,6 +336,38 @@ function `mantra bind-data` calls, and shows what that command would write. Noth
 series, a dose and observation tie with its order), with seven invalid declarations each
 refused by name.
 
+## An analysis request
+
+`fit [--FLAG VALUE...]` (likewise `simulate`, `diagnostics`, `evaluate-population`) on a model
+opened with its events, a bundle directory or a job of one of those commands starts a
+**request** over the same model and events files and shows the request page. A data binding
+first needs `bind save`, a model on its own its events; a project run's analysis is an attempt
+in its project (`fit revision`, below).
+
+- The page is `mantra job submit --dry-run` run in process: the status (`ready` or `refused`
+  with the refusals in the command's words), the command line, the inputs by digest and
+  identity, for a fit the objective by its own name, the optimizer, the latent structure, the
+  iteration budget (called a budget, never progress), what is held, the prior, the uncertainty
+  step and the stopping policy, then the result path, the expected artifact, the jobs root, the
+  runtime policy (said to be neither the model nor the request's science), the options set in
+  this request and every other option at its default.
+- `set --FLAG [VALUE...]` and `unset --FLAG` change the request and preview it again; they
+  never touch the model or the data. `set --bundle PATH` (or `--output`) names the result; the
+  default is chosen by the workspace beside the jobs root and says so. A status flag is the
+  supervisor's and is refused.
+- `submit` is one action, refused while the preview is refused (no job directory is made) or
+  while the model has unsaved draft edits (the job would read the file as saved). It runs
+  `mantra job submit` in process, says the job id and opens the job on its monitor. The same
+  request is submitted once: `submit` again is refused naming the job, and `submit again` is a
+  new attempt, with the next free result path where the workspace chose it and refused where
+  the user set it. If the submission's acknowledgement fails after the job was written (the
+  supervisor could not be started, say), the jobs root is searched for a job holding this exact
+  request and that job is reported as the attempt; nothing is submitted a second time.
+- The supervisor is the `mantra` beside `mantra-ui` (or `MANTRA_CLI`, or `PATH`).
+
+`tests/request.rs` holds the result of a request submitted from the workspace equal to the same
+command run by the CLI (the estimates, the configuration and the runtime policy, byte for byte).
+
 ## The model view and a draft (Stage 5)
 
 `M` (`model`, `model listing`, `model map`; on the `v` ring) shows the model package of the
@@ -372,9 +404,39 @@ path left out: `model set-parameter CL --value 5`, `model set-expression CL_i --
 - `model new PATH [--template T] [--id ID]` writes a new package and opens it; `model kinds` and
   `model templates` show what the CLI prints.
 
-A bundle's or a project run's model is a record and is not edited. Committing a draft as a
-project revision (`mantra project transform`, under the compile gate) is not in the workspace
-yet, nor is submitting an analysis from it.
+A bundle's or a project run's model is a record and is not edited. A project run's model is
+revised instead:
+
+- `model revise` on a project run starts a draft of the run's revision, read from the store; the
+  run and the store are not touched. Edits are the same `mantra model` leaves, `undo`, `revert`
+  and the draft page; `model save` is refused (a revision is recorded, never saved over a file;
+  `model save PATH` writes a new file).
+- `model commit [--note TEXT] [--name NAME]` records the draft's operations, in order, with
+  `mantra_project::transform_model`, the function `mantra project transform` calls: a
+  `transformed_from` revision under the compile gate, with the operations and the structural
+  diff, named in `refs.json` where `--name` is given. A draft that does not compile, or has no
+  edit, is refused and nothing is recorded.
+- `fit revision` (or `simulate revision`, ...) then prepares a request for an attempt of the
+  committed revision on the view of the run it was revised from; with nothing committed, of the
+  selected run's own revision; `fit revision REVISION VIEW` names both (ids or ref names). The
+  request's inputs are the store's own objects, the paths `project submit` gives the command,
+  so the preview is what the attempt runs. Its result is a run record, so `set --bundle` is
+  refused; `submit` writes a step with `project new-step` and submits it with `project submit
+  --step`, the step's receipt being the acknowledgement (a lost one is read back from the step,
+  never submitted again).
+- From a comparison, `compare revise LETTER` opens that run and starts the draft of its
+  revision; `C` still returns to the comparison.
+
+`project LEAF ARGS...` runs a `mantra project` leaf with the CLI's own arguments (`init`,
+`add-model`, `add-data`, `add-view`, `ls`, `show`, `lineage`, ...) and shows what it printed; a
+project it names with `--project` is the one `fit revision` and `jobs` use. `submit`, `tune`
+and `run-pipeline` are refused there: a submission is a request, previewed first.
+`tests/workflow.rs` types the continuous path into the palette from nothing: a model from the
+`one_compartment_oral` template, `tests/fixtures/workflow.csv` bound by its profile and saved,
+a project with the model and the data, a fit of the base revision, a revision of the fitted
+run's model committed (its bytes, operations and diff equal to `mantra project transform`'s for
+the same operation), a fit of that revision, the two attempts compared and a decision recorded,
+and `compare revise B`.
 
 ## The diagnostic record
 
@@ -423,13 +485,15 @@ selected project run, `C` compares the marked ones and `b` / `B` move the compar
 the next / previous compared candidate, `/` opens a run search, `r` re-reads,
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
 touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]|save EVENTS
-[REPORT]`, `select NAME|NUMBER`, `runs`, `events`, `plot observations|timeline|fit|
+[REPORT]`, `select NAME|NUMBER`, `fit|simulate|diagnostics|evaluate-population [--FLAG VALUE...]`,
+`request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again]`, `project LEAF ARGS...`,
+`runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
 `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,
 `jobs [ROOT]`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|
-next|prev|show LETTER|open LETTER|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate
+next|prev|show LETTER|open LETTER|revise LETTER|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate
 RATIONALE`, `model [listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new
-PATH|kinds|templates]`, `report [--full] [PATH]`, `search TEXT`, `help`, `quit`
+PATH|kinds|templates|revise|commit [--note T] [--name N]]`, `report [--full] [PATH]`, `search TEXT`, `help`, `quit`
 (`crates/mantra-tui/src/command.rs`). A paste is one action.
 
 ## Implementation

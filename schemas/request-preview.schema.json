@@ -1,0 +1,298 @@
+{
+  "$defs": {
+    "FitPreview": {
+      "additionalProperties": false,
+      "description": "A fit as the command resolved it, before its first evaluation.",
+      "properties": {
+        "configuration": {
+          "description": "The fit configuration as the bundle would record it."
+        },
+        "held": {
+          "description": "The held-parameter request, where one is given."
+        },
+        "latent_settings": {
+          "description": "The structured-fit settings, read only by an occasion- or group-level plan's fitter."
+        },
+        "latent_structure": {
+          "description": "The plan's latent structure, which picks the fitter.",
+          "type": "string"
+        },
+        "max_iterations": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "objective": {
+          "description": "The objective by the name the result will report (`LaplaceContinuous`,\n`AdaptiveGaussHermiteContinuous`, `map(...)` under a population prior, ...).",
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "population_prior": {
+          "description": "The population prior, where one is given."
+        },
+        "uncertainty": {
+          "description": "What the uncertainty step after the fit would do.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "latent_structure",
+        "objective",
+        "optimizer",
+        "max_iterations",
+        "uncertainty",
+        "configuration",
+        "latent_settings"
+      ],
+      "type": "object"
+    },
+    "JobResult": {
+      "description": "Where the command's result goes. stdout never carries a job's result: a job is submitted\nwith `--bundle` or `--output`, and the submitter refuses one with neither; a project job's\nresult is a run record in the project (`docs/project-contract.md` section 7).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run bundle directory (`--bundle PATH`).",
+          "properties": {
+            "kind": {
+              "const": "bundle",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A single result file (`--output PATH`), for a command that writes no bundle.",
+          "properties": {
+            "kind": {
+              "const": "output",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A `mantra.run-record/v1alpha1` in a project's store: `run-<job id>`, so the record's name\nis known before the command runs and a registrar finds it without a search. `project` is\nthe root the submitter resolved, a locator and never the identity.",
+          "properties": {
+            "kind": {
+              "const": "run_record",
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "project",
+            "run_id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PreviewInput": {
+      "additionalProperties": false,
+      "description": "One input file of the request.",
+      "properties": {
+        "detail": {
+          "description": "What the file is, where the preview read it (a model's id, the events' subject and\nrecord counts).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "identity": {
+          "description": "A model package's semantic hash, or a canonical event document's fingerprint.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "role": {
+          "description": "The argument that names it (`model`, `events`, `--held-request`, ...).",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The file's SHA-256; absent where it does not read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "path"
+      ],
+      "type": "object"
+    },
+    "PreviewSetting": {
+      "additionalProperties": false,
+      "description": "One option of the command.",
+      "properties": {
+        "default": {
+          "description": "True where the value was not given on the command line.",
+          "type": "boolean"
+        },
+        "flag": {
+          "description": "`--flag`, or `<NAME>` for a positional argument.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value or values; empty for an option that is not set and has no default.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flag",
+        "value",
+        "default"
+      ],
+      "type": "object"
+    },
+    "PreviewStatus": {
+      "description": "Whether the request would be accepted as it stands.",
+      "oneOf": [
+        {
+          "const": "ready",
+          "description": "Nothing checked refuses it.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The command refuses it; `refusals` says why. No job would be created.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.request-preview/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "argv": {
+      "description": "The argument vector the job's `request.json` would hold, paths made absolute.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "checked": {
+      "description": "How far the request was checked: a fit is resolved up to its first evaluation; another\ncommand's arguments, inputs and destination only.",
+      "type": "string"
+    },
+    "command": {
+      "description": "The subcommand.",
+      "type": "string"
+    },
+    "cwd": {
+      "type": "string"
+    },
+    "expected_artifact": {
+      "description": "What the job leaves at the result path.",
+      "type": "string"
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FitPreview"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The fit as it resolved, for a `fit` that nothing refused."
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/PreviewInput"
+      },
+      "type": "array"
+    },
+    "jobs_root": {
+      "description": "The jobs root a job directory would be created under.",
+      "type": "string"
+    },
+    "notices": {
+      "description": "What the command said while it resolved (compilation notices, warnings).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "refusals": {
+      "description": "What the command refuses, in its own words. The command stops at its first refusal, so\nthis is the first one it reaches, never a promise that there is no other.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "result": {
+      "$ref": "#/$defs/JobResult"
+    },
+    "result_exists": {
+      "description": "Whether something is already at the result path.",
+      "type": "boolean"
+    },
+    "runtime_policy": {
+      "description": "The runtime policy the command would run under, where it has one. Not part of the model\nor of the analysis request."
+    },
+    "schema_version": {
+      "const": "mantra.request-preview/v1alpha1"
+    },
+    "settings": {
+      "description": "Every option of the command with its value and whether that value is the default.",
+      "items": {
+        "$ref": "#/$defs/PreviewSetting"
+      },
+      "type": "array"
+    },
+    "status": {
+      "$ref": "#/$defs/PreviewStatus"
+    }
+  },
+  "required": [
+    "schema_version",
+    "command",
+    "argv",
+    "cwd",
+    "status",
+    "refusals",
+    "checked",
+    "inputs",
+    "settings",
+    "result",
+    "result_exists",
+    "expected_artifact",
+    "jobs_root"
+  ],
+  "title": "MANTRA request preview",
+  "type": "object"
+}

@@ -7,6 +7,7 @@ pub mod model;
 pub mod monitor;
 pub mod plot;
 pub mod records;
+pub mod request;
 pub mod runs;
 
 use crate::theme::Theme;

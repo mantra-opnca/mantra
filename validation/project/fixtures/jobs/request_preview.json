@@ -1,0 +1,463 @@
+{
+  "schema_version": "mantra.request-preview/v1alpha1",
+  "command": "fit",
+  "argv": [
+    "mantra",
+    "fit",
+    "/work/mantra/validation/basic/fixtures/simple_initial.model.json",
+    "/work/mantra/validation/basic/fixtures/simple_population.events.json",
+    "--bundle",
+    "/work/runs/fit-1",
+    "--max-iterations",
+    "12"
+  ],
+  "cwd": "/work/mantra",
+  "status": "ready",
+  "refusals": [],
+  "checked": "everything the fit reads, compiles, resolves and checks before its first evaluation",
+  "inputs": [
+    {
+      "role": "model",
+      "path": "/work/mantra/validation/basic/fixtures/simple_initial.model.json",
+      "sha256": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+      "identity": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+      "detail": "model simple-population-initial"
+    },
+    {
+      "role": "events",
+      "path": "/work/mantra/validation/basic/fixtures/simple_population.events.json",
+      "sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+      "identity": "ec0dbeafbf07c62a10e33fa27221e51e3db33f03994a74258731f5f730503629",
+      "detail": "72 records, 8 subjects"
+    }
+  ],
+  "settings": [
+    {
+      "flag": "--exclude-zero-variance-records",
+      "value": [
+        "false"
+      ],
+      "default": true
+    },
+    {
+      "flag": "<MODEL>",
+      "value": [
+        "/work/mantra/validation/basic/fixtures/simple_initial.model.json"
+      ],
+      "default": false
+    },
+    {
+      "flag": "<EVENTS>",
+      "value": [
+        "/work/mantra/validation/basic/fixtures/simple_population.events.json"
+      ],
+      "default": false
+    },
+    {
+      "flag": "--max-iterations",
+      "value": [
+        "12"
+      ],
+      "default": false
+    },
+    {
+      "flag": "--plateau-objective",
+      "value": [
+        "historical"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--plateau-step-gate",
+      "value": [
+        "historical"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--acceptance-ratio",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--radius-min",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--radius-max",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--armijo-c1",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--armijo-backtrack",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--armijo-max-trials",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--conditional-hessian-stop-below",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--conditional-hessian-flag-below",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--covariance-pivot-floor",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--agq-nodes",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--agq-grid-factor",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--max-quadrature-points",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--expected-curvature",
+      "value": [
+        "false"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--saddle-policy",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-metric",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-scale",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-max-resets",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-gradient-tolerance",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-curvature-tolerance",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-radius",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-min-radius",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--saddle-max-trials",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--optimizer",
+      "value": [
+        "rtr"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--eta-optimizer",
+      "value": [
+        "damped-newton"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--laplace-gradient-backend",
+      "value": [
+        "auto"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--eta-predictor",
+      "value": [
+        "off"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--rtr-curvature",
+      "value": [
+        "exact"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--unidentifiable-eta-policy",
+      "value": [
+        "ignore"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--identifiability-threshold",
+      "value": [
+        "0.01"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--threads",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--lanes",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--numerical-mode",
+      "value": [
+        "strict"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--capture-failures",
+      "value": [
+        "false"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--retry-captured-subjects",
+      "value": [
+        "true"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--no-retry-captured-subjects",
+      "value": [
+        "false"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--fixed-effect-metric",
+      "value": [
+        "auto"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--latent-coordinates",
+      "value": [
+        "centered"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--uncertainty-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--uncertainty-draws",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--uncertainty-d-ofv",
+      "value": [
+        "false"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--no-uncertainty",
+      "value": [
+        "false"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--held-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--output-trace-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--search-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--search-project",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--population-objective",
+      "value": [
+        "marginal-integral"
+      ],
+      "default": true
+    },
+    {
+      "flag": "--first-order-information",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--prior-moment-nodes",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--fisher-rao-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--its-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--latent-seed",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--stage-request",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--population-prior",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--inner-treatment",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--inexact-inner-max-iterations",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--occasion-metric",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--logdet-finite-difference-step",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--output",
+      "value": [],
+      "default": true
+    },
+    {
+      "flag": "--bundle",
+      "value": [
+        "/work/runs/fit-1"
+      ],
+      "default": false
+    },
+    {
+      "flag": "--overwrite",
+      "value": [
+        "false"
+      ],
+      "default": true
+    }
+  ],
+  "runtime_policy": {
+    "capture_subject_failures": false,
+    "eta_max_iterations": 200,
+    "eta_optimizer": "damped_newton",
+    "eta_predictor": "off",
+    "eta_tolerance": 1e-05,
+    "generic_ode_solver": {
+      "first_order": "bdf",
+      "higher_order": "bdf",
+      "second_order": "auto",
+      "tolerances": {
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0,
+        "rtol": 1e-08
+      },
+      "value_only": "bdf"
+    },
+    "identifiability_threshold": 0.01,
+    "laplace_gradient_backend": "auto",
+    "occasion_latent_treatment": "production",
+    "retry_captured_subjects": true,
+    "unidentifiable_eta_policy": "ignore"
+  },
+  "fit": {
+    "latent_structure": "single-level",
+    "objective": "LaplaceContinuous",
+    "optimizer": "rtr",
+    "max_iterations": 12,
+    "uncertainty": "the parameter uncertainty report after the fit; an error in it keeps the fit (uncertainty_unavailable)",
+    "configuration": {
+      "finite_difference_step": 0.0001,
+      "gradient_tolerance": 1e-05,
+      "initial_step": 1.0,
+      "max_iterations": 12,
+      "metric_ridge": 1e-06,
+      "objective_tolerance": 0.0001,
+      "plateau_gradient_multiplier": 100.0
+    },
+    "latent_settings": {}
+  },
+  "result": {
+    "kind": "bundle",
+    "path": "/work/runs/fit-1"
+  },
+  "result_exists": false,
+  "expected_artifact": "a run bundle (mantra.run-bundle/v1alpha1), written atomically and hash-verified",
+  "jobs_root": "/work/runs/jobs"
+}

@@ -51,6 +51,12 @@ pub enum JobCommand {
         /// job's (failure for a failed, cancelled or unknown job).
         #[arg(long)]
         wait: bool,
+        /// Print the request as it would be submitted (`mantra.request-preview/v1alpha1`) and
+        /// create nothing: every option with its value and whether it is the default, the
+        /// inputs by digest, the runtime policy, the destination, and what the command would
+        /// refuse. A `fit` is resolved as far as it resolves before its first evaluation.
+        #[arg(long, conflicts_with = "wait")]
+        dry_run: bool,
         /// The `mantra` subcommand and its arguments, without `mantra`.
         #[arg(
             trailing_var_arg = true,
@@ -180,11 +186,18 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: JobCommand) -> Result<Exit> {
             jobs_root,
             project,
             wait,
+            dry_run,
             command,
         } => {
             let root = root_of(jobs_root.as_deref(), project.as_deref());
             let cwd = std::env::current_dir().context("the working directory")?;
             let prepared = prepare_one_off(&command, &cwd)?;
+            if dry_run {
+                let preview =
+                    crate::preview::request_preview(&prepared, &root, &cwd, ctx.frontend)?;
+                print(ctx, &preview)?;
+                return Ok(Exit::Success);
+            }
             let frontend = ctx
                 .frontend
                 .environment()

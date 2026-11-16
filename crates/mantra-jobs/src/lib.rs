@@ -9,6 +9,7 @@
 
 pub mod atomic;
 pub mod directory;
+pub mod preview;
 pub mod progress_event;
 pub mod record;
 pub mod root;
@@ -19,6 +20,9 @@ pub use atomic::{write_file_atomically, write_json_atomically};
 pub use directory::{
     create_job_directory, injected_flags, list_jobs, reconcile_lost, request_cancel, reserved_flag,
     resolve_job, JobStatus, ProgressSummary, UnreadableFile, JOB_STATUS_SCHEMA, RESERVED_FLAGS,
+};
+pub use preview::{
+    FitPreview, PreviewInput, PreviewSetting, PreviewStatus, RequestPreview, REQUEST_PREVIEW_SCHEMA,
 };
 pub use record::{
     ExitOutcome, ExternalIds, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord,

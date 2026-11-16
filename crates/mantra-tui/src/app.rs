@@ -92,6 +92,8 @@ pub enum MainView {
     Figure,
     /// The selected artifact's model package as text (issues #189, #223).
     Model(ModelView),
+    /// The analysis request being prepared, as the CLI's dry run resolves it (issue #189).
+    Request,
 }
 
 /// The pages of the model view.
@@ -152,6 +154,7 @@ impl MainView {
             MainView::Model(ModelView::Map) => "model map",
             MainView::Model(ModelView::Draft) => "model draft",
             MainView::Model(ModelView::Output) => "model output",
+            MainView::Request => "request",
         }
     }
 }
@@ -412,6 +415,16 @@ pub struct App {
     pub monitor_hold: Option<u64>,
     /// The last sequence number that was there when the strip stopped following.
     pub monitor_seen: u64,
+    /// The analysis request being prepared (`fit`, `set`, `submit`).
+    pub request: Option<crate::request::Request>,
+    /// The `mantra` executable a submission runs and its job's supervisor is: `MANTRA_CLI`,
+    /// the one beside this executable, or `PATH`; why none was found otherwise.
+    pub mantra: Result<PathBuf, String>,
+    /// The revision drafts (`model revise`), by project and revision, to their draft's key.
+    pub revision_drafts: HashMap<(PathBuf, String), PathBuf>,
+    /// The last revision `model commit` recorded: its project, id and the view of the run it
+    /// was revised from, for `fit revision`.
+    pub committed: Option<(PathBuf, String, String)>,
     /// The models being edited, by the file each is saved to.
     pub drafts: HashMap<PathBuf, Draft>,
     /// The model view's scroll, rows then columns.
@@ -469,6 +482,10 @@ impl App {
             journal: VecDeque::new(),
             monitor_hold: None,
             monitor_seen: 0,
+            request: None,
+            revision_drafts: HashMap::new(),
+            committed: None,
+            mantra: mantra_cli::project_cli::locate_mantra().map_err(|e| e.to_string()),
             drafts: HashMap::new(),
             model_scroll: (0, 0),
             model_output: String::new(),
@@ -861,8 +878,35 @@ impl App {
 
     /// The draft of the selected artifact's model file, where one is being edited.
     pub fn draft(&self) -> Option<&Draft> {
-        let path = self.selected_entry()?.model_file()?;
-        self.drafts.get(path)
+        let path = self.draft_key()?;
+        self.drafts.get(&path)
+    }
+
+    /// The selected project run's project, revision and view.
+    pub fn selected_revision(&self) -> Option<(PathBuf, String, String)> {
+        match self.selected_entry()? {
+            Opened::Bundle(b) => match (&b.origin, &b.data_cut) {
+                (crate::open::BundleOrigin::ProjectRun { project, .. }, Some(cut)) => Some((
+                    project.clone(),
+                    cut.revision_id.clone(),
+                    cut.view_id.clone(),
+                )),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The key of the selected artifact's draft: its model file, or a project run's revision
+    /// draft.
+    fn draft_key(&self) -> Option<PathBuf> {
+        match self.selected_entry()?.model_file() {
+            Some(path) => Some(path.to_path_buf()),
+            None => {
+                let (project, revision, _) = self.selected_revision()?;
+                self.revision_drafts.get(&(project, revision)).cloned()
+            }
+        }
     }
 
     /// The model package the model view shows: the draft where one is being edited, else the
@@ -889,6 +933,12 @@ impl App {
 
     /// The model file the selected artifact's edits are saved to, or why it has none.
     fn editable_model(&self) -> Result<PathBuf, String> {
+        if let Some(key) = self.draft_key() {
+            return Ok(key);
+        }
+        if self.selected_revision().is_some() {
+            return Err("model: a project run's model is a recorded revision: `model revise` starts a draft of it, which `model commit` records as a new revision".into());
+        }
         match self.selected_entry() {
             Some(entry) => entry.model_file().map(Path::to_path_buf).ok_or_else(|| {
                 if entry.model().is_some() {
@@ -918,6 +968,102 @@ impl App {
             "draft" | "diff" => {
                 self.editable_model()?;
                 self.show_model(ModelView::Draft)
+            }
+            "revise" => {
+                let (project, revision, _) = self.selected_revision().ok_or(
+                    "model revise: the selected artifact is not a project run; a model file is edited as it is (`model LEAF ...`)",
+                )?;
+                if !self
+                    .revision_drafts
+                    .contains_key(&(project.clone(), revision.clone()))
+                {
+                    let store = mantra_api::project::Store::open(&project)
+                        .map_err(|e| format!("model revise: {e}"))?;
+                    let bytes = store
+                        .revision(&revision)
+                        .and_then(|r| mantra_api::project::revision_bytes(&store, &r))
+                        .map_err(|e| format!("model revise: {e}"))?;
+                    let draft = Draft::from_revision(&project, &revision, &bytes)
+                        .map_err(|e| format!("model revise: {e}"))?;
+                    let key = draft.path.clone();
+                    self.drafts.insert(key.clone(), draft);
+                    self.revision_drafts
+                        .insert((project, revision.clone()), key);
+                }
+                self.show_model(ModelView::Draft)?;
+                Ok(format!(
+                    "model revise: a draft of revision {revision}; edit it with `model LEAF ...`, then `model commit` records it (the run itself is never edited)"
+                ))
+            }
+            "commit" => {
+                let path = self.editable_model()?;
+                let mut note = None;
+                let mut name = None;
+                let mut rest = words.iter().skip(1);
+                while let Some(word) = rest.next() {
+                    match word.as_str() {
+                        "--note" => note = rest.next().cloned(),
+                        "--name" => name = rest.next().cloned(),
+                        other => {
+                            return Err(format!(
+                                "model commit: `{other}` is neither --note TEXT nor --name NAME"
+                            ))
+                        }
+                    }
+                }
+                let draft = self
+                    .drafts
+                    .get(&path)
+                    .ok_or("model commit: no draft: `model revise` on a project run first")?;
+                let Some((project, source)) = draft.revision.clone() else {
+                    return Err("model commit: a model file's draft is saved (`model save`); a project run's revision draft (`model revise`) is committed".into());
+                };
+                if draft.steps.is_empty() {
+                    return Err("model commit: the draft has no edits: nothing to record".into());
+                }
+                let operations = draft
+                    .operations()
+                    .map_err(|e| format!("model commit: {e}"))?;
+                let count = operations.len();
+                let store = mantra_api::project::Store::open(&project)
+                    .map_err(|e| format!("model commit: {e}"))?;
+                let revision = mantra_api::project::transform_model(
+                    &store,
+                    &source,
+                    operations,
+                    note,
+                    &self.recorder(),
+                )
+                .map_err(|e| format!("model commit: refused, nothing recorded: {e}"))?;
+                if let Some(name) = &name {
+                    store
+                        .set_ref(
+                            name,
+                            mantra_api::project::RefTarget {
+                                kind: mantra_api::project::RefKind::Revision,
+                                id: revision.revision_id.clone(),
+                            },
+                        )
+                        .map_err(|e| {
+                            format!(
+                                "model commit: recorded {}, but naming it {name} failed: {e}",
+                                revision.revision_id
+                            )
+                        })?;
+                }
+                let view = self
+                    .selected_revision()
+                    .map(|(_, _, view)| view)
+                    .unwrap_or_default();
+                self.drafts.remove(&path);
+                self.revision_drafts.retain(|_, key| key != &path);
+                self.committed = Some((project, revision.revision_id.clone(), view));
+                self.view = MainView::Model(ModelView::Listing);
+                Ok(format!(
+                    "model commit: recorded revision {}{} (transformed from {source} by {count} operations, through the compile gate); `fit revision` fits it on the run's data view",
+                    revision.revision_id,
+                    name.map(|n| format!(" as {n}")).unwrap_or_default()
+                ))
             }
             "kinds" | "templates" => {
                 self.model_output = crate::draft::run_model_leaf(&words)
@@ -1509,7 +1655,7 @@ impl App {
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
             MainView::Compare(view) => self.comparison_figure(view),
-            MainView::Figure | MainView::Model(_) => None,
+            MainView::Figure | MainView::Model(_) | MainView::Request => None,
         }
     }
 
@@ -1793,6 +1939,13 @@ impl App {
                     unavailable("mark two project runs first (m)")
                 }
             }
+            "request" | "set" | "unset" | "submit" => {
+                if self.request.is_some() {
+                    Availability::Available
+                } else {
+                    unavailable("no request: `fit` (or simulate, diagnostics, evaluate-population) on a model and its events first")
+                }
+            }
             "decide" => {
                 if self.comparison.is_some() {
                     Availability::Available
@@ -1972,6 +2125,67 @@ impl App {
                 ))
             }
             "bind" => self.bind_command(argument),
+            "fit" | "simulate" | "diagnostics" | "evaluate-population" => {
+                self.request_command(id, argument)
+            }
+            "request" => self.show_request("request"),
+            "set" | "unset" => {
+                let mut words =
+                    crate::command::split_arguments(argument).map_err(|e| format!("{id}: {e}"))?;
+                if words.is_empty() {
+                    return Err(format!("{id}: an option is needed (--FLAG)"));
+                }
+                let flag = words.remove(0);
+                let request = self
+                    .request
+                    .as_mut()
+                    .expect("available only with a request");
+                let said = if id == "set" {
+                    request.set(&flag, words)
+                } else {
+                    if !words.is_empty() {
+                        return Err("unset: one option at a time".into());
+                    }
+                    request.unset(&flag)
+                }
+                .map_err(|e| format!("{id}: {e}"))?;
+                request.refresh();
+                self.show_request(&said)
+            }
+            "submit" => self.submit_command(argument),
+            "project" => {
+                let words = crate::command::split_arguments(argument)
+                    .map_err(|e| format!("project: {e}"))?;
+                let leaf = words.first().cloned().unwrap_or_default();
+                if matches!(
+                    leaf.as_str(),
+                    "submit" | "tune" | "tune-resume" | "run-pipeline"
+                ) {
+                    return Err(format!(
+                        "project {leaf}: a submission is made from a request (`fit revision`, then `submit`), which previews it first"
+                    ));
+                }
+                let mut argv = vec!["project".to_string()];
+                argv.extend(words.iter().cloned());
+                let printed =
+                    crate::draft::run_cli(&argv).map_err(|e| format!("project {leaf}: {e}"))?;
+                self.model_output = serde_json::from_str::<serde_json::Value>(&printed)
+                    .ok()
+                    .and_then(|v| serde_json::to_string_pretty(&v).ok())
+                    .unwrap_or(printed);
+                // A project the leaf names is the one `fit revision` and `jobs` use.
+                if let Some(at) = words.iter().position(|w| w == "--project") {
+                    if let Some(root) = words.get(at + 1) {
+                        self.project = Some(expand_home(root));
+                    }
+                }
+                self.view = MainView::Model(ModelView::Output);
+                self.focus = Focus::Plot;
+                self.model_scroll = (0, 0);
+                Ok(format!(
+                    "project {leaf}: what `mantra project {leaf}` printed is shown; `refresh` re-reads an opened project"
+                ))
+            }
             "select" => {
                 let wanted = crate::command::split_arguments(argument)
                     .map_err(|e| format!("select: {e}"))?
@@ -2555,6 +2769,16 @@ impl App {
                             "opened {letter} {attempt}; the comparison stands: C (`compare`) returns to it"
                         ))
                     }
+                    Some("revise") => {
+                        let letter = words.next().and_then(|w| w.chars().next());
+                        let argument = match letter {
+                            Some(letter) => format!("open {letter}"),
+                            None => "open".to_string(),
+                        };
+                        let opened = self.run_command("compare", &argument)?;
+                        let revised = self.model_command("revise")?;
+                        Ok(format!("{opened}; {revised}"))
+                    }
                     Some("clear") => {
                         let origin = self.comparison.take().map(|state| state.origin);
                         self.marks.clear();
@@ -2888,6 +3112,272 @@ impl App {
         Ok(with_notes(status, &notes))
     }
 
+    /// The model and events files the selected artifact names, for a request.
+    fn request_inputs(&self) -> Result<(Vec<PathBuf>, String), String> {
+        let entry = self
+            .selected_entry()
+            .ok_or_else(|| "nothing is opened: open a model and its events first".to_string())?;
+        let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+        match entry {
+            Opened::ModelEvents(m) => Ok((
+                vec![absolute(&m.model_path), absolute(&m.events_path)],
+                entry.name(),
+            )),
+            Opened::Bundle(b) if b.origin == crate::open::BundleOrigin::Directory => Ok((
+                vec![
+                    absolute(&b.path.join(&b.manifest.model.path)),
+                    absolute(&b.path.join(&b.manifest.events.path)),
+                ],
+                entry.name(),
+            )),
+            Opened::Bundle(_) => Err(
+                "a project run's analysis is submitted to its project: `fit revision` (from the run) records it as a project attempt".into(),
+            ),
+            Opened::Binding(_) => Err(
+                "a job reads files: `bind save EVENTS` writes the bound events, then open the model with them".into(),
+            ),
+            // A job of an analysis names its model and events in its request.
+            Opened::Progress(p) => {
+                let argv = p
+                    .job
+                    .as_ref()
+                    .and_then(|(_, files)| files.request.as_ref())
+                    .map(|request| request.argv.clone())
+                    .unwrap_or_default();
+                match argv.get(1..4) {
+                    Some([command, model, events])
+                        if crate::request::ANALYSES.contains(&command.as_str()) =>
+                    {
+                        Ok((vec![PathBuf::from(model), PathBuf::from(events)], entry.name()))
+                    }
+                    _ => Err(format!(
+                        "the selected {} names no model and events of an analysis",
+                        entry.kind_word()
+                    )),
+                }
+            }
+            Opened::Model(_) => Err(
+                "a model on its own has no events: open it with its events (open MODEL EVENTS)".into(),
+            ),
+            other => Err(format!(
+                "the selected artifact ({}) is not a model with its events",
+                other.kind_word()
+            )),
+        }
+    }
+
+    fn show_request(&mut self, said: &str) -> Result<String, String> {
+        let Some(request) = &self.request else {
+            return Err("request: none is being prepared".into());
+        };
+        self.view = MainView::Request;
+        self.model_scroll = (0, 0);
+        self.focus = Focus::Plot;
+        Ok(match &request.preview {
+            Ok(p) if p.status == mantra_api::jobs::PreviewStatus::Ready => {
+                format!("{said}; the request is ready: `submit` submits it")
+            }
+            Ok(p) => format!(
+                "{said}; the request would be refused: {}",
+                p.refusals.first().cloned().unwrap_or_default()
+            ),
+            Err(error) => format!("{said}; the preview failed: {error}"),
+        })
+    }
+
+    /// `fit [--FLAG VALUE...]` (or another analysis): a request over the selected model and
+    /// events, previewed by the CLI's own dry run.
+    fn request_command(&mut self, command: &str, argument: &str) -> Result<String, String> {
+        let mut words =
+            crate::command::split_arguments(argument).map_err(|e| format!("{command}: {e}"))?;
+        let mut request = if words.first().map(String::as_str) == Some("revision") {
+            // `fit revision [REVISION VIEW]`: an attempt in the project.
+            words.remove(0);
+            let explicit: Vec<String> = words
+                .iter()
+                .take_while(|w| !w.starts_with("--"))
+                .cloned()
+                .collect();
+            words.drain(..explicit.len());
+            let selected = self.selected_revision();
+            let (project, revision, view) = match explicit.as_slice() {
+                [revision, view] => {
+                    let project = selected
+                        .as_ref()
+                        .map(|(p, _, _)| p.clone())
+                        .or_else(|| self.committed.as_ref().map(|(p, _, _)| p.clone()))
+                        .or_else(|| self.project.clone())
+                        .ok_or_else(|| format!("{command} revision: no project is open"))?;
+                    (project, revision.clone(), view.clone())
+                }
+                [] => match (&self.committed, &selected) {
+                    // The revision just committed, on the view of the run it came from.
+                    (Some((project, revision, view)), _) if !view.is_empty() => {
+                        (project.clone(), revision.clone(), view.clone())
+                    }
+                    (_, Some((project, revision, view))) => {
+                        (project.clone(), revision.clone(), view.clone())
+                    }
+                    _ => {
+                        return Err(format!(
+                            "{command} revision: select a project run, `model commit` a revision, or name REVISION VIEW"
+                        ))
+                    }
+                },
+                _ => {
+                    return Err(format!(
+                        "{command} revision: REVISION and VIEW together, or neither"
+                    ))
+                }
+            };
+            crate::request::Request::for_project(command, &project, &revision, &view)
+                .map_err(|e| format!("{command} revision: {e}"))?
+        } else {
+            let (inputs, source) = self
+                .request_inputs()
+                .map_err(|e| format!("{command}: {e}"))?;
+            let jobs_root = jobs::jobs_root(
+                self.jobs_root.as_deref(),
+                self.project.as_deref(),
+                &jobs::root::process_env,
+            )
+            .path;
+            crate::request::Request::new(command, inputs, jobs_root, source)
+                .map_err(|e| format!("{command}: {e}"))?
+        };
+        // `--a 1 2 --b`: each flag with the words after it.
+        let mut current: Option<(String, Vec<String>)> = None;
+        for word in words {
+            if word.starts_with("--") {
+                if let Some((flag, values)) = current.take() {
+                    request
+                        .set(&flag, values)
+                        .map_err(|e| format!("{command}: {e}"))?;
+                }
+                current = Some((word, Vec::new()));
+            } else {
+                match &mut current {
+                    Some((_, values)) => values.push(word),
+                    None => {
+                        return Err(format!(
+                            "{command}: {word} is not an option; the model and events are the selected artifact's"
+                        ))
+                    }
+                }
+            }
+        }
+        if let Some((flag, values)) = current {
+            request
+                .set(&flag, values)
+                .map_err(|e| format!("{command}: {e}"))?;
+        }
+        request.refresh();
+        self.request = Some(request);
+        self.show_request(&format!("{command}: previewed"))
+    }
+
+    /// `submit [again]`: once per request as it stands, after a preview that is ready.
+    fn submit_command(&mut self, argument: &str) -> Result<String, String> {
+        let again = match argument.trim() {
+            "" => false,
+            "again" => true,
+            other => return Err(format!("submit: `{other}` is not `again`")),
+        };
+        let draft_edits = {
+            let request = self
+                .request
+                .as_ref()
+                .expect("available only with a request");
+            request
+                .inputs
+                .first()
+                .and_then(|model| {
+                    self.drafts.iter().find(|(path, draft)| {
+                        !draft.steps.is_empty()
+                            && std::path::absolute(path).ok().as_deref() == Some(model.as_path())
+                    })
+                })
+                .map(|(_, draft)| draft.steps.len())
+        };
+        if let Some(edits) = draft_edits {
+            return Err(format!(
+                "submit: the model has {edits} unsaved draft edit(s); the job would read the file as saved. `model save` first, or `model revert`"
+            ));
+        }
+        let request = self
+            .request
+            .as_mut()
+            .expect("available only with a request");
+        let argv = request.argv();
+        if let Some(earlier) = request.submitted_as_is(&argv) {
+            if !again {
+                return Err(format!(
+                    "submit: this request was submitted as {}; `submit again` makes a new attempt",
+                    earlier.job_id
+                ));
+            }
+        }
+        let mut said = Vec::new();
+        if again
+            && request.submitted_as_is(&argv).is_some()
+            && request.target == crate::request::Target::OneOff
+        {
+            said.push(
+                request
+                    .next_destination()
+                    .map_err(|e| format!("submit again: {e}"))?,
+            );
+            request.refresh();
+        }
+        match &request.preview {
+            Ok(p) if p.status == mantra_api::jobs::PreviewStatus::Ready => {}
+            Ok(p) => {
+                return Err(format!(
+                    "submit: refused, nothing was submitted: {}",
+                    p.refusals.first().cloned().unwrap_or_default()
+                ))
+            }
+            Err(error) => {
+                return Err(format!(
+                    "submit: no preview, nothing was submitted: {error}"
+                ))
+            }
+        }
+        let mantra = self
+            .mantra
+            .clone()
+            .map_err(|e| format!("submit: nothing was submitted: {e}"))?;
+        let request = self
+            .request
+            .as_mut()
+            .expect("available only with a request");
+        let argv = request.argv();
+        let (submitted, note) = request
+            .submit(&mantra, argv)
+            .map_err(|e| format!("submit: {e}"))?;
+        if let Some(note) = note {
+            said.push(note);
+        }
+        // The job opens on its monitor.
+        let kept = self.kept();
+        let before = self.opened.len();
+        let directory = submitted.directory.clone();
+        self.opened
+            .extend(open_paths(std::slice::from_ref(&directory)));
+        self.paths.push(directory);
+        self.selected = before.min(self.opened.len().saturating_sub(1));
+        let notes = self.after_selection(Some(kept), true);
+        self.view = MainView::Monitor;
+        said.insert(
+            0,
+            format!(
+                "submitted {}; its monitor is open (a job outlives the workspace; `request` returns to the request)",
+                submitted.job_id
+            ),
+        );
+        Ok(with_notes(said.join("; "), &notes))
+    }
+
     /// Tab after `open `: completes the path being typed from the filesystem, to what every
     /// match shares, and says how many there are. False where the palette is not on an `open`
     /// argument, so Tab keeps its other meanings.
@@ -3207,6 +3697,10 @@ impl App {
                 ),
                 None => "model: nothing is opened; `model new PATH` starts a model".into(),
             }),
+            MainView::Request if self.request.is_none() => Err(
+                "request: none is being prepared; `fit` on a model and its events starts one"
+                    .into(),
+            ),
             MainView::Compare(_) if self.comparison.is_none() => {
                 Err("compare: mark two project runs (m) and run `compare` (C)".into())
             }
@@ -3595,7 +4089,7 @@ impl App {
     }
 
     fn handle_events(&mut self, action: Action) {
-        if matches!(self.view, MainView::Model(_)) {
+        if matches!(self.view, MainView::Model(_) | MainView::Request) {
             self.handle_model(action);
             return;
         }
@@ -3661,7 +4155,7 @@ impl App {
     }
 
     fn handle_plot(&mut self, action: Action) {
-        if matches!(self.view, MainView::Model(_)) {
+        if matches!(self.view, MainView::Model(_) | MainView::Request) {
             self.handle_model(action);
             return;
         }
@@ -3776,6 +4270,10 @@ impl App {
         }
         if let MainView::Model(view) = self.view {
             views::model::render(frame, area, self, view);
+            return;
+        }
+        if self.view == MainView::Request {
+            views::request::render(frame, area, self);
             return;
         }
         let (plot_area, strip) = layout::main_split(area);
@@ -3918,6 +4416,12 @@ impl App {
                 (false, _) => "",
             };
             let hint = match (self.focus, theme.glyphs) {
+                (Focus::Plot | Focus::Events, true) if self.view == MainView::Request => {
+                    "↑↓ ←→ scroll · set --FLAG VALUE · unset --FLAG · submit"
+                }
+                (Focus::Plot | Focus::Events, false) if self.view == MainView::Request => {
+                    "up/down left/right scroll - set --FLAG VALUE - unset --FLAG - submit"
+                }
                 (Focus::Plot | Focus::Events, true) if matches!(self.view, MainView::Model(_)) => {
                     "↑↓ ←→ scroll · Home top · M listing/map · v view"
                 }

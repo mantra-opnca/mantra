@@ -2107,7 +2107,8 @@ fn analysis_argv(
 }
 
 /// Where `mantra project submit` finds the `mantra` executable the job runs: `MANTRA_CLI`, then
-/// this executable when it is `mantra` itself, then `PATH`. A language binding's process is not
+/// this executable when it is `mantra` itself, then the `mantra` beside it (the workspace,
+/// `mantra-ui`, is installed beside `mantra`), then `PATH`. A language binding's process is not
 /// `mantra`, which is why the variable comes first.
 pub fn locate_mantra() -> Result<PathBuf> {
     locate_mantra_with(
@@ -2151,6 +2152,11 @@ fn locate_mantra_with(
             return Ok(exe);
         }
         looked.push(exe.display().to_string());
+        if let Some(beside) = exe.parent().map(|dir| dir.join(file)) {
+            if beside.is_file() {
+                return Ok(beside);
+            }
+        }
     }
     if let Some(paths) = search_path {
         for dir in std::env::split_paths(&paths) {
@@ -2818,6 +2824,14 @@ mod tests {
                 built.join("mantra.exe")
             );
         }
+        // The `mantra` beside a running executable that is not `mantra` (the workspace).
+        let installed = dir.join("installed");
+        fs::create_dir_all(&installed).unwrap();
+        fs::write(installed.join(file), b"").unwrap();
+        assert_eq!(
+            locate_mantra_with(None, Some(installed.join("mantra-ui")), None).unwrap(),
+            installed.join(file)
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

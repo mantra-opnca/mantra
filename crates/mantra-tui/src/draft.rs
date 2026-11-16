@@ -81,6 +81,9 @@ pub struct Draft {
     pub entry: ModelEntry,
     /// The directory of the working copy the CLI's leaves edit.
     work: PathBuf,
+    /// The project and revision a revision draft was started from (`model revise`): it is
+    /// recorded as a new revision (`model commit`), never saved over a file.
+    pub revision: Option<(PathBuf, String)>,
 }
 
 static WORKING_COPIES: AtomicUsize = AtomicUsize::new(0);
@@ -109,7 +112,46 @@ impl Draft {
             steps: Vec::new(),
             entry,
             work,
+            revision: None,
         })
+    }
+
+    /// Starts a draft from a project's recorded revision. Its bytes are written under the
+    /// draft's own working directory, so the store is never touched until `model commit`.
+    pub fn from_revision(project: &Path, revision_id: &str, bytes: &[u8]) -> Result<Self, String> {
+        let directory = std::env::temp_dir().join(format!(
+            "mantra-ui-revision-{}-{}",
+            std::process::id(),
+            WORKING_COPIES.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&directory)
+            .map_err(|e| format!("create {}: {e}", directory.display()))?;
+        let short: String = revision_id
+            .trim_start_matches("rev:")
+            .chars()
+            .take(12)
+            .collect();
+        let path = directory.join(format!("revision-{short}.model.json"));
+        std::fs::write(&path, bytes).map_err(|e| format!("write {}: {e}", path.display()))?;
+        let mut draft = Self::start(&path)?;
+        // The revision's file goes with the draft.
+        let _ = std::fs::remove_dir_all(&draft.work);
+        draft.work = directory;
+        draft.revision = Some((project.to_path_buf(), revision_id.to_string()));
+        Ok(draft)
+    }
+
+    /// Every edit's operations, in order: what `model commit` records.
+    pub fn operations(&self) -> Result<Vec<authoring::TransformOperation>, String> {
+        let mut operations = Vec::new();
+        for step in &self.steps {
+            for operation in step.report["operations"].as_array().into_iter().flatten() {
+                operations.push(serde_json::from_value(operation.clone()).map_err(|e| {
+                    format!("the operations of `{}` did not read: {e}", step.typed)
+                })?);
+            }
+        }
+        Ok(operations)
     }
 
     fn working_copy(&self) -> PathBuf {
@@ -184,8 +226,11 @@ impl Draft {
         Ok(count)
     }
 
-    /// Whether the model file is no longer what was read.
+    /// Whether the model file is no longer what was read. A revision is immutable.
     pub fn changed_on_disk(&self) -> bool {
+        if self.revision.is_some() {
+            return false;
+        }
         std::fs::read(&self.path).map_or(true, |bytes| bytes != self.read)
     }
 
@@ -193,6 +238,11 @@ impl Draft {
     /// read; to another path only where nothing is there. The draft's own file saved, the
     /// draft is the file again.
     pub fn save(&mut self, to: Option<&Path>) -> Result<PathBuf, String> {
+        if let (Some((_, revision)), None) = (&self.revision, to) {
+            return Err(format!(
+                "a draft of revision {revision} is recorded as a new revision (`model commit [--note TEXT] [--name NAME]`), never saved over a file; `model save PATH` writes it to a new file"
+            ));
+        }
         match to.filter(|path| *path != self.path) {
             Some(other) => {
                 if other.exists() {
@@ -257,11 +307,14 @@ impl Draft {
                 text
             }
         };
-        let name = self
-            .path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let name = match &self.revision {
+            Some((_, revision)) => format!("revision {revision}"),
+            None => self
+                .path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        };
         let mut out = vec![format!(
             "draft of {name}: {} {} not saved",
             self.steps.len(),
@@ -322,10 +375,10 @@ impl Draft {
             out.push(format!("  {kind:<8} {}: {sides}", change.path));
         }
         out.push(String::new());
-        out.push(
-            "`model save` writes the file; `model undo` takes the last edit back, `model revert` all of them"
-                .into(),
-        );
+        out.push(match self.revision {
+            Some(_) => "`model commit [--note TEXT] [--name NAME]` records it as a new revision (the compile gate); `model undo` takes the last edit back, `model revert` all of them".into(),
+            None => "`model save` writes the file; `model undo` takes the last edit back, `model revert` all of them".into(),
+        });
         out.join("\n")
     }
 }

@@ -22,6 +22,7 @@ pub mod keys;
 pub mod layout;
 pub mod measure;
 pub mod open;
+pub mod request;
 pub mod theme;
 pub mod views;
 

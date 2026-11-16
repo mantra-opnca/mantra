@@ -20,6 +20,7 @@ pub mod jobs_cli;
 pub mod model_cli;
 mod nca_cli;
 pub mod plot_cli;
+pub mod preview;
 pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
@@ -3249,6 +3250,13 @@ PFIM; issue #49)",
             contract_schema::<jobs::JobStatus>(jobs::JOB_STATUS_SCHEMA, "MANTRA job status")?,
         ),
         (
+            "request-preview.schema.json",
+            contract_schema::<jobs::RequestPreview>(
+                jobs::REQUEST_PREVIEW_SCHEMA,
+                "MANTRA request preview",
+            )?,
+        ),
+        (
             "plot-spec.schema.json",
             contract_schema::<plot::Figure>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
         ),
@@ -3509,7 +3517,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 90] = [
+        let cases: [(&str, &[&str]); 91] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3842,6 +3850,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),
             ("job-status.schema.json", &["validation/project/fixtures/job_status.json"]),
             (
+                "request-preview.schema.json",
+                &["validation/project/fixtures/jobs/request_preview.json"],
+            ),
+            (
                 "plot-spec.schema.json",
                 &["validation/project/fixtures/plot_spec_event_timeline.json"],
             ),
@@ -4154,6 +4166,9 @@ struct Ctx<'a> {
     /// The package and population of a run whose model declares `model_events` rules (issue #194):
     /// every JSON result that run writes carries the generated events' counts.
     model_events: std::cell::RefCell<Option<(model::ModelPackage, data::SegmentedPopulation)>>,
+    /// `mantra job submit --dry-run` (issue #189): the arm resolves its request as it does
+    /// before its work, leaves what it resolved here and returns without doing the work.
+    preview: Option<&'a preview::Sink>,
 }
 
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
@@ -4701,9 +4716,9 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         .map(|_| engine::telemetry::Recorder::new());
     let observed = || match reporter.observer() {
         Some(observer) => {
-            mantra_api::exec::progress::observe(observer, || run(cli, frontend, &reporter))
+            mantra_api::exec::progress::observe(observer, || run(cli, frontend, &reporter, None))
         }
-        None => run(cli, frontend, &reporter),
+        None => run(cli, frontend, &reporter, None),
     };
     let outcome = match &recorder {
         Some(recorder) => recorder.run(observed),
@@ -4723,7 +4738,12 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     outcome
 }
 
-fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Result<Exit> {
+fn run(
+    cli: Cli,
+    frontend: &dyn Frontend,
+    reporter: &progress::Reporter,
+    preview: Option<&preview::Sink>,
+) -> Result<Exit> {
     let generic_ode_solver = generic_ode_solver_policy_from_cli(&cli)?;
     let record_run = match (&cli.record_run, &cli.attempt) {
         (Some(project), Some(attempt)) => Some((
@@ -4741,6 +4761,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         exclude_zero_variance: cli.command.zero_variance().exclude_zero_variance_records,
         zero_variance: std::cell::RefCell::new(None),
         model_events: std::cell::RefCell::new(None),
+        preview,
     };
     match cli.command {
         Command::BindData {
@@ -7407,6 +7428,23 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         .map_err(anyhow::Error::msg)
                     })
                     .transpose()?;
+                if let Some(sink) = ctx.preview {
+                    sink.fit(preview::ResolvedFit {
+                        structure,
+                        optimizer: resolved.optimizer(),
+                        config: resolved.fit_config(),
+                        latent_settings: &latent_settings,
+                        held: held_request_document.as_ref(),
+                        uncertainty: match &uncertainty {
+                            Some(_) => format!(
+                                "the {} fitter's uncertainty report after the fit",
+                                structure.name()
+                            ),
+                            None => "none (--no-uncertainty)".to_string(),
+                        },
+                    })?;
+                    return Ok(Exit::Success);
+                }
                 fit_structured(
                     ctx,
                     StructuredFit {
@@ -7470,6 +7508,21 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     "--output-trace-request reads a marginal fit's conditional modes, which {objective} \
                      stage result does not report as one (issue {issue})"
                 );
+                if let Some(sink) = ctx.preview {
+                    sink.fit(preview::ResolvedFit {
+                        structure,
+                        optimizer: opt_kind,
+                        config: &config,
+                        latent_settings: &latent_settings,
+                        held: held_request_document.as_ref(),
+                        uncertainty: if iterative {
+                            "none: a recovery stage computes no parameter uncertainty".to_string()
+                        } else {
+                            "the same law's Fisher information, in the stage result".to_string()
+                        },
+                    })?;
+                    return Ok(Exit::Success);
+                }
                 let _phase = ctx.progress.phase("fit");
                 let stage = fit::stage::fit_stage(
                     stage_request
@@ -7588,6 +7641,27 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     config.population_prior.is_some(),
                 )
                 .map_err(anyhow::Error::msg)?;
+            }
+            if let Some(sink) = ctx.preview {
+                // What the fitter's own entry refuses of this optimizer, plan and configuration.
+                // `validate_fit_request` is the check every fitter makes on entry.
+                fit::validate_fit_request(opt_kind, &config).map_err(anyhow::Error::msg)?;
+                fit::AnyFitConfig::resolve(opt_kind, &plan, &policy, &config, &latent_settings)
+                    .map_err(anyhow::Error::msg)?;
+                sink.fit(preview::ResolvedFit {
+                    structure,
+                    optimizer: opt_kind,
+                    config: &config,
+                    latent_settings: &latent_settings,
+                    held: held_request_document.as_ref(),
+                    uncertainty: match &uncertainty_request_document {
+                        Some(_) => "the parameter uncertainty report after the fit; an error in \
+                                    it keeps the fit (uncertainty_unavailable)"
+                            .to_string(),
+                        None => "none (--no-uncertainty)".to_string(),
+                    },
+                })?;
+                return Ok(Exit::Success);
             }
             let _phase = ctx.progress.phase_with(
                 "fit",

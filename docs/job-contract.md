@@ -145,11 +145,30 @@ the R/CLI parity matrix by name, `list` and `status` are in it over the committe
 | Command | Does | Exit status |
 |---|---|---|
 | `job submit [--wait] -- COMMAND...` | checks the command (an analysis command, `--bundle` or `--output`, no status flag; existing relative paths made absolute), writes the request, starts the supervisor, prints the status | the job's with `--wait`, else success once the supervisor is started |
+| `job submit --dry-run -- COMMAND...` | the same checks, then prints the request preview (`mantra.request-preview/v1alpha1`, below) and creates nothing: no root, no directory, no supervisor | success, whether or not the preview is `refused` |
 | `job list` | every job one level under the root, oldest first, each as its status report | success |
 | `job status JOB` | the `mantra.job-status/v1alpha1` report: the records, the state, the feed's last event, unreadable files | success; the state is in the report |
 | `job attach JOB [--timeout D]` | echoes new feed lines (stderr, or the binding's status host) until the command has ended, prints the status | failure for a failed, cancelled or unknown job |
 | `job cancel JOB [--wait]` | creates `cancel`; an ended job is reported, not an error | success |
 | `job reconcile JOB --reason TEXT` | section 2 | failure where refused |
+
+**The request preview** (issue #189, `crates/mantra-cli/src/preview.rs`, the type in
+`crates/mantra-jobs/src/preview.rs`) is the request as it would be submitted: the argument
+vector `request.json` would hold, every option of the command with its value and `default:
+true` where it was not given, the input files by SHA-256 (a model by its semantic hash and id,
+events by their fingerprint and counts), the runtime policy, the result, whether something is
+already there, the expected artifact and the jobs root. A `fit` is resolved by the fit arm
+itself, not by a copy of it: the arm runs with a sink in its context, reads, compiles and checks
+everything it checks before its first evaluation (the held request, the prior, the stage and
+uncertainty requests, `validate_fit_request` and `AnyFitConfig::resolve`, the fitter's own entry
+checks), leaves the latent structure, the objective by the name the result will report, the
+optimizer, the configuration as the bundle records it and the uncertainty step in the sink, and
+returns. What it refuses on the way is the preview's refusal in its own words; the arm stops at
+its first, so a refusal is never a promise that there is no other. Another command's preview
+checks its arguments, inputs and destination. A missing result directory is a notice, since the
+command makes it; an existing file in its place is a refusal. `crates/mantra-cli/tests/
+request_preview.rs` holds the previewed configuration and policy equal to the bundle's after the
+same command runs.
 
 A project job is submitted by `mantra project submit --step DIR` (`docs/project-contract.md`
 section 9), which prints the step receipt at once and the recorded attempt with `--wait`.
