@@ -864,6 +864,12 @@
     "runs": "`just validation` (`random_effect_transforms_grid`, the oracle check, eta and kappa plots); on demand `just validation-random-effect-transforms`, `just validation-kappa-transforms`, `just transform-metric-spike`, `just heavy-tail-inner-spike`"
   },
   {
+    "dir": "remote_execution",
+    "evidence": "Jobs run at another site through its own job manager (issue #189, Stage 4): the lifecycle, the Lua hooks' sandbox, an elastic site that refuses a job until its nodes are up, and every fault held against a stand-in site every commit; one fit through Slurm over ssh in a container under three profiles, with the faults a real site gives, on demand.",
+    "tier": "on demand",
+    "runs": "`cargo test -p mantra-cli --test remote_jobs` and `-p mantra-sites` (in `just check`); `just on-demand remote-slurm` (Docker) writes the report and renders this page"
+  },
+  {
     "dir": "riemannian_hessian_ablation",
     "evidence": "Research ablation (issue #167): intrinsic (connection-aware) vs retraction-pullback RTR Hessian across five fixtures; the intrinsic variant was not adopted and `fit_rtr` is unchanged.",
     "tier": "on demand",

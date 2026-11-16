@@ -12,6 +12,7 @@ pub mod directory;
 pub mod preview;
 pub mod progress_event;
 pub mod record;
+pub mod remote;
 pub mod root;
 pub mod state;
 pub mod tail;
@@ -28,6 +29,11 @@ pub use record::{
     ExitOutcome, ExternalIds, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord,
     LastProgress, ProjectActivity, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
     JOB_SUPERVISOR_SCHEMA,
+};
+pub use remote::{
+    last_observation, observations, record_observation, RemoteObservation, RemoteRecord,
+    RemoteState, SubmissionOutcome, SubmitAttempt, JOB_REMOTE_SCHEMA, REMOTE_FILE,
+    REMOTE_STATUS_FILE,
 };
 pub use root::{jobs_root, JobsRootSource, ResolvedJobsRoot};
 pub use state::{job_state, JobFiles, JobState};

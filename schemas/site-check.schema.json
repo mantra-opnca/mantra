@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "Check": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/CheckOutcome"
+        }
+      },
+      "required": [
+        "name",
+        "outcome",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "CheckOutcome": {
+      "oneOf": [
+        {
+          "enum": [
+            "passed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "skipped",
+          "description": "Not checked, because an earlier check failed or the profile declares nothing to check.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.site-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra site check`: whether a profile's site can run a job, check by check.",
+  "properties": {
+    "adapter": {
+      "type": "string"
+    },
+    "capabilities": {
+      "description": "What the profile lets a job do at the site; an operation not here is refused by name.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "type": "array"
+    },
+    "hooks_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "local_mantra_version": {
+      "type": "string"
+    },
+    "manager": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "profile_sha256": {
+      "type": "string"
+    },
+    "remote_mantra_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.site-check/v1alpha1"
+    },
+    "site": {
+      "type": "string"
+    },
+    "usable": {
+      "description": "Every check passed.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "profile",
+    "profile_sha256",
+    "adapter",
+    "site",
+    "manager",
+    "capabilities",
+    "checks",
+    "local_mantra_version",
+    "usable"
+  ],
+  "title": "MANTRA site check",
+  "type": "object"
+}

@@ -185,6 +185,11 @@ pub struct JobStatus {
     /// Files present that did not parse, by name and error.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unreadable: Vec<UnreadableFile>,
+    /// A job at another site: its submission record and the last observation of it there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<crate::remote::RemoteRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_status: Option<crate::remote::RemoteObservation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -247,6 +252,8 @@ impl JobStatus {
                 .as_ref()
                 .map(|r| r.result.is_present())
                 .unwrap_or(false),
+            remote: files.remote,
+            remote_status: files.remote_status,
             request: files.request,
             supervisor: files.supervisor,
             exit: files.exit,

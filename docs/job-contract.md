@@ -53,6 +53,14 @@ is kept up to date.
 | `cancelled` | `exit.json` with `cancelled: true` |
 | `unknown` | `supervisor.json` without `exit.json`, and the supervisor dead or on another host; or `exit.json` with `lost` |
 
+A job at another site (`docs/remote-execution.md`) has two more files, `remote.json` (its
+submission to the site's manager) and `remote-status.jsonl` (each observation, the manager's raw
+words beside their normalized state). Until its `exit.json` is mirrored back its state is what the
+site says: a refused submission is `failed`, an uncertain one `unknown`; `queued` is `submitted`
+and `running` is `running` (`cancelling` with a request); a manager that says the job ended
+without its exit record, a job it no longer knows, an unreachable site and an unmapped word are
+`unknown`. Its mirrored `supervisor.json` names the site's host and is never asked about here.
+
 `unknown` is never coerced to success or failure. `mantra job reconcile JOB --reason TEXT`
 writes an `exit.json` with `lost {reason}` for exactly that state, so the reason is kept and the
 job stays `unknown`; it refuses a running job and one that has an exit record, and a reader never
@@ -146,11 +154,14 @@ the R/CLI parity matrix by name, `list` and `status` are in it over the committe
 |---|---|---|
 | `job submit [--wait] -- COMMAND...` | checks the command (an analysis command, `--bundle` or `--output`, no status flag; existing relative paths made absolute), writes the request, starts the supervisor, prints the status | the job's with `--wait`, else success once the supervisor is started |
 | `job submit --dry-run -- COMMAND...` | the same checks, then prints the request preview (`mantra.request-preview/v1alpha1`, below) and creates nothing: no root, no directory, no supervisor | success, whether or not the preview is `refused` |
+| `job submit --profile PROFILE -- COMMAND...` | the same checks; the job's inputs and request are staged at the site an execution profile describes and submitted to its manager (`docs/remote-execution.md`); writes `remote.json` | failure where the site refused it; success, with a warning, where the answer was lost |
+| `job sync JOB` | a remote job's records copied back, a cancellation carried to the site, the manager asked; prints the sync report | success; the state is in the report |
+| `job retrieve JOB` | an ended remote job's result copied back, verified, never over a path | failure where it cannot be |
 | `job list` | every job one level under the root, oldest first, each as its status report | success |
 | `job status JOB` | the `mantra.job-status/v1alpha1` report: the records, the state, the feed's last event, unreadable files | success; the state is in the report |
 | `job attach JOB [--timeout D]` | echoes new feed lines (stderr, or the binding's status host) until the command has ended, prints the status | failure for a failed, cancelled or unknown job |
 | `job cancel JOB [--wait]` | creates `cancel`; an ended job is reported, not an error | success |
-| `job reconcile JOB --reason TEXT` | section 2 | failure where refused |
+| `job reconcile JOB --reason TEXT` | section 2; a remote job whose submission is uncertain is reconciled by asking its manager for it by name (no `--reason`) | failure where refused |
 
 **The request preview** (issue #189, `crates/mantra-cli/src/preview.rs`, the type in
 `crates/mantra-jobs/src/preview.rs`) is the request as it would be submitted: the argument

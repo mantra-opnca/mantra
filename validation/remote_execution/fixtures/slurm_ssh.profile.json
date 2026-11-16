@@ -1,0 +1,54 @@
+{
+  "schema_version": "mantra.execution-profile/v1alpha1",
+  "name": "slurm-over-ssh",
+  "description": "A Slurm cluster reached by ssh with the user's own key; batch jobs named by their MANTRA job id.",
+  "transport": {
+    "kind": "command",
+    "argv": [
+      "ssh",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=10",
+      "mantra@cluster.example.org"
+    ]
+  },
+  "site": {
+    "staging_root": "/scratch/mantra/jobs",
+    "mantra": "/opt/mantra/bin/mantra",
+    "environment": [
+      "export OMP_NUM_THREADS=1"
+    ],
+    "timeout_seconds": 60
+  },
+  "manager": {
+    "kind": "batch",
+    "name": "slurm",
+    "submit": "sbatch --parsable --job-name={job_id} --output={remote_dir}/manager.out {script}",
+    "submit_id_pattern": "^(\\d+)",
+    "status": "squeue -h -j {manager_id} -o %T 2>/dev/null || true",
+    "status_map": {
+      "PENDING": "queued",
+      "CONFIGURING": "queued",
+      "RUNNING": "running",
+      "COMPLETING": "running",
+      "COMPLETED": "ended",
+      "FAILED": "ended",
+      "CANCELLED": "ended",
+      "TIMEOUT": "ended",
+      "NODE_FAIL": "ended",
+      "OUT_OF_MEMORY": "ended"
+    },
+    "empty_status_is_absent": true,
+    "cancel": "scancel {manager_id}",
+    "find": "squeue -h -n {job_id} -o %i",
+    "script_header": [
+      "#SBATCH --time=01:00:00",
+      "#SBATCH --cpus-per-task=4"
+    ],
+    "resubmit": {
+      "every_seconds": 120,
+      "give_up_after_seconds": 3600
+    }
+  }
+}

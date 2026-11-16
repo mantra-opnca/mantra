@@ -483,6 +483,8 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
             unparsed_lines: 0,
         }),
         unreadable: Vec::new(),
+        remote: None,
+        remote_status: None,
     };
 
     Ok(vec![

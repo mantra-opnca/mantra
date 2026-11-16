@@ -57,6 +57,13 @@ pub enum JobCommand {
         /// refuse. A `fit` is resolved as far as it resolves before its first evaluation.
         #[arg(long, conflicts_with = "wait")]
         dry_run: bool,
+        /// Run the job at the site this execution profile describes
+        /// (`mantra.execution-profile/v1alpha1`, `docs/remote-execution.md`): its inputs are
+        /// staged there and its site's manager runs it under the same supervisor. Returns when
+        /// the manager has answered; `job sync` brings its records back and `job retrieve` its
+        /// result.
+        #[arg(long, conflicts_with = "wait")]
+        profile: Option<PathBuf>,
         /// The `mantra` subcommand and its arguments, without `mantra`.
         #[arg(
             trailing_var_arg = true,
@@ -110,7 +117,9 @@ pub enum JobCommand {
     },
     /// Writes an exit record of `lost {reason}` for a job whose supervisor is gone without one
     /// (a crash, a power loss, another host). The job stays `unknown`; the reason is kept.
-    /// Refused for a running job or one that has an exit record.
+    /// Refused for a running job or one that has an exit record. A job at another site whose
+    /// submission is uncertain is reconciled by asking its manager for it by name instead
+    /// (no `--reason`): found, it is acknowledged; not found, nothing runs. Never resubmitted.
     Reconcile {
         job: String,
         #[arg(long)]
@@ -118,7 +127,36 @@ pub enum JobCommand {
         #[arg(long)]
         project: Option<PathBuf>,
         #[arg(long)]
-        reason: String,
+        reason: Option<String>,
+        /// The execution profile, where it is not the one the job was submitted with.
+        #[arg(long)]
+        profile: Option<PathBuf>,
+    },
+    /// Brings a job at another site up to date: its records copied back (each checked against
+    /// its digest there), a cancellation request carried to the site, and the manager asked
+    /// how the job stands, its raw answer kept beside the normalized one
+    /// (`remote-status.jsonl`). A site that cannot be reached is an observation, never a state.
+    Sync {
+        job: String,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<PathBuf>,
+        /// The execution profile, where it is not the one the job was submitted with.
+        #[arg(long)]
+        profile: Option<PathBuf>,
+    },
+    /// Copies an ended job's result from its site to the result path its request names, every
+    /// file checked against its digest there; a bundle must verify, or it is kept beside the
+    /// path as `.corrupt` and nothing is at the path. Never writes over a path.
+    Retrieve {
+        job: String,
+        #[arg(long)]
+        jobs_root: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[arg(long)]
+        profile: Option<PathBuf>,
     },
 }
 
@@ -131,6 +169,8 @@ impl JobCommand {
             Self::Attach { .. } => "job-attach",
             Self::Cancel { .. } => "job-cancel",
             Self::Reconcile { .. } => "job-reconcile",
+            Self::Sync { .. } => "job-sync",
+            Self::Retrieve { .. } => "job-retrieve",
         }
     }
 }
@@ -180,6 +220,34 @@ fn exit_of(state: JobState) -> Exit {
     }
 }
 
+/// The arms of `mantra site`.
+#[derive(Debug, Subcommand)]
+pub enum SiteCommand {
+    /// Checks a site: the transport reaches it, the staging root is writable, its `mantra` is
+    /// this version and runs the supervisor, the manager's commands are there, the hooks load.
+    /// Prints `mantra.site-check/v1alpha1`; the exit status is a failure unless every check
+    /// passed.
+    Check {
+        /// The execution profile (`mantra.execution-profile/v1alpha1`).
+        profile: PathBuf,
+    },
+}
+
+pub(crate) fn run_site(ctx: &Ctx<'_>, action: SiteCommand) -> Result<Exit> {
+    match action {
+        SiteCommand::Check { profile } => {
+            let site = load_site(&profile)?;
+            let report = mantra_sites::check(&site, env!("CARGO_PKG_VERSION"));
+            print(ctx, &report)?;
+            Ok(if report.usable {
+                Exit::Success
+            } else {
+                Exit::Failure
+            })
+        }
+    }
+}
+
 pub(crate) fn run(ctx: &Ctx<'_>, action: JobCommand) -> Result<Exit> {
     match action {
         JobCommand::Submit {
@@ -187,6 +255,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: JobCommand) -> Result<Exit> {
             project,
             wait,
             dry_run,
+            profile,
             command,
         } => {
             let root = root_of(jobs_root.as_deref(), project.as_deref());
@@ -204,6 +273,37 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: JobCommand) -> Result<Exit> {
                 .frontend
                 .map(|f| f.name)
                 .unwrap_or_else(|| "mantra".to_string());
+            if let Some(profile) = profile {
+                let site = load_site(&profile)?;
+                let dir = write_request(&root, &prepared, &cwd, None, &frontend)?.1;
+                let record =
+                    mantra_sites::submit(&site, &dir).map_err(|e| anyhow::anyhow!("{e}"))?;
+                let status = JobStatus::read(&dir);
+                print(ctx, &status)?;
+                return match record.submission {
+                    jobs::SubmissionOutcome::Refused => Err(anyhow::anyhow!(
+                        "the site refused the job: {}",
+                        record.detail.unwrap_or_default()
+                    )),
+                    jobs::SubmissionOutcome::Uncertain => {
+                        ctx.frontend.warning(&format!(
+                            "the submission's answer was lost ({}): the job may or may not exist at the site; `mantra job reconcile {}` asks its manager by name, and nothing is submitted again",
+                            record.detail.unwrap_or_default(),
+                            dir.display()
+                        ));
+                        Ok(Exit::Success)
+                    }
+                    jobs::SubmissionOutcome::Acknowledged => Ok(Exit::Success),
+                    jobs::SubmissionOutcome::NotAccepted => {
+                        ctx.frontend.warning(&format!(
+                            "the site's manager has not accepted the job yet ({}); `mantra job sync {}` offers it again inside the profile's window, after asking the manager for it by name",
+                            record.detail.unwrap_or_default(),
+                            dir.display()
+                        ));
+                        Ok(Exit::Success)
+                    }
+                };
+            }
             let (_, dir) = submit_detached(&root, &prepared, &cwd, None, &frontend)?;
             if wait {
                 wait_for_end(&dir, None, &|_| {});
@@ -260,6 +360,14 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: JobCommand) -> Result<Exit> {
             wait,
         } => {
             let dir = job_dir(&job, jobs_root.as_deref(), project.as_deref())?;
+            if dir.join(jobs::REMOTE_FILE).exists() {
+                let site = site_of(&dir, None)?;
+                for said in mantra_sites::cancel(&site, &dir).map_err(|e| anyhow::anyhow!("{e}"))? {
+                    ctx.frontend.warning(&said);
+                }
+                print(ctx, &JobStatus::read(&dir))?;
+                return Ok(Exit::Success);
+            }
             let before = request_cancel(&dir).with_context(|| {
                 format!("create {}", dir.join(jobs::record::CANCEL_FILE).display())
             })?;
@@ -280,10 +388,53 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: JobCommand) -> Result<Exit> {
             jobs_root,
             project,
             reason,
+            profile,
         } => {
             let dir = job_dir(&job, jobs_root.as_deref(), project.as_deref())?;
-            reconcile_lost(&dir, &reason, now()).map_err(anyhow::Error::msg)?;
+            let uncertain = mantra_sites::lifecycle::read_remote(&dir)
+                .is_ok_and(|r| r.submission == jobs::SubmissionOutcome::Uncertain);
+            if uncertain {
+                anyhow::ensure!(
+                    reason.is_none(),
+                    "an uncertain submission is reconciled by asking the site's manager, not with a reason"
+                );
+                let site = site_of(&dir, profile.as_deref())?;
+                mantra_sites::reconcile(&site, &dir).map_err(|e| anyhow::anyhow!("{e}"))?;
+            } else {
+                let reason = reason.ok_or_else(|| {
+                    anyhow::anyhow!("--reason says why the job's supervisor is taken to be lost")
+                })?;
+                reconcile_lost(&dir, &reason, now()).map_err(anyhow::Error::msg)?;
+            }
             print(ctx, &JobStatus::read(&dir))?;
+            Ok(Exit::Success)
+        }
+        JobCommand::Sync {
+            job,
+            jobs_root,
+            project,
+            profile,
+        } => {
+            let dir = job_dir(&job, jobs_root.as_deref(), project.as_deref())?;
+            let site = site_of(&dir, profile.as_deref())?;
+            let report = mantra_sites::sync(&site, &dir).map_err(|e| anyhow::anyhow!("{e}"))?;
+            for note in &report.notes {
+                ctx.frontend.warning(note);
+            }
+            print(ctx, &report)?;
+            Ok(Exit::Success)
+        }
+        JobCommand::Retrieve {
+            job,
+            jobs_root,
+            project,
+            profile,
+        } => {
+            let dir = job_dir(&job, jobs_root.as_deref(), project.as_deref())?;
+            let site = site_of(&dir, profile.as_deref())?;
+            let retrieved =
+                mantra_sites::retrieve(&site, &dir).map_err(|e| anyhow::anyhow!("{e}"))?;
+            print(ctx, &retrieved)?;
             Ok(Exit::Success)
         }
     }
@@ -395,9 +546,47 @@ fn absolutize_argv(argv: &[String], cwd: &Path, result: &JobResult) -> Vec<Strin
     out
 }
 
+/// An execution profile, read and checked.
+pub fn load_site(profile: &Path) -> Result<mantra_sites::Site> {
+    mantra_sites::Site::load(profile).map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+/// The site a remote job was submitted to: its profile as recorded, refused where those are no
+/// longer its bytes, or the one given.
+fn site_of(dir: &Path, profile: Option<&Path>) -> Result<mantra_sites::Site> {
+    let record = mantra_sites::lifecycle::read_remote(dir).map_err(|e| anyhow::anyhow!("{e}"))?;
+    match profile {
+        Some(profile) => load_site(profile),
+        None => {
+            let site = load_site(Path::new(&record.profile_path))?;
+            anyhow::ensure!(
+                site.profile_sha256 == record.profile_sha256,
+                "the profile at {} is not the one the job was submitted with (sha256 {}, then {}); `--profile PATH` names the one to use",
+                record.profile_path,
+                site.profile_sha256,
+                record.profile_sha256
+            );
+            Ok(site)
+        }
+    }
+}
+
 /// Writes `request.json` under a new job directory and starts the detached supervisor. Returns
 /// the job id and its directory as soon as the supervisor process exists.
 pub fn submit_detached(
+    root: &Path,
+    prepared: &PreparedSubmission,
+    cwd: &Path,
+    binding: Option<ProjectBinding>,
+    frontend: &str,
+) -> Result<(JobId, PathBuf)> {
+    let (job_id, dir) = write_request(root, prepared, cwd, binding, frontend)?;
+    spawn_supervisor(&dir)?;
+    Ok((job_id, dir))
+}
+
+/// Creates the job directory and writes its `request.json`; nothing is started.
+fn write_request(
     root: &Path,
     prepared: &PreparedSubmission,
     cwd: &Path,
@@ -422,7 +611,6 @@ pub fn submit_detached(
         external: None,
     };
     write_json_atomically(&dir.join(jobs::record::REQUEST_FILE), &request)?;
-    spawn_supervisor(&dir)?;
     Ok((job_id, dir))
 }
 

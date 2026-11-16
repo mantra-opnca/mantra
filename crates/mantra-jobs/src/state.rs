@@ -21,6 +21,9 @@ pub struct JobFiles {
     pub cancel_requested: bool,
     /// Files present that could not be parsed, by name and error.
     pub unreadable: Vec<(String, String)>,
+    /// A job run at another site: its submission record and the last observation of it there.
+    pub remote: Option<crate::remote::RemoteRecord>,
+    pub remote_status: Option<crate::remote::RemoteObservation>,
 }
 
 /// The execution state. It is never the scientific status: a `completed` job's result still
@@ -91,6 +94,31 @@ pub fn job_state(files: &JobFiles) -> JobState {
             ExitOutcome::Lost { .. } => JobState::Unknown,
         };
     }
+    // A job at another site is what the site says of it, until its exit record is mirrored.
+    if let Some(remote) = &files.remote {
+        use crate::remote::{RemoteState, SubmissionOutcome};
+        return match remote.submission {
+            SubmissionOutcome::Refused => JobState::Failed,
+            SubmissionOutcome::Uncertain => JobState::Unknown,
+            // Waiting for the site to take it; a cancellation ends that wait here.
+            SubmissionOutcome::NotAccepted if files.cancel_requested => JobState::Cancelling,
+            SubmissionOutcome::NotAccepted => JobState::Submitted,
+            SubmissionOutcome::Acknowledged => {
+                match files.remote_status.as_ref().map(|o| o.state) {
+                    Some(RemoteState::Running) | Some(RemoteState::Queued)
+                        if files.cancel_requested =>
+                    {
+                        JobState::Cancelling
+                    }
+                    Some(RemoteState::Queued) | None => JobState::Submitted,
+                    Some(RemoteState::Running) => JobState::Running,
+                    // Ended without its exit record retrieved, absent, unreachable, unmapped: not
+                    // known, and never read as a success or a failure.
+                    Some(_) => JobState::Unknown,
+                }
+            }
+        };
+    }
     if files.supervisor.is_some() {
         return match files.supervisor_alive {
             Some(true) if files.cancel_requested => JobState::Cancelling,
@@ -126,6 +154,10 @@ impl JobFiles {
         files.supervisor = load(dir, SUPERVISOR_FILE, &mut files.unreadable);
         files.exit = load(dir, EXIT_FILE, &mut files.unreadable);
         files.cancel_requested = dir.join(CANCEL_FILE).exists();
+        files.remote = load(dir, crate::remote::REMOTE_FILE, &mut files.unreadable);
+        if files.remote.is_some() {
+            files.remote_status = crate::remote::last_observation(dir);
+        }
         files.supervisor_alive = files
             .supervisor
             .as_ref()

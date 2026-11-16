@@ -1,0 +1,21 @@
+{
+  "schema_version": "mantra.site-check/v1alpha1",
+  "profile": "slurm-over-ssh",
+  "profile_sha256": "5e1c0f6a0b8f1e7c2d3a4b5c6d7e8f90112233445566778899aabbccddeeff00",
+  "adapter": "mantra-sites/0.1.0",
+  "site": "mantra@cluster.example.org via `ssh` (slurm)",
+  "manager": "slurm",
+  "capabilities": ["submit", "status", "cancel_running", "logs", "retrieve", "cancel_queued", "find"],
+  "checks": [
+    {"name": "transport", "outcome": "passed", "detail": "reached mantra@cluster.example.org via `ssh` (slurm)"},
+    {"name": "staging root", "outcome": "passed", "detail": "/scratch/mantra/jobs is writable"},
+    {"name": "mantra", "outcome": "passed", "detail": "/opt/mantra/bin/mantra is version 0.1.0, this one's"},
+    {"name": "supervisor", "outcome": "passed", "detail": "the site's mantra runs `supervise-job`"},
+    {"name": "manager: sbatch", "outcome": "passed", "detail": "sbatch is /usr/bin/sbatch"},
+    {"name": "manager: squeue", "outcome": "passed", "detail": "squeue is /usr/bin/squeue"},
+    {"name": "manager: scancel", "outcome": "passed", "detail": "scancel is /usr/bin/scancel"}
+  ],
+  "local_mantra_version": "0.1.0",
+  "remote_mantra_version": "0.1.0",
+  "usable": true
+}

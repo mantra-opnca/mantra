@@ -203,8 +203,22 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "submit",
         title: "submit",
-        description: "submit the request as a detached job and open its monitor; once only, `submit again` makes a new attempt",
-        argument: Some("[again]"),
+        description: "submit the request as a detached job and open its monitor; once only, `submit again` makes a new attempt; --profile PATH runs it at the site an execution profile describes",
+        argument: Some("[again] [--profile PATH]"),
+        requires_argument: false,
+    },
+    CommandSpec {
+        id: "sync",
+        title: "sync",
+        description: "bring the selected job at another site up to date: its records copied back, the site's manager asked (raw beside normalized)",
+        argument: None,
+        requires_argument: false,
+    },
+    CommandSpec {
+        id: "retrieve",
+        title: "retrieve",
+        description: "copy the ended remote job's result back, verified, and open it",
+        argument: None,
         requires_argument: false,
     },
     CommandSpec {

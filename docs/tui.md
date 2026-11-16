@@ -364,6 +364,12 @@ in its project (`fit revision`, below).
   supervisor could not be started, say), the jobs root is searched for a job holding this exact
   request and that job is reported as the attempt; nothing is submitted a second time.
 - The supervisor is the `mantra` beside `mantra-ui` (or `MANTRA_CLI`, or `PATH`).
+- `submit --profile PATH` runs the request at the site an execution profile describes
+  (`docs/remote-execution.md`). The monitor's inspector then has a section for the site: the
+  site, the profile, the submission (`acknowledged`, `uncertain`, `refused`), the manager's id,
+  what the site last said (normalized, with the manager's own words) and when. `sync` brings the
+  job up to date and `retrieve` copies its ended result back, verified, and opens it; `c` cancels
+  at the site too. A site is reached only by those commands, never on a tick.
 
 `tests/request.rs` holds the result of a request submitted from the workspace equal to the same
 command run by the CLI (the estimates, the configuration and the runtime policy, byte for byte).
@@ -486,7 +492,8 @@ the next / previous compared candidate, `/` opens a run search, `r` re-reads,
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
 touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]|save EVENTS
 [REPORT]`, `select NAME|NUMBER`, `fit|simulate|diagnostics|evaluate-population [--FLAG VALUE...]`,
-`request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again]`, `project LEAF ARGS...`,
+`request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
+`retrieve`, `project LEAF ARGS...`,
 `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
 `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,

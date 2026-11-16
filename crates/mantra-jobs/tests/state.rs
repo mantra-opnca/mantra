@@ -383,3 +383,107 @@ fn the_progress_tail_skips_blank_lines_closes_an_unseen_phase_and_restarts_on_tr
     assert_eq!(tail.offset, started.len() as u64 + 1);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+fn remote(submission: mantra_jobs::SubmissionOutcome) -> mantra_jobs::RemoteRecord {
+    mantra_jobs::RemoteRecord {
+        schema_version: mantra_jobs::JOB_REMOTE_SCHEMA.into(),
+        profile: "site".into(),
+        profile_path: "/profiles/site.json".into(),
+        profile_sha256: "0".repeat(64),
+        hooks_sha256: None,
+        adapter: "mantra-sites/0.1.0".into(),
+        site: "cluster via `ssh` (slurm)".into(),
+        remote_dir: "/stage/fit-20261017-141832-9c3f".into(),
+        manager: "slurm".into(),
+        manager_job_id: Some("4242".into()),
+        submission,
+        submitted_at: "2026-10-17T14:18:33Z".into(),
+        detail: None,
+        reconciled: None,
+        attempts: Vec::new(),
+        next_attempt_unix: None,
+        retry_until_unix: None,
+    }
+}
+
+fn seen(state: mantra_jobs::RemoteState) -> mantra_jobs::RemoteObservation {
+    mantra_jobs::RemoteObservation {
+        observed_at: "2026-10-17T14:20:00Z".into(),
+        state,
+        raw: "raw".into(),
+        source: "status".into(),
+    }
+}
+
+#[test]
+fn a_job_at_another_site_is_what_the_site_says_until_its_exit_record_is_here() {
+    use mantra_jobs::{RemoteState as R, SubmissionOutcome as S};
+    let at = |submission, observed: Option<R>, cancel: bool, exited: bool| JobFiles {
+        request: Some(request()),
+        // The site's supervisor record names the site's host: never read as alive or dead here.
+        supervisor: Some(JobSupervisorRecord {
+            hostname: "site-node-7".into(),
+            ..supervisor()
+        }),
+        exit: exited.then(|| {
+            exit(
+                ExitOutcome::Exited { code: 0 },
+                false,
+                Some(Status::Completed),
+            )
+        }),
+        cancel_requested: cancel,
+        remote: Some(remote(submission)),
+        remote_status: observed.map(seen),
+        ..Default::default()
+    };
+    let table = [
+        (at(S::Acknowledged, None, false, false), JobState::Submitted),
+        (
+            at(S::Acknowledged, Some(R::Queued), false, false),
+            JobState::Submitted,
+        ),
+        (
+            at(S::Acknowledged, Some(R::Running), false, false),
+            JobState::Running,
+        ),
+        (
+            at(S::Acknowledged, Some(R::Running), true, false),
+            JobState::Cancelling,
+        ),
+        (
+            at(S::Acknowledged, Some(R::Queued), true, false),
+            JobState::Cancelling,
+        ),
+        // The manager's word for the end is not the job's outcome.
+        (
+            at(S::Acknowledged, Some(R::Ended), false, false),
+            JobState::Unknown,
+        ),
+        (
+            at(S::Acknowledged, Some(R::Absent), false, false),
+            JobState::Unknown,
+        ),
+        (
+            at(S::Acknowledged, Some(R::Unreachable), false, false),
+            JobState::Unknown,
+        ),
+        (
+            at(S::Acknowledged, Some(R::Unknown), false, false),
+            JobState::Unknown,
+        ),
+        (at(S::Uncertain, None, false, false), JobState::Unknown),
+        (at(S::Refused, None, false, false), JobState::Failed),
+        // Not taken yet by an elastic site: waiting, never failed.
+        (at(S::NotAccepted, None, false, false), JobState::Submitted),
+        (at(S::NotAccepted, None, true, false), JobState::Cancelling),
+        // The exit record, once mirrored, says how it ended, whatever the site last said.
+        (
+            at(S::Acknowledged, Some(R::Unreachable), false, true),
+            JobState::Completed,
+        ),
+    ];
+    for (index, (files, expected)) in table.iter().enumerate() {
+        assert_eq!(job_state(files), *expected, "row {index}");
+    }
+}

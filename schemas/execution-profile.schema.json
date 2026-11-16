@@ -1,0 +1,304 @@
+{
+  "$defs": {
+    "HooksRef": {
+      "additionalProperties": false,
+      "description": "A Lua hooks file, beside the profile, by its digest.",
+      "properties": {
+        "lua": {
+          "description": "The file, relative to the profile.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Its SHA-256: a hooks file that is not these bytes is refused.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lua",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Manager": {
+      "description": "The site's job manager.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No manager: the supervisor is started in the background at the site, and the job's own\nrecords are its status.",
+          "properties": {
+            "kind": {
+              "const": "direct",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A batch manager driven by command templates (`{name}` placeholders, each value quoted\nfor the shell).",
+          "properties": {
+            "cancel": {
+              "description": "Cancels the job at the manager; `{manager_id}`. Absent: the job is cancelled through\nits own `cancel` file only, and a queued job cannot be withdrawn.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "empty_status_is_absent": {
+              "default": false,
+              "description": "An empty answer to `status` means the manager no longer knows the job.",
+              "type": "boolean"
+            },
+            "find": {
+              "description": "Prints the manager ids of the jobs named `{job_id}`, one per line: how an uncertain\nsubmission is resolved without submitting again. Absent: it cannot be.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "batch",
+              "type": "string"
+            },
+            "name": {
+              "description": "The manager's name as reports give it (`slurm`, `pbs`, `lsf`, an institutional wrapper).",
+              "type": "string"
+            },
+            "resubmit": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ResubmitPolicy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How long a job the manager did not take, and holds none of by its name, is offered\nagain: an elastic site that starts its nodes as jobs arrive refuses a job it will take\nlater. Needs `find`, which is asked before every resubmission. Absent: such a job is\nrefused at once."
+            },
+            "script_header": {
+              "description": "Lines put at the top of the job's script (`#SBATCH --time=01:00:00`).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "status": {
+              "description": "Prints the job's state; `{manager_id}`, `{job_id}`.",
+              "type": "string"
+            },
+            "status_map": {
+              "additionalProperties": {
+                "$ref": "#/$defs/RemoteState"
+              },
+              "description": "The manager's words to the normalized state, matched on the output's first word; a word\nnot here is `unknown`, unless the hooks' `map_status` reads it.",
+              "type": "object"
+            },
+            "submit": {
+              "description": "Submits `{script}`; also `{job_id}` (the job's name at the manager) and `{remote_dir}`.",
+              "type": "string"
+            },
+            "submit_id_pattern": {
+              "description": "A regular expression whose first group is the manager's id in the submission's output;\nabsent where the hooks' `parse_submit` reads it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "submit",
+            "status"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RemoteState": {
+      "description": "The site's state of the job as one observation reads it.",
+      "oneOf": [
+        {
+          "enum": [
+            "running"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "queued",
+          "description": "Waiting in the manager's queue.",
+          "type": "string"
+        },
+        {
+          "const": "ended",
+          "description": "The manager says the job is over; whether the command completed is the exit record's.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "The manager no longer knows the job (expired from its accounting, never existed).",
+          "type": "string"
+        },
+        {
+          "const": "unreachable",
+          "description": "The site could not be reached or refused the credentials: nothing is known of the job.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "The manager answered with a word the profile does not map.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResubmitPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "every_seconds": {
+          "description": "Seconds between attempts (a sync before then does not resubmit).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "give_up_after_seconds": {
+          "description": "Seconds after the first attempt past which the job is refused.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "every_seconds",
+        "give_up_after_seconds"
+      ],
+      "type": "object"
+    },
+    "SiteSetup": {
+      "additionalProperties": false,
+      "description": "The site's side.",
+      "properties": {
+        "environment": {
+          "description": "Shell lines run before the job at the site (`module load ...`, an environment variable).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mantra": {
+          "description": "The `mantra` executable at the site.",
+          "type": "string"
+        },
+        "staging_root": {
+          "description": "Where job directories are staged at the site, one per job id.",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 60,
+          "description": "How long one call to the site may take before it counts as unreachable.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "staging_root",
+        "mantra"
+      ],
+      "type": "object"
+    },
+    "Transport": {
+      "description": "How a command reaches the site.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Commands run on this machine by `sh -c`: a site that is this machine (its own batch\nmanager, a scheduler-less run in the background).",
+          "properties": {
+            "kind": {
+              "const": "local",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Commands run by `argv` with the shell command appended as one argument, as `ssh` takes\nit: `[\"ssh\", \"-o\", \"BatchMode=yes\", \"user@cluster\"]`. Its authentication (keys, an\nagent, a configuration file, an institutional wrapper) is its own; a profile holds no\nsecret. An exit status of `unreachable_exit` (255, `ssh`'s) is the transport's failure,\nnot the command's.",
+          "properties": {
+            "argv": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "command",
+              "type": "string"
+            },
+            "unreachable_exit": {
+              "default": 255,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "argv"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.execution-profile/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hooks": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HooksRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Lua hooks for what the declarative fields cannot say (`hooks` module)."
+    },
+    "manager": {
+      "$ref": "#/$defs/Manager"
+    },
+    "name": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.execution-profile/v1alpha1"
+    },
+    "site": {
+      "$ref": "#/$defs/SiteSetup"
+    },
+    "transport": {
+      "$ref": "#/$defs/Transport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "transport",
+    "site",
+    "manager"
+  ],
+  "title": "MANTRA execution profile",
+  "type": "object"
+}

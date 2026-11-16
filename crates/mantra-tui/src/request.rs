@@ -57,6 +57,8 @@ pub struct Request {
     pub source: String,
     pub preview: Result<RequestPreview, String>,
     pub submitted: Vec<Submitted>,
+    /// The execution profile of the site the request is submitted to; none runs it here.
+    pub profile: Option<PathBuf>,
 }
 
 /// `--flag` for `flag` or `--flag`.
@@ -104,6 +106,7 @@ impl Request {
             source,
             preview: Err("not previewed yet".into()),
             submitted: Vec::new(),
+            profile: None,
         };
         request.destination.path = request.free_destination(&results, &stem);
         Ok(request)
@@ -308,8 +311,12 @@ impl Request {
             "submit".into(),
             "--jobs-root".into(),
             self.jobs_root.display().to_string(),
-            "--".into(),
         ];
+        if let Some(profile) = &self.profile {
+            words.push("--profile".into());
+            words.push(profile.display().to_string());
+        }
+        words.push("--".into());
         words.extend(self.argv());
         let known: Vec<String> = self.submitted.iter().map(|s| s.job_id.clone()).collect();
         let acknowledged = std::process::Command::new(mantra)
@@ -610,6 +617,12 @@ impl Request {
             }
         }
         push(format!("  jobs root  {}", preview.jobs_root));
+        if let Some(profile) = &self.profile {
+            push(format!(
+                "  runs at    the site {} describes (`sync` brings it back, `retrieve` its result)",
+                profile.display()
+            ));
+        }
         if let Some(policy) = &preview.runtime_policy {
             push(String::new());
             push("RUNTIME POLICY (not the model, not the request's science)".into());

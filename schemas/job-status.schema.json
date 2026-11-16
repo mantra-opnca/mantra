@@ -553,6 +553,181 @@
       ],
       "type": "object"
     },
+    "RemoteObservation": {
+      "additionalProperties": false,
+      "description": "One line of `remote-status.jsonl`.",
+      "properties": {
+        "observed_at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        },
+        "raw": {
+          "description": "The manager's or the transport's own words, as they were.",
+          "type": "string"
+        },
+        "source": {
+          "description": "What was asked: `status`, `find` (by the job's name), `transport`.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/RemoteState"
+        }
+      },
+      "required": [
+        "observed_at",
+        "state",
+        "raw",
+        "source"
+      ],
+      "title": "mantra remote job observation",
+      "type": "object"
+    },
+    "RemoteRecord": {
+      "additionalProperties": false,
+      "description": "`remote.json`: written when the submission ends, rewritten only by a reconciliation of an\nuncertain one, which keeps what it was.",
+      "properties": {
+        "adapter": {
+          "description": "`mantra-sites/<version>`: the adapter that submitted it.",
+          "type": "string"
+        },
+        "attempts": {
+          "description": "Every submission to the manager, oldest first.",
+          "items": {
+            "$ref": "#/$defs/SubmitAttempt"
+          },
+          "type": "array"
+        },
+        "detail": {
+          "description": "What the manager or the transport said, where the submission was not acknowledged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hooks_sha256": {
+          "description": "The SHA-256 of the profile's Lua hooks, where it has any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager": {
+          "description": "The profile's manager kind (`slurm`, `direct`, ...).",
+          "type": "string"
+        },
+        "manager_job_id": {
+          "description": "The manager's id for the job, where it gave one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_attempt_unix": {
+          "description": "For a `not_accepted` submission: when the next attempt is due and when the window\ncloses, in seconds since the Unix epoch.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "profile": {
+          "description": "The execution profile's name and the SHA-256 of its bytes.",
+          "type": "string"
+        },
+        "profile_path": {
+          "description": "Where the profile was read from here, so a later sync finds it; never a secret.",
+          "type": "string"
+        },
+        "profile_sha256": {
+          "type": "string"
+        },
+        "reconciled": {
+          "description": "How an uncertain submission was resolved (`found by name`, `not found: submitted none`),\nwhere it was.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remote_dir": {
+          "description": "The job's staged directory at the site.",
+          "type": "string"
+        },
+        "retry_until_unix": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "schema_version": {
+          "description": "Always `mantra.job-remote/v1alpha1`.",
+          "type": "string"
+        },
+        "site": {
+          "description": "The site as the profile describes it (its transport and host), never a secret.",
+          "type": "string"
+        },
+        "submission": {
+          "$ref": "#/$defs/SubmissionOutcome"
+        },
+        "submitted_at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "profile_path",
+        "profile_sha256",
+        "adapter",
+        "site",
+        "remote_dir",
+        "manager",
+        "submission",
+        "submitted_at"
+      ],
+      "title": "mantra remote job record",
+      "type": "object"
+    },
+    "RemoteState": {
+      "description": "The site's state of the job as one observation reads it.",
+      "oneOf": [
+        {
+          "enum": [
+            "running"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "queued",
+          "description": "Waiting in the manager's queue.",
+          "type": "string"
+        },
+        {
+          "const": "ended",
+          "description": "The manager says the job is over; whether the command completed is the exit record's.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "The manager no longer knows the job (expired from its accounting, never existed).",
+          "type": "string"
+        },
+        {
+          "const": "unreachable",
+          "description": "The site could not be reached or refused the credentials: nothing is known of the job.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "The manager answered with a word the profile does not map.",
+          "type": "string"
+        }
+      ]
+    },
     "Status": {
       "description": "The run's state as of the event.",
       "enum": [
@@ -562,6 +737,69 @@
         "failed"
       ],
       "type": "string"
+    },
+    "SubmissionOutcome": {
+      "description": "How the submission to the site ended.",
+      "oneOf": [
+        {
+          "const": "acknowledged",
+          "description": "The manager acknowledged the job and gave its id.",
+          "type": "string"
+        },
+        {
+          "const": "uncertain",
+          "description": "The submission was sent and no acknowledgement came back (a lost connection, an output\nthat did not read): the job may or may not exist at the site. Never resubmitted on its\nown; `job reconcile` asks the manager for the job by its name first.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "Nothing runs at the site: the credentials were refused, the site was unreachable while\nstaging, or the manager did not take the job and, asked by the job's name, holds none\n(with no resubmission window left).",
+          "type": "string"
+        },
+        {
+          "const": "not_accepted",
+          "description": "The manager did not take the job and, asked by its name, holds none, inside the profile's\nresubmission window: an elastic site whose nodes are still being started refuses a job\nit will take later. The job is `submitted`; each sync asks by name again and resubmits\nunder the same name only when the manager still holds none, until the window closes.",
+          "type": "string"
+        }
+      ]
+    },
+    "SubmitAttempt": {
+      "additionalProperties": false,
+      "description": "One submission to the manager: what it answered, and what that was taken to mean.",
+      "properties": {
+        "answer": {
+          "description": "What the manager or the transport said, as it was.",
+          "type": "string"
+        },
+        "at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        },
+        "exit": {
+          "description": "The submit command's exit status, where it ran.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "found_by_name": {
+          "description": "Whether the manager, asked by the job's name afterwards, held it; absent where it was\nnot asked.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/SubmissionOutcome"
+        }
+      },
+      "required": [
+        "at",
+        "answer",
+        "outcome"
+      ],
+      "type": "object"
     },
     "Submitter": {
       "additionalProperties": false,
@@ -635,6 +873,27 @@
         }
       ],
       "description": "The feed's last event, phases completed and iterations seen."
+    },
+    "remote": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RemoteRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A job at another site: its submission record and the last observation of it there."
+    },
+    "remote_status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RemoteObservation"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "request": {
       "anyOf": [

@@ -3085,6 +3085,12 @@ tui-stage0-measure:
 # (`crates/mantra-tui/tests/terminal.rs`): raw mode and the alternate screen, a SIGWINCH resize, a
 # bracketed paste, a live fit feed that outlives the workspace, restoration after q, Ctrl-C and a
 # forced panic. Needs tmux; builds mantra and mantra-ui in release; about two minutes.
+# Issue #189, Stage 4: one fit run through Slurm over ssh in a container (Docker), under three execution
+# profiles, with the faults a real site gives; writes validation/remote_execution/reports/remote_slurm.json.
+remote-slurm:
+    python3 validation/scripts/remote_slurm.py .
+    python3 validation/scripts/render_remote_execution.py .
+
 tui-terminal:
     cargo build --release -p mantra-cli -p mantra-tui
     cargo test --release -p mantra-tui --test terminal -- --ignored --nocapture

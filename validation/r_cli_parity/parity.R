@@ -1065,7 +1065,10 @@ run_parity <- function(root, cli) {
   # only read a store are in the matrix (`extract` writes the revision's bytes to a file).
   # The job commands that write a job directory (issue
   # #289: submit starts a detached supervisor, cancel and reconcile write a file, attach waits)
-  # are left out the same way; `list` and `status` read the committed fixture job.
+  # are left out the same way; `list` and `status` read the committed fixture job. `job sync`
+  # and `job retrieve` (issue #189, Stage 4) reach a job's site, and `site check` asks a site
+  # its answers: a site is not a fixture, so they are held by the remote-execution contract
+  # tests (`crates/mantra-cli/tests/remote_jobs.rs`) instead.
   interactive <- vapply(spec$commands, function(entry) isTRUE(entry$interactive), logical(1))
   stateful_project <- setdiff(
     commands[startsWith(commands, "project ")],
@@ -1073,7 +1076,8 @@ run_parity <- function(root, cli) {
       "project stale", "project extract")
   )
   stateful_jobs <- setdiff(commands[startsWith(commands, "job ")], c("job list", "job status"))
-  left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs)
+  left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs,
+    commands[startsWith(commands, "site ")])
   list(
     schema_version = "mantra.r-cli-parity-report/v1alpha1",
     cli_version = mantra::mantra_command_spec()$version,

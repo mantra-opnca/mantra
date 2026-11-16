@@ -1,0 +1,14 @@
+{
+  "schema_version": "mantra.job-remote/v1alpha1",
+  "profile": "slurm-over-ssh",
+  "profile_path": "/home/analyst/profiles/slurm_ssh.profile.json",
+  "profile_sha256": "5e1c0f6a0b8f1e7c2d3a4b5c6d7e8f90112233445566778899aabbccddeeff00",
+  "adapter": "mantra-sites/0.1.0",
+  "site": "mantra@cluster.example.org via `ssh` (slurm)",
+  "remote_dir": "/scratch/mantra/jobs/fit-20261116-140501-5a2e",
+  "manager": "slurm",
+  "manager_job_id": "818273",
+  "submission": "acknowledged",
+  "submitted_at": "2026-11-16T14:05:02Z",
+  "reconciled": "found by its name at 2026-11-16T14:06:40Z"
+}

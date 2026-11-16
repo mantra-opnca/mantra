@@ -1,0 +1,32 @@
+#!/bin/sh
+# A stand-in for `ssh` in the remote-execution contract tests (issue #189, Stage 4): runs its
+# last argument as a shell command, unless a fault file in FAULTS says otherwise.
+#   fake-transport FAULTS COMMAND
+faults="$1"
+command="$2"
+if [ -f "$faults/auth" ]; then
+  echo "mantra@site: Permission denied (publickey)." >&2
+  exit 255
+fi
+if [ -f "$faults/unreachable" ]; then
+  echo "ssh: connect to host site port 22: Connection refused" >&2
+  exit 255
+fi
+case "$command" in
+  *"fakebatch"*" submit "*)
+    if [ -f "$faults/drop-submit" ]; then
+      # The submission reaches the manager; its answer is lost on the way back.
+      sh -c "$command" > /dev/null 2>&1
+      echo "Connection to site closed by remote host." >&2
+      exit 255
+    fi
+    ;;
+  *"mktemp"*)
+    if [ -f "$faults/truncate" ]; then
+      # A copy from the site cut short after its digest line.
+      sh -c "$command" | head -c 80
+      exit 0
+    fi
+    ;;
+esac
+exec sh -c "$command"

@@ -621,6 +621,11 @@
   "write": true
  },
  {
+  "script": "render_remote_execution.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_jobs.py",
   "args": [],
   "write": true

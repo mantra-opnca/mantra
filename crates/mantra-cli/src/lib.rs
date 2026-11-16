@@ -199,6 +199,7 @@ impl Command {
             Command::Prior { action } => (action.name(), true),
             Command::Plot { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
+            Command::Site { .. } => ("site-check", true),
             Command::SuperviseJob { .. } => ("supervise-job", false),
         }
     }
@@ -1796,6 +1797,12 @@ enum Command {
         #[command(subcommand)]
         action: jobs_cli::JobCommand,
     },
+    /// Execution sites (issue #189, Stage 4, `docs/remote-execution.md`): check that a site an
+    /// execution profile describes can run a job (`job submit --profile` submits one there).
+    Site {
+        #[command(subcommand)]
+        action: jobs_cli::SiteCommand,
+    },
     /// The job supervisor (`docs/job-contract.md` section 3): started detached by a submitter,
     /// runs the job's command with the live feed injected, writes the supervisor and exit
     /// records, and registers a project job's attempt. Not a user command.
@@ -3250,6 +3257,27 @@ PFIM; issue #49)",
             contract_schema::<jobs::JobStatus>(jobs::JOB_STATUS_SCHEMA, "MANTRA job status")?,
         ),
         (
+            "job-remote.schema.json",
+            contract_schema::<jobs::RemoteRecord>(
+                jobs::JOB_REMOTE_SCHEMA,
+                "MANTRA remote job record",
+            )?,
+        ),
+        (
+            "execution-profile.schema.json",
+            contract_schema::<mantra_sites::ExecutionProfile>(
+                mantra_sites::EXECUTION_PROFILE_SCHEMA,
+                "MANTRA execution profile",
+            )?,
+        ),
+        (
+            "site-check.schema.json",
+            contract_schema::<mantra_sites::SiteCheck>(
+                mantra_sites::SITE_CHECK_SCHEMA,
+                "MANTRA site check",
+            )?,
+        ),
+        (
             "request-preview.schema.json",
             contract_schema::<jobs::RequestPreview>(
                 jobs::REQUEST_PREVIEW_SCHEMA,
@@ -3517,7 +3545,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 91] = [
+        let cases: [(&str, &[&str]); 94] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3852,6 +3880,18 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "request-preview.schema.json",
                 &["validation/project/fixtures/jobs/request_preview.json"],
+            ),
+            (
+                "job-remote.schema.json",
+                &["validation/remote_execution/fixtures/job_remote.json"],
+            ),
+            (
+                "execution-profile.schema.json",
+                &["validation/remote_execution/fixtures/slurm_ssh.profile.json"],
+            ),
+            (
+                "site-check.schema.json",
+                &["validation/remote_execution/fixtures/site_check.json"],
             ),
             (
                 "plot-spec.schema.json",
@@ -8461,6 +8501,7 @@ fn run(
             },
         )?,
         Command::Job { action } => return jobs_cli::run(ctx, action),
+        Command::Site { action } => return jobs_cli::run_site(ctx, action),
         Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }
     Ok(Exit::Success)
@@ -9133,6 +9174,51 @@ mod tests {
                 "{forbidden} is in mantra-cli's dependency closure"
             );
         }
+    }
+
+    #[test]
+    fn only_the_cli_reaches_the_execution_sites_and_their_lua() {
+        // Issue #189, Stage 4: site adapters and their hooks orchestrate external systems and
+        // are never reachable from a numerical crate: whatever depends on `mantra-sites` or
+        // `mlua` in the workspace is the CLI and what is built on it.
+        let output = std::process::Command::new(env!("CARGO"))
+            .args([
+                "tree",
+                "--workspace",
+                "-e",
+                "normal",
+                "-i",
+                "mlua",
+                "--prefix",
+                "none",
+            ])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("cargo tree");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let tree = String::from_utf8_lossy(&output.stdout);
+        let dependents: std::collections::BTreeSet<&str> = tree
+            .lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .filter(|name| name.starts_with("mantra-"))
+            .collect();
+        let allowed = [
+            "mantra-sites",
+            "mantra-cli",
+            "mantra-tui",
+            "mantra-benchmark",
+        ];
+        for name in &dependents {
+            assert!(
+                allowed.contains(name),
+                "{name} reaches mlua (the execution sites' hooks): {dependents:?}"
+            );
+        }
+        assert!(dependents.contains("mantra-sites"), "{tree}");
     }
 
     #[test]

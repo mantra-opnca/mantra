@@ -21,6 +21,7 @@ members = [
   "crates/mantra-reference",
   "crates/mantra-interop",
   "crates/mantra-jobs",
+  "crates/mantra-sites",
   "crates/mantra-plot",
   "crates/mantra-plot-spec",
   "crates/mantra-plot-render",

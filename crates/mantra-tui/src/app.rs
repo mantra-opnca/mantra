@@ -1939,6 +1939,13 @@ impl App {
                     unavailable("mark two project runs first (m)")
                 }
             }
+            "sync" | "retrieve" => {
+                if self.selected_remote_job().is_some() {
+                    Availability::Available
+                } else {
+                    unavailable("the selected artifact is not a job at another site (`submit --profile PATH`)")
+                }
+            }
             "request" | "set" | "unset" | "submit" => {
                 if self.request.is_some() {
                     Availability::Available
@@ -2567,6 +2574,48 @@ impl App {
                     &notes,
                 ))
             }
+            "cancel" if self.selected_remote_job().is_some() => {
+                let dir = self.selected_remote_job().expect("checked");
+                let (_, said) = self.run_mantra(&["job", "cancel", &dir.display().to_string()])?;
+                self.reread_selected_job();
+                Ok(format!("cancel: {}", said.replace('\n', "; ")))
+            }
+            "sync" => {
+                let dir = self
+                    .selected_remote_job()
+                    .ok_or("sync: the selected artifact is not a job at another site")?;
+                let (out, notes) = self.run_mantra(&["job", "sync", &dir.display().to_string()])?;
+                self.reread_selected_job();
+                let report: serde_json::Value = serde_json::from_str(&out)
+                    .map_err(|e| format!("sync: the report did not read: {e}"))?;
+                let observation = &report["observation"];
+                Ok(format!(
+                    "sync: {} records copied back; the site says `{}` ({}); the job is {}{}",
+                    report["mirrored"].as_array().map_or(0, Vec::len),
+                    observation["raw"].as_str().unwrap_or("-"),
+                    observation["state"].as_str().unwrap_or("not asked"),
+                    report["state"].as_str().unwrap_or("unknown"),
+                    if notes.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; {}", notes.replace('\n', "; "))
+                    }
+                ))
+            }
+            "retrieve" => {
+                let dir = self
+                    .selected_remote_job()
+                    .ok_or("retrieve: the selected artifact is not a job at another site")?;
+                let (out, _) = self.run_mantra(&["job", "retrieve", &dir.display().to_string()])?;
+                let report: serde_json::Value = serde_json::from_str(&out)
+                    .map_err(|e| format!("retrieve: the report did not read: {e}"))?;
+                let path = report["path"].as_str().unwrap_or_default().to_string();
+                let opened = self.run_command("open", &crate::command::escape_word(&path))?;
+                Ok(format!(
+                    "retrieve: {} files verified into {path}; {opened}",
+                    report["files"]
+                ))
+            }
             "cancel" => {
                 let Some(entry) = self.opened.get_mut(self.selected) else {
                     return Err("cancel: nothing is selected".into());
@@ -3112,6 +3161,51 @@ impl App {
         Ok(with_notes(status, &notes))
     }
 
+    /// The selected job's directory, where it runs at another site.
+    pub fn selected_remote_job(&self) -> Option<PathBuf> {
+        let (dir, files) = self.selected_entry()?.job()?;
+        files.remote.as_ref().map(|_| dir.to_path_buf())
+    }
+
+    fn reread_selected_job(&mut self) {
+        if let Some(progress) = self
+            .opened
+            .get_mut(self.selected)
+            .and_then(|e| e.progress_mut())
+        {
+            progress.poll();
+            progress.reread_job();
+        }
+    }
+
+    /// Runs `mantra ARGS` (the executable a submission runs): what it printed on stdout and
+    /// its warnings, or its refusal.
+    fn run_mantra(&self, args: &[&str]) -> Result<(String, String), String> {
+        let mantra = self.mantra.clone()?;
+        let output = std::process::Command::new(&mantra)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .map_err(|e| format!("{} did not start: {e}", mantra.display()))?;
+        let stderr = String::from_utf8_lossy(&output.stderr)
+            .lines()
+            .map(|l| {
+                l.trim_start_matches("warning: ")
+                    .trim_start_matches("Error: ")
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if output.status.success() {
+            Ok((String::from_utf8_lossy(&output.stdout).into_owned(), stderr))
+        } else {
+            Err(format!(
+                "{}: {}",
+                args[..2].join(" "),
+                stderr.replace('\n', "; ")
+            ))
+        }
+    }
+
     /// The model and events files the selected artifact names, for a request.
     fn request_inputs(&self) -> Result<(Vec<PathBuf>, String), String> {
         let entry = self
@@ -3278,11 +3372,43 @@ impl App {
 
     /// `submit [again]`: once per request as it stands, after a preview that is ready.
     fn submit_command(&mut self, argument: &str) -> Result<String, String> {
-        let again = match argument.trim() {
-            "" => false,
-            "again" => true,
-            other => return Err(format!("submit: `{other}` is not `again`")),
-        };
+        let words =
+            crate::command::split_arguments(argument).map_err(|e| format!("submit: {e}"))?;
+        let mut again = false;
+        let mut profile = None;
+        let mut rest = words.iter();
+        while let Some(word) = rest.next() {
+            match word.as_str() {
+                "again" => again = true,
+                "--profile" => {
+                    profile = Some(expand_home(
+                        rest.next()
+                            .ok_or("submit --profile: the execution profile's path is needed")?,
+                    ))
+                }
+                other => {
+                    return Err(format!(
+                        "submit: `{other}` is neither `again` nor --profile PATH"
+                    ))
+                }
+            }
+        }
+        if let Some(profile) = &profile {
+            let request = self
+                .request
+                .as_mut()
+                .expect("available only with a request");
+            if request.target != crate::request::Target::OneOff {
+                return Err("submit --profile: a project attempt is recorded by the project on this machine; run the analysis at the site as a one-off job".into());
+            }
+            if !profile.is_file() {
+                return Err(format!(
+                    "submit --profile: {} does not exist",
+                    profile.display()
+                ));
+            }
+            request.profile = Some(profile.clone());
+        }
         let draft_edits = {
             let request = self
                 .request

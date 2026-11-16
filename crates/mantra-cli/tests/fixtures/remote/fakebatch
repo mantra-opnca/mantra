@@ -1,0 +1,59 @@
+#!/bin/sh
+# A small batch manager for the remote-execution contract tests (issue #189, Stage 4).
+#   fakebatch ROOT submit NAME SCRIPT   prints "Submitted batch job N"
+#   fakebatch ROOT status ID            prints PENDING, RUNNING, COMPLETED or CANCELLED
+#   fakebatch ROOT cancel ID
+#   fakebatch ROOT find NAME            prints the ids of the jobs named NAME
+# Fault files under ROOT/faults: `queue` holds every job pending while it is there,
+# `early-complete` reports COMPLETED at once, `stale` answers an unmapped word, `no-capacity`
+# refuses every job and holds none (an elastic site whose nodes are not up yet), and
+# `refuse-but-queue` answers with an error yet queues the job.
+root="$1"; action="$2"
+mkdir -p "$root/queue" "$root/faults"
+case "$action" in
+  submit)
+    name="$3"; script="$4"
+    if [ -f "$root/faults/no-capacity" ]; then
+      echo "fakebatch: error: no queue can run this job now (0 of 0 nodes up)" >&2
+      exit 1
+    fi
+    id=$(( $(ls "$root/queue" | wc -l) + 101 ))
+    dir="$root/queue/$id"
+    mkdir -p "$dir"
+    echo "$name" > "$dir/name"
+    echo PENDING > "$dir/state"
+    (
+      while [ -f "$root/faults/queue" ] && [ ! -f "$dir/cancelled" ]; do sleep 0.1; done
+      if [ -f "$dir/cancelled" ]; then exit 0; fi
+      echo RUNNING > "$dir/state"
+      sh "$script" > "$dir/out" 2>&1
+      echo COMPLETED > "$dir/state"
+    ) > /dev/null 2>&1 < /dev/null &
+    if [ -f "$root/faults/refuse-but-queue" ]; then
+      echo "fakebatch: warning: job $id held: nodes are being started" >&2
+      exit 1
+    fi
+    echo "Submitted batch job $id"
+    ;;
+  status)
+    id="$3"
+    if [ -f "$root/faults/early-complete" ]; then echo COMPLETED; exit 0; fi
+    if [ -f "$root/faults/stale" ]; then echo SUSPENDED_BY_ADMIN; exit 0; fi
+    [ -f "$root/queue/$id/state" ] && cat "$root/queue/$id/state"
+    exit 0
+    ;;
+  cancel)
+    id="$3"
+    [ -d "$root/queue/$id" ] || { echo "fakebatch: no job $id" >&2; exit 1; }
+    touch "$root/queue/$id/cancelled"
+    echo CANCELLED > "$root/queue/$id/state"
+    ;;
+  find)
+    name="$3"
+    for dir in "$root"/queue/*; do
+      [ -f "$dir/name" ] && [ "$(cat "$dir/name")" = "$name" ] && basename "$dir"
+    done
+    exit 0
+    ;;
+  *) echo "fakebatch: unknown action $action" >&2; exit 2 ;;
+esac

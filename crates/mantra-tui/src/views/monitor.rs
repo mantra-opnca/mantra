@@ -405,6 +405,51 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
                     theme,
                 ));
             }
+            if let Some(remote) = &files.remote {
+                out.push(heading("At another site", theme));
+                out.push(kv("site", remote.site.clone(), KEY, theme));
+                out.push(kv("profile", remote.profile.clone(), KEY, theme));
+                let submission = serde_json::to_value(remote.submission)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                out.push(kv_styled(
+                    "submission",
+                    theme.state_span(
+                        match remote.submission {
+                            mantra_api::jobs::SubmissionOutcome::Acknowledged => StateKind::Ok,
+                            mantra_api::jobs::SubmissionOutcome::Uncertain
+                            | mantra_api::jobs::SubmissionOutcome::NotAccepted => StateKind::Warn,
+                            mantra_api::jobs::SubmissionOutcome::Refused => StateKind::Fail,
+                        },
+                        &submission,
+                    ),
+                    KEY,
+                    theme,
+                ));
+                if let Some(id) = &remote.manager_job_id {
+                    out.push(kv(&remote.manager, id.clone(), KEY, theme));
+                }
+                match &files.remote_status {
+                    Some(seen) => {
+                        out.push(kv(
+                            "site says",
+                            format!("{} (`{}`)", seen.state.word(), seen.raw),
+                            KEY,
+                            theme,
+                        ));
+                        out.push(kv("as of", seen.observed_at.clone(), KEY, theme));
+                    }
+                    None => out.push(kv("site says", "not asked yet", KEY, theme)),
+                }
+                if let Some(detail) = remote.detail.as_ref().or(remote.reconciled.as_ref()) {
+                    out.push(kv("detail", detail.clone(), KEY, theme));
+                }
+                out.push(Line::from(Span::styled(
+                    "sync brings it up to date · retrieve copies the ended job's result",
+                    theme.accent(),
+                )));
+            }
             if let Some(request) = &files.request {
                 out.push(kv("result", request.result.path(), KEY, theme));
                 out.push(kv(
