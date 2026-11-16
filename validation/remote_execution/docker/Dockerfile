@@ -6,7 +6,9 @@
 # "over ssh" row (validation/tui/README.md). Built with four jobs and no link-time optimization so
 # it fits Docker Desktop's default memory; the comparisons that matter are between runs of this
 # one binary.
-FROM ubuntu:24.04
+# Ubuntu 22.04: its Slurm (21.08) runs without an accounting database; 24.04's (23.11) holds
+# every job as `InvalidAccount` without one.
+FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
