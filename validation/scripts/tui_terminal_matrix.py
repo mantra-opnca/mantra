@@ -56,7 +56,7 @@ def start_site(root, work):
         "golden_bundle": root / "validation/run-bundle/golden_bundle",
         "one_compartment_oral.model.json": root / "fixtures/one_compartment_oral.model.json",
         "one_compartment_oral.events.json": root / "fixtures/one_compartment_oral.events.json",
-        "sparse_multidose_study.model.json": root / "validation/large_scale/fixtures/sparse_multidose_study.model.json",
+        "sparse_multidose_study_initial.model.json": root / "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
         "sparse_multidose_study.events.json": root / "validation/large_scale/fixtures/sparse_multidose_study.events.json",
     }
     stage = work / "stage"

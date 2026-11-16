@@ -640,7 +640,7 @@ fn local_site() -> Site {
         model: s(root.join("fixtures/one_compartment_oral.model.json")),
         events: s(root.join("fixtures/one_compartment_oral.events.json")),
         sparse_model: s(
-            root.join("validation/large_scale/fixtures/sparse_multidose_study.model.json")
+            root.join("validation/large_scale/fixtures/sparse_multidose_study_initial.model.json")
         ),
         sparse_events: s(
             root.join("validation/large_scale/fixtures/sparse_multidose_study.events.json")
@@ -762,7 +762,10 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
                 term,
                 |s| {
                     let wide = s.lines().any(|l| l.trim_end().chars().count() > 60);
-                    !wide
+                    // Drawn, not a blank screen caught mid-redraw: most of the 20 rows in use.
+                    let drawn = s.lines().filter(|l| !l.trim().is_empty()).count() >= 15;
+                    drawn
+                        && !wide
                         && [
                             s.contains("RUNS"),
                             s.contains("DETAILS"),
@@ -819,11 +822,14 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
     ));
 
     recover(term);
-    rows.push(row("tail a live `simulate --progress-file`; quitting the workspace leaves the job running", attempt(|| {
-        let feed = format!("{}/simulate.progress.jsonl", site.scratch);
-        let result = format!("{}/simulation.json", site.scratch);
+    rows.push(row("tail a live `fit --progress-file`; quitting the workspace leaves the job running", attempt(|| {
+        let feed = format!("{}/fit.progress.jsonl", site.scratch);
+        let result = format!("{}/fit.json", site.scratch);
+        // About 16 s on one thread in 250 MB: long enough to be seen running and to outlive the
+        // workspace, small enough for a site with little memory. (8000 replicates of `simulate`
+        // took 14 GB, and the 8 GB site killed it.)
         term.background(&format!(
-            "{} simulate {} {} --replicates 8000 --seed 1 --output {result} --progress on --progress-format jsonl --progress-file {feed} --progress-interval 250ms -v",
+            "{} fit {} {} --threads 1 --output {result} --progress on --progress-format jsonl --progress-file {feed} --progress-interval 250ms -v",
             site.mantra, site.sparse_model, site.sparse_events
         ));
         let started = Instant::now();
@@ -835,7 +841,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         }
         open()?;
         term.line(&format!("open {feed}"));
-        wait_for(term, |s| s.contains("PHASES") && s.contains("running") && s.contains("simulated_subject"), Duration::from_secs(20), "the monitor on the running job")?;
+        wait_for(term, |s| s.contains("PHASES") && s.contains("running") && s.contains("FIT TRACE"), Duration::from_secs(20), "the monitor on the running job")?;
         term.keys(&[Key::CtrlC])?;
         wait_for(term, |s| !s.contains("PHASES"), Duration::from_secs(10), "the workspace gone")?;
         if term.exists(&result) {
@@ -853,7 +859,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
         term.keys(&[Key::CtrlC])?;
         wait_for(term, |s| !s.contains("PHASES"), Duration::from_secs(10), "the workspace gone")?;
         let outcome = if screen.contains("completed") { "completed" } else { "partial" };
-        Ok(format!("running with its simulated-subject count, still running after the workspace quit, {outcome} when reopened"))
+        Ok(format!("running with its fit trace, still running after the workspace quit, {outcome} when reopened"))
     })));
 
     recover(term);
@@ -933,7 +939,7 @@ fn on_demand_the_terminal_rows_hold_in_each_terminal() {
                     golden: format!("{at}/golden_bundle"),
                     model: format!("{at}/one_compartment_oral.model.json"),
                     events: format!("{at}/one_compartment_oral.events.json"),
-                    sparse_model: format!("{at}/sparse_multidose_study.model.json"),
+                    sparse_model: format!("{at}/sparse_multidose_study_initial.model.json"),
                     sparse_events: format!("{at}/sparse_multidose_study.events.json"),
                     scratch: format!("{at}/scratch"),
                 };
@@ -958,6 +964,10 @@ fn on_demand_the_terminal_rows_hold_in_each_terminal() {
         );
         terminals.push(serde_json::json!({"terminal": term.name(), "size": format!("{COLS}x{ROWS}"), "rows": rows}));
         term.stop();
+        // What the rows wrote here; a site's scratch goes with its container.
+        if kind != "tmux-ssh" {
+            let _ = std::fs::remove_dir_all(&term.site().scratch);
+        }
     }
     let mut report = serde_json::json!({
         "schema_version": "mantra.tui-terminal-rows/v1alpha2",

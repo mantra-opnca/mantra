@@ -584,21 +584,26 @@ overlay never splits an entry and scrolls, the observations carry the population
 
 ## Measurements and the compatibility matrix
 
-The rows the headless tests cannot see are driven through tmux by
-`crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`; needs tmux): the workspace is launched
-in a shell inside a detached tmux session, keys and a bracketed paste are sent to it, the window
-is resized, a `simulate --progress-file` job is started in a second window and its feed opened,
-the workspace is quit while the job runs and reopened after it ends, and after `q`, `Ctrl-C` and
-a forced panic (`--panic-after N`, a hidden flag) the pane's `stty -a` must show `icanon` and
-`echo` back on with the shell visible. The first run caught a double restore: the panic hook and
-the guard's drop both left the alternate screen, and the second escape moved the cursor back
-over the panic message; restoration now runs once. `validation/tui/README.md` renders the rows
-from that run's report.
+The rows the headless tests cannot see are driven in real terminals by
+`crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`): tmux, kitty (remote control),
+iTerm2 and Terminal.app (AppleScript, each window addressed by its own id or title, never the
+current one), and tmux whose shell is an `ssh -t` into the remote-execution site's Linux
+container (`validation/scripts/tui_terminal_matrix.py` starts it). Every row starts at the shell
+and opens its own workspace: the workspace is launched, keys and a bracketed paste are sent to
+it, the window is resized, a small single-thread `fit --progress-file` job is started beside it
+and its feed opened, the workspace is quit while the job runs and reopened after it ends, and
+after `q`, `Ctrl-C` and a forced panic (`--panic-after N`, a hidden flag) the shell's `stty -a`
+must show `icanon` and `echo` back on with the shell visible. A row a terminal cannot be driven
+through (Terminal.app's scripting cannot paste without the Accessibility permission) is recorded
+as `not driven`, never as a pass. The harness ends every terminal process it started and
+removes its scratch directory. The first run caught a double restore: the panic hook and the
+guard's drop both left the alternate screen, and the second escape moved the cursor back over
+the panic message; restoration now runs once. `validation/tui/README.md` renders the rows from
+the latest run's report.
 
 `just tui-stage0-measure` runs the workspace off-screen (`--headless 140x45 --script ...
 --measure`) over three declared workloads and renders `validation/tui/README.md` from the
 report: handle-plus-draw latency per action (p50, p99), redraws, idle ticks that drew nothing,
 cells changed per redraw. An off-screen run has no terminal bytes; the cells changed are what a
-diff-writing backend sends. The declared matrix is macOS Terminal.app, iTerm2, kitty and tmux
-over ssh; tmux is the entry the harness drives, the others stay untried by any page, and Windows
-is untried.
+diff-writing backend sends. The declared matrix is macOS Terminal.app, iTerm2, kitty, tmux and
+tmux over ssh, all driven by the harness above; Windows is untried.
