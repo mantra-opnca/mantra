@@ -121,7 +121,8 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let theme = theme_from(&args.theme)?;
     let mut paths = args.paths.clone();
-    if let Some(root) = &args.jobs_root {
+    // A jobs root not made yet is where submissions will go, not an artifact that failed.
+    if let Some(root) = args.jobs_root.as_ref().filter(|r| r.exists()) {
         paths.push(root.clone());
     }
     if let Some(project) = &args.project {

@@ -177,7 +177,7 @@ fn every_shortcut_on_an_empty_workspace_is_refused_by_the_commands_own_reason() 
     assert!(app.help);
     let text = draw(&mut app, &mut terminal(120, 20));
     assert!(
-        text.contains("help - up/down scroll - Esc closes"),
+        text.contains("help - lines 1") && text.contains("Home End - Esc closes"),
         "{text}"
     );
     app.handle(Action::Down);

@@ -65,6 +65,7 @@ mod result;
 mod rtr;
 pub mod rtr_core;
 mod run_context;
+pub use run_context::validate_population_size;
 pub mod saddle_audit;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;

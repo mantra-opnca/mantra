@@ -112,7 +112,7 @@ fn a_request_is_previewed_set_and_refused_before_anything_is_submitted() {
     for line in [
         "objective        LaplaceContinuous",
         "optimizer        rtr",
-        "max iterations   3 (a budget, not a measure of progress)",
+        "max iterations   3 (a budget, not a measure of progress: a fit that reaches it without meeting its convergence test is reported not converged)",
         "SET IN THIS REQUEST",
         "  --max-iterations 3",
         "chosen by the workspace",

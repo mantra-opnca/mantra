@@ -35,8 +35,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "bind",
         title: "bind",
-        description: "preview a source CSV bound by its declared profile: records by state, units, the source row of every record; nothing is written until `bind save EVENTS [REPORT]`",
-        argument: Some("SOURCE.csv PROFILE [UNIT-DEFINITIONS] | save EVENTS [REPORT]"),
+        description: "preview a CSV bound by its profile; nothing is written until `bind save EVENTS`: records by state, units, the source row of every record",
+        argument: Some("SOURCE.csv PROFILE [UNIT-DEFINITIONS], or: save EVENTS [REPORT]"),
         requires_argument: true,
     },
     CommandSpec {
@@ -147,7 +147,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "model",
         title: "model",
-        description: "the selected model: its listing or map; or edit it as a draft with any `mantra model` leaf (set-parameter CL --value 5), then draft, undo, revert, save [PATH], reload; new PATH, kinds, templates, check",
+        description: "the selected model: its listing or map; or edit it as a draft with any `mantra model` leaf (set-parameter CL --value 5 sets CL's value, its initial estimate), then draft, undo (the last edit), revert, check, save [PATH], reload; new PATH, kinds, templates",
         argument: Some("[listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new PATH|kinds|templates|revise|commit [--note T] [--name N]]"),
         requires_argument: false,
     },
@@ -205,6 +205,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         title: "submit",
         description: "submit the request as a detached job and open its monitor; once only, `submit again` makes a new attempt; --profile PATH runs it at the site an execution profile describes",
         argument: Some("[again] [--profile PATH]"),
+        requires_argument: false,
+    },
+    CommandSpec {
+        id: "result",
+        title: "result",
+        description: "open the selected job's result (its bundle, output or project run) once it is written",
+        argument: None,
         requires_argument: false,
     },
     CommandSpec {
@@ -345,7 +352,27 @@ pub enum SuggestionKind {
     Command,
     Artifact,
     Path,
+    /// A word that is another command's here (`decision` is `decide`): it fills, never runs.
+    Alias,
 }
+
+/// Words a user may reach for, and what they are here.
+pub const ALIASES: [(&str, &str); 14] = [
+    ("decision", "decide "),
+    ("exit", "quit"),
+    ("edit", "model "),
+    ("estimate", "fit "),
+    ("run", "fit "),
+    ("load", "open "),
+    ("find", "select "),
+    ("preview", "request"),
+    ("save", "bind save "),
+    ("save", "model save"),
+    ("save", "compare save "),
+    ("write", "bind save "),
+    ("undo", "model undo"),
+    ("diff", "model draft"),
+];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Suggestion {
@@ -530,6 +557,23 @@ impl Palette {
                 let exact = suggestions.remove(index);
                 suggestions.insert(0, exact);
             }
+        }
+        if suggestions.is_empty() && !word.is_empty() {
+            let lower = word.to_lowercase();
+            suggestions.extend(
+                ALIASES
+                    .iter()
+                    .filter(|(alias, _)| *alias == lower)
+                    .filter_map(|(_, fill)| {
+                        let id = fill.split_whitespace().next()?;
+                        Suggestion::filling(
+                            id,
+                            SuggestionKind::Alias,
+                            fill.to_string(),
+                            format!("`{word}` is `{}` here", fill.trim()),
+                        )
+                    }),
+            );
         }
         suggestions.extend(self.extras.iter().cloned());
         self.suggestions = suggestions;

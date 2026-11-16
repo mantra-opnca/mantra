@@ -403,7 +403,8 @@ fn an_incompatible_pair_shows_the_box_and_no_differences_and_the_records_are_the
         "A the Laplace fit; the quadrature declaration differs and enters no ranking",
     );
     assert!(
-        status.contains("selected import-20261018-150000-0001"),
+        status.contains("selected A import-20261018-150000-0001")
+            && status.contains("decision recorded in the project"),
         "{status}"
     );
     let decision_id = app.comparison.as_ref().unwrap().decided.clone().unwrap();

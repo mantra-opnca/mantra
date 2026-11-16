@@ -369,7 +369,7 @@ fn the_refusals_of_the_comparison_moves_name_what_is_missing() {
         .run_command("decide", "B the richer model is not supported")
         .unwrap();
     assert!(
-        decided.contains(&format!("selected {D} over cmp:")),
+        decided.contains(&format!("selected B {D}")) && decided.contains("over comparison cmp:"),
         "{decided}"
     );
     assert!(

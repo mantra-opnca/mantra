@@ -71,7 +71,7 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
         }
     }
     if let Some(point) = app.cursor_point() {
-        out.push(heading("Cursor", theme));
+        out.push(heading("Plot cursor", theme));
         out.push(kv("series", point.series, KEY, theme));
         out.push(kv("x", fmt_num(point.x), KEY, theme));
         out.push(kv("y", fmt_num(point.y), KEY, theme));
@@ -244,9 +244,7 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             out.push(kv("id", m.model.scientific_model.id.0.clone(), KEY, theme));
             out.push(kv("file", m.path.display().to_string(), KEY, theme));
             out.push(kv("schema", m.model.schema_version.clone(), KEY, theme));
-            if let Some(hash) = &m.model_semantic_hash {
-                out.push(kv("semantic hash", short_hash(hash), KEY, theme));
-            }
+            draft_hashes(&mut out, app, m.model_semantic_hash.as_deref());
             out.push(kv(
                 "parameters",
                 m.model.scientific_model.parameters.len().to_string(),
@@ -306,9 +304,7 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             }
             out.push(kv("id", m.model.scientific_model.id.0.clone(), KEY, theme));
             out.push(kv("schema", m.model.schema_version.clone(), KEY, theme));
-            if let Some(hash) = &m.model_semantic_hash {
-                out.push(kv("semantic hash", short_hash(hash), KEY, theme));
-            }
+            draft_hashes(&mut out, app, m.model_semantic_hash.as_deref());
             out.push(kv(
                 "parameters",
                 m.model.scientific_model.parameters.len().to_string(),
@@ -434,34 +430,6 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
 fn binding_lines(out: &mut Vec<Line<'static>>, b: &crate::open::BindingEntry, app: &App) {
     let theme = &app.theme;
     let report = &b.report;
-    if let Some((subject, row)) = app.strip_record().filter(|_| b.bound()) {
-        out.push(heading("Source row of the selected record", theme));
-        out.push(kv("subject", subject, KEY, theme));
-        out.push(kv(
-            "row",
-            format!("data row {row} (line {} of the file)", row + 2),
-            KEY,
-            theme,
-        ));
-        out.push(kv("header", b.header.clone(), KEY, theme));
-        if let Some(line) = b.rows.get(row as usize) {
-            out.push(kv("as written", line.clone(), KEY, theme));
-        }
-        if let Some(lineage) = b.lineage_of(row as usize) {
-            out.push(kv(
-                "became",
-                format!("{} canonical record(s)", lineage.canonical_indices.len()),
-                KEY,
-                theme,
-            ));
-            for derivation in &lineage.derivations {
-                out.push(Line::from(Span::styled(
-                    format!("  rule: {derivation}"),
-                    theme.dim(),
-                )));
-            }
-        }
-    }
     out.push(heading("Binding (preview, nothing written)", theme));
     out.push(kv(
         "source",
@@ -535,6 +503,37 @@ fn binding_lines(out: &mut Vec<Line<'static>>, b: &crate::open::BindingEntry, ap
         out.push(kv(&format!("  {state}"), count.to_string(), KEY, theme));
     }
     out.push(kv("subjects", app.subjects().len().to_string(), KEY, theme));
+    if let Some((subject, row)) = app.strip_record().filter(|_| b.bound()) {
+        out.push(heading("Selected record (event table)", theme));
+        out.push(kv("subject", subject, KEY, theme));
+        out.push(kv(
+            "row",
+            format!(
+                "data row {row} (counted from 0 after the header), line {} of the file",
+                row + 2
+            ),
+            KEY,
+            theme,
+        ));
+        out.push(kv("header", b.header.clone(), KEY, theme));
+        if let Some(line) = b.rows.get(row as usize) {
+            out.push(kv("as written", line.clone(), KEY, theme));
+        }
+        if let Some(lineage) = b.lineage_of(row as usize) {
+            out.push(kv(
+                "became",
+                format!("{} canonical record(s)", lineage.canonical_indices.len()),
+                KEY,
+                theme,
+            ));
+            for derivation in &lineage.derivations {
+                out.push(Line::from(Span::styled(
+                    format!("  rule: {derivation}"),
+                    theme.dim(),
+                )));
+            }
+        }
+    }
     out.push(heading("Units", theme));
     for conversion in &report.conversions {
         let rule = if conversion.source_unit == conversion.canonical_unit {
@@ -569,12 +568,51 @@ fn binding_lines(out: &mut Vec<Line<'static>>, b: &crate::open::BindingEntry, ap
     }
     if !covariates.is_empty() || !series.is_empty() {
         out.push(heading("Declared covariates and series", theme));
+        out.push(Line::from(Span::styled(
+            "records of their own, beside the rows' observations and doses: why canonical records outnumber source rows",
+            theme.dim(),
+        )));
         for (name, count) in covariates {
             out.push(kv(name, format!("{count} values (covariate)"), KEY, theme));
         }
         for (name, count) in series {
             out.push(kv(name, format!("{count} events (series)"), KEY, theme));
         }
+    }
+}
+
+/// The semantic hash of the file as read, and the draft's beside it while one is edited.
+fn draft_hashes(out: &mut Vec<Line<'static>>, app: &App, file: Option<&str>) {
+    let theme = &app.theme;
+    match (app.draft(), file) {
+        (Some(draft), file) => {
+            out.push(kv(
+                "file hash",
+                format!(
+                    "{} (the file as read)",
+                    file.map(short_hash).unwrap_or_default()
+                ),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "draft hash",
+                format!(
+                    "{} ({}, not saved)",
+                    draft
+                        .entry
+                        .model_semantic_hash
+                        .as_deref()
+                        .map(short_hash)
+                        .unwrap_or_else(|| "none".into()),
+                    draft.word()
+                ),
+                KEY,
+                theme,
+            ));
+        }
+        (None, Some(hash)) => out.push(kv("semantic hash", short_hash(hash), KEY, theme)),
+        (None, None) => {}
     }
 }
 
@@ -910,8 +948,27 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         ),
         None => ("details", app.selected_entry().map(|e| e.name())),
     };
-    let block = panel(title, context, focused, &app.theme);
-    let paragraph = Paragraph::new(lines(app))
+    let lines = lines(app);
+    // A pane with more below than it shows says so, and how to reach it.
+    let rows = area.height.saturating_sub(2) as usize;
+    let width = area.width.saturating_sub(2).max(1) as usize;
+    let needed: usize = lines.iter().map(|l| l.width().max(1).div_ceil(width)).sum();
+    let more = (needed > rows + app.details_scroll as usize).then(|| {
+        format!(
+            " {} {} more (Tab here, then {}) ",
+            app.theme.glyph("↓", "v"),
+            needed - rows - app.details_scroll as usize,
+            app.theme.glyph("↓", "down")
+        )
+    });
+    let mut block = panel(title, context, focused, &app.theme);
+    if let Some(more) = more {
+        block = block.title_bottom(
+            ratatui::text::Line::from(ratatui::text::Span::styled(more, app.theme.dim()))
+                .right_aligned(),
+        );
+    }
+    let paragraph = Paragraph::new(lines)
         .block(block)
         .wrap(Wrap { trim: false })
         .scroll((app.details_scroll, 0));

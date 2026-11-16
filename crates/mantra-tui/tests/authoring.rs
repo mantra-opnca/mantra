@@ -277,7 +277,7 @@ fn an_edit_is_the_clis_edit_and_undo_revert_and_dry_run_leave_what_they_should()
     let after_two = {
         let status = app.run_command("model", "undo").unwrap();
         assert!(
-            status.starts_with("undid `model set-expression CL_i"),
+            status.starts_with("undid the last edit, `model set-expression CL_i"),
             "{status}"
         );
         assert!(status.contains("2 edits left"), "{status}");
@@ -318,8 +318,12 @@ fn an_edit_is_the_clis_edit_and_undo_revert_and_dry_run_leave_what_they_should()
     // `check` reports on the draft; `kinds` and `templates` are the CLI's own pages.
     app.run_command("model", "set-parameter CL --value 6")
         .unwrap();
+    // On a draft, `check` says it in one line and keeps the draft page (a cold-user walkthrough
+    // lost the draft to a page of JSON); the CLI's full report is `model output`.
     let status = app.run_command("model", "check").unwrap();
-    assert!(status.contains("model check"), "{status}");
+    assert_eq!(status, "model check: the draft compiles, no notices");
+    assert_eq!(app.view, MainView::Model(ModelView::Draft));
+    app.run_command("model", "output").unwrap();
     assert_eq!(app.view, MainView::Model(ModelView::Output));
     assert!(
         app.model_output.contains("\"compiles\": true"),
@@ -546,7 +550,7 @@ fn save_is_atomic_refuses_a_file_changed_under_the_draft_and_writes_elsewhere_on
     let status = app
         .run_command("model", &format!("save {}", path.display()))
         .unwrap();
-    assert!(status.starts_with("saved 1 edits"), "{status}");
+    assert!(status.starts_with("saved 1 edit to"), "{status}");
     let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(saved["scientific_model"]["parameters"][0]["value"], 5.0);
     let names: Vec<String> = fs::read_dir(&dir)

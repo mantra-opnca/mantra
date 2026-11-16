@@ -7,7 +7,7 @@ use crate::app::{App, Focus, ModelView};
 use mantra_api::authoring::{model_map, render};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 /// The text of the model view at `width` columns, or why there is none.
@@ -83,5 +83,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: ModelView) {
     let visible = area.height.saturating_sub(2) as usize;
     let max_scroll = lines.len().saturating_sub(visible) as u16;
     let scroll = (app.model_scroll.0.min(max_scroll), app.model_scroll.1);
-    frame.render_widget(Paragraph::new(lines).block(block).scroll(scroll), area);
+    // A page of prose wraps; a listing or a map keeps its columns and scrolls sideways.
+    let paragraph = Paragraph::new(lines).block(block);
+    let paragraph = if matches!(view, ModelView::Draft | ModelView::Output) {
+        paragraph.wrap(Wrap { trim: false }).scroll((scroll.0, 0))
+    } else {
+        paragraph.scroll(scroll)
+    };
+    frame.render_widget(paragraph, area);
 }

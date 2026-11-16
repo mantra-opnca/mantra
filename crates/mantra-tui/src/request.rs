@@ -554,7 +554,7 @@ impl Request {
             push(format!("  optimizer        {}", fit.optimizer));
             push(format!("  latent structure {}", fit.latent_structure));
             push(format!(
-                "  max iterations   {} (a budget, not a measure of progress)",
+                "  max iterations   {} (a budget, not a measure of progress: a fit that reaches it without meeting its convergence test is reported not converged)",
                 fit.max_iterations
             ));
             push(format!(
@@ -648,7 +648,18 @@ impl Request {
             .filter(|s| s.flag.starts_with("--"))
             .filter(|s| !(project && matches!(s.flag.as_str(), "--bundle" | "--output")))
         {
-            push(format!("  {} {}", setting.flag, setting.value.join(" ")));
+            let chosen =
+                self.destination.chosen && matches!(setting.flag.as_str(), "--bundle" | "--output");
+            push(format!(
+                "  {} {}{}",
+                setting.flag,
+                setting.value.join(" "),
+                if chosen {
+                    "   (chosen by the workspace)"
+                } else {
+                    ""
+                }
+            ));
         }
         push(String::new());
         push(format!("AT THEIR DEFAULTS ({})", defaults.len()));
@@ -657,7 +668,8 @@ impl Request {
                 "  {:<34} {}",
                 setting.flag,
                 if setting.value.is_empty() {
-                    "(not given: the command's own default, resolved above)".to_string()
+                    "(not given: the command resolves it; the fit's resolved values are above)"
+                        .to_string()
                 } else {
                     setting.value.join(" ")
                 }

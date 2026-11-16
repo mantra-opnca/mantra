@@ -170,6 +170,23 @@ fn what_the_fit_refuses_is_the_previews_refusal_in_the_fits_words() {
         assert!(refusal.contains(words), "{extra:?}: {refusal}");
         assert!(shown.get("fit").is_none(), "{extra:?}");
     }
+    // A population too small for Omega is refused by the fitter's own check, before a job
+    // exists (a walkthrough's preview said `ready` for a job that then failed).
+    let shown = preview(
+        &jobs,
+        &[
+            "fit",
+            "fixtures/one_compartment_oral.model.json",
+            "fixtures/one_compartment_oral.events.json",
+            "--bundle",
+            &bundle,
+        ],
+    );
+    assert_eq!(shown["status"], "refused", "{shown:#}");
+    assert!(shown["refusals"][0]
+        .as_str()
+        .unwrap()
+        .contains("not well-posed with fewer subjects than Omega has free parameters"));
     // An objective that is not the default is named as the result will name it.
     let shown = preview(
         &jobs,

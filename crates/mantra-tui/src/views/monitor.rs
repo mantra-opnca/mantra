@@ -252,6 +252,60 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 /// The monitor's inspector sections.
+/// An ended job's fit, read from the bundle it wrote: whether it converged, after how many
+/// iterations of its budget, and its objective. `None` while the job runs or where its result
+/// is not a fit bundle.
+fn fit_outcome(
+    progress: &crate::open::ProgressEntry,
+) -> Option<(Line<'static>, Vec<Line<'static>>)> {
+    let state = progress.job_state()?;
+    if !state.is_terminal() {
+        return None;
+    }
+    let (_, files) = progress.job.as_ref()?;
+    let request = files.request.as_ref()?;
+    let mantra_api::jobs::JobResult::Bundle { path } = &request.result else {
+        return None;
+    };
+    let path = std::path::Path::new(path);
+    let read = |name: &str| -> Option<serde_json::Value> {
+        serde_json::from_slice(&std::fs::read(path.join(name)).ok()?).ok()
+    };
+    let estimates = read("estimates.json")?;
+    let converged = estimates.get("converged")?.as_bool()?;
+    let iterations = estimates
+        .get("iterations")
+        .and_then(|i| i.as_array())
+        .map_or(0, Vec::len);
+    let budget =
+        read("configuration.json").and_then(|c| c.get("max_iterations").and_then(|m| m.as_u64()));
+    let word = if converged {
+        "converged"
+    } else {
+        "not converged"
+    };
+    let theme_free = |text: String| Line::from(text);
+    Some((
+        Line::from(format!(
+            "fit {word} after {iterations} iteration(s){}",
+            budget
+                .map(|b| format!(" of a budget of {b}"))
+                .unwrap_or_default()
+        )),
+        vec![
+            theme_free(format!(
+                "objective {}",
+                estimates
+                    .get("objective")
+                    .and_then(|o| o.as_f64())
+                    .map(fmt_num)
+                    .unwrap_or_else(|| "—".into())
+            )),
+            theme_free("`result` opens it".into()),
+        ],
+    ))
+}
+
 pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     let theme = &app.theme;
     let Some(progress) = app.selected_entry().and_then(|e| e.progress()) else {
@@ -312,44 +366,50 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         ));
     }
     out.push(heading("Scientific state", theme));
-    match tail.iterations.back().and_then(|e| e.metrics.clone()) {
-        Some(m) => {
-            let word = if tail.outcome.is_some() {
-                "see result"
-            } else {
-                "not yet converged"
-            };
-            out.push(kv_styled(
-                "status",
-                theme.state_span(StateKind::Warn, word),
-                KEY,
-                theme,
-            ));
-            out.push(kv(
-                "objective",
-                m.objective.map(fmt_num).unwrap_or_else(|| "—".into()),
-                KEY,
-                theme,
-            ));
-            out.push(kv(
-                "gradient",
-                m.gradient_norm.map(fmt_num).unwrap_or_else(|| "—".into()),
-                KEY,
-                theme,
-            ));
-            let last = tail.iterations.back().and_then(|e| e.rejection.clone());
-            out.push(kv(
-                "last step",
-                last.map(|r| format!("rejected ({r})"))
-                    .unwrap_or_else(|| "accepted".into()),
-                KEY,
-                theme,
-            ));
+    // An ended fit's result says how it ended: read from the bundle it wrote.
+    if let Some(summary) = fit_outcome(progress) {
+        out.push(summary.0);
+        out.extend(summary.1);
+    } else {
+        match tail.iterations.back().and_then(|e| e.metrics.clone()) {
+            Some(m) => {
+                let word = if tail.outcome.is_some() {
+                    "see result"
+                } else {
+                    "not yet converged"
+                };
+                out.push(kv_styled(
+                    "status",
+                    theme.state_span(StateKind::Warn, word),
+                    KEY,
+                    theme,
+                ));
+                out.push(kv(
+                    "objective",
+                    m.objective.map(fmt_num).unwrap_or_else(|| "—".into()),
+                    KEY,
+                    theme,
+                ));
+                out.push(kv(
+                    "gradient",
+                    m.gradient_norm.map(fmt_num).unwrap_or_else(|| "—".into()),
+                    KEY,
+                    theme,
+                ));
+                let last = tail.iterations.back().and_then(|e| e.rejection.clone());
+                out.push(kv(
+                    "last step",
+                    last.map(|r| format!("rejected ({r})"))
+                        .unwrap_or_else(|| "accepted".into()),
+                    KEY,
+                    theme,
+                ));
+            }
+            None => out.push(Line::from(Span::styled(
+                "no iteration reported yet; the result says whether the fit converged",
+                theme.dim(),
+            ))),
         }
-        None => out.push(Line::from(Span::styled(
-            "no iteration reported yet; the result says whether the fit converged",
-            theme.dim(),
-        ))),
     }
     out.push(heading("Artifacts", theme));
     if tail.artifacts.is_empty() {

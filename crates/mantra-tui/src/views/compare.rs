@@ -59,8 +59,8 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                 rows.push(CompareRow {
                     subject: None,
                     cells: vec![
-                        Cell::from(clip(&app.shown(&parameter.id), 30)),
-                        Cell::from(Span::styled(parameter.kind.clone(), theme.dim())),
+                        Cell::from(clip(&app.shown(&parameter.id), 34)),
+                        Cell::from(Span::styled(short_kind(&parameter.kind), theme.dim())),
                         Cell::from(fmt_num(parameter.estimate)),
                         Cell::from(opt(parameter.standard_deviation)),
                         Cell::from(opt(parameter.rse_percent)),
@@ -83,8 +83,8 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                     rows.push(CompareRow {
                         subject: None,
                         cells: vec![
-                            Cell::from(clip(&app.shown(&parameter.id), 30)),
-                            Cell::from(Span::styled(parameter.kind.clone(), theme.dim())),
+                            Cell::from(clip(&app.shown(&parameter.id), 34)),
+                            Cell::from(Span::styled(short_kind(&parameter.kind), theme.dim())),
                             Cell::from("—"),
                             Cell::from("—"),
                             Cell::from("—"),
@@ -109,8 +109,8 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                     format!("{letter}−A %"),
                 ],
                 vec![
-                    Constraint::Min(14),
-                    Constraint::Length(16),
+                    Constraint::Min(26),
+                    Constraint::Length(8),
                     Constraint::Length(11),
                     Constraint::Length(10),
                     Constraint::Length(7),
@@ -316,6 +316,16 @@ pub fn uncertainty_word(verdict: &UncertaintyVerdict) -> &'static str {
 }
 
 /// The inspector's comparison section.
+/// A parameter's kind in a word the table has room for.
+fn short_kind(kind: &str) -> String {
+    match kind {
+        k if k.starts_with("fixed") => "fixed".into(),
+        k if k.starts_with("omega") => "omega".into(),
+        k if k.starts_with("residual") => "residual".into(),
+        k => k.chars().take(8).collect(),
+    }
+}
+
 pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     let theme = &app.theme;
     let mut out: Vec<Line<'static>> = Vec::new();
@@ -382,6 +392,31 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         KEY,
         theme,
     ));
+    out.push(Line::from(Span::styled(
+        "commensurate: same data cut, objective, likelihood and definitions; it says nothing of convergence",
+        theme.dim(),
+    )));
+    for (letter, result) in [("A", Some(reference)), (letter.as_str(), candidate)] {
+        if let Some(result) = result {
+            let word = if result.converged {
+                "converged"
+            } else {
+                "not converged"
+            };
+            out.push(kv_styled(
+                &format!("{letter} fit"),
+                theme.state_span(kind_of_status(word), word),
+                KEY,
+                theme,
+            ));
+        }
+    }
+    if candidate.is_some_and(|c| !c.converged) || !reference.converged {
+        out.push(Line::from(Span::styled(
+            "a fit that did not converge is compared as it stopped; weigh its estimates with that",
+            theme.state(crate::theme::StateKind::Warn),
+        )));
+    }
     out.push(kv(
         "candidates",
         format!(
@@ -407,6 +442,21 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
         out.push(kv(
             "decision",
             format!("{} (recorded)", short_hash(id)),
+            KEY,
+            theme,
+        ));
+    }
+    let earlier = std::fs::read_dir(state.project.join("manifests/decisions"))
+        .map(|entries| entries.flatten().count())
+        .unwrap_or(0)
+        .saturating_sub(usize::from(state.decided.is_some()));
+    if earlier > 0 {
+        out.push(kv(
+            "earlier",
+            format!(
+                "{earlier} decision(s) already in this project: `project ls --project {} --kind decisions`",
+                state.project.display()
+            ),
             KEY,
             theme,
         ));

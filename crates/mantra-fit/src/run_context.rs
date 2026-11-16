@@ -105,6 +105,36 @@ pub(crate) struct FitRunContext<'a> {
     pub(crate) decompositions: crate::objective_trace::AcceptedDecompositions,
 }
 
+/// Refuses a population too small to estimate Omega. Omega's log-Cholesky block has
+/// `eta_dimension * (eta_dimension + 1) / 2` free coordinates; with fewer subjects than that,
+/// population covariance estimation is not well-posed (the objective has an unbounded ascent
+/// direction shrinking some Cholesky diagonal to zero) and fails downstream with an opaque
+/// numerical error instead of this explicit one. A proper inverse-Wishart on every Omega
+/// coordinate (issue #202) makes the posterior well-posed whatever the subject count. Every
+/// single-level fit checks it before its first evaluation, and so does a request's preview
+/// (`mantra job submit --dry-run`, issue #189), in the same words.
+pub fn validate_population_size(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &FitConfig,
+) -> Result<()> {
+    let omega_dimension = initial.omega_coordinate_dimension();
+    let prior = RunPopulationPrior::of(config, initial)?;
+    let omega_held_by_prior = prior
+        .as_ref()
+        .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
+    if population.subjects.len() < omega_dimension && !omega_held_by_prior {
+        return Err(MantraError::Validation(format!(
+            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
+             population has only {} subjects; population Omega/residual estimation is not \
+             well-posed with fewer subjects than Omega has free parameters",
+            initial.eta_dimension(),
+            population.subjects.len()
+        )));
+    }
+    Ok(())
+}
+
 impl<'a> FitRunContext<'a> {
     /// Clears the per-fit caches and evaluation counters, checks that Omega is estimable from this population, and
     /// evaluates the initial model.
@@ -127,26 +157,12 @@ impl<'a> FitRunContext<'a> {
             }
         }
 
-        // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
-        // with fewer subjects than that, population covariance estimation is not well-posed (the
-        // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
-        // fails downstream with an opaque numerical error instead of this explicit one.
+        validate_population_size(initial, population, config)?;
         let omega_dimension = initial.omega_coordinate_dimension();
-        // A proper inverse-Wishart on every Omega coordinate (issue #202) makes the posterior
-        // well-posed whatever the subject count: the prior bounds the ascent direction.
         let prior = RunPopulationPrior::of(config, initial)?;
         let omega_held_by_prior = prior
             .as_ref()
             .is_some_and(|prior| prior.resolved.covers_omega_properly(omega_dimension));
-        if population.subjects.len() < omega_dimension && !omega_held_by_prior {
-            return Err(MantraError::Validation(format!(
-                "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
-                 population has only {} subjects; population Omega/residual estimation is not \
-                 well-posed with fewer subjects than Omega has free parameters",
-                initial.eta_dimension(),
-                population.subjects.len()
-            )));
-        }
 
         let mut permanently_excluded = BTreeMap::new();
         let active_population = active_population(population, policy, &permanently_excluded);

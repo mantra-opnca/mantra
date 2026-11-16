@@ -44,6 +44,53 @@ Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal
 | `q`, Ctrl-C and a forced panic leave the terminal restored | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
 <!-- terminal:end -->
 
+## Usability: cold-user walkthroughs
+
+No pharmacometrician sat at the workspace for this page. In their place, four fresh agents (Claude
+Sonnet), given a task and the off-screen workspace and nothing else, no documentation and no
+source, each kept a log of every step and every moment they hesitated, guessed or wondered
+whether the tool was broken. Each ran on its own scratch copy, replaying its whole session per
+step. Every finding below that was the tool's was fixed, and each fix is held by a test in
+`crates/mantra-tui/tests/usability.rs` unless another test is named. This is evidence about a
+new user's path through the screens, and it says nothing about domain judgement a real user
+would bring.
+
+| Task | Outcome |
+|---|---|
+| Understand a CSV before fitting: subjects, records by state, the censored record's source line; save the events | completed |
+| Fit with at most 5 iterations: objective, optimizer, what was changed; submit; did it converge, where is the result | partly: the convergence was read from the files, not the screen (fixed below) |
+| Change CL's and Ka's initial values, check, look at the change, save; could one edit be taken back | completed |
+| Compare the first run with the second, say whether they are comparable and what differs most, record a decision | completed |
+
+| Finding | Fix |
+|---|---|
+| `?` at start was typed into the focused palette; the footer says `? help` (three of four) | `?` with nothing typed opens help |
+| An unknown word (`save events.json`) did nothing and said nothing | refused by name; familiar words fill the command they mean (`decision` → `decide`, `save` → `bind save`, `model save`, `compare save`) |
+| After `fit`, the next typed command went to panel keys, silently | a command run from the palette leaves the palette focused, unless moving focus is its point |
+| A finished fit's monitor never said whether it converged; no way to open its result | the monitor reads the ended job's bundle (converged or not, iterations of the budget, objective); `result` opens it |
+| The preview said `ready` for a fit the fitter then refused (fewer subjects than Omega has coordinates) | the preview runs the fitter's population check (`mantra_fit::validate_population_size`; `crates/mantra-cli/tests/request_preview.rs`) |
+| Opening a job's printed result before it was written said only "does not exist" | it says whose result it is and that the job has not written it |
+| A jobs root not made yet was listed `invalid` at start | it is where submissions will go, and is not listed |
+| `model check` replaced the draft page with a page of JSON and a temporary path | one line on the status (`the draft compiles, no notices`); the draft page stays; `model output` has the report |
+| Long lines on the draft and request pages were cut at the panel's edge | those pages wrap |
+| The details pane showed the file's hash beside a draft, unnamed | `file hash (the file as read)` and `draft hash (…, not saved)` |
+| The details pane was cut off with no sign of more | the bottom border says how much more and how to reach it |
+| The help overlay had no `End` and no sign that it scrolls | its title says which lines are shown; `End` goes to the last |
+| Wording: "initial value" not said for `set-parameter`; "1 edits"; undo's scope; a save that rewrites the file's layout | said: the value is the initial estimate, undo takes the last edit, a save may change the layout, singulars |
+| `bind`'s description was cut before "nothing is written"; its usage read like a pipe | the description says it first; `, or:` replaces the bar |
+| The binding's counts were below the fold; "Cursor" and the record's source row could describe different records | the counts come first; `Plot cursor` and `Selected record (event table)`; a row is "counted from 0 after the header"; the declared series and covariates are said to be why records outnumber rows |
+| "commensurate" beside an unconverged candidate, unexplained | it is said to be about the data cut, objective, likelihood and definitions and nothing of convergence; each run's convergence is listed, with a warning when one did not converge |
+| The comparison table cut parameter names (covariance cells indistinguishable) | a wider name column and a one-word kind |
+| `decide`'s confirmation was cut off, did not say where it went, and recorded the comparison silently | it says the project's decisions directory first, the selected run by its letter, and that the comparison was recorded with it |
+| The project's earlier decisions were invisible from a comparison | the inspector counts them and names the command that lists them |
+| `--bundle` listed as set though the workspace chose it; the budget's meaning at the limit | `(chosen by the workspace)`; a fit reaching the budget without converging is reported not converged |
+
+Some reports came from the harness rather than the tool. The agents shared `/tmp` helper scripts,
+and the fit agent's replays overlapped. That accounts for one agent's "state bleed" between
+directories, for paths resolving against another agent's directory, and for a "changed on disk"
+banner, which a clean run does not show. None of these was the tool's. Undo taking the last edit
+only is by design.
+
 ## Running the examples yourself
 
 The screenshots below and the sessions this page describes are reproduced from a built

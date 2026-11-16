@@ -976,6 +976,11 @@ impl App {
         match first {
             "" | "listing" | "show" => self.show_model(ModelView::Listing),
             "map" => self.show_model(ModelView::Map),
+            "output" => {
+                self.view = MainView::Model(ModelView::Output);
+                self.model_scroll = (0, 0);
+                Ok("model output: what the last `mantra model` leaf printed".into())
+            }
             "draft" | "diff" => {
                 self.editable_model()?;
                 self.show_model(ModelView::Draft)
@@ -1110,14 +1115,44 @@ impl App {
                     ]),
                 }
                 .map_err(|e| format!("model check: {e}"))?;
-                self.model_output = serde_json::from_str::<serde_json::Value>(&report)
-                    .ok()
+                let value = serde_json::from_str::<serde_json::Value>(&report).ok();
+                let said = match &value {
+                    Some(v) if v["compiles"] == true => {
+                        let notices = v["notices"].as_array().map_or(0, Vec::len);
+                        format!(
+                            "model check: {} compiles{}",
+                            if self.drafts.contains_key(&path) {
+                                "the draft"
+                            } else {
+                                "the file"
+                            },
+                            if notices == 0 {
+                                ", no notices".to_string()
+                            } else {
+                                format!(", {notices} notice(s) on the output page (`model output`)")
+                            }
+                        )
+                    }
+                    Some(v) => format!(
+                        "model check: {} does not compile: {}",
+                        if self.drafts.contains_key(&path) {
+                            "the draft"
+                        } else {
+                            "the file"
+                        },
+                        v["compile_error"].as_str().unwrap_or("see the output page")
+                    ),
+                    None => "model check: its report is on the output page".to_string(),
+                };
+                self.model_output = value
                     .and_then(|v| serde_json::to_string_pretty(&v).ok())
                     .unwrap_or(report);
-                self.view = MainView::Model(ModelView::Output);
-                self.focus = Focus::Plot;
-                self.model_scroll = (0, 0);
-                Ok("model check: what `mantra model check` reports".into())
+                // The draft page stays where there is one; the full report is a page away.
+                if !self.drafts.contains_key(&path) {
+                    self.view = MainView::Model(ModelView::Output);
+                    self.model_scroll = (0, 0);
+                }
+                Ok(said)
             }
             "undo" => {
                 let path = self.editable_model()?;
@@ -1129,7 +1164,8 @@ impl App {
                 let left = draft.steps.len();
                 self.view = MainView::Model(ModelView::Draft);
                 Ok(format!(
-                    "undid `model {typed}`; {left} edits left in the draft"
+                    "undid the last edit, `model {typed}`; {left} {} left in the draft",
+                    if left == 1 { "edit" } else { "edits" }
                 ))
             }
             "revert" => {
@@ -1171,7 +1207,8 @@ impl App {
                     self.drafts.remove(&path);
                     self.run_command("refresh", "")?;
                     Ok(format!(
-                        "saved {edits} edits to {} ({state})",
+                        "saved {edits} {} to {} ({state}); written as `mantra model` writes a package, so the file's layout may differ from before while its content is the draft's",
+                        if edits == 1 { "edit" } else { "edits" },
                         written.display()
                     ))
                 } else {
@@ -2137,6 +2174,21 @@ impl App {
                 };
                 let paths: Vec<PathBuf> = words.iter().map(|w| expand_home(w)).collect();
                 if let Some(missing) = paths.iter().find(|p| !p.exists()) {
+                    // A job's result that is not written yet is said to be one.
+                    let job = self.opened.iter().find_map(|e| {
+                        let (dir, files) = e.job()?;
+                        let request = files.request.as_ref()?;
+                        (Path::new(&request.result.path()) == missing.as_path())
+                            .then(|| (dir.to_path_buf(), jobs::job_state(files)))
+                    });
+                    if let Some((dir, state)) = job {
+                        return Err(format!(
+                            "open: {} is the result of job {}, which has not written it ({}); open it when the job has ended, or `result` on the job",
+                            missing.display(),
+                            dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                            state.word()
+                        ));
+                    }
                     return Err(format!(
                         "open: {} does not exist (a path with spaces takes quotes or a backslash before each space)",
                         missing.display()
@@ -2640,6 +2692,31 @@ impl App {
                 self.reread_selected_job();
                 Ok(format!("cancel: {}", said.replace('\n', "; ")))
             }
+            "result" => {
+                let Some((dir, files)) = self.selected_entry().and_then(|e| e.job()) else {
+                    return Err("result: the selected artifact is not a job".into());
+                };
+                let state = jobs::job_state(files);
+                let Some(request) = files.request.clone() else {
+                    return Err("result: the job's request does not read".into());
+                };
+                let path = request.result.path();
+                if !Path::new(&path).exists() {
+                    return Err(format!(
+                        "result: job {} ({}) has not written {path}",
+                        dir.file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        state.word()
+                    ));
+                }
+                let target = match &request.result {
+                    jobs::JobResult::RunRecord { project, .. } => project.clone(),
+                    _ => path.clone(),
+                };
+                self.run_command("open", &crate::command::escape_word(&target))
+                    .map(|opened| format!("result: {opened} ({target})"))
+            }
             "sync" => {
                 let dir = self
                     .selected_remote_job()
@@ -3028,6 +3105,7 @@ impl App {
                 };
                 let store = Store::open(&state.project).map_err(|e| format!("decide: {e}"))?;
                 // A decision rests on a recorded comparison: record it first where it is not.
+                let recorded_now = state.recorded.is_none();
                 if state.recorded.is_none() {
                     store
                         .record_comparison(&state.comparison)
@@ -3061,15 +3139,19 @@ impl App {
                     .map_err(|e| format!("decide: {e}"))?;
                 state.decided = Some(decision.decision_id.clone());
                 Ok(format!(
-                    "recorded {}: {} over {}, because: {}; in {}",
-                    decision.decision_id,
+                    "decision recorded in the project ({}): {}, because: {}; decision {}, over comparison {}{}",
+                    state.project.join("manifests/decisions").display(),
                     match &decision.outcome {
-                        Outcome::Selected { attempt_id } => format!("selected {attempt_id}"),
+                        Outcome::Selected { attempt_id } => format!(
+                            "selected {} {attempt_id}",
+                            state.letter_of(attempt_id).map(String::from).unwrap_or_default()
+                        ),
                         Outcome::Indeterminate => "indeterminate".into(),
                     },
-                    decision.comparison,
                     decision.rationale,
-                    state.project.join("manifests/decisions").display()
+                    views::short_hash(&decision.decision_id),
+                    views::short_hash(&decision.comparison),
+                    if recorded_now { " (the comparison was recorded with it)" } else { "" }
                 ))
             }
             "search" => {
@@ -3720,6 +3802,17 @@ impl App {
                 return;
             };
             self.refresh_palette();
+            if kind == Some(crate::command::SuggestionKind::Alias) {
+                self.palette.selected = 0;
+                self.set_status(
+                    format!(
+                        "that is `{}` here: filled in; complete it and Enter",
+                        self.palette.input.trim()
+                    ),
+                    StateKind::Neutral,
+                );
+                return;
+            }
             if kind == Some(crate::command::SuggestionKind::Path) {
                 // A path picked from the list is filled, never run: the command is the user's.
                 self.palette.selected = 0;
@@ -3750,11 +3843,32 @@ impl App {
             }
         }
         let Some((id, argument)) = self.palette.resolve() else {
+            if !word.is_empty() {
+                self.set_status(
+                    format!("no command `{word}`: `help` (or `?` with nothing typed) lists them"),
+                    StateKind::Fail,
+                );
+            }
             return;
         };
+        if crate::command::spec(&id).is_none() {
+            self.set_status(
+                format!("no command `{id}`: `help` (or `?` with nothing typed) lists them"),
+                StateKind::Fail,
+            );
+            return;
+        }
         self.palette.remember();
         if self.dispatch(&id, &argument, "palette") {
             self.palette.clear();
+            // What was typed came from the palette, and the next thing typed goes there too:
+            // a command moves focus only where moving focus is what it is for.
+            if !matches!(
+                id.as_str(),
+                "runs" | "events" | "details" | "search" | "help" | "quit"
+            ) {
+                self.focus = Focus::Palette;
+            }
         }
         self.refresh_palette();
     }
@@ -4140,6 +4254,7 @@ impl App {
                 Action::PageUp => self.help_scroll = self.help_scroll.saturating_sub(page),
                 Action::PageDown => self.help_scroll = self.help_scroll.saturating_add(page),
                 Action::Home => self.help_scroll = 0,
+                Action::End => self.help_scroll = u16::MAX / 2,
                 _ => {}
             }
             return;
@@ -4183,6 +4298,11 @@ impl App {
 
     fn handle_palette(&mut self, action: Action) {
         match action {
+            // `?` with nothing typed is the footer's help, not a character to type.
+            Action::Char('?') if self.palette.input.trim().is_empty() => {
+                self.help = true;
+                self.help_scroll = 0;
+            }
             Action::Char(d)
                 if d.is_ascii_digit()
                     && self.palette.parsed().0.is_empty()
@@ -5031,12 +5151,21 @@ impl App {
     fn render_help(&self, frame: &mut Frame, area: Rect) {
         let width = area.width.saturating_sub(2).clamp(1, 110);
         let lines = self.help_lines(width.saturating_sub(2) as usize);
+        let visible = area.height.saturating_sub(4) as usize;
+        let last = lines.len().saturating_sub(visible);
+        let top = (self.help_scroll as usize).min(last);
+        let place = format!(
+            "lines {}–{} of {}",
+            top + 1,
+            (top + visible).min(lines.len()),
+            lines.len()
+        );
         let title = if self.theme.glyphs {
-            " help · ↑↓ scroll · Esc closes "
+            format!(" help · {place} · ↑↓ PgUp PgDn Home End · Esc closes ")
         } else {
-            " help - up/down scroll - Esc closes "
+            format!(" help - {place} - up/down PgUp PgDn Home End - Esc closes ")
         };
-        self.render_overlay(frame, area, title, lines, self.help_scroll);
+        self.render_overlay(frame, area, &title, lines, top as u16);
     }
 
     /// A scrollable box over the body: the help and the diagnostic record.

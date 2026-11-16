@@ -145,7 +145,10 @@ fn a_binding_preview_shows_what_bind_data_writes_and_writes_nothing_until_saved(
     app.events_cursor = censored;
     assert_eq!(app.strip_record(), Some(("s1".to_string(), 4)));
     let text = inspector_text(&app);
-    assert!(text.contains("data row 4 (line 6 of the file)"), "{text}");
+    assert!(
+        text.contains("data row 4 (counted from 0 after the header), line 6 of the file"),
+        "{text}"
+    );
     assert!(text.contains("s1,2,0,,,0,1,0.1,0,,1,70,2"), "{text}");
     assert!(text.contains("2 canonical record(s)"), "{text}");
     assert!(

@@ -5,7 +5,7 @@ use super::panel;
 use crate::app::{App, Focus};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
@@ -48,5 +48,11 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let visible = area.height.saturating_sub(2) as usize;
     let max_scroll = lines.len().saturating_sub(visible) as u16;
     let scroll = (app.model_scroll.0.min(max_scroll), app.model_scroll.1);
-    frame.render_widget(Paragraph::new(lines).block(block).scroll(scroll), area);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .block(block)
+            .wrap(Wrap { trim: false })
+            .scroll((scroll.0, 0)),
+        area,
+    );
 }

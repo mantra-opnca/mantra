@@ -311,7 +311,10 @@ fn the_help_overlay_keeps_every_entry_on_one_line_and_scrolls() {
     app.handle(Action::Char('?'));
     let shown = draw(&mut app, &mut terminal);
     let all = shown.join("\n");
-    assert!(all.contains("help · ↑↓ scroll · Esc closes"), "{all}");
+    assert!(
+        all.contains("help · lines 1") && all.contains("Home End · Esc closes"),
+        "{all}"
+    );
     for entry in [
         "Tab / Shift+Tab   next / previous panel",
         "n / p             next / previous subject",

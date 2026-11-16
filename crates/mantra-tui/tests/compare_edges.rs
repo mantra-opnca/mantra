@@ -362,11 +362,11 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     assert!(run(&mut app, "decide", "indeterminate not yet").contains("indeterminate"));
     // A letter is the mark, whichever candidate the table shows.
     assert!(run(&mut app, "decide", "C the one without a report")
-        .contains("selected import-20261018-163000-0003"));
+        .contains("selected C import-20261018-163000-0003"));
     assert!(run(&mut app, "decide", "b the one with a failed subject")
-        .contains("selected import-20261018-163000-0002"));
+        .contains("selected B import-20261018-163000-0002"));
     assert!(run(&mut app, "decide", "import-20261018-163000-0002 by id")
-        .contains("selected import-20261018-163000-0002"));
+        .contains("selected B import-20261018-163000-0002"));
     assert_eq!(
         store
             .list_ids(project::layout::DECISIONS_DIR)

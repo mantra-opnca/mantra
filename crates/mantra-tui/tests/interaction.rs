@@ -400,7 +400,9 @@ fn the_fit_trace_and_observations_plots_render_with_a_cursor() {
     let _ = draw(&mut app, &mut terminal);
     app.run_command("help", "").unwrap();
     let shown = draw(&mut app, &mut terminal);
-    assert!(text(&shown).contains("help · ↑↓ scroll · Esc closes"));
+    assert!(
+        text(&shown).contains("help · lines 1") && text(&shown).contains("Home End · Esc closes")
+    );
 }
 
 #[test]
