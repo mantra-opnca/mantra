@@ -126,6 +126,7 @@ def main():
     report["site_log_tail"] = (logs.stdout + logs.stderr).strip().splitlines()[-5:]
     evidence_provenance.stamp(report, root)
     path = root / "validation/remote_execution/reports/remote_slurm.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"wrote {path}")
 
