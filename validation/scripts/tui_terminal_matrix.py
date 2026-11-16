@@ -63,7 +63,10 @@ def start_site(root, work):
     stage.mkdir()
     for name, source in files.items():
         (shutil.copytree if source.is_dir() else shutil.copy)(source, stage / name)
-    tar = subprocess.run(["tar", "-C", str(stage), "-cf", "-", "."], capture_output=True, check=True).stdout
+    # macOS tar writes a file's extended attributes as AppleDouble `._*` entries, which the site
+    # would unpack beside each file: a bundle carrying them is refused as having untracked files.
+    tar = subprocess.run(["tar", "--no-mac-metadata", "--no-xattrs", "-C", str(stage), "-cf", "-", "."],
+                         capture_output=True, check=True, env=dict(os.environ, COPYFILE_DISABLE="1")).stdout
     subprocess.run([*ssh, f"mkdir -p {at}/scratch && tar -C {at} -xf -"], input=tar, check=True)
     return ssh, at
 
