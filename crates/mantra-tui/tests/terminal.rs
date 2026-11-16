@@ -32,7 +32,6 @@ enum Key {
     Enter,
     Tab,
     Escape,
-    CtrlP,
     CtrlC,
     Char(char),
 }
@@ -57,6 +56,10 @@ trait Term {
     fn line(&self, text: &str);
     fn keys(&self, keys: &[Key]) -> Result<(), String>;
     fn paste(&self, text: &str) -> Result<(), String>;
+    /// Why this terminal cannot be made to paste, asked before anything is typed.
+    fn cannot_paste(&self) -> Option<String> {
+        None
+    }
     fn capture(&self) -> String;
     fn resize(&self, cols: u16, rows: u16) -> Result<(), String>;
     /// Runs a command at the site in the background (the job of the live-feed row).
@@ -180,7 +183,6 @@ impl Term for Tmux {
                 Key::Enter => "Enter".to_string(),
                 Key::Tab => "Tab".into(),
                 Key::Escape => "Escape".into(),
-                Key::CtrlP => "C-p".into(),
                 Key::CtrlC => "C-c".into(),
                 Key::Char(c) => c.to_string(),
             };
@@ -280,12 +282,16 @@ impl Kitty {
             .map_err(|e| format!("kitty: {e}"))?
             .id();
         let term = Self { socket, site, pid };
-        wait_for(
+        // A terminal whose shell never answers is closed here: nothing else would close it.
+        if let Err(error) = wait_for(
             &term,
             |s| !s.trim().is_empty(),
             Duration::from_secs(20),
             "kitty's shell",
-        )?;
+        ) {
+            term.stop();
+            return Err(error);
+        }
         Ok(term)
     }
 
@@ -321,7 +327,6 @@ impl Term for Kitty {
                 Key::Enter => "enter".to_string(),
                 Key::Tab => "tab".into(),
                 Key::Escape => "escape".into(),
-                Key::CtrlP => "ctrl+p".into(),
                 Key::CtrlC => "ctrl+c".into(),
                 Key::Char(c) => c.to_string(),
             };
@@ -394,7 +399,6 @@ fn key_bytes(key: Key) -> &'static str {
         Key::Enter => "\r",
         Key::Tab => "\t",
         Key::Escape => "\u{1b}",
-        Key::CtrlP => "\u{10}",
         Key::CtrlC => "\u{3}",
         Key::Char('q') => "q",
         Key::Char(_) => "",
@@ -415,12 +419,16 @@ impl ITerm {
         .trim()
         .to_string();
         let term = Self { site, window };
-        wait_for(
+        // A terminal whose shell never answers is closed here: nothing else would close it.
+        if let Err(error) = wait_for(
             &term,
             |s| !s.trim().is_empty(),
             Duration::from_secs(20),
             "iTerm2's shell",
-        )?;
+        ) {
+            term.stop();
+            return Err(error);
+        }
         Ok(term)
     }
 
@@ -465,13 +473,15 @@ impl Term for ITerm {
         // What a terminal sends for a paste when the program asked for bracketed paste.
         self.write(&format!("\u{1b}[200~{text}\u{1b}[201~"), false)
     }
-    /// `contents` is the scrollback and the screen: the screen is its last `rows` lines.
+    /// `contents` is the scrollback and the screen, each line ended by a newline: the screen is
+    /// its last `rows` lines once the newline `osascript` adds after it is gone.
     fn capture(&self) -> String {
         let text = osascript(&format!(
             "tell application \"iTerm\" to tell {}\n return (rows as string) & linefeed & contents\nend tell",
             self.session()
         ))
         .unwrap_or_default();
+        let text = text.strip_suffix('\n').unwrap_or(&text);
         let mut lines = text.lines();
         let rows: usize = lines
             .next()
@@ -511,12 +521,16 @@ impl TerminalApp {
             "tell application \"Terminal\"\n set t to do script \"export TERM=xterm-256color LANG=en_US.UTF-8; exec /bin/sh\"\n set number of columns of t to {COLS}\n set number of rows of t to {ROWS}\n set custom title of t to \"mantra-ui-terminal-rows\"\nend tell"
         ))?;
         let term = Self { site };
-        wait_for(
+        // A terminal whose shell never answers is closed here: nothing else would close it.
+        if let Err(error) = wait_for(
             &term,
             |s| !s.trim().is_empty(),
             Duration::from_secs(20),
             "Terminal.app's shell",
-        )?;
+        ) {
+            term.stop();
+            return Err(error);
+        }
         Ok(term)
     }
 
@@ -565,7 +579,10 @@ impl Term for TerminalApp {
         Ok(())
     }
     fn paste(&self, _text: &str) -> Result<(), String> {
-        Err("not driven: Terminal.app's scripting cannot paste without the Accessibility permission".into())
+        Err(self.cannot_paste().unwrap_or_default())
+    }
+    fn cannot_paste(&self) -> Option<String> {
+        Some("not driven: Terminal.app's scripting cannot paste without the Accessibility permission".into())
     }
     fn capture(&self) -> String {
         osascript(&format!(
@@ -686,8 +703,8 @@ fn restored(term: &dyn Term, marker: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Leaves no workspace open from a row that failed or could not be driven, so the next row
-/// starts at the shell.
+/// Leaves no workspace open, so every row starts at the shell and opens what it needs: a row
+/// that failed or could not be driven never decides what the next one sees.
 fn recover(term: &dyn Term) {
     let open = |s: &str| s.contains("RUNS") || s.contains("PHASES");
     if open(&term.capture()) {
@@ -705,18 +722,20 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
     let site = term.site();
     let launch = format!("{} {} {} {}", site.ui, site.golden, site.model, site.events);
     let mut rows = Vec::new();
-    // The palette has the focus whenever no panel was given it, so a terminal that cannot send
-    // Ctrl-P types into it directly.
-    let palette = |text: &str| -> Result<(), String> {
-        let _ = term.keys(&[Key::CtrlP]);
-        term.line(text);
-        Ok(())
+    // A fresh workspace focuses its palette, so a row types its first command straight in.
+    let open = || -> Result<String, String> {
+        term.line(&launch);
+        wait_for(
+            term,
+            |s| s.contains("RUNS") && s.contains("completed"),
+            Duration::from_secs(20),
+            "the workspace",
+        )
     };
 
     recover(term);
     rows.push(row("open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details`", attempt(|| {
-        term.line(&launch);
-        wait_for(term, |s| s.contains("RUNS") && s.contains("completed"), Duration::from_secs(20), "the workspace")?;
+        open()?;
         // The palette is focused at start: a typed command and Return run it.
         term.line("subject");
         wait_for(term, |s| s.contains("> subject ") || s.contains("subject simple-01"), Duration::from_secs(5), "the palette filled")?;
@@ -735,6 +754,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
     rows.push(row(
         "Tab through the panels; resize to 60 columns and back",
         attempt(|| {
+            open()?;
             // Tab moves focus first where the terminal can send it; the resize is the row.
             let _ = term.keys(&[Key::Tab, Key::Tab]);
             term.resize(60, 20)?;
@@ -774,7 +794,12 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
     rows.push(row(
         "paste into the palette",
         attempt(|| {
-            term.keys(&[Key::CtrlP])?;
+            // Asked before the workspace opens, so a terminal that cannot paste leaves no
+            // workspace behind.
+            if let Some(reason) = term.cannot_paste() {
+                return Err(reason);
+            }
+            open()?;
             term.paste("subject simple-02")?;
             wait_for(
                 term,
@@ -808,7 +833,8 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
             }
             std::thread::sleep(Duration::from_millis(200));
         }
-        palette(&format!("open {feed}"))?;
+        open()?;
+        term.line(&format!("open {feed}"));
         wait_for(term, |s| s.contains("PHASES") && s.contains("running") && s.contains("simulated_subject"), Duration::from_secs(20), "the monitor on the running job")?;
         term.keys(&[Key::CtrlC])?;
         wait_for(term, |s| !s.contains("PHASES"), Duration::from_secs(10), "the workspace gone")?;
@@ -834,13 +860,7 @@ fn rows_for(term: &dyn Term) -> Vec<Row> {
     rows.push(row(
         "`q`, Ctrl-C and a forced panic leave the terminal restored",
         attempt(|| {
-            term.line(&launch);
-            wait_for(
-                term,
-                |s| s.contains("RUNS"),
-                Duration::from_secs(20),
-                "the workspace",
-            )?;
+            open()?;
             // `q` quits from a panel; the palette is focused at start, so leave it first. A
             // terminal that cannot send Escape alone quits by the palette's `quit` instead.
             if term.keys(&[Key::Escape, Key::Char('q')]).is_err() {

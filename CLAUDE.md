@@ -822,7 +822,21 @@ crates/
                        reconcile, the `job-status` report). The supervisor is `mantra-cli`'s `jobs_cli.rs`: a
                        hidden `supervise-job` arm started detached by `mantra job submit` and `mantra project
                        submit`, which inject nothing scientific; `mantra job list|status|attach|cancel|reconcile`
-                       read and request, and `validation/jobs/` holds the byte-identity evidence
+                       read and request, and `validation/jobs/` holds the byte-identity evidence;
+                       `job submit --dry-run` prints `mantra.request-preview/v1alpha1` (the fit arm's own
+                       pre-fit resolution, `mantra-cli`'s `preview.rs`) and creates nothing
+  mantra-sites         remote execution (#189 Stage 4, docs/remote-execution.md), reached from the CLI only (a
+                       test holds it): `mantra.execution-profile/v1alpha1` (transport argv, staging, the site's
+                       `mantra`, manager templates and status table, or none; no secret is a field), optional
+                       sandboxed Lua 5.4 hooks by digest (`hooks.rs`: no io/os/require/load, instruction and
+                       memory limits), and the lifecycle (`lifecycle.rs`: `site check`, `job submit --profile`,
+                       `sync`, `cancel`, `retrieve`, `reconcile`). A remote job is the same job directory plus
+                       `remote.json` and `remote-status.jsonl`; any answer to a submission that is not an
+                       acknowledgement (an elastic site's refusal included) is checked by asking the manager
+                       for the job by its name, never by its wording and never by resubmitting, and the site's
+                       word is never an outcome before the exit record is back.
+                       `validation/remote_execution/` (a fault-injecting fake manager every commit; Slurm in
+                       Docker over ssh on demand, `just on-demand remote-slurm`)
   mantra-project       modeling projects (#274, docs/project-contract.md): content-addressed manifests, the
                        derivation vocabulary, the `afp1` fingerprint, the run record, the step directory, and (#288)
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
@@ -952,7 +966,13 @@ crates/
                        the selection is kept by identity across a re-read or a move (`after_selection`); a
                        comparison names its pair apart from the selected run; `model` shows the listing and
                        the #223 map and edits a model file as a draft by running the CLI's own `mantra model`
-                       leaf in process on a working copy (`draft.rs`), the file written only by `model save`
+                       leaf in process on a working copy (`draft.rs`), the file written only by `model save`;
+                       `bind` previews a binding in memory; a command on a pair or run opens the request page
+                       (the dry-run preview, defaults named) and `submit` runs it as a job or project step
+                       (a one-off job may run `--profile` at a site); `model revise|commit` and `fit revision` make project
+                       revisions; `@text` asks a configured agent (`--agent`, JSON over stdio) whose proposals
+                       run only when accepted. `validation/tui/` holds the walkthroughs, the cold-user defect
+                       tables and the terminal matrix (`just tui-terminal`)
 adapters/pharmpy/    git submodule (private repo mantra-pharmpy) — bounded, certificate-producing
                        PharmPy model-object adapter (`just adapter-check` / `just check-pharmpy`)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per
