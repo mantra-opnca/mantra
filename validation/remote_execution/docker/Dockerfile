@@ -3,7 +3,9 @@
 # sshd for a `mantra` user whose key is the run's, and this repository's `mantra` built here for
 # the container's platform. Built from `git archive` of the committed tree, so the site runs the
 # revision the report is stamped with. `mantra-ui` is installed too, for the terminal matrix's
-# "over ssh" row (validation/tui/README.md).
+# "over ssh" row (validation/tui/README.md). Built with four jobs and no link-time optimization so
+# it fits Docker Desktop's default memory; the comparisons that matter are between runs of this
+# one binary.
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
@@ -14,7 +16,9 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-too
 ENV PATH=/root/.cargo/bin:$PATH
 COPY source.tar /tmp/source.tar
 RUN mkdir -p /src && tar -xf /tmp/source.tar -C /src && rm /tmp/source.tar \
- && cd /src && cargo build --release -p mantra-cli -p mantra-tui \
+ && cd /src \
+ && CARGO_BUILD_JOBS=4 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+    cargo build --release -p mantra-cli -p mantra-tui \
  && install -D target/release/mantra /opt/mantra/bin/mantra \
  && install -D target/release/mantra-ui /opt/mantra/bin/mantra-ui \
  && rm -rf /src/target /root/.cargo/registry
