@@ -46,10 +46,18 @@ def main():
     )
     terminal_path = root / "validation/tui/reports/terminal_rows.json"
     terminal = json.loads(terminal_path.read_text())
-    outcome = {"pass": "✓ pass", "fail": "✕ fail"}
-    rows = [[row["check"], terminal["terminal"], f"{outcome.get(row['outcome'], row['outcome'])}: {row['detail']}"] for row in terminal["rows"]]
+    outcome = {"pass": "✓ pass", "fail": "✕ fail", "not driven": "· not driven"}
+    # v1alpha1 held one terminal's rows; v1alpha2 holds one entry per terminal.
+    terminals = terminal.get("terminals") or [{"terminal": terminal.get("terminal", "tmux"), "rows": terminal.get("rows", [])}]
+    rows = []
+    for entry in terminals:
+        if entry.get("error"):
+            rows.append(["(the terminal did not start)", entry["terminal"], f"✕ fail: {entry['error']}"])
+        for row in entry["rows"]:
+            detail = row["detail"].replace("|", "/").replace("\n", " ")
+            rows.append([row["check"], entry["terminal"], f"{outcome.get(row['outcome'], row['outcome'])}: {detail}"])
     terminal_block = (
-        "Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision "
+        "Driven by `crates/mantra-tui/tests/terminal.rs` in each terminal (`just tui-terminal`); revision "
         f"`{terminal.get('head', 'unknown')[:12]}`. Rendered from "
         "[`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.\n\n"
         + table(["Check", "Terminal", "Outcome"], ["---", "---", "---"], rows)

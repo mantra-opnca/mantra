@@ -3098,5 +3098,5 @@ tui-agent:
 
 tui-terminal:
     cargo build --release -p mantra-cli -p mantra-tui
-    cargo test --release -p mantra-tui --test terminal -- --ignored --nocapture
+    python3 validation/scripts/tui_terminal_matrix.py .
     python3 validation/scripts/render_tui.py .
