@@ -329,6 +329,37 @@ fn with_notes(status: String, notes: &[String]) -> String {
     }
 }
 
+/// A file as it was when an artifact was read from it: enough to tell cheaply that it may
+/// have changed, and its content's hash to tell whether it did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+    hash: u64,
+}
+
+impl Stamp {
+    fn of(path: &std::path::Path) -> Option<Self> {
+        let bytes = std::fs::read(path).ok()?;
+        let metadata = std::fs::metadata(path).ok()?;
+        Some(Self {
+            len: metadata.len(),
+            modified: metadata.modified().ok(),
+            hash: Self::hash(&bytes),
+        })
+    }
+
+    fn hash(bytes: &[u8]) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        bytes.hash(&mut hasher);
+        hasher.finish()
+    }
+}
+
+/// How many ticks pass between two looks at the opened files (a tick is 50 ms).
+pub const DISK_CHECK_TICKS: u32 = 40;
+
 /// How many suggestions the palette drops below its input; the digit keys pick among these.
 pub const SUGGESTION_ROWS: usize = 6;
 
@@ -387,6 +418,10 @@ pub struct App {
     pub model_scroll: (u16, u16),
     /// What the last `mantra model` leaf that edits nothing printed.
     pub model_output: String,
+    /// Every watched file as it was read, and the ones found changed since.
+    stamps: HashMap<PathBuf, Stamp>,
+    pub changed_on_disk: std::collections::BTreeSet<PathBuf>,
+    disk_ticks: u32,
     /// Whether the command running now had to fall back on something it could not keep.
     fell_back: bool,
     pub status: String,
@@ -437,6 +472,9 @@ impl App {
             drafts: HashMap::new(),
             model_scroll: (0, 0),
             model_output: String::new(),
+            stamps: HashMap::new(),
+            changed_on_disk: Default::default(),
+            disk_ticks: 0,
             fell_back: false,
             status: String::new(),
             status_kind: StateKind::Neutral,
@@ -448,6 +486,7 @@ impl App {
             size: (0, 0),
             version: env!("CARGO_PKG_VERSION"),
         };
+        app.stamp_files(false);
         app.after_selection(None, true);
         let total = app.opened.len();
         let invalid = app
@@ -471,6 +510,82 @@ impl App {
         );
         app.refresh_palette();
         app
+    }
+
+    /// Records every watched file as it is now; `again` forgets what was recorded first (a
+    /// re-read), otherwise only files not seen before are recorded (an open).
+    fn stamp_files(&mut self, again: bool) {
+        if again {
+            self.stamps.clear();
+            self.changed_on_disk.clear();
+        }
+        for file in self.opened.iter().flat_map(|e| e.watched_files()) {
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.stamps.entry(file) {
+                if let Some(stamp) = Stamp::of(slot.key()) {
+                    slot.insert(stamp);
+                }
+            }
+        }
+    }
+
+    /// Whether a file the artifact at `index` was read from has changed since.
+    pub fn entry_changed_on_disk(&self, index: usize) -> bool {
+        !self.changed_on_disk.is_empty()
+            && self.opened.get(index).is_some_and(|e| {
+                e.watched_files()
+                    .iter()
+                    .any(|f| self.changed_on_disk.contains(f))
+            })
+    }
+
+    /// Looks at every watched file: one whose size or time moved is read, and one whose
+    /// content differs from what was read is marked. Nothing is re-read into the views: what
+    /// is shown stays what was read until `refresh`. True when a file was newly found changed.
+    pub fn check_disk(&mut self) -> bool {
+        let mut found = Vec::new();
+        for (file, stamp) in &mut self.stamps {
+            if self.changed_on_disk.contains(file) {
+                continue;
+            }
+            let now = std::fs::metadata(file).ok();
+            let same_look = now
+                .as_ref()
+                .is_some_and(|m| m.len() == stamp.len && m.modified().ok() == stamp.modified);
+            if same_look {
+                continue;
+            }
+            match std::fs::read(file) {
+                Ok(bytes) if Stamp::hash(&bytes) == stamp.hash => {
+                    // Rewritten with the same bytes: nothing shown is out of date.
+                    if let Some(metadata) = now {
+                        stamp.len = metadata.len();
+                        stamp.modified = metadata.modified().ok();
+                    }
+                }
+                _ => found.push(file.clone()),
+            }
+        }
+        if found.is_empty() {
+            return false;
+        }
+        found.sort();
+        let names: Vec<String> = found
+            .iter()
+            .map(|f| {
+                f.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| f.display().to_string())
+            })
+            .collect();
+        self.changed_on_disk.extend(found);
+        self.set_status(
+            format!(
+                "{} changed on disk; what is shown is what was read: `refresh` (r) re-reads",
+                names.join(", ")
+            ),
+            StateKind::Warn,
+        );
+        true
     }
 
     pub fn set_status(&mut self, text: impl Into<String>, kind: StateKind) {
@@ -1433,6 +1548,11 @@ impl App {
         }
     }
 
+    /// The strip's row as an identity, for a view that describes the record it is on.
+    pub fn strip_record(&self) -> Option<(String, u64)> {
+        self.current_record()
+    }
+
     /// The strip's row as an identity: its subject and source row.
     fn current_record(&self) -> Option<(String, u64)> {
         let subject = self.strip_subjects().get(self.events_cursor).cloned()?;
@@ -1552,6 +1672,8 @@ impl App {
     pub fn dispatch(&mut self, id: &str, argument: &str, source: &'static str) -> bool {
         self.fell_back = false;
         let result = self.run_command(id, argument);
+        // Whatever the command opened is watched from now.
+        self.stamp_files(false);
         let (ok, message) = match result {
             Ok(message) => (true, message),
             Err(message) => (false, message),
@@ -1682,7 +1804,109 @@ impl App {
         }
     }
 
+    /// The palette's rows beyond the commands: the opened artifacts the typed text names
+    /// (choosing one selects it), or the paths the argument being typed could be.
+    fn palette_extras(&self) -> Vec<crate::command::Suggestion> {
+        use crate::command::{Suggestion, SuggestionKind};
+        const ROWS: usize = 24;
+        let (word, argument) = self.palette.parsed();
+        if word.is_empty() {
+            return Vec::new();
+        }
+        if let Some((start, partial)) = self.path_argument() {
+            let input = &self.palette.input;
+            let expanded = expand_home(&partial).to_string_lossy().into_owned();
+            let Some(completion) = crate::command::complete_path(&expanded) else {
+                return Vec::new();
+            };
+            let directory = match expanded.rfind('/') {
+                Some(i) => &expanded[..=i],
+                None => "",
+            };
+            return completion
+                .matches
+                .iter()
+                .take(ROWS)
+                .filter_map(|name| {
+                    let path = format!("{directory}{name}");
+                    let is_dir = std::path::Path::new(&path).is_dir();
+                    let path = if is_dir { format!("{path}/") } else { path };
+                    Suggestion::filling(
+                        &word,
+                        SuggestionKind::Path,
+                        format!("{}{}", &input[..start], crate::command::escape_word(&path)),
+                        format!("{path}  {}", if is_dir { "directory" } else { "file" }),
+                    )
+                })
+                .collect();
+        }
+        // Artifacts: `select TEXT`, or text that is no command's word.
+        let needle = if word == "select" {
+            argument.to_lowercase()
+        } else if crate::command::spec(&word).is_some() || !argument.is_empty() {
+            return Vec::new();
+        } else {
+            word.to_lowercase()
+        };
+        self.opened
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| {
+                let name = entry.name().to_lowercase();
+                needle.is_empty() || name.contains(&needle) || entry.kind_word().contains(&needle)
+            })
+            .take(ROWS)
+            .filter_map(|(index, entry)| {
+                let dot = self.theme.glyph("·", "-");
+                Suggestion::filling(
+                    "select",
+                    SuggestionKind::Artifact,
+                    format!("select {}", crate::command::escape_word(&entry.name())),
+                    format!(
+                        "{:03} {}  {} {dot} {}",
+                        index + 1,
+                        entry.name(),
+                        entry.kind_word(),
+                        entry.status_word()
+                    ),
+                )
+            })
+            .collect()
+    }
+
+    /// Where the path the palette is on starts in its input, and that path so far: the last
+    /// word of a command whose argument there is a path.
+    fn path_argument(&self) -> Option<(usize, String)> {
+        let input = &self.palette.input;
+        let trimmed = input.trim_start();
+        let (word, rest) = trimmed.split_once(char::is_whitespace)?;
+        let words: Vec<&str> = rest.split_whitespace().collect();
+        let takes_path = match word {
+            "open" | "bind" | "jobs" | "export" => true,
+            "report" => !rest.trim().is_empty(),
+            "model" => {
+                matches!(words.first(), Some(&"save" | &"new"))
+                    && (words.len() > 1 || rest.ends_with(char::is_whitespace))
+                    && words.len() <= 2
+            }
+            _ => false,
+        };
+        if !takes_path {
+            return None;
+        }
+        let (start, last) = crate::command::last_word(input);
+        // The command word itself is not a path, nor is an option.
+        if start < input.len() - rest.len() || last.starts_with("--") {
+            return (word != "report").then(|| (input.len(), String::new()));
+        }
+        if word == "model" && words.len() == 1 && !rest.ends_with(char::is_whitespace) {
+            return None;
+        }
+        Some((start, last))
+    }
+
     pub fn refresh_palette(&mut self) {
+        self.palette.extras = self.palette_extras();
         let availability = |id: &str| self.availability(id);
         // The palette borrows itself mutably while it asks; collect first.
         let table: Vec<(&'static str, Availability)> = COMMANDS
@@ -1739,10 +1963,79 @@ impl App {
                 let kept = self.kept();
                 self.opened.extend(open_paths(&paths));
                 self.paths.extend(paths);
+                self.stamp_files(false);
                 self.selected = before.min(self.opened.len().saturating_sub(1));
                 let notes = self.after_selection(Some(kept), true);
                 Ok(with_notes(
                     format!("opened {} more", self.opened.len() - before),
+                    &notes,
+                ))
+            }
+            "bind" => self.bind_command(argument),
+            "select" => {
+                let wanted = crate::command::split_arguments(argument)
+                    .map_err(|e| format!("select: {e}"))?
+                    .join(" ");
+                if wanted.is_empty() {
+                    return Err("select: an artifact's name or its number is needed".into());
+                }
+                let lower = wanted.to_lowercase();
+                let exact: Vec<usize> = (0..self.opened.len())
+                    .filter(|&i| self.opened[i].name() == wanted)
+                    .collect();
+                let index = match wanted.parse::<usize>() {
+                    Ok(number) if exact.is_empty() => {
+                        if number == 0 || number > self.opened.len() {
+                            return Err(format!(
+                                "select: there is no artifact {number}; the run list has {}",
+                                self.opened.len()
+                            ));
+                        }
+                        number - 1
+                    }
+                    _ => {
+                        let matches: Vec<usize> = if exact.is_empty() {
+                            (0..self.opened.len())
+                                .filter(|&i| self.opened[i].name().to_lowercase().contains(&lower))
+                                .collect()
+                        } else {
+                            exact
+                        };
+                        match matches.as_slice() {
+                            [] => return Err(format!("select: nothing opened is named {wanted}")),
+                            [one] => *one,
+                            several => {
+                                return Err(format!(
+                                    "select: {wanted} names {} artifacts ({}); type more of the name or its number",
+                                    several.len(),
+                                    several
+                                        .iter()
+                                        .take(4)
+                                        .map(|&i| format!("{:03} {}", i + 1, self.opened[i].name()))
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                ))
+                            }
+                        }
+                    }
+                };
+                // A filter that hides the artifact would hide the selection.
+                if !self.visible_runs().contains(&index) {
+                    self.runs_filter.clear();
+                }
+                let kept = self.kept();
+                let moved = index != self.selected;
+                self.selected = index;
+                let notes = self.after_selection(Some(kept), moved);
+                let entry = &self.opened[index];
+                Ok(with_notes(
+                    format!(
+                        "selected {:03} {} ({}, {}); nothing was run",
+                        index + 1,
+                        entry.name(),
+                        entry.kind_word(),
+                        entry.status_word()
+                    ),
                     &notes,
                 ))
             }
@@ -1755,6 +2048,7 @@ impl App {
                     .map(|e| (e.path().to_path_buf(), e.name()));
                 let kept = self.kept();
                 self.opened = open_paths(&self.paths);
+                self.stamp_files(true);
                 let found = identity.as_ref().and_then(|(path, name)| {
                     self.opened
                         .iter()
@@ -2465,28 +2759,161 @@ impl App {
         }
     }
 
+    /// `bind SOURCE PROFILE [DEFINITIONS]` previews a binding in memory; `bind save EVENTS
+    /// [REPORT]` writes what the preview shows, through the CLI's own `bind-data`.
+    fn bind_command(&mut self, argument: &str) -> Result<String, String> {
+        let words = crate::command::split_arguments(argument).map_err(|e| format!("bind: {e}"))?;
+        if words.first().map(String::as_str) == Some("save") {
+            let Some(binding) = self.selected_entry().and_then(|e| e.binding()) else {
+                return Err("bind save: the selected artifact is not a data binding".into());
+            };
+            if !binding.bound() {
+                return Err(
+                    "bind save: the binding failed, so there are no events to write".into(),
+                );
+            }
+            let Some(events) = words.get(1).map(|w| expand_home(w)) else {
+                return Err("bind save: the events file to write is needed".into());
+            };
+            let report = words.get(2).map(|w| expand_home(w));
+            if let Some(extra) = words.get(3) {
+                return Err(format!("bind save: {extra} is one path too many"));
+            }
+            for path in std::iter::once(&events).chain(report.iter()) {
+                if path.exists() {
+                    return Err(format!(
+                        "bind save: {} exists and is not overwritten; name a path where nothing is",
+                        path.display()
+                    ));
+                }
+            }
+            let mut argv = vec![
+                "bind-data".to_string(),
+                binding.source_path.display().to_string(),
+                "--binding".into(),
+                binding.profile_path.display().to_string(),
+                "--output".into(),
+                events.display().to_string(),
+            ];
+            if let Some(report) = &report {
+                argv.extend(["--report-output".into(), report.display().to_string()]);
+            }
+            if let Some(definitions) = &binding.definitions_path {
+                argv.extend([
+                    "--unit-definitions".into(),
+                    definitions.display().to_string(),
+                ]);
+            }
+            let records = binding.report.canonical_record_count;
+            crate::draft::run_cli(&argv).map_err(|e| format!("bind save: {e}"))?;
+            return Ok(format!(
+                "bind save: wrote {records} canonical records to {}{}",
+                events.display(),
+                match &report {
+                    Some(report) => format!(" and the binding report to {}", report.display()),
+                    None => String::new(),
+                }
+            ));
+        }
+        let paths: Vec<PathBuf> = words.iter().map(|w| expand_home(w)).collect();
+        let (Some(source), Some(profile)) = (paths.first(), paths.get(1)) else {
+            return Err(
+                "bind: a source CSV and its binding profile are needed (bind SOURCE.csv PROFILE)"
+                    .into(),
+            );
+        };
+        if let Some(missing) = paths.iter().find(|p| !p.exists()) {
+            return Err(format!("bind: {} does not exist", missing.display()));
+        }
+        if !source
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+        {
+            return Err(format!(
+                "bind: {} is not a .csv source; the source comes first, then its profile",
+                source.display()
+            ));
+        }
+        if !crate::open::is_schema(profile, "mantra.data-binding/") {
+            return Err(format!(
+                "bind: {} is not a mantra.data-binding profile",
+                profile.display()
+            ));
+        }
+        match paths.get(2) {
+            Some(definitions)
+                if !crate::open::is_schema(definitions, "mantra.unit-definitions/") =>
+            {
+                return Err(format!(
+                    "bind: {} is not a mantra.unit-definitions document",
+                    definitions.display()
+                ));
+            }
+            _ => {}
+        }
+        if let Some(extra) = paths.get(3) {
+            return Err(format!("bind: {} is one path too many", extra.display()));
+        }
+        let before = self.opened.len();
+        let kept = self.kept();
+        self.opened.extend(open_paths(&paths));
+        self.paths.extend(paths);
+        self.stamp_files(false);
+        self.selected = before.min(self.opened.len().saturating_sub(1));
+        let notes = self.after_selection(Some(kept), true);
+        let status = match self.selected_entry().and_then(|e| e.binding()) {
+            Some(b) if b.bound() => format!(
+                "bind: {} source rows became {} canonical records ({}); a preview, `bind save EVENTS` writes it",
+                b.report.source_record_count,
+                b.report.canonical_record_count,
+                b.report
+                    .state_counts
+                    .iter()
+                    .map(|(state, count)| format!("{count} {state}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
+            Some(b) => {
+                return Err(format!(
+                    "bind: refused, no events: {}",
+                    b.report
+                        .diagnostics
+                        .first()
+                        .map(|d| d.message.as_str())
+                        .unwrap_or("unknown binding failure")
+                ))
+            }
+            None => return Err("bind: the source did not open".into()),
+        };
+        Ok(with_notes(status, &notes))
+    }
+
     /// Tab after `open `: completes the path being typed from the filesystem, to what every
     /// match shares, and says how many there are. False where the palette is not on an `open`
     /// argument, so Tab keeps its other meanings.
     fn complete_open_path(&mut self) -> bool {
-        let input = self.palette.input.clone();
-        let Some(rest) = input.trim_start().strip_prefix("open") else {
-            return false;
-        };
-        if !rest.starts_with(char::is_whitespace) {
-            return false;
+        // A highlighted path row is what Tab fills.
+        if self.palette.selected_kind() == Some(crate::command::SuggestionKind::Path)
+            && self.palette.completable()
+        {
+            self.palette.complete();
+            self.refresh_palette();
+            self.palette.selected = 0;
+            self.set_status(
+                "the path was filled in; Enter runs the command, Tab or the arrows go on",
+                StateKind::Neutral,
+            );
+            return true;
         }
-        let (start, word) = crate::command::last_word(&input);
-        // The command word itself is not a path.
-        let (start, word) = if start < input.len() - rest.len() {
-            (input.len(), String::new())
-        } else {
-            (start, word)
+        let input = self.palette.input.clone();
+        let Some((start, word)) = self.path_argument() else {
+            return false;
         };
+        let command = self.palette.parsed().0;
         let partial = expand_home(&word).to_string_lossy().into_owned();
         let Some(completion) = crate::command::complete_path(&partial) else {
             self.set_status(
-                format!("open: {partial} is not in a directory that reads"),
+                format!("{command}: {partial} is not in a directory that reads"),
                 StateKind::Fail,
             );
             return true;
@@ -2500,15 +2927,18 @@ impl App {
         };
         match completion.matches.len() {
             0 => self.set_status(
-                format!("open: nothing starts with {partial}"),
+                format!("{command}: nothing starts with {partial}"),
                 StateKind::Fail,
             ),
             1 => self.set_status(
-                format!("open: {}", completion.completed),
+                format!("{command}: {}", completion.completed),
                 StateKind::Neutral,
             ),
             n => self.set_status(
-                format!("open: {n} match: {}", shown(&completion.matches)),
+                format!(
+                    "{command}: {n} match: {}; the arrows pick one from the list",
+                    shown(&completion.matches)
+                ),
                 StateKind::Neutral,
             ),
         }
@@ -2532,10 +2962,20 @@ impl App {
         let (word, _) = self.palette.parsed();
         let nothing_typed = word.is_empty();
         if self.palette.completable() || (nothing_typed && !self.palette.suggestions.is_empty()) {
+            let kind = self.palette.selected_kind();
             let Some(spec) = self.palette.complete() else {
                 return;
             };
             self.refresh_palette();
+            if kind == Some(crate::command::SuggestionKind::Path) {
+                // A path picked from the list is filled, never run: the command is the user's.
+                self.palette.selected = 0;
+                self.set_status(
+                    format!("{}: the path was filled in; Enter runs it", spec.id),
+                    StateKind::Neutral,
+                );
+                return;
+            }
             let (_, argument) = self.palette.parsed();
             match spec.argument {
                 Some(what) if argument.is_empty() => {
@@ -2679,7 +3119,7 @@ impl App {
                     .map(|u| format!(" {u}"))
                     .unwrap_or_default();
                 format!(
-                    "window {} {} {}{unit}",
+                    "window {} {} {}{unit} (display only: the analysis data are unchanged)",
                     views::fmt_num(lo),
                     self.theme.glyph("…", ".."),
                     views::fmt_num(hi)
@@ -2808,6 +3248,11 @@ impl App {
             if let Some(progress) = entry.progress_mut() {
                 changed |= progress.poll();
             }
+        }
+        self.disk_ticks += 1;
+        if self.disk_ticks >= DISK_CHECK_TICKS {
+            self.disk_ticks = 0;
+            changed |= self.check_disk();
         }
         if changed {
             self.dirty = true;
@@ -3352,6 +3797,17 @@ impl App {
             None => {
                 let block = views::panel("plot", None, self.focus == Focus::Plot, &self.theme);
                 let lines: Vec<Line> = match self.selected_entry() {
+                    // A binding that failed has no events, and says why where they would be.
+                    Some(Opened::Binding(b)) if !b.bound() => {
+                        let mut lines = vec![Line::from(Span::styled(
+                            "the binding was refused: no events were bound, and none partly",
+                            self.theme.state(StateKind::Fail),
+                        ))];
+                        lines.extend(b.report.diagnostics.iter().map(|d| {
+                            Line::from(Span::styled(d.message.clone(), self.theme.dim()))
+                        }));
+                        lines
+                    }
                     Some(_) => vec![Line::from(Span::styled(
                         "nothing to plot in the selected artifact",
                         self.theme.dim(),
@@ -3363,6 +3819,7 @@ impl App {
                         "open PATH          a bundle, a fit, simulation or diagnostics output, a job",
                         "open MODEL EVENTS  a model package and its events document",
                         "open DIR           a project, a jobs root or a directory of bundles",
+                        "bind CSV PROFILE   preview a source CSV bound by its declared profile",
                         "jobs               the jobs root",
                         "",
                         "Tab after `open ` completes a path; a path with spaces takes quotes",
@@ -3404,8 +3861,13 @@ impl App {
                     Some(subject) => format!(" {dot} subject {subject}"),
                     None => String::new(),
                 };
+                let changed = if self.entry_changed_on_disk(self.selected) {
+                    format!(" {dot} changed on disk (r re-reads)")
+                } else {
+                    String::new()
+                };
                 format!(
-                    "{} {dot} {} {dot} {}{subject} {dot} {}",
+                    "{} {dot} {} {dot} {}{changed}{subject} {dot} {}",
                     entry.name(),
                     entry.kind_word(),
                     entry.status_word(),
@@ -3501,12 +3963,15 @@ impl App {
                 cursor_x.min(input_area.right().saturating_sub(1)),
                 input_area.y,
             ));
+            // The window follows the highlighted row, so one below the sixth is still seen.
+            let first = (self.palette.selected + 1).saturating_sub(suggestion_rows as usize);
             let lines: Vec<Line> = self
                 .palette
                 .suggestions
                 .iter()
-                .take(suggestion_rows as usize)
                 .enumerate()
+                .skip(first)
+                .take(suggestion_rows as usize)
                 .map(|(i, s)| {
                     let selected = i == self.palette.selected;
                     let marker = if selected {
@@ -3527,6 +3992,12 @@ impl App {
                         Span::raw(" "),
                     ];
                     match &s.availability {
+                        Availability::Available if s.detail.is_some() => {
+                            spans.push(Span::raw(views::clip(
+                                s.detail.as_deref().unwrap_or_default(),
+                                (input_area.width as usize).saturating_sub(16),
+                            )));
+                        }
                         Availability::Available => {
                             let mut text = s.spec.description.to_string();
                             if let Some(argument) = s.spec.argument {
@@ -3793,6 +4264,9 @@ impl App {
         let (word, argument) = self.palette.parsed();
         let selected = self.palette.suggestions.get(self.palette.selected)?;
         let id = selected.spec.id;
+        if selected.fill.is_some() {
+            return None;
+        }
         if word.is_empty() || !argument.is_empty() || !self.palette.input.ends_with(&word) {
             return None;
         }

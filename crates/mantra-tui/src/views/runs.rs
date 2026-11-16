@@ -51,6 +51,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                 (0, f) => format!("  {f} failed"),
                 (w, f) => format!("  {w} warn {f} failed"),
             };
+            if app.entry_changed_on_disk(index) {
+                first.push(Span::styled(
+                    // The header says it in full; the list has room for the word.
+                    "  changed",
+                    theme.state(crate::theme::StateKind::Warn),
+                ));
+            }
             if !counts.is_empty() {
                 first.push(Span::styled(
                     counts,

@@ -300,10 +300,65 @@ pub enum BundleOrigin {
     },
 }
 
+/// The analysis data of a project run: the view its analysis pinned, what the view selects
+/// from its source and the exact dataset that came out. A display filter in the workspace
+/// never changes any of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataCut {
+    pub analysis_id: String,
+    pub revision_id: String,
+    pub view_id: String,
+    /// `all records`, or each selection operation in its order.
+    pub selection: Vec<String>,
+    pub records: u64,
+    pub subjects: u64,
+    pub digest: String,
+}
+
+fn data_cut(store: &Store, attempt_id: &str) -> Option<DataCut> {
+    let attempt = store.attempt(attempt_id).ok()?;
+    let analysis = store.analysis(&attempt.analysis_id).ok()?;
+    let view = store.view(&analysis.data).ok()?;
+    let selection = match &view.selection {
+        project::manifests::Selection::Whole => vec!["all records of the source".to_string()],
+        project::manifests::Selection::Select { operations } => operations
+            .iter()
+            .map(|op| match op {
+                project::manifests::SelectionOperation::KeepSubjects { subjects } => {
+                    format!("keep {} subjects", subjects.len())
+                }
+                project::manifests::SelectionOperation::DropSubjects { subjects, reason } => {
+                    format!("drop {} subjects: {reason}", subjects.len())
+                }
+                project::manifests::SelectionOperation::ExcludeRecords { records } => {
+                    format!(
+                        "exclude {} observed records (kept, marked excluded)",
+                        records.len()
+                    )
+                }
+                project::manifests::SelectionOperation::Resample { seed, draws } => {
+                    format!("resample {} subjects, seed {seed}", draws.len())
+                }
+            })
+            .collect(),
+    };
+    Some(DataCut {
+        analysis_id: analysis.analysis_id.clone(),
+        revision_id: analysis.model.clone(),
+        view_id: view.view_id.clone(),
+        selection,
+        records: view.effective.record_count,
+        subjects: view.effective.subject_count,
+        digest: view.effective.digest.hex.clone(),
+    })
+}
+
 #[derive(Debug)]
 pub struct BundleEntry {
     pub path: PathBuf,
     pub origin: BundleOrigin,
+    /// A project run's analysis data, where the store reads it.
+    pub data_cut: Option<DataCut>,
     pub manifest: RunBundleManifest,
     pub verification: RunBundleVerificationReport,
     pub model: Option<ModelPackage>,
@@ -367,8 +422,40 @@ pub struct DiagnosticsEntry {
     pub report: PopulationDiagnostics,
 }
 
+/// A source CSV bound by its declared profile, in memory: what `mantra bind-data` would
+/// write, previewed. Nothing is written until `bind save`.
+#[derive(Debug)]
+pub struct BindingEntry {
+    pub source_path: PathBuf,
+    pub profile_path: PathBuf,
+    pub definitions_path: Option<PathBuf>,
+    pub report: mantra_api::data::DataBindingReport,
+    /// The canonical events, where the binding succeeded.
+    pub events: Option<CanonicalEventDocument>,
+    /// The source's header line and its data rows as written (row 0 is the file's second
+    /// line), for showing the row a record came from.
+    pub header: String,
+    pub rows: Vec<String>,
+}
+
+impl BindingEntry {
+    /// What the binding recorded of one source row: the canonical records it became and the
+    /// derivations applied.
+    pub fn lineage_of(&self, source_row: usize) -> Option<&mantra_api::data::BindingLineage> {
+        self.report
+            .lineage
+            .iter()
+            .find(|l| l.source_row == source_row)
+    }
+
+    pub fn bound(&self) -> bool {
+        self.events.is_some()
+    }
+}
+
 #[derive(Debug)]
 pub enum Opened {
+    Binding(Box<BindingEntry>),
     Bundle(Box<BundleEntry>),
     ModelEvents(Box<ModelEventsEntry>),
     Model(Box<ModelEntry>),
@@ -387,6 +474,7 @@ impl Opened {
                 BundleOrigin::ProjectRun { attempt_id, .. } => attempt_id.clone(),
                 BundleOrigin::Directory => b.manifest.bundle_id.clone(),
             },
+            Self::Binding(b) => file_name(&b.source_path),
             Self::ModelEvents(m) => file_name(&m.model_path),
             Self::Model(m) => file_name(&m.path),
             Self::FitOutput(f) => file_name(&f.path),
@@ -406,6 +494,7 @@ impl Opened {
                 BundleOrigin::ProjectRun { .. } => "project run",
                 BundleOrigin::Directory => "bundle",
             },
+            Self::Binding(_) => "data binding",
             Self::ModelEvents(_) => "model + events",
             Self::Model(_) => "model",
             Self::FitOutput(_) => "fit output",
@@ -425,6 +514,7 @@ impl Opened {
     pub fn path(&self) -> &Path {
         match self {
             Self::Bundle(b) => &b.path,
+            Self::Binding(b) => &b.source_path,
             Self::ModelEvents(m) => &m.model_path,
             Self::Model(m) => &m.path,
             Self::FitOutput(f) => &f.path,
@@ -440,6 +530,7 @@ impl Opened {
         match self {
             Self::Bundle(b) => b.manifest.command.clone(),
             Self::ModelEvents(_) | Self::Model(_) => "open".into(),
+            Self::Binding(_) => "bind-data".into(),
             Self::FitOutput(f) => f.fit.optimizer.clone().unwrap_or_else(|| "fit".into()),
             Self::Simulation(_) => "simulate".into(),
             Self::Diagnostics(_) => "diagnostics".into(),
@@ -463,6 +554,7 @@ impl Opened {
                 }
             }
             Self::ModelEvents(_) | Self::Model(_) => "opened".into(),
+            Self::Binding(b) => if b.bound() { "bound" } else { "failed" }.into(),
             Self::FitOutput(_) => "completed".into(),
             Self::Simulation(s) => {
                 if s.report.simulation_failure.is_some() {
@@ -497,6 +589,7 @@ impl Opened {
         match self {
             Self::Bundle(b) => b.events.as_ref(),
             Self::ModelEvents(m) => Some(&m.events),
+            Self::Binding(b) => b.events.as_ref(),
             _ => None,
         }
     }
@@ -532,6 +625,13 @@ impl Opened {
                 } => Some((project.as_path(), attempt_id.as_str())),
                 BundleOrigin::Directory => None,
             },
+            _ => None,
+        }
+    }
+
+    pub fn binding(&self) -> Option<&BindingEntry> {
+        match self {
+            Self::Binding(b) => Some(b.as_ref()),
             _ => None,
         }
     }
@@ -579,6 +679,28 @@ impl Opened {
         match self {
             Self::Progress(p) => Some(p.as_mut()),
             _ => None,
+        }
+    }
+
+    /// The files the entry was read from, where a change to one means the entry no longer
+    /// shows what is on disk. A project run's payloads are immutable objects and a feed is
+    /// followed live, so neither is watched.
+    pub fn watched_files(&self) -> Vec<PathBuf> {
+        match self {
+            Self::Bundle(b) => match b.origin {
+                BundleOrigin::Directory => vec![b.path.join("manifest.json")],
+                BundleOrigin::ProjectRun { .. } => Vec::new(),
+            },
+            Self::Binding(b) => std::iter::once(b.source_path.clone())
+                .chain(std::iter::once(b.profile_path.clone()))
+                .chain(b.definitions_path.clone())
+                .collect(),
+            Self::ModelEvents(m) => vec![m.model_path.clone(), m.events_path.clone()],
+            Self::Model(m) => vec![m.path.clone()],
+            Self::FitOutput(f) => vec![f.path.clone()],
+            Self::Simulation(s) => vec![s.path.clone()],
+            Self::Diagnostics(d) => vec![d.path.clone()],
+            Self::Progress(_) | Self::Invalid { .. } => Vec::new(),
         }
     }
 
@@ -633,6 +755,34 @@ pub fn open_paths(paths: &[PathBuf]) -> Vec<Opened> {
             i += 1;
             continue;
         }
+        // A source CSV followed by its binding profile, and the unit definitions after it
+        // where the next path is one.
+        if name.ends_with(".csv") {
+            let profile = paths
+                .get(i + 1)
+                .filter(|n| is_schema(n, "mantra.data-binding/"));
+            match profile {
+                Some(profile) => {
+                    let definitions = paths
+                        .get(i + 2)
+                        .filter(|n| is_schema(n, "mantra.unit-definitions/"));
+                    opened.push(open_binding(
+                        path,
+                        profile,
+                        definitions.map(|p| p.as_path()),
+                    ));
+                    i += if definitions.is_some() { 3 } else { 2 };
+                }
+                None => {
+                    opened.push(Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason: "a CSV is not canonical events: give its binding profile after it (bind SOURCE.csv PROFILE), and nothing is inferred from its columns".into(),
+                    });
+                    i += 1;
+                }
+            }
+            continue;
+        }
         // A model file followed by an events file.
         if let Some(next) = paths.get(i + 1).filter(|n| !n.is_dir()) {
             if let Some(entry) = open_model_events(path, next) {
@@ -645,6 +795,60 @@ pub fn open_paths(paths: &[PathBuf]) -> Vec<Opened> {
         i += 1;
     }
     opened
+}
+
+/// Whether the file at `path` is a JSON document of the schema family `prefix`.
+pub fn is_schema(path: &Path, prefix: &str) -> bool {
+    !path.is_dir()
+        && read_json(path).is_ok_and(|v| {
+            v.get("schema_version")
+                .and_then(|s| s.as_str())
+                .is_some_and(|s| s.starts_with(prefix))
+        })
+}
+
+/// Binds `source` by `profile` in memory, as `mantra bind-data` does, and keeps the report
+/// whether or not the binding succeeded.
+pub fn open_binding(source: &Path, profile: &Path, definitions: Option<&Path>) -> Opened {
+    let invalid = |reason: String| Opened::Invalid {
+        path: source.to_path_buf(),
+        reason,
+    };
+    let source_bytes = match std::fs::read(source) {
+        Ok(bytes) => bytes,
+        Err(error) => return invalid(format!("read {}: {error}", source.display())),
+    };
+    let profile_bytes = match std::fs::read(profile) {
+        Ok(bytes) => bytes,
+        Err(error) => return invalid(format!("read {}: {error}", profile.display())),
+    };
+    let unit_definitions = match definitions {
+        Some(path) => match read_json(path).and_then(|v| {
+            serde_json::from_value::<mantra_api::types::unit_definitions::UnitDefinitions>(v)
+                .map_err(|e| format!("parse {}: {e}", path.display()))
+        }) {
+            Ok(definitions) => Some(definitions),
+            Err(reason) => return invalid(reason),
+        },
+        None => None,
+    };
+    let outcome = mantra_api::data::bind_csv_profile_bytes_with_definitions(
+        &profile_bytes,
+        &source_bytes,
+        unit_definitions.as_ref(),
+    );
+    let text = String::from_utf8_lossy(&source_bytes);
+    let mut lines = text.lines().map(str::to_string);
+    let header = lines.next().unwrap_or_default();
+    Opened::Binding(Box::new(BindingEntry {
+        source_path: source.to_path_buf(),
+        profile_path: profile.to_path_buf(),
+        definitions_path: definitions.map(Path::to_path_buf),
+        report: outcome.report,
+        events: outcome.document,
+        header,
+        rows: lines.collect(),
+    }))
 }
 
 fn open_directory(path: &Path) -> Vec<Opened> {
@@ -829,7 +1033,7 @@ fn open_project_run(path: &Path, store: &Store, run_id: &str) -> Opened {
             .ok_or_else(|| format!("{relative}: not in the run record"))?;
         store.read_object(digest).map_err(|e| e.to_string())
     };
-    open_bundle_from(
+    let mut opened = open_bundle_from(
         &display,
         manifest,
         verification,
@@ -839,7 +1043,11 @@ fn open_project_run(path: &Path, store: &Store, run_id: &str) -> Opened {
             run_id: record.run_id.clone(),
             attempt_id: record.attempt_id.clone(),
         },
-    )
+    );
+    if let Opened::Bundle(bundle) = &mut opened {
+        bundle.data_cut = data_cut(store, &record.attempt_id);
+    }
+    opened
 }
 
 /// A bundle from its manifest and a reader of its bundle-relative paths: the one path a
@@ -932,6 +1140,7 @@ fn open_bundle_from(
     Opened::Bundle(Box::new(BundleEntry {
         path: path.to_path_buf(),
         origin,
+        data_cut: None,
         manifest,
         verification,
         model,

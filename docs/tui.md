@@ -25,6 +25,9 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
   invalid one is listed with its verification errors and still opens what reads;
 - a model package followed by its events document, or a model package on its own (it opens on
   its listing; one that loads against the grammar opens whether or not it compiles);
+- a source CSV followed by its binding profile (and, after that, a unit-definitions document
+  where the profile names one): the data preview of "Data before a fit" below. A CSV on its own
+  is listed invalid with what it needs, and nothing is inferred from its columns;
 - a fit result, a simulation report or a diagnostics report written with `--output`;
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
@@ -38,8 +41,22 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
 
 `open` reads its argument as a shell does: quotes and backslashes keep a space, an open quote is
 refused, a path typed or pasted exactly as it is on disk (spaces and all) is one path, `~/` is
-the home directory, and a path that does not exist is refused rather than listed. `Tab` after
-`open ` completes the path being typed to what its matches share and says how many there are.
+the home directory, and a path that does not exist is refused rather than listed. Wherever a
+command's argument is a path (`open`, `bind`, `jobs`, `export`, `report PATH`, `model save|new`)
+the paths it could be are listed under the palette after the command's own row: `Tab` completes
+what is typed to what the matches share and says how many there are, the arrows move onto a
+path, and `Enter` or `Tab` on one fills it in. A picked path is filled, never run.
+
+Typed text that is no command's word lists the opened artifacts whose name or kind holds it,
+each as `select NAME`; `select NAME|NUMBER` selects an artifact by its name, a part of it that
+names only one, or its number in the run list. Choosing one selects it and runs nothing else.
+
+A file an artifact was read from is looked at every two seconds (size and time, then content):
+when it differs from what was read the run list marks the artifact `changed`, the header says
+`changed on disk (r re-reads)` and the status line names the file once. What is shown stays what
+was read until `refresh`; a file rewritten with the same bytes is not a change, and one that is
+gone is. A project run's payloads are immutable objects and a feed is followed live, so neither
+is watched; a model under a draft keeps the draft's own rule.
 
 An artifact that does not parse (a report cut short, a bundle with a tampered file) is listed
 with its reason beside the ones that do, never dropped; a simulation report with failures or a
@@ -286,6 +303,39 @@ carries no exclusions or criteria; `mantra project decide` takes them. Both end 
 says what was written and where (`recorded dec:…: selected <attempt> over cmp:…, because:
 <rationale>; in <project>/manifests/decisions`).
 
+## Data before a fit
+
+`bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]` (or the same paths after `open`, or on the command
+line) binds the source by its declared `mantra.data-binding` profile in memory, with the
+function `mantra bind-data` calls, and shows what that command would write. Nothing is written.
+
+- The run list has the binding as `bound` or `failed`. The details pane gives the source's,
+  the profile's and the bound events' hashes, the source and canonical record counts, the
+  records by state each under its own word (`observed`, `censored`, `missing`, `excluded`,
+  `dose`, `series_event`, `covariate_value`), every unit rule (`as written`, or source unit,
+  canonical unit and factor, `declared` where a unit definition backs it) with how many values
+  it converted, and the declared covariates and series.
+- The event table, the timeline and the observations are the ordinary views over the bound
+  document. The record the strip is on is shown with its source row: the data row and the
+  file's line, the header, the line as written, how many canonical records it became and each
+  derivation the binding recorded for it.
+- A binding that is refused is listed `failed` with the binding's own message (an unordered
+  tie, an unmapped endpoint, state or event code, a censored record with no limit, a
+  time-invariant covariate that differs within a subject, an undeclared level). It holds no
+  events at all, the plot panel says so, and `refresh` re-binds after the source or the profile
+  is fixed.
+- `bind save EVENTS [REPORT]` writes the events and the report by running the CLI's own
+  `bind-data` in process, so the bytes are that command's; it refuses a path where something is.
+- A subject or a time window chosen in the workspace filters the display and says so; the
+  fingerprint of the bound events does not move. For a project run the details pane names the
+  analysis data instead: the view, what it selects from its source, the effective record and
+  subject counts and digest, the revision and the analysis.
+
+`tests/data_preview.rs` holds it against `bind-data`'s report and bytes over
+`tests/fixtures/all_states.*` (five record states, two endpoints, a time-invariant covariate, a
+series, a dose and observation tie with its order), with seven invalid declarations each
+refused by name.
+
 ## The model view and a draft (Stage 5)
 
 `M` (`model`, `model listing`, `model map`; on the `v` ring) shows the model package of the
@@ -372,7 +422,8 @@ one, the spectrum, starts on it), `c` cancels and `d` detaches the selected job,
 selected project run, `C` compares the marked ones and `b` / `B` move the comparison's table to
 the next / previous compared candidate, `/` opens a run search, `r` re-reads,
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
-touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `runs`, `events`, `plot observations|timeline|fit|
+touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]|save EVENTS
+[REPORT]`, `select NAME|NUMBER`, `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
 `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,
 `jobs [ROOT]`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|

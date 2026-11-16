@@ -39,8 +39,15 @@ impl mantra_cli::Frontend for Capture {
 
 /// Runs `mantra model WORDS...` in process and returns what it printed.
 pub fn run_model_leaf(words: &[String]) -> Result<String, String> {
+    let mut argv = vec!["model".to_string()];
+    argv.extend(words.iter().cloned());
+    run_cli(&argv)
+}
+
+/// Runs `mantra WORDS...` in process, the CLI's own command, and returns what it printed.
+pub fn run_cli(words: &[String]) -> Result<String, String> {
     let capture = Capture::default();
-    let mut argv = vec!["mantra".to_string(), "model".to_string()];
+    let mut argv = vec!["mantra".to_string()];
     argv.extend(words.iter().cloned());
     // A refusal is one line here: the parser's usage block is folded into it.
     mantra_cli::run_args(argv, &capture).map_err(|e| {

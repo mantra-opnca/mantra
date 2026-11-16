@@ -95,6 +95,28 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
     }
     match entry {
         Opened::Bundle(b) => {
+            if let Some(cut) = &b.data_cut {
+                out.push(heading("Analysis data (the run's data cut)", theme));
+                out.push(kv("view", short_hash(&cut.view_id), KEY, theme));
+                for line in &cut.selection {
+                    out.push(kv("selection", line.clone(), KEY, theme));
+                }
+                out.push(kv(
+                    "effective",
+                    format!("{} records, {} subjects", cut.records, cut.subjects),
+                    KEY,
+                    theme,
+                ));
+                out.push(kv("digest", short_hash(&cut.digest), KEY, theme));
+                out.push(kv("revision", short_hash(&cut.revision_id), KEY, theme));
+                out.push(kv("analysis", short_hash(&cut.analysis_id), KEY, theme));
+                if app.subject.is_some() || app.x_window.is_some() {
+                    out.push(Line::from(Span::styled(
+                        "the subject and time window above filter the display only",
+                        theme.dim(),
+                    )));
+                }
+            }
             out.push(kv("command", b.manifest.command.clone(), KEY, theme));
             out.push(kv("created", b.manifest.created_at.clone(), KEY, theme));
             out.push(kv("engine", b.manifest.engine_version.clone(), KEY, theme));
@@ -205,6 +227,7 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
                 theme,
             ));
         }
+        Opened::Binding(b) => binding_lines(&mut out, b, app),
         Opened::Model(m) => {
             out.push(heading("Model", theme));
             if let Some(word) = app.draft_word() {
@@ -404,6 +427,155 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
         }
     }
     out
+}
+
+/// A data binding previewed: what was read, what it became, by which declared rules, and
+/// the source row of the record the strip is on. Nothing here is written until `bind save`.
+fn binding_lines(out: &mut Vec<Line<'static>>, b: &crate::open::BindingEntry, app: &App) {
+    let theme = &app.theme;
+    let report = &b.report;
+    if let Some((subject, row)) = app.strip_record().filter(|_| b.bound()) {
+        out.push(heading("Source row of the selected record", theme));
+        out.push(kv("subject", subject, KEY, theme));
+        out.push(kv(
+            "row",
+            format!("data row {row} (line {} of the file)", row + 2),
+            KEY,
+            theme,
+        ));
+        out.push(kv("header", b.header.clone(), KEY, theme));
+        if let Some(line) = b.rows.get(row as usize) {
+            out.push(kv("as written", line.clone(), KEY, theme));
+        }
+        if let Some(lineage) = b.lineage_of(row as usize) {
+            out.push(kv(
+                "became",
+                format!("{} canonical record(s)", lineage.canonical_indices.len()),
+                KEY,
+                theme,
+            ));
+            for derivation in &lineage.derivations {
+                out.push(Line::from(Span::styled(
+                    format!("  rule: {derivation}"),
+                    theme.dim(),
+                )));
+            }
+        }
+    }
+    out.push(heading("Binding (preview, nothing written)", theme));
+    out.push(kv(
+        "source",
+        b.source_path.display().to_string(),
+        KEY,
+        theme,
+    ));
+    out.push(kv(
+        "profile",
+        b.profile_path.display().to_string(),
+        KEY,
+        theme,
+    ));
+    if let Some(definitions) = &b.definitions_path {
+        out.push(kv(
+            "unit defs",
+            definitions.display().to_string(),
+            KEY,
+            theme,
+        ));
+    }
+    out.push(kv(
+        "source sha",
+        short_hash(&report.source_hash),
+        KEY,
+        theme,
+    ));
+    out.push(kv(
+        "profile sha",
+        short_hash(&report.profile_hash),
+        KEY,
+        theme,
+    ));
+    match &report.semantic_event_fingerprint {
+        Some(fingerprint) => out.push(kv("events", short_hash(fingerprint), KEY, theme)),
+        None => out.push(kv_styled(
+            "events",
+            theme.state_span(StateKind::Fail, "none: the binding failed"),
+            KEY,
+            theme,
+        )),
+    }
+    if !b.bound() {
+        out.push(heading("Refused", theme));
+        for diagnostic in &report.diagnostics {
+            out.push(Line::from(Span::styled(
+                diagnostic.message.clone(),
+                theme.state(StateKind::Fail),
+            )));
+        }
+        out.push(Line::from(Span::styled(
+            "fix the source or the profile, then `refresh` (r)",
+            theme.dim(),
+        )));
+        return;
+    }
+    out.push(heading("Records", theme));
+    out.push(kv(
+        "source rows",
+        report.source_record_count.to_string(),
+        KEY,
+        theme,
+    ));
+    out.push(kv(
+        "canonical",
+        report.canonical_record_count.to_string(),
+        KEY,
+        theme,
+    ));
+    for (state, count) in &report.state_counts {
+        out.push(kv(&format!("  {state}"), count.to_string(), KEY, theme));
+    }
+    out.push(kv("subjects", app.subjects().len().to_string(), KEY, theme));
+    out.push(heading("Units", theme));
+    for conversion in &report.conversions {
+        let rule = if conversion.source_unit == conversion.canonical_unit {
+            format!("{} (as written)", conversion.canonical_unit)
+        } else {
+            format!(
+                "{} -> {} x{}{}",
+                conversion.source_unit,
+                conversion.canonical_unit,
+                fmt_num(conversion.factor),
+                if conversion.declared.is_some() {
+                    " (declared)"
+                } else {
+                    ""
+                }
+            )
+        };
+        out.push(kv(
+            &conversion.quantity,
+            format!("{rule}, {} values", conversion.values_converted),
+            KEY,
+            theme,
+        ));
+    }
+    let mut covariates: std::collections::BTreeMap<&str, usize> = Default::default();
+    for entry in &report.covariate_lowering {
+        *covariates.entry(entry.covariate.as_str()).or_default() += 1;
+    }
+    let mut series: std::collections::BTreeMap<&str, usize> = Default::default();
+    for entry in &report.series_lowering {
+        *series.entry(entry.series.as_str()).or_default() += 1;
+    }
+    if !covariates.is_empty() || !series.is_empty() {
+        out.push(heading("Declared covariates and series", theme));
+        for (name, count) in covariates {
+            out.push(kv(name, format!("{count} values (covariate)"), KEY, theme));
+        }
+        for (name, count) in series {
+            out.push(kv(name, format!("{count} events (series)"), KEY, theme));
+        }
+    }
 }
 
 fn fit_lines(

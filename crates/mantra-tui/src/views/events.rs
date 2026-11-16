@@ -126,8 +126,8 @@ fn value_text(record: &EventRecord) -> String {
                 "{series} = {}",
                 value
                     .as_ref()
-                    .map(|v| format!("{v:?}"))
-                    .or_else(|| missing.clone())
+                    .map(declared_value)
+                    .or_else(|| missing.as_ref().map(|state| format!("missing: {state}")))
                     .unwrap_or_default()
             )
         }
@@ -140,8 +140,8 @@ fn value_text(record: &EventRecord) -> String {
                 "{covariate} = {}",
                 value
                     .as_ref()
-                    .map(|v| format!("{v:?}"))
-                    .or_else(|| missing.clone())
+                    .map(declared_value)
+                    .or_else(|| missing.as_ref().map(|state| format!("missing: {state}")))
                     .unwrap_or_default()
             )
         }
@@ -230,4 +230,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         });
     let mut state = TableState::default().with_selected(Some(cursor - start));
     frame.render_stateful_widget(table, area, &mut state);
+}
+
+/// A declared series or covariate value as it is written: the number, or the level's name.
+fn declared_value(value: &mantra_api::data::SeriesValue) -> String {
+    match value {
+        mantra_api::data::SeriesValue::Number(number) => number.to_string(),
+        mantra_api::data::SeriesValue::Level(level) => level.clone(),
+    }
 }

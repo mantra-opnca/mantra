@@ -74,6 +74,11 @@ fn artifact(entry: &Opened, index: usize, selected: bool, full: bool) -> Value {
             "verified": b.verification.valid,
         }),
         Opened::ModelEvents(m) => json!({ "model_semantic_hash": m.model_semantic_hash }),
+        Opened::Binding(b) => json!({
+            "source_hash": b.report.source_hash,
+            "profile_hash": b.report.profile_hash,
+            "semantic_event_fingerprint": b.report.semantic_event_fingerprint,
+        }),
         Opened::Model(m) => json!({
             "model_semantic_hash": m.model_semantic_hash,
             "compiles": m.compile_error.is_none(),

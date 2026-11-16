@@ -33,6 +33,20 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "bind",
+        title: "bind",
+        description: "preview a source CSV bound by its declared profile: records by state, units, the source row of every record; nothing is written until `bind save EVENTS [REPORT]`",
+        argument: Some("SOURCE.csv PROFILE [UNIT-DEFINITIONS] | save EVENTS [REPORT]"),
+        requires_argument: true,
+    },
+    CommandSpec {
+        id: "select",
+        title: "select",
+        description: "select an opened artifact by its name, a part of it, or its number in the run list; it only selects",
+        argument: Some("NAME|NUMBER"),
+        requires_argument: true,
+    },
+    CommandSpec {
         id: "runs",
         title: "runs",
         description: "focus the run list",
@@ -219,11 +233,39 @@ pub enum Availability {
     Unavailable(String),
 }
 
+/// What a suggestion row is: a command, an opened artifact (choosing it selects it and runs
+/// nothing else), or a path on disk (choosing it fills the path and runs nothing).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuggestionKind {
+    Command,
+    Artifact,
+    Path,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Suggestion {
     pub spec: CommandSpec,
     pub availability: Availability,
     pub score: u32,
+    pub kind: SuggestionKind,
+    /// The whole input the row fills in, where it is not a bare command.
+    pub fill: Option<String>,
+    /// What the row shows after its command word, where it is not a bare command.
+    pub detail: Option<String>,
+}
+
+impl Suggestion {
+    /// A row that fills `fill` under the command `id`.
+    pub fn filling(id: &str, kind: SuggestionKind, fill: String, detail: String) -> Option<Self> {
+        Some(Self {
+            spec: *spec(id)?,
+            availability: Availability::Available,
+            score: 0,
+            kind,
+            fill: Some(fill),
+            detail: Some(detail),
+        })
+    }
 }
 
 /// The palette's one-line editor and its ranked suggestions.
@@ -233,6 +275,9 @@ pub struct Palette {
     pub suggestions: Vec<Suggestion>,
     pub selected: usize,
     pub history: Vec<String>,
+    /// Rows beyond the commands, listed after them: opened artifacts and paths, set by the
+    /// workspace before each `refresh`.
+    pub extras: Vec<Suggestion>,
     matcher: Matcher,
 }
 
@@ -250,6 +295,7 @@ impl Palette {
             suggestions: Vec::new(),
             selected: 0,
             history: Vec::new(),
+            extras: Vec::new(),
             matcher: Matcher::new(Config::DEFAULT),
         }
     }
@@ -338,6 +384,9 @@ impl Palette {
                     spec: *spec,
                     availability: availability(spec.id),
                     score: 0,
+                    kind: SuggestionKind::Command,
+                    fill: None,
+                    detail: None,
                 })
                 .collect()
         } else {
@@ -350,6 +399,9 @@ impl Palette {
                     spec: *spec,
                     availability: availability(spec.id),
                     score,
+                    kind: SuggestionKind::Command,
+                    fill: None,
+                    detail: None,
                 })
                 .collect()
         };
@@ -374,6 +426,7 @@ impl Palette {
                 suggestions.insert(0, exact);
             }
         }
+        suggestions.extend(self.extras.iter().cloned());
         self.suggestions = suggestions;
         if self.selected >= self.suggestions.len() {
             self.selected = 0;
@@ -400,14 +453,27 @@ impl Palette {
             && self
                 .suggestions
                 .get(self.selected)
-                .is_some_and(|s| s.spec.id != word)
+                .is_some_and(|s| match &s.fill {
+                    Some(fill) => fill != &self.input,
+                    None => s.spec.id != word,
+                })
+    }
+
+    /// The kind of the highlighted row.
+    pub fn selected_kind(&self) -> Option<SuggestionKind> {
+        self.suggestions.get(self.selected).map(|s| s.kind)
     }
 
     /// Fills the input with the highlighted command: its id in place of the typed word, the
     /// typed argument kept, and one space after a command that takes an argument and has none
     /// yet. Returns the command filled in.
     pub fn complete(&mut self) -> Option<CommandSpec> {
-        let spec = self.suggestions.get(self.selected)?.spec;
+        let selected = self.suggestions.get(self.selected)?;
+        let spec = selected.spec;
+        if let Some(fill) = selected.fill.clone() {
+            self.set(&fill);
+            return Some(spec);
+        }
         let (_, argument) = self.parsed();
         let text = if argument.is_empty() {
             if spec.argument.is_some() {
