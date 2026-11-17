@@ -294,6 +294,7 @@ pub(crate) fn absorption_phase_times(
     model: &ExecutableModelPlan,
     scenario: &SubjectEvents,
     absorption_values: &[mantra_model::ForwardValue],
+    context: Option<&crate::dose_events::DoseContext<mantra_model::ForwardValue>>,
 ) -> Result<Vec<f64>> {
     let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
         return Ok(Vec::new());
@@ -301,6 +302,9 @@ pub(crate) fn absorption_phase_times(
     let MammillaryDosing::Absorption { model: absorption } = &kernel.dosing else {
         return Ok(Vec::new());
     };
+    let block = model
+        .model
+        .dose_sources_for(mantra_model::DoseRoute::Extravascular);
     let mut times = Vec::new();
     for record in &scenario.events {
         let EventKind::Dose {
@@ -324,11 +328,29 @@ pub(crate) fn absorption_phase_times(
             bioavailability: bioavailability
                 .map(|v| mantra_model::ForwardValue::constant(v, dimension)),
         };
-        let mut evaluate = |_: &mantra_model::SemanticId| -> Result<mantra_model::ForwardValue> {
-            Err(MantraError::Unsupported(
-                "an event-scoped absorption dose source has no known phase times without running the kernel"
-                    .into(),
-            ))
+        let mut evaluate = |id: &mantra_model::SemanticId| -> Result<mantra_model::ForwardValue> {
+            // A parameter the `dose_values` block names (issue #197) is resolved through the
+            // dose context; one that reads the state is not known without running the kernel.
+            match context {
+                Some(context) if !model.event_scoped_parameters.contains(id) => {
+                    crate::dose_events::DoseContext::<mantra_model::ForwardValue>::refuse_clocks(
+                        model,
+                        "the absorption phase-time cut list",
+                    )?;
+                    context.evaluate(
+                        model,
+                        id,
+                        &std::collections::BTreeMap::new(),
+                        record.time,
+                        &std::collections::BTreeMap::new(),
+                    )
+                }
+                _ => Err(MantraError::Unsupported(
+                    "an event-scoped absorption dose source has no known phase times without \
+running the kernel"
+                        .into(),
+                )),
+            }
         };
         let mut cursor = SourceCursor {
             individual: absorption_values,
@@ -336,8 +358,9 @@ pub(crate) fn absorption_phase_times(
             dimension,
             event_scoped: &kernel.event_scoped_absorption,
             evaluate: &mut evaluate,
+            recorded_row: Some(record.source_row),
         };
-        let resolved = resolve_dose(absorption, &mut cursor, &event, record.time)?;
+        let resolved = resolve_dose(absorption, &mut cursor, &event, record.time, &block)?;
         times.push(record.time);
         times.extend(
             resolved
@@ -363,10 +386,66 @@ struct SourceCursor<'a, T: DualNumber> {
     /// `individual`, resolved through `evaluate`.
     event_scoped: &'a std::collections::BTreeSet<mantra_model::SemanticId>,
     evaluate: &'a mut dyn FnMut(&mantra_model::SemanticId) -> Result<T>,
+    /// The dose record's source row when `event` holds what the record itself carries: a slot
+    /// the submodel sources from a literal or a parameter is then refused where the record also
+    /// carries a value, as the top-level block's are (issue #197; a quantity has one source and
+    /// no precedence). `None` for the synthetic event a complex administration's split hands its
+    /// submodel share.
+    recorded_row: Option<usize>,
 }
 
 impl<T: DualNumber> SourceCursor<'_, T> {
+    fn refuse_recorded(
+        &self,
+        source: &DoseValueSource,
+        event: Option<&T>,
+        name: &str,
+    ) -> Result<()> {
+        if let (
+            Some(row),
+            Some(_),
+            DoseValueSource::Individual { .. } | DoseValueSource::Literal { .. },
+        ) = (self.recorded_row, event, source)
+        {
+            return Err(MantraError::Validation(format!(
+                "dose at source row {row} carries a recorded {name}, but the absorption model \
+declares its own {name} source; a quantity has exactly one source and there is no override \
+precedence"
+            )));
+        }
+        Ok(())
+    }
+
+    /// A slot sourced by the model's `dose_values` block rather than by the submodel (the
+    /// transit submodel's amount and lag, issue #197): a parameter is evaluated through the dose
+    /// context, never read from the submodel's own layout.
+    fn resolve_block(
+        &mut self,
+        source: Option<&DoseValueSource>,
+        event: Option<&T>,
+        name: &str,
+    ) -> Result<Option<T>> {
+        let value = match source {
+            None | Some(DoseValueSource::Event) => return Ok(event.cloned()),
+            Some(source) => {
+                if let (Some(row), Some(_)) = (self.recorded_row, event) {
+                    return Err(MantraError::Validation(format!(
+                        "dose at source row {row} carries a recorded {name}, but the model \
+declares dose_values.{name}; a quantity has exactly one source and there is no override precedence"
+                    )));
+                }
+                match source {
+                    DoseValueSource::Individual { id } => (self.evaluate)(id)?,
+                    DoseValueSource::Literal { value } => T::constant(*value, self.dimension),
+                    DoseValueSource::Event => unreachable!("handled above"),
+                }
+            }
+        };
+        Ok(Some(value))
+    }
+
     fn resolve(&mut self, source: &DoseValueSource, event: Option<&T>, name: &str) -> Result<T> {
+        self.refuse_recorded(source, event, name)?;
         let value = match source {
             DoseValueSource::Event => event.cloned().ok_or_else(|| {
                 MantraError::Validation(format!(
@@ -415,6 +494,7 @@ fn resolve_dose<T: DualNumber>(
     cursor: &mut SourceCursor<'_, T>,
     event: &EventValues<T>,
     time: f64,
+    block: &mantra_model::DoseValueSources,
 ) -> Result<ResolvedDose<T>> {
     let dimension = cursor.dimension;
     let model = match absorption {
@@ -423,9 +503,9 @@ fn resolve_dose<T: DualNumber>(
             n,
             bioavailability,
         } => {
-            // The transit submodel declares no amount or lag (issue #171): a dose's own record
-            // supplies them, as for `transit_absorption_linear`'s static path, and a transit
-            // input has no rate or duration of a dose.
+            // The transit submodel declares no amount or lag (issue #171): the dose's own record
+            // supplies them, or the model's `dose_values` block does (issue #197), exactly as for
+            // `transit_absorption_linear`; a transit input has no rate or duration of a dose.
             if event.rate.is_some() || event.duration.is_some() {
                 return Err(MantraError::Validation(
                     "a transit absorption input has no finite-duration form: the dose records a \
@@ -433,12 +513,29 @@ rate or duration"
                         .into(),
                 ));
             }
-            let amount =
-                cursor.resolve(&DoseValueSource::Event, event.amount.as_ref(), "amount")?;
-            let lag = match &event.lag {
-                Some(lag) => cursor.resolve(&DoseValueSource::Event, Some(lag), "lag")?,
-                None => T::constant(0.0, dimension),
-            };
+            let amount = cursor
+                .resolve_block(block.amount.as_ref(), event.amount.as_ref(), "amount")?
+                .ok_or_else(|| {
+                    MantraError::Validation(
+                        "dose field amount is declared event-supplied but is missing".into(),
+                    )
+                })?;
+            let lag = cursor
+                .resolve_block(block.lag.as_ref(), event.lag.as_ref(), "lag")?
+                .unwrap_or_else(|| T::constant(0.0, dimension));
+            for (name, value) in [("amount", &amount), ("lag", &lag)] {
+                let admissible = value.value().is_finite()
+                    && if name == "amount" {
+                        value.value() > 0.0
+                    } else {
+                        value.value() >= 0.0
+                    };
+                if !admissible {
+                    return Err(MantraError::Validation(format!(
+                        "resolved dose {name} is outside its admissible domain"
+                    )));
+                }
+            }
             let individual =
                 |id: &mantra_model::SemanticId| DoseValueSource::Individual { id: id.clone() };
             let ktr = cursor.resolve(&individual(rate), None, "rate")?;
@@ -1842,8 +1939,16 @@ sources"
             dimension,
             event_scoped: &no_event_scoped,
             evaluate: &mut evaluate,
+            recorded_row: None,
         };
-        let mut dose = resolve_dose(submodel, &mut cursor, &event, arrival.value)?;
+        // The dose's own `dose_values` were resolved before the split; the share has none.
+        let mut dose = resolve_dose(
+            submodel,
+            &mut cursor,
+            &event,
+            arrival.value,
+            &mantra_model::DoseValueSources::default(),
+        )?;
         if let Some(moved) = &arrival.dual {
             dose.model
                 .shift_lags(&moved.subtract(&T::constant(moved.value(), dimension)));
@@ -2604,6 +2709,17 @@ fn resolve_history_entry<T: DualNumber>(
             model,
             "the mammillary complex-dosing split",
         )?;
+        // Only a parameter that reads the state needs the pre-dose amounts; a `dose_values`
+        // source that does not (issue #197) evaluates against none.
+        if !model.event_scoped_parameters.contains(id) {
+            return context.evaluate(
+                model,
+                id,
+                &std::collections::BTreeMap::new(),
+                record.time,
+                &std::collections::BTreeMap::new(),
+            );
+        }
         if amounts.is_none() {
             amounts = Some(pre_dose_amounts(
                 absorption,
@@ -2628,8 +2744,12 @@ fn resolve_history_entry<T: DualNumber>(
         dimension: disposition.central_clearance.dimension(),
         event_scoped: &kernel.event_scoped_absorption,
         evaluate: &mut evaluate,
+        recorded_row: Some(record.source_row),
     };
-    let mut dose = resolve_dose(absorption, &mut cursor, &event, record.time)?;
+    let block = model
+        .model
+        .dose_sources_for(mantra_model::DoseRoute::Extravascular);
+    let mut dose = resolve_dose(absorption, &mut cursor, &event, record.time, &block)?;
     if let Some(moved) = &dose_time.dual {
         dose.model
             .shift_lags(&moved.subtract(&T::constant(moved.value(), dimension)));
@@ -3008,11 +3128,17 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     }
                 ) =>
             {
+                // Under a drive the dose's own (occasion, period) context resolves it, as the
+                // scheduler resolves every other kernel's doses (issue #197).
+                let context = match occasion.as_ref() {
+                    Some(drive) => drive.contexts.of(group, period),
+                    None => dose_context,
+                };
                 let entry = resolve_history_entry(
                     model,
                     absorption,
                     kernel,
-                    dose_context,
+                    context,
                     &absorption_values,
                     record,
                     &step.time,
@@ -3026,33 +3152,38 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             }
             (_, slot) => slot,
         };
-        let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
-            occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
-        let Some(slot) = source.settle(group, contexts, step_slot, &step.time, &mut || {
-            if let Some(absorption) = absorption {
-                // An absorption model's amounts include its dose history: each disposition
-                // compartment as a prediction sees it, plus the absorption stages (issue #99).
-                // A failure leaves the map empty, so the reading parameter reports an
-                // unresolved `State` reference.
-                return pre_dose_amounts(
-                    absorption,
-                    &state,
-                    &dose_histories,
-                    step.time.value,
-                    &disposition,
-                    &compartment_names,
-                )
-                .unwrap_or_default();
-            }
-            let mut amounts = std::collections::BTreeMap::new();
-            for (name, amount) in compartment_names
-                .iter()
-                .zip(state.compartments.iter().chain(state.depot_amounts.iter()))
-            {
-                amounts.insert(mantra_model::SemanticId(name.clone()), amount.clone());
-            }
-            amounts
-        })?
+        let contexts = occasion.as_ref().map(|drive| &drive.contexts);
+        let Some(slot) = source.settle(
+            (group, period),
+            contexts,
+            step_slot,
+            &step.time,
+            &mut || {
+                if let Some(absorption) = absorption {
+                    // An absorption model's amounts include its dose history: each disposition
+                    // compartment as a prediction sees it, plus the absorption stages (issue #99).
+                    // A failure leaves the map empty, so the reading parameter reports an
+                    // unresolved `State` reference.
+                    return pre_dose_amounts(
+                        absorption,
+                        &state,
+                        &dose_histories,
+                        step.time.value,
+                        &disposition,
+                        &compartment_names,
+                    )
+                    .unwrap_or_default();
+                }
+                let mut amounts = std::collections::BTreeMap::new();
+                for (name, amount) in compartment_names
+                    .iter()
+                    .zip(state.compartments.iter().chain(state.depot_amounts.iter()))
+                {
+                    amounts.insert(mantra_model::SemanticId(name.clone()), amount.clone());
+                }
+                amounts
+            },
+        )?
         else {
             continue;
         };

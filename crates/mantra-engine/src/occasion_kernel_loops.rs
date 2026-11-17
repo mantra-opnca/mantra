@@ -40,8 +40,8 @@ use crate::carrier::{
 };
 use crate::dose_events::{self, DoseContext};
 use crate::occasions::{
-    group_dose_contexts, kappa_slot_map, period_slot_map_with_group, OccasionDrive,
-    SubjectOccasionSchedule, SubjectPeriodSchedule,
+    period_slot_map_with_group, DoseContexts, OccasionDrive, SubjectOccasionSchedule,
+    SubjectPeriodSchedule,
 };
 use crate::ode::{OccasionSecondOrderPass, OccasionSecondOrderRecord};
 use crate::Prediction;
@@ -59,8 +59,9 @@ pub(crate) trait LatentSeeder<T: DualNumber> {
         period: usize,
         time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<T>>>;
-    /// The dose-resolution context of an occasion group (`None` without `dose_values`).
-    fn context(&self, group: usize) -> Result<Option<DoseContext<T>>>;
+    /// The dose-resolution context of an (occasion group, period group) pair (`None` without
+    /// `dose_values`): a dose is resolved under its nominal record's pair (issue #197).
+    fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<T>>>;
     /// A zero at the subject's width: the placeholder a loop's own parameters start from before the
     /// drive seeds the first pair.
     fn zero(&self) -> T;
@@ -85,8 +86,8 @@ impl<T: DualNumber, S: LatentSeeder<T> + ?Sized> LatentSeeder<T> for &S {
         (**self).baseline(group, period, time)
     }
 
-    fn context(&self, group: usize) -> Result<Option<DoseContext<T>>> {
-        (**self).context(group)
+    fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<T>>> {
+        (**self).context(group, period)
     }
 
     fn zero(&self) -> T {
@@ -130,8 +131,8 @@ impl<S: LatentSeeder<SecondOrderDual>, C: SecondOrderCarrier> LatentSeeder<C> fo
         Ok(lower_initial(self.seeder.baseline(group, period, time)?))
     }
 
-    fn context(&self, group: usize) -> Result<Option<DoseContext<C>>> {
-        Ok(self.seeder.context(group)?.map(lower_dose_context))
+    fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<C>>> {
+        Ok(self.seeder.context(group, period)?.map(lower_dose_context))
     }
 
     fn zero(&self) -> C {
@@ -193,14 +194,12 @@ impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
             )
     }
 
-    fn context(&self, group: usize) -> Result<Option<DoseContext<ForwardValue>>> {
+    fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<ForwardValue>>> {
         if !self.model.resolves_doses_at_execution() {
             return Ok(None);
         }
-        let l = &self.latents;
-        let (fixed, random) =
-            self.model
-                .seeds_with_latents_value(l.eta, l.kappa(group), l.period(0), l.group)?;
+        // The pair's own seeds, exactly the kernel's (issue #197: a period's effects included).
+        let (fixed, random) = self.maps(group, period)?;
         Ok(Some(DoseContext::new(fixed, random, 0)))
     }
 
@@ -297,21 +296,14 @@ impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
             .collect())
     }
 
-    fn context(&self, group: usize) -> Result<Option<DoseContext<SecondOrderDual>>> {
-        let slots = kappa_slot_map(
-            group,
-            self.fixed_dim,
-            self.model.eta_dimension(),
-            self.model.kappa_dimension(),
-        );
-        dose_events::styles::occasion_second_order(
-            self.model,
-            self.latents.eta,
-            self.latents.kappa(group),
-            self.fixed_dim > 0,
-            self.width,
-            |dual| dual.embed(&slots, self.width),
-        )
+    fn context(&self, group: usize, period: usize) -> Result<Option<DoseContext<SecondOrderDual>>> {
+        if !self.model.resolves_doses_at_execution() {
+            return Ok(None);
+        }
+        // The pair's own seeds at the subject's width, exactly the kernel's (issue #197: a
+        // period's and a group's effects included, each at its own slots).
+        let (fixed, random) = self.maps(group, period)?;
+        Ok(Some(DoseContext::new(fixed, random, self.width)))
     }
 
     fn zero(&self) -> SecondOrderDual {
@@ -328,15 +320,7 @@ fn drive<'s, T: DualNumber, P>(
     seeder: &'s dyn LatentSeeder<T>,
     to_params: impl Fn(&ExecutableModelPlan, &Maps<T>) -> Result<P> + 's,
 ) -> Result<OccasionDrive<'s, T, P>> {
-    if model.resolves_doses_at_execution() && model.period_dimension() > 0 {
-        return Err(MantraError::Unsupported(
-            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
-together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
-per occasion group, not per (occasion, period) pair"
-                .into(),
-        ));
-    }
-    let contexts = group_dose_contexts(schedule.group_count(), |g| seeder.context(g))?;
+    let contexts = DoseContexts::build(schedule, period_schedule, |g, p| seeder.context(g, p))?;
     Ok(OccasionDrive {
         schedule,
         period_schedule,
@@ -666,7 +650,7 @@ impl<T: DualNumber> LatentSeeder<T> for LumpedSeeder<'_, T> {
         (self.baseline)(group, time)
     }
 
-    fn context(&self, group: usize) -> Result<Option<DoseContext<T>>> {
+    fn context(&self, group: usize, _period: usize) -> Result<Option<DoseContext<T>>> {
         (self.context)(group)
     }
 

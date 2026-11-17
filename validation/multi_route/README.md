@@ -69,6 +69,12 @@ every declared route accepts exactly the shapes its row shows, and the Michaelis
 zero-order-elimination kernels, which are closed-form and bolus-only, keep rejecting every other
 route explicitly.
 
+One legacy cell changed on purpose under issue #197: the `k0ka` absorption model sources its own
+rate (`KA_i`) and duration, so the matrix's finite extravascular dose, which records a rate, used to
+be accepted only because the record's rate was silently ignored. A submodel slot sourced from a
+literal or a parameter now refuses a record that carries the same quantity, as the `dose_values`
+block's slots always have (`no override precedence`), so that cell is a `Validation` refusal.
+
 ## Absolute bioavailability from a crossover (primary evidence)
 
 Each subject receives an intravenous bolus, a washout, then an oral dose. The generator is

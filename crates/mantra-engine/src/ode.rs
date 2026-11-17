@@ -5521,14 +5521,6 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                 .into(),
         ));
     }
-    if s > 0 && model.resolves_doses_at_execution() {
-        return Err(MantraError::Unsupported(
-            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
-together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
-per occasion group, not per (occasion, period) pair"
-                .into(),
-        ));
-    }
     let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
     let expected = q + r * k + s * m;
     if latent.len() != expected {
@@ -5625,18 +5617,18 @@ per occasion group, not per (occasion, period) pair"
     };
 
     // A model with `dose_values` keeps each dose at its nominal time and resolves its bolus against
-    // the pre-dose amounts under the parameters of the dose's own occasion group (issue #99). Dose
-    // contexts are keyed by occasion group only — safe because the guard above rejects a model
-    // that both resolves doses at execution time and declares a period block.
+    // the pre-dose amounts under the parameters of the dose's own (occasion group, period group)
+    // pair (issues #99, #197).
     let lowered = crate::occasions::grouped_execution_stream(model, subject, schedule)?;
     let periods = crate::occasions::period_groups_for_stream(&lowered, subject, period_schedule)?;
-    let contexts = crate::occasions::group_dose_contexts(k, |group| {
-        Ok(crate::dose_events::styles::seeded(
-            model,
-            &fixed,
-            &seed_random(group, 0),
-        ))
-    })?;
+    let contexts =
+        crate::occasions::DoseContexts::build(schedule, period_schedule, |group, period| {
+            Ok(crate::dose_events::styles::seeded(
+                model,
+                &fixed,
+                &seed_random(group, period),
+            ))
+        })?;
     let mut scheduler =
         crate::dose_events::EventScheduler::<ForwardValue>::for_groups(model, &lowered.events);
     let mut active_group = lowered.groups.first().copied().unwrap_or(0);
@@ -5813,8 +5805,8 @@ per occasion group, not per (occasion, period) pair"
                 record,
                 Some(crate::dose_events::DoseSite {
                     scheduler: &mut scheduler,
-                    group: active_group,
-                    context: contexts.get(active_group).and_then(Option::as_ref),
+                    group: contexts.key(active_group, active_period_group),
+                    context: contexts.of(active_group, active_period_group),
                 }),
                 None,
             )?;
@@ -10844,19 +10836,18 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             random
         };
 
-    // Each group's dose context is seeded exactly like the group's own `random` map, already at
-    // this pass's global width (issue #99). Dose contexts are keyed by occasion group only, safe
-    // because this function's caller rejects a model that both resolves doses at execution time
-    // and declares a period block.
+    // Each (occasion, period) pair's dose context is seeded exactly like the pair's own `random`
+    // map, already at this pass's global width (issues #99, #197).
     let lowered = crate::occasions::grouped_execution_stream(model, subject, schedule)?;
     let periods = crate::occasions::period_groups_for_stream(&lowered, subject, period_schedule)?;
-    let contexts = crate::occasions::group_dose_contexts(k, |group| {
-        Ok(crate::dose_events::styles::seeded(
-            model,
-            &fixed,
-            &seed_random(group, 0),
-        ))
-    })?;
+    let contexts =
+        crate::occasions::DoseContexts::build(schedule, period_schedule, |group, period| {
+            Ok(crate::dose_events::styles::seeded(
+                model,
+                &fixed,
+                &seed_random(group, period),
+            ))
+        })?;
     let mut scheduler =
         crate::dose_events::EventScheduler::<SecondOrderDual>::for_groups(model, &lowered.events);
     let mut active_group = lowered.groups.first().copied().unwrap_or(0);
@@ -11144,8 +11135,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 let action = crate::dose_events::resolve_immediate_in(
                     crate::dose_events::DoseSite {
                         scheduler: &mut scheduler,
-                        group: active_group,
-                        context: contexts.get(active_group).and_then(Option::as_ref),
+                        group: contexts.key(active_group, active_period_group),
+                        context: contexts.of(active_group, active_period_group),
                     },
                     record,
                     &mut || {

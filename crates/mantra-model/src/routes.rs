@@ -75,9 +75,15 @@ pub enum MammillaryExtravascularRoute {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dose_values: Option<DoseValueSources>,
     },
-    /// A closed-form absorption submodel; it owns amount, rate, duration, lag and
-    /// bioavailability sources itself, so the route carries no `dose_values`.
-    Absorption { model: AbsorptionModel },
+    /// A closed-form absorption submodel. Every submodel but `transit` declares its amount, rate,
+    /// duration, lag and bioavailability sources itself, so a route-scoped `dose_values` may name
+    /// none of them; the `transit` submodel declares neither an amount nor a lag, which
+    /// `dose_values` may source exactly as for `transit_absorption_linear` (issue #197).
+    Absorption {
+        model: AbsorptionModel,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dose_values: Option<DoseValueSources>,
+    },
     /// Depots and an absorption submodel sharing each dose (issue #171), exactly as the
     /// `complex` dosing mode. The dose's own amount, bioavailability and lag may be sourced by
     /// the route-scoped `dose_values`; every share receives its fraction of `amount * F`.

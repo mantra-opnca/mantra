@@ -178,14 +178,19 @@ one_compartment_zero_order_elimination component"
             }
         }
         time = step.time.clone();
-        let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
-            occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
-        let Some(slot) = source.settle(group, contexts, step.slot, &step.time, &mut || {
-            std::collections::BTreeMap::from([(
-                mantra_model::SemanticId("central".into()),
-                central.clone(),
-            )])
-        })?
+        let contexts = occasion.as_ref().map(|drive| &drive.contexts);
+        let Some(slot) = source.settle(
+            (group, period),
+            contexts,
+            step.slot,
+            &step.time,
+            &mut || {
+                std::collections::BTreeMap::from([(
+                    mantra_model::SemanticId("central".into()),
+                    central.clone(),
+                )])
+            },
+        )?
         else {
             continue;
         };

@@ -4481,7 +4481,10 @@ not cut at"
         .with_covariates(&active_covariates.numeric)?
         .with_categorical_covariates(&active_covariates.categorical)?;
     let (_, _, _, _, absorption_values) = mammillary::unpack(bound.mammillary_values(eta)?, kernel);
-    mammillary::absorption_phase_times(model, scenario, &absorption_values)
+    // A `dose_values` source of a transit submodel's amount or lag (issue #197) evaluates under
+    // the covariates bound above.
+    let context = dose_events::styles::value_style(&bound, eta);
+    mammillary::absorption_phase_times(&bound, scenario, &absorption_values, context.as_ref())
 }
 
 fn evaluate_probes_mammillary(

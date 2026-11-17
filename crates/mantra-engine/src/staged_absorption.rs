@@ -259,8 +259,8 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             })?;
         }
         let Some(slot) = source.settle(
-            group,
-            &occasion.contexts,
+            (group, period),
+            Some(&occasion.contexts),
             step.slot,
             &step.time,
             &mut || readable_amounts(model, &amounts, stages),

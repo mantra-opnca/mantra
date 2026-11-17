@@ -809,15 +809,20 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
                 initial = model.initial_state_forward(&fixed, &random, dim, start)?;
             }
         }
-        let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
-            occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
-        let Some(slot) = source.settle(group, contexts, step.slot, &step.time, &mut || {
-            compartments
-                .iter()
-                .cloned()
-                .zip(amounts.iter().cloned())
-                .collect()
-        })?
+        let contexts = occasion.as_ref().map(|drive| &drive.contexts);
+        let Some(slot) = source.settle(
+            (group, period),
+            contexts,
+            step.slot,
+            &step.time,
+            &mut || {
+                compartments
+                    .iter()
+                    .cloned()
+                    .zip(amounts.iter().cloned())
+                    .collect()
+            },
+        )?
         else {
             continue;
         };

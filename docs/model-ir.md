@@ -874,9 +874,15 @@ and `generic_ode` — where it is limited to instantaneous **bolus magnitude** (
 `bioavailability`; a model-sourced `lag`, `rate` or `duration` is a compile error because it would
 change event timing or the infusion terms inside the right-hand side, and the value, first-, second- and
 higher-order forward paths resolve it while the checkpointed adjoint and directional paths reject it with
-a path-named error). It cannot be combined with a `mammillary_linear` `absorption` model, which already
-declares every slot itself; a `transit_absorption_linear` component takes only `amount` and `lag` there
-(its bioavailability is the transit model's own field). The absorption models' *own* dose values
+a path-named error). Beside a `mammillary_linear` `absorption` model it may source only the slots the
+submodel does not declare (issue #197): none for `first_order`, `zero_order`, `parallel`, `k0ka` and
+`k0ka_star`, which declare every slot themselves (a quantity has one declaration, never a precedence between
+two; this refusal is the decided answer, not a gap), and `amount` and `lag` for the `transit` submodel,
+exactly as a `transit_absorption_linear` component takes only `amount` and `lag` there (its bioavailability
+is the transit model's own field). A route set's extravascular `absorption` route carries the same block as
+its route-scoped `dose_values`. A submodel slot sourced from `individual` or `literal` beside a record that
+carries the same quantity is refused as the block's are (`no override precedence`); it used to take the
+model's value and ignore the record's. The absorption models' *own* dose values
 (`first_order`, `zero_order`, `parallel`, `k0ka`, `k0ka_star`: amount, rate, duration, lag, bioavailability,
 pathway fractions; and the transit model's `bioavailability`) may name an event-scoped parameter, resolved
 once per dose (below).

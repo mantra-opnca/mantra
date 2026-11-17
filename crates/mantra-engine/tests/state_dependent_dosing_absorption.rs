@@ -1783,6 +1783,141 @@ fn a_recorded_amount_for_a_model_sourced_transit_amount_is_an_error_not_a_merge(
 }
 
 // --------------------------------------------------------------------------------------------
+// mammillary_linear's transit submodel with model-sourced amount and lag (issue #197)
+// --------------------------------------------------------------------------------------------
+
+/// `kind`'s model with its `transit_absorption_linear` component rewritten as a
+/// `mammillary_linear` whose `absorption` dosing is the same transit submodel. `routed` declares
+/// it as a route set's extravascular `absorption` route, the model-level `dose_values` moved onto
+/// the route.
+fn mammillary_transit_document(kind: Transit, routed: bool) -> Value {
+    let mut document = kind.document();
+    let scientific = &mut document["scientific_model"];
+    let component = scientific["components"][0].take();
+    let dose_values = scientific.as_object_mut().unwrap().remove("dose_values");
+    let mut dosing = json!({"mode": "absorption", "model": component["absorption"].clone()});
+    if routed {
+        let mut route = json!({"kind": "absorption", "model": component["absorption"].clone()});
+        if let Some(values) = &dose_values {
+            route["dose_values"] = values.clone();
+        }
+        dosing = json!({"mode": "routes", "extravascular": route});
+    } else if let Some(values) = dose_values {
+        scientific["dose_values"] = values;
+    }
+    scientific["components"][0] = json!({
+        "kind": "mammillary_linear", "id": "PK",
+        "central_clearance": component["central_clearance"],
+        "central_volume": component["central_volume"],
+        "peripherals": component["peripherals"],
+        "dosing": dosing});
+    document
+}
+
+#[test]
+fn a_mammillary_transit_submodel_takes_model_sourced_amount_and_lag_like_the_transit_kernel() {
+    // The independent transit oracle (an explicit chain or a quadrature of the Gamma input)
+    // against the mammillary kernel's own transit-submodel history, legacy and route-set forms.
+    for kind in TRANSITS {
+        let subject = kind.subject();
+        let expected = transit_oracle(kind, &ETA, None);
+        for routed in [false, true] {
+            let plan = plan(&mammillary_transit_document(kind, routed));
+            let actual = values(&plan, &subject, &ETA);
+            assert_eq!(actual.len(), expected.len());
+            for (index, (a, (time, reads))) in actual.iter().zip(&expected).enumerate() {
+                assert_close(
+                    *a,
+                    reads.central / V,
+                    5e-6,
+                    &format!(
+                        "mammillary {} (routed {routed}) prediction at t = {time} (record {index})",
+                        transit_name(kind)
+                    ),
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_mammillary_transit_submodels_model_sourced_lag_and_amount_carry_their_sensitivities() {
+    let solver = GenericOdeSolverPolicy::default();
+    for kind in [Transit::Chain3, Transit::Savic] {
+        let plan = plan(&mammillary_transit_document(kind, false));
+        let subject = kind.subject();
+        let first = simulate_subject_with_sensitivities(&plan, &subject, &ETA, solver).unwrap();
+        let second =
+            simulate_subject_with_second_order_sensitivities(&plan, &subject, &ETA, solver)
+                .unwrap();
+        let value_path = |x: &[f64]| values(&plan, &subject, x);
+        for index in 0..ETA.len() {
+            let fd = central_difference(&value_path, &ETA, index, 1e-6);
+            for (record, expected) in fd.iter().enumerate() {
+                let got = first[record].eta_derivatives[index];
+                assert!(
+                    (got - expected).abs() < 5e-6 * (1.0 + expected.abs()),
+                    "mammillary {}: d prediction[{record}]/d eta[{index}]: got {got}, fd {expected}",
+                    transit_name(kind)
+                );
+                assert!(
+                    (second[record].eta_gradient[index] - got).abs() < 1e-9 * (1.0 + got.abs()),
+                    "mammillary {}: second-order gradient disagrees with first order",
+                    transit_name(kind)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_mammillary_transit_submodel_takes_only_amount_and_lag_from_dose_values() {
+    for routed in [false, true] {
+        let mut document = mammillary_transit_document(Transit::Savic, routed);
+        let block = json!({"lag": source_individual("LAG_i"),
+                           "bioavailability": source_individual("F_i")});
+        if routed {
+            document["scientific_model"]["components"][0]["dosing"]["extravascular"]
+                ["dose_values"] = block;
+        } else {
+            document["scientific_model"]["dose_values"] = block;
+        }
+        let error = compile(&document).unwrap_err();
+        assert!(error.contains("dose_values.bioavailability"), "{error}");
+        assert!(error.contains("own absorption model"), "{error}");
+        assert!(error.contains("only amount and lag"), "{error}");
+    }
+}
+
+#[test]
+fn a_recorded_value_beside_a_model_sourced_absorption_slot_is_an_error_not_a_merge() {
+    // The `dose_values` block's amount on the transit submodel...
+    let plan_transit = plan(&mammillary_transit_document(Transit::Chain3, false));
+    let error = simulate_subject(
+        &plan_transit,
+        &subject(true, None),
+        &ETA,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("no override precedence"), "{error}");
+    // ...and a slot the submodel declares itself (the zero-order amount), which used to take the
+    // model's value and ignore the record's silently.
+    let plan_zero = plan(&Scenario::ZeroOrderDuration.document());
+    let error = simulate_subject(
+        &plan_zero,
+        &subject(true, None),
+        &ETA,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("declares its own amount"), "{error}");
+    assert!(error.contains("no override precedence"), "{error}");
+}
+
+// --------------------------------------------------------------------------------------------
 // Boundaries, joint derivatives, exactness, rejected entry points
 // --------------------------------------------------------------------------------------------
 

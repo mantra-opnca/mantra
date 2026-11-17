@@ -1183,17 +1183,19 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         Ok(Some((step, group)))
     }
 
-    /// Resolves the popped step against the dose context of its own group.
+    /// Resolves the popped step against the dose context of its own (occasion group, period
+    /// group) pair (issue #197).
     pub fn settle(
         &mut self,
-        group: usize,
-        contexts: &[Option<crate::dose_events::DoseContext<T>>],
+        (group, period): (usize, usize),
+        contexts: &DoseContexts<T>,
         slot: crate::dose_events::Slot<'a, T>,
         time: &crate::dose_events::EventTime<T>,
         state: &mut dyn FnMut() -> BTreeMap<mantra_model::SemanticId, T>,
     ) -> Result<Option<crate::dose_events::Slot<'a, T>>> {
-        let context = contexts.get(group).and_then(Option::as_ref);
-        self.scheduler.settle_in(group, context, slot, time, state)
+        let key = contexts.key(group, period);
+        self.scheduler
+            .settle_in(key, contexts.get(key), slot, time, state)
     }
 }
 
@@ -1214,7 +1216,7 @@ pub(crate) type BaselineFn<'s, T> =
 pub(crate) struct OccasionDrive<'s, T: mantra_model::DualNumber, P> {
     pub schedule: &'s SubjectOccasionSchedule,
     pub period_schedule: Option<&'s SubjectPeriodSchedule>,
-    pub contexts: Vec<Option<crate::dose_events::DoseContext<T>>>,
+    pub contexts: DoseContexts<T>,
     /// The parameter tuple for an (occasion group, period group) pair under the covariate values
     /// in force (issue #245): a series-backed covariate breakpoint reseeds the same pair with a new
     /// map, so the loop passes its live [`crate::ActiveCovariates`] on every call.
@@ -1294,15 +1296,18 @@ impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
 
     pub fn settle(
         &mut self,
-        group: usize,
-        contexts: &[Option<crate::dose_events::DoseContext<T>>],
+        pair: (usize, usize),
+        drive_contexts: Option<&DoseContexts<T>>,
         slot: crate::dose_events::Slot<'a, T>,
         time: &crate::dose_events::EventTime<T>,
         state: &mut dyn FnMut() -> BTreeMap<mantra_model::SemanticId, T>,
     ) -> Result<Option<crate::dose_events::Slot<'a, T>>> {
         match self {
             Self::Plain(scheduler) => scheduler.settle(slot, time, state),
-            Self::Occasion(feed) => feed.settle(group, contexts, slot, time, state),
+            Self::Occasion(feed) => {
+                let empty = DoseContexts::default();
+                feed.settle(pair, drive_contexts.unwrap_or(&empty), slot, time, state)
+            }
         }
     }
 }
@@ -1411,6 +1416,90 @@ pub(crate) fn group_dose_contexts<T: mantra_model::DualNumber>(
     mut build: impl FnMut(usize) -> Result<Option<crate::dose_events::DoseContext<T>>>,
 ) -> Result<Vec<Option<crate::dose_events::DoseContext<T>>>> {
     (0..groups).map(&mut build).collect()
+}
+
+/// The dose contexts of an occasion- or period-aware loop (issue #197): one per (occasion group,
+/// period group) pair a record of the subject is in, so a dose is resolved under the parameters of
+/// the pair of its *nominal* record, period effects included. Without a period schedule there is
+/// one per occasion group, at the group's own index, exactly as before. Each context's index is
+/// also the key of the scheduler's per-context cache of static dose values.
+pub(crate) struct DoseContexts<T: mantra_model::DualNumber> {
+    contexts: Vec<Option<crate::dose_events::DoseContext<T>>>,
+    /// The index of each pair's context; empty without a period schedule (the index is the
+    /// occasion group).
+    pairs: BTreeMap<(usize, usize), usize>,
+}
+
+impl<T: mantra_model::DualNumber> Default for DoseContexts<T> {
+    fn default() -> Self {
+        Self {
+            contexts: Vec::new(),
+            pairs: BTreeMap::new(),
+        }
+    }
+}
+
+impl<T: mantra_model::DualNumber> DoseContexts<T> {
+    /// One context per occasion group (`build(group, 0)`), or, with `period_schedule`, one per
+    /// (occasion group, period group) pair of `schedule`'s records.
+    pub fn build(
+        schedule: &SubjectOccasionSchedule,
+        period_schedule: Option<&SubjectPeriodSchedule>,
+        mut build: impl FnMut(usize, usize) -> Result<Option<crate::dose_events::DoseContext<T>>>,
+    ) -> Result<Self> {
+        let Some(periods) = period_schedule else {
+            let contexts = (0..schedule.group_count())
+                .map(|group| build(group, 0))
+                .collect::<Result<Vec<_>>>()?;
+            return Ok(Self {
+                contexts,
+                pairs: BTreeMap::new(),
+            });
+        };
+        let mut pairs = BTreeMap::new();
+        let mut contexts = Vec::new();
+        for (&group, &period) in schedule
+            .record_group
+            .iter()
+            .zip(periods.record_period_group.iter())
+        {
+            if let std::collections::btree_map::Entry::Vacant(slot) = pairs.entry((group, period)) {
+                slot.insert(contexts.len());
+                contexts.push(build(group, period)?);
+            }
+        }
+        Ok(Self { contexts, pairs })
+    }
+
+    /// From contexts already built per occasion group (no period schedule).
+    pub fn by_group(contexts: Vec<Option<crate::dose_events::DoseContext<T>>>) -> Self {
+        Self {
+            contexts,
+            pairs: BTreeMap::new(),
+        }
+    }
+
+    /// The index of the pair's context (the scheduler's cache key).
+    pub fn key(&self, group: usize, period: usize) -> usize {
+        if self.pairs.is_empty() {
+            group
+        } else {
+            self.pairs
+                .get(&(group, period))
+                .copied()
+                .unwrap_or(usize::MAX)
+        }
+    }
+
+    /// The context at `key`; `None` for a model without dose values.
+    pub fn get(&self, key: usize) -> Option<&crate::dose_events::DoseContext<T>> {
+        self.contexts.get(key).and_then(Option::as_ref)
+    }
+
+    /// The context of a pair.
+    pub fn of(&self, group: usize, period: usize) -> Option<&crate::dose_events::DoseContext<T>> {
+        self.get(self.key(group, period))
+    }
 }
 
 #[cfg(test)]

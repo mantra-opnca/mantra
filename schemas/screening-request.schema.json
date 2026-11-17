@@ -6123,8 +6123,18 @@
         },
         {
           "additionalProperties": false,
-          "description": "A closed-form absorption submodel; it owns amount, rate, duration, lag and\nbioavailability sources itself, so the route carries no `dose_values`.",
+          "description": "A closed-form absorption submodel. Every submodel but `transit` declares its amount, rate,\nduration, lag and bioavailability sources itself, so a route-scoped `dose_values` may name\nnone of them; the `transit` submodel declares neither an amount nor a lag, which\n`dose_values` may source exactly as for `transit_absorption_linear` (issue #197).",
           "properties": {
+            "dose_values": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DoseValueSources"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "kind": {
               "const": "absorption",
               "type": "string"

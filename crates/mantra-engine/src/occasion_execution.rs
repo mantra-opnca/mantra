@@ -31,7 +31,7 @@ use crate::dose_events;
 use crate::initial_state;
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{
-    group_dose_contexts, kappa_slot_map, period_slot_map_with_group, OccasionFeed,
+    kappa_slot_map, period_slot_map_with_group, DoseContexts, OccasionFeed,
     SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
 use crate::ode::{
@@ -282,14 +282,6 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
     let bound = crate::covariates::bind_subject_covariates(model, subject)?;
     let model = bound.as_ref().unwrap_or(model);
     require_value_kernel(model)?;
-    if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
-        return Err(MantraError::Unsupported(
-            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
-together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
-per occasion group, not per (occasion, period) pair"
-                .into(),
-        ));
-    }
     let group_dim = model.group_dimension();
     if group.len() != group_dim {
         return Err(MantraError::Validation(format!(
@@ -333,8 +325,19 @@ per occasion group, not per (occasion, period) pair"
             if let Some(period_schedule) = period_schedule {
                 feed = feed.with_period_schedule(subject, period_schedule)?;
             }
-            let contexts = group_dose_contexts(schedule.group_count(), |group| {
-                dose_events::styles::occasion_value(model, eta, group_kappa(group))
+            // Each (occasion, period) pair's dose context is seeded as that pair's own individual
+            // parameters are (issue #197: a period's and a group's effects included).
+            let contexts = DoseContexts::build(schedule, period_schedule, |group, period| {
+                if !model.resolves_doses_at_execution() {
+                    return Ok(None);
+                }
+                let (fixed, random) = model.seeds_with_latents_value(
+                    eta,
+                    group_kappa(group),
+                    group_period_kappa(period),
+                    group_vector,
+                )?;
+                Ok(Some(dose_events::DoseContext::new(fixed, random, 0)))
             })?;
             let mut active_group = feed.first_group()?;
             let mut active_period_group = feed.first_period_group()?;
@@ -410,10 +413,13 @@ per occasion group, not per (occasion, period) pair"
                 }
                 propagate(&mut state, step.time.value, &rates)?;
                 let has_depot = rates.ka.is_some();
-                let Some(slot) =
-                    feed.settle(group, &contexts, step.slot, &step.time, &mut || {
-                        crate::one_compartment_amounts(&state, has_depot)
-                    })?
+                let Some(slot) = feed.settle(
+                    (group, period_group),
+                    &contexts,
+                    step.slot,
+                    &step.time,
+                    &mut || crate::one_compartment_amounts(&state, has_depot),
+                )?
                 else {
                     continue;
                 };
@@ -1098,14 +1104,6 @@ the full global-width pass (issue #100)"
                     .into(),
             ));
         }
-        if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
-            return Err(MantraError::Unsupported(
-                "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
-together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
-per occasion group, not per (occasion, period) pair"
-                    .into(),
-            ));
-        }
         let (eta, kappa_by_group, period_by_group) =
             split_latent(model, schedule, period_schedule, latent)?;
         if group.len() != model.group_dimension() {
@@ -1137,14 +1135,6 @@ per occasion group, not per (occasion, period) pair"
         return Err(MantraError::Unsupported(
             "a fixed-effect prefix on the occasion-aware second-order pass requires the full \
 derivative scope; truncated passes are latent-only"
-                .into(),
-        ));
-    }
-    if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
-        return Err(MantraError::Unsupported(
-            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
-together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
-per occasion group, not per (occasion, period) pair"
                 .into(),
         ));
     }
@@ -1463,31 +1453,50 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 absorption_rate.map(C::lower),
             ))
         };
-        // Each group's dose context is seeded like that group's own individual parameters and
-        // embedded through the same slot map (issue #99), so a resolved dose quantity carries
-        // its sensitivities to the group's own kappa and to earlier groups' carried state.
-        let contexts = group_dose_contexts(schedule.group_count(), |group| {
-            let slot_map = kappa_slot_map(group, fixed_dim, q, r);
-            let context = if fixed_dim > 0 {
-                dose_events::styles::occasion_second_order(
-                    model,
+        // Each (occasion, period) pair's dose context is seeded like that pair's own individual
+        // parameters and embedded through the same slot map (issues #99, #197), so a resolved
+        // dose quantity carries its sensitivities to the pair's own kappa and period effects and
+        // to earlier groups' carried state.
+        let contexts = DoseContexts::build(schedule, period_schedule, |group, period_group| {
+            if !model.resolves_doses_at_execution() {
+                return Ok(None);
+            }
+            let slot_map = period_slot_map_with_group(
+                group,
+                period_group,
+                fixed_dim,
+                q,
+                r,
+                k,
+                s,
+                m,
+                group_dim,
+            );
+            let (mut fixed, mut random) = if fixed_dim > 0 {
+                model.joint_seeds_with_kappa_and_period_and_group_second_order(
                     eta,
                     group_kappa(group),
-                    true,
-                    width,
-                    |dual| dual.embed(&slot_map, width),
-                )
+                    group_period_kappa(period_group),
+                    group_vector,
+                )?
             } else {
-                dose_events::styles::occasion_second_order(
-                    model,
+                model.seeds_with_kappa_and_period_and_group_second_order(
                     eta,
                     group_kappa(group),
-                    false,
-                    width,
-                    |dual| embed_local(dual, &slot_map),
-                )
-            }?;
-            Ok(context.map(lower_dose_context))
+                    group_period_kappa(period_group),
+                    group_vector,
+                )?
+            };
+            for value in fixed.values_mut().chain(random.values_mut()) {
+                *value = if fixed_dim > 0 {
+                    value.embed(&slot_map, width)
+                } else {
+                    embed_local(value.clone(), &slot_map)
+                };
+            }
+            Ok(Some(lower_dose_context(dose_events::DoseContext::new(
+                fixed, random, width,
+            ))))
         })?;
         let mut feed = OccasionFeed::<C>::new(model, stream, subject, schedule)?;
         if let Some(period_schedule) = period_schedule {
@@ -1647,9 +1656,13 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
             }
             propagate(&mut state, step.time.value, &rates)?;
             let has_depot = rates.ka.is_some();
-            let Some(slot) = feed.settle(group, &contexts, step.slot, &step.time, &mut || {
-                crate::one_compartment_amounts(&state, has_depot)
-            })?
+            let Some(slot) = feed.settle(
+                (group, period_group),
+                &contexts,
+                step.slot,
+                &step.time,
+                &mut || crate::one_compartment_amounts(&state, has_depot),
+            )?
             else {
                 continue;
             };
@@ -2859,7 +2872,7 @@ fn occasion_aware_directed_third_order_pass(
             };
             // Each group's dose context is the group's local jet, embedded through the same slot
             // map and grading as its individual parameters and baseline (issue #99).
-            let contexts = group_dose_contexts(schedule.group_count(), |group| {
+            let contexts = DoseContexts::build(schedule, None, |group, _| {
                 let seeding = JointJetSeeding {
                     policy: local_policy,
                     fixed_direction: fixed_residual_direction,
@@ -2922,7 +2935,7 @@ fn occasion_aware_directed_third_order_pass(
                 propagate(&mut state, step.time.value, &rates)?;
                 let has_depot = rates.ka.is_some();
                 let Some(slot) =
-                    feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+                    feed.settle((group, 0), &contexts, step.slot, &step.time, &mut || {
                         crate::one_compartment_amounts(&state, has_depot)
                     })?
                 else {

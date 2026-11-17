@@ -1888,7 +1888,7 @@ impl MammillaryDosing {
                 Some(MammillaryExtravascularRoute::Depot { depots, .. }) => Self::Depot {
                     depots: depots.clone(),
                 },
-                Some(MammillaryExtravascularRoute::Absorption { model }) => Self::Absorption {
+                Some(MammillaryExtravascularRoute::Absorption { model, .. }) => Self::Absorption {
                     model: model.clone(),
                 },
                 Some(MammillaryExtravascularRoute::Complex {
@@ -1929,7 +1929,7 @@ impl MammillaryDosing {
             Self::Absorption { model } => Some(model),
             Self::Complex { absorption, .. } => Some(&absorption.model),
             Self::Routes {
-                extravascular: Some(MammillaryExtravascularRoute::Absorption { model }),
+                extravascular: Some(MammillaryExtravascularRoute::Absorption { model, .. }),
                 ..
             } => Some(model),
             Self::Routes {
@@ -17462,21 +17462,39 @@ transit model's own field, and a transit input has no rate or duration of a dose
                 )));
             }
         }
-        // An absorption submodel owns the dose-value slots of the doses it absorbs; an intravenous
-        // route of a route set is not one of them (issue #259).
-        let owns_dose_values = match kernel {
-            CompiledComponent::MammillaryLinear(mammillary) => {
-                matches!(mammillary.dosing, MammillaryDosing::Absorption { .. })
-                    && route != Some(DoseRoute::Iv)
+        // An absorption submodel owns the dose-value slots it declares, for the doses it absorbs;
+        // an intravenous route of a route set is not one of them (issue #259). Every submodel but
+        // `transit` declares all five; `transit` declares neither an amount nor a lag, so a block
+        // may source those two exactly as for `transit_absorption_linear` (issue #197). A slot
+        // the submodel declares stays refused: a quantity has one declaration, never a precedence
+        // between two.
+        let absorbing = match kernel {
+            CompiledComponent::MammillaryLinear(mammillary) if route != Some(DoseRoute::Iv) => {
+                match &mammillary.dosing {
+                    MammillaryDosing::Absorption { model } => Some(model),
+                    _ => None,
+                }
             }
-            _ => false,
+            _ => None,
         };
-        if owns_dose_values {
-            return Err(MantraError::Validation(format!(
-                "{label} cannot be combined with the {} component's own absorption model, \
-which already declares amount/rate/duration/lag/bioavailability sources",
-                kernel_kind_name(kernel)
-            )));
+        if let Some(absorption) = absorbing {
+            let unowned: &[&str] = match absorption {
+                AbsorptionModel::Transit { .. } => &["amount", "lag"],
+                _ => &[],
+            };
+            if let Some((name, _)) = declared.iter().find(|(name, _)| !unowned.contains(name)) {
+                let why = if unowned.is_empty() {
+                    "which already declares amount/rate/duration/lag/bioavailability sources"
+                } else {
+                    "a transit submodel takes only amount and lag here: its bioavailability is \
+its own field, and a transit input has no rate or duration of a dose"
+                };
+                return Err(MantraError::Validation(format!(
+                    "{label}.{name} cannot be combined with the {} component's own absorption \
+model, {why}",
+                    kernel_kind_name(kernel)
+                )));
+            }
         }
         // A complex administration (issue #171) splits one instantaneous dose: the dose's own
         // amount, bioavailability and lag may be model-sourced, but it has no rate or duration.
@@ -23131,6 +23149,7 @@ impl StructuralComponent {
                 DoseRoute::Extravascular => match extravascular {
                     Some(
                         MammillaryExtravascularRoute::Depot { dose_values, .. }
+                        | MammillaryExtravascularRoute::Absorption { dose_values, .. }
                         | MammillaryExtravascularRoute::Complex { dose_values, .. },
                     ) => dose_values.as_ref(),
                     _ => None,

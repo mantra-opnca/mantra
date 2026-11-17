@@ -160,7 +160,10 @@ crate::simulate_subject_forward for a model without one"
     if stream.events.is_empty() {
         return Ok(Vec::new());
     }
-    let contexts = group_dose_contexts(schedule.group_count(), dose_context)?;
+    let contexts = crate::occasions::DoseContexts::by_group(group_dose_contexts(
+        schedule.group_count(),
+        dose_context,
+    )?);
     let mut feed = OccasionFeed::<T>::new(model, &stream, subject, &schedule)?;
     let mut active_group = feed.first_group()?;
     // Series-backed covariates (issue #245): `seed` receives `model` with the values in force
@@ -200,7 +203,7 @@ crate::simulate_subject_forward for a model without one"
         }
         propagate(&mut state, step.time.value, &rates)?;
         let has_depot = rates.ka.is_some();
-        let Some(slot) = feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+        let Some(slot) = feed.settle((group, 0), &contexts, step.slot, &step.time, &mut || {
             crate::one_compartment_amounts(&state, has_depot)
         })?
         else {

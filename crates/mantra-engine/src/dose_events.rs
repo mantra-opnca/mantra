@@ -1224,18 +1224,6 @@ pub(crate) mod styles {
     // own kappa slots and to earlier groups' carried state alike. `None` when the model declares
     // no `dose_values`.
 
-    pub fn occasion_value(
-        model: &ExecutableModelPlan,
-        eta: &[f64],
-        kappa: &[f64],
-    ) -> Result<Option<DoseContext<ForwardValue>>> {
-        if !resolves_doses_at_execution(model) {
-            return Ok(None);
-        }
-        let (fixed, random) = model.seeds_with_kappa_value(eta, kappa)?;
-        Ok(Some(DoseContext::new(fixed, random, 0)))
-    }
-
     /// Group-aware sibling of `value_style` (issue #81 axis 1, phase 4b-i), for a model that both
     /// declares a group-level block and needs execution-time dose resolution.
     pub fn group_value(
@@ -1248,29 +1236,6 @@ pub(crate) mod styles {
         }
         let (fixed, random) = model.seeds_with_group_value(eta, group)?;
         Ok(Some(DoseContext::new(fixed, random, 0)))
-    }
-
-    /// `joint` selects the `[fixed_log; eta; kappa]` local coordinate over the latent-only one.
-    pub fn occasion_second_order(
-        model: &ExecutableModelPlan,
-        eta: &[f64],
-        kappa: &[f64],
-        joint: bool,
-        width: usize,
-        embed: impl Fn(SecondOrderDual) -> SecondOrderDual,
-    ) -> Result<Option<DoseContext<SecondOrderDual>>> {
-        if !resolves_doses_at_execution(model) {
-            return Ok(None);
-        }
-        let (fixed, random) = if joint {
-            model.joint_seeds_with_kappa_second_order(eta, kappa)?
-        } else {
-            model.seeds_with_kappa_second_order(eta, kappa)?
-        };
-        let local = dimension_of(&fixed, &random);
-        Ok(Some(
-            DoseContext::new(fixed, random, local).embedded(width, embed),
-        ))
     }
 
     pub fn occasion_higher_order(
