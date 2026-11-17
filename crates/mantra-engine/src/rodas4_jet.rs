@@ -116,9 +116,19 @@ impl<T: DualNumber> JetRhsLeaves<T> {
                     .map(|interpolator| (slot, interpolator.clone()))
             })
             .collect();
+        let dimension = fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension);
         let slice = |map: &BTreeMap<SemanticId, T>, ids: &[SemanticId]| {
             ids.iter()
-                .map(|id| map.get(id).cloned())
+                .map(|id| {
+                    map.get(id).cloned().or_else(|| {
+                        // An unset dose-input slot is no input (issue #197).
+                        mantra_model::is_dose_input_slot(id).then(|| T::constant(0.0, dimension))
+                    })
+                })
                 .collect::<Option<Vec<T>>>()
         };
         let state_compartment = state_ids

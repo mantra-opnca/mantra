@@ -52,41 +52,6 @@ backend because compilation proved it affine in its state (issue #139); request 
     Ok(())
 }
 
-/// The doses a `generic_ode` resolves against its state (model `dose_values`, issue #99) are
-/// instantaneous on either backend, at their own time or after a lag (the integrator applies a
-/// lagged one at its shifted time, carrying a model lag's derivatives across it, issue #303 Stage
-/// 5); a finite-duration one is refused on the integrator, and the shared loop, which would carry
-/// it, is held to the same set.
-fn require_immediate_resolved_doses(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-) -> Result<()> {
-    // A plan whose doses resolve at execution only because decisions seed them (issue #66)
-    // declares no dose values, and both backends carry its lagged and finite doses.
-    if model
-        .model
-        .dose_value_blocks()
-        .iter()
-        .all(|(_, values)| values.is_empty())
-    {
-        return Ok(());
-    }
-    let events = crate::dose_events::events_for_execution(model, subject)?;
-    for record in &events.events {
-        let mantra_data::EventKind::Dose { rate, duration, .. } = &record.event else {
-            continue;
-        };
-        if rate.is_some() || duration.is_some() {
-            return Err(MantraError::Unsupported(format!(
-                "model dose_values on a {} model support instantaneous doses, with or without a \
-lag, not infusions (issue #99)",
-                model.kernel.route_table().kernel
-            )));
-        }
-    }
-    Ok(())
-}
-
 /// A `generic_ode` component proved affine in its state.
 struct AffineOde<'a> {
     ode: &'a CompiledOdeComponent,
@@ -201,7 +166,6 @@ fn simulate_subject_integrating<T: DualNumber>(
     integral: Option<CompartmentIntegral<'_>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let ode = ode::generic_ode_kernel(model)?;
-    require_immediate_resolved_doses(model, subject)?;
     if ode.affine_state.form().is_none() {
         return Err(MantraError::Unsupported(format!(
             "generic_ode `{}` is not affine in its state and has no matrix-exponential execution",
@@ -299,7 +263,6 @@ pub(crate) fn simulate_subject_with_occasion<T: DualNumber>(
     drive: &mut crate::occasions::OccasionDrive<'_, T, crate::matrix_exponential::SeedMaps<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let ode = ode::generic_ode_kernel(model)?;
-    require_immediate_resolved_doses(model, subject)?;
     ode::check_endpoint_readouts(model)?;
     let breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
     simulate_linear_system(

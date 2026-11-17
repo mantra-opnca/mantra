@@ -4349,7 +4349,15 @@ impl<const W: usize> FixedSensPass<W> {
         let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
         let slice = |map: &BTreeMap<SemanticId, ForwardValue>, ids: &[SemanticId]| {
             ids.iter()
-                .map(|id| map.get(id).map(FirstOrderFixed::<W>::from_forward))
+                .map(|id| {
+                    map.get(id)
+                        .map(FirstOrderFixed::<W>::from_forward)
+                        .or_else(|| {
+                            // An unset dose-input slot is no input (issue #197).
+                            mantra_model::is_dose_input_slot(id)
+                                .then(|| FirstOrderFixed::<W>::constant(0.0, W))
+                        })
+                })
                 .collect::<Option<Vec<_>>>()
         };
         let state_compartment = state_ids
@@ -8721,7 +8729,15 @@ impl<const N: usize> FixedWidthRhs<N> {
         let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
         let slice = |map: &BTreeMap<SemanticId, SecondOrderDual>, ids: &[SemanticId]| {
             ids.iter()
-                .map(|id| map.get(id).map(SecondOrderFixed::<N>::from_dynamic))
+                .map(|id| {
+                    map.get(id)
+                        .map(SecondOrderFixed::<N>::from_dynamic)
+                        .or_else(|| {
+                            // An unset dose-input slot is no input (issue #197).
+                            mantra_model::is_dose_input_slot(id)
+                                .then(|| SecondOrderFixed::<N>::constant(0.0, N))
+                        })
+                })
                 .collect::<Option<Vec<_>>>()
         };
         let state_compartment = state_ids

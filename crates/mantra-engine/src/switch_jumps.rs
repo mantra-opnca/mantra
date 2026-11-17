@@ -294,7 +294,9 @@ impl<T: DualNumber> Jumps<T> {
             .map(|record| (record.time, record.source_row))
             .collect();
         let inputs = match &model.kernel {
-            mantra_model::CompiledComponent::GenericOde(ode) if model.model.has_dose_inputs() => {
+            mantra_model::CompiledComponent::GenericOde(ode)
+                if model.model.has_dose_input_levels() =>
+            {
                 ode.compartments.len()
             }
             _ => 0,

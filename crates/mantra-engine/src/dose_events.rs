@@ -1444,7 +1444,7 @@ pub(crate) fn resolve_now_or_later_in<'a, T: DualNumber>(
     let refuse = || {
         MantraError::Unsupported(format!(
             "model dose_values on a {kernel} model support instantaneous doses, with or without a \
-lag, and infusions only where they supply the infusion's duration or rate (issues #99, #326)"
+lag, and infusions (issues #99, #326, #197), but this dose resolved to neither"
         ))
     };
     let time = EventTime::fixed(record.time);
@@ -1453,9 +1453,11 @@ lag, and infusions only where they supply the infusion's duration or rate (issue
     let resolved = site
         .scheduler
         .resolve_in(site.group, site.context, record, &time, amounts)?;
-    // An infusion under model dose values that supply its duration or rate enters as a dose input
-    // (issue #326): its start and stop are taken back from the queue.
-    if site.scheduler.model.model.has_dose_inputs()
+    // An infusion under model dose values enters as a dose input: one whose duration or rate
+    // they supply (issue #326), or a recorded one whose amount or bioavailability they do, at a
+    // rate that depends on the parameters (issue #197). Its start and stop are taken back from
+    // the queue.
+    if site.scheduler.model.model.has_dose_input_levels()
         && matches!(&resolved, Some(Action::InfusionStart { .. }) | None)
     {
         let mut queued: Vec<Entry<'a, T>> = Vec::new();

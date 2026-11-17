@@ -495,21 +495,19 @@ fn route_scoped_sources_apply_to_their_route_only() {
             0.6 * base
         );
     }
-    // A directly-dosed generic_ode resolves model-sourced dose values for instantaneous doses
-    // only (issue #99): a finite-duration dose under any route-scoped source is an explicit
-    // error, never a silently unscaled dose.
-    let error = simulate_subject(
-        &scaled,
-        &design(&[(0.0, Ev, Some(40.0))]),
-        &eta(&scaled),
-        solver(),
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(
-        error.contains("instantaneous doses, with or without a lag, not infusions"),
-        "{error}"
-    );
+    // A finite-duration dose under the route-scoped source is scaled too (issue #197; it was
+    // refused before): never a silently unscaled dose.
+    let finite = design(&[(0.0, Ev, Some(40.0))]);
+    for (got, base) in predictions(&scaled, &finite)
+        .iter()
+        .zip(predictions(&plain, &finite))
+    {
+        assert!(
+            (got - 0.6 * base).abs() < 1e-6 * (1.0 + base.abs()),
+            "finite: {got} vs {}",
+            0.6 * base
+        );
+    }
 }
 
 #[test]

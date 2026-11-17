@@ -13758,6 +13758,12 @@ pub fn input_slope_id(index: usize) -> SemanticId {
     SemanticId(format!("__input_slope::{index}"))
 }
 
+/// Whether `id` is a `generic_ode` dose-input slot ([`input_level_id`], [`input_slope_id`]),
+/// which reads as zero wherever a path has not set it (issue #197).
+pub fn is_dose_input_slot(id: &SemanticId) -> bool {
+    id.0.starts_with("__input_level::") || id.0.starts_with("__input_slope::")
+}
+
 /// The id of the data slot that holds which side of moving switch `index` a solve is on (issue
 /// #303, Stage 5): 1 where its `slope * time + offset` is positive, 0 where it is negative.
 pub fn switch_side_id(index: usize) -> SemanticId {
@@ -13771,13 +13777,25 @@ pub fn switch_side_id(index: usize) -> SemanticId {
 /// setting the slot. Refused by name on a transit input (its absorption history is a
 /// superposition with no right-hand side to flow) and beside a smooth-imputed covariate (whose
 /// expansion in time across the switch is not carried).
+/// The dose-input terms a `generic_ode`'s right-hand side carries per compartment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DoseInputTerms {
+    None,
+    /// `level`: a constant inflow between solver stops, the rate of a recorded infusion whose
+    /// amount or bioavailability the model sources (issue #197).
+    Level,
+    /// `level + slope * time`: a spread dose's or a model-timed infusion's input (issues #303,
+    /// #326).
+    LevelAndSlope,
+}
+
 fn build_switched_ode_tape(
     switches: &[clock_switches::ClockSwitch],
     derivatives: &[Expression],
     definitions: &BTreeMap<SemanticId, Expression>,
     transit: bool,
     smooth: bool,
-    spread: bool,
+    inputs: DoseInputTerms,
 ) -> Result<GenericOdeTape> {
     // A smoothed select's kinks are nodes of its blend, so the blend is what the tape lowers.
     let mut derivatives: Vec<Expression> = derivatives
@@ -13829,8 +13847,21 @@ not carried",
         }
     }
     // A spread dose (issue #303, Stage 5) enters each compartment as `level + slope * time`
-    // between solver stops, from data slots the engine sets at each stop.
-    if spread {
+    // between solver stops, from data slots the engine sets at each stop; a recorded infusion of
+    // a model-sourced amount enters as `level` alone (issue #197).
+    if inputs == DoseInputTerms::Level {
+        for (index, derivative) in derivatives.iter_mut().enumerate() {
+            *derivative = Expression::Add {
+                args: vec![
+                    derivative.clone(),
+                    Expression::Fixed {
+                        id: input_level_id(index),
+                    },
+                ],
+            };
+        }
+    }
+    if inputs == DoseInputTerms::LevelAndSlope {
         for (index, derivative) in derivatives.iter_mut().enumerate() {
             *derivative = Expression::Add {
                 args: vec![
@@ -14505,9 +14536,18 @@ fn execute_tape_op<T: DualNumber>(
         // `Covariate` shares `Fixed`'s opcode and lookup: both are per-subject-constant values
         // resolved from the same `fixed` map at runtime (issue #60, Stage 1) — see
         // `Expression::Covariate`'s doc comment for why the distinction is grammar-level only.
-        TapeOp::Fixed(id, index) => leaves.fixed(id, *index).map(&dup).ok_or_else(|| {
-            MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
-        })?,
+        TapeOp::Fixed(id, index) => match leaves.fixed(id, *index) {
+            Some(value) => dup(value),
+            // A dose-input slot a path has not set is no input (issue #197): the level and slope
+            // are zero unless a dose's input is in force, which only the paths that carry one set.
+            None if is_dose_input_slot(id) => T::constant(0.0, dimension),
+            None => {
+                return Err(MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    id.0
+                )))
+            }
+        },
         TapeOp::RandomEffect(id, index) => leaves
             .random(id, *index)
             .map(&dup)
@@ -16848,6 +16888,35 @@ impl ScientificModel {
         })
     }
 
+    /// Whether a directly dosed `generic_ode`'s right-hand side carries an input level per
+    /// compartment (issue #197): every model with [`Self::has_dose_inputs`], and one whose
+    /// `dose_values` source an amount or a bioavailability, whose recorded infusion then runs at
+    /// a rate that depends on the parameters (and on the state the dose reads). The level is zero
+    /// except while such an infusion runs; it reads no time, so it moves neither the backend nor
+    /// the solve's reading of time.
+    pub fn has_dose_input_levels(&self) -> bool {
+        self.has_dose_inputs()
+            || self.components.iter().any(|component| {
+                matches!(
+                    component,
+                    StructuralComponent::GenericOde { dosing, .. }
+                        if !matches!(dosing, GenericOdeDosing::Transit { .. })
+                )
+            }) && self.dose_value_blocks().iter().any(|(_, values)| {
+                [&values.amount, &values.bioavailability]
+                    .iter()
+                    .any(|source| {
+                        matches!(
+                            source,
+                            Some(
+                                DoseValueSource::Individual { .. }
+                                    | DoseValueSource::Literal { .. }
+                            )
+                        )
+                    })
+            })
+    }
+
     pub fn dose_value_blocks(&self) -> Vec<(Option<DoseRoute>, &DoseValueSources)> {
         let mut blocks = Vec::new();
         if let Some(values) = &self.dose_values {
@@ -18765,7 +18834,13 @@ declare exactly one"
                     &owned_definitions,
                     matches!(compiled_dosing, CompiledGenericOdeDosing::Transit { .. }),
                     !smooth_covariate_ids.is_empty(),
-                    self.has_dose_inputs(),
+                    if self.has_dose_inputs() {
+                        DoseInputTerms::LevelAndSlope
+                    } else if self.has_dose_input_levels() {
+                        DoseInputTerms::Level
+                    } else {
+                        DoseInputTerms::None
+                    },
                 )?;
                 let affine_state = affine_state::analyze(
                     declared_compartments,
@@ -19762,7 +19837,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                         // the derivatives exactly (issue #303, Stage 5).
                         .chain(
                             plan.model
-                                .has_dose_inputs()
+                                .has_dose_input_levels()
                                 .then(|| {
                                     (0..ode.compartments.len())
                                         .flat_map(|index| {
