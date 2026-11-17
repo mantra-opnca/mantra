@@ -1,0 +1,273 @@
+# Causal exposure-response curves by the parametric g-formula (issue #281)
+
+`mantra causal-er` ([`docs/causal-er.md`](../../docs/causal-er.md)) estimates the **average causal
+exposure-response curve** (ACERC) of Braniff (2026, *CPT: Pharmacometrics & Systems Pharmacology*
+15:e70346). The ACERC is the risk of the event by the last interval had every interval's exposure been
+held at a constant level `e`. MANTRA estimates it by the discrete-time parametric g-formula from a
+fitted popPK model. This page checks the estimate against **interventional truth**, against the
+paper's naive comparators, and against an independent g-formula.
+
+Four things are kept apart, as the report keeps them:
+
+| | here |
+|---|---|
+| **Estimand** | `psi(e) = P(R_n = 1)` under the constant static history `(e, ..., e)`, in the empirical baseline population of each trial; contrasts `psi(2) - psi(1)` (the ATE) |
+| **Identifying functional** | the g-formula with a first-order Markov biomarker transition and a pooled-logistic hazard. It is identified under exchangeability, positivity, consistency and no multiple versions of treatment, with no exposure measurement error and correct models, all true **by construction** of the simulated process and nowhere verified from data |
+| **Estimator** | the popPK fit (`mantra fit`), each interval's average concentration at the subject's conditional mode, maximum-likelihood fits of the declared transition and hazard, and Monte Carlo over biomarker histories with analytic survival (`mediator_history_monte_carlo_analytic_survival`) |
+| **Uncertainty** | the Monte Carlo standard error, conditional on the fits, is in every report. Statistical uncertainty comes from a subject bootstrap that refits the popPK model, the exposures and both nuisance models (the coverage section) |
+
+## The data-generating process and the study
+
+The process is a NumPy transcription of the paper's Supporting Information A and its `sim_step`
+(`validation/scripts/causal_er_dgp.py`, which calls no MANTRA code). Each step updates the biomarker,
+then the dose, then the PK, then the outcome:
+
+* the biomarker follows an indirect-response recursion toward an Emax setpoint, with a proportional
+  error and draws floored at 0.001;
+* in the dose-mediated scenario a low biomarker interrupts dosing;
+* in the PK-mediated scenario the biomarker drives clearance, `CL0 2^(-phi (B0med - B))`;
+* the event hazard is logistic in the current exposure and biomarker.
+
+Every parameter is the paper's (Tables S1-S4). Truth is each sampled trial's own mean counterfactual
+risk, computed from a 25,000-subject reference simulated under the natural course and the five static
+interventions `e = 0.5, 1, ..., 2.5`.
+
+Two deliberate differences from the paper's code:
+
+* concentrations are generated at the times the fit reads (`t + k / 2.001`);
+* NumPy's generator is not R's, so the paper's tables are matched in distribution, not to the digit.
+
+Each replicate samples 200 subjects (100 per dose) and fits the one-compartment popPK model with
+MANTRA. The clearance of the PK-mediated model reads the observed biomarker as a step-forward series
+covariate. MANTRA's `causal-er` then runs the paper's g-formula, declared in the request
+(`causal_er_requests.py`): the nonlinear transition by maximum likelihood, and the hazard
+`R ~ E + B`. On the same imputed exposures (the report's person-interval table), the following also
+run (`causal_er_oracle.py`):
+
+* an independent g-formula, with SciPy maximum likelihood, or the paper's `gnls` for the transition;
+* the paper's eight naive comparators (SI D);
+* two wrong implementations:
+  * the biomarker frozen at its first value, which conditions on the mediator instead of
+    marginalizing over its history;
+  * the transition fitted on the current interval's exposure, where the dose is given after the
+    biomarker is read.
+
+## Accuracy against interventional truth
+
+Bias and RMSE are taken against each replicate's truth, in percentage points. The paper's own rows
+are in italics.
+
+<!-- accuracy:start -->
+**Dose-mediated confounding** (percentage points)
+
+| method | ATE est. | ATE bias | ATE RMSE | R(e=1) est. | R(e=1) bias | R(e=1) RMSE | R(e=2) est. | R(e=2) bias | R(e=2) RMSE | failed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ground truth (sampled trials) | 16.43 | — | — | 48.00 | — | — | 64.43 | — | — | — |
+| MANTRA g-formula | 16.15 | -0.27 | 5.80 | 47.76 | -0.24 | 3.67 | 63.91 | -0.52 | 5.93 | 0/250 |
+| Independent g-formula | 16.15 | -0.27 | 5.81 | 47.75 | -0.25 | 3.62 | 63.91 | -0.52 | 5.93 | 0/250 |
+| gnls g-formula | 16.14 | -0.29 | 5.83 | 47.62 | -0.38 | 3.58 | 63.75 | -0.67 | 5.98 | 0/250 |
+| Logistic (Early) | 21.73 | 5.30 | 9.65 | 58.15 | 10.15 | 11.48 | 79.88 | 15.45 | 19.28 | 0/250 |
+| Logistic (SS) | 11.45 | -4.98 | 8.67 | 41.32 | -6.68 | 8.18 | 52.77 | -11.66 | 13.56 | 0/250 |
+| Logistic (TAE) | 3.79 | -12.64 | 15.22 | 50.32 | 2.32 | 4.79 | 54.11 | -10.32 | 13.39 | 0/250 |
+| Survival (Early) | 24.32 | 7.89 | 12.61 | 57.31 | 9.30 | 10.72 | 81.63 | 17.20 | 21.64 | 0/250 |
+| Survival (SS) | 10.97 | -5.46 | 8.96 | 41.11 | -6.89 | 8.32 | 52.08 | -12.35 | 14.12 | 0/250 |
+| Survival (TAE) | 0.22 | -16.21 | 18.08 | 50.35 | 2.35 | 4.77 | 50.57 | -13.86 | 16.00 | 0/250 |
+| TV Survival | 3.39 | -13.04 | 14.87 | 48.72 | 0.72 | 4.03 | 52.11 | -12.32 | 14.08 | 0/250 |
+| Adj. TV Survival | 6.58 | -9.85 | 12.16 | 49.16 | 1.16 | 4.43 | 55.74 | -8.69 | 11.16 | 0/250 |
+| Frozen-mediator mutant | 5.53 | -10.90 | 11.80 | 25.03 | -22.97 | 23.23 | 30.56 | -33.87 | 34.30 | 0/250 |
+| Current-exposure mutant | 14.96 | -1.47 | 5.92 | 45.73 | -2.27 | 4.19 | 60.69 | -3.74 | 6.93 | 0/250 |
+| *paper ground truth* | *16.58* | — | — | *48.06* | — | — | *64.64* | — | — | — |
+| *paper G-formula* | *15.32* | *-1.27* | *5.67* | *47.76* | *-0.30* | *3.69* | *63.08* | *-1.56* | *6.02* | — |
+
+**PK-mediated confounding** (percentage points)
+
+| method | ATE est. | ATE bias | ATE RMSE | R(e=1) est. | R(e=1) bias | R(e=1) RMSE | R(e=2) est. | R(e=2) bias | R(e=2) RMSE | failed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ground truth (sampled trials) | -14.54 | — | — | 70.54 | — | — | 55.99 | — | — | — |
+| MANTRA g-formula | -14.43 | 0.11 | 4.65 | 70.88 | 0.34 | 3.17 | 56.44 | 0.45 | 4.82 | 0/250 |
+| Independent g-formula | -14.42 | 0.12 | 4.67 | 70.89 | 0.35 | 3.21 | 56.46 | 0.47 | 4.86 | 0/250 |
+| gnls g-formula | -14.46 | 0.08 | 4.69 | 70.87 | 0.34 | 3.21 | 56.41 | 0.42 | 4.87 | 0/250 |
+| Logistic (Early) | -29.67 | -15.13 | 19.79 | 62.07 | -8.47 | 10.14 | 32.40 | -23.60 | 28.61 | 0/250 |
+| Logistic (SS) | -24.53 | -9.98 | 13.82 | 58.47 | -12.06 | 14.12 | 33.95 | -22.05 | 23.05 | 0/250 |
+| Logistic (TAE) | -56.21 | -41.67 | 42.20 | 81.61 | 11.07 | 11.69 | 25.39 | -30.60 | 31.19 | 0/250 |
+| Survival (Early) | -23.82 | -9.28 | 13.85 | 60.49 | -10.05 | 11.47 | 36.66 | -19.33 | 23.79 | 0/250 |
+| Survival (SS) | -25.32 | -10.78 | 14.33 | 57.94 | -12.60 | 14.60 | 32.62 | -23.38 | 24.22 | 0/250 |
+| Survival (TAE) | -61.29 | -46.75 | 46.96 | 82.45 | 11.91 | 12.48 | 21.16 | -34.83 | 35.12 | 0/250 |
+| TV Survival | -36.94 | -22.40 | 23.28 | 78.54 | 8.01 | 8.94 | 41.60 | -14.39 | 15.42 | 0/250 |
+| Adj. TV Survival | -31.72 | -17.18 | 18.71 | 78.69 | 8.15 | 9.46 | 46.97 | -9.03 | 10.98 | 0/250 |
+| Frozen-mediator mutant | -11.40 | 3.14 | 5.97 | 75.48 | 4.95 | 5.91 | 64.08 | 8.09 | 9.55 | 0/250 |
+| Current-exposure mutant | -14.87 | -0.32 | 4.71 | 70.62 | 0.09 | 3.20 | 55.76 | -0.23 | 4.84 | 0/250 |
+| *paper ground truth* | *-15.36* | — | — | *70.79* | — | — | *55.43* | — | — | — |
+| *paper G-formula* | *-15.04* | *0.32* | *5.12* | *70.78* | *-0.01* | *3.03* | *55.74* | *0.31* | *5.43* | — |
+<!-- accuracy:end -->
+
+MANTRA's g-formula recovers the interventional truth in both scenarios. Every bias is under 2.5
+points, and its RMSE is about the paper's g-formula's. Every naive comparator's ATE RMSE is larger
+than the g-formula's in both scenarios, and each comparator errs in a fixed direction:
+
+* in the dose-mediated scenario, the early-exposure metrics overstate the risk at both levels, and
+  every other metric shrinks the ATE;
+* in the PK-mediated scenario, every comparator overstates the size of the negative ATE, as the
+  paper's Table 2 shows.
+
+The two wrong implementations are both detectable in the dose-mediated scenario:
+
+* the biomarker frozen at its first value, which conditions on the mediator, is off by tens of
+  points;
+* the transition fitted on the current interval's exposure is off by several points, many standard
+  errors of the mean bias from the truth.
+
+In the PK-mediated scenario the current-exposure implementation is indistinguishable at this
+precision. The reason is that exposure there accumulates smoothly, so `E_i` and `E_{i-1}` carry
+nearly the same information.
+
+## Agreement with the independent g-formula
+
+The independent g-formula reads the same rows and has the same transition law and hazard, with its
+own optimizer and Monte Carlo streams. The `RMS z` column scales each difference by MANTRA's Monte
+Carlo standard error of the difference, so values near 1 mean the two agree to Monte Carlo error.
+
+<!-- agreement:start -->
+| scenario | level | replicates | mean MANTRA − oracle (pp) | max abs (pp) | RMS z |
+|---|---:|---:|---:|---:|---:|
+| Dose-mediated confounding | 1 | 250 | 0.005 | 1.35 | 0.94 |
+| Dose-mediated confounding | 2 | 250 | 0.006 | 1.26 | 0.94 |
+| PK-mediated confounding | 1 | 250 | -0.009 | 1.40 | 1.00 |
+| PK-mediated confounding | 2 | 250 | -0.020 | 2.96 | 1.01 |
+<!-- agreement:end -->
+
+## Extra fixtures
+
+* **No time-varying confounding:** the biomarker drives neither interruptions nor the hazard. A
+  time-varying survival model is then correctly specified, and both it and the g-formula are within
+  3 points of the truth on the ATE.
+* **Positivity stress:** the biomarker's effect on interruption, `gamma_B`, is raised so that high
+  exposures at low biomarker levels become rare. The fraction of intervals in which the diagnostic
+  finds support at `e = 2` collapses along the ladder, yet MANTRA's bias stays under 3 points. The
+  transition and hazard are the process's own laws, so their parametric extrapolation is right. A
+  loss of support marks reliance on the models outside the data, not a bias the data reveal, which is
+  why the diagnostic reports support and not a bias estimate.
+* **Sparse PK:** one concentration per interval at 20% error. Imputed exposure is several times less
+  accurate, and the g-formula's ATE bias stays under 3 points.
+* **Missing and censored:** 10% of later biomarker values are removed and 20% of subjects are
+  censored administratively. The affected rows are counted out by reason, the censored subjects are
+  counted, and the ATE bias stays under 3 points.
+
+<!-- extras:start -->
+| fixture | method | R(e=1) bias | R(e=2) bias | ATE bias | ATE RMSE |
+|---|---|---:|---:|---:|---:|
+| no time-varying confounding | MANTRA g-formula | 0.56 | -1.36 | -1.93 | 3.52 |
+| no time-varying confounding | TV Survival | 0.91 | -1.73 | -2.64 | 5.14 |
+| no time-varying confounding | Adj. TV Survival | 0.81 | -1.77 | -2.58 | 5.17 |
+| sparse PK | MANTRA g-formula | 0.30 | 1.88 | 1.58 | 4.40 |
+| sparse PK | Adj. TV Survival | 1.71 | -6.65 | -8.36 | 10.72 |
+| missing biomarker + censoring | MANTRA g-formula | 0.44 | -0.02 | -0.46 | 5.45 |
+| missing biomarker + censoring | Adj. TV Survival | 1.92 | -6.99 | -8.91 | 11.27 |
+
+Positivity stress (fraction of intervals with support; MANTRA bias in pp):
+
+| gamma_B | supported e=0.5 | supported e=1 | supported e=1.5 | supported e=2 | supported e=2.5 | bias e=1 | bias e=2 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0.90 | 1.00 | 0.90 | 0.84 | 0.59 | -0.98 | 0.09 |
+| 4 | 0.98 | 1.00 | 0.89 | 0.76 | 0.18 | -2.00 | -2.24 |
+| 8 | 0.99 | 0.99 | 0.66 | 0.26 | 0.00 | 0.33 | -0.37 |
+| 12 | 1.00 | 0.93 | 0.31 | 0.04 | 0.00 | 0.31 | -0.32 |
+<!-- extras:end -->
+
+## Discretization (NMVT) sensitivity
+
+The same analysis on a two-unit grid: two dosing intervals per interval, with the biomarker read at
+the interval start. On this grid the hazard and transition are stated per two units, so neither model
+is the process's law any more. The no-multiple-versions-of-treatment assumption of the coarse grid's
+exposure summary fails, and the curve moves by the amounts below. The report carries the same table
+as `grid_sensitivity`.
+
+<!-- grid:start -->
+| scenario | e=0.5 | e=1 | e=1.5 | e=2 | e=2.5 |
+|---|---:|---:|---:|---:|---:|
+| Dose-mediated confounding | +9.31 | +1.53 | -6.55 | -14.35 | -21.53 |
+| PK-mediated confounding | +10.68 | +2.85 | -8.92 | -19.85 | -26.92 |
+<!-- grid:end -->
+
+## gfoRmula on the same rows
+
+This is the paper's own implementation (`gfoRmula`, SI C, with the `gnls` biomarker model), run on the
+person-interval table MANTRA reports.
+
+<!-- gformula:start -->
+_Not yet run: `just causal-er-gformula` (on demand; R with gfoRmula, nlme and data.table)._
+<!-- gformula:end -->
+
+## Uncertainty: coverage of the two-step intervals (gate 4)
+
+The issue requires the popPK stage's uncertainty to be propagated, which the paper's bootstrap does
+not do. Per trial, the study compares three 95% intervals against the trial's truth:
+
+* MANTRA's subject bootstrap refitting every stage (`pop_pk: refit`);
+* the same bootstrap with the imputed exposures held as data (`fixed_imputation`, the paper's);
+* a delta/sandwich interval over the nuisance models alone (`causal_er_coverage.py`).
+
+The rule was declared before the runs: an alternative is validated only if its coverage lies within
+the binomial band of 95% in every fixture and no more than 2 points below the refit bootstrap's. The
+sparse-PK fixture is where the popPK stage's uncertainty is not negligible.
+
+<!-- coverage:start -->
+_Not yet run: `just causal-er-coverage-pilot`, `-standard`, `-extended` (on demand)._
+<!-- coverage:end -->
+
+## Information-geometric gates 1-3
+
+Information geometry may improve the computation and the diagnostics. It cannot repair
+exchangeability, positivity, consistency, NMVT or misspecification. Each gate names its operator and
+a promotion rule declared before any run (`causal_er_gates.py`). A gate that does not meet its rule
+is recorded as a negative result.
+
+<!-- gates:start -->
+_Not yet run: `just causal-er-gates` (on demand)._
+<!-- gates:end -->
+
+## Denominators
+
+<!-- denominators:start -->
+| set | requested | succeeded | failed (stage) | imputed exposure RMS error |
+|---|---:|---:|---|---:|
+| Dose-mediated confounding | 250 | 250 | none | 1.25% |
+| PK-mediated confounding | 250 | 250 | none | 1.36% |
+| sparse PK | 20 | 20 | none | 6.94% |
+| missing biomarker + censoring | 20 | 20 | none | 1.31% |
+| forced failure (no events) | 1 | 0 | causal_er | — |
+<!-- denominators:end -->
+
+## Figures
+
+<!-- figures:start -->
+![The dose-mediated natural course](assets/characteristics_dose.png)
+
+![The PK-mediated natural course](assets/characteristics_pk.png)
+
+![Curves by method, dose-mediated](assets/er_curves_dose.png)
+
+![Curves by method, PK-mediated](assets/er_curves_pk.png)
+
+![Cumulative risk by interval](assets/cumulative_risk.png)
+
+![Bias and RMSE](assets/accuracy.png)
+
+![Agreement with the independent g-formula and the frozen-mediator mutant](assets/agreement.png)
+
+![Exposure support by biomarker tertile](assets/positivity.png)
+
+![Positivity stress and exposure imputation](assets/extras.png)
+
+![Discretization sensitivity](assets/grid_sensitivity.png)
+<!-- figures:end -->
+
+## What is and is not shown
+
+The study shows recovery of interventional truth in the two confounding mechanisms the paper
+constructs, under assumptions that hold by construction. It does not show that those assumptions
+hold in any real data set, and nothing in a report claims so. It shows no continuous-time causal
+validity and no NONMEM/FOCEI compatibility. The study is regenerated by `just causal-er` (full) and
+`just causal-er-smoke` (every commit, `README.smoke.md`).
+
+<!-- evidence-tier: full -->

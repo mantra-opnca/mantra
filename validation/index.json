@@ -48,6 +48,12 @@
     "runs": "`just categorical-covariates`"
   },
   {
+    "dir": "causal_er",
+    "evidence": "Causal exposure-response curves by the discrete-time parametric g-formula (issue #281): `mantra causal-er` against interventional truth from an independent NumPy data-generating process (Braniff 2026's dose- and PK-mediated confounding, SI A parameters), the paper's eight naive comparators and an independent g-formula on the same imputed exposures, two wrong implementations, the imputed exposure against the true one, no time-varying confounding, a positivity stress ladder, sparse PK, missing biomarker values with administrative censoring, a failed replicate kept in its denominator, the interval-grid sensitivity, and paper-style figures.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-causal-er`, the exact nested Gauss-Hermite reference in `mantra-reference`); the smoke tier (`README.smoke.md`) in `just validation` (`just causal-er-smoke`); the full study (`README.md`) on demand (`just causal-er`, revision-stamped)"
+  },
+  {
     "dir": "checkpointed_adjoint_spike",
     "evidence": "Research spike (issue #129 round 1): a checkpointed discrete-adjoint vector-Jacobian product for `generic_ode` through diffsol's adjoint solver, checked against the dense joint gradient, an independent central-difference re-solve and the composability identity with issue #128's forward JVP, with wall-time benchmarks.",
     "tier": "on demand",

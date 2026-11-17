@@ -153,6 +153,28 @@
   "covariates-time-varying": {
    "class": "core"
   },
+  "causal-er": {
+   "class": "record"
+  },
+  "causal-er-coverage-extended": {
+   "class": "record"
+  },
+  "causal-er-coverage-pilot": {
+   "class": "record"
+  },
+  "causal-er-coverage-standard": {
+   "class": "record"
+  },
+  "causal-er-gates": {
+   "class": "record"
+  },
+  "causal-er-gformula": {
+   "class": "record",
+   "external": "R with the gfoRmula, nlme and data.table packages"
+  },
+  "causal-er-smoke": {
+   "class": "core"
+  },
   "critical-values": {
    "class": "record"
   },

@@ -368,6 +368,31 @@ fits its best-scored starts, never a failed one, and its declared `same_optimum_
 one optimum or two). Every draw is
 keyed per `(seed, run, restart, generation, operator, index)`, results are bitwise thread-invariant,
 and an independent NumPy oracle replays every update. `validation/global_start` is the evidence.
+A **causal exposure-response analysis** (issue #281, `docs/causal-er.md`, `mantra-causal-er`, `mantra
+causal-er`) is a `mantra.causal-er-request/v1alpha1` beside a popPK package, its single-level fit and the
+events: the average causal exposure-response curve (ACERC) under constant static exposure histories by the
+discrete-time parametric g-formula, never a claim of continuous-time causal validity, and identified only
+under the request's declared assumptions (exchangeability, positivity, consistency/NMVT, measurement
+error, censoring, model correctness), which are provenance, never verified. Interval exposure is the
+time-weighted average of the endpoint prediction at each subject's conditional mode
+(`derived_metrics::endpoint_window_integral`, now public). The mediator transitions and the discrete-time
+hazard are nuisance models of the analysis, declared in the request and never in a package (a package needs
+a kernel and random effects): a typed `Expression` predictor over row features (`exposure`,
+`exposure_lag1`, mediators and `_lag1`, interval features, baselines; a node whitelist, every other leaf
+refused by name; a transition reading its own interval's exposure refused) with a family that is the
+distribution library's `bernoulli` on the logit link or one of the normal-family error kinds
+(`TbsErrorModel::{variance_expression, negative_log_density_expression}`), fit by `rtr_core` in the expected
+information with `FitConfig::default()`'s tolerances, reporting `spectrum_without_ridge` and model-based and
+subject-clustered sandwich covariances (no ridge). The g-computation draws mediator histories with
+`KeyedRng` streams that omit the level (common random numbers), accumulates `1 - prod (1 - q)`
+analytically, and reports the Monte Carlo error apart from the statistical uncertainty (a subject
+bootstrap, stratified, that refits the popPK model through `fit_with_optimizer` or keeps the imputed
+exposures, resampling through `mantra_data::replication::{bootstrap_indices, resample_subjects}`, which a
+project's bootstrap view also uses). Positivity is a support count tied to the simulated mediator strata per
+level and interval; every failure stays in its stage's denominator; the report is thread-invariant.
+`validation/causal_er/` is the evidence (the paper's two scenarios from an independent NumPy process, its
+eight comparators, an independent g-formula, gfoRmula on demand, the research gates and the coverage study).
+
 A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs
 declared modeling and analysis choices inside a project.
 - A `mantra.tuning-request/v1alpha1` pins the base revision, view and `fit` analysis by id and
@@ -952,6 +977,13 @@ crates/
                        the information statistic against `sum rho_j Z_j^2`, `rho` the eigenvalues of `I_eff^-1/2 V I_eff^-1/2`
                        on the one nuisance projection, a scale fix and never a score-bias fix; default chi-square, evidence
                        `validation/critical_values`: no clear gain from about 50 subjects, partial below it); `validation/covariate_score_screening`
+  mantra-causal-er     `mantra causal-er` (#281, docs/causal-er.md): the average causal exposure-response curve by the
+                       discrete-time parametric g-formula: request/report (`request.rs`, `report.rs`), the
+                       person-interval table (`table.rs`), interval exposure from the fitted plan (`exposure.rs`),
+                       nuisance models (`nuisance/`: whitelisted expression predictors, library likelihoods,
+                       `rtr_core` fits), Monte Carlo with common random numbers (`gcomp.rs`), positivity
+                       (`positivity.rs`) and the bootstrap (`run.rs`); `mantra-reference`'s `causal_er.rs` is the
+                       exact nested Gauss-Hermite oracle
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

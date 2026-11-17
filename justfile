@@ -1364,6 +1364,55 @@ critical-values:
     python3 validation/scripts/render_critical_values.py . --mode full
     python3 validation/scripts/verify_critical_values.py . --mode full
 
+# Issue #281: causal exposure-response curves by the parametric g-formula against interventional truth
+# from an independent data-generating process (Braniff 2026's two scenarios, 250 replicates each, the
+# paper's eight comparators, an independent g-formula, two wrong implementations and the extra
+# fixtures); writes validation/causal_er/README.md. About 15 minutes.
+causal-er:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_evidence.py . --mode full
+    python3 validation/scripts/causal_er_summary.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er.py . --mode full
+    python3 validation/scripts/render_causal_er.py . --mode full
+    python3 validation/scripts/verify_causal_er.py . --mode full
+
+# Issue #281's information-geometric gates 1-3 (nuisance-fit metric, intervention pullback metric,
+# overlap operator) with their declared promotion rules; writes reports/gates.json. About 20 minutes.
+causal-er-gates:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_gates.py . --mode full
+
+# Issue #281's gate 4, coverage of the two-step intervals (refit bootstrap, fixed-imputation bootstrap,
+# delta/sandwich) over three fixtures; the pilot, standard and extended budgets, about 25 minutes,
+# 1.5 hours and 4 hours or more. Each writes reports/coverage_<arm>.json.
+causal-er-coverage-pilot:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_coverage.py . --arm pilot
+
+causal-er-coverage-standard:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_coverage.py . --arm standard
+
+causal-er-coverage-extended:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_coverage.py . --arm extended
+
+# Issue #281: MANTRA's g-formula against the R package gfoRmula on the same person-interval rows, 20
+# trials per scenario; needs R with gfoRmula, nlme and data.table. Writes reports/gformula_comparison.json.
+causal-er-gformula:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_gformula_r.py .
+
+# Issue #281, the every-commit slice: three replicates per scenario and one per extra fixture; writes
+# only the smoke-marked files and validation/causal_er/README.smoke.md. About 15 s.
+causal-er-smoke:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_evidence.py . --mode smoke
+    python3 validation/scripts/causal_er_summary.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er.py . --mode smoke
+    python3 validation/scripts/render_causal_er.py . --mode smoke
+    python3 validation/scripts/verify_causal_er.py . --mode smoke
+
 # Issue #195, the every-commit slice: the oracle's smaller tier and four replicates of one cell; writes
 # only the smoke-marked files and validation/critical_values/README.smoke.md. About 40 s.
 critical-values-smoke:
@@ -1669,6 +1718,7 @@ validation-serial:
     just design-simest-smoke
     just covariate-score-screening-smoke
     just critical-values-smoke
+    just causal-er-smoke
     just identifiability-design
     just explore
     just decision-uncertainty

@@ -967,5 +967,16 @@
   "script": "render_tuning.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_causal_er.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/causal_er/reports/summary.json"
+  ]
  }
 ]

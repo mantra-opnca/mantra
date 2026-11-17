@@ -2353,6 +2353,11 @@
    "after": [
     356
    ]
+  },
+  {
+   "command": "just causal-er-smoke",
+   "seconds": 10.2,
+   "after": []
   }
  ],
  "epilogue": [
