@@ -267,7 +267,8 @@ def gates(report, assets, mode):
                 axes[0].text(x + (k - 1) * width, failed[x] + 0.02, f"{it:g}", ha="center", fontsize=7, color=style.TEXT_MUTED)
     axes[0].set_xticks(range(len(names)))
     axes[0].set_xticklabels([n.replace("_", " ") for n in names], fontsize=8)
-    axes[0].set_ylabel("fraction of analyses failed (median iterations above)")
+    axes[0].set_ylabel("fraction of analyses failed")
+    axes[0].set_xlabel("numbers: median iterations")
     axes[0].set_title("Gate 1: nuisance-fit metric", fontsize=9)
     axes[0].legend(fontsize=7)
     for colour, (name, fixture) in zip(style.SERIES, report["gate2"]["fixtures"].items()):
@@ -284,7 +285,7 @@ def gates(report, assets, mode):
     table = report["gate3"]["table"]
     biased = [r for r in table if r["biased"]]
     unbiased = [r for r in table if not r["biased"]]
-    for rows, marker, label in ((biased, "o", "bias > 5 pp"), (unbiased, "x", "bias <= 5 pp")):
+    for rows, marker, label in ((biased, "o", "mean abs. error > 5 pp"), (unbiased, "x", "mean abs. error <= 5 pp")):
         axes[2].scatter([r["ordinary_flag_rate"] for r in rows], [r["geometric_flag_rate"] for r in rows], marker=marker, color=style.ORANGE if rows is biased else style.TEAL, label=label)
     axes[2].set_xlabel("ordinary support flag rate")
     axes[2].set_ylabel("support-operator flag rate")

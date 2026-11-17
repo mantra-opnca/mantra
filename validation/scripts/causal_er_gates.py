@@ -28,7 +28,7 @@ the simpler method stays the default.
   independent g-formula's draws). Never called a Fisher information. Its smallest eigenvalue over
   intervals 2..n flags a level below 0.1. Compared with the ordinary support verdicts along the
   positivity stress ladder, against the replicate bias. Rule: promote only if it flags the levels
-  whose mean absolute bias exceeds 5 pp at an earlier rung, or with fewer false flags.
+  whose mean absolute error exceeds 5 pp at an earlier rung, or with fewer false flags.
 
     uv run python3 validation/scripts/causal_er_gates.py . --mode smoke|full
 """
@@ -247,7 +247,7 @@ def gate3(binary, tier):
             results = list(pool.map(one, range(tier["gate3"])))
         out.append({"gamma_b": gamma, "replicates": results})
         print(f"gate 3 gamma_B={gamma}: {sum('levels' in r for r in results)}/{len(results)}", flush=True)
-    # Flags per rung and level, against the levels whose mean absolute bias exceeds 5 pp.
+    # Flags per rung and level, against the levels whose mean absolute error exceeds 5 pp.
     table = []
     for step in out:
         ok = [r for r in step["replicates"] if "levels" in r]
@@ -255,7 +255,7 @@ def gate3(binary, tier):
             bias = float(np.mean([abs(r["levels"][k]["bias"]) for r in ok])) * 100
             ordinary = float(np.mean([any(v in ("unsupported", "extrapolation_dominated") for v in r["levels"][k]["ordinary"]) for r in ok]))
             geometric = float(np.mean([r["levels"][k]["min_eigenvalue"] < 0.1 for r in ok]))
-            table.append({"gamma_b": step["gamma_b"], "level": level, "mean_abs_bias_pp": bias,
+            table.append({"gamma_b": step["gamma_b"], "level": level, "mean_abs_error_pp": bias,
                           "biased": bias > 5.0, "ordinary_flag_rate": ordinary, "geometric_flag_rate": geometric,
                           "median_min_eigenvalue": float(np.median([r["levels"][k]["min_eigenvalue"] for r in ok]))})
 
@@ -268,7 +268,7 @@ def gate3(binary, tier):
     promote = (geometric[0] > ordinary[0] and geometric[1] <= ordinary[1]) or (geometric[0] >= ordinary[0] and geometric[1] < ordinary[1])
     return {"ladder": out, "table": table,
             "operator": "smallest generalized eigenvalue over intervals 2..n of the kernel-localized observed second moment of the hazard features (1, b) at the level against their interventional second moment; Gaussian kernel, bandwidth 0.25; never a Fisher information",
-            "rule": "promote only if it flags the levels with mean absolute bias above 5 pp more often or with fewer false flags than the ordinary verdicts",
+            "rule": "promote only if it flags the levels whose mean absolute error against the truth exceeds 5 pp more often, or with fewer false flags, than the ordinary verdicts",
             "ordinary": {"biased_flagged": ordinary[0], "false_flags": ordinary[1]},
             "geometric": {"biased_flagged": geometric[0], "false_flags": geometric[1]},
             "biased_cells": sum(row["biased"] for row in table), "cells": len(table), "promoted": bool(promote)}

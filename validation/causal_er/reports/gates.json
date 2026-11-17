@@ -1,0 +1,7581 @@
+{
+ "schema": "mantra.causal-er-gates/v1",
+ "mode": "full",
+ "tier": {
+  "reference": 25000,
+  "subjects": 200,
+  "gate1": 30,
+  "gate3": 20,
+  "dense": 41,
+  "large": 1000
+ },
+ "gate1": {
+  "fixtures": {
+   "dose": {
+    "expected_information": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 5.5,
+     "reasons": []
+    },
+    "observed_hessian": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 5.5,
+     "reasons": []
+    },
+    "euclidean": {
+     "fits": 30,
+     "failed": 1,
+     "median_iterations": 5.0,
+     "reasons": [
+      "Error: numerical failure: the transition of mediator 'B' fit did not converge (RadiusCollapsed after 68 iterations; gradient norm 8.810051397539027e-5, estimate"
+     ]
+    },
+    "max_relative_objective_difference": 1.3734748647408163e-13
+   },
+   "pk": {
+    "expected_information": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 6.5,
+     "reasons": []
+    },
+    "observed_hessian": {
+     "fits": 30,
+     "failed": 1,
+     "median_iterations": 6.5,
+     "reasons": [
+      "Error: numerical failure: matrix is not numerically positive definite"
+     ]
+    },
+    "euclidean": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 6.0,
+     "reasons": []
+    },
+    "max_relative_objective_difference": 1.2164571578676686e-13
+   },
+   "weak_transition": {
+    "expected_information": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 9.5,
+     "reasons": []
+    },
+    "observed_hessian": {
+     "fits": 30,
+     "failed": 7,
+     "median_iterations": 10.0,
+     "reasons": [
+      "Error: numerical failure: matrix is not numerically positive definite"
+     ]
+    },
+    "euclidean": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 8.0,
+     "reasons": []
+    },
+    "max_relative_objective_difference": 5.315187699535446e-09
+   },
+   "near_separation": {
+    "expected_information": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 7.0,
+     "reasons": []
+    },
+    "observed_hessian": {
+     "fits": 30,
+     "failed": 0,
+     "median_iterations": 7.0,
+     "reasons": []
+    },
+    "euclidean": {
+     "fits": 30,
+     "failed": 1,
+     "median_iterations": 6.0,
+     "reasons": [
+      "Error: numerical failure: the transition of mediator 'B' fit did not converge (RadiusCollapsed after 67 iterations; gradient norm 1.1684568947477827e-4, estimat"
+     ]
+    },
+    "max_relative_objective_difference": 1.8040091283720458e-13
+   }
+  },
+  "rule": "expected information stays the default only if no other metric fails fewer fits and none converges in fewer median iterations",
+  "default_kept": false
+ },
+ "gate2": {
+  "fixtures": {
+   "dose": {
+    "levels": [
+     0.5,
+     0.55,
+     0.6,
+     0.65,
+     0.7,
+     0.75,
+     0.8,
+     0.8500000000000001,
+     0.9,
+     0.95,
+     1.0,
+     1.05,
+     1.1,
+     1.15,
+     1.2000000000000002,
+     1.25,
+     1.3,
+     1.35,
+     1.4,
+     1.4500000000000002,
+     1.5,
+     1.55,
+     1.6,
+     1.6500000000000001,
+     1.7000000000000002,
+     1.75,
+     1.8,
+     1.85,
+     1.9000000000000001,
+     1.9500000000000002,
+     2.0,
+     2.05,
+     2.1,
+     2.1500000000000004,
+     2.2,
+     2.25,
+     2.3,
+     2.35,
+     2.4000000000000004,
+     2.45,
+     2.5
+    ],
+    "acerc": [
+     0.39389263994921736,
+     0.40419344237592497,
+     0.41435972370903823,
+     0.4243916000080356,
+     0.43428942668833564,
+     0.4440537617820751,
+     0.45368533394423155,
+     0.46318501461910533,
+     0.4725537938531981,
+     0.4817927593031572,
+     0.4909030780427788,
+     0.49988598082157676,
+     0.5087427484701391,
+     0.5174747001849432,
+     0.5260831834581633,
+     0.5345695654468288,
+     0.5429352256009204,
+     0.5511815493921539,
+     0.5593099230045591,
+     0.5673217288649945,
+     0.575218341906622,
+     0.5830011264713933,
+     0.5906714337691128,
+     0.598230599820628,
+     0.6056799438215359,
+     0.613020766870533,
+     0.6202543510132904,
+     0.6273819585587558,
+     0.6344048316299582,
+     0.6413241919160468,
+     0.648141240596327,
+     0.6548571584105927,
+     0.6614731058532409,
+     0.6679902234713728,
+     0.67440963224951,
+     0.680732434065736,
+     0.6869597122059253,
+     0.6930925319243798,
+     0.6991319410406993,
+     0.7050789705639491,
+     0.7109346353363821
+    ],
+    "metric": [
+     0.18232040055398208,
+     0.17806704928387565,
+     0.171752724362146,
+     0.16580793847595088,
+     0.1602062089796355,
+     0.15492317491796026,
+     0.14993641992003914,
+     0.14522530869194028,
+     0.14077083656026876,
+     0.1365554913816398,
+     0.13256312705548062,
+     0.1287788478429676,
+     0.12518890269222727,
+     0.12178058878682935,
+     0.11854216356580463,
+     0.11546276450246151,
+     0.11253233597375166,
+     0.10974156259804717,
+     0.10708180846589746,
+     0.10454506173429552,
+     0.10212388409815856,
+     0.09981136469515504,
+     0.09760107803878736,
+     0.09548704561054291,
+     0.09346370077618432,
+     0.09152585672144486,
+     0.08966867713117972,
+     0.0878876493616221,
+     0.0861785598786716,
+     0.08453747175714131,
+     0.08296070405444284,
+     0.08144481289042083,
+     0.07998657408081841,
+     0.07858296718571858,
+     0.07723116084802664,
+     0.07592849930851825,
+     0.07467248999425452,
+     0.07346079208732811,
+     0.07229120598913985,
+     0.07116166360334647,
+     0.07095852966196123
+    ],
+    "allocations": [
+     {
+      "points": 3,
+      "euclidean_error": 0.007587054119206663,
+      "arc_length_error": 0.007739818030221683,
+      "reduction": -0.020134812354678955,
+      "arc_length_points": [
+       0.5,
+       1.3795979248990697,
+       2.5
+      ]
+     },
+     {
+      "points": 5,
+      "euclidean_error": 0.0018808845743646303,
+      "arc_length_error": 0.0019539922195583896,
+      "reduction": -0.038868756855244824,
+      "arc_length_points": [
+       0.5,
+       0.910480997981798,
+       1.3795979248990697,
+       1.909542349187104,
+       2.5
+      ]
+     },
+     {
+      "points": 7,
+      "euclidean_error": 0.0008589812309370976,
+      "arc_length_error": 0.000878029268450589,
+      "reduction": -0.022175149848979947,
+      "arc_length_points": [
+       0.5,
+       0.7673898019229065,
+       1.060155203966099,
+       1.3795979248990697,
+       1.7261182344546069,
+       2.099713245977308,
+       2.5
+      ]
+     }
+    ]
+   },
+   "pk": {
+    "levels": [
+     0.5,
+     0.55,
+     0.6,
+     0.65,
+     0.7,
+     0.75,
+     0.8,
+     0.8500000000000001,
+     0.9,
+     0.95,
+     1.0,
+     1.05,
+     1.1,
+     1.15,
+     1.2000000000000002,
+     1.25,
+     1.3,
+     1.35,
+     1.4,
+     1.4500000000000002,
+     1.5,
+     1.55,
+     1.6,
+     1.6500000000000001,
+     1.7000000000000002,
+     1.75,
+     1.8,
+     1.85,
+     1.9000000000000001,
+     1.9500000000000002,
+     2.0,
+     2.05,
+     2.1,
+     2.1500000000000004,
+     2.2,
+     2.25,
+     2.3,
+     2.35,
+     2.4000000000000004,
+     2.45,
+     2.5
+    ],
+    "acerc": [
+     0.780042492168939,
+     0.7733530898772729,
+     0.7666155684252602,
+     0.7598332859993234,
+     0.7530095674616145,
+     0.7461477002641678,
+     0.7392509307021197,
+     0.7323224604994558,
+     0.7253654437180407,
+     0.7183829839783354,
+     0.711378131978519,
+     0.7043538832972311,
+     0.6973131764643663,
+     0.6902588912837856,
+     0.6831938473916346,
+     0.6761208030341032,
+     0.6690424540487915,
+     0.6619614330343183,
+     0.6548803086934479,
+     0.6478015853357211,
+     0.6407277025262288,
+     0.6336610348679867,
+     0.6266038919060524,
+     0.6195585181422735,
+     0.6125270931502629,
+     0.6055117317809136,
+     0.5985144844494563,
+     0.5915373374957242,
+     0.5845822136100357,
+     0.5776509723177287,
+     0.570745410516118,
+     0.5638672630582889,
+     0.557018203378837,
+     0.5501998441573159,
+     0.5434137380157656,
+     0.536661378247323,
+     0.5299441995734371,
+     0.5232635789277278,
+     0.5166208362649577,
+     0.5100172353939606,
+     0.5034539848336619
+    ],
+    "metric": [
+     0.1105054132758069,
+     0.10889525055388881,
+     0.10780149123722342,
+     0.10670752926423731,
+     0.10561370956107737,
+     0.10452038192266713,
+     0.10342789859243604,
+     0.10233661198512264,
+     0.10124687258302292,
+     0.10015902702639348,
+     0.09907341641159775,
+     0.09799037480301298,
+     0.09691022795729236,
+     0.09583329225466819,
+     0.09475987382690973,
+     0.09369026786877749,
+     0.09262475811861792,
+     0.09156361649257107,
+     0.09050710285633105,
+     0.08945546491976418,
+     0.0884089382400072,
+     0.08736774631953709,
+     0.08633210078733208,
+     0.08530220165189452,
+     0.08427823761577247,
+     0.08326038644191641,
+     0.08224881536323271,
+     0.08124368152633865,
+     0.08024513246122061,
+     0.07925330656870522,
+     0.07826833361757507,
+     0.0772903352435829,
+     0.07631942544251424,
+     0.07535571105021562,
+     0.07439929220260699,
+     0.07345026276939487,
+     0.07250871075613402,
+     0.071574718669853,
+     0.07064836384464687,
+     0.06972971872464295,
+     0.06927364842680231
+    ],
+    "allocations": [
+     {
+      "points": 3,
+      "euclidean_error": 0.001554788027410553,
+      "arc_length_error": 0.0016155907081407295,
+      "reduction": -0.03910673330270065,
+      "arc_length_points": [
+       0.5,
+       1.441570366105929,
+       2.5
+      ]
+     },
+     {
+      "points": 5,
+      "euclidean_error": 0.0003855541300293475,
+      "arc_length_error": 0.00040366908702013096,
+      "reduction": -0.04698421202077285,
+      "arc_length_points": [
+       0.5,
+       0.958726475621081,
+       1.441570366105929,
+       1.9533598714076053,
+       2.5
+      ]
+     },
+     {
+      "points": 7,
+      "euclidean_error": 0.00017636969340323883,
+      "arc_length_error": 0.00018195639241977977,
+      "reduction": -0.03167607148790541,
+      "arc_length_points": [
+       0.5,
+       0.8033339491246824,
+       1.116787955699287,
+       1.441570366105929,
+       1.7792278853773995,
+       2.131415082475122,
+       2.5
+      ]
+     }
+    ]
+   },
+   "steep_exposure_effect": {
+    "levels": [
+     0.5,
+     0.55,
+     0.6,
+     0.65,
+     0.7,
+     0.75,
+     0.8,
+     0.8500000000000001,
+     0.9,
+     0.95,
+     1.0,
+     1.05,
+     1.1,
+     1.15,
+     1.2000000000000002,
+     1.25,
+     1.3,
+     1.35,
+     1.4,
+     1.4500000000000002,
+     1.5,
+     1.55,
+     1.6,
+     1.6500000000000001,
+     1.7000000000000002,
+     1.75,
+     1.8,
+     1.85,
+     1.9000000000000001,
+     1.9500000000000002,
+     2.0,
+     2.05,
+     2.1,
+     2.1500000000000004,
+     2.2,
+     2.25,
+     2.3,
+     2.35,
+     2.4000000000000004,
+     2.45,
+     2.5
+    ],
+    "acerc": [
+     0.005929717567417712,
+     0.006823223565897944,
+     0.00784345826438978,
+     0.009007546615453261,
+     0.010334808167087466,
+     0.01184701401343054,
+     0.013568667651749468,
+     0.015527310172814827,
+     0.017753849572283643,
+     0.020282913084203366,
+     0.023153220239857046,
+     0.02640797276973921,
+     0.03009525540520179,
+     0.034268438999464114,
+     0.03898657406627775,
+     0.04431475871525655,
+     0.05032445993646446,
+     0.05709376116179699,
+     0.06470750195378643,
+     0.07325726755853423,
+     0.08284117703234126,
+     0.09356340899829507,
+     0.10553339432822564,
+     0.11886459600893128,
+     0.13367278937464544,
+     0.15007375249729613,
+     0.16818027910835054,
+     0.1880984378429436,
+     0.20992302520853426,
+     0.23373219911475085,
+     0.2595813385073747,
+     0.2874962551686481,
+     0.3174659866642147,
+     0.3494355220244472,
+     0.3832989465390165,
+     0.41889362535122915,
+     0.45599615678681105,
+     0.4943208885840601,
+     0.5335217725929091,
+     0.5731982064595568,
+     0.612905253487416
+    ],
+    "metric": [
+     0.05438935752406063,
+     0.05422304640865904,
+     0.06149611031966316,
+     0.06972246313189277,
+     0.07902252603746976,
+     0.0895308884776186,
+     0.10139770532615049,
+     0.11479015564499061,
+     0.1298939406853409,
+     0.146914788881848,
+     0.16607992300641222,
+     0.18763942892120744,
+     0.21186744598650484,
+     0.23906307564593637,
+     0.26955087662058663,
+     0.3036807822570933,
+     0.3418272379690772,
+     0.3843873149598072,
+     0.43177751184408575,
+     0.48442891080410955,
+     0.5427803133954074,
+     0.6072689488726841,
+     0.6783183331371421,
+     0.7563228701357594,
+     0.8416288438234405,
+     0.9345115645561767,
+     1.0351486279801942,
+     1.143589536272049,
+     1.2597223370604578,
+     1.3832384625677556,
+     1.5135975936025998,
+     1.6499950998849338,
+     1.7913353575259654,
+     1.936214914685182,
+     2.0829199242406156,
+     2.2294423099270464,
+     2.3735185882999157,
+     2.512693965603452,
+     2.644412176458526,
+     2.7661285806257836,
+     2.8537393662864727
+    ],
+    "allocations": [
+     {
+      "points": 3,
+      "euclidean_error": 0.07112330027807379,
+      "arc_length_error": 0.08139314050018365,
+      "reduction": -0.14439487737432644,
+      "arc_length_points": [
+       0.5,
+       1.9255823931705034,
+       2.5
+      ]
+     },
+     {
+      "points": 5,
+      "euclidean_error": 0.016361248371810615,
+      "arc_length_error": 0.020534531765674255,
+      "reduction": -0.2550712084448239,
+      "arc_length_points": [
+       0.5,
+       1.4766860199885394,
+       1.9255823931705034,
+       2.240167077626508,
+       2.5
+      ]
+     },
+     {
+      "points": 7,
+      "euclidean_error": 0.007409861979292576,
+      "arc_length_error": 0.009084022486992109,
+      "reduction": -0.22593680049346432,
+      "arc_length_points": [
+       0.5,
+       1.2590350649502895,
+       1.651393856444397,
+       1.9255823931705034,
+       2.143838231200653,
+       2.330693526853454,
+       2.5
+      ]
+     }
+    ]
+   }
+  },
+  "operator": "Fisher-Rao metric of the interventional discrete failure-time law pulled back to the exposure level; expectation under the interventional law marginal over mediator histories and target baselines; chart e; plug-in nuisance; Monte Carlo curve with common random numbers, central differences",
+  "rule": "promote at an error reduction >= 25% in >= 2 fixtures and never more than 10% worse",
+  "best_reduction": {
+   "dose": -0.020134812354678955,
+   "pk": -0.03167607148790541,
+   "steep_exposure_effect": -0.14439487737432644
+  },
+  "worst_reduction": -0.2550712084448239,
+  "promoted": false
+ },
+ "gate3": {
+  "ladder": [
+   {
+    "gamma_b": 0.0,
+    "replicates": [
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.03656822342734706,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.7371716590070129
+       },
+       {
+        "level": 1.0,
+        "bias": -0.014963738636560697,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.8018051811273447
+       },
+       {
+        "level": 1.5,
+        "bias": -0.022193824474315504,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7331294949013608
+       },
+       {
+        "level": 2.0,
+        "bias": -0.0011871446818019216,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7724547905281426
+       },
+       {
+        "level": 2.5,
+        "bias": -0.001544119087095841,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.659414192546189
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.029752102426604754,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.8215917909911451
+       },
+       {
+        "level": 1.0,
+        "bias": 0.014371449455030327,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.8095076798206046
+       },
+       {
+        "level": 1.5,
+        "bias": 0.0322448923936034,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.810696493431884
+       },
+       {
+        "level": 2.0,
+        "bias": 0.04094003907317212,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7565301142438887
+       },
+       {
+        "level": 2.5,
+        "bias": 0.07469926405051397,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7722577454002412
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.003244925515780539,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4431066253094634
+       },
+       {
+        "level": 1.0,
+        "bias": -0.013116337879534978,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5694892406847344
+       },
+       {
+        "level": 1.5,
+        "bias": 0.009881836400409405,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7542356281590867
+       },
+       {
+        "level": 2.0,
+        "bias": 0.015740965245835792,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7994544068463626
+       },
+       {
+        "level": 2.5,
+        "bias": 0.012679924159261224,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5520594760562101
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.09538677473702906,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5167605173827748
+       },
+       {
+        "level": 1.0,
+        "bias": -0.057987122618643416,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6611203196306767
+       },
+       {
+        "level": 1.5,
+        "bias": -0.010649121962119867,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5160028959957959
+       },
+       {
+        "level": 2.0,
+        "bias": 0.03661998980069858,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5058802512769126
+       },
+       {
+        "level": 2.5,
+        "bias": 0.06975403084361165,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2943399204438702
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.08211020195140706,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.45489616192024485
+       },
+       {
+        "level": 1.0,
+        "bias": 0.017719358572217347,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6562142716490631
+       },
+       {
+        "level": 1.5,
+        "bias": -0.020588107875283757,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7077804133959995
+       },
+       {
+        "level": 2.0,
+        "bias": -0.05546583499761304,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6938407940776065
+       },
+       {
+        "level": 2.5,
+        "bias": -0.09738762729417727,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6445797318495995
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.042002279662068376,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6711559011639159
+       },
+       {
+        "level": 1.0,
+        "bias": -0.05285920139322997,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7568461833335465
+       },
+       {
+        "level": 1.5,
+        "bias": -0.06554287523030922,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7401173338737954
+       },
+       {
+        "level": 2.0,
+        "bias": -0.05648170871851388,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.8012279167720241
+       },
+       {
+        "level": 2.5,
+        "bias": -0.0497507355675334,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.5702643227007755
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.014122785896615475,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.641058036277108
+       },
+       {
+        "level": 1.0,
+        "bias": 0.010570408157050903,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7410549378852169
+       },
+       {
+        "level": 1.5,
+        "bias": 0.04164893095625066,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6655352102864782
+       },
+       {
+        "level": 2.0,
+        "bias": 0.037108026557156504,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6456591784802828
+       },
+       {
+        "level": 2.5,
+        "bias": 0.05303301176588959,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.49425534230405843
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.027463114023670798,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.34190632113037356
+       },
+       {
+        "level": 1.0,
+        "bias": 0.05840390499358444,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7559177536383958
+       },
+       {
+        "level": 1.5,
+        "bias": 0.05377008588528631,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5929930390134639
+       },
+       {
+        "level": 2.0,
+        "bias": 0.06825904184213438,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5201883729088952
+       },
+       {
+        "level": 2.5,
+        "bias": 0.05183723340995583,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.38712057311826814
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.02654362274923794,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.8889658598695452
+       },
+       {
+        "level": 1.0,
+        "bias": -0.021289979325552544,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.8388656959192267
+       },
+       {
+        "level": 1.5,
+        "bias": -0.04154194043298187,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7162827240976255
+       },
+       {
+        "level": 2.0,
+        "bias": -0.03905945596038496,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5391629920922122
+       },
+       {
+        "level": 2.5,
+        "bias": -0.04374531109042745,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5396323583589482
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.029796980452062194,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.38859161921033514
+       },
+       {
+        "level": 1.0,
+        "bias": 0.014714068679498371,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6469574432865736
+       },
+       {
+        "level": 1.5,
+        "bias": -0.01975023834751599,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6914999910653158
+       },
+       {
+        "level": 2.0,
+        "bias": -0.040818552277691045,
+        "ordinary": [
+         "unsupported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7186893871142511
+       },
+       {
+        "level": 2.5,
+        "bias": -0.0288284930837589,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4369551602838225
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.059681578754614106,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3805775115202823
+       },
+       {
+        "level": 1.0,
+        "bias": 0.04998208719853292,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6200238125643445
+       },
+       {
+        "level": 1.5,
+        "bias": 0.06599540480979071,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.6270333652556057
+       },
+       {
+        "level": 2.0,
+        "bias": 0.04875888264208006,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6499498204848931
+       },
+       {
+        "level": 2.5,
+        "bias": 0.051424675844969236,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.36641944769018975
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.0804974368595493,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.6317939049460097
+       },
+       {
+        "level": 1.0,
+        "bias": -0.01714244785451069,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7983186106433644
+       },
+       {
+        "level": 1.5,
+        "bias": 0.02651981880255294,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6982858592000367
+       },
+       {
+        "level": 2.0,
+        "bias": 0.0853755086621979,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6224716933453366
+       },
+       {
+        "level": 2.5,
+        "bias": 0.10489921990058892,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.43196570015874286
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.028753654852940902,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.40944138470327723
+       },
+       {
+        "level": 1.0,
+        "bias": -0.01895052967492683,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5960692556524932
+       },
+       {
+        "level": 1.5,
+        "bias": -0.008573483536787108,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4856165520331533
+       },
+       {
+        "level": 2.0,
+        "bias": -0.010191110958417182,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6358325413125991
+       },
+       {
+        "level": 2.5,
+        "bias": -0.03250754160062852,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4821999983232458
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.10631271463125525,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.6734786067125696
+       },
+       {
+        "level": 1.0,
+        "bias": -0.06456966808400066,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.9102117796639783
+       },
+       {
+        "level": 1.5,
+        "bias": -0.015194502960586886,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.786068344343036
+       },
+       {
+        "level": 2.0,
+        "bias": 0.03588295503124106,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5016582638927415
+       },
+       {
+        "level": 2.5,
+        "bias": 0.06877473996606298,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3745353579056297
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.04177354744089784,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5063696304471569
+       },
+       {
+        "level": 1.0,
+        "bias": -0.05295664329261929,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.8284545032175071
+       },
+       {
+        "level": 1.5,
+        "bias": -0.05495871285944798,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6861880957276958
+       },
+       {
+        "level": 2.0,
+        "bias": -0.04521900189201844,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5952625616425516
+       },
+       {
+        "level": 2.5,
+        "bias": -0.04756097851562879,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5290356880552024
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.007307273601164843,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5476209067715615
+       },
+       {
+        "level": 1.0,
+        "bias": 0.035762017349487085,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.794216510055364
+       },
+       {
+        "level": 1.5,
+        "bias": 0.07260245258286946,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.720502140746192
+       },
+       {
+        "level": 2.0,
+        "bias": 0.0988050314042127,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6118374425702718
+       },
+       {
+        "level": 2.5,
+        "bias": 0.09797752878164079,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.5911294686550673
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.07626534809394897,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4019129799408738
+       },
+       {
+        "level": 1.0,
+        "bias": -0.055925955936741656,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7428501973932262
+       },
+       {
+        "level": 1.5,
+        "bias": -0.015763754483203773,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.722422298429038
+       },
+       {
+        "level": 2.0,
+        "bias": 0.060148678496218855,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6468632635797238
+       },
+       {
+        "level": 2.5,
+        "bias": 0.10597409372053512,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6565342274351953
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.005657785864879972,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.471876740382015
+       },
+       {
+        "level": 1.0,
+        "bias": -0.002627607302319701,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7215824914596373
+       },
+       {
+        "level": 1.5,
+        "bias": 0.005576911150089403,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7212965914481901
+       },
+       {
+        "level": 2.0,
+        "bias": 0.015759358938114865,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6416591856090612
+       },
+       {
+        "level": 2.5,
+        "bias": 0.013379314120759878,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6404507399338771
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.01848421587361926,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5020918159054988
+       },
+       {
+        "level": 1.0,
+        "bias": -0.013397021059461223,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6681699145665243
+       },
+       {
+        "level": 1.5,
+        "bias": -0.0061826097687318615,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6940030549185939
+       },
+       {
+        "level": 2.0,
+        "bias": 0.020389761861674183,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6304910282205488
+       },
+       {
+        "level": 2.5,
+        "bias": 0.05851975398515208,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.48613175820152743
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.0357756343296568,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5648069001930317
+       },
+       {
+        "level": 1.0,
+        "bias": -0.045331377891204505,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.8030862658875164
+       },
+       {
+        "level": 1.5,
+        "bias": 0.0038529007463373732,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6834991747552652
+       },
+       {
+        "level": 2.0,
+        "bias": 0.022469658820173488,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5084621274648401
+       },
+       {
+        "level": 2.5,
+        "bias": 0.046782269906525675,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3212748681701953
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "gamma_b": 4.0,
+    "replicates": [
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.02271885857663719,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.46681820234733323
+       },
+       {
+        "level": 1.0,
+        "bias": -0.016870304318705454,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7736281399861669
+       },
+       {
+        "level": 1.5,
+        "bias": -0.052254368189616596,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5564434349281611
+       },
+       {
+        "level": 2.0,
+        "bias": -0.06322757086805897,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4277718835841352
+       },
+       {
+        "level": 2.5,
+        "bias": -0.10890023609753663,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.42335042837794223
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.05533339694884537,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.401551202394632
+       },
+       {
+        "level": 1.0,
+        "bias": 0.03098609784129458,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7577241825898287
+       },
+       {
+        "level": 1.5,
+        "bias": 0.013025809722200576,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5769103290316842
+       },
+       {
+        "level": 2.0,
+        "bias": -0.011016986920614813,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.5290600312018249
+       },
+       {
+        "level": 2.5,
+        "bias": -0.03646351457483443,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3881943410876936
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.019385862118546926,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.36001578756997615
+       },
+       {
+        "level": 1.0,
+        "bias": -0.03700215528377654,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7074772535748961
+       },
+       {
+        "level": 1.5,
+        "bias": -0.039417184278021544,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.670248461044849
+       },
+       {
+        "level": 2.0,
+        "bias": -0.021089363701821795,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5086060110528741
+       },
+       {
+        "level": 2.5,
+        "bias": -0.013983144646920631,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.31743167547355644
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.03434055179411649,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.33785558760568685
+       },
+       {
+        "level": 1.0,
+        "bias": 0.015722110388984856,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7626370873402675
+       },
+       {
+        "level": 1.5,
+        "bias": -0.02545052023535077,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5892096025060779
+       },
+       {
+        "level": 2.0,
+        "bias": -0.06367030319210532,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.522486021937014
+       },
+       {
+        "level": 2.5,
+        "bias": -0.09935902482596981,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3680699870636953
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.06300393849453134,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4735512092880496
+       },
+       {
+        "level": 1.0,
+        "bias": 0.04499243236470363,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5397749470616626
+       },
+       {
+        "level": 1.5,
+        "bias": 0.01196456831627657,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5686714615102335
+       },
+       {
+        "level": 2.0,
+        "bias": -0.037591926074239446,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6321383611694026
+       },
+       {
+        "level": 2.5,
+        "bias": -0.08826447696303985,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6403661303959911
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.03479145975673603,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4375243245178329
+       },
+       {
+        "level": 1.0,
+        "bias": 0.007993446318778186,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6056378822007892
+       },
+       {
+        "level": 1.5,
+        "bias": -0.047070511420216676,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.5771357792696294
+       },
+       {
+        "level": 2.0,
+        "bias": -0.09840880193080914,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4449212307150181
+       },
+       {
+        "level": 2.5,
+        "bias": -0.0969658295605198,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.230893476612958
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.07618348191307589,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3876903001295929
+       },
+       {
+        "level": 1.0,
+        "bias": 0.025194661773430438,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7248202188923394
+       },
+       {
+        "level": 1.5,
+        "bias": -0.004813004525331288,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5963036877338727
+       },
+       {
+        "level": 2.0,
+        "bias": -0.06486690951432217,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.536476064167095
+       },
+       {
+        "level": 2.5,
+        "bias": -0.09677877518837441,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.525366087912258
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.045527618402710635,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5458206879639871
+       },
+       {
+        "level": 1.0,
+        "bias": 0.01982246334879162,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6872880080853769
+       },
+       {
+        "level": 1.5,
+        "bias": -0.025411010186157656,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5718371761221019
+       },
+       {
+        "level": 2.0,
+        "bias": -0.06809467924079493,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4409327344281022
+       },
+       {
+        "level": 2.5,
+        "bias": -0.09934307805918408,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5260150306569332
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.027514219236141668,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5516661033981713
+       },
+       {
+        "level": 1.0,
+        "bias": 0.01626254802078575,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7252268635332333
+       },
+       {
+        "level": 1.5,
+        "bias": 0.04961614330534947,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6847098608305454
+       },
+       {
+        "level": 2.0,
+        "bias": 0.07739177824572252,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.5136915683761878
+       },
+       {
+        "level": 2.5,
+        "bias": 0.10562441974110881,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3447717217858812
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.046034202790442846,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.650415880614175
+       },
+       {
+        "level": 1.0,
+        "bias": 0.031849459472408026,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7747405728615846
+       },
+       {
+        "level": 1.5,
+        "bias": -0.026394172152137463,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6793901882965794
+       },
+       {
+        "level": 2.0,
+        "bias": -0.044221619188458794,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5024829903587519
+       },
+       {
+        "level": 2.5,
+        "bias": -0.10601146797858485,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.31854393107864215
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.017363041202711926,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4314018906250407
+       },
+       {
+        "level": 1.0,
+        "bias": -0.0008042833573627672,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7485125114151465
+       },
+       {
+        "level": 1.5,
+        "bias": 0.01244088708112523,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6073547758065811
+       },
+       {
+        "level": 2.0,
+        "bias": 0.04272506471776294,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4037507414401763
+       },
+       {
+        "level": 2.5,
+        "bias": 0.04794370510199275,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.32754113129969603
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.022337505912601918,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.487749941677921
+       },
+       {
+        "level": 1.0,
+        "bias": -0.03379100887803038,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6901419098904067
+       },
+       {
+        "level": 1.5,
+        "bias": 0.028725707852839233,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7068852885424992
+       },
+       {
+        "level": 2.0,
+        "bias": 0.0077739999070896015,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5517429281757993
+       },
+       {
+        "level": 2.5,
+        "bias": 0.020593056352726458,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.29026128750276686
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.07747573673205227,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5917750911824098
+       },
+       {
+        "level": 1.0,
+        "bias": 0.043053094041622886,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7349072854033856
+       },
+       {
+        "level": 1.5,
+        "bias": 0.00255437810617698,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5863283393900502
+       },
+       {
+        "level": 2.0,
+        "bias": -0.04761392515074225,
+        "ordinary": [
+         "unsupported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4017137268989885
+       },
+       {
+        "level": 2.5,
+        "bias": -0.09211701962047714,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3623931400423376
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.0671814578790898,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.38753344464177797
+       },
+       {
+        "level": 1.0,
+        "bias": -0.04695349253833908,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7300574373551943
+       },
+       {
+        "level": 1.5,
+        "bias": -0.014188771183897275,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5340005293194601
+       },
+       {
+        "level": 2.0,
+        "bias": -0.003677802558047505,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.42214869124287957
+       },
+       {
+        "level": 2.5,
+        "bias": 0.03756629477719775,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2607160810314126
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.041966489542192675,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5213812899933156
+       },
+       {
+        "level": 1.0,
+        "bias": -0.020277875716147642,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6794701254549075
+       },
+       {
+        "level": 1.5,
+        "bias": -0.0033931636597154258,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5653408923023584
+       },
+       {
+        "level": 2.0,
+        "bias": 0.04753743597776894,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4551474971960756
+       },
+       {
+        "level": 2.5,
+        "bias": 0.07493529159858203,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.32863263153761935
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.047236967256054085,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3266559090010421
+       },
+       {
+        "level": 1.0,
+        "bias": -0.04728323500810383,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6320828593481159
+       },
+       {
+        "level": 1.5,
+        "bias": 0.0018044550799920511,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6601402372140822
+       },
+       {
+        "level": 2.0,
+        "bias": 0.027941434568843126,
+        "ordinary": [
+         "unsupported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.323399044269046
+       },
+       {
+        "level": 2.5,
+        "bias": 0.04915346973999446,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1684646867270016
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.008443197789052281,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3336765106019472
+       },
+       {
+        "level": 1.0,
+        "bias": -0.02653078462949121,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7045472139580793
+       },
+       {
+        "level": 1.5,
+        "bias": -0.037235660859756714,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.6473669827843241
+       },
+       {
+        "level": 2.0,
+        "bias": -0.0277549800210245,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3606036954252171
+       },
+       {
+        "level": 2.5,
+        "bias": -0.04791019818326159,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3435548163922542
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.06678561973232622,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4919058133922996
+       },
+       {
+        "level": 1.0,
+        "bias": -0.03951734502697174,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7153381617974635
+       },
+       {
+        "level": 1.5,
+        "bias": 0.022492144341497933,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.7446194384889193
+       },
+       {
+        "level": 2.0,
+        "bias": 0.028547556225695936,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.47139531805716134
+       },
+       {
+        "level": 2.5,
+        "bias": 0.08484393763325215,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.25680523347517364
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.004034546491732571,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.47189679372517546
+       },
+       {
+        "level": 1.0,
+        "bias": 0.002693293751181436,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7636103912038724
+       },
+       {
+        "level": 1.5,
+        "bias": 0.03780344296093974,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5849790607895918
+       },
+       {
+        "level": 2.0,
+        "bias": 0.07179072574196621,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5173983999568883
+       },
+       {
+        "level": 2.5,
+        "bias": 0.08820649506746125,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.411622529229027
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.055873486896500624,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3950816194403395
+       },
+       {
+        "level": 1.0,
+        "bias": -0.00824797264810262,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.7475102429499939
+       },
+       {
+        "level": 1.5,
+        "bias": 0.042776273601219605,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6758689771490237
+       },
+       {
+        "level": 2.0,
+        "bias": 0.07639919719077093,
+        "ordinary": [
+         "extrapolation_dominated",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5345362098218833
+       },
+       {
+        "level": 2.5,
+        "bias": 0.11720625963336184,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3796462404292352
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "gamma_b": 8.0,
+    "replicates": [
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.006543559384856457,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.2231851157668281
+       },
+       {
+        "level": 1.0,
+        "bias": -0.06739428759909771,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5501198708971666
+       },
+       {
+        "level": 1.5,
+        "bias": -0.08980432005872663,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3616717907019161
+       },
+       {
+        "level": 2.0,
+        "bias": -0.14637402856307258,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.23566396681078072
+       },
+       {
+        "level": 2.5,
+        "bias": -0.17140126502858521,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.15887054368744627
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.018564267208021956,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.38224331357284197
+       },
+       {
+        "level": 1.0,
+        "bias": -0.0009279344946782064,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5701253627468315
+       },
+       {
+        "level": 1.5,
+        "bias": -0.0029039525570090374,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4580638274464165
+       },
+       {
+        "level": 2.0,
+        "bias": -0.036876679942767554,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.29566846269018654
+       },
+       {
+        "level": 2.5,
+        "bias": -0.05500085635743823,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1364283946015658
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.05287090336555744,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.2409028979090451
+       },
+       {
+        "level": 1.0,
+        "bias": 0.03339311039095555,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5689036587741421
+       },
+       {
+        "level": 1.5,
+        "bias": 0.011601806203171194,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.5401751712364111
+       },
+       {
+        "level": 2.0,
+        "bias": -0.038144160633300506,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2702150465882478
+       },
+       {
+        "level": 2.5,
+        "bias": -0.059031040650837974,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.13235142037082182
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.008281797391456958,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.32133908788055554
+       },
+       {
+        "level": 1.0,
+        "bias": -0.01010618281046649,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5781126745815465
+       },
+       {
+        "level": 1.5,
+        "bias": -0.021830461879674967,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.428471167232071
+       },
+       {
+        "level": 2.0,
+        "bias": -0.04425783009113404,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4139828651765034
+       },
+       {
+        "level": 2.5,
+        "bias": -0.05417763962003064,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.17568509035780738
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.020212546830843503,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3682591971974927
+       },
+       {
+        "level": 1.0,
+        "bias": 0.021371011699625853,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4824732153115398
+       },
+       {
+        "level": 1.5,
+        "bias": 0.03330800496262798,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3849159641837737
+       },
+       {
+        "level": 2.0,
+        "bias": 0.007440600629930905,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1672594763237412
+       },
+       {
+        "level": 2.5,
+        "bias": 0.012368634047676963,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.117896597300717
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.00423638761432471,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.36487195509465453
+       },
+       {
+        "level": 1.0,
+        "bias": 0.021633153923244386,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4898034552804828
+       },
+       {
+        "level": 1.5,
+        "bias": 0.04358309888749479,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.41223389083862094
+       },
+       {
+        "level": 2.0,
+        "bias": 0.03625776966037619,
+        "ordinary": [
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.23942410044846973
+       },
+       {
+        "level": 2.5,
+        "bias": 0.0555342655085852,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.1305586196141543
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.013004547369848518,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5189791287875687
+       },
+       {
+        "level": 1.0,
+        "bias": 0.004477725191620652,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6101029569546659
+       },
+       {
+        "level": 1.5,
+        "bias": 0.009627408940986348,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4960616452046056
+       },
+       {
+        "level": 2.0,
+        "bias": 0.009582423570346998,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.18752984759425714
+       },
+       {
+        "level": 2.5,
+        "bias": 0.0036971831193227667,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.11509645978557798
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.024214398106017776,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4033521468670691
+       },
+       {
+        "level": 1.0,
+        "bias": -0.052650266358065134,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6236546988441481
+       },
+       {
+        "level": 1.5,
+        "bias": -0.09081585693141953,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.40223230524718745
+       },
+       {
+        "level": 2.0,
+        "bias": -0.14081669846451217,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.33412923637812425
+       },
+       {
+        "level": 2.5,
+        "bias": -0.14993109414011052,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.10116587405462119
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.0049358640669391884,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.47081403710496117
+       },
+       {
+        "level": 1.0,
+        "bias": 0.025591022903711347,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5838677568482905
+       },
+       {
+        "level": 1.5,
+        "bias": 0.020938147915416816,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.406388866815156
+       },
+       {
+        "level": 2.0,
+        "bias": 0.029721490644959547,
+        "ordinary": [
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.18266853359828056
+       },
+       {
+        "level": 2.5,
+        "bias": 0.04197920906745001,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.17451407335331262
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.004824005998357361,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.2806321522975166
+       },
+       {
+        "level": 1.0,
+        "bias": -0.02552924230864806,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5223773913814773
+       },
+       {
+        "level": 1.5,
+        "bias": -0.01350313883957377,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3356662890782843
+       },
+       {
+        "level": 2.0,
+        "bias": -0.0101651190180847,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.19501864789816914
+       },
+       {
+        "level": 2.5,
+        "bias": -0.017311939224468942,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.11147724347054123
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.009421802140581859,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.27028251883775933
+       },
+       {
+        "level": 1.0,
+        "bias": -0.00439130413831873,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5198389170986132
+       },
+       {
+        "level": 1.5,
+        "bias": -0.020688445717295334,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.33002420389028037
+       },
+       {
+        "level": 2.0,
+        "bias": -0.024357825600007543,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.14576602156918236
+       },
+       {
+        "level": 2.5,
+        "bias": 0.005703206402858152,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.08153152623742979
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.052669564167641736,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.2717949405080368
+       },
+       {
+        "level": 1.0,
+        "bias": 0.013409148173466834,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4475886703694906
+       },
+       {
+        "level": 1.5,
+        "bias": -0.009008336628591351,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.41148258636725094
+       },
+       {
+        "level": 2.0,
+        "bias": -0.05869547762294014,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.286259539066548
+       },
+       {
+        "level": 2.5,
+        "bias": -0.08589604655534744,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.05818010041362098
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.0011936095852684292,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3785501993162039
+       },
+       {
+        "level": 1.0,
+        "bias": 0.01857003094938542,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6096117619999621
+       },
+       {
+        "level": 1.5,
+        "bias": 0.016022219668722526,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.451841841696967
+       },
+       {
+        "level": 2.0,
+        "bias": 0.04423452330776301,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2901905553066274
+       },
+       {
+        "level": 2.5,
+        "bias": 0.03311703056170645,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1527108294785077
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.012731690022524833,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.45203994170095707
+       },
+       {
+        "level": 1.0,
+        "bias": -0.0628014718767183,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5842168848902282
+       },
+       {
+        "level": 1.5,
+        "bias": -0.14045547194807073,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3272206126137916
+       },
+       {
+        "level": 2.0,
+        "bias": -0.17340757646619798,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.16069310631829004
+       },
+       {
+        "level": 2.5,
+        "bias": -0.2365913520707421,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.10171368078385891
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.012739822068301265,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4522027474594257
+       },
+       {
+        "level": 1.0,
+        "bias": 0.040232033964111846,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.601375484705454
+       },
+       {
+        "level": 1.5,
+        "bias": 0.04794838557865977,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.38643946265922274
+       },
+       {
+        "level": 2.0,
+        "bias": 0.048494967411936596,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.15957101107427207
+       },
+       {
+        "level": 2.5,
+        "bias": 0.06443634425436406,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.04341589031143078
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.005284152582546386,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.35409713439155605
+       },
+       {
+        "level": 1.0,
+        "bias": -0.011582224232915439,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.42957007918864654
+       },
+       {
+        "level": 1.5,
+        "bias": -0.00684150745966583,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2896021444839945
+       },
+       {
+        "level": 2.0,
+        "bias": -0.04724661511154982,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.16694189397905024
+       },
+       {
+        "level": 2.5,
+        "bias": -0.06228641437132676,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.14001178982483053
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.06284204478609284,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.2783745563194849
+       },
+       {
+        "level": 1.0,
+        "bias": 0.05816169229396567,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4129669363782007
+       },
+       {
+        "level": 1.5,
+        "bias": 0.049153066051881744,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3015953043841718
+       },
+       {
+        "level": 2.0,
+        "bias": 0.03756923500243947,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3494626304624724
+       },
+       {
+        "level": 2.5,
+        "bias": 0.03541286951091849,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.15482650785763846
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.023634246929089386,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.32770976736274293
+       },
+       {
+        "level": 1.0,
+        "bias": 0.01671138347110207,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5770504856957144
+       },
+       {
+        "level": 1.5,
+        "bias": 0.04727839149560786,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3540389992139507
+       },
+       {
+        "level": 2.0,
+        "bias": 0.06193528189755615,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.12875821476049348
+       },
+       {
+        "level": 2.5,
+        "bias": 0.11025299379136855,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.05319323231841644
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.007915692250754613,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.2987710695285182
+       },
+       {
+        "level": 1.0,
+        "bias": -0.008434800377315144,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.6394207483381745
+       },
+       {
+        "level": 1.5,
+        "bias": -0.008272773825034885,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.4101334252134962
+       },
+       {
+        "level": 2.0,
+        "bias": -0.0006893103357094033,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.23759297242373228
+       },
+       {
+        "level": 2.5,
+        "bias": -0.013013673776652412,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.12621274726703383
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.0018042725693030448,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3888379268143976
+       },
+       {
+        "level": 1.0,
+        "bias": -0.0025091449305728597,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5127881982353074
+       },
+       {
+        "level": 1.5,
+        "bias": 0.07806015778216002,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2803892519809501
+       },
+       {
+        "level": 2.0,
+        "bias": 0.06579424723533212,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.18243107620591137
+       },
+       {
+        "level": 2.5,
+        "bias": 0.09913211070399353,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.05281215419414744
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "gamma_b": 12.0,
+    "replicates": [
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.005620281993988396,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.2949817141540165
+       },
+       {
+        "level": 1.0,
+        "bias": -0.000944707943881129,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2709186491639235
+       },
+       {
+        "level": 1.5,
+        "bias": -0.04141359793691357,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.16272179102218903
+       },
+       {
+        "level": 2.0,
+        "bias": -0.050184162027903656,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.09121409880589787
+       },
+       {
+        "level": 2.5,
+        "bias": -0.04426374404887723,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.05460261809713713
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.04111689968006216,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.47497729974951913
+       },
+       {
+        "level": 1.0,
+        "bias": -0.030179750327198995,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5216556787340279
+       },
+       {
+        "level": 1.5,
+        "bias": 0.01865101601139374,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.29925130825886337
+       },
+       {
+        "level": 2.0,
+        "bias": 0.07914942513438117,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.14826086371770517
+       },
+       {
+        "level": 2.5,
+        "bias": 0.09777206333488708,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.032929168193576996
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.046997410522688354,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.34537087610359285
+       },
+       {
+        "level": 1.0,
+        "bias": -0.038403058667314194,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3761910901726113
+       },
+       {
+        "level": 1.5,
+        "bias": -0.02729649297557113,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.21729220358281767
+       },
+       {
+        "level": 2.0,
+        "bias": -0.023253410885438308,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1367883317319331
+       },
+       {
+        "level": 2.5,
+        "bias": -0.03874332722228091,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.15159761223841706
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.02229132863868699,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.362850178338101
+       },
+       {
+        "level": 1.0,
+        "bias": -0.033415138536994904,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4665571910244126
+       },
+       {
+        "level": 1.5,
+        "bias": -0.08824366250045124,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.22028515460318468
+       },
+       {
+        "level": 2.0,
+        "bias": -0.16758394077192718,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.13126807860699208
+       },
+       {
+        "level": 2.5,
+        "bias": -0.20264968689931007,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.06297620423834728
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.0041450441238153335,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4527745343974335
+       },
+       {
+        "level": 1.0,
+        "bias": -0.00018367051986756255,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3773986093536384
+       },
+       {
+        "level": 1.5,
+        "bias": 0.008851680143248108,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.26634975697473784
+       },
+       {
+        "level": 2.0,
+        "bias": 0.01010244223809953,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1402460580120114
+       },
+       {
+        "level": 2.5,
+        "bias": 0.011507488781515751,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.015310814859482602
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.02232283534742896,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.28764803590084387
+       },
+       {
+        "level": 1.0,
+        "bias": 0.014497690539871988,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.39093081100673094
+       },
+       {
+        "level": 1.5,
+        "bias": 0.03451546090320734,
+        "ordinary": [
+         "supported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.18789041446628685
+       },
+       {
+        "level": 2.0,
+        "bias": 0.06514513134355782,
+        "ordinary": [
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.12744829679304492
+       },
+       {
+        "level": 2.5,
+        "bias": 0.10055634864571605,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.15813804301390136
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.018139595952652576,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.32010041255976196
+       },
+       {
+        "level": 1.0,
+        "bias": 0.06091975285266993,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.3686758115850414
+       },
+       {
+        "level": 1.5,
+        "bias": 0.09213594391411584,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.22707503671097815
+       },
+       {
+        "level": 2.0,
+        "bias": 0.10406827667864649,
+        "ordinary": [
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.20262063651871884
+       },
+       {
+        "level": 2.5,
+        "bias": 0.1382317718582835,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.0752751773352609
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.08391426495028576,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4570975543421754
+       },
+       {
+        "level": 1.0,
+        "bias": -0.07058083974819429,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.5072990571901533
+       },
+       {
+        "level": 1.5,
+        "bias": -0.09198521149148858,
+        "ordinary": [
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.19570068511262906
+       },
+       {
+        "level": 2.0,
+        "bias": -0.10056861840525477,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.09846260466407475
+       },
+       {
+        "level": 2.5,
+        "bias": -0.08942277807461085,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.04263111398968093
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.010322265652832951,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3105038950281368
+       },
+       {
+        "level": 1.0,
+        "bias": 0.0001205172282189304,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4092316126943445
+       },
+       {
+        "level": 1.5,
+        "bias": -0.04780602199226336,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2591673596378824
+       },
+       {
+        "level": 2.0,
+        "bias": -0.0543865817807937,
+        "ordinary": [
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2212587573570545
+       },
+       {
+        "level": 2.5,
+        "bias": -0.09355801120794793,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.06858325733132951
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.04156184008503411,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.27948187613734315
+       },
+       {
+        "level": 1.0,
+        "bias": 0.03440248400714807,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3527709388762349
+       },
+       {
+        "level": 1.5,
+        "bias": 0.024413772219806784,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.23196074163818198
+       },
+       {
+        "level": 2.0,
+        "bias": 0.011617920367500312,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1928981282192455
+       },
+       {
+        "level": 2.5,
+        "bias": -0.035461457183088685,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.03342605095119365
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.00675462529118237,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.5666178630108941
+       },
+       {
+        "level": 1.0,
+        "bias": -0.056089482218987685,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.48151261574554877
+       },
+       {
+        "level": 1.5,
+        "bias": -0.08736805663448016,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.22661978345019612
+       },
+       {
+        "level": 2.0,
+        "bias": -0.1187035662699858,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1143999309604505
+       },
+       {
+        "level": 2.5,
+        "bias": -0.1074531092078479,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.07590982200671507
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.03988666992234996,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4442101004555838
+       },
+       {
+        "level": 1.0,
+        "bias": -0.02486931205564019,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.49982719828225886
+       },
+       {
+        "level": 1.5,
+        "bias": -0.018209345057709103,
+        "ordinary": [
+         "supported",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.23214115900196497
+       },
+       {
+        "level": 2.0,
+        "bias": -0.009687673452212442,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.10639058461537737
+       },
+       {
+        "level": 2.5,
+        "bias": 0.0073150272295443575,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.04063706091539449
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.030692717118540214,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.446091852778658
+       },
+       {
+        "level": 1.0,
+        "bias": 0.016880727651128746,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4724709247531166
+       },
+       {
+        "level": 1.5,
+        "bias": 0.04230312140326409,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1619424052921185
+       },
+       {
+        "level": 2.0,
+        "bias": 0.07927961189847832,
+        "ordinary": [
+         "extrapolation_dominated",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1653032512406426
+       },
+       {
+        "level": 2.5,
+        "bias": 0.08514573152352622,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.1701572847330518
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.0376196631369865,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.617537815996894
+       },
+       {
+        "level": 1.0,
+        "bias": 0.07354102246674199,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.35795927575012604
+       },
+       {
+        "level": 1.5,
+        "bias": 0.09045748848809687,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.2639492669405327
+       },
+       {
+        "level": 2.0,
+        "bias": 0.13710576692755483,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1832244269803512
+       },
+       {
+        "level": 2.5,
+        "bias": 0.14483426334329175,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.06445537061203256
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.011927979283452572,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.43101086381102477
+       },
+       {
+        "level": 1.0,
+        "bias": -0.022040316605821064,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.4271789491817235
+       },
+       {
+        "level": 1.5,
+        "bias": -0.03779653525922222,
+        "ordinary": [
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.27082969568857423
+       },
+       {
+        "level": 2.0,
+        "bias": -0.04863081785972423,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.20556297941712393
+       },
+       {
+        "level": 2.5,
+        "bias": -0.06016064137340216,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.08981908740549008
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.010744521231923598,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4688552422219786
+       },
+       {
+        "level": 1.0,
+        "bias": 0.011103214074353551,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.48280252881261376
+       },
+       {
+        "level": 1.5,
+        "bias": 0.018321478963863824,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.21683412974201277
+       },
+       {
+        "level": 2.0,
+        "bias": -0.029612019505473874,
+        "ordinary": [
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.12963297431503104
+       },
+       {
+        "level": 2.5,
+        "bias": -0.02087677233005969,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.0751327431191068
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.02252716481222128,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.4070402653268257
+       },
+       {
+        "level": 1.0,
+        "bias": 0.05686570257834933,
+        "ordinary": [
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.33869727390236787
+       },
+       {
+        "level": 1.5,
+        "bias": 0.05336824326156431,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.16432666794175046
+       },
+       {
+        "level": 2.0,
+        "bias": 0.08427911104916963,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.08245954115099886
+       },
+       {
+        "level": 2.5,
+        "bias": 0.04350733913058569,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.021958517104992813
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.01170823219938022,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.31361163022193156
+       },
+       {
+        "level": 1.0,
+        "bias": 0.08263059660288358,
+        "ordinary": [
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3029129020364522
+       },
+       {
+        "level": 1.5,
+        "bias": 0.15703049474789899,
+        "ordinary": [
+         "supported",
+         "unsupported",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.16392406409411178
+       },
+       {
+        "level": 2.0,
+        "bias": 0.18757220702840083,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.09027252299187712
+       },
+       {
+        "level": 2.5,
+        "bias": 0.21334117622117021,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated"
+        ],
+        "min_eigenvalue": 0.051425258497143814
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": -0.006760070026719911,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.3059408365292382
+       },
+       {
+        "level": 1.0,
+        "bias": 0.0646448030026735,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.23170777749192153
+       },
+       {
+        "level": 1.5,
+        "bias": 0.06399147064873845,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.1436509069188524
+       },
+       {
+        "level": 2.0,
+        "bias": 0.1105490344005845,
+        "ordinary": [
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.09535059425560263
+       },
+       {
+        "level": 2.5,
+        "bias": 0.09202627670184071,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.022691698818547452
+       }
+      ]
+     },
+     {
+      "levels": [
+       {
+        "level": 0.5,
+        "bias": 0.020822124279228804,
+        "ordinary": [
+         "supported",
+         "supported",
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "supported",
+         "supported",
+         "supported"
+        ],
+        "min_eigenvalue": 0.35940403309669733
+       },
+       {
+        "level": 1.0,
+        "bias": -0.05707810227748611,
+        "ordinary": [
+         "supported",
+         "supported",
+         "sparse",
+         "supported",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse",
+         "sparse"
+        ],
+        "min_eigenvalue": 0.46566742327409594
+       },
+       {
+        "level": 1.5,
+        "bias": -0.12432581408014004,
+        "ordinary": [
+         "sparse",
+         "unsupported",
+         "sparse",
+         "sparse",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.3078830352096313
+       },
+       {
+        "level": 2.0,
+        "bias": -0.1973104906886724,
+        "ordinary": [
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.21580766750044847
+       },
+       {
+        "level": 2.5,
+        "bias": -0.2645032469215352,
+        "ordinary": [
+         "extrapolation_dominated",
+         "extrapolation_dominated",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported",
+         "unsupported"
+        ],
+        "min_eigenvalue": 0.13673684908241757
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "table": [
+   {
+    "gamma_b": 0.0,
+    "level": 0.5,
+    "mean_abs_bias_pp": 4.237501005721753,
+    "biased": false,
+    "ordinary_flag_rate": 0.75,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.5115650739149659
+   },
+   {
+    "gamma_b": 0.0,
+    "level": 1.0,
+    "mean_abs_bias_pp": 3.163204626773538,
+    "biased": false,
+    "ordinary_flag_rate": 0.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.7493839755158109
+   },
+   {
+    "gamma_b": 0.0,
+    "level": 1.5,
+    "mean_abs_bias_pp": 2.9651620282923674,
+    "biased": false,
+    "ordinary_flag_rate": 0.05,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.7030331362980181
+   },
+   {
+    "gamma_b": 0.0,
+    "level": 2.0,
+    "mean_abs_bias_pp": 4.173403539306754,
+    "biased": false,
+    "ordinary_flag_rate": 0.95,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.6387458634608302
+   },
+   {
+    "gamma_b": 0.0,
+    "level": 2.5,
+    "mean_abs_bias_pp": 5.555299333473586,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.5116455151796304
+   },
+   {
+    "gamma_b": 4.0,
+    "level": 0.5,
+    "mean_abs_bias_pp": 4.1676581973304945,
+    "biased": false,
+    "ordinary_flag_rate": 0.05,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.45217126343258307
+   },
+   {
+    "gamma_b": 4.0,
+    "level": 1.0,
+    "mean_abs_bias_pp": 2.5792403236350636,
+    "biased": false,
+    "ordinary_flag_rate": 0.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.7250235412127863
+   },
+   {
+    "gamma_b": 4.0,
+    "level": 1.5,
+    "mean_abs_bias_pp": 2.494160885289094,
+    "biased": false,
+    "ordinary_flag_rate": 0.05,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.5927566451199753
+   },
+   {
+    "gamma_b": 4.0,
+    "level": 2.0,
+    "mean_abs_bias_pp": 4.656710304683299,
+    "biased": false,
+    "ordinary_flag_rate": 0.85,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.48693915420795664
+   },
+   {
+    "gamma_b": 4.0,
+    "level": 2.5,
+    "mean_abs_bias_pp": 7.560848476721905,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.3441632690890677
+   },
+   {
+    "gamma_b": 8.0,
+    "level": 0.5,
+    "mean_abs_bias_pp": 1.7396258721916413,
+    "biased": false,
+    "ordinary_flag_rate": 0.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.3594845447431053
+   },
+   {
+    "gamma_b": 8.0,
+    "level": 1.0,
+    "mean_abs_bias_pp": 2.4993858604399284,
+    "biased": false,
+    "ordinary_flag_rate": 0.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.5695145107604868
+   },
+   {
+    "gamma_b": 8.0,
+    "level": 1.5,
+    "mean_abs_bias_pp": 3.808224766658956,
+    "biased": false,
+    "ordinary_flag_rate": 0.8,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.39433588395320507
+   },
+   {
+    "gamma_b": 8.0,
+    "level": 2.0,
+    "mean_abs_bias_pp": 5.310309306049588,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.21534130735447493
+   },
+   {
+    "gamma_b": 8.0,
+    "level": 2.5,
+    "mean_abs_bias_pp": 6.831375843818921,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.25,
+    "median_min_eigenvalue": 0.12205467228387541
+   },
+   {
+    "gamma_b": 12.0,
+    "level": 0.5,
+    "mean_abs_bias_pp": 2.479377671247305,
+    "biased": false,
+    "ordinary_flag_rate": 0.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.3849452218324634
+   },
+   {
+    "gamma_b": 12.0,
+    "level": 1.0,
+    "mean_abs_bias_pp": 3.746954449527129,
+    "biased": false,
+    "ordinary_flag_rate": 0.75,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.4000812118505377
+   },
+   {
+    "gamma_b": 12.0,
+    "level": 1.5,
+    "mean_abs_bias_pp": 5.842424543167189,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.0,
+    "median_min_eigenvalue": 0.22345246902669041
+   },
+   {
+    "gamma_b": 12.0,
+    "level": 2.0,
+    "mean_abs_bias_pp": 8.343951043568799,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.25,
+    "median_min_eigenvalue": 0.1340282051694626
+   },
+   {
+    "gamma_b": 12.0,
+    "level": 2.5,
+    "mean_abs_bias_pp": 9.45665130619661,
+    "biased": true,
+    "ordinary_flag_rate": 1.0,
+    "geometric_flag_rate": 0.8,
+    "median_min_eigenvalue": 0.06371578742518992
+   }
+  ],
+  "operator": "smallest generalized eigenvalue over intervals 2..n of the kernel-localized observed second moment of the hazard features (1, b) at the level against their interventional second moment; Gaussian kernel, bandwidth 0.25; never a Fisher information",
+  "rule": "promote only if it flags the levels with mean absolute bias above 5 pp more often or with fewer false flags than the ordinary verdicts",
+  "ordinary": {
+   "biased_flagged": 7,
+   "false_flags": 5
+  },
+  "geometric": {
+   "biased_flagged": 1,
+   "false_flags": 0
+  },
+  "biased_cells": 7,
+  "cells": 20,
+  "promoted": false
+ },
+ "seconds": 181.9,
+ "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
+ "working_tree_dirty": false
+}

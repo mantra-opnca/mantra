@@ -139,7 +139,7 @@ def gates_block(report, mode):
             lines.append(f"| {name.replace('_', ' ')} | {a['points']} | {a['euclidean_error']:.2e} | {a['arc_length_error']:.2e} | {100 * a['reduction']:+.1f}% |")
     lines += ["", f"Verdict: {'promoted' if g2['promoted'] else 'not promoted (a negative result): Euclidean spacing stays'}.", "",
               "**Gate 3: overlap operator.** " + g3["operator"] + ". " + g3["rule"] + ".", "",
-              "| diagnostic | biased level-rungs flagged | unbiased level-rungs flagged |", "|---|---:|---:|",
+              "| diagnostic | level-rungs with mean absolute error > 5 pp flagged | other level-rungs flagged |", "|---|---:|---:|",
               f"| ordinary support verdicts | {g3['ordinary']['biased_flagged']}/{g3['biased_cells']} | {g3['ordinary']['false_flags']}/{g3['cells'] - g3['biased_cells']} |",
               f"| support operator | {g3['geometric']['biased_flagged']}/{g3['biased_cells']} | {g3['geometric']['false_flags']}/{g3['cells'] - g3['biased_cells']} |",
               "", f"Verdict: {'promoted' if g3['promoted'] else 'not promoted (a negative result): the ordinary support count stays'}.", "",

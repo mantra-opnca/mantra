@@ -159,6 +159,35 @@
    ],
    "seconds": 12.7
   },
+  "causal-er": {
+   "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
+   "reports": [
+    "validation/causal_er/reports/study.json",
+    "validation/causal_er/reports/summary.json"
+   ],
+   "seconds": 250.8
+  },
+  "causal-er-coverage-pilot": {
+   "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
+   "reports": [
+    "validation/causal_er/reports/coverage_pilot.json"
+   ],
+   "seconds": 623.2
+  },
+  "causal-er-gates": {
+   "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
+   "reports": [
+    "validation/causal_er/reports/gates.json"
+   ],
+   "seconds": 189.5
+  },
+  "causal-er-gformula": {
+   "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
+   "reports": [
+    "validation/causal_er/reports/gformula_comparison.json"
+   ],
+   "seconds": 94.4
+  },
   "checkpointed-adjoint-spike": {
    "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "reports": [

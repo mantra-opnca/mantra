@@ -195,7 +195,16 @@ This is the paper's own implementation (`gfoRmula`, SI C, with the `gnls` biomar
 person-interval table MANTRA reports.
 
 <!-- gformula:start -->
-_Not yet run: `just causal-er-gformula` (on demand; R with gfoRmula, nlme and data.table)._
+gfoRmula 1.1.1, nlme 3.1.169, R version 4.6.1 (2026-06-24).
+
+| scenario | level | trials | mean MANTRA − gfoRmula (pp) | SD (pp) | max abs (pp) | MANTRA bias (pp) | gfoRmula bias (pp) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| dose | 1 | 20 | +0.32 | 1.23 | 2.94 | +1.04 | +0.72 |
+| dose | 2 | 20 | +0.31 | 1.28 | 2.55 | +0.70 | +0.39 |
+| pk | 1 | 20 | -0.31 | 1.22 | 2.26 | -1.29 | -0.98 |
+| pk | 2 | 20 | -0.28 | 1.45 | 3.02 | -0.99 | -0.71 |
+
+![gfoRmula](assets/gformula.png)
 <!-- gformula:end -->
 
 ## Uncertainty: coverage of the two-step intervals (gate 4)
@@ -212,7 +221,20 @@ the binomial band of 95% in every fixture and no more than 2 points below the re
 sparse-PK fixture is where the popPK stage's uncertainty is not negligible.
 
 <!-- coverage:start -->
-_Not yet run: `just causal-er-coverage-pilot`, `-standard`, `-extended` (on demand)._
+| arm | trials | B | fixture | method | psi(1) | psi(2) | RD | mean RD width (pp) | succeeded | s per trial |
+|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|
+| pilot | 30 | 50 | dose | refit | 0.933 | 0.833 | 0.833 | 19.0 | 30/30 | 11.3 |
+| pilot | 30 | 50 | dose | fixed imputation | 0.933 | 0.833 | 0.833 | 19.0 | 30/30 | 3.0 |
+| pilot | 30 | 50 | dose | delta | 0.867 | 0.900 | 0.933 | 20.3 | 30/30 | — |
+| pilot | 30 | 50 | pk | refit | 0.933 | 0.967 | 0.933 | 17.4 | 30/30 | 14.6 |
+| pilot | 30 | 50 | pk | fixed imputation | 0.933 | 0.967 | 0.933 | 17.4 | 30/30 | 2.8 |
+| pilot | 30 | 50 | pk | delta | 0.900 | 0.967 | 0.933 | 18.8 | 30/30 | — |
+| pilot | 30 | 50 | sparse pk | refit | 0.867 | 0.867 | 0.933 | 19.4 | 30/30 | 6.2 |
+| pilot | 30 | 50 | sparse pk | fixed imputation | 0.867 | 0.833 | 0.933 | 19.4 | 30/30 | 2.7 |
+| pilot | 30 | 50 | sparse pk | delta | 0.867 | 0.900 | 0.933 | 21.0 | 30/30 | — |
+| pilot verdict | | | | fixed imputation: not validated; delta: not validated | | | | | | |
+
+![Coverage](assets/coverage.png)
 <!-- coverage:end -->
 
 ## Information-geometric gates 1-3
@@ -223,7 +245,51 @@ a promotion rule declared before any run (`causal_er_gates.py`). A gate that doe
 is recorded as a negative result.
 
 <!-- gates:start -->
-_Not yet run: `just causal-er-gates` (on demand)._
+**Gate 1: nuisance-fit metric.** expected information stays the default only if no other metric fails fewer fits and none converges in fewer median iterations.
+
+| fixture | metric | analyses failed | median iterations |
+|---|---|---:|---:|
+| dose | expected information | 0/30 | 5.5 |
+| dose | observed hessian | 0/30 | 5.5 |
+| dose | euclidean | 1/30 | 5 |
+| pk | expected information | 0/30 | 6.5 |
+| pk | observed hessian | 1/30 | 6.5 |
+| pk | euclidean | 0/30 | 6 |
+| weak transition | expected information | 0/30 | 9.5 |
+| weak transition | observed hessian | 7/30 | 10 |
+| weak transition | euclidean | 0/30 | 8 |
+| near separation | expected information | 0/30 | 7 |
+| near separation | observed hessian | 0/30 | 7 |
+| near separation | euclidean | 1/30 | 6 |
+
+Verdict: the expected information does **not** stay the default.
+
+**Gate 2: intervention pullback metric.** Fisher-Rao metric of the interventional discrete failure-time law pulled back to the exposure level; expectation under the interventional law marginal over mediator histories and target baselines; chart e; plug-in nuisance; Monte Carlo curve with common random numbers, central differences. promote at an error reduction >= 25% in >= 2 fixtures and never more than 10% worse.
+
+| fixture | points | Euclidean error | arc-length error | reduction |
+|---|---:|---:|---:|---:|
+| dose | 3 | 7.59e-03 | 7.74e-03 | -2.0% |
+| dose | 5 | 1.88e-03 | 1.95e-03 | -3.9% |
+| dose | 7 | 8.59e-04 | 8.78e-04 | -2.2% |
+| pk | 3 | 1.55e-03 | 1.62e-03 | -3.9% |
+| pk | 5 | 3.86e-04 | 4.04e-04 | -4.7% |
+| pk | 7 | 1.76e-04 | 1.82e-04 | -3.2% |
+| steep exposure effect | 3 | 7.11e-02 | 8.14e-02 | -14.4% |
+| steep exposure effect | 5 | 1.64e-02 | 2.05e-02 | -25.5% |
+| steep exposure effect | 7 | 7.41e-03 | 9.08e-03 | -22.6% |
+
+Verdict: not promoted (a negative result): Euclidean spacing stays.
+
+**Gate 3: overlap operator.** smallest generalized eigenvalue over intervals 2..n of the kernel-localized observed second moment of the hazard features (1, b) at the level against their interventional second moment; Gaussian kernel, bandwidth 0.25; never a Fisher information. promote only if it flags the levels with mean absolute bias above 5 pp more often or with fewer false flags than the ordinary verdicts.
+
+| diagnostic | level-rungs with mean absolute error > 5 pp flagged | other level-rungs flagged |
+|---|---:|---:|
+| ordinary support verdicts | 7/7 | 5/13 |
+| support operator | 1/7 | 0/13 |
+
+Verdict: not promoted (a negative result): the ordinary support count stays.
+
+![Gates](assets/gates.png)
 <!-- gates:end -->
 
 ## Denominators
