@@ -562,6 +562,15 @@ parity_cases <- function() {
       function(out) c("benchmark-fit", simple_model, simple_events,
         "validation/benchmark_fit/fixtures/actual.request.json"),
       volatile = "(seconds$|^(min|q1|median|q3|max)$|^speedup_vs_one_thread$|^parallel_efficiency$)"),
+    # Issue #281: the causal exposure-response report on the committed dose-mediated fixture and its
+    # popPK fit; every field is compared as it is (the analysis is thread-invariant).
+    case("causal-er", "causal-er",
+      function(out) mantra::mantra_causal_er("validation/causal_er/fixtures/dose.model.json",
+        "validation/causal_er/fixtures/dose.events.json", "validation/causal_er/fixtures/dose.request.json",
+        fit = "validation/causal_er/fixtures/dose.fit.json"),
+      function(out) c("causal-er", "validation/causal_er/fixtures/dose.model.json",
+        "validation/causal_er/fixtures/dose.events.json", "validation/causal_er/fixtures/dose.request.json",
+        "--fit", "validation/causal_er/fixtures/dose.fit.json")),
     case("uncertainty", "uncertainty",
       function(out) mantra::mantra_uncertainty(simple_model, simple_events,
         fit_result = mantra::mantra_read_result("validation/basic/reports/simple_population_fit.json", "fit"),
