@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Evidence figures and tables for issue #99 (model-sourced dose values, event-scoped parameters).
+"""Evidence figures and tables for issues #99 and #197 (model-sourced dose values, event-scoped
+parameters, dose timing under occasions, likelihoods that read the state).
 
 Reads validation/state_dependent_dosing/reports/<scenario>.json, written by
 `cargo test -p mantra-engine --test state_dependent_dosing_kernels` when
@@ -19,7 +20,9 @@ eta sensitivities. Draws
   (a dose resolved under its own occasion's parameters) against a control that seeds one dose
   context for the whole subject, with the bioavailability each dose resolved;
 
-and rewrites the tables between the `evidence:begin/end` markers of the directory's README.md.
+and rewrites the tables between the `evidence:begin/end` markers of the directory's README.md, including
+the occasion-timing scenarios (`state_dependent_dosing_occasion_timing`) and the recovery of a likelihood
+that reads the state (`mantra-fit`'s `state_reading_likelihood_recovery`, `--ignored`).
 Exits nonzero if any residual exceeds its stated tolerance, so the figures are evidence, not
 decoration.
 """
@@ -48,6 +51,11 @@ ABSORPTION = ["absorption_first_order", "absorption_zero_order", "absorption_par
               "absorption_k0ka", "absorption_k0ka_star", "transit_integer_n",
               "transit_continuous_n", "transit_savic"]
 absorption_scenarios = [json.loads((REPORTS / f"{name}.json").read_text()) for name in ABSORPTION]
+# Issue #197: model-sourced dose timing under occasion-level effects, against the closed form.
+TIMING = [f"occasion_timing_{q}_{k}" for q in ("lag", "duration")
+          for k in ("analytical", "matrix_exponential", "generic_ode")]
+timing_scenarios = [json.loads((REPORTS / f"{name}.json").read_text()) for name in TIMING]
+recovery = json.loads((REPORTS / "state_reading_recovery.json").read_text())
 
 ORACLE, ENGINE, CONTROL = "#2a78d6", "#eb6834", "#8a8984"
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e6e5e1"
@@ -290,7 +298,9 @@ def tables():
               "one_compartment_bolus": "RK4, step 1e-3 h", "iv_infusion": "RK4, step 1e-3 h",
               "mammillary_depot": "RK4, step 1e-3 h", "depot_dose_fraction": "RK4, step 1e-3 h",
               "matrix_exponential": "RK4, step 1e-3 h"}
-    for s in scenarios + occasion_scenarios + absorption_scenarios:
+    for name in TIMING:
+        oracle[name] = "hand-derived closed form, the moved step under the dose's own occasion"
+    for s in scenarios + occasion_scenarios + absorption_scenarios + timing_scenarios:
         r = [abs(x) for x in residual(s)]
         out.append(f"| `{s['name']}` | {s['kernel']} | {oracle[s['name']]} | {len(r)} | "
                    f"{fmt(max(r))} | {fmt(check(s))} | {s['tolerance']:.0e} |")
@@ -298,7 +308,7 @@ def tables():
             "flow through the state-dependent magnitude *and* the dose timing):", "",
             "| Scenario | Derivative | Points | FD step | Max abs deviation | Max abs derivative |",
             "|---|---|---:|---:|---:|---:|"]
-    for s in scenarios + occasion_scenarios + absorption_scenarios:
+    for s in scenarios + occasion_scenarios + absorption_scenarios + timing_scenarios:
         for row in s["sensitivities"]:
             out.append(f"| `{s['name']}` | {row['label']} | {row['points']} | "
                        f"{row['finite_difference_step']:.0e} | {fmt(row['max_abs_deviation'])} | "
@@ -342,7 +352,48 @@ def tables():
         out.append(f"`{x['name']}`: largest difference from {x['control_label']}: {gap:.3f} "
                    f"(peak {peak:.2f}), so the tests fail under an implementation that seeds one "
                    "dose context for the whole subject.")
+    for x in timing_scenarios:
+        gap = max(abs(a - c) for a, c in zip(x["oracle"], x["control"]))
+        out.append("")
+        out.append(f"`{x['name']}`: largest difference from {x['control_label']}: {gap:.3f} mg "
+                   f"(peak {max(x['oracle']):.2f} mg), so the tests fail under an implementation "
+                   "that applies a moved dose under the occasion it lands in.")
     out.append("")
+    r = recovery
+    ids = list(r["truth"])
+    out += [f"**Recovery of a likelihood that reads the state** (issue #197; {len(r['runs'])} data "
+            f"sets of {r['subjects']} subjects, {r['observations_per_subject']} observations each, "
+            "simulated from the truth with `sd = SIGMA (1 + Peripheral / 40)`; each fitted by the "
+            "default `rtr` on the Monte Carlo score metric from a start moved off the truth; relative "
+            "error of each estimate; the control fits the first data set with `sd = SIGMA`):", "",
+            "| Data set (seed) | " + " | ".join(f"`{i}`" for i in ids)
+            + " | Objective | At the truth | Iterations |",
+            "|---|" + "---:|" * (len(ids) + 3)]
+    def row(label, estimates, tail):
+        cells = []
+        for i in ids:
+            err = estimates[i] / r["truth"][i] - 1
+            cells.append(f"{err:+.1%}")
+        return f"| {label} | " + " | ".join(cells) + f" | {tail} |"
+    for run in r["runs"]:
+        out.append(row(run["seed"], run["estimates"],
+                       f"{run['objective']:.3f} | {run['objective_at_truth']:.3f} | "
+                       f"{run['iterations']}"))
+        for i in ids:
+            err = run["estimates"][i] / r["truth"][i] - 1
+            if abs(err) > 0.15:
+                failures.append(f"recovery seed {run['seed']}: {i} off by {err:+.1%}")
+        if not run["converged"] or run["objective"] > run["objective_at_truth"]:
+            failures.append(f"recovery seed {run['seed']}: not at least the truth's objective")
+    c = r["control"]
+    out.append(row(f"control, `sd = SIGMA` ({c['seed']})", c["estimates"],
+                   f"{c['objective']:.3f} | | {c['iterations']}"))
+    mean = {i: sum(run["estimates"][i] / r["truth"][i] - 1 for run in r["runs"]) / len(r["runs"])
+            for i in ids}
+    out += ["", "Mean relative error over the data sets: "
+            + ", ".join(f"`{i}` {mean[i]:+.1%}" for i in ids)
+            + ". Every fit converged at an objective no higher than the truth's. The control's "
+            "`SIGMA` absorbs the variance the state explains.", ""]
     out += ["**Readable absorption stages vs the oracle** (each name a dose can read; the oracle's "
             "chain state or quadrature, at 96 observation times):", "",
             "| Scenario | Read | Peak (mg) | Max abs error (mg) | Max scaled error |",

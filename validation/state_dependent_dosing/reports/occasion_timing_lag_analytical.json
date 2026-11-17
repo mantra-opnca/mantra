@@ -1,0 +1,56 @@
+{
+  "control": [
+    0.0,
+    0.0,
+    0.0,
+    54.78283721459313,
+    57.99236672312468,
+    27.841310033545263,
+    3.791638020934347
+  ],
+  "control_label": "the landing occasion's parameters",
+  "dose_times": [
+    0.0,
+    8.0,
+    16.0
+  ],
+  "engine": [
+    0.0,
+    0.0,
+    0.0,
+    38.06770058773405,
+    51.53886424756911,
+    26.946451191653438,
+    3.6697694449155387
+  ],
+  "kernel": "`analytical`, model lag under occasions",
+  "name": "occasion_timing_lag_analytical",
+  "oracle": [
+    0.0,
+    0.0,
+    0.0,
+    38.06770058773405,
+    51.5388642475691,
+    26.946451191653438,
+    3.6697694449155387
+  ],
+  "sensitivities": [
+    {
+      "finite_difference_step": 0.00001,
+      "label": "d amount / d (eta, kappa)",
+      "max_abs_derivative": 106.29507878050502,
+      "max_abs_deviation": 2.9635501164193556e-8,
+      "points": 56
+    }
+  ],
+  "times": [
+    1.0,
+    4.0,
+    9.0,
+    12.0,
+    17.0,
+    22.0,
+    30.0
+  ],
+  "tolerance": 1e-10
+}

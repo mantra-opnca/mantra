@@ -1,4 +1,4 @@
-# Model-sourced dose values and event-scoped parameters (issue #99)
+# Model-sourced dose values and event-scoped parameters (issues #99, #197)
 
 A model may source any dose quantity (`amount`, `rate`, `duration`, `lag`, `bioavailability`) from an
 individual parameter through the top-level `dose_values` block, and an individual parameter may read
@@ -49,6 +49,12 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `transit_integer_n` | transit_absorption_linear, N = 3 (explicit stages; amount and lag from dose_values) | explicit 3-stage ODE chain, RK4 step 1e-3 h | 96 | 7.58e-14 | 7.03e-14 | 1e-04 |
 | `transit_continuous_n` | transit_absorption_linear, N = 2.5 (aggregate read through the incomplete gamma) | adaptive Simpson quadrature (Γ density) | 96 | 2.14e-11 | 3.53e-12 | 1e-04 |
 | `transit_savic` | transit_absorption_linear, Savic N (aggregate read, differentiable in N) | adaptive Simpson quadrature (Γ density) | 96 | 1.44e-11 | 2.80e-12 | 1e-04 |
+| `occasion_timing_lag_analytical` | `analytical`, model lag under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 7.11e-15 | 1.35e-16 | 1e-10 |
+| `occasion_timing_lag_matrix_exponential` | `matrix_exponential`, model lag under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 1.42e-14 | 3.64e-16 | 1e-10 |
+| `occasion_timing_lag_generic_ode` | `generic_ode`, model lag under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 2.32e-06 | 2.78e-07 | 1e-06 |
+| `occasion_timing_duration_analytical` | `analytical`, model infusion duration under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 8.88e-16 | 1.10e-16 | 1e-10 |
+| `occasion_timing_duration_matrix_exponential` | `matrix_exponential`, model infusion duration under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 4.41e-13 | 8.74e-15 | 1e-10 |
+| `occasion_timing_duration_generic_ode` | `generic_ode`, model infusion duration under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 7.37e-07 | 1.84e-07 | 1e-06 |
 
 **First-order sensitivities vs central finite differences** (automatic derivatives flow through the state-dependent magnitude *and* the dose timing):
 
@@ -97,6 +103,12 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `transit_continuous_n` | d prediction / d eta_shape | 96 | 1e-06 | 0 | 0 |
 | `transit_savic` | d prediction / d eta_KTR | 96 | 1e-06 | 1.92e-09 | 3.25 |
 | `transit_savic` | d prediction / d eta_shape | 96 | 1e-06 | 3.24e-09 | 3.25 |
+| `occasion_timing_lag_analytical` | d amount / d (eta, kappa) | 56 | 1e-05 | 2.96e-08 | 106 |
+| `occasion_timing_lag_matrix_exponential` | d amount / d (eta, kappa) | 56 | 1e-05 | 2.96e-08 | 106 |
+| `occasion_timing_lag_generic_ode` | d amount / d (eta, kappa) | 56 | 1e-05 | 2.70e-08 | 106 |
+| `occasion_timing_duration_analytical` | d amount / d (eta, kappa) | 56 | 1e-05 | 4.21e-08 | 111 |
+| `occasion_timing_duration_matrix_exponential` | d amount / d (eta, kappa) | 56 | 1e-05 | 4.21e-08 | 111 |
+| `occasion_timing_duration_generic_ode` | d amount / d (eta, kappa) | 56 | 1e-05 | 4.14e-08 | 111 |
 
 **Resolved doses, IV bolus scenario** (each dose's F and lag come from the concentration just before it; the control applies F = 1, lag = 0):
 
@@ -133,6 +145,30 @@ Largest difference from a fixed 50/50 split: 0.3244 mg/L.
 
 `iov_lumped`: largest difference from occasion 1's eta_F used for every dose: 2.937 (peak 5.84), so the tests fail under an implementation that seeds one dose context for the whole subject.
 
+`occasion_timing_lag_analytical`: largest difference from the landing occasion's parameters: 16.715 mg (peak 51.54 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_lag_matrix_exponential`: largest difference from the landing occasion's parameters: 16.715 mg (peak 51.54 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_lag_generic_ode`: largest difference from the landing occasion's parameters: 16.715 mg (peak 51.54 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_duration_analytical`: largest difference from the landing occasion's parameters: 6.140 mg (peak 49.42 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_duration_matrix_exponential`: largest difference from the landing occasion's parameters: 6.140 mg (peak 49.42 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_duration_generic_ode`: largest difference from the landing occasion's parameters: 6.140 mg (peak 49.42 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+**Recovery of a likelihood that reads the state** (issue #197; 4 data sets of 60 subjects, 7 observations each, simulated from the truth with `sd = SIGMA (1 + Peripheral / 40)`; each fitted by the default `rtr` on the Monte Carlo score metric from a start moved off the truth; relative error of each estimate; the control fits the first data set with `sd = SIGMA`):
+
+| Data set (seed) | `CL` | `Q` | `SIGMA` | `V` | Objective | At the truth | Iterations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 197 | +9.9% | +8.0% | +1.4% | +1.2% | 1554.897 | 1563.618 | 11 |
+| 1 | +3.7% | +4.5% | +1.4% | +2.6% | 1567.335 | 1569.806 | 10 |
+| 2 | -5.6% | -0.9% | -3.9% | +2.3% | 1571.573 | 1573.953 | 11 |
+| 3 | +9.7% | +8.2% | +3.2% | +7.9% | 1574.755 | 1576.629 | 11 |
+| control, `sd = SIGMA` (197) | +12.0% | +10.4% | +274.3% | +2.6% | 1567.873 | | 28 |
+
+Mean relative error over the data sets: `CL` +4.4%, `Q` +4.9%, `SIGMA` +0.5%, `V` +3.5%. Every fit converged at an objective no higher than the truth's. The control's `SIGMA` absorbs the variance the state explains.
+
 **Readable absorption stages vs the oracle** (each name a dose can read; the oracle's chain state or quadrature, at 96 observation times):
 
 | Scenario | Read | Peak (mg) | Max abs error (mg) | Max scaled error |
@@ -160,7 +196,7 @@ Largest difference from a fixed 50/50 split: 0.3244 mg/L.
 <!-- evidence:end -->
 
 <!-- reading:start -->
-Reading the numbers: the closed-form, matrix-exponential and RK4 comparisons agree with their oracles to within 1.0e-12 (largest absolute error over 15 scenarios), and the two scenarios read through a quadrature oracle to within 2.1e-11. The `generic_ode` residuals (`generic_ode` 3.2e-06 mg, `occasion_generic_ode` 2.7e-06 mg) are the diffsol BDF solver tolerance, not the dose logic, and their sensitivity deviation (up to 5.7e-05) is dominated by the coarser finite-difference step (0.0001, against 1e-06 elsewhere) needed to stay above solver noise. The zero-order scenario's maximum error is 0.0e+00 because both sides use the exact clamped depletion.
+Reading the numbers: the closed-form, matrix-exponential and RK4 comparisons agree with their oracles to within 1.0e-12 (largest absolute error over 19 scenarios), and the two scenarios read through a quadrature oracle to within 2.1e-11. The `generic_ode` residuals (`generic_ode` 3.2e-06 mg, `occasion_generic_ode` 2.7e-06 mg, `occasion_timing_duration_generic_ode` 7.4e-07 mg, `occasion_timing_lag_generic_ode` 2.3e-06 mg) are the diffsol BDF solver tolerance, not the dose logic, and their sensitivity deviation (up to 5.7e-05) is dominated by the coarser finite-difference step of the scenario that sets it (0.0001, against as little as 1e-06 for the closed forms) needed to stay above solver noise. The zero-order scenario's maximum error is 0.0e+00 because both sides use the exact clamped depletion.
 <!-- reading:end -->
 
 ## Invariants and tests
@@ -202,33 +238,39 @@ Reading the numbers: the closed-form, matrix-exponential and RK4 comparisons agr
 | Pathway fractions must sum to 1 per dose (an error, not a renormalization); a recorded amount for a model-sourced transit amount is an error; transit `dose_values` admit only amount and lag; `dose_values` still cannot combine with a mammillary absorption model | — | `…::pathway_fractions_that_do_not_sum_to_one_for_a_dose_are_an_error_not_a_renormalization`, `…::a_recorded_amount_for_a_model_sourced_transit_amount_is_an_error_not_a_merge`, `…::transit_dose_values_admit_only_amount_and_lag`, `…::model_sourced_values_still_cannot_combine_with_the_absorption_models_own_slots` |
 | Both transit paths are exact where `ktr` is far below the elimination rate (`ktr = 0.1·μ`): the statically lowered path's pruning used to leave it visibly off (issue #196; see History) and now uses a proven cutoff with no dose cap; a model that resolves doses at execution time reads the whole history | The matrix-exponential transit oracle | `…::both_transit_paths_are_exact_where_ktr_is_far_below_the_elimination_rate`, `transit_absorption::tests::pruned_doses_contribute_less_than_the_tolerance_including_flip_flop` |
 | Existing absorption models are unchanged by the per-dose history: bitwise, at every derivative order (first-order, zero-order by rate and duration, parallel, k0ka, k0ka*, fixed/non-integer/Savic transit, peripherals, resets, overlapping doses) | Hashes of every result, recorded from the code before the change | `absorption_history_golden::absorption_history_kernels_reproduce_the_recorded_results_bit_for_bit` |
-| Model-sourced lag/rate/duration stay rejected with occasion effects and `iov_lumped`; `iov_lumped` dose values are limited to `one_compartment_linear`; an amount-sourced dose that records a rate without a duration is rejected | — | `…::model_sourced_timing_stays_rejected_with_occasion_effects`, `…::iov_lumped_dose_values_are_limited_to_the_one_compartment_kernel`, `…::a_model_sourced_amount_with_a_recorded_rate_but_no_duration_is_rejected` |
+| Issue #197: a model-sourced lag or duration under occasion-level effects and `iov_lumped` is applied under the dose's own occasion at its moving instant, on every closed-form kernel and `generic_ode` (value, gradient, Hessian), a literal model lag bitwise the recorded one; dose values under a period-level block resolve under the (occasion, period) pair; an amount-sourced dose that records only a rate stops at its moving time | A hand-derived closed form with the switch back to the nominal occasion (and its control, the landing occasion's parameters); central differences; the single-level model at equal draws | `state_dependent_dosing_occasion_timing::*`, `state_dependent_dosing_period::*`, `state_dependent_dosing_occasion::a_model_sourced_amount_with_a_recorded_rate_but_no_duration_stops_at_its_moving_time` |
+| Issue #197: a recorded infusion of a model-sourced `generic_ode` dose, on the integrator and on the matrix exponential; the directional (JVP) and checkpointed-adjoint primitives with a state-reading amount, a state-reading lag, a model duration and a moving infusion stop | The analytical one-compartment kernel at value, first and second order; the forward first-order pass contracted; the forward joint gradient (the adjoint's impulse dropped makes it fail) | `state_dependent_dosing_generic_ode_infusion::*`, `state_dependent_dosing_directional::*` |
+| Issue #197: a mammillary `transit` submodel takes model-sourced `amount` and `lag`, legacy and route-set forms; a recorded value beside a submodel-sourced slot is refused, as the `dose_values` block's are | The independent transit oracle | `state_dependent_dosing_absorption::a_mammillary_transit_submodel_*`, `…::a_recorded_value_beside_a_model_sourced_absorption_slot_is_an_error_not_a_merge` |
+| Issue #197: a closed-form component observed through an output port, and a custom likelihood that reads the state at the record (value, eta and joint gradient and Hessian, 3rd/4th order, occasion level, the directional and adjoint primitives), recovered through the default `Rtr` on the Monte Carlo score metric | The kernels' closed forms and an independent `generic_ode`; the value scored by hand from the two compartments; central differences; recovery within 15% (the state-free control misses `SIGMA` by more than 30%) | `output_endpoints_closed_form::*`, `likelihood_state_reads::*`, `mantra-fit`'s `state_reading_likelihood_recovery` (heavy) |
 | Event-scoped parameters are rejected in continuous contexts, when no dose consumes them, and for unknown compartments; unsupported kernels reject explicitly | — | the `…_rejected…` tests |
 | The declared compartment-name authority never drifts from the compiled kernel's | `CompiledComponent::compartment_names` | `declared_compartment_names_agree_with_the_compiled_kernel` |
 
-Every commit: `cargo test -p mantra-engine --test state_dependent_dosing --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test occasion_dose_paths_golden --test absorption_history_golden`.
+Every commit: `cargo test -p mantra-engine --test state_dependent_dosing --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test occasion_dose_paths_golden --test absorption_history_golden --test state_dependent_dosing_period --test state_dependent_dosing_occasion_timing --test state_dependent_dosing_generic_ode_infusion --test state_dependent_dosing_directional --test output_endpoints_closed_form --test likelihood_state_reads`; `just check-heavy` runs the recovery study.
 `just validation` also simulates [`fixtures/iv_state_dependent_dose.model.json`](fixtures/) through the CLI
 into `reports/predictions.json`.
 
 ## Scope and explicit rejections
 
-Supported kernels: `one_compartment_linear`, `mammillary_linear` (`direct`, `depot`),
-`one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`, `matrix_exponential`, at
-value, first, second (eta-only and joint) and third order, with differentiable dose timing (lag,
-infusion duration). `generic_ode` supports state-dependent bolus **magnitude** (`amount`,
-`bioavailability`) on the value/first/second/higher-order forward paths; lag, rate, duration and
-infusion sources are rejected there because event-time sensitivity and infusion terms do not reduce to a
-boundary jump. A `mammillary_linear` depot's `dose_fraction` may also be event-scoped (per-dose routing between depots). **Occasion-level random effects and `iov_lumped`** are supported for the *magnitude* quantities only
-(`amount`, `bioavailability`; `one_compartment_linear` and `generic_ode` under occasion effects,
-`one_compartment_linear` under `iov_lumped`): a dose belongs to the occasion of its *nominal* record and is
-resolved from the pre-dose amounts under that occasion's own parameters (its kappas, or its group's masked
-eta and transform-masked definitions), at every derivative order those loops support — value, first, second
-(latent-only and joint, full and truncated scope) and, for the analytical kernel, the directed third-order
-pass. Rejected at compile time with a `dose_values.<slot>`-named error: any model-sourced `lag`, `rate` or
-`duration` (they would move event times with occasion-level derivatives, which the loops' fixed data times
-cannot carry), and `iov_lumped` with any other kernel; at run time: an amount-sourced dose that records a
-rate but no duration (the stop time would depend on the model). The `generic_ode` occasion loops resolve
-bolus magnitudes only, and the `generic_ode` directed third-order occasion pass stays rejected (#193).
+Supported kernels: `one_compartment_linear`, `mammillary_linear` (`direct`, `depot`, `complex`, route
+sets), `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`, `matrix_exponential`
+and `generic_ode`, at value, first, second (eta-only and joint) and higher order, with differentiable dose
+timing (lag, infusion duration and rate). A `generic_ode` takes a model lag, `lag_spread` and a model-timed
+infusion as dose inputs (issues #303, #326), and a recorded infusion of a model-sourced amount or
+bioavailability as an input level on the integrator and as the linear loop's own infusion on the matrix
+exponential (issue #197). Its directional (JVP) and checkpointed-adjoint primitives resolve every dose too
+(issue #197): the JVP on the scheduler's event-boundary calculus, the adjoint by resolving each dose in a value
+pass with its derivatives in the parameters and the state it read and chaining its amount, moving instant
+and rate across its boundaries; each refuses a `lag_spread` by name.
+
+**Occasion- and period-level effects and `iov_lumped`** (issue #197): a dose belongs to the (occasion,
+period) pair of its *nominal* record, is resolved from the pre-dose amounts under that pair's parameters, and
+a model-sourced lag, rate or duration is carried at its moving instant, the loop switching back to the
+dose's own pair there exactly as for a recorded lag, on every kernel (closed forms and `generic_ode`).
+`iov_lumped` takes dose values on every kernel its loops cover; a `generic_ode` has no `iov_lumped` path
+(issue #183). Refused by name: a truncated occasion derivative scope at a moving instant or a deferred dose
+that lands in another pair (the composed treatment falls back to the full-width pass); a moving instant on an
+occasion or period boundary of a `mammillary_linear` component that carries an absorption history; and
+`lag_spread` under lumped effects.
 
 **Absorption-history kernels** (`mammillary_linear` `absorption`, `transit_absorption_linear`; design in
 [`absorption_history_design.md`](absorption_history_design.md)): the absorption model's own
@@ -242,18 +284,23 @@ in any stage; a started dose (`e ≥ 0`) is. Readable is not resettable: `initia
 address only `central` and `peripheral_k`. A full reset discards every earlier dose; a partial reset of a
 mammillary absorption model keeps its documented behavior (it resets the baseline-carried vector only), and a
 partial reset of transit stays rejected. A continuous shape (`Parameter`, or a non-integer literal) has only
-the aggregate, `Δ·Q(N, ktr·e)`, differentiable in `N`. Transit also takes top-level `dose_values.amount` and
-`.lag`. Not part of this: occasion effects and `iov_lumped` with these kernels (neither is an occasion kernel).
+the aggregate, `Δ·Q(N, ktr·e)`, differentiable in `N`. Transit takes top-level `dose_values.amount` and
+`.lag`, and so does a `mammillary_linear` `transit` submodel (issue #197), in a route set as the absorption
+route's own `dose_values`. Beside every other absorption submodel a `dose_values` slot is refused: the
+submodel declares every slot itself, and a quantity has one declaration, never a precedence between two
+(the decided answer of issue #197, not a gap). A submodel slot sourced from a literal or a parameter beside
+a record that carries the same quantity is refused, as the block's slots are. The transit submodel under
+occasion-level effects stays refused (issue #171: its Gamma input has no carried state).
 
-Rejected with a path- or kernel-named error, never silently ignored: the `generic_ode`
-checkpointed adjoint and directional paths (generic_ode-only primitives), and top-level `dose_values`
-combined with a `mammillary_linear` `absorption` model (which declares every slot itself).
-
-Observation-time and reset-time evaluation of an event-scoped parameter is available through
-`mantra_engine::simulate_subject_with_event_scoped_values` (analytical kernels, value-level; a
-`generic_ode` model integrates its observation records in one continuous run and is rejected
-explicitly). No scientific consumer exists for it until `State` references are allowed in
-likelihood/output expressions, which is deliberately out of scope here.
+**State at the record** (issue #197). An endpoint may observe a declared output port, an expression of the
+states, on any kernel: a closed-form component is then compiled as the `generic_ode` it solves (notice
+`lowered_for_outputs`), its state names unchanged. A custom likelihood may read a compartment's amount at the
+record through a `state` leaf; the amount carries its own derivatives, which every objective path, the
+occasion paths, the directional and adjoint primitives chain through, and its expected information is the
+Monte Carlo score metric (a `fisher_weight` that reads the state is refused). A record whose state a path does
+not carry is refused by name (a custom likelihood takes no residual-effect binding).
+`mantra_engine::simulate_subject_with_event_scoped_values` keeps the value-level trace of event-scoped
+parameters at records (analytical kernels).
 
 ## History
 

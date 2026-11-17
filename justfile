@@ -1552,7 +1552,8 @@ validation-serial:
     ./target/release/mantra uncertainty validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --fit-result validation/multi_endpoint/reports/fit.json --output validation/multi_endpoint/reports/uncertainty.json
     python3 validation/scripts/verify_multi_endpoint_stage2.py .
     ./target/release/mantra simulate validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json --output validation/state_dependent_dosing/reports/predictions.json
-    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption
+    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test state_dependent_dosing_occasion_timing
+    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-fit --test state_reading_likelihood_recovery -- --ignored
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_state_dependent_dosing.py .
     ./target/release/mantra simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
     ./target/release/mantra simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json

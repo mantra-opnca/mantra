@@ -1,0 +1,78 @@
+{
+  "control": {
+    "converged": true,
+    "estimates": {
+      "CL": 4.478988156730225,
+      "Q": 6.6217068525049,
+      "SIGMA": 7.486378818649623,
+      "V": 20.523447620536267
+    },
+    "iterations": 28,
+    "objective": 1567.8727248766904,
+    "seed": 197
+  },
+  "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+  "observations_per_subject": 7,
+  "optimizer": "rtr",
+  "runs": [
+    {
+      "converged": true,
+      "estimates": {
+        "CL": 4.395617397880106,
+        "Q": 6.477726367201478,
+        "SIGMA": 2.0281193059513654,
+        "V": 20.232568826896813
+      },
+      "iterations": 11,
+      "objective": 1554.89703449017,
+      "objective_at_truth": 1563.618358370258,
+      "seed": 197
+    },
+    {
+      "converged": true,
+      "estimates": {
+        "CL": 4.149397514259868,
+        "Q": 6.270831660067334,
+        "SIGMA": 2.0270596146165616,
+        "V": 20.52764603377866
+      },
+      "iterations": 10,
+      "objective": 1567.335410426355,
+      "objective_at_truth": 1569.806003694981,
+      "seed": 1
+    },
+    {
+      "converged": true,
+      "estimates": {
+        "CL": 3.7761408493459525,
+        "Q": 5.945561937338245,
+        "SIGMA": 1.9226348196851295,
+        "V": 20.463550201096584
+      },
+      "iterations": 11,
+      "objective": 1571.5734208097933,
+      "objective_at_truth": 1573.9530305445555,
+      "seed": 2
+    },
+    {
+      "converged": true,
+      "estimates": {
+        "CL": 4.386277942226718,
+        "Q": 6.489136735044598,
+        "SIGMA": 2.063228132374651,
+        "V": 21.5850554516058
+      },
+      "iterations": 11,
+      "objective": 1574.754588142704,
+      "objective_at_truth": 1576.6288259110738,
+      "seed": 3
+    }
+  ],
+  "subjects": 60,
+  "truth": {
+    "CL": 4.0,
+    "Q": 6.0,
+    "SIGMA": 2.0,
+    "V": 20.0
+  }
+}

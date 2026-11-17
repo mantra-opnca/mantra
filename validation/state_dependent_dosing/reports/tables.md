@@ -21,6 +21,12 @@
 | `transit_integer_n` | transit_absorption_linear, N = 3 (explicit stages; amount and lag from dose_values) | explicit 3-stage ODE chain, RK4 step 1e-3 h | 96 | 7.58e-14 | 7.03e-14 | 1e-04 |
 | `transit_continuous_n` | transit_absorption_linear, N = 2.5 (aggregate read through the incomplete gamma) | adaptive Simpson quadrature (Γ density) | 96 | 2.14e-11 | 3.53e-12 | 1e-04 |
 | `transit_savic` | transit_absorption_linear, Savic N (aggregate read, differentiable in N) | adaptive Simpson quadrature (Γ density) | 96 | 1.44e-11 | 2.80e-12 | 1e-04 |
+| `occasion_timing_lag_analytical` | `analytical`, model lag under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 7.11e-15 | 1.35e-16 | 1e-10 |
+| `occasion_timing_lag_matrix_exponential` | `matrix_exponential`, model lag under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 1.42e-14 | 3.64e-16 | 1e-10 |
+| `occasion_timing_lag_generic_ode` | `generic_ode`, model lag under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 2.32e-06 | 2.78e-07 | 1e-06 |
+| `occasion_timing_duration_analytical` | `analytical`, model infusion duration under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 8.88e-16 | 1.10e-16 | 1e-10 |
+| `occasion_timing_duration_matrix_exponential` | `matrix_exponential`, model infusion duration under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 4.41e-13 | 8.74e-15 | 1e-10 |
+| `occasion_timing_duration_generic_ode` | `generic_ode`, model infusion duration under occasions | hand-derived closed form, the moved step under the dose's own occasion | 7 | 7.37e-07 | 1.84e-07 | 1e-06 |
 
 **First-order sensitivities vs central finite differences** (automatic derivatives flow through the state-dependent magnitude *and* the dose timing):
 
@@ -69,6 +75,12 @@
 | `transit_continuous_n` | d prediction / d eta_shape | 96 | 1e-06 | 0 | 0 |
 | `transit_savic` | d prediction / d eta_KTR | 96 | 1e-06 | 1.92e-09 | 3.25 |
 | `transit_savic` | d prediction / d eta_shape | 96 | 1e-06 | 3.24e-09 | 3.25 |
+| `occasion_timing_lag_analytical` | d amount / d (eta, kappa) | 56 | 1e-05 | 2.96e-08 | 106 |
+| `occasion_timing_lag_matrix_exponential` | d amount / d (eta, kappa) | 56 | 1e-05 | 2.96e-08 | 106 |
+| `occasion_timing_lag_generic_ode` | d amount / d (eta, kappa) | 56 | 1e-05 | 2.70e-08 | 106 |
+| `occasion_timing_duration_analytical` | d amount / d (eta, kappa) | 56 | 1e-05 | 4.21e-08 | 111 |
+| `occasion_timing_duration_matrix_exponential` | d amount / d (eta, kappa) | 56 | 1e-05 | 4.21e-08 | 111 |
+| `occasion_timing_duration_generic_ode` | d amount / d (eta, kappa) | 56 | 1e-05 | 4.14e-08 | 111 |
 
 **Resolved doses, IV bolus scenario** (each dose's F and lag come from the concentration just before it; the control applies F = 1, lag = 0):
 
@@ -104,6 +116,30 @@ Largest difference from a fixed 50/50 split: 0.3244 mg/L.
 `occasion_generic_ode`: largest difference from one dose context for the whole subject (occasion 1's kappa_F and kappa_A at every dose): 17.631 (peak 86.37), so the tests fail under an implementation that seeds one dose context for the whole subject.
 
 `iov_lumped`: largest difference from occasion 1's eta_F used for every dose: 2.937 (peak 5.84), so the tests fail under an implementation that seeds one dose context for the whole subject.
+
+`occasion_timing_lag_analytical`: largest difference from the landing occasion's parameters: 16.715 mg (peak 51.54 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_lag_matrix_exponential`: largest difference from the landing occasion's parameters: 16.715 mg (peak 51.54 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_lag_generic_ode`: largest difference from the landing occasion's parameters: 16.715 mg (peak 51.54 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_duration_analytical`: largest difference from the landing occasion's parameters: 6.140 mg (peak 49.42 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_duration_matrix_exponential`: largest difference from the landing occasion's parameters: 6.140 mg (peak 49.42 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+`occasion_timing_duration_generic_ode`: largest difference from the landing occasion's parameters: 6.140 mg (peak 49.42 mg), so the tests fail under an implementation that applies a moved dose under the occasion it lands in.
+
+**Recovery of a likelihood that reads the state** (issue #197; 4 data sets of 60 subjects, 7 observations each, simulated from the truth with `sd = SIGMA (1 + Peripheral / 40)`; each fitted by the default `rtr` on the Monte Carlo score metric from a start moved off the truth; relative error of each estimate; the control fits the first data set with `sd = SIGMA`):
+
+| Data set (seed) | `CL` | `Q` | `SIGMA` | `V` | Objective | At the truth | Iterations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 197 | +9.9% | +8.0% | +1.4% | +1.2% | 1554.897 | 1563.618 | 11 |
+| 1 | +3.7% | +4.5% | +1.4% | +2.6% | 1567.335 | 1569.806 | 10 |
+| 2 | -5.6% | -0.9% | -3.9% | +2.3% | 1571.573 | 1573.953 | 11 |
+| 3 | +9.7% | +8.2% | +3.2% | +7.9% | 1574.755 | 1576.629 | 11 |
+| control, `sd = SIGMA` (197) | +12.0% | +10.4% | +274.3% | +2.6% | 1567.873 | | 28 |
+
+Mean relative error over the data sets: `CL` +4.4%, `Q` +4.9%, `SIGMA` +0.5%, `V` +3.5%. Every fit converged at an objective no higher than the truth's. The control's `SIGMA` absorbs the variance the state explains.
 
 **Readable absorption stages vs the oracle** (each name a dose can read; the oracle's chain state or quadrature, at 96 observation times):
 
