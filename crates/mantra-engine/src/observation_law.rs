@@ -98,6 +98,8 @@ pub struct ObservationLaw<'a> {
     time: Option<f64>,
     /// The record's anchored-clock slots (issue #303), for a density that reads a clock.
     clocks: Option<&'a BTreeMap<SemanticId, f64>>,
+    /// The amounts at the record a `state` leaf reads (issue #197).
+    state: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
 fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
@@ -123,6 +125,7 @@ impl<'a> ObservationLaw<'a> {
             lag,
             time: None,
             clocks: None,
+            state: None,
         }
     }
 
@@ -144,6 +147,7 @@ impl<'a> ObservationLaw<'a> {
             lag: record.lag,
             time: record.time,
             clocks: record.clocks,
+            state: record.state,
         }
     }
 
@@ -153,6 +157,7 @@ impl<'a> ObservationLaw<'a> {
             .with_lag(self.lag)
             .with_time(self.time)
             .with_clocks(self.clocks)
+            .with_state(self.state)
     }
 
     fn custom(&self) -> Result<&'a CompiledCustomLikelihood, Unavailable> {

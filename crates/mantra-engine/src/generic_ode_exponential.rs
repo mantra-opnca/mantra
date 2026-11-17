@@ -146,7 +146,7 @@ execution"
 /// One subject at the derivative order `T` carries: `fixed`/`random` are seeded exactly as the
 /// integrator's own loops seed them (`ode::seed_fixed_and_random` and its siblings), covariates
 /// included.
-pub(crate) fn simulate_subject_forward<T: DualNumber>(
+pub(crate) fn simulate_subject_forward<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
@@ -157,7 +157,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 }
 
 /// [`simulate_subject_forward`] that also integrates one compartment over a window exactly.
-fn simulate_subject_integrating<T: DualNumber>(
+fn simulate_subject_integrating<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
@@ -254,7 +254,7 @@ pub(crate) fn evaluate_probes(
 /// One subject under occasion and period draws (issue #52), on the closed-form kernels' occasion
 /// loop: the drive reseeds the leaves for the (occasion group, period group) in force, and every
 /// series-covariate value entered so far is carried across the reseed.
-pub(crate) fn simulate_subject_with_occasion<T: DualNumber>(
+pub(crate) fn simulate_subject_with_occasion<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,

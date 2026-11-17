@@ -4369,7 +4369,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A generic-ODE component's own state-variable reference (see `StructuralComponent::GenericOde`).\nLegal only inside that component's `derivatives` expressions, resolved against an\nexternally supplied state binding at each right-hand-side evaluation — a leaf reference,\nlike `Fixed`/`RandomEffect`, never a definition walked by the individual-parameter cycle\nguard.",
+          "description": "A compartment's amount, by name (a leaf reference, like `Fixed`/`RandomEffect`, never a\ndefinition walked by the individual-parameter cycle guard). Read by a `generic_ode`\ncomponent's `derivatives` (resolved against the state at each right-hand-side evaluation),\nby an output port, by an event-scoped individual parameter (the pre-dose amounts at a dose,\nissue #99), and by a custom likelihood (the amount at the record, issue #197).",
           "properties": {
             "id": {
               "type": "string"

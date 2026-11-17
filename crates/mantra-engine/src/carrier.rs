@@ -23,7 +23,7 @@ use mantra_types::{Result, SemanticId};
 use std::collections::BTreeMap;
 
 /// A second-order carrier a pass can be lowered into and read back out of.
-pub(crate) trait SecondOrderCarrier: DualNumber {
+pub(crate) trait SecondOrderCarrier: 'static + DualNumber {
     /// The carrier holding `value`'s entries. The identity for [`SecondOrderDual`].
     fn lower(value: SecondOrderDual) -> Self;
     /// `(gradient, Hessian rows)`, as a prediction reports them.

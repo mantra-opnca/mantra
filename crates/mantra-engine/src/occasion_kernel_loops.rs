@@ -379,7 +379,7 @@ occasion drive does not thread (issue #100)"
 /// type the seeder works in. Returns each observation-class record's prediction together with its
 /// prediction dual. Only the closed-form kernels this module covers; `generic_ode` and the
 /// one-compartment analytical kernel have their own occasion loops.
-pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
+pub(crate) fn run_closed_form_kernel<'s, T: DualNumber + 'static>(
     model: &'s ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &'s SubjectOccasionSchedule,
@@ -665,7 +665,7 @@ impl<T: DualNumber> LatentSeeder<T> for LumpedSeeder<'_, T> {
 
 /// One pass of a closed-form kernel's loop under the lumped schedule of `subject`, with the
 /// predictions' record data attached exactly as the one-compartment lumped loop does.
-pub(crate) fn run_lumped<T: DualNumber, S: LatentSeeder<T>>(
+pub(crate) fn run_lumped<T: DualNumber + 'static, S: LatentSeeder<T>>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     seeder_for: impl FnOnce(usize) -> Result<S>,

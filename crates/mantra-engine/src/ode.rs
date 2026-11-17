@@ -4113,6 +4113,33 @@ fn linear_endpoint_compartment(
 /// the derivative order `T` carries: the compartment's own jet for a `compartment` endpoint, and
 /// the declared output evaluated on the state's jets for an `output` endpoint (issue #34), so its
 /// derivatives are the chain rule through the state's sensitivities.
+/// The state endpoint `endpoint`'s likelihood reads at a record (issue #197): the amounts of its
+/// `state_reads`, by compartment id, and those amounts in the pass's carrier (`carry`). `None` for
+/// an endpoint whose likelihood reads none, so every other record is what it was.
+pub(crate) fn read_record_state<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    endpoint: usize,
+    compartments: &[T],
+    carry: impl FnOnce(Vec<T>) -> crate::CarriedState,
+) -> Result<Option<crate::RecordState>> {
+    let reads = &model.endpoints[endpoint].state_reads;
+    if reads.is_empty() {
+        return Ok(None);
+    }
+    let ode = generic_ode_kernel(model)?;
+    let values = reads
+        .iter()
+        .map(|&index| (ode.compartments[index].clone(), compartments[index].value()))
+        .collect();
+    let carried = carry(
+        reads
+            .iter()
+            .map(|&index| compartments[index].clone())
+            .collect(),
+    );
+    Ok(Some(crate::RecordState { values, carried }))
+}
+
 pub(crate) fn endpoint_prediction<T: DualNumber>(
     model: &ExecutableModelPlan,
     endpoint: usize,
@@ -6333,8 +6360,15 @@ fn push_forward_value_prediction(
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
     let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
+    let read = read_record_state(
+        model,
+        endpoint,
+        &state.compartments,
+        crate::CarriedState::First,
+    )?;
     predictions.push((
         Prediction {
+            state: read,
             clocks: None,
             subject: subject.subject.clone(),
             time: record.time,
@@ -7516,6 +7550,7 @@ fn value_only_prediction(
         }
     };
     Some(Prediction {
+        state: None,
         clocks: None,
         subject: subject.subject.clone(),
         time: record.time,
@@ -7564,6 +7599,14 @@ struct AdjointTerminal {
     seed: Vec<f64>,
 }
 
+/// A record's cotangent in the adjoint: `d(objective)/d(prediction)`, and, where its likelihood
+/// reads the state (issue #197), `d(objective)/d(amount)` for each compartment it reads, in the
+/// endpoint's `state_reads` order.
+pub(crate) struct RecordCotangent {
+    pub prediction: f64,
+    pub state: Vec<f64>,
+}
+
 struct AdjointChunkResult {
     predictions: Vec<Prediction>,
     gradient: Vec<f64>,
@@ -7596,7 +7639,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeMap<SemanticId, f64>,
-    dgdu: impl Fn(&Prediction) -> Result<f64>,
+    dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
     if crate::dose_events::resolves_doses_at_execution(model) {
@@ -7646,7 +7689,7 @@ fn adjoint_chain(
     events: &[mantra_data::EventRecord],
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeMap<SemanticId, f64>,
-    dgdu: &dyn Fn(&Prediction) -> Result<f64>,
+    dgdu: &dyn Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
     resolved: Option<&ResolvedAdjointDoses>,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
@@ -8479,7 +8522,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeMap<SemanticId, f64>,
-    dgdu: impl Fn(&Prediction) -> Result<f64>,
+    dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
     link: &AdjointChunkLink,
 ) -> Result<AdjointChunkResult> {
@@ -8671,7 +8714,17 @@ unsplit (issues #129, #261)"
     let boundary_epsilon = 1e-9 * time_scale;
     // The end-of-chunk state is observed through `n` extra identity outputs at the reset time
     // (`terminal_column`), sharing the last observation's column when it falls on that time.
-    let extra_outputs = if link.terminal.is_some() { n } else { 0 };
+    // A likelihood that reads the state (issue #197) seeds the state itself at its records, so the
+    // identity outputs are read at every column then, not only at the end.
+    let reads_state = model
+        .endpoints
+        .iter()
+        .any(|endpoint| !endpoint.state_reads.is_empty());
+    let extra_outputs = if link.terminal.is_some() || reads_state {
+        n
+    } else {
+        0
+    };
     let output_count = endpoint_count + extra_outputs;
     let terminal_column = link.terminal.as_ref().map(|terminal| match times.last() {
         Some(&last) if (last - terminal.time).abs() <= boundary_epsilon => times.len() - 1,
@@ -9174,15 +9227,36 @@ unsplit (issues #129, #261)"
             .lags
             .as_ref()
             .and_then(|lags| lags.get(&(prediction.source_row, endpoint)).copied());
+        // The state the record's likelihood reads (issue #197), from the identity outputs.
+        let reads = &model.endpoints[endpoint].state_reads;
+        if !reads.is_empty() {
+            prediction.state = Some(crate::RecordState {
+                values: reads
+                    .iter()
+                    .map(|&i| {
+                        (
+                            ode.compartments[i].clone(),
+                            forward_soln[column][endpoint_count + i],
+                        )
+                    })
+                    .collect(),
+                carried: crate::CarriedState::None,
+            });
+        }
         // Records of one endpoint that share a time share a cell; their seeds add.
         let contribution = dgdu(&prediction)?;
         let seeded = dgdu_mat.get_index(endpoint, column);
-        dgdu_mat.set_index(endpoint, column, seeded + contribution);
+        dgdu_mat.set_index(endpoint, column, seeded + contribution.prediction);
+        for (&i, seed) in reads.iter().zip(&contribution.state) {
+            let seeded = dgdu_mat.get_index(endpoint_count + i, column);
+            dgdu_mat.set_index(endpoint_count + i, column, seeded + seed);
+        }
         predictions.push(prediction);
     }
     if let (Some(column), Some(terminal)) = (terminal_column, &link.terminal) {
         for (i, seed) in terminal.seed.iter().enumerate() {
-            dgdu_mat.set_index(endpoint_count + i, column, *seed);
+            let seeded = dgdu_mat.get_index(endpoint_count + i, column);
+            dgdu_mat.set_index(endpoint_count + i, column, seeded + seed);
         }
     }
 
@@ -12207,8 +12281,15 @@ fn push_second_order_prediction(
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
     let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
+    let read = read_record_state(
+        model,
+        endpoint,
+        &state.compartments,
+        crate::CarriedState::Second,
+    )?;
     predictions.push((
         Prediction {
+            state: read,
             clocks: None,
             subject: subject.subject.clone(),
             time: record.time,
@@ -13947,8 +14028,10 @@ fn push_observation_prediction(
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
     let dual = &endpoint_prediction(model, endpoint, compartments, fixed, random)?;
+    let read = read_record_state(model, endpoint, compartments, crate::CarriedState::Higher)?;
     predictions.push((
         Prediction {
+            state: read,
             clocks: None,
             subject: subject.subject.clone(),
             time: record.time,

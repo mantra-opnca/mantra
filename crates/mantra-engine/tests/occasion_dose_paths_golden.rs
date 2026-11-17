@@ -289,6 +289,8 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
                 .replace("objective_decomposition: None, ", "")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
+                // `Prediction.state` (issue #197) is `None` here too, and the last field.
+                .replace(", state: None }", " }")
                 .replace(", clocks: None }", " }")
                 .replace(", summary: None }", " }")
                 .replace(", lag: None }", " }"),

@@ -143,6 +143,7 @@ pub mod hidden_markov_decoding;
 mod hidden_markov_generator;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
+mod state_likelihood;
 
 use carrier::{CarrierChoice, SecondOrderCarrier, SecondOrderPrediction};
 pub(crate) use kernel_steps::{one_compartment::OneCompartmentRates, one_minus_exp_neg_over};
@@ -219,6 +220,106 @@ pub struct Prediction {
     /// byte-for-byte what it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clocks: Option<BTreeMap<SemanticId, f64>>,
+    /// The amounts at this record of the compartments the endpoint's likelihood reads through a
+    /// `state` leaf (issue #197), by compartment id. Populated only for such an endpoint, so every
+    /// other report is byte-for-byte what it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<RecordState>,
+}
+
+/// The state a record's likelihood reads (issue #197): the amounts of the compartments its
+/// `state` leaves name, by id, and, on a derivative pass, the same amounts as that pass carried
+/// them, so a likelihood's derivative chains through the state as it does through the
+/// prediction. Only the amounts are written out; the carrier is never serialized.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RecordState {
+    pub values: BTreeMap<SemanticId, f64>,
+    pub carried: CarriedState,
+}
+
+/// The read amounts in a derivative pass's own carrier, in the order of the endpoint's
+/// `state_reads` (issue #197).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum CarriedState {
+    /// A value pass, or a record whose pass carries no derivative of the state.
+    #[default]
+    None,
+    First(Vec<mantra_model::ForwardValue>),
+    Second(Vec<mantra_model::SecondOrderDual>),
+    Higher(Vec<mantra_model::HigherOrderDual>),
+}
+
+impl CarriedState {
+    /// The read amounts in a pass's carrier `T`: one of the three this enum names, or `None` for
+    /// any other (a fixed-width or lowered carrier), whose derivative sites then refuse by name.
+    pub(crate) fn of<T: 'static>(values: Vec<T>) -> Self {
+        let any: Box<dyn std::any::Any> = Box::new(values);
+        let any = match any.downcast::<Vec<mantra_model::ForwardValue>>() {
+            Ok(values) => return Self::First(*values),
+            Err(any) => any,
+        };
+        let any = match any.downcast::<Vec<mantra_model::SecondOrderDual>>() {
+            Ok(values) => return Self::Second(*values),
+            Err(any) => any,
+        };
+        let any = match any.downcast::<Vec<mantra_model::HigherOrderDual>>() {
+            Ok(values) => return Self::Higher(*values),
+            Err(any) => any,
+        };
+        // A second-order pass on a fixed-width carrier (one of the instantiated widths) is
+        // raised to the dynamic one here, as its predictions are when the pass returns.
+        macro_rules! raised {
+            ($any:expr; $($n:literal),*) => {{
+                let any = $any;
+                $(
+                    let any = match any.downcast::<Vec<mantra_model::SecondOrderFixed<$n>>>() {
+                        Ok(values) => {
+                            return Self::Second(
+                                values
+                                    .into_iter()
+                                    .map(carrier::SecondOrderCarrier::raise)
+                                    .collect(),
+                            )
+                        }
+                        Err(any) => any,
+                    };
+                )*
+                drop(any);
+                Self::None
+            }};
+        }
+        raised!(any; 1, 2, 3, 4, 5, 6, 7, 8, 9)
+    }
+}
+
+impl Serialize for RecordState {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        self.values.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for RecordState {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        Ok(Self {
+            values: BTreeMap::deserialize(deserializer)?,
+            carried: CarriedState::None,
+        })
+    }
+}
+
+impl JsonSchema for RecordState {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "RecordState".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        <BTreeMap<SemanticId, f64>>::json_schema(generator)
+    }
 }
 
 impl Prediction {
@@ -235,6 +336,7 @@ impl Prediction {
             .with_summary(self.summary.as_ref())
             .with_time(Some(self.time))
             .with_clocks(self.clocks.as_ref())
+            .with_state(self.state.as_ref().map(|state| &state.values))
     }
 
     /// This record's Fisher (expected) weight under `residual`. Goes through
@@ -256,6 +358,7 @@ impl Prediction {
             summary: self.summary.clone(),
             time: Some(self.time),
             clocks: self.clocks.clone(),
+            state: self.state.as_ref().map(|state| state.values.clone()),
         }
     }
 }
@@ -3238,6 +3341,41 @@ pub fn conditional_nll_directional_derivative(
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
+        if state_likelihood::reads_state(&sensitivity.prediction) {
+            // A likelihood that reads the state (issue #197): the record's NLL as a dual along
+            // every direction at once, the residual parameters moving along each direction's
+            // residual slice on their charts.
+            let ResidualError::Custom(custom) = &endpoint.residual else {
+                unreachable!("a state-reading likelihood is custom")
+            };
+            let sigma_duals: Vec<ForwardValue> = endpoint
+                .residual_range
+                .clone()
+                .zip(&custom.parameter_values)
+                .map(|(a, value)| ForwardValue {
+                    value: *value,
+                    derivatives: directions.iter().map(|v| sigma[a] * v[p + a]).collect(),
+                })
+                .collect();
+            let pred = ForwardValue {
+                value: sensitivity.prediction.prediction,
+                derivatives: sensitivity.directional_derivatives.clone(),
+            };
+            let state = state_likelihood::carried_first(&sensitivity.prediction)?;
+            if let Some(nll) = state_likelihood::record_nll(
+                model,
+                &sensitivity.prediction,
+                &endpoint.residual,
+                &pred,
+                &sigma_duals,
+                state,
+            )? {
+                for (g, d) in directional_gradient.iter_mut().zip(&nll.derivatives) {
+                    *g += d;
+                }
+            }
+            continue;
+        }
         let Some((_, local_gradient, _)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
         else {
@@ -3401,18 +3539,44 @@ subject {} declares a state_start at {} (issue #303)",
         &random,
         |prediction| {
             let endpoint = &model.endpoints[prediction.endpoint];
+            let scalar = |value: f64| ode::RecordCotangent {
+                prediction: value,
+                state: Vec::new(),
+            };
             if hidden_markov::is_hidden_markov(&endpoint.residual) {
                 let seed = chain_seed.as_ref().expect("a hidden-Markov seed exists");
-                return Ok(seed
-                    .prediction_gradient
-                    .get(&(prediction.source_row, prediction.endpoint))
-                    .copied()
-                    .unwrap_or(0.0));
+                return Ok(scalar(
+                    seed.prediction_gradient
+                        .get(&(prediction.source_row, prediction.endpoint))
+                        .copied()
+                        .unwrap_or(0.0),
+                ));
+            }
+            if state_likelihood::reads_state(prediction) {
+                // A likelihood that reads the state (issue #197): its local derivatives in the
+                // prediction, its residual parameters and the amounts it reads.
+                let (local, reads) =
+                    state_likelihood::record_local_gradient(model, prediction, &endpoint.residual)?;
+                let Some(local) = local else {
+                    return Ok(ode::RecordCotangent {
+                        prediction: 0.0,
+                        state: vec![0.0; reads],
+                    });
+                };
+                let mut residual_gradient = residual_gradient.borrow_mut();
+                let r_local = endpoint.residual_range.len();
+                for (la, a) in endpoint.residual_range.clone().enumerate() {
+                    residual_gradient[a] += local[1 + la] * sigma[a];
+                }
+                return Ok(ode::RecordCotangent {
+                    prediction: local[0],
+                    state: local[1 + r_local..].to_vec(),
+                });
             }
             let Some((_, local_gradient, _)) =
                 record_nll_joint_derivatives(prediction, &endpoint.residual)?
             else {
-                return Ok(0.0);
+                return Ok(scalar(0.0));
             };
             // `local_gradient` indexes this endpoint's own residual parameters; the accumulator
             // is plan-wide (endpoints own disjoint, ordered slices of it).
@@ -3420,7 +3584,7 @@ subject {} declares a state_start at {} (issue #303)",
             for (local, a) in endpoint.residual_range.clone().enumerate() {
                 residual_gradient[a] += local_gradient[1 + local] * sigma[a];
             }
-            Ok(local_gradient[0])
+            Ok(scalar(local_gradient[0]))
         },
         generic_ode_solver,
     )?;
@@ -4393,6 +4557,7 @@ pub(crate) fn observation_class_prediction(
         _ => return Ok(None),
     };
     Ok(Some(Prediction {
+        state: None,
         clocks: None,
         subject: subject.subject.clone(),
         time: record.time,
@@ -5245,6 +5410,38 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
             .iter()
             .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
             .collect();
+        if state_likelihood::reads_state(&sensitivity.prediction) {
+            // The likelihood reads the state too (issue #197): the record's NLL as a dual in eta,
+            // through the prediction and the state the pass carried.
+            if !bindings.is_empty() {
+                return Err(state_and_binding_refusal());
+            }
+            let residual = model.endpoint_residual(endpoint_idx);
+            let pred = mantra_model::SecondOrderDual {
+                value: sensitivity.prediction.prediction,
+                gradient: sensitivity.eta_gradient.clone(),
+                hessian: mantra_model::FlatSquare::from_rows(&sensitivity.eta_hessian),
+            };
+            let Some(nll) = state_likelihood::record_nll_mixed_second_order(
+                model,
+                &sensitivity.prediction,
+                residual,
+                &pred,
+                None,
+            )?
+            else {
+                continue;
+            };
+            observation_nll_val += nll.value;
+            endpoints.record(endpoint_idx, nll.value);
+            for (i, row) in hessian.iter_mut().enumerate() {
+                gradient[i] += nll.gradient[i];
+                for (j, cell) in row.iter_mut().enumerate() {
+                    *cell += nll.hessian[i][j];
+                }
+            }
+            continue;
+        }
         if bindings.is_empty() {
             let residual = model.endpoint_residual(endpoint_idx);
             if hidden_markov::is_hidden_markov(residual) {
@@ -5878,6 +6075,31 @@ impl<'a> SecondOrderJoint<'a> {
                 .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
                 .collect();
             let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
+            if state_likelihood::reads_state(&sensitivity.prediction) {
+                // The likelihood reads the state too (issue #197).
+                if !bindings.is_empty() {
+                    return Err(state_and_binding_refusal());
+                }
+                let placement = state_likelihood::JointPlacement {
+                    coords: &coords,
+                    p,
+                    residual_start: endpoint.residual_range.start,
+                    r_local: endpoint.residual_range.len(),
+                    charts: &chart,
+                };
+                if let Some(record_nll) = placement.add_second_order(
+                    model,
+                    &sensitivity.prediction,
+                    &residual,
+                    &sensitivity.gradient,
+                    &sensitivity.hessian,
+                    &mut gradient,
+                    &mut hessian,
+                )? {
+                    observation_nll_val += record_nll;
+                }
+                continue;
+            }
             let Some((record_nll, local_gradient, local_hessian)) =
                 record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
             else {
@@ -6149,6 +6371,29 @@ pub fn observation_nll_joint_gradient(
             .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
             .collect();
         let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
+        if state_likelihood::reads_state(&sensitivity.prediction) {
+            // The likelihood reads the state too (issue #197).
+            if !bindings.is_empty() {
+                return Err(state_and_binding_refusal());
+            }
+            let placement = state_likelihood::JointPlacement {
+                coords: &coords,
+                p,
+                residual_start: endpoint.residual_range.start,
+                r_local: endpoint.residual_range.len(),
+                charts: &chart,
+            };
+            if let Some(record_nll) = placement.add_first_order(
+                model,
+                &sensitivity.prediction,
+                &residual,
+                &sensitivity.gradient,
+                &mut gradient,
+            )? {
+                observation_nll_val += record_nll;
+            }
+            continue;
+        }
         let Some((record_nll, local_gradient, _)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
@@ -6423,6 +6668,33 @@ group-aware yet"
         } else {
             model.resolved_endpoint_residual(endpoint_idx, eta, group)?
         };
+        if state_likelihood::reads_state(&sensitivity.prediction) {
+            // The likelihood reads the state too (issue #197).
+            if !bindings.is_empty() {
+                return Err(state_and_binding_refusal());
+            }
+            let coords: Vec<usize> = (0..pq).map(struct_index).collect();
+            let placement = state_likelihood::JointPlacement {
+                coords: &coords,
+                p,
+                residual_start: endpoint.residual_range.start,
+                r_local: endpoint.residual_range.len(),
+                charts: &chart,
+            };
+            if let Some(record_nll) = placement.add_second_order(
+                model,
+                &sensitivity.prediction,
+                &residual,
+                &sensitivity.gradient,
+                &sensitivity.hessian,
+                &mut gradient,
+                &mut hessian,
+            )? {
+                observation_nll_val += record_nll;
+                endpoints.record(endpoint_idx, record_nll);
+            }
+            continue;
+        }
         let Some((record_nll, local_gradient, local_hessian)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
@@ -7026,13 +7298,31 @@ impl<'a> ConditionalJoint<'a> {
                 continue;
             }
             let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
-            let Some(local) = record_nll_dual(
-                &sensitivity.prediction,
-                &endpoint.residual,
-                &pred,
-                &sigma_duals[endpoint.residual_range.clone()],
-            )?
-            else {
+            // A likelihood that reads the state (issue #197): the state as the pass carried it,
+            // widened as the prediction is.
+            let local = if state_likelihood::reads_state(&sensitivity.prediction) {
+                let state: Vec<HigherOrderDual> =
+                    state_likelihood::carried_higher(&sensitivity.prediction)?
+                        .iter()
+                        .map(|dual| widen_structural_folded(dual, p, r, q, shadow_residuals))
+                        .collect();
+                state_likelihood::record_nll(
+                    model,
+                    &sensitivity.prediction,
+                    &endpoint.residual,
+                    &pred,
+                    &sigma_duals[endpoint.residual_range.clone()],
+                    &state,
+                )?
+            } else {
+                record_nll_dual(
+                    &sensitivity.prediction,
+                    &endpoint.residual,
+                    &pred,
+                    &sigma_duals[endpoint.residual_range.clone()],
+                )?
+            };
+            let Some(local) = local else {
                 continue;
             };
             total = total.add_owned(&local);
@@ -7194,18 +7484,45 @@ pub fn conditional_nll_joint_hessian_vector_jet(
             continue;
         }
         let pred = widen_structural_folded(&sensitivity.dual, p, r, q + 1, shadow_residuals);
-        let Some(local) = record_nll_dual(
-            &sensitivity.prediction,
-            &endpoint.residual,
-            &pred,
-            &sigma_duals[endpoint.residual_range.clone()],
-        )?
-        else {
+        let local = if state_likelihood::reads_state(&sensitivity.prediction) {
+            // The state a likelihood reads (issue #197), widened as the prediction is.
+            let state: Vec<HigherOrderDual> =
+                state_likelihood::carried_higher(&sensitivity.prediction)?
+                    .iter()
+                    .map(|dual| widen_structural_folded(dual, p, r, q + 1, shadow_residuals))
+                    .collect();
+            state_likelihood::record_nll(
+                model,
+                &sensitivity.prediction,
+                &endpoint.residual,
+                &pred,
+                &sigma_duals[endpoint.residual_range.clone()],
+                &state,
+            )?
+        } else {
+            record_nll_dual(
+                &sensitivity.prediction,
+                &endpoint.residual,
+                &pred,
+                &sigma_duals[endpoint.residual_range.clone()],
+            )?
+        };
+        let Some(local) = local else {
             continue;
         };
         total = total.add_owned(&local);
     }
     add_hidden_markov_dual(model, &sensitivities, p, r, q + 1, n, &sigma_duals, total)
+}
+
+/// A record whose likelihood reads the state on an endpoint with a residual-effect binding (issue
+/// #197): the binding's direct terms are chained by hand, which the state's are not.
+pub(crate) fn state_and_binding_refusal() -> MantraError {
+    MantraError::Unsupported(
+        "a likelihood that reads the state at a record (issue #197) on an endpoint with a \
+residual-effect binding is not differentiated"
+            .into(),
+    )
 }
 
 /// Adds every hidden-Markov endpoint's forward marginal, in the carrier of `total`, to `total`.
@@ -7328,6 +7645,34 @@ pub(crate) fn observation_nll_gradient(
             .iter()
             .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
             .collect();
+        if state_likelihood::reads_state(&sensitivity.prediction) {
+            // The likelihood reads the state too (issue #197); the pass carried it over
+            // `[fixed_log; eta]`, whose eta tail is this site's coordinate.
+            if !bindings.is_empty() {
+                return Err(state_and_binding_refusal());
+            }
+            let residual = model.endpoint_residual(endpoint_idx);
+            let pred = ForwardValue {
+                value: sensitivity.prediction.prediction,
+                derivatives: sensitivity.eta_derivatives.clone(),
+            };
+            let Some(nll) = state_likelihood::record_nll_mixed_first_order(
+                model,
+                &sensitivity.prediction,
+                residual,
+                &pred,
+                q,
+                None,
+            )?
+            else {
+                continue;
+            };
+            observation_nll_val += nll.value;
+            for (g, d) in gradient.iter_mut().zip(&nll.derivatives) {
+                *g += d;
+            }
+            continue;
+        }
         if bindings.is_empty() {
             let residual = model.endpoint_residual(endpoint_idx);
             if hidden_markov::is_hidden_markov(residual) {
@@ -14054,6 +14399,7 @@ mod tests {
             ),
         ] {
             let prediction = |value| Prediction {
+                state: None,
                 clocks: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
@@ -14089,6 +14435,7 @@ mod tests {
             (-100.0, 5_005.524_208_694_205),
         ] {
             let row = Prediction {
+                state: None,
                 clocks: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,

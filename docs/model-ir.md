@@ -28,9 +28,12 @@ maximum subtracted so it cannot overflow, with softmax derivatives), `select` (s
 `quad_form`; see "Linear algebra" below);
 `box_cox` (issue #110's
 random-effect-transform primitive — see below; never authored directly, produced only
-by desugaring a `random_effect_transforms` declaration); and, inside
-a `generic_ode` component's own `derivatives` only, a `state` reference to that
-component's current state vector (see below). Duplicate identifiers, unresolved
+by desugaring a `random_effect_transforms` declaration); and a `state` reference to a
+compartment's amount, inside a `generic_ode` component's own `derivatives` (its current state vector),
+an output port, an event-scoped individual parameter (the pre-dose amounts, issue #99) and a custom
+likelihood (the amount at the record, issue #197: its derivatives are chained like the prediction's, its
+expected information is the Monte Carlo score metric, and a `fisher_weight` may not read it; a
+closed-form component whose likelihood reads one is compiled as the `generic_ode` it solves). Duplicate identifiers, unresolved
 references, expression cycles, invalid domains, and covariance mismatches are
 errors.
 
@@ -870,11 +873,12 @@ top-level `"dose_values"` block whose optional slots — `amount`, `rate`, `dura
 carries that slot is an error (`there is no override precedence`), never a silent merge. The block
 applies to `one_compartment_linear`, `mammillary_linear` with `direct` or `depot` dosing,
 `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`, `matrix_exponential`,
-and `generic_ode` — where it is limited to instantaneous **bolus magnitude** (`amount` and
-`bioavailability`; a model-sourced `lag`, `rate` or `duration` is a compile error because it would
-change event timing or the infusion terms inside the right-hand side, and the value, first-, second- and
-higher-order forward paths resolve it while the checkpointed adjoint and directional paths reject it with
-a path-named error). Beside a `mammillary_linear` `absorption` model it may source only the slots the
+and `generic_ode`, where a model lag moves the dose's jump, a model rate or duration or a `lag_spread`
+enters as a dose input (issues #303, #326), and a recorded infusion of a model-sourced amount or
+bioavailability enters as an input level of the right-hand side, or as the linear loop's own infusion on the
+matrix exponential (issue #197); the value, first-, second- and higher-order forward paths, the directional
+(JVP) primitive and the checkpointed adjoint all resolve them (issue #197; each refuses a `lag_spread` by
+name). Beside a `mammillary_linear` `absorption` model it may source only the slots the
 submodel does not declare (issue #197): none for `first_order`, `zero_order`, `parallel`, `k0ka` and
 `k0ka_star`, which declare every slot themselves (a quantity has one declaration, never a precedence between
 two; this refusal is the decided answer, not a gap), and `amount` and `lag` for the `transit` submodel,

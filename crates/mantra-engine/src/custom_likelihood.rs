@@ -25,7 +25,7 @@ fn second_order_variable(value: f64, index: usize, dimension: usize) -> SecondOr
 /// censoring limits, observed lag and declared summary statistics): the observed contribution for
 /// an observed record, otherwise the branch of the record's censoring direction. A record with
 /// neither is an error, never a silent zero.
-fn record_branch<'a>(
+pub(crate) fn record_branch<'a>(
     prediction: &'a Prediction,
     custom: &'a CompiledCustomLikelihood,
 ) -> Result<(&'a Expression, LikelihoodRecord<'a>)> {
@@ -36,6 +36,7 @@ fn record_branch<'a>(
             .with_summary(prediction.summary.as_ref())
             .with_time(Some(prediction.time))
             .with_clocks(prediction.clocks.as_ref())
+            .with_state(prediction.state.as_ref().map(|state| &state.values))
     };
     if let Some(observation) = prediction.observation {
         return Ok((&custom.observed_nll, data(Some(observation))));
@@ -44,6 +45,21 @@ fn record_branch<'a>(
         MantraError::Validation("record has neither observation nor a censoring limit".into())
     })?;
     Ok((custom.censored_slot(direction)?, data(None)))
+}
+
+/// A derivative of a record's NLL in the prediction (and residual parameters) alone is wrong for a
+/// likelihood that reads the state (issue #197): its state carries derivatives of its own. Such a
+/// record is refused by name here; the paths that carry the state differentiate it themselves.
+fn refuse_uncarried_state(prediction: &Prediction) -> Result<()> {
+    if prediction.state.is_some() {
+        return Err(MantraError::Unsupported(
+            "this derivative path differentiates a record's likelihood in its prediction alone, \
+and this likelihood also reads the state at the record (issue #197), whose derivatives it does not \
+carry"
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Evaluates the scalar NLL contribution of a single record under a compiled custom likelihood.
@@ -75,6 +91,7 @@ pub fn evaluate_custom_nll_derivatives(
     prediction: &Prediction,
     custom: &CompiledCustomLikelihood,
 ) -> Result<(f64, f64, f64)> {
+    refuse_uncarried_state(prediction)?;
     let pred_dual = second_order_variable(prediction.prediction, 0, 1);
     let mut params = BTreeMap::new();
     for (id, &val) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
@@ -96,6 +113,7 @@ pub fn evaluate_custom_nll_joint_derivatives(
     prediction: &Prediction,
     custom: &CompiledCustomLikelihood,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    refuse_uncarried_state(prediction)?;
     let r = custom.parameter_ids.len();
     let dim = 1 + r;
     let pred_dual = second_order_variable(prediction.prediction, 0, dim);
@@ -125,6 +143,7 @@ pub fn evaluate_custom_nll_dual(
     pred: &HigherOrderDual,
     sigma_duals: &[HigherOrderDual],
 ) -> Result<HigherOrderDual> {
+    refuse_uncarried_state(prediction)?;
     if sigma_duals.len() != custom.parameter_ids.len() {
         return Err(MantraError::Validation(format!(
             "custom likelihood expected {} residual duals, got {}",

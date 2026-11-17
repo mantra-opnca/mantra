@@ -80,6 +80,7 @@ fn z_score(count: usize, total: usize, p: f64) -> f64 {
 
 fn row(prediction: f64, y: f64) -> Prediction {
     Prediction {
+        state: None,
         clocks: None,
         subject: SubjectId("s".into()),
         time: 1.0,

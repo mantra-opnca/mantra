@@ -425,7 +425,7 @@ pub(crate) fn lane_seed<T: DualNumber>(
 
 /// Generic forward simulation for a compiled `MatrixExponential` model across all sensitivity orders.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn simulate_subject_forward<T: DualNumber>(
+pub(crate) fn simulate_subject_forward<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
@@ -451,7 +451,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 /// in force, reseeded — rate matrix and baseline included — at every boundary after the outgoing
 /// interval has been integrated under the outgoing parameters.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
+pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
@@ -688,7 +688,7 @@ fn inflows<T: DualNumber>(constant: Option<&[T]>, infusion_rates: &[T]) -> Vec<T
 /// each, the state is advanced to it, the covariate's new value enters `fixed` and the generator
 /// is evaluated again, so a step-imputed covariate is constant over every interval it spans.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
+pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
     model: &ExecutableModelPlan,
     system: &S,
     subject: &SubjectEvents,
@@ -955,9 +955,18 @@ pub(crate) fn simulate_linear_system<T: DualNumber, S: LinearSystem>(
                         clocks.at(subject, record.time, Some(record.source_row))
                     }),
                 )?;
-                let prediction =
+                let mut prediction =
                     crate::observation_class_prediction(model, subject, record, pred_dual.value())?
                         .expect("an observation-class record");
+                // The state a `generic_ode` endpoint's likelihood reads (issue #197).
+                if matches!(model.kernel, mantra_model::CompiledComponent::GenericOde(_)) {
+                    prediction.state = crate::ode::read_record_state(
+                        model,
+                        endpoint,
+                        &amounts,
+                        crate::CarriedState::of,
+                    )?;
+                }
                 predictions.push((prediction, pred_dual));
             }
             EventKind::ExtravascularDose { amount } => {

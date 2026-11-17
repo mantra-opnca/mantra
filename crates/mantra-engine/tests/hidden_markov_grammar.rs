@@ -373,6 +373,7 @@ fn a_shifted_binding_is_the_link_of_prediction_plus_shift() {
     };
     let row = |prediction: f64, y: f64| Prediction {
         clocks: None,
+        state: None,
         subject: SubjectId("s".into()),
         time: 1.0,
         source_row: 1,
@@ -414,6 +415,7 @@ fn scoring_one_record_of_a_hidden_chain_independently_is_an_error_not_a_number()
     };
     let record = Prediction {
         clocks: None,
+        state: None,
         subject: SubjectId("s".into()),
         time: 1.0,
         source_row: 1,

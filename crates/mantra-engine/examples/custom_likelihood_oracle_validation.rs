@@ -38,6 +38,7 @@ use mantra_types::{CensoringLimits, SemanticId, SubjectId};
 
 fn make_pred(val: f64, obs: Option<f64>, censoring: CensoringLimits) -> Prediction {
     Prediction {
+        state: None,
         clocks: None,
         subject: SubjectId("subject-1".to_string()),
         time: 1.0,

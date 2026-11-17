@@ -1194,11 +1194,11 @@ pub enum Expression {
     Individual {
         id: SemanticId,
     },
-    /// A generic-ODE component's own state-variable reference (see `StructuralComponent::GenericOde`).
-    /// Legal only inside that component's `derivatives` expressions, resolved against an
-    /// externally supplied state binding at each right-hand-side evaluation — a leaf reference,
-    /// like `Fixed`/`RandomEffect`, never a definition walked by the individual-parameter cycle
-    /// guard.
+    /// A compartment's amount, by name (a leaf reference, like `Fixed`/`RandomEffect`, never a
+    /// definition walked by the individual-parameter cycle guard). Read by a `generic_ode`
+    /// component's `derivatives` (resolved against the state at each right-hand-side evaluation),
+    /// by an output port, by an event-scoped individual parameter (the pre-dose amounts at a dose,
+    /// issue #99), and by a custom likelihood (the amount at the record, issue #197).
     State {
         id: SemanticId,
     },
@@ -5597,6 +5597,11 @@ pub struct CompiledEndpoint {
     /// `has_summary` leaf (issue #206). Empty for every model without them, and only a non-empty
     /// set makes execution attach `Prediction::summary`, so every other report is unchanged.
     pub summary_statistic_ids: BTreeSet<SemanticId>,
+    /// The compartments (indices into the `generic_ode` component's state) this endpoint's custom
+    /// likelihood reads through a `state` leaf, at the record (issue #197), in compartment order.
+    /// Each is an input of the record's likelihood beside the prediction, carrying the derivatives
+    /// of the state; empty for every likelihood that reads none.
+    pub state_reads: Vec<usize>,
 }
 /// A dose quantity a decision can seed (issue #66 stage 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -7158,12 +7163,21 @@ was supplied to resolve it against",
             if endpoint.residual.expected_information_support()
                 == ExpectedInformationSupport::MonteCarloScore
             {
+                let reason = if endpoint.state_reads.is_empty() {
+                    format!(
+                        "a {} is not a sum of independent records",
+                        self.endpoint_residual_family_name(&endpoint.id)
+                    )
+                } else {
+                    "its likelihood reads the state at the record (issue #197), so its \
+information is not a weight in the prediction"
+                        .to_string()
+                };
                 return Err(MantraError::Unsupported(format!(
                     "{context} needs a per-record expected-information weight, which endpoint {} \
-does not have: a {} is not a sum of independent records and its expected information is a Monte \
-Carlo score outer product (the `monte_carlo_expected_fim` information kind)",
+does not have: {reason}, and its expected information is a Monte Carlo score outer product (the \
+`monte_carlo_expected_fim` information kind)",
                     endpoint.id.0,
-                    self.endpoint_residual_family_name(&endpoint.id)
                 )));
             }
             if let ExpectedInformationSupport::Unsupported(reason) =
@@ -15957,6 +15971,8 @@ pub struct LikelihoodRecord<'a> {
     pub time: Option<f64>,
     /// The record's anchored-clock slots (issue #303), for a clock leaf in a likelihood.
     pub clocks: Option<&'a BTreeMap<SemanticId, f64>>,
+    /// The amounts at the record of the compartments a `state` leaf reads (issue #197).
+    pub state: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
 /// A record's own data beyond its observation, owned (issue #303): what an expectation over `Y`
@@ -15968,6 +15984,8 @@ pub struct RecordData {
     pub summary: Option<BTreeMap<SemanticId, f64>>,
     pub time: Option<f64>,
     pub clocks: Option<BTreeMap<SemanticId, f64>>,
+    /// The amounts at the record a `state` leaf reads (issue #197).
+    pub state: Option<BTreeMap<SemanticId, f64>>,
 }
 
 impl RecordData {
@@ -15978,6 +15996,7 @@ impl RecordData {
             .with_summary(self.summary.as_ref())
             .with_time(self.time)
             .with_clocks(self.clocks.as_ref())
+            .with_state(self.state.as_ref())
     }
 }
 
@@ -15990,7 +16009,14 @@ impl<'a> LikelihoodRecord<'a> {
             summary: None,
             time: None,
             clocks: None,
+            state: None,
         }
+    }
+
+    /// The amounts at the record a `state` leaf reads (issue #197).
+    pub fn with_state(mut self, state: Option<&'a BTreeMap<SemanticId, f64>>) -> Self {
+        self.state = state;
+        self
     }
 
     /// The record's anchored-clock slots (issue #303).
@@ -16075,6 +16101,22 @@ pub fn evaluate_likelihood_expression_for_record(
     prediction: f64,
     record: &LikelihoodRecord<'_>,
 ) -> Result<f64> {
+    if record.state.is_some() {
+        // A `state` leaf (issue #197) is read from the record's amounts, which only the forward
+        // evaluator resolves; at width zero it is the value alone.
+        let parameters: BTreeMap<SemanticId, ForwardValue> = parameters
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        return Ok(evaluate_likelihood_expression_forward_for_record(
+            expression,
+            definitions,
+            &parameters,
+            &ForwardValue::constant(prediction, 0),
+            record,
+        )?
+        .value);
+    }
     let leaves = record.leaves(prediction);
     let random = BTreeMap::new();
     let mut cache = BTreeMap::new();
@@ -16098,9 +16140,40 @@ pub fn evaluate_likelihood_expression_forward_for_record<T: DualNumber>(
     prediction: &T,
     record: &LikelihoodRecord<'_>,
 ) -> Result<T> {
+    // The record's amounts, as constants of the carrier: a caller that carries their derivatives
+    // passes them through `evaluate_likelihood_expression_forward_with_state`.
+    let dimension = prediction.dimension();
+    let state: BTreeMap<SemanticId, T> = record
+        .state
+        .map(|state| {
+            state
+                .iter()
+                .map(|(id, value)| (id.clone(), T::constant(*value, dimension)))
+                .collect()
+        })
+        .unwrap_or_default();
+    evaluate_likelihood_expression_forward_with_state(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        &state,
+        record,
+    )
+}
+
+/// [`evaluate_likelihood_expression_forward_for_record`] with the amounts a `state` leaf reads
+/// carrying their own derivatives (issue #197): the record's state as the pass computed it.
+pub fn evaluate_likelihood_expression_forward_with_state<T: DualNumber>(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, T>,
+    prediction: &T,
+    state: &BTreeMap<SemanticId, T>,
+    record: &LikelihoodRecord<'_>,
+) -> Result<T> {
     let leaves = record.leaves_forward(prediction);
     let random = BTreeMap::new();
-    let state = BTreeMap::new();
     let mut cache = BTreeMap::new();
     let mut visiting = BTreeSet::new();
     evaluate_expression_forward(
@@ -16108,7 +16181,7 @@ pub fn evaluate_likelihood_expression_forward_for_record<T: DualNumber>(
         definitions,
         parameters,
         &random,
-        &state,
+        state,
         &mut cache,
         &mut visiting,
         Some(&leaves),
@@ -17711,10 +17784,10 @@ which has no iov_lumped execution path (issue #183)"
         // #197): the port is an expression of the component's states, which the `generic_ode`
         // loops evaluate at a record at every derivative order, so the component is written as
         // the `generic_ode` it solves, as for model-triggered events, and the plan says so.
-        let observes_output = self
-            .endpoints
-            .iter()
-            .any(|endpoint| matches!(endpoint.prediction, PredictionSource::Output { .. }));
+        let observes_output = self.endpoints.iter().any(|endpoint| {
+            matches!(endpoint.prediction, PredictionSource::Output { .. })
+                || likelihood_reads_state(&endpoint.likelihood)
+        });
         if observes_output && self.model_events.is_empty() {
             if let [component] = self.components.as_slice() {
                 if !matches!(component, StructuralComponent::GenericOde { .. }) {
@@ -18080,12 +18153,21 @@ transit_absorption_linear component"
                         )));
                     }
                 }
+                // A custom likelihood may read the state at the record (issue #197): a `generic_ode`
+                // component's compartments, by name (a closed-form component observed so is
+                // compiled as the generic_ode it solves). Its Fisher weight may not.
+                let state_scope: Option<BTreeSet<SemanticId>> = match kernel {
+                    CompiledComponent::GenericOde(ode) => {
+                        Some(ode.compartments.iter().cloned().collect())
+                    }
+                    _ => None,
+                };
                 visit_expression_references(
                     observed_nll,
                     definitions,
                     fixed,
                     &BTreeSet::new(),
-                    None,
+                    state_scope.as_ref(),
                     true,
                 )?;
                 for censored in [
@@ -18101,11 +18183,18 @@ transit_absorption_linear component"
                         definitions,
                         fixed,
                         &BTreeSet::new(),
-                        None,
+                        state_scope.as_ref(),
                         true,
                     )?;
                 }
                 if let Some(fisher) = fisher_weight {
+                    if !expression_leaf_ids(fisher, "state").is_empty() {
+                        return Err(MantraError::Validation(format!(
+                            "endpoint {}: a custom likelihood's fisher_weight cannot read the state \
+(issue #197): its information is not a weight in the prediction alone",
+                            endpoint.id.0
+                        )));
+                    }
                     visit_expression_references(
                         fisher,
                         definitions,
@@ -18121,7 +18210,7 @@ transit_absorption_linear component"
                         definitions,
                         fixed,
                         &BTreeSet::new(),
-                        None,
+                        state_scope.as_ref(),
                         true,
                     )?;
                 }
@@ -19434,6 +19523,8 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                     )));
                 }
             }
+            let (state_reads, residual) =
+                likelihood_state_reads(&endpoint.id, &endpoint.likelihood, &kernel, residual)?;
             compiled_endpoints.push(CompiledEndpoint {
                 id: endpoint.id.clone(),
                 compartment_index,
@@ -19442,6 +19533,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 residual_range: residual_offset..residual_offset + residual_ids.len(),
                 reads_observed_lag: likelihood_reads_observed_lag(&endpoint.likelihood),
                 summary_statistic_ids: likelihood_summary_statistic_ids(&endpoint.likelihood),
+                state_reads,
             });
             residual_offset += residual_ids.len();
         }
@@ -24385,6 +24477,92 @@ fn validate_expression_references(
 }
 
 /// Ids of `op`-tagged leaves directly inside `expression` (not following `Individual` links).
+/// The compartments a custom likelihood reads through a `state` leaf (issue #197), as indices into
+/// the `generic_ode` component's state in compartment order, and its residual with the expected
+/// information such a likelihood has: none in closed form, since its information is a matrix
+/// over the prediction and the state it reads, so the Monte Carlo score of the fitted model.
+/// Whether a custom likelihood reads the state through a `state` leaf (issue #197).
+fn likelihood_reads_state(likelihood: &ObservationLikelihood) -> bool {
+    let ObservationLikelihood::Custom {
+        observed_nll,
+        censored_nll,
+        right_censored_nll,
+        interval_censored_nll,
+        expected_observation,
+        ..
+    } = likelihood
+    else {
+        return false;
+    };
+    [
+        Some(observed_nll),
+        censored_nll.as_ref(),
+        right_censored_nll.as_deref(),
+        interval_censored_nll.as_deref(),
+        expected_observation.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|expression| !expression_leaf_ids(expression, "state").is_empty())
+}
+
+fn likelihood_state_reads(
+    endpoint: &SemanticId,
+    likelihood: &ObservationLikelihood,
+    kernel: &CompiledComponent,
+    residual: ResidualError,
+) -> Result<(Vec<usize>, ResidualError)> {
+    let ObservationLikelihood::Custom {
+        observed_nll,
+        censored_nll,
+        right_censored_nll,
+        interval_censored_nll,
+        expected_observation,
+        ..
+    } = likelihood
+    else {
+        return Ok((Vec::new(), residual));
+    };
+    let mut ids = BTreeSet::new();
+    for expression in [
+        Some(observed_nll),
+        censored_nll.as_ref(),
+        right_censored_nll.as_deref(),
+        interval_censored_nll.as_deref(),
+        expected_observation.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        ids.extend(expression_leaf_ids(expression, "state"));
+    }
+    if ids.is_empty() {
+        return Ok((Vec::new(), residual));
+    }
+    let CompiledComponent::GenericOde(ode) = kernel else {
+        return Err(MantraError::Validation(format!(
+            "endpoint {}: a likelihood that reads the state needs a generic_ode component \
+(issue #197)",
+            endpoint.0
+        )));
+    };
+    let reads: Vec<usize> = ode
+        .compartments
+        .iter()
+        .enumerate()
+        .filter(|(_, id)| ids.contains(*id))
+        .map(|(index, _)| index)
+        .collect();
+    let residual = match residual {
+        ResidualError::Custom(mut custom) => {
+            custom.expected_information = ExpectedInformationSupport::MonteCarloScore;
+            ResidualError::Custom(custom)
+        }
+        other => other,
+    };
+    Ok((reads, residual))
+}
+
 pub(crate) fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
     let mut found = BTreeSet::new();
     if let Ok(value) = serde_json::to_value(expression) {

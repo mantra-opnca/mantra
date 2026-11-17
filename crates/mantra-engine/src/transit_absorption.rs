@@ -438,6 +438,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -471,6 +472,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -506,6 +508,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -539,6 +542,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -572,6 +576,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -1583,6 +1588,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
         let conc = concentration(record.time, &histories, &iv_inputs, &baseline)?;
         predictions.push((
             Prediction {
+                state: None,
                 clocks: None,
                 subject: subject.subject.clone(),
                 time: record.time,

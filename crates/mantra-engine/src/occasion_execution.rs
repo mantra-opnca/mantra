@@ -491,6 +491,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                     }
                     EventKind::Observation { value } => {
                         predictions.push(Prediction {
+                            state: None,
                             clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -508,6 +509,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                     }
                     EventKind::CensoredObservation { lloq, uloq, .. } => {
                         predictions.push(Prediction {
+                            state: None,
                             clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -527,6 +529,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                         value, lloq, uloq, ..
                     } => {
                         predictions.push(Prediction {
+                            state: None,
                             clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -544,6 +547,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                     }
                     EventKind::MissingObservation => {
                         predictions.push(Prediction {
+                            state: None,
                             clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -561,6 +565,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                     }
                     EventKind::ExcludedObservation { value, reason } => {
                         predictions.push(Prediction {
+                            state: None,
                             clocks: None,
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -1549,6 +1554,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
          -> Result<()> {
             sensitivities.push((
                 Prediction {
+                    state: None,
                     clocks: None,
                     subject: subject.subject.clone(),
                     time: record.time,
@@ -1937,6 +1943,38 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
             .iter()
             .filter(|b| b.endpoint == endpoint_idx)
             .collect();
+        if crate::state_likelihood::reads_state(&sensitivity.prediction) {
+            // The likelihood reads the state too (issue #197): the record's NLL as a dual in the
+            // latent coordinates, through the prediction and the state the pass carried.
+            if !bindings.is_empty() {
+                return Err(crate::state_and_binding_refusal());
+            }
+            let residual = model.endpoint_residual(endpoint_idx);
+            let pred = mantra_model::SecondOrderDual {
+                value: sensitivity.prediction.prediction,
+                gradient: sensitivity.eta_gradient.clone(),
+                hessian: mantra_model::FlatSquare::from_rows(&sensitivity.eta_hessian),
+            };
+            let Some(nll) = crate::state_likelihood::record_nll_mixed_second_order(
+                model,
+                &sensitivity.prediction,
+                residual,
+                &pred,
+                None,
+            )?
+            else {
+                continue;
+            };
+            observation_nll_val += nll.value;
+            endpoints.record(endpoint_idx, nll.value);
+            for (i, row) in hessian.iter_mut().enumerate() {
+                gradient[i] += nll.gradient[i];
+                for (j, cell) in row.iter_mut().enumerate() {
+                    *cell += nll.hessian[i][j];
+                }
+            }
+            continue;
+        }
         if bindings.is_empty() {
             let residual = model.endpoint_residual(endpoint_idx);
             if crate::hidden_markov::is_hidden_markov(residual) {
@@ -2281,6 +2319,32 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
                 pg,
             )?
         };
+        if crate::state_likelihood::reads_state(&record.prediction) {
+            // The likelihood reads the state too (issue #197).
+            if !bindings.is_empty() {
+                return Err(crate::state_and_binding_refusal());
+            }
+            let coords: Vec<usize> = (0..p + n_latent).map(struct_index).collect();
+            let placement = crate::state_likelihood::JointPlacement {
+                coords: &coords,
+                p,
+                residual_start: endpoint.residual_range.start,
+                r_local: endpoint.residual_range.len(),
+                charts: &chart,
+            };
+            if let Some(record_nll) = placement.add_second_order(
+                model,
+                &record.prediction,
+                &residual,
+                &record.dual.gradient,
+                &record.dual.hessian.to_rows(),
+                &mut gradient,
+                &mut hessian,
+            )? {
+                observation_nll_val += record_nll;
+            }
+            continue;
+        }
         let Some((record_nll, local_gradient, local_hessian)) =
             crate::record_nll_joint_derivatives(&record.prediction, &residual)?
         else {
@@ -2606,6 +2670,33 @@ yet"
                 pg,
             )?
         };
+        if crate::state_likelihood::reads_state(&record.prediction) {
+            // The likelihood reads the state too (issue #197).
+            if !bindings.is_empty() {
+                return Err(crate::state_and_binding_refusal());
+            }
+            let coords: Vec<usize> = (0..pq).map(struct_index).collect();
+            let placement = crate::state_likelihood::JointPlacement {
+                coords: &coords,
+                p,
+                residual_start: endpoint.residual_range.start,
+                r_local: endpoint.residual_range.len(),
+                charts: &chart,
+            };
+            if let Some(record_nll) = placement.add_second_order(
+                model,
+                &record.prediction,
+                &residual,
+                &record.dual.gradient,
+                &record.dual.hessian.to_rows(),
+                &mut gradient,
+                &mut hessian,
+            )? {
+                observation_nll_val += record_nll;
+                endpoints.record(endpoint_idx, record_nll);
+            }
+            continue;
+        }
         let Some((record_nll, local_gradient, local_hessian)) =
             crate::record_nll_joint_derivatives(&record.prediction, &residual)?
         else {
@@ -2998,6 +3089,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                state: None,
                                 clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
@@ -3019,6 +3111,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                state: None,
                                 clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
@@ -3042,6 +3135,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                state: None,
                                 clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
@@ -3063,6 +3157,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                state: None,
                                 clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,
@@ -3084,6 +3179,7 @@ fn occasion_aware_directed_third_order_pass(
                         let ratio = state.central.divide(&rates.v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
+                                state: None,
                                 clocks: None,
                                 subject: subject.subject.clone(),
                                 time: record.time,

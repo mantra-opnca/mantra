@@ -742,6 +742,20 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   parameter in a substance-ratio unit), the model/data boundary reads both sides under the two merged,
   a composition link may declare a `conversion`, and FREM rescales by the UCUM ratio only.
   `validation/units/README.md` ("Declared definitions") is the evidence.
+- State-dependent dosing follow-ups (#197, `validation/state_dependent_dosing/README.md`): a dose belongs to
+  the (occasion, period) pair of its nominal record (`occasions::DoseContexts`), and a model-sourced lag, rate
+  or duration is carried at its moving instant under occasion/period effects and `iov_lumped` on every kernel,
+  the loop switching back to the dose's own pair there as for a recorded lag (`generic_ode`:
+  `Jumps::for_occasions`, `cross_due_into`); a truncated occasion scope refuses a moving instant by name. A
+  `generic_ode`'s recorded infusion of a model-sourced amount or F is an input level of the right-hand side
+  (`has_dose_input_levels`; an unset input slot reads as zero); its JVP and checkpointed adjoint resolve every
+  dose (`simulate_subject_ode_scheduled_directional`; `resolve_adjoint_doses`, `AdjointDoseCotangents`). A
+  mammillary `transit` submodel takes model `amount`/`lag`; every other absorption submodel's slots stay its
+  own (decided). A closed-form component observed through an output port, or whose custom likelihood reads a
+  `state` leaf, compiles as the `generic_ode` it solves (notice `lowered_for_outputs`). A state read in a
+  likelihood travels on `Prediction::state` (`RecordState`: serialized amounts, never-serialized
+  `CarriedState` duals), every derivative site evaluates the record's NLL in its own algebra
+  (`mantra-engine`'s `state_likelihood.rs`), and its expected information is the Monte Carlo score metric.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

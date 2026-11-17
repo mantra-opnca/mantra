@@ -273,6 +273,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -294,6 +295,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -317,6 +319,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -338,6 +341,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -359,6 +363,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
                         time: record.time,

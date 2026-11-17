@@ -699,6 +699,30 @@ declaration (see [`data-binding.md`](data-binding.md)):
   no new native `ResidualError` variant, no new derivative code.
 - `sample_size_scaled` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## A custom likelihood that reads the state (issue #197)
+
+A `custom` likelihood's expressions (observed, censored and expected-observation slots) may read a
+compartment's amount at the record through `{"op": "state", "id": ...}`, beside `prediction`: a variance
+that grows with another compartment, a censoring limit or an observation law that depends on the state.
+The compartment is a `generic_ode` component's; a closed-form component whose likelihood reads one is
+compiled as the `generic_ode` it solves (notice `lowered_for_outputs`), its state names unchanged.
+
+The amount carries its own derivatives. Each path that differentiates a record evaluates its NLL in that
+path's own derivative algebra, the prediction, the residual parameters on their charts and the state as the
+pass carried it (`mantra-engine`'s `state_likelihood.rs`), so nothing is chained by hand: the conditional
+objective's eta gradient and Hessian, the joint `[fixed; residual; eta]` gradient and Hessian, the third and
+fourth orders and the Hessian-vector jet, the occasion- and group-level carriers, the directional (JVP)
+derivative and the checkpointed adjoint (whose seed carries the state's cotangent). A path that carries no
+derivative of the state refuses such a record by name.
+
+Its information in the prediction alone is not its information: such a likelihood declares
+`ExpectedInformationSupport::MonteCarloScore`, so the default `Rtr` fits on the Monte Carlo score outer
+product and a consumer that needs a closed-form weight refuses it by name; a `fisher_weight` that reads the
+state is refused at compile time. Simulation draws each record from the declared density at the record's
+own state (inverse CDF). `crates/mantra-engine/tests/likelihood_state_reads.rs` holds every path to the
+value scored by hand and to central differences, and `crates/mantra-fit/tests/state_reading_likelihood_recovery.rs`
+recovers the parameters through the default `Rtr` against a state-free control.
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,

@@ -958,3 +958,76 @@ fn a_generic_ode_spread_dose_runs_under_occasions_and_a_truncated_scope_refuses_
     .to_string();
     assert!(error.contains("issue #197"), "{error}");
 }
+
+// Evidence for validation/state_dependent_dosing (MANTRA_STATE_DEPENDENT_TABLE_DIR)
+// --------------------------------------------------------------------------------------------
+
+/// Writes, per timing quantity and kernel, the engine's amounts at the records beside the closed
+/// form, the landing-occasion control, and the first-order deviation from central differences of
+/// the closed form.
+#[test]
+fn writes_the_occasion_timing_evidence() {
+    let Some(directory) = std::env::var("MANTRA_STATE_DEPENDENT_TABLE_DIR")
+        .ok()
+        .map(std::path::PathBuf::from)
+    else {
+        return;
+    };
+    std::fs::create_dir_all(&directory).unwrap();
+    let subject = subject(None);
+    let latent = latent();
+    let h = 1e-5;
+    for timing in [Timing::Lag, Timing::Duration] {
+        let truth = oracle(&latent, timing, Apply::Nominal);
+        let landing = oracle(&latent, timing, Apply::Landing);
+        for kernel in OCCASION_KERNELS {
+            let plan = plan(&document(kernel, timing));
+            let got = values(&plan, kernel, &subject, &latent);
+            let pass = simulate_subject_occasion_aware_with_second_order_sensitivities(
+                &plan,
+                &subject,
+                &schedule(&plan, &subject),
+                &latent,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
+            let (mut deviation, mut largest) = (0.0_f64, 0.0_f64);
+            for i in 0..latent.len() {
+                let (mut up, mut down) = (latent.clone(), latent.clone());
+                up[i] += h;
+                down[i] -= h;
+                let (plus, minus) = (
+                    oracle(&up, timing, Apply::Nominal),
+                    oracle(&down, timing, Apply::Nominal),
+                );
+                for (r, row) in pass.iter().enumerate() {
+                    let expected = (plus[r] - minus[r]) / (2.0 * h);
+                    deviation =
+                        deviation.max((row.eta_gradient[i] * scale(kernel) - expected).abs());
+                    largest = largest.max(expected.abs());
+                }
+            }
+            let (quantity, label) = match timing {
+                Timing::Lag => ("lag", "lag"),
+                Timing::Duration => ("duration", "infusion duration"),
+            };
+            let name = format!("occasion_timing_{quantity}_{kernel}");
+            let report = json!({
+                "name": name,
+                "kernel": format!("`{kernel}`, model {label} under occasions"),
+                "tolerance": tolerance(kernel),
+                "times": OBS_TIMES, "dose_times": DOSE_TIMES,
+                "engine": got, "oracle": truth,
+                "control_label": "the landing occasion's parameters", "control": landing,
+                "sensitivities": [{"label": "d amount / d (eta, kappa)", "points":
+                    pass.len() * latent.len(), "finite_difference_step": h,
+                    "max_abs_deviation": deviation, "max_abs_derivative": largest}],
+            });
+            std::fs::write(
+                directory.join(format!("{name}.json")),
+                serde_json::to_string_pretty(&report).unwrap() + "\n",
+            )
+            .unwrap();
+        }
+    }
+}
