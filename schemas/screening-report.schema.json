@@ -2042,6 +2042,11 @@
           "const": "lowered_for_model_events",
           "description": "A closed-form component in a model that declares model-triggered events executes as the\n`generic_ode` it solves, on the integrator (issue #326).",
           "type": "string"
+        },
+        {
+          "const": "lowered_for_outputs",
+          "description": "A closed-form component an endpoint observes through a declared output port executes as\nthe `generic_ode` it solves (issue #197).",
+          "type": "string"
         }
       ]
     },

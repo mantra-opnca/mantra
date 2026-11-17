@@ -4801,6 +4801,9 @@ pub struct CompiledOdeComponent {
     /// model-triggered events and compilation wrote the kernel as the `generic_ode` it solves
     /// (issue #326, composition's lowering): reported as a compilation notice.
     pub lowered_from: Option<String>,
+    /// Whether it was written so because an endpoint observes a declared output port, which
+    /// executes on a `generic_ode` (issue #197), rather than for model-triggered events.
+    pub lowered_for_outputs: bool,
 }
 
 /// How a compiled `generic_ode` component's dynamics are propagated between events (issue #139).
@@ -17704,6 +17707,42 @@ which has no iov_lumped execution path (issue #183)"
         // closed-form component in a model that declares rules is compiled as the generic_ode it
         // solves, by composition's lowering (held to the closed forms as its oracle), and the plan
         // says so. What the lowering cannot write exactly it refuses by name.
+        // An endpoint that observes a declared output port on a closed-form component (issue
+        // #197): the port is an expression of the component's states, which the `generic_ode`
+        // loops evaluate at a record at every derivative order, so the component is written as
+        // the `generic_ode` it solves, as for model-triggered events, and the plan says so.
+        let observes_output = self
+            .endpoints
+            .iter()
+            .any(|endpoint| matches!(endpoint.prediction, PredictionSource::Output { .. }));
+        if observes_output && self.model_events.is_empty() {
+            if let [component] = self.components.as_slice() {
+                if !matches!(component, StructuralComponent::GenericOde { .. }) {
+                    let kind = serde_json::to_value(component)
+                        .ok()
+                        .and_then(|value| {
+                            value
+                                .get("kind")
+                                .and_then(|k| k.as_str().map(str::to_owned))
+                        })
+                        .unwrap_or_else(|| "closed-form".to_owned());
+                    let (lowered, _) = composition::lower::lower_model(self).map_err(|error| {
+                        MantraError::Unsupported(format!(
+                            "an endpoint that observes an output port of a {kind} component runs \
+on the generic_ode it solves, and this one cannot be written as one (issue #197): {error}"
+                        ))
+                    })?;
+                    let mut plan = lowered
+                        .with_declared_factor_covariances()?
+                        .compile_with_covariances_written_out()?;
+                    if let CompiledComponent::GenericOde(ode) = &mut plan.kernel {
+                        ode.lowered_from = Some(kind);
+                        ode.lowered_for_outputs = true;
+                    }
+                    return Ok(plan);
+                }
+            }
+        }
         if !self.model_events.is_empty() {
             if let [component] = self.components.as_slice() {
                 if !matches!(component, StructuralComponent::GenericOde { .. }) {
@@ -18862,6 +18901,7 @@ rate, whose dose is an input that changes with time between events"
                     },
                     affine_state,
                     lowered_from: None,
+                    lowered_for_outputs: false,
                     clock_switches,
                 })
             }

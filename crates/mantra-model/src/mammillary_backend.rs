@@ -107,6 +107,9 @@ pub enum CompilationNoticeCode {
     /// A closed-form component in a model that declares model-triggered events executes as the
     /// `generic_ode` it solves, on the integrator (issue #326).
     LoweredForModelEvents,
+    /// A closed-form component an endpoint observes through a declared output port executes as
+    /// the `generic_ode` it solves (issue #197).
+    LoweredForOutputs,
 }
 
 /// What compilation decided about how a model executes that is not written in the model: the
@@ -142,6 +145,31 @@ impl CompilationNotice {
 /// The notices a compiled kernel carries, derived from its resolved backend.
 pub(crate) fn notices(kernel: &CompiledComponent) -> Vec<CompilationNotice> {
     if let CompiledComponent::GenericOde(ode) = kernel {
+        if let (Some(kind), true) = (&ode.lowered_from, ode.lowered_for_outputs) {
+            let resolved_backend = match ode.backend {
+                CompiledGenericOdeBackend::MatrixExponential => ExecutionBackend::MatrixExponential,
+                CompiledGenericOdeBackend::Integrator => ExecutionBackend::Integrator,
+            };
+            return vec![CompilationNotice {
+                code: CompilationNoticeCode::LoweredForOutputs,
+                component_id: ode.id.clone(),
+                authored_kind: kind.clone(),
+                resolved_backend,
+                peripheral_count: None,
+                reason: format!(
+                    "an endpoint observes a declared output port, an expression of the \
+component's states that the generic_ode loops evaluate at a record: the component is written as \
+the generic_ode it solves (composition's lowering, held to the closed form as its oracle) and \
+propagated {}; its state names, routes and read-out are unchanged (issue #197)",
+                    match ode.backend {
+                        CompiledGenericOdeBackend::MatrixExponential => {
+                            "exactly by the matrix exponential of its generator"
+                        }
+                        CompiledGenericOdeBackend::Integrator => "by the integrator",
+                    }
+                ),
+            }];
+        }
         if let Some(kind) = &ode.lowered_from {
             return vec![CompilationNotice {
                 code: CompilationNoticeCode::LoweredForModelEvents,

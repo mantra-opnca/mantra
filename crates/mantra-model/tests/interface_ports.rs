@@ -114,7 +114,7 @@ fn an_output_resolves_against_the_states_and_uses_no_desugared_node() {
 }
 
 #[test]
-fn an_output_prediction_on_an_analytical_kernel_is_refused_by_name() {
+fn an_output_prediction_on_an_analytical_kernel_runs_on_the_generic_ode_it_solves() {
     let mut analytical: Value = serde_json::from_slice(include_bytes!(
         "../../../fixtures/one_compartment_oral.model.json"
     ))
@@ -122,15 +122,23 @@ fn an_output_prediction_on_an_analytical_kernel_is_refused_by_name() {
     analytical["scientific_model"]["interface"] = json!({"outputs": [
         {"id": "AMOUNT", "unit": {"symbol": "mg"}, "expression": state("central")}
     ]});
-    // Declaring an output on an analytical kernel is legal (its states are its fixed names);
-    // observing one is not executed.
-    compile(&analytical).unwrap();
+    // Declaring an output on an analytical kernel is legal (its states are its fixed names), and
+    // the kernel keeps its own kind.
+    let declared = compile(&analytical).unwrap();
+    assert!(declared.compilation_notices().is_empty());
+    // Observing one compiles the component as the generic_ode it solves, and says so (issue
+    // #197; refused before it).
     analytical["scientific_model"]["endpoints"][0]["prediction"] =
         json!({"output": {"id": "AMOUNT"}});
-    refused(
-        &analytical,
-        &["generic_ode component only", "one_compartment_linear"],
+    let observed = compile(&analytical).unwrap();
+    let notices = observed.compilation_notices();
+    assert_eq!(notices.len(), 1);
+    assert_eq!(
+        notices[0].code,
+        mantra_model::CompilationNoticeCode::LoweredForOutputs
     );
+    assert_eq!(notices[0].authored_kind, "one_compartment_linear");
+    assert_eq!(observed.kernel.compartment_names(), ["central", "depot"]);
 }
 
 #[test]

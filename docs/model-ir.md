@@ -1795,9 +1795,16 @@ semantic hash are unchanged.
 - **Uniqueness.** Port ids are unique across inputs and outputs, and a covariate is named by at
   most one input.
 
-An endpoint may observe an output: `"prediction": {"output": {"id": "CONC"}}`. This is executed for
-`generic_ode` only, and an analytical kernel observing an output is refused by name (declaring
-outputs on one is legal, and is what a composition reads after lowering it). The output is evaluated
+An endpoint may observe an output: `"prediction": {"output": {"id": "CONC"}}`. A `generic_ode`
+evaluates it at the record; a closed-form component observed through one (issue #197) is compiled as
+the `generic_ode` it solves, by composition's lowering (the rewrite model-triggered events use, its
+state names, routes and read-out unchanged), and the plan says so in the compilation notice
+`lowered_for_outputs`, naming the backend it resolved to: the matrix exponential for a linear kernel,
+which propagates it exactly, the integrator for Michaelis-Menten. What the lowering cannot write (an
+absorption submodel, a dose split across depots, a zero-order elimination clamped at zero) is refused
+by name. `crates/mantra-engine/tests/output_endpoints_closed_form.rs` holds a depot amount, a state
+ratio and a peripheral amount to the closed forms and an independent `generic_ode`, at every
+derivative order and under occasion-level effects. The output is evaluated
 on the state's jets at the observation time, at every derivative order the state carries, so its
 derivatives are the chain rule through the state's own sensitivities. An endpoint that declares a
 unit must declare the output's. The checkpointed adjoint and the `generic_ode` output integral read
