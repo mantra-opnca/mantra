@@ -2655,14 +2655,17 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9,
       "mean_width": 0.1289947974959065
      },
      "2.0": {
       "coverage": 0.8333333333333334,
+      "population_coverage": 0.9,
       "mean_width": 0.1933745915167267
      },
      "rd": {
       "coverage": 0.8333333333333334,
+      "population_coverage": 0.8666666666666667,
       "mean_width": 0.18974000536504074
      },
      "mean_seconds": 11.331156754493714
@@ -2672,14 +2675,17 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9,
       "mean_width": 0.1289991146444221
      },
      "2.0": {
       "coverage": 0.8333333333333334,
+      "population_coverage": 0.9,
       "mean_width": 0.19337296983678326
      },
      "rd": {
       "coverage": 0.8333333333333334,
+      "population_coverage": 0.8666666666666667,
       "mean_width": 0.18971889404923617
      },
      "mean_seconds": 2.9664716879526773
@@ -2689,20 +2695,29 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.8666666666666667,
+      "population_coverage": 0.9,
       "mean_width": 0.13303316754169436
      },
      "2.0": {
       "coverage": 0.9,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.20847287972444875
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.20297708550633217
      },
      "mean_seconds": null
-    }
+    },
+    "empirical_sd_rd": 0.05592645933486078
    },
-   "binomial_band": 0.0779905977239137
+   "binomial_band": 0.0779905977239137,
+   "population_truth": {
+    "1.0": 0.482413577581275,
+    "2.0": 0.6442019982951114,
+    "rd": 0.16178842071383637
+   }
   },
   "pk": {
    "rows": [
@@ -5353,14 +5368,17 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9,
       "mean_width": 0.11146980164980037
      },
      "2.0": {
       "coverage": 0.9666666666666667,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.18883983515493666
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.173878603287151
      },
      "mean_seconds": 14.643522953987121
@@ -5370,14 +5388,17 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9,
       "mean_width": 0.11147174022358905
      },
      "2.0": {
       "coverage": 0.9666666666666667,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.18893200093916804
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.17391340369131833
      },
      "mean_seconds": 2.834163999557495
@@ -5387,20 +5408,29 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.9,
+      "population_coverage": 0.9,
       "mean_width": 0.11056081739260139
      },
      "2.0": {
       "coverage": 0.9666666666666667,
+      "population_coverage": 0.9666666666666667,
       "mean_width": 0.1976900347678101
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9666666666666667,
       "mean_width": 0.18815413254261262
      },
      "mean_seconds": null
-    }
+    },
+    "empirical_sd_rd": 0.04136674681322295
    },
-   "binomial_band": 0.0779905977239137
+   "binomial_band": 0.0779905977239137,
+   "population_truth": {
+    "1.0": 0.7087447297292426,
+    "2.0": 0.5561464387816522,
+    "rd": -0.15259829094759048
+   }
   },
   "sparse_pk": {
    "rows": [
@@ -8051,14 +8081,17 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.8666666666666667,
+      "population_coverage": 0.9,
       "mean_width": 0.13166740335724203
      },
      "2.0": {
       "coverage": 0.8666666666666667,
+      "population_coverage": 0.9,
       "mean_width": 0.20552412825299002
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.19400211696273198
      },
      "mean_seconds": 6.233454704284668
@@ -8068,14 +8101,17 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.8666666666666667,
+      "population_coverage": 0.9,
       "mean_width": 0.13165125200876363
      },
      "2.0": {
       "coverage": 0.8333333333333334,
+      "population_coverage": 0.9333333333333333,
       "mean_width": 0.20488418515916115
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 0.9666666666666667,
       "mean_width": 0.19390190817137698
      },
      "mean_seconds": 2.6735186497370402
@@ -8085,26 +8121,43 @@
      "succeeded": 30,
      "1.0": {
       "coverage": 0.8666666666666667,
+      "population_coverage": 0.9,
       "mean_width": 0.13421961016088998
      },
      "2.0": {
       "coverage": 0.9,
+      "population_coverage": 0.9,
       "mean_width": 0.21686011225695237
      },
      "rd": {
       "coverage": 0.9333333333333333,
+      "population_coverage": 1.0,
       "mean_width": 0.2096923546566659
      },
      "mean_seconds": null
-    }
+    },
+    "empirical_sd_rd": 0.04732091884473076
    },
-   "binomial_band": 0.0779905977239137
+   "binomial_band": 0.0779905977239137,
+   "population_truth": {
+    "1.0": 0.4779631266132838,
+    "2.0": 0.6430423849495128,
+    "rd": 0.16507925833622905
+   }
   }
  },
  "rule": "an alternative is validated only if its coverage lies within the binomial Monte Carlo band of 95% in every fixture and no more than 2 points below refit's",
  "verdict": {
-  "fixed_imputation": "not_validated",
-  "delta": "not_validated"
+  "coverage": {
+   "refit": "not_nominal",
+   "fixed_imputation": "not_validated",
+   "delta": "not_validated"
+  },
+  "population_coverage": {
+   "refit": "not_nominal",
+   "fixed_imputation": "not_validated",
+   "delta": "validated_alternative"
+  }
  },
  "seconds": 615.2,
  "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",

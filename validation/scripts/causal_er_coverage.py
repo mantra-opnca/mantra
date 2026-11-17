@@ -13,7 +13,9 @@ error) fixtures, three 95% intervals for `psi(1)`, `psi(2)` and the risk differe
   standard normals held fixed (central differences of the independent functional), plus the Monte
   Carlo variance. It propagates no popPK uncertainty.
 
-Coverage is against each trial's interventional truth. Rule (declared before the runs): an
+Coverage is reported against two targets: each trial's own interventional truth (the paper's,
+SI E: the sampled subjects' realized counterfactual risks) and the population ACERC (the 25,000-subject
+reference), which is what a subject bootstrap's interval is for. Rule (declared before the runs): an
 alternative is a validated alternative only if its coverage lies within the binomial Monte Carlo
 band of 95% in every fixture and no more than 2 points below `refit`'s.
 
@@ -114,8 +116,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--arm", required=True, choices=ARMS)
+    parser.add_argument("--resummarize", action="store_true",
+                        help="recompute the summaries of an existing report from its stored intervals")
     args = parser.parse_args()
     root = Path(args.root).resolve()
+    if args.resummarize:
+        path = root / "validation/causal_er/reports" / f"coverage_{args.arm}.json"
+        report = json.loads(path.read_text())
+        summarize(report)
+        path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+        print(f"resummarized {path}")
+        return
     arm = ARMS[args.arm]
     binary = str(root / "target/release/mantra")
     started = time.time()
@@ -154,36 +165,60 @@ def main():
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             rows = list(pool.map(one, range(arm["trials"])))
-        summary = {}
-        for method in ("refit", "fixed_imputation", "delta"):
-            ok = [r for r in rows if method in r and r[method].get("intervals")]
-            summary[method] = {"trials": len(rows), "succeeded": len(ok)}
-            for q in ("1.0", "2.0", "rd"):
-                hits = [r[method]["intervals"][q]["lower"] <= r["truth"][q] <= r[method]["intervals"][q]["upper"] for r in ok]
-                widths = [r[method]["intervals"][q]["upper"] - r[method]["intervals"][q]["lower"] for r in ok]
-                summary[method][q] = {"coverage": float(np.mean(hits)) if hits else None,
-                                      "mean_width": float(np.mean(widths)) if widths else None}
-            seconds = [r.get(f"{method}_seconds") for r in rows if r.get(f"{method}_seconds")]
-            summary[method]["mean_seconds"] = float(np.mean(seconds)) if seconds else None
-        report["fixtures"][name] = {"rows": rows, "summary": summary,
+        report["fixtures"][name] = {"rows": rows,
                                     "binomial_band": 1.96 * float(np.sqrt(0.95 * 0.05 / arm["trials"]))}
-        print(f"{name}: " + ", ".join(f"{m} {summary[m]['rd']['coverage']}" for m in summary), flush=True)
-    band = {n: v["binomial_band"] for n, v in report["fixtures"].items()}
-    verdict = {}
-    for method in ("fixed_imputation", "delta"):
-        ok = True
-        for n, v in report["fixtures"].items():
-            for q in ("1.0", "2.0", "rd"):
-                c, ref = v["summary"][method][q]["coverage"], v["summary"]["refit"][q]["coverage"]
-                if c is None or abs(c - 0.95) > band[n] or (ref is not None and c < ref - 0.02):
-                    ok = False
-        verdict[method] = "validated_alternative" if ok else "not_validated"
-    report["verdict"] = verdict
+        print(f"{name}: done", flush=True)
+    summarize(report)
     report["seconds"] = round(time.time() - started, 1)
     evidence_provenance.stamp(report, root)
     out = root / "validation/causal_er/reports" / f"coverage_{args.arm}.json"
     out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out} in {report['seconds']} s")
+
+
+def population_truth(f, name):
+    scenario, overrides, _ = FIXTURES[name]
+    param = dict(dgp.SCENARIOS[scenario], **(overrides or {}))
+    reference = dgp.simulate(scenario, REFERENCE, np.random.default_rng([SEED, f]), param=param)
+    truth = {str(level): float(v[-1]) for level, v in dgp.truth(reference).items() if level in LEVELS}
+    truth["rd"] = truth["2.0"] - truth["1.0"]
+    return truth
+
+
+def summarize(report):
+    """Coverage and width per method against both targets, and the verdict on each."""
+    for f, (name, fixture) in enumerate(report["fixtures"].items()):
+        rows = fixture["rows"]
+        fixture["population_truth"] = population_truth(list(FIXTURES).index(name), name)
+        summary = {}
+        for method in ("refit", "fixed_imputation", "delta"):
+            ok = [r for r in rows if method in r and r[method].get("intervals")]
+            summary[method] = {"trials": len(rows), "succeeded": len(ok)}
+            for q in ("1.0", "2.0", "rd"):
+                iv = [r[method]["intervals"][q] for r in ok]
+                summary[method][q] = {
+                    "coverage": float(np.mean([i["lower"] <= r["truth"][q] <= i["upper"] for i, r in zip(iv, ok)])) if iv else None,
+                    "population_coverage": float(np.mean([i["lower"] <= fixture["population_truth"][q] <= i["upper"] for i in iv])) if iv else None,
+                    "mean_width": float(np.mean([i["upper"] - i["lower"] for i in iv])) if iv else None,
+                }
+            seconds = [r.get(f"{method}_seconds") for r in rows if r.get(f"{method}_seconds")]
+            summary[method]["mean_seconds"] = float(np.mean(seconds)) if seconds else None
+        estimates = np.array([r["estimate"]["rd"] for r in rows if "estimate" in r])
+        summary["empirical_sd_rd"] = float(np.std(estimates, ddof=1)) if estimates.size > 1 else None
+        fixture["summary"] = summary
+    band = {n: v["binomial_band"] for n, v in report["fixtures"].items()}
+    verdict = {}
+    for target in ("coverage", "population_coverage"):
+        for method in ("refit", "fixed_imputation", "delta"):
+            ok = True
+            for n, v in report["fixtures"].items():
+                for q in ("1.0", "2.0", "rd"):
+                    c, ref = v["summary"][method][q][target], v["summary"]["refit"][q][target]
+                    if c is None or abs(c - 0.95) > band[n] or (ref is not None and c < ref - 0.02):
+                        ok = False
+            name = "nominal" if method == "refit" else "validated_alternative"
+            verdict.setdefault(target, {})[method] = name if ok else ("not_nominal" if method == "refit" else "not_validated")
+    report["verdict"] = verdict
 
 
 if __name__ == "__main__":

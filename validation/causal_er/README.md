@@ -221,18 +221,32 @@ the binomial band of 95% in every fixture and no more than 2 points below the re
 sparse-PK fixture is where the popPK stage's uncertainty is not negligible.
 
 <!-- coverage:start -->
-| arm | trials | B | fixture | method | psi(1) | psi(2) | RD | mean RD width (pp) | succeeded | s per trial |
-|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|
-| pilot | 30 | 50 | dose | refit | 0.933 | 0.833 | 0.833 | 19.0 | 30/30 | 11.3 |
-| pilot | 30 | 50 | dose | fixed imputation | 0.933 | 0.833 | 0.833 | 19.0 | 30/30 | 3.0 |
-| pilot | 30 | 50 | dose | delta | 0.867 | 0.900 | 0.933 | 20.3 | 30/30 | — |
-| pilot | 30 | 50 | pk | refit | 0.933 | 0.967 | 0.933 | 17.4 | 30/30 | 14.6 |
-| pilot | 30 | 50 | pk | fixed imputation | 0.933 | 0.967 | 0.933 | 17.4 | 30/30 | 2.8 |
-| pilot | 30 | 50 | pk | delta | 0.900 | 0.967 | 0.933 | 18.8 | 30/30 | — |
-| pilot | 30 | 50 | sparse pk | refit | 0.867 | 0.867 | 0.933 | 19.4 | 30/30 | 6.2 |
-| pilot | 30 | 50 | sparse pk | fixed imputation | 0.867 | 0.833 | 0.933 | 19.4 | 30/30 | 2.7 |
-| pilot | 30 | 50 | sparse pk | delta | 0.867 | 0.900 | 0.933 | 21.0 | 30/30 | — |
-| pilot verdict | | | | fixed imputation: not validated; delta: not validated | | | | | | |
+Each coverage is against the trial's own truth / the population ACERC.
+
+| arm | trials | B | fixture | method | psi(1) | psi(2) | RD | mean RD width (pp) | empirical SD of RD (pp) | succeeded | s per trial |
+|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| pilot | 30 | 50 | dose | refit | 0.93 / 0.90 | 0.83 / 0.90 | 0.83 / 0.87 | 19.0 | 5.6 | 30/30 | 11.3 |
+| pilot | 30 | 50 | dose | fixed imputation | 0.93 / 0.90 | 0.83 / 0.90 | 0.83 / 0.87 | 19.0 | 5.6 | 30/30 | 3.0 |
+| pilot | 30 | 50 | dose | delta | 0.87 / 0.90 | 0.90 / 0.93 | 0.93 / 0.93 | 20.3 | 5.6 | 30/30 | — |
+| pilot | 30 | 50 | pk | refit | 0.93 / 0.90 | 0.97 / 0.93 | 0.93 / 0.93 | 17.4 | 4.1 | 30/30 | 14.6 |
+| pilot | 30 | 50 | pk | fixed imputation | 0.93 / 0.90 | 0.97 / 0.93 | 0.93 / 0.93 | 17.4 | 4.1 | 30/30 | 2.8 |
+| pilot | 30 | 50 | pk | delta | 0.90 / 0.90 | 0.97 / 0.97 | 0.93 / 0.97 | 18.8 | 4.1 | 30/30 | — |
+| pilot | 30 | 50 | sparse pk | refit | 0.87 / 0.90 | 0.87 / 0.90 | 0.93 / 0.93 | 19.4 | 4.7 | 30/30 | 6.2 |
+| pilot | 30 | 50 | sparse pk | fixed imputation | 0.87 / 0.90 | 0.83 / 0.93 | 0.93 / 0.97 | 19.4 | 4.7 | 30/30 | 2.7 |
+| pilot | 30 | 50 | sparse pk | delta | 0.87 / 0.90 | 0.90 / 0.90 | 0.93 / 1.00 | 21.0 | 4.7 | 30/30 | — |
+| pilot verdict (trial truth) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| pilot verdict (population ACERC) | | | | refit: not nominal; fixed imputation: not validated; delta: validated alternative | | | | | | | |
+| standard | 100 | 100 | dose | refit | 0.92 / 0.90 | 0.88 / 0.90 | 0.87 / 0.88 | 19.6 | 5.9 | 100/100 | 20.7 |
+| standard | 100 | 100 | dose | fixed imputation | 0.92 / 0.90 | 0.88 / 0.90 | 0.87 / 0.88 | 19.6 | 5.9 | 100/100 | 4.7 |
+| standard | 100 | 100 | dose | delta | 0.93 / 0.91 | 0.90 / 0.93 | 0.89 / 0.89 | 20.2 | 5.9 | 100/100 | — |
+| standard | 100 | 100 | pk | refit | 0.97 / 0.97 | 0.93 / 0.94 | 0.93 / 0.94 | 17.8 | 4.7 | 100/100 | 27.6 |
+| standard | 100 | 100 | pk | fixed imputation | 0.97 / 0.97 | 0.93 / 0.94 | 0.93 / 0.94 | 17.8 | 4.7 | 100/100 | 4.5 |
+| standard | 100 | 100 | pk | delta | 0.90 / 0.89 | 0.94 / 0.93 | 0.93 / 0.95 | 18.8 | 4.7 | 100/100 | — |
+| standard | 100 | 100 | sparse pk | refit | 0.92 / 0.95 | 0.89 / 0.89 | 0.95 / 0.93 | 20.0 | 5.6 | 100/100 | 11.3 |
+| standard | 100 | 100 | sparse pk | fixed imputation | 0.92 / 0.95 | 0.89 / 0.90 | 0.95 / 0.92 | 20.1 | 5.6 | 100/100 | 4.4 |
+| standard | 100 | 100 | sparse pk | delta | 0.93 / 0.94 | 0.91 / 0.91 | 0.94 / 0.95 | 21.0 | 5.6 | 100/100 | — |
+| standard verdict (trial truth) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| standard verdict (population ACERC) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
 
 ![Coverage](assets/coverage.png)
 <!-- coverage:end -->
@@ -280,7 +294,7 @@ Verdict: the expected information does **not** stay the default.
 
 Verdict: not promoted (a negative result): Euclidean spacing stays.
 
-**Gate 3: overlap operator.** smallest generalized eigenvalue over intervals 2..n of the kernel-localized observed second moment of the hazard features (1, b) at the level against their interventional second moment; Gaussian kernel, bandwidth 0.25; never a Fisher information. promote only if it flags the levels with mean absolute bias above 5 pp more often or with fewer false flags than the ordinary verdicts.
+**Gate 3: overlap operator.** smallest generalized eigenvalue over intervals 2..n of the kernel-localized observed second moment of the hazard features (1, b) at the level against their interventional second moment; Gaussian kernel, bandwidth 0.25; never a Fisher information. promote only if it flags the levels whose mean absolute error against the truth exceeds 5 pp more often, or with fewer false flags, than the ordinary verdicts.
 
 | diagnostic | level-rungs with mean absolute error > 5 pp flagged | other level-rungs flagged |
 |---|---:|---:|
@@ -291,6 +305,21 @@ Verdict: not promoted (a negative result): the ordinary support count stays.
 
 ![Gates](assets/gates.png)
 <!-- gates:end -->
+
+**Gate 1 decision.** The rule declared before the run was not met. The expected information failed no
+fit, against 2 of 120 for the Euclidean metric (the biomarker transition's trust region collapsed
+after about 67 iterations) and 8 of 120 for the observed Hessian (indefinite away from the optimum).
+But the Euclidean metric converged in about half an iteration fewer at the median. The issue's own
+criterion promotes a geometric method where it repairs a measured failure, and the expected
+information repairs the Euclidean metric's stalls. Where all three metrics converged they reached
+the same optimum, to a relative objective difference of at most `5e-9`. The owner's decision is
+therefore to keep the expected information as the default. The pre-declared verdict above is left
+as it was rendered.
+
+Gates 2 and 3 are negative results under their own rules. Arc-length spacing interpolated the curve
+worse than even spacing in every fixture, so even spacing stays. The support operator flagged fewer
+of the level-rungs whose estimates erred by more than 5 points than the ordinary support count, so
+the ordinary count stays. Neither operator enters the report.
 
 ## Denominators
 

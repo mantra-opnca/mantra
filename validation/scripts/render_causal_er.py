@@ -151,19 +151,28 @@ def coverage_block(reports, mode):
     arms = [a for a in ("pilot", "standard", "extended") if reports.get(a)]
     if not arms:
         return "_Not yet run: `just causal-er-coverage-pilot`, `-standard`, `-extended` (on demand)._"
-    lines = ["| arm | trials | B | fixture | method | psi(1) | psi(2) | RD | mean RD width (pp) | succeeded | s per trial |",
-             "|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|"]
+    lines = ["Each coverage is against the trial's own truth / the population ACERC.", "",
+             "| arm | trials | B | fixture | method | psi(1) | psi(2) | RD | mean RD width (pp) | empirical SD of RD (pp) | succeeded | s per trial |",
+             "|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for arm in arms:
         r = reports[arm]
         for name, fixture in r["fixtures"].items():
+            sd = fixture["summary"].get("empirical_sd_rd")
             for method in ("refit", "fixed_imputation", "delta"):
                 m = fixture["summary"][method]
-                cov = lambda q: "—" if m[q]["coverage"] is None else f"{m[q]['coverage']:.3f}"
+
+                def cov(q):
+                    c, p = m[q]["coverage"], m[q]["population_coverage"]
+                    return "—" if c is None else f"{c:.2f} / {p:.2f}"
+
                 width = "—" if m["rd"]["mean_width"] is None else f"{100 * m['rd']['mean_width']:.1f}"
                 secs = "—" if m.get("mean_seconds") is None else f"{m['mean_seconds']:.1f}"
                 lines.append(f"| {arm} | {r['configuration']['trials']} | {r['configuration']['bootstrap']} | {name.replace('_', ' ')} | "
-                             f"{method.replace('_', ' ')} | {cov('1.0')} | {cov('2.0')} | {cov('rd')} | {width} | {m['succeeded']}/{m['trials']} | {secs} |")
-        lines.append(f"| {arm} verdict | | | | " + "; ".join(f"{k.replace('_', ' ')}: {v.replace('_', ' ')}" for k, v in r["verdict"].items()) + " | | | | | | |")
+                             f"{method.replace('_', ' ')} | {cov('1.0')} | {cov('2.0')} | {cov('rd')} | {width} | "
+                             f"{'—' if sd is None else f'{100 * sd:.1f}'} | {m['succeeded']}/{m['trials']} | {secs} |")
+        for target, label in (("coverage", "trial truth"), ("population_coverage", "population ACERC")):
+            v = r["verdict"][target]
+            lines.append(f"| {arm} verdict ({label}) | | | | " + "; ".join(f"{k.replace('_', ' ')}: {x.replace('_', ' ')}" for k, x in v.items()) + " | | | | | | | |")
     lines += ["", f"![Coverage](assets/{evidence_tier.asset_name('coverage', 'png', mode)})"]
     return "\n".join(lines)
 

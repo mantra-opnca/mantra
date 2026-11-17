@@ -174,12 +174,19 @@
    ],
    "seconds": 623.2
   },
+  "causal-er-coverage-standard": {
+   "head": "a9d36eab16d6f4a3aaecc40a45fad509b14271e1",
+   "reports": [
+    "validation/causal_er/reports/coverage_standard.json"
+   ],
+   "seconds": 3687.9
+  },
   "causal-er-gates": {
-   "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
+   "head": "a9d36eab16d6f4a3aaecc40a45fad509b14271e1",
    "reports": [
     "validation/causal_er/reports/gates.json"
    ],
-   "seconds": 189.5
+   "seconds": 194.2
   },
   "causal-er-gformula": {
    "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
