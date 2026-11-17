@@ -113,7 +113,7 @@
     },
     {
       "accepts": {
-        "extravascular_finite": true,
+        "extravascular_finite": false,
         "extravascular_instantaneous": true,
         "iv_bolus": false,
         "iv_finite": false
