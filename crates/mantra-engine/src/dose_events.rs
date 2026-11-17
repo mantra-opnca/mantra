@@ -1389,29 +1389,6 @@ impl<'s, 'a, T: DualNumber> DoseSite<'s, 'a, T> {
     }
 }
 
-/// Resolves one nominal `Dose` record of a kernel that applies it at its own time (no lag, no
-/// finite duration) at `site`: the resolved bolus or extravascular action to apply, evaluated
-/// against the pre-dose `amounts`.
-pub(crate) fn resolve_immediate_in<'a, T: DualNumber>(
-    site: DoseSite<'_, 'a, T>,
-    record: &'a EventRecord,
-    amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
-    table: &mantra_model::RouteTable,
-) -> Result<Action<T>> {
-    let kernel = table.kernel;
-    let time = EventTime::fixed(record.time);
-    match site
-        .scheduler
-        .resolve_in(site.group, site.context, record, &time, amounts)?
-    {
-        Some(action @ (Action::Bolus { .. } | Action::Extravascular { .. })) => Ok(action),
-        _ => Err(MantraError::Unsupported(format!(
-            "model dose_values on a {kernel} model support instantaneous doses without a lag or \
-infusion only (issue #99)"
-        ))),
-    }
-}
-
 /// A resolved instantaneous dose of a kernel that applies a lagged dose at its shifted time
 /// itself (a `generic_ode`, issue #303 Stage 5): now, or at `time`, which carries the lag's
 /// derivatives when the lag is a model parameter.

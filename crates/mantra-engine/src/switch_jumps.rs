@@ -190,6 +190,9 @@ struct InfusionInput<T> {
     rate: T,
     start: T,
     end: T,
+    /// The (occasion, period) pair of the dose's nominal record on an occasion-aware loop (issue
+    /// #197), whose parameters hold after each end.
+    pair: Option<(usize, usize)>,
 }
 
 impl<T: DualNumber> InfusionInput<T> {
@@ -222,6 +225,9 @@ struct DelayedDose<T> {
     time: T,
     index: usize,
     amount: T,
+    /// The (occasion, period) pair of the dose's nominal record on an occasion-aware loop (issue
+    /// #197), whose parameters hold after the dose arrives.
+    pair: Option<(usize, usize)>,
 }
 
 /// The instants of one subject's solve at which the state jumps or its dynamics switch at a time
@@ -261,6 +267,8 @@ pub(crate) struct Jumps<T> {
     capture_roots: bool,
     /// Where a truncated scope's window has moved since the generated events were formed.
     frame: Frame<T>,
+    /// The (occasion, period) pair of the dose an occasion-aware loop is deferring (issue #197).
+    pending_pair: Option<(usize, usize)>,
 }
 
 impl<T: DualNumber> Jumps<T> {
@@ -319,6 +327,7 @@ impl<T: DualNumber> Jumps<T> {
             start_state: None,
             capture_roots: false,
             frame: Frame(None),
+            pending_pair: None,
         };
         let dimension = fixed
             .values()
@@ -390,7 +399,46 @@ impl<T: DualNumber> Jumps<T> {
         random: &BTreeMap<SemanticId, T>,
         breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
     ) -> Result<Self> {
+        Self::for_occasions(model, subject, Some(schedule), fixed, random, breakpoints)
+    }
+
+    /// The jumps of an occasion-aware loop (issues #194, #197): its generated events, if the model
+    /// declares any, and the doses it defers (a model lag, a spread, a model-timed infusion), each
+    /// applied at its instant under its own record's (occasion, period) pair. The occasion loops
+    /// carry no moving switch.
+    pub(crate) fn for_occasions(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: Option<crate::model_events::GeneratedSchedule<T>>,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        breakpoints: &mut Vec<SeriesCovariateBreakpoint>,
+    ) -> Result<Self> {
         let last = subject.events.last().map_or(f64::NEG_INFINITY, |r| r.time);
+        let fixed_jumps = subject
+            .events
+            .iter()
+            .filter(|record| {
+                matches!(
+                    record.event,
+                    EventKind::Dose { .. }
+                        | EventKind::BolusDose { .. }
+                        | EventKind::ExtravascularDose { .. }
+                        | EventKind::InfusionStart { .. }
+                        | EventKind::InfusionStop { .. }
+                        | EventKind::Reset { .. }
+                )
+            })
+            .map(|record| (record.time, record.source_row))
+            .collect();
+        let inputs = match &model.kernel {
+            mantra_model::CompiledComponent::GenericOde(ode)
+                if model.model.has_dose_input_levels() =>
+            {
+                ode.compartments.len()
+            }
+            _ => 0,
+        };
         let mut jumps = Self {
             switches: Vec::new(),
             doses: Vec::new(),
@@ -399,9 +447,9 @@ impl<T: DualNumber> Jumps<T> {
             generated: Vec::new(),
             roots: Vec::new(),
             administered: Vec::new(),
-            inputs: 0,
+            inputs,
             last,
-            fixed_jumps: Vec::new(),
+            fixed_jumps,
             subject: subject.subject.0.clone(),
             register_rows: Default::default(),
             captures: Default::default(),
@@ -409,8 +457,11 @@ impl<T: DualNumber> Jumps<T> {
             start_state: None,
             capture_roots: false,
             frame: Frame(None),
+            pending_pair: None,
         };
-        jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
+        if let Some(schedule) = schedule {
+            jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
+        }
         crate::covariates::sort_breakpoints(breakpoints);
         Ok(jumps)
     }
@@ -761,6 +812,37 @@ impl<T: DualNumber> Jumps<T> {
         Ok(time)
     }
 
+    /// The (occasion, period) pair of the dose the caller defers next (issue #197): an
+    /// occasion-aware loop names it, and the parameters of that pair hold after its arrival or an
+    /// end of its infusion, as they do after a recorded lag's.
+    pub(crate) fn set_pending_pair(&mut self, pair: Option<(usize, usize)>) {
+        self.pending_pair = pair;
+    }
+
+    /// The (occasion, period) pair a deferred dose's arrival or an end of its infusion among the
+    /// stops of `breakpoints` due at `at_time` switches the solve to (issue #197): the last one's,
+    /// in the order they are crossed. `None` where none is due or none names a pair.
+    pub(crate) fn landing_pair(
+        &self,
+        breakpoints: &[SeriesCovariateBreakpoint],
+        at_time: f64,
+    ) -> Option<(usize, usize)> {
+        breakpoints
+            .iter()
+            .take_while(|bp| bp.time <= at_time)
+            .filter_map(|bp| {
+                let index = bp.value as usize;
+                if bp.id.0.starts_with(DOSE_STOP) {
+                    self.doses[index].pair
+                } else if bp.id.0.starts_with(INFUSION_STOP) {
+                    self.infusions[index / 2].pair
+                } else {
+                    None
+                }
+            })
+            .last()
+    }
+
     /// Queues a dose resolved at its nominal record (at source row `row`) to be applied at its
     /// shifted `time`: a stop in `breakpoints` there, unless it falls after the subject's last
     /// record.
@@ -805,6 +887,7 @@ impl<T: DualNumber> Jumps<T> {
             time,
             index,
             amount,
+            pair: self.pending_pair,
         });
         Ok(())
     }
@@ -952,6 +1035,7 @@ least half its width (issue #303)",
             rate,
             start: instant(start),
             end: instant(stop),
+            pair: self.pending_pair,
         };
         let number = self.infusions.len();
         for corner in 0..2 {
@@ -1065,6 +1149,40 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
         fixed: &mut BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
     ) -> Result<()> {
+        self.cross_due_into(
+            model,
+            compartment_ids,
+            breakpoints,
+            at_time,
+            compartments,
+            infusion_rates,
+            fixed,
+            random,
+            None,
+        )
+    }
+
+    /// [`Self::cross_due`] on an occasion-aware loop (issue #197): where a deferred dose arrives,
+    /// or an end of its infusion falls, of the (occasion, period) pair `after.0`, the dynamics
+    /// after that instant are those of the pair's own effects `after.1`, and the instant's
+    /// derivative carries the switch of parameters there exactly.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn cross_due_into(
+        &self,
+        model: &ExecutableModelPlan,
+        compartment_ids: &[SemanticId],
+        breakpoints: &[SeriesCovariateBreakpoint],
+        at_time: f64,
+        compartments: &mut Vec<T>,
+        infusion_rates: &[f64],
+        fixed: &mut BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        after_pair: Option<LandingPair<'_, T>>,
+    ) -> Result<()> {
+        let after_random = |pair: Option<(usize, usize)>| match (pair, after_pair) {
+            (Some(pair), Some((landing, map))) if pair == landing => Some(map),
+            _ => None,
+        };
         if self.switches.is_empty()
             && self.doses.is_empty()
             && self.spreads.is_empty()
@@ -1109,8 +1227,12 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                     )?;
                 } else if breakpoint.id.0.starts_with(DOSE_STOP) {
                     let dose = &self.doses[index];
+                    let after = Side {
+                        random: after_random(dose.pair),
+                        ..Side::AS_IS
+                    };
                     *compartments =
-                        sides.cross(&dose.time, compartments, [Side::AS_IS, Side::AS_IS], |x| {
+                        sides.cross(&dose.time, compartments, [Side::AS_IS, after], |x| {
                             let mut out = x.to_vec();
                             out[dose.index] = out[dose.index].add(&dose.amount);
                             out
@@ -1190,13 +1312,18 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                         .insert(index, compartments.clone());
                 } else if breakpoint.id.0.starts_with(INFUSION_STOP) {
                     spread_due = true;
-                    let corner = self.infusions[index / 2].corner(index % 2).clone();
+                    let infusion = &self.infusions[index / 2];
+                    let corner = infusion.corner(index % 2).clone();
                     let before = self.spread_inputs(at_time, false, dimension);
                     let after = self.spread_inputs(at_time, true, dimension);
+                    let after_side = Side {
+                        random: after_random(infusion.pair),
+                        ..Side::inputs(&after)
+                    };
                     *compartments = sides.cross(
                         &corner,
                         compartments,
-                        [Side::inputs(&before), Side::inputs(&after)],
+                        [Side::inputs(&before), after_side],
                         |x| x.to_vec(),
                     )?;
                 } else if breakpoint.id.0.starts_with(SPREAD_STOP) {
@@ -1227,11 +1354,18 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
     }
 }
 
+/// The (occasion, period) pair a deferred dose lands in on an occasion-aware loop, with that
+/// pair's random effects (issue #197).
+pub(crate) type LandingPair<'a, T> = ((usize, usize), &'a BTreeMap<SemanticId, T>);
+
 /// What holds on one side of a jump: a moving switch's side, a spread dose's inputs, or the
 /// dynamics as they are.
 struct Side<'a, T> {
     switch: Option<(usize, bool)>,
     inputs: Option<&'a [(T, T)]>,
+    /// The random effects in force on this side where they are not the loop's (issue #197: the
+    /// pair a deferred dose of an occasion-aware loop switches to).
+    random: Option<&'a BTreeMap<SemanticId, T>>,
 }
 
 impl<T> Clone for Side<'_, T> {
@@ -1246,12 +1380,14 @@ impl<'a, T> Side<'a, T> {
     const AS_IS: Self = Self {
         switch: None,
         inputs: None,
+        random: None,
     };
 
     fn switch(index: usize, positive: bool) -> Self {
         Self {
             switch: Some((index, positive)),
             inputs: None,
+            random: None,
         }
     }
 
@@ -1259,6 +1395,7 @@ impl<'a, T> Side<'a, T> {
         Self {
             switch: None,
             inputs: Some(inputs),
+            random: None,
         }
     }
 }
@@ -1351,8 +1488,12 @@ impl<T: DualNumber> Sides<'_, T> {
             .zip(state.iter().cloned())
             .collect();
         let mut scratch = Vec::new();
-        self.model
-            .ode_tape_forward(&at, self.random, &named, &mut scratch)?;
+        self.model.ode_tape_forward(
+            &at,
+            side.random.unwrap_or(self.random),
+            &named,
+            &mut scratch,
+        )?;
         let mut values = (0..state.len())
             .map(|index| self.model.ode_tape_compartment(&scratch, index).cloned())
             .collect::<Result<Vec<_>>>()?;

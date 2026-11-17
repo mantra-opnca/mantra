@@ -891,19 +891,19 @@ Under **occasion- and period-level random effects** and `iov_lumped`, a dose bel
 (occasion, period) pair of its *nominal* record (issue #197; before it, to the occasion alone, and a
 period-level block refused dose values outright) and is resolved from the pre-dose amounts under that
 pair's own parameters (its kappas and period effects, or its group's masked eta and transform-masked
-definitions — never a stale earlier occasion's), at every derivative order those loops support. On the
-closed-form kernels (one-compartment, Michaelis-Menten, zero-order elimination, `mammillary_linear`,
-`matrix_exponential`, integer-stage `transit_absorption_linear`) a model-sourced `lag`, `rate` or
-`duration` is carried there too: the lagged start or the infusion stop is queued at an instant that
-moves with the parameters, and when the loop reaches it, it switches back to the dose's own pair until
-the next record, exactly as for a recorded lag (a literal model lag is bitwise the recorded one).
-`iov_lumped` takes dose values on every kernel its loops cover; a `generic_ode` has no `iov_lumped` path
-(issue #183) and refuses them by name, and the `generic_ode` occasion loops still take only `amount`
-and `bioavailability`. Three cases are refused by name: a truncated occasion derivative scope (block
-elimination, washout, lookahead) at an instant that moves (the composed treatment falls back to the
-full-width pass), a moving instant on an occasion or period boundary of a `mammillary_linear` component
-that carries an absorption history (the history is folded at that boundary), and `lag_spread` under
-occasion-level or lumped effects.
+definitions — never a stale earlier occasion's), at every derivative order those loops support. A
+model-sourced `lag`, `rate` or `duration` is carried there too, on every kernel: the lagged start or
+the infusion's end is queued at an instant that moves with the parameters, and when the loop reaches
+it, it switches back to the dose's own pair until the next record, exactly as for a recorded lag (on
+the closed-form kernels a literal model lag is bitwise the recorded one; on `generic_ode` the instant
+is a jump of the solve whose flows before and after it are those of the outgoing and the dose's pair).
+A `generic_ode` `lag_spread` runs there as an inflow, switching no parameters. `iov_lumped` takes dose
+values on every kernel its loops cover; a `generic_ode` has no `iov_lumped` path (issue #183) and
+refuses them by name. Three cases are refused by name: a truncated occasion derivative scope (block
+elimination, washout, lookahead) at an instant that moves, or at a deferred dose that lands in another
+pair (the composed treatment falls back to the full-width pass); a moving instant on an occasion or
+period boundary of a `mammillary_linear` component that carries an absorption history (the history is
+folded at that boundary); and `lag_spread` under lumped effects.
 
 An individual-parameter expression may read `{"op": "state", "id": ...}`, naming an addressable
 compartment of the component (`CompiledComponent::compartment_names`, the same authority

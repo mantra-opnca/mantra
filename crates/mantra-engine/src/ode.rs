@@ -5644,7 +5644,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
     let mut random = seed_random(active_group, active_period_group);
     // The model's generated events (issue #194), each resolved under the occasion and period of
     // its trigger's record, and carried as stops and exact jumps.
-    let jumps = occasion_generated_jumps(
+    let mut jumps = occasion_generated_jumps(
         model,
         subject,
         &lowered,
@@ -5696,7 +5696,13 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                 crate::model_events_detect::again(&mut watch),
             )?;
             if let Some(jumps) = &jumps {
-                jumps.cross_due(
+                // A deferred dose of another (occasion, period) pair arriving here switches the
+                // solve to its pair, as a recorded lag's does (issue #197).
+                let after = jumps
+                    .landing_pair(&breakpoints, state.time)
+                    .filter(|pair| *pair != (active_group, active_period_group))
+                    .map(|pair| (pair, seed_random(pair.0, pair.1)));
+                jumps.cross_due_into(
                     model,
                     &ode.compartments,
                     &breakpoints,
@@ -5705,7 +5711,13 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                     &state.infusion_rates,
                     &mut fixed,
                     &random,
+                    after.as_ref().map(|(pair, map)| (*pair, map)),
                 )?;
+                if let Some(((group, period), map)) = after {
+                    active_group = group;
+                    active_period_group = period;
+                    random = map;
+                }
             }
             crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
@@ -5804,6 +5816,10 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                     Vec::new()
                 },
             );
+            // A dose it defers belongs to this record's (occasion, period) pair (issue #197).
+            if let Some(jumps) = jumps.as_mut() {
+                jumps.set_pending_pair(Some((active_group, active_period_group)));
+            }
             apply_ode_boundary_effect(
                 ode,
                 model,
@@ -5816,7 +5832,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                     group: contexts.key(active_group, active_period_group),
                     context: contexts.of(active_group, active_period_group),
                 }),
-                None,
+                jumps.as_mut().map(|jumps| (jumps, &mut breakpoints)),
             )?;
             push_value_prediction_or_probe(
                 &mut predictions,
@@ -5982,7 +5998,20 @@ fn occasion_generated_jumps<T: DualNumber>(
     occasion: &crate::model_events_detect::OccasionSolve,
 ) -> Result<Option<crate::switch_jumps::Jumps<T>>> {
     if model.model_events.is_empty() {
-        return Ok(None);
+        // A dose the model defers (a lag, a spread, a model-timed infusion) is carried by the
+        // jumps too (issue #197).
+        if !crate::dose_events::resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        return crate::switch_jumps::Jumps::for_occasions(
+            model,
+            subject,
+            None,
+            fixed,
+            random,
+            breakpoints,
+        )
+        .map(Some);
     }
     let roots = RootPairs::of(lowered, periods);
     let schedule = crate::model_events::resolve_occasion_schedule(
@@ -10991,7 +11020,22 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             )?;
             carry_over.observe(&state.compartments);
             if let Some(jumps) = &jumps {
-                jumps.cross_due(
+                // A deferred dose of another (occasion, period) pair arriving here switches the
+                // solve to its pair, as a recorded lag's does (issue #197); only the full scope
+                // defers one (above).
+                let after = jumps
+                    .landing_pair(&breakpoints, state.time)
+                    .filter(|pair| *pair != (active_group, active_period_group))
+                    .map(|pair| (pair, seed_random(pair.0, pair.1)));
+                if after.is_some() && live.is_some() {
+                    return Err(MantraError::Unsupported(
+                        "a deferred dose arrives in another occasion or period, whose switch a \
+truncated occasion derivative scope (block elimination, washout, lookahead) does not carry; use \
+the full derivative scope (issue #197)"
+                            .into(),
+                    ));
+                }
+                jumps.cross_due_into(
                     model,
                     &ode.compartments,
                     &breakpoints,
@@ -11000,7 +11044,13 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     &state.infusion_rates,
                     &mut fixed,
                     &random,
+                    after.as_ref().map(|(pair, map)| (*pair, map)),
                 )?;
+                if let Some(((group, period), map)) = after {
+                    active_group = group;
+                    active_period_group = period;
+                    random = map;
+                }
             }
             crate::covariates::apply_due_series_breakpoints(
                 &mut breakpoints,
@@ -11148,7 +11198,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             EventKind::Dose { .. } => {
                 // Only a model with `dose_values` keeps a nominal dose in the stream (issue #99).
                 require_no_transit(ode)?;
-                let action = crate::dose_events::resolve_immediate_in(
+                let resolved = crate::dose_events::resolve_now_or_later_in(
                     crate::dose_events::DoseSite {
                         scheduler: &mut scheduler,
                         group: contexts.key(active_group, active_period_group),
@@ -11160,6 +11210,49 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     },
                     &table,
                 )?;
+                // A dose it defers belongs to this record's (occasion, period) pair, applied at
+                // its instant under that pair's effects (issue #197). A truncated scope does not
+                // carry an instant that moves.
+                let deferred = match &resolved {
+                    crate::dose_events::Resolved::Now(_) => None,
+                    crate::dose_events::Resolved::Later { time, .. } => Some(time.clone()),
+                    crate::dose_events::Resolved::Infusion { stop, .. } => Some(stop.clone()),
+                };
+                if let (Some(time), Some(_)) = (&deferred, &live) {
+                    crate::dose_events::refuse_moving_instant_in_truncated_scope(
+                        time,
+                        record.source_row,
+                    )?;
+                }
+                if let Some(jumps) = jumps.as_mut() {
+                    jumps.set_pending_pair(Some((active_group, active_period_group)));
+                }
+                let action = match resolved {
+                    crate::dose_events::Resolved::Now(action) => action,
+                    crate::dose_events::Resolved::Later { time, action } => {
+                        defer_lagged_dose(
+                            ode,
+                            jumps.as_mut().map(|jumps| (jumps, &mut breakpoints)),
+                            record,
+                            crate::switch_jumps::lag_spread(model, record),
+                            &time,
+                            action,
+                        )?;
+                        i += 1;
+                        continue;
+                    }
+                    crate::dose_events::Resolved::Infusion { time, stop, start } => {
+                        defer_model_infusion(
+                            ode,
+                            jumps.as_mut().map(|jumps| (jumps, &mut breakpoints)),
+                            &time,
+                            &stop,
+                            start,
+                        )?;
+                        i += 1;
+                        continue;
+                    }
+                };
                 match action_dose_effect(ode, action)? {
                     OdeDoseEffect::Jump { index, amount } => {
                         state.compartments[index] = state.compartments[index].add(&amount);

@@ -17407,7 +17407,6 @@ impl ScientificModel {
         &self,
         kernel: &CompiledComponent,
         definitions: &BTreeMap<SemanticId, Expression>,
-        occasion: bool,
         iov_lumped: bool,
     ) -> Result<()> {
         if self.dose_values.is_some()
@@ -17424,14 +17423,7 @@ the two)"
             ));
         }
         for (route, values) in self.dose_value_blocks() {
-            self.validate_dose_value_block(
-                values,
-                route,
-                kernel,
-                definitions,
-                occasion,
-                iov_lumped,
-            )?;
+            self.validate_dose_value_block(values, route, kernel, definitions, iov_lumped)?;
         }
         Ok(())
     }
@@ -17443,7 +17435,6 @@ the two)"
         route: Option<DoseRoute>,
         kernel: &CompiledComponent,
         definitions: &BTreeMap<SemanticId, Expression>,
-        occasion: bool,
         iov_lumped: bool,
     ) -> Result<()> {
         let label = &match route {
@@ -17459,10 +17450,10 @@ the two)"
 the spread dose is an input to its right-hand side (issue #303)"
                 )));
             }
-            if occasion || iov_lumped {
+            if iov_lumped {
                 return Err(MantraError::Unsupported(format!(
-                    "{label}.lag_spread is not supported with occasion-level or lumped random \
-effects (issue #303)"
+                    "{label}.lag_spread is not supported with lumped random effects: a generic_ode \
+has no iov_lumped execution path (issue #183)"
                 )));
             }
             if !(spread.width.is_finite() && spread.width > 0.0) {
@@ -17578,40 +17569,17 @@ coverage)",
                 kernel_kind_name(kernel)
             )));
         }
-        // A directly-dosed generic_ode takes a model-sourced rate or duration as a dose input
-        // whose ends move with the parameters (issue #326, `ExecutableModelPlan::has_dose_inputs`).
-        if occasion || iov_lumped {
-            // A dose belongs to the (occasion, period) pair of its nominal record: its quantities
-            // are resolved under that pair's parameters, and a lagged start or an infusion stop
-            // is applied under them at its moving instant (issue #197), the loop switching back to
-            // the nominal pair there exactly as for a recorded lag.
-            let reason = if occasion {
-                "occasion-level random effects"
-            } else {
-                "iov_lumped"
-            };
-            // `iov_lumped` runs on the one-compartment loop and the closed-form kernels' shared
-            // loop; a `generic_ode` has no lumped execution path at all (issue #183).
-            if iov_lumped && matches!(kernel, CompiledComponent::GenericOde(_)) {
-                return Err(MantraError::Unsupported(format!(
-                    "{label} together with iov_lumped is not supported for the generic_ode \
-kernel, which has no iov_lumped execution path (issue #183)"
-                )));
-            }
-            // The `generic_ode` occasion loops resolve magnitudes; their moving instants are
-            // the remaining stage of issue #197.
-            if matches!(kernel, CompiledComponent::GenericOde(_)) {
-                if let Some((name, _)) = declared
-                    .iter()
-                    .find(|(name, _)| !matches!(*name, "amount" | "bioavailability"))
-                {
-                    return Err(MantraError::Unsupported(format!(
-                        "{label}.{name} cannot be model-sourced on a generic_ode together with \
-{reason}: its occasion loops resolve only the magnitude quantities (amount, bioavailability) \
-(issue #197)"
-                    )));
-                }
-            }
+        // A dose belongs to the (occasion, period) pair of its nominal record: its quantities are
+        // resolved under that pair's parameters, and a lagged start or an infusion's end is
+        // applied under them at its moving instant (issue #197), the loop switching back to the
+        // nominal pair there exactly as for a recorded lag. `iov_lumped` runs on the
+        // one-compartment loop and the closed-form kernels' shared loop; a `generic_ode` has no
+        // lumped execution path at all (issue #183).
+        if iov_lumped && matches!(kernel, CompiledComponent::GenericOde(_)) {
+            return Err(MantraError::Unsupported(format!(
+                "{label} together with iov_lumped is not supported for the generic_ode kernel, \
+which has no iov_lumped execution path (issue #183)"
+            )));
         }
         for (name, source) in declared {
             match source {
@@ -19590,7 +19558,6 @@ greater_than with lower >= 0 or bounded with lower >= 0",
         self.validate_dose_values(
             &kernel,
             &individual_parameter_definitions,
-            occasion.is_some(),
             !iov_lumped.is_empty(),
         )?;
         let consumed_by_dose_values = self.dose_value_blocks().iter().any(|(_, values)| {

@@ -58,6 +58,19 @@ enum Timing {
 
 const KERNELS: [&str; 2] = ["analytical", "matrix_exponential"];
 
+/// The kernels whose occasion loops carry a moving instant: the closed forms, and the
+/// `generic_ode` integrator's (issue #197, its last stage), held to an integrator's tolerance.
+const OCCASION_KERNELS: [&str; 3] = ["analytical", "matrix_exponential", "generic_ode"];
+
+/// The relative tolerance a kernel's values meet against the closed form.
+fn tolerance(kernel: &str) -> f64 {
+    if kernel == "generic_ode" {
+        1e-6
+    } else {
+        1e-10
+    }
+}
+
 fn fixed(id: &str) -> Value {
     json!({"op": "fixed", "id": id})
 }
@@ -95,6 +108,14 @@ fn component(kernel: &str, timing: Timing) -> (Value, Value, &'static str) {
                    "clearance": "CL_i", "volume": "V_i"}),
             json!("central_concentration"),
             "central",
+        ),
+        "generic_ode" => (
+            json!({"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                   "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                       {"op": "individual", "id": "K_i"}, {"op": "state", "id": "Central"}]}}],
+                   "dosing": {"mode": "direct", "dose_compartment": "Central"}}),
+            json!({"compartment": {"id": "Central"}}),
+            "Central",
         ),
         _ => (
             json!({"kind": "matrix_exponential", "id": "PK", "compartments": ["Central"],
@@ -341,11 +362,14 @@ fn a_model_sourced_lag_or_duration_under_occasions_matches_the_closed_form_on_ea
             max_relative(&landing, &truth) > 1e-3,
             "{timing:?}: the fixture never moves a step across an occasion"
         );
-        for kernel in KERNELS {
+        for kernel in OCCASION_KERNELS {
             let plan = plan(&document(kernel, timing));
             let got = values(&plan, kernel, &subject, &latent);
             let error = max_relative(&got, &truth);
-            assert!(error < 1e-10, "{kernel} {timing:?}: value error {error:e}");
+            assert!(
+                error < tolerance(kernel),
+                "{kernel} {timing:?}: value error {error:e}"
+            );
             assert!(max_relative(&got, &landing) > 1e-4);
         }
     }
@@ -357,9 +381,15 @@ fn moving_instants_under_occasions_carry_gradients_and_hessians() {
     let latent = latent();
     let h = 1e-5;
     for timing in [Timing::Lag, Timing::Duration] {
-        for kernel in KERNELS {
+        for kernel in OCCASION_KERNELS {
             let plan = plan(&document(kernel, timing));
             let schedule = schedule(&plan, &subject);
+            // The integrator's own error sets the floor of the differences.
+            let (gradient_tolerance, hessian_tolerance) = if kernel == "generic_ode" {
+                (1e-4, 1e-2)
+            } else {
+                (1e-6, 1e-4)
+            };
             let pass_at = |x: &[f64]| {
                 simulate_subject_occasion_aware_with_second_order_sensitivities(
                     &plan,
@@ -384,7 +414,7 @@ fn moving_instants_under_occasions_carry_gradients_and_hessians() {
                     let expected = (plus[r] - minus[r]) / (2.0 * h);
                     let got = row.eta_gradient[i] * s;
                     assert!(
-                        (got - expected).abs() < 1e-6 * (1.0 + expected.abs()),
+                        (got - expected).abs() < gradient_tolerance * (1.0 + expected.abs()),
                         "{kernel} {timing:?}: dA[{r}]/dx[{i}]: {got} vs {expected}"
                     );
                     for j in 0..latent.len() {
@@ -394,7 +424,7 @@ fn moving_instants_under_occasions_carry_gradients_and_hessians() {
                             * s;
                         let got = row.eta_hessian[j][i] * s;
                         assert!(
-                            (got - expected).abs() < 1e-4 * (1.0 + expected.abs()),
+                            (got - expected).abs() < hessian_tolerance * (1.0 + expected.abs()),
                             "{kernel} {timing:?}: d2A[{r}]/dx[{j}]dx[{i}]: {got} vs {expected}"
                         );
                     }
@@ -453,7 +483,7 @@ fn equal_occasion_draws_reproduce_the_single_level_model() {
     // at `[eta; c, c, c]` is the plain model at `eta + c`, which the single-level loops compute.
     let subject = subject(None);
     for timing in [Timing::Lag, Timing::Duration] {
-        for kernel in KERNELS {
+        for kernel in OCCASION_KERNELS {
             let occasion = plan(&document(kernel, timing));
             let mut plain_document = document(kernel, timing);
             let scientific = &mut plain_document["scientific_model"];
@@ -481,7 +511,7 @@ fn equal_occasion_draws_reproduce_the_single_level_model() {
             .map(|p| p.prediction * scale(kernel))
             .collect();
             let error = max_relative(&got, &single);
-            assert!(error < 1e-11, "{kernel} {timing:?}: {error:e}");
+            assert!(error < tolerance(kernel), "{kernel} {timing:?}: {error:e}");
         }
     }
 }
@@ -865,5 +895,66 @@ fn a_moving_boundary_over_an_absorption_history_is_refused_by_name() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("absorption history"), "{error}");
+    assert!(error.contains("issue #197"), "{error}");
+}
+
+#[test]
+fn a_generic_ode_spread_dose_runs_under_occasions_and_a_truncated_scope_refuses_its_instant() {
+    // A spread is an inflow over a window around the lagged time: with equal occasion draws it is
+    // the single-level model's spread at `eta + c`.
+    let subject = subject(None);
+    let spread = |occasions: bool| {
+        let mut document = document("generic_ode", Timing::Lag);
+        document["scientific_model"]["dose_values"]["lag_spread"] =
+            json!({"width": 0.5, "unit": {"symbol": "h"}});
+        if !occasions {
+            let scientific = &mut document["scientific_model"];
+            scientific["random_effects"].as_array_mut().unwrap().pop();
+            for parameter in scientific["individual_parameters"].as_array_mut().unwrap() {
+                match parameter["id"].as_str().unwrap() {
+                    "CL_i" => parameter["expression"] = exp_of("CL", &["ETA_CL"]),
+                    "LAG_i" => parameter["expression"] = exp_of("L0", &["ETA_T"]),
+                    _ => {}
+                }
+            }
+        }
+        plan(&document)
+    };
+    let occasion = spread(true);
+    let (c_cl, c_t) = (0.2, -0.3);
+    let got = values(
+        &occasion,
+        "generic_ode",
+        &subject,
+        &[0.12, 0.35, c_cl, c_t, c_cl, c_t, c_cl, c_t],
+    );
+    let single: Vec<f64> = simulate_subject(
+        &spread(false),
+        &subject,
+        &[0.12 + c_cl, 0.35 + c_t],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap()
+    .into_iter()
+    .map(|p| p.prediction)
+    .collect();
+    let error = max_relative(&got, &single);
+    assert!(error < 1e-6, "spread under occasions: {error:e}");
+
+    // The generic_ode's truncated scope refuses a moving instant by name too.
+    let plan = plan(&document("generic_ode", Timing::Lag));
+    let schedule = schedule(&plan, &subject);
+    let error = evaluate_subject_occasion_aware_block_elimination(
+        &plan,
+        &subject,
+        &schedule,
+        None,
+        BlockSearchDirection::TruncatedHessian,
+        1e-6,
+        200,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(error.contains("issue #197"), "{error}");
 }
