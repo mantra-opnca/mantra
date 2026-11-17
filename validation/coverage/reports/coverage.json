@@ -3,18 +3,18 @@
  "scope": "the tests `just check` runs; not the heavy or on-demand tests",
  "workspace": {
   "lines": {
-   "covered": 357541,
-   "total": 383336,
-   "percent": 93.27
+   "covered": 359211,
+   "total": 385214,
+   "percent": 93.25
   },
   "functions": {
-   "covered": 29834,
-   "total": 32350,
-   "percent": 92.22
+   "covered": 29959,
+   "total": 32490,
+   "percent": 92.21
   },
   "regions": {
-   "covered": 547957,
-   "total": 586594,
+   "covered": 550259,
+   "total": 589086,
    "percent": 93.41
   }
  },
@@ -55,9 +55,9 @@
   },
   "mantra-cli": {
    "lines": {
-    "covered": 15010,
+    "covered": 15016,
     "total": 16286,
-    "percent": 92.17
+    "percent": 92.2
    },
    "functions": {
     "covered": 913,
@@ -65,9 +65,9 @@
     "percent": 80.58
    },
    "regions": {
-    "covered": 23770,
+    "covered": 23777,
     "total": 26966,
-    "percent": 88.15
+    "percent": 88.17
    }
   },
   "mantra-data": {
@@ -106,19 +106,19 @@
   },
   "mantra-engine": {
    "lines": {
-    "covered": 96100,
-    "total": 104738,
-    "percent": 91.75
+    "covered": 97598,
+    "total": 106405,
+    "percent": 91.72
    },
    "functions": {
-    "covered": 7365,
-    "total": 7915,
-    "percent": 93.05
+    "covered": 7472,
+    "total": 8035,
+    "percent": 92.99
    },
    "regions": {
-    "covered": 145628,
-    "total": 157546,
-    "percent": 92.44
+    "covered": 147695,
+    "total": 159754,
+    "percent": 92.45
    }
   },
   "mantra-exec": {
@@ -133,9 +133,9 @@
     "percent": 99.07
    },
    "regions": {
-    "covered": 3040,
+    "covered": 3038,
     "total": 3075,
-    "percent": 98.86
+    "percent": 98.8
    }
   },
   "mantra-explore": {
@@ -293,19 +293,19 @@
   },
   "mantra-model": {
    "lines": {
-    "covered": 53078,
-    "total": 58240,
-    "percent": 91.14
+    "covered": 53244,
+    "total": 58451,
+    "percent": 91.09
    },
    "functions": {
-    "covered": 4946,
-    "total": 5403,
+    "covered": 4964,
+    "total": 5423,
     "percent": 91.54
    },
    "regions": {
-    "covered": 82329,
-    "total": 89518,
-    "percent": 91.97
+    "covered": 82559,
+    "total": 89802,
+    "percent": 91.93
    }
   },
   "mantra-plot": {
@@ -1247,9 +1247,9 @@
   },
   "crates/mantra-cli/src/progress/reporter.rs": {
    "lines": {
-    "covered": 569,
+    "covered": 568,
     "total": 585,
-    "percent": 97.26
+    "percent": 97.09
    },
    "functions": {
     "covered": 55,
@@ -1257,9 +1257,9 @@
     "percent": 98.21
    },
    "regions": {
-    "covered": 821,
+    "covered": 820,
     "total": 848,
-    "percent": 96.82
+    "percent": 96.7
    }
   },
   "crates/mantra-cli/src/progress/resolve.rs": {
@@ -1298,9 +1298,9 @@
   },
   "crates/mantra-cli/src/tuning_cli.rs": {
    "lines": {
-    "covered": 661,
+    "covered": 668,
     "total": 890,
-    "percent": 74.27
+    "percent": 75.06
    },
    "functions": {
     "covered": 56,
@@ -1308,9 +1308,9 @@
     "percent": 70.0
    },
    "regions": {
-    "covered": 972,
+    "covered": 980,
     "total": 1389,
-    "percent": 69.98
+    "percent": 70.55
    }
   },
   "crates/mantra-cli/src/vpc_cli.rs": {
@@ -1910,19 +1910,19 @@
   },
   "crates/mantra-engine/src/custom_likelihood.rs": {
    "lines": {
-    "covered": 95,
-    "total": 105,
-    "percent": 90.48
+    "covered": 104,
+    "total": 120,
+    "percent": 86.67
    },
    "functions": {
-    "covered": 7,
-    "total": 8,
-    "percent": 87.5
+    "covered": 8,
+    "total": 9,
+    "percent": 88.89
    },
    "regions": {
-    "covered": 180,
-    "total": 192,
-    "percent": 93.75
+    "covered": 196,
+    "total": 212,
+    "percent": 92.45
    }
   },
   "crates/mantra-engine/src/derived_metrics/compute.rs": {
@@ -2250,9 +2250,9 @@
   },
   "crates/mantra-engine/src/dose_events.rs": {
    "lines": {
-    "covered": 1094,
-    "total": 1189,
-    "percent": 92.01
+    "covered": 1059,
+    "total": 1142,
+    "percent": 92.73
    },
    "functions": {
     "covered": 111,
@@ -2260,9 +2260,9 @@
     "percent": 95.69
    },
    "regions": {
-    "covered": 1548,
-    "total": 1680,
-    "percent": 92.14
+    "covered": 1508,
+    "total": 1622,
+    "percent": 92.97
    }
   },
   "crates/mantra-engine/src/dose_route.rs": {
@@ -2335,19 +2335,19 @@
   },
   "crates/mantra-engine/src/generic_ode_exponential.rs": {
    "lines": {
-    "covered": 325,
-    "total": 339,
-    "percent": 95.87
+    "covered": 298,
+    "total": 312,
+    "percent": 95.51
    },
    "functions": {
-    "covered": 27,
-    "total": 28,
-    "percent": 96.43
+    "covered": 25,
+    "total": 26,
+    "percent": 96.15
    },
    "regions": {
-    "covered": 416,
-    "total": 436,
-    "percent": 95.41
+    "covered": 383,
+    "total": 401,
+    "percent": 95.51
    }
   },
   "crates/mantra-engine/src/group_chain_execution.rs": {
@@ -2556,9 +2556,9 @@
   },
   "crates/mantra-engine/src/iov_lumped.rs": {
    "lines": {
-    "covered": 2054,
-    "total": 2161,
-    "percent": 95.05
+    "covered": 2061,
+    "total": 2169,
+    "percent": 95.02
    },
    "functions": {
     "covered": 143,
@@ -2566,9 +2566,9 @@
     "percent": 95.97
    },
    "regions": {
-    "covered": 3110,
-    "total": 3307,
-    "percent": 94.04
+    "covered": 3116,
+    "total": 3313,
+    "percent": 94.05
    }
   },
   "crates/mantra-engine/src/iov_test_support.rs": {
@@ -2760,19 +2760,19 @@
   },
   "crates/mantra-engine/src/lib.rs": {
    "lines": {
-    "covered": 11440,
-    "total": 12231,
-    "percent": 93.53
+    "covered": 11651,
+    "total": 12501,
+    "percent": 93.2
    },
    "functions": {
-    "covered": 758,
-    "total": 799,
-    "percent": 94.87
+    "covered": 765,
+    "total": 813,
+    "percent": 94.1
    },
    "regions": {
-    "covered": 17206,
-    "total": 18413,
-    "percent": 93.44
+    "covered": 17503,
+    "total": 18785,
+    "percent": 93.18
    }
   },
   "crates/mantra-engine/src/likelihood_derivatives.rs": {
@@ -2811,19 +2811,19 @@
   },
   "crates/mantra-engine/src/mammillary.rs": {
    "lines": {
-    "covered": 3108,
-    "total": 3464,
-    "percent": 89.72
+    "covered": 3206,
+    "total": 3572,
+    "percent": 89.75
    },
    "functions": {
-    "covered": 195,
-    "total": 214,
-    "percent": 91.12
+    "covered": 197,
+    "total": 217,
+    "percent": 90.78
    },
    "regions": {
-    "covered": 5213,
-    "total": 5833,
-    "percent": 89.37
+    "covered": 5349,
+    "total": 5941,
+    "percent": 90.04
    }
   },
   "crates/mantra-engine/src/mammillary_exponential.rs": {
@@ -2862,19 +2862,19 @@
   },
   "crates/mantra-engine/src/matrix_exponential.rs": {
    "lines": {
-    "covered": 706,
-    "total": 766,
-    "percent": 92.17
+    "covered": 713,
+    "total": 775,
+    "percent": 92.0
    },
    "functions": {
-    "covered": 52,
-    "total": 55,
-    "percent": 94.55
+    "covered": 51,
+    "total": 54,
+    "percent": 94.44
    },
    "regions": {
-    "covered": 1269,
-    "total": 1358,
-    "percent": 93.45
+    "covered": 1272,
+    "total": 1364,
+    "percent": 93.26
    }
   },
   "crates/mantra-engine/src/matrix_exponential_lanes.rs": {
@@ -2896,19 +2896,19 @@
   },
   "crates/mantra-engine/src/michaelis_menten.rs": {
    "lines": {
-    "covered": 281,
-    "total": 307,
-    "percent": 91.53
+    "covered": 283,
+    "total": 309,
+    "percent": 91.59
    },
    "functions": {
-    "covered": 23,
-    "total": 23,
+    "covered": 22,
+    "total": 22,
     "percent": 100.0
    },
    "regions": {
-    "covered": 510,
-    "total": 545,
-    "percent": 93.58
+    "covered": 507,
+    "total": 542,
+    "percent": 93.54
    }
   },
   "crates/mantra-engine/src/mixture_classification.rs": {
@@ -2981,9 +2981,9 @@
   },
   "crates/mantra-engine/src/observation_law.rs": {
    "lines": {
-    "covered": 490,
-    "total": 544,
-    "percent": 90.07
+    "covered": 493,
+    "total": 547,
+    "percent": 90.13
    },
    "functions": {
     "covered": 47,
@@ -2991,9 +2991,9 @@
     "percent": 88.68
    },
    "regions": {
-    "covered": 839,
-    "total": 899,
-    "percent": 93.33
+    "covered": 843,
+    "total": 903,
+    "percent": 93.36
    }
   },
   "crates/mantra-engine/src/observed_lag.rs": {
@@ -3032,35 +3032,35 @@
   },
   "crates/mantra-engine/src/occasion_execution.rs": {
    "lines": {
-    "covered": 5918,
-    "total": 6333,
-    "percent": 93.45
+    "covered": 6001,
+    "total": 6430,
+    "percent": 93.33
    },
    "functions": {
-    "covered": 323,
-    "total": 340,
-    "percent": 95.0
+    "covered": 321,
+    "total": 338,
+    "percent": 94.97
    },
    "regions": {
-    "covered": 8873,
-    "total": 9453,
-    "percent": 93.86
+    "covered": 8974,
+    "total": 9593,
+    "percent": 93.55
    }
   },
   "crates/mantra-engine/src/occasion_kernel_loops.rs": {
    "lines": {
-    "covered": 423,
-    "total": 461,
-    "percent": 91.76
+    "covered": 412,
+    "total": 443,
+    "percent": 93.0
    },
    "functions": {
-    "covered": 51,
-    "total": 54,
-    "percent": 94.44
+    "covered": 50,
+    "total": 53,
+    "percent": 94.34
    },
    "regions": {
-    "covered": 604,
-    "total": 652,
+    "covered": 592,
+    "total": 639,
     "percent": 92.64
    }
   },
@@ -3083,36 +3083,36 @@
   },
   "crates/mantra-engine/src/occasions.rs": {
    "lines": {
-    "covered": 1711,
-    "total": 1825,
-    "percent": 93.75
+    "covered": 1766,
+    "total": 1880,
+    "percent": 93.94
    },
    "functions": {
-    "covered": 123,
-    "total": 132,
-    "percent": 93.18
+    "covered": 130,
+    "total": 139,
+    "percent": 93.53
    },
    "regions": {
-    "covered": 2414,
-    "total": 2528,
-    "percent": 95.49
+    "covered": 2482,
+    "total": 2598,
+    "percent": 95.54
    }
   },
   "crates/mantra-engine/src/ode.rs": {
    "lines": {
-    "covered": 13720,
-    "total": 15168,
-    "percent": 90.45
+    "covered": 14411,
+    "total": 15928,
+    "percent": 90.48
    },
    "functions": {
-    "covered": 904,
-    "total": 1027,
-    "percent": 88.02
+    "covered": 959,
+    "total": 1089,
+    "percent": 88.06
    },
    "regions": {
-    "covered": 21221,
-    "total": 23353,
-    "percent": 90.87
+    "covered": 22233,
+    "total": 24429,
+    "percent": 91.01
    }
   },
   "crates/mantra-engine/src/one_compartment_lanes.rs": {
@@ -3321,19 +3321,19 @@
   },
   "crates/mantra-engine/src/rodas4_jet.rs": {
    "lines": {
-    "covered": 776,
-    "total": 808,
-    "percent": 96.04
+    "covered": 786,
+    "total": 819,
+    "percent": 95.97
    },
    "functions": {
-    "covered": 63,
-    "total": 63,
-    "percent": 100.0
+    "covered": 64,
+    "total": 65,
+    "percent": 98.46
    },
    "regions": {
-    "covered": 1454,
-    "total": 1486,
-    "percent": 97.85
+    "covered": 1469,
+    "total": 1503,
+    "percent": 97.74
    }
   },
   "crates/mantra-engine/src/rodas4_jet_primal.rs": {
@@ -3474,19 +3474,36 @@
   },
   "crates/mantra-engine/src/staged_absorption.rs": {
    "lines": {
-    "covered": 220,
-    "total": 297,
-    "percent": 74.07
+    "covered": 236,
+    "total": 298,
+    "percent": 79.19
    },
    "functions": {
-    "covered": 14,
+    "covered": 16,
     "total": 16,
-    "percent": 87.5
+    "percent": 100.0
    },
    "regions": {
-    "covered": 398,
-    "total": 511,
-    "percent": 77.89
+    "covered": 424,
+    "total": 512,
+    "percent": 82.81
+   }
+  },
+  "crates/mantra-engine/src/state_likelihood.rs": {
+   "lines": {
+    "covered": 271,
+    "total": 313,
+    "percent": 86.58
+   },
+   "functions": {
+    "covered": 27,
+    "total": 30,
+    "percent": 90.0
+   },
+   "regions": {
+    "covered": 362,
+    "total": 404,
+    "percent": 89.6
    }
   },
   "crates/mantra-engine/src/step_test_support.rs": {
@@ -3559,19 +3576,19 @@
   },
   "crates/mantra-engine/src/switch_jumps.rs": {
    "lines": {
-    "covered": 1108,
-    "total": 1253,
-    "percent": 88.43
+    "covered": 1210,
+    "total": 1352,
+    "percent": 89.5
    },
    "functions": {
-    "covered": 113,
-    "total": 134,
-    "percent": 84.33
+    "covered": 126,
+    "total": 143,
+    "percent": 88.11
    },
    "regions": {
-    "covered": 1680,
-    "total": 1881,
-    "percent": 89.31
+    "covered": 1782,
+    "total": 1971,
+    "percent": 90.41
    }
   },
   "crates/mantra-engine/src/telemetry.rs": {
@@ -3610,9 +3627,9 @@
   },
   "crates/mantra-engine/src/transit_absorption.rs": {
    "lines": {
-    "covered": 1420,
-    "total": 1655,
-    "percent": 85.8
+    "covered": 1424,
+    "total": 1661,
+    "percent": 85.73
    },
    "functions": {
     "covered": 60,
@@ -3620,9 +3637,9 @@
     "percent": 90.91
    },
    "regions": {
-    "covered": 2219,
-    "total": 2539,
-    "percent": 87.4
+    "covered": 2229,
+    "total": 2545,
+    "percent": 87.58
    }
   },
   "crates/mantra-engine/src/unit_boundary.rs": {
@@ -3661,19 +3678,19 @@
   },
   "crates/mantra-engine/src/zero_order_elimination.rs": {
    "lines": {
-    "covered": 217,
-    "total": 237,
-    "percent": 91.56
+    "covered": 219,
+    "total": 239,
+    "percent": 91.63
    },
    "functions": {
-    "covered": 18,
-    "total": 18,
+    "covered": 17,
+    "total": 17,
     "percent": 100.0
    },
    "regions": {
-    "covered": 391,
-    "total": 418,
-    "percent": 93.54
+    "covered": 388,
+    "total": 415,
+    "percent": 93.49
    }
   },
   "crates/mantra-engine/src/zero_variance.rs": {
@@ -3722,9 +3739,9 @@
     "percent": 99.43
    },
    "regions": {
-    "covered": 1345,
+    "covered": 1343,
     "total": 1357,
-    "percent": 99.12
+    "percent": 98.97
    }
   },
   "crates/mantra-exec/src/progress.rs": {
@@ -7683,9 +7700,9 @@
     "percent": 94.23
    },
    "regions": {
-    "covered": 729,
+    "covered": 730,
     "total": 806,
-    "percent": 90.45
+    "percent": 90.57
    }
   },
   "crates/mantra-model/src/composition/rename.rs": {
@@ -8013,19 +8030,19 @@
   },
   "crates/mantra-model/src/lib.rs": {
    "lines": {
-    "covered": 25153,
-    "total": 27910,
-    "percent": 90.12
+    "covered": 25304,
+    "total": 28106,
+    "percent": 90.03
    },
    "functions": {
-    "covered": 1848,
-    "total": 2044,
+    "covered": 1866,
+    "total": 2064,
     "percent": 90.41
    },
    "regions": {
-    "covered": 37244,
-    "total": 40826,
-    "percent": 91.23
+    "covered": 37454,
+    "total": 41091,
+    "percent": 91.15
    }
   },
   "crates/mantra-model/src/linalg.rs": {
@@ -8047,9 +8064,9 @@
   },
   "crates/mantra-model/src/mammillary_backend.rs": {
    "lines": {
-    "covered": 91,
-    "total": 96,
-    "percent": 94.79
+    "covered": 106,
+    "total": 111,
+    "percent": 95.5
    },
    "functions": {
     "covered": 8,
@@ -8057,9 +8074,9 @@
     "percent": 88.89
    },
    "regions": {
-    "covered": 98,
-    "total": 103,
-    "percent": 95.15
+    "covered": 117,
+    "total": 122,
+    "percent": 95.9
    }
   },
   "crates/mantra-model/src/mbma.rs": {
@@ -11208,6 +11225,6 @@
    }
   }
  },
- "head": "e858925af7257ef95cb061328c2e26bb65e2b68f",
+ "head": "84c5f6e5d1cd7a51c644119e1039c01565317825",
  "working_tree_dirty": false
 }
