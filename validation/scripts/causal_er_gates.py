@@ -139,7 +139,7 @@ def fisher_rao(levels, curves):
 
 def interpolation_error(levels, curve, points):
     approx = np.interp(levels, points, np.interp(points, levels, curve))
-    return float(np.trapezoid(np.abs(approx - curve), levels))
+    return float(np.trapz(np.abs(approx - curve), levels))
 
 
 def gate2(binary, tier):
