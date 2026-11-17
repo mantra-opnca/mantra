@@ -73,6 +73,8 @@
   "validation/categorical_covariates/fixtures/truth_marker.model.json": "b0730d953b3712dc526f616985f32ce05874540a207c1fc05d25644ed9ae3b44",
   "validation/categorical_covariates/fixtures/truth_sex.model.json": "592f66231dac29d531161f5201ac9646f02b3bd35d11bfa3994bca6a9988e76d",
   "validation/categorical_covariates/fixtures/truth_sex_generic_ode.model.json": "668b4cc804eb86beb0bfff2756795fa6307e9d772a5e3f62273b8670a7f3efb2",
+  "validation/causal_er/fixtures/dose.model.json": "3c07cbb4bed4e7210ec9a5406dd37dd73bb291bbfc2c92952957eb72fc1c44d1",
+  "validation/causal_er/fixtures/pk.model.json": "715e7a9dccaafca927257e908ade6588ce8aaa0d389b6b95a99fecf7360bbf11",
   "validation/clocks/fixtures/delayed_input.model.json": "07ba3d0f88c57c1217269dbfcc040d33e1326eda68bd2f33401547deba753433",
   "validation/clocks/fixtures/moving_switch.model.json": "2dd1d19fd5bbd8751920f62a9bf39778bb7577641be3b632aae02890cc268e14",
   "validation/clocks/fixtures/one_value.model.json": "53defd93cadac746090d87a4f92150abd5513e3eedc5e8a45e27c0fad34892e9",

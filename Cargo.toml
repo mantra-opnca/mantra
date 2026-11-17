@@ -16,6 +16,7 @@ members = [
   "crates/mantra-fit",
   "crates/mantra-benchmark",
   "crates/mantra-frem",
+  "crates/mantra-causal-er",
   "crates/mantra-api",
   "crates/mantra-cli",
   "crates/mantra-reference",

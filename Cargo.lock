@@ -1806,6 +1806,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-authoring",
  "mantra-benchmark",
+ "mantra-causal-er",
  "mantra-data",
  "mantra-design",
  "mantra-engine",
@@ -1853,6 +1854,23 @@ dependencies = [
  "mantra-identifiability",
  "mantra-information",
  "mantra-model",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-causal-er"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-manifolds",
+ "mantra-model",
+ "mantra-reference",
  "mantra-types",
  "schemars",
  "serde",

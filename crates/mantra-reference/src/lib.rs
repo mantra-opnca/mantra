@@ -2,6 +2,7 @@
 
 use mantra_types::math;
 pub mod agq;
+pub mod causal_er;
 pub mod derived_events;
 pub mod diagnostics;
 pub mod distributions;

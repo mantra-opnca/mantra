@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod benchmark_fit_cli;
+mod causal_er_cli;
 pub mod decomposition_cli;
 pub mod figure_cli;
 mod fitted;
@@ -177,6 +178,7 @@ impl Command {
             Command::Decode { output, .. } => ("decode", output.is_none()),
             Command::Vpc { output, .. } => ("vpc", output.is_none()),
             Command::NcaCheck { output, .. } => ("nca-check", output.is_none()),
+            Command::CausalEr { output, .. } => ("causal-er", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
@@ -1369,6 +1371,25 @@ enum Command {
         held_request: Option<PathBuf>,
         #[arg(long)]
         threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The average causal exposure-response curve by the discrete-time parametric g-formula
+    /// (issue #281, `docs/causal-er.md`): per-interval exposure from a fitted popPK model, the
+    /// declared mediator transitions and discrete-time hazard fit outside the model package, and
+    /// the curve at each constant static exposure level by Monte Carlo over mediator histories,
+    /// with declared contrasts, positivity diagnostics and an optional subject bootstrap. Identified
+    /// only under the request's declared assumptions, none of which is verified.
+    CausalEr {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        /// The `mantra.causal-er-request/v1alpha1`.
+        request: PathBuf,
+        /// The popPK fit: a fit result (`estimates.json`) or a fit's run bundle, of `model`.
+        #[arg(long)]
+        fit: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -2647,6 +2668,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "causal-er-request.schema.json",
+            contract_schema::<mantra_api::causal_er::CausalErRequest>(
+                mantra_api::causal_er::CAUSAL_ER_REQUEST_SCHEMA,
+                "MANTRA causal exposure-response request",
+            )?,
+        ),
+        (
+            "causal-er-report.schema.json",
+            contract_schema::<mantra_api::causal_er::CausalErReport>(
+                mantra_api::causal_er::CAUSAL_ER_REPORT_SCHEMA,
+                "MANTRA causal exposure-response report",
+            )?,
+        ),
+        (
             "fit-benchmark-request.schema.json",
             contract_schema::<benchmark::FitBenchmarkRequest>(
                 benchmark::FIT_BENCHMARK_REQUEST_SCHEMA,
@@ -3545,7 +3580,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 94] = [
+        let cases: [(&str, &[&str]); 96] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3810,6 +3845,17 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "screening-candidate-graph.schema.json",
                 &["fixtures/screening/simple_small.candidate-graph.json"],
+            ),
+            (
+                "causal-er-request.schema.json",
+                &[
+                    "validation/causal_er/fixtures/dose.request.json",
+                    "validation/causal_er/fixtures/pk.request.json",
+                ],
+            ),
+            (
+                "causal-er-report.schema.json",
+                &["validation/causal_er/fixtures/dose.report.json"],
             ),
             (
                 "fit-benchmark-request.schema.json",
@@ -7023,6 +7069,28 @@ fn run(
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::CausalEr {
+            runtime,
+            model: source,
+            events,
+            request,
+            fit,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            causal_er_cli::run(
+                ctx,
+                &policy,
+                &source,
+                &events,
+                &request,
+                &fit,
+                output.as_deref(),
+            )?;
         }
         Command::BenchmarkFit {
             model: source,

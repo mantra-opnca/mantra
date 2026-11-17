@@ -5,6 +5,9 @@
 //! record of a subject is copied with its time, order, endpoint, nominal time and typed value
 //! unchanged, so a scenario's event ordering is preserved; only the subject id and the source row
 //! are new. Which subject stands behind each replica is returned, never lost.
+//!
+//! Bootstrap resampling (a project view, issue #288; the causal exposure-response bootstrap, issue
+//! #281) draws with [`bootstrap_indices`] and copies with [`resample_subjects`].
 
 use crate::{CanonicalEventDocument, EventRecord};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -79,6 +82,67 @@ pub fn replicate_subjects(
     let mut replicated = document.clone();
     replicated.records = records;
     Ok((replicated, lineage))
+}
+
+/// SplitMix64, the generator bootstrap draws are made with: published constants, no state beyond
+/// one word, so the draws a seed gives can be reproduced anywhere.
+fn splitmix64(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// `count` indices into `0..n` drawn with replacement, each `(x * n) >> 64` of the next SplitMix64
+/// output from `seed`: the one bootstrap draw a project view (`mantra project add-view
+/// --bootstrap-seed`) and a causal exposure-response bootstrap (issue #281) both make.
+pub fn bootstrap_indices(n: usize, seed: u64, count: usize) -> Vec<usize> {
+    let mut state = seed;
+    let n = n as u128;
+    (0..count)
+        .map(|_| ((splitmix64(&mut state) as u128 * n) >> 64) as usize)
+        .collect()
+}
+
+/// `document` with its subjects replaced by the copies `draws` name, in draw order: each draw
+/// `(source, subject)` copies every record of `source` under the id `subject`, times, orders,
+/// source rows and typed values unchanged. Every other part of the document is kept. A source not
+/// in the document, or a synthetic id that is empty or repeated, is refused by name.
+pub fn resample_subjects(
+    document: &CanonicalEventDocument,
+    draws: &[(String, String)],
+) -> Result<CanonicalEventDocument> {
+    let mut by_subject: BTreeMap<&str, Vec<&EventRecord>> = BTreeMap::new();
+    for record in &document.records {
+        by_subject
+            .entry(record.subject.0.as_str())
+            .or_default()
+            .push(record);
+    }
+    let mut ids = BTreeSet::new();
+    let mut records = Vec::new();
+    for (source, subject) in draws {
+        let Some(source_records) = by_subject.get(source.as_str()) else {
+            return Err(MantraError::Validation(format!(
+                "resample draws subject `{source}`, which is not in the data"
+            )));
+        };
+        if subject.trim().is_empty() || !ids.insert(subject.clone()) {
+            return Err(MantraError::Validation(format!(
+                "resample gives the synthetic id `{subject}` twice or empty; each draw is its own \
+subject"
+            )));
+        }
+        for record in source_records {
+            let mut copy = (*record).clone();
+            copy.subject = SubjectId(subject.clone());
+            records.push(copy);
+        }
+    }
+    let mut resampled = document.clone();
+    resampled.records = records;
+    Ok(resampled)
 }
 
 #[cfg(test)]

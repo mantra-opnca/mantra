@@ -1,0 +1,2282 @@
+{
+  "schema_version": "mantra.causal-er-report/v1alpha1",
+  "request_digest": "211f355104badfc6699ef64a19facd5ad3b838db5939c985ba993ef0e5ac0cce",
+  "request": {
+    "schema_version": "mantra.causal-er-request/v1alpha1",
+    "estimand": {
+      "target_population": "empirical_baseline",
+      "grids": [
+        {
+          "id": "unit",
+          "boundaries": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0,
+            8.0,
+            9.0,
+            10.0
+          ]
+        }
+      ],
+      "outcome": {
+        "series": "R",
+        "event_value": 1.0
+      },
+      "interventions": {
+        "kind": "constant_static",
+        "levels": [
+          0.5,
+          1.0,
+          1.5,
+          2.0,
+          2.5
+        ]
+      },
+      "contrasts": [
+        {
+          "from": 1.0,
+          "to": 2.0
+        }
+      ]
+    },
+    "exposure": {
+      "endpoint": "CP",
+      "functional": "time_weighted_average",
+      "imputation": {
+        "method": "conditional_mode"
+      }
+    },
+    "factorization": {
+      "baseline": [
+        "B0"
+      ],
+      "mediators": [
+        {
+          "id": "B",
+          "series": "B",
+          "read": "exact_at_start",
+          "transition": {
+            "parameters": [
+              {
+                "id": "KB",
+                "chart": "log_positive",
+                "start": 0.25
+              },
+              {
+                "id": "IE50",
+                "chart": "log_positive",
+                "start": 1.5
+              },
+              {
+                "id": "SIGMA_B",
+                "chart": "log_positive",
+                "start": 0.25
+              }
+            ],
+            "family": {
+              "kind": "normal",
+              "error": {
+                "kind": "proportional_normal",
+                "sigma_prop": "SIGMA_B"
+              }
+            },
+            "predictor": {
+              "op": "add",
+              "args": [
+                {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "subtract",
+                      "left": {
+                        "op": "constant",
+                        "value": 1.0
+                      },
+                      "right": {
+                        "op": "exp",
+                        "arg": {
+                          "op": "negate",
+                          "arg": {
+                            "op": "fixed",
+                            "id": "KB"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "op": "divide",
+                      "numerator": {
+                        "op": "covariate",
+                        "id": "B0"
+                      },
+                      "denominator": {
+                        "op": "add",
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": 1.0
+                          },
+                          {
+                            "op": "divide",
+                            "numerator": {
+                              "op": "covariate",
+                              "id": "exposure_lag1"
+                            },
+                            "denominator": {
+                              "op": "fixed",
+                              "id": "IE50"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "exp",
+                      "arg": {
+                        "op": "negate",
+                        "arg": {
+                          "op": "fixed",
+                          "id": "KB"
+                        }
+                      }
+                    },
+                    {
+                      "op": "covariate",
+                      "id": "B_lag1"
+                    }
+                  ]
+                }
+              ]
+            },
+            "source": {
+              "kind": "fit"
+            },
+            "simulation_floor": 0.001
+          }
+        }
+      ],
+      "hazard": {
+        "parameters": [
+          {
+            "id": "A0",
+            "chart": "real",
+            "start": -2.0
+          },
+          {
+            "id": "AE",
+            "chart": "real",
+            "start": 0.0
+          },
+          {
+            "id": "AB",
+            "chart": "real",
+            "start": 0.0
+          }
+        ],
+        "family": {
+          "kind": "bernoulli_logit"
+        },
+        "predictor": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "A0"
+            },
+            {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "AE"
+                },
+                {
+                  "op": "covariate",
+                  "id": "exposure"
+                }
+              ]
+            },
+            {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "AB"
+                },
+                {
+                  "op": "covariate",
+                  "id": "B"
+                }
+              ]
+            }
+          ]
+        },
+        "source": {
+          "kind": "fit"
+        }
+      },
+      "markov_order": 1
+    },
+    "identification": {
+      "exchangeability": {
+        "claim": "No unmeasured common cause of interval exposure and the event given the baseline biomarker and the biomarker history (the simulated DAG has none).",
+        "adjustment_set": [
+          "B",
+          "B0"
+        ]
+      },
+      "positivity": "Exposures 0.5 to 2.5 are observed at every biomarker level after the first intervals (checked by the diagnostics, not assumed verified).",
+      "consistency": "The observed event equals the potential event under the observed interval-exposure history.",
+      "no_multiple_versions_of_treatment": "Only the interval-average concentration drives the biomarker and the event (true by construction of the data-generating process).",
+      "measurement_error": "Exposure is imputed at each subject's conditional mode of the fitted popPK model; residual imputation error is ignored.",
+      "censoring": {
+        "treatment": "administrative_non_informative",
+        "note": "No censoring other than at the event in the simulated data."
+      },
+      "competing_events": {
+        "treatment": "none_defined"
+      },
+      "model_correctness": "The transition and hazard are the data-generating process's own functional forms."
+    },
+    "numerics": {
+      "seed": 1,
+      "draws_per_subject": 4,
+      "nuisance_metric": "expected_information"
+    },
+    "uncertainty": {
+      "method": "none"
+    },
+    "positivity": {
+      "bandwidth": 0.25,
+      "min_rows": 5,
+      "mediator_strata": 3
+    },
+    "outputs": {
+      "person_interval_rows": false
+    }
+  },
+  "provenance": {
+    "source_model_hash": "3c07cbb4bed4e7210ec9a5406dd37dd73bb291bbfc2c92952957eb72fc1c44d1",
+    "fitted_model_hash": "6b4b694f0f067fb924eeafb12d9df175bf54fb82426e2a483fd77cbae2bbab76",
+    "events_fingerprint": "4604e2598a38cf8c4cae5611d3c37895ef27225b3da0c31caa7a3961a754c3be",
+    "threads": 14,
+    "reduction": "OrderedLeftFold"
+  },
+  "identifying_functional": {
+    "name": "parametric_g_formula_constant_static_cumulative_risk",
+    "formula": "psi(e) = E_{L, B^e}[1 - prod_{i=1..n} (1 - q_i(e, B_i^e, L))], B^e drawn from the declared transitions with every interval's exposure set to e",
+    "factorization": [
+      {
+        "role": "transition of mediator 'B'",
+        "family": "normal",
+        "reads": [
+          "B0",
+          "B_lag1",
+          "exposure_lag1"
+        ]
+      },
+      {
+        "role": "hazard",
+        "family": "bernoulli_logit",
+        "reads": [
+          "B",
+          "exposure"
+        ]
+      }
+    ],
+    "declarations": {
+      "exchangeability": {
+        "claim": "No unmeasured common cause of interval exposure and the event given the baseline biomarker and the biomarker history (the simulated DAG has none).",
+        "adjustment_set": [
+          "B",
+          "B0"
+        ]
+      },
+      "positivity": "Exposures 0.5 to 2.5 are observed at every biomarker level after the first intervals (checked by the diagnostics, not assumed verified).",
+      "consistency": "The observed event equals the potential event under the observed interval-exposure history.",
+      "no_multiple_versions_of_treatment": "Only the interval-average concentration drives the biomarker and the event (true by construction of the data-generating process).",
+      "measurement_error": "Exposure is imputed at each subject's conditional mode of the fitted popPK model; residual imputation error is ignored.",
+      "censoring": {
+        "treatment": "administrative_non_informative",
+        "note": "No censoring other than at the event in the simulated data."
+      },
+      "competing_events": {
+        "treatment": "none_defined"
+      },
+      "model_correctness": "The transition and hazard are the data-generating process's own functional forms."
+    },
+    "status": "identified under the declared assumptions; none was verified from the data",
+    "scope": "discrete time on the declared grids; no continuous-time causal validity is claimed"
+  },
+  "monte_carlo_approximation": {
+    "estimator": "mediator_history_monte_carlo_analytic_survival",
+    "draws_per_subject": 4,
+    "key_layout": "KeyedRng(seed=1, run_id=None, replicate=draw k, subject=subject id, purpose='causal_er/mediator_history/<grid>'); one standard normal per mediator per interval 2..n, in declared order; the level is not in the key",
+    "standard_error_scope": "conditional on the fitted nuisance models and the target population's baselines: the error of the Monte Carlo integration alone",
+    "floors": [
+      {
+        "grid": "unit",
+        "mediator": "B",
+        "floor": 0.001,
+        "floored_draws": 5,
+        "total_draws": 10800
+      }
+    ]
+  },
+  "statistical_uncertainty": {
+    "method": "none"
+  },
+  "grids": [
+    {
+      "grid": "unit",
+      "boundaries": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0
+      ],
+      "table": {
+        "subjects": {
+          "requested": 60,
+          "succeeded": 60,
+          "failed": 0
+        },
+        "analysed_subjects": 60,
+        "rows": 469,
+        "events": 28,
+        "censored_subjects": 0,
+        "exposure_imputation": {
+          "requested": 469,
+          "succeeded": 469,
+          "failed": 0
+        },
+        "unconverged_modes": 0,
+        "excluded_rows": {}
+      },
+      "nuisance_fits": [
+        {
+          "role": "transition of mediator 'B'",
+          "source": "maximum_likelihood",
+          "metric": "expected_information",
+          "parameters": [
+            "KB",
+            "IE50",
+            "SIGMA_B"
+          ],
+          "estimates": [
+            0.2807119936321067,
+            1.4320620689129209,
+            0.26159748585518583
+          ],
+          "rows": 409,
+          "objective": -88.41664115731018,
+          "gradient_norm": 0.0004363171238724862,
+          "converged": true,
+          "iterations": 3,
+          "stop": "GradientTolerance",
+          "metric_spectrum": {
+            "operator": "nuisance_expected_information_given_row_features_in_declared_chart",
+            "parameters": [
+              "KB",
+              "IE50",
+              "SIGMA_B"
+            ],
+            "units": [
+              {
+                "parameter": "KB",
+                "basis": "chart_unit",
+                "unit_squared": 1.0
+              },
+              {
+                "parameter": "IE50",
+                "basis": "chart_unit",
+                "unit_squared": 1.0
+              },
+              {
+                "parameter": "SIGMA_B",
+                "basis": "chart_unit",
+                "unit_squared": 1.0
+              }
+            ],
+            "unregularized_values": [
+              [
+                70.76900410252013,
+                -9.733428575849766,
+                -33.88536153191267
+              ],
+              [
+                -9.733428575849766,
+                52.585266063823454,
+                65.78420386280922
+              ],
+              [
+                -33.885361531912665,
+                65.7842038628092,
+                817.9999999999991
+              ]
+            ],
+            "directions": [
+              {
+                "eigenvalue": 45.050474646572845,
+                "sign": "positive",
+                "vector": [
+                  0.27133206501592055,
+                  0.9599511588503248,
+                  -0.06980460669694317
+                ]
+              },
+              {
+                "eigenvalue": 71.1050123312181,
+                "sign": "positive",
+                "vector": [
+                  0.9613952477107783,
+                  -0.2668594110539449,
+                  0.06712102808414633
+                ]
+              },
+              {
+                "eigenvalue": 825.1987831885515,
+                "sign": "positive",
+                "vector": [
+                  -0.04580489246060295,
+                  0.08532190430282416,
+                  0.9952999972233558
+                ]
+              }
+            ],
+            "rank_tolerance": 8.251987831885516e-8,
+            "positive": 3,
+            "negative": 0,
+            "numerically_zero": 0,
+            "numerical_rank": 3,
+            "condition_number": 18.31720508301742,
+            "factors_unregularized": true,
+            "attempts": 1,
+            "effective_relative_ridge": 0.0,
+            "outcome": "positive_definite"
+          },
+          "covariance": {
+            "status": "available",
+            "model_based": [
+              [
+                0.0011532697865227568,
+                0.0008718327536050239,
+                0.00003171297433836425
+              ],
+              [
+                0.0008718327536050239,
+                0.04402112971060896,
+                -0.0006130414044606791
+              ],
+              [
+                0.00003171297433836425,
+                -0.0006130414044606791,
+                0.00009388942501362052
+              ]
+            ],
+            "cluster_sandwich": [
+              [
+                0.0009054374793734014,
+                -0.0015626384569682298,
+                0.00010073010052007964
+              ],
+              [
+                -0.0015626384569682298,
+                0.03900094445836858,
+                -0.0006849377948689033
+              ],
+              [
+                0.00010073010052007963,
+                -0.000684937794868903,
+                0.00012913465570863657
+              ]
+            ]
+          }
+        },
+        {
+          "role": "hazard",
+          "source": "maximum_likelihood",
+          "metric": "expected_information",
+          "parameters": [
+            "A0",
+            "AE",
+            "AB"
+          ],
+          "estimates": [
+            -0.7883152336536342,
+            -0.2810066254046536,
+            -2.3702583871018477
+          ],
+          "rows": 469,
+          "objective": 98.16605514433576,
+          "gradient_norm": 7.512810297019669e-10,
+          "converged": true,
+          "iterations": 7,
+          "stop": "GradientTolerance",
+          "metric_spectrum": {
+            "operator": "nuisance_expected_information_given_row_features_in_declared_chart",
+            "parameters": [
+              "A0",
+              "AE",
+              "AB"
+            ],
+            "units": [
+              {
+                "parameter": "A0",
+                "basis": "own_entry",
+                "unit_squared": 0.039329799103941514
+              },
+              {
+                "parameter": "AE",
+                "basis": "own_entry",
+                "unit_squared": 0.028716543905436643
+              },
+              {
+                "parameter": "AB",
+                "basis": "own_entry",
+                "unit_squared": 0.08984807951726745
+              }
+            ],
+            "unregularized_values": [
+              [
+                25.4260134245075,
+                25.56377773634852,
+                15.216728770078308
+              ],
+              [
+                25.56377773634852,
+                34.82313203472508,
+                15.481106103773463
+              ],
+              [
+                15.216728770078308,
+                15.481106103773463,
+                11.129898439374156
+              ]
+            ],
+            "directions": [
+              {
+                "eigenvalue": 0.08051359857417155,
+                "sign": "positive",
+                "vector": [
+                  0.7923708582451617,
+                  -0.27437803689838425,
+                  -0.5448532975688177
+                ]
+              },
+              {
+                "eigenvalue": 0.21854207125416125,
+                "sign": "positive",
+                "vector": [
+                  -0.14979671508269737,
+                  0.7782876454079394,
+                  -0.6097780622126373
+                ]
+              },
+              {
+                "eigenvalue": 2.700944330171667,
+                "sign": "positive",
+                "vector": [
+                  0.5913622977111908,
+                  0.5647876006722834,
+                  0.5755915209352779
+                ]
+              }
+            ],
+            "rank_tolerance": 2.700944330171667e-10,
+            "positive": 3,
+            "negative": 0,
+            "numerically_zero": 0,
+            "numerical_rank": 3,
+            "condition_number": 33.54643660205395,
+            "factors_unregularized": true,
+            "attempts": 1,
+            "effective_relative_ridge": 0.0,
+            "outcome": "positive_definite"
+          },
+          "covariance": {
+            "status": "available",
+            "model_based": [
+              [
+                0.3158274904241709,
+                -0.10452002975647257,
+                -0.2864155146296963
+              ],
+              [
+                -0.10452002975647257,
+                0.1098359934644889,
+                -0.009876974672425293
+              ],
+              [
+                -0.2864155146296963,
+                -0.009876974672425293,
+                0.4951719662646341
+              ]
+            ],
+            "cluster_sandwich": [
+              [
+                0.3599491505553766,
+                -0.11691905282750549,
+                -0.3479479222950822
+              ],
+              [
+                -0.11691905282750553,
+                0.11061977681057117,
+                0.014333987931823763
+              ],
+              [
+                -0.3479479222950825,
+                0.014333987931823803,
+                0.5698321162855279
+              ]
+            ]
+          }
+        }
+      ],
+      "curve": [
+        {
+          "level": 0.5,
+          "hazard": [
+            0.03788717144643727,
+            0.04779485030815234,
+            0.0560907189479024,
+            0.062168708793919815,
+            0.061907578074735965,
+            0.061289116010927173,
+            0.06286332665276718,
+            0.06610488535746176,
+            0.06600029333036837,
+            0.06485102770239642
+          ],
+          "cumulative_risk": [
+            0.037887171446437225,
+            0.08387121006670784,
+            0.13525753254293807,
+            0.18901745518401175,
+            0.23922342039445568,
+            0.28585074444029623,
+            0.3307445423713764,
+            0.3749855976727722,
+            0.41623673156207414,
+            0.45409437945518355
+          ],
+          "survival": [
+            0.9621128285535627,
+            0.9161287899332922,
+            0.864742467457062,
+            0.8109825448159882,
+            0.7607765796055443,
+            0.7141492555597038,
+            0.6692554576286236,
+            0.6250144023272278,
+            0.5837632684379259,
+            0.5459056205448165
+          ],
+          "acerc": 0.45409437945518355,
+          "mc_standard_error": 0.008136237905737224
+        },
+        {
+          "level": 1.0,
+          "hazard": [
+            0.033139773202616074,
+            0.04490534750232764,
+            0.05539862049474116,
+            0.06369944407829742,
+            0.06573437677666924,
+            0.06691779295751411,
+            0.06968242525873375,
+            0.0739959092282465,
+            0.07454900476316051,
+            0.07433441205774138
+          ],
+          "cumulative_risk": [
+            0.03313977320261607,
+            0.07655696767313196,
+            0.12771443776952104,
+            0.18327854316112765,
+            0.23696521912656437,
+            0.288025822612435,
+            0.3376379100143924,
+            0.38664999510119913,
+            0.43237462753788436,
+            0.47456872586891224
+          ],
+          "survival": [
+            0.9668602267973839,
+            0.9234430323268681,
+            0.8722855622304789,
+            0.8167214568388723,
+            0.7630347808734357,
+            0.711974177387565,
+            0.6623620899856075,
+            0.6133500048988009,
+            0.5676253724621156,
+            0.5254312741310878
+          ],
+          "acerc": 0.47456872586891224,
+          "mc_standard_error": 0.007829454586195779
+        },
+        {
+          "level": 1.5,
+          "hazard": [
+            0.028963615646221297,
+            0.04121926432961341,
+            0.05266809157895511,
+            0.06216010550148261,
+            0.06578263071289224,
+            0.0682840050506802,
+            0.07194256018721085,
+            0.07690569408867078,
+            0.07812261740782328,
+            0.07866377001651978
+          ],
+          "cumulative_risk": [
+            0.028963615646221307,
+            0.06898902104657174,
+            0.11802359254710361,
+            0.1728473390841943,
+            0.22725961712040482,
+            0.2800254253278197,
+            0.33182223949943457,
+            0.3832089139453442,
+            0.43139424798174786,
+            0.476122920088582
+          ],
+          "survival": [
+            0.9710363843537787,
+            0.9310109789534282,
+            0.8819764074528964,
+            0.8271526609158057,
+            0.7727403828795951,
+            0.7199745746721803,
+            0.6681777605005654,
+            0.6167910860546558,
+            0.5686057520182521,
+            0.5238770799114181
+          ],
+          "acerc": 0.476122920088582,
+          "mc_standard_error": 0.007459902361358435
+        },
+        {
+          "level": 2.0,
+          "hazard": [
+            0.025295487785319537,
+            0.03732007556067728,
+            0.04895790541393732,
+            0.058932581262032574,
+            0.06355801073081564,
+            0.06694179727256652,
+            0.07118001185599003,
+            0.07646326267802603,
+            0.07820973016574846,
+            0.07930648654491253
+          ],
+          "cumulative_risk": [
+            0.025295487785319558,
+            0.06167153383050446,
+            0.10761013012443556,
+            0.16020096864829186,
+            0.21357692449467242,
+            0.2662214985856183,
+            0.3184518610159645,
+            0.3705652553948206,
+            0.41979317692733853,
+            0.465807341534617
+          ],
+          "survival": [
+            0.9747045122146805,
+            0.9383284661694955,
+            0.8923898698755645,
+            0.8397990313517081,
+            0.7864230755053276,
+            0.7337785014143817,
+            0.6815481389840354,
+            0.6294347446051793,
+            0.5802068230726615,
+            0.534192658465383
+          ],
+          "acerc": 0.465807341534617,
+          "mc_standard_error": 0.007076177084925894
+        },
+        {
+          "level": 2.5,
+          "hazard": [
+            0.02207787670717043,
+            0.03348989980043315,
+            0.04484919546945136,
+            0.054834874384573844,
+            0.06002221942864357,
+            0.06394146605642204,
+            0.06849394560228364,
+            0.07385687310237464,
+            0.07597155760901497,
+            0.07744537745757626
+          ],
+          "cumulative_risk": [
+            0.02207787670717041,
+            0.05482839062887413,
+            0.09721857688973565,
+            0.14672248282271383,
+            0.19793809319225708,
+            0.2492231073815535,
+            0.30064677902401293,
+            0.35229882111937344,
+            0.4015056885441298,
+            0.44785630640104185
+          ],
+          "survival": [
+            0.9779221232928296,
+            0.9451716093711259,
+            0.9027814231102643,
+            0.8532775171772862,
+            0.8020619068077429,
+            0.7507768926184465,
+            0.6993532209759871,
+            0.6477011788806266,
+            0.5984943114558702,
+            0.5521436935989581
+          ],
+          "acerc": 0.44785630640104185,
+          "mc_standard_error": 0.0066884523365855104
+        }
+      ],
+      "contrasts": [
+        {
+          "from": 1.0,
+          "to": 2.0,
+          "risk_difference": -0.008761384334295524,
+          "mc_standard_error": 0.0008634649248586093
+        }
+      ],
+      "positivity": [
+        {
+          "level": 0.5,
+          "verdict": "sparse",
+          "interval_verdicts": {
+            "sparse": 8,
+            "supported": 2
+          },
+          "intervals": [
+            {
+              "interval": 1,
+              "at_risk_rows": 60,
+              "rows_within_bandwidth": 30,
+              "observed_exposure_range": [
+                0.3934357085645314,
+                1.1934060887596238
+              ],
+              "strata": [
+                {
+                  "lower": 0.5138870363784602,
+                  "upper": 0.9062501659018892,
+                  "rows_within_bandwidth": 9
+                },
+                {
+                  "lower": 0.9062501659018892,
+                  "upper": 1.1420523550641597,
+                  "rows_within_bandwidth": 10
+                },
+                {
+                  "lower": 1.1420523550641597,
+                  "upper": 1.55947274246297,
+                  "rows_within_bandwidth": 11
+                }
+              ],
+              "verdict": "supported"
+            },
+            {
+              "interval": 2,
+              "at_risk_rows": 59,
+              "rows_within_bandwidth": 26,
+              "observed_exposure_range": [
+                0.21346141633694707,
+                1.8055996085452766
+              ],
+              "strata": [
+                {
+                  "lower": 0.28753988065855185,
+                  "upper": 0.7681671676798296,
+                  "rows_within_bandwidth": 9
+                },
+                {
+                  "lower": 0.7681671676798296,
+                  "upper": 1.157029787808398,
+                  "rows_within_bandwidth": 8
+                },
+                {
+                  "lower": 1.157029787808398,
+                  "upper": 2.262682674181101,
+                  "rows_within_bandwidth": 9
+                }
+              ],
+              "verdict": "supported"
+            },
+            {
+              "interval": 3,
+              "at_risk_rows": 53,
+              "rows_within_bandwidth": 11,
+              "observed_exposure_range": [
+                0.10123714660399696,
+                2.150125037616836
+              ],
+              "strata": [
+                {
+                  "lower": 0.08880682431785519,
+                  "upper": 0.7305011317743723,
+                  "rows_within_bandwidth": 7
+                },
+                {
+                  "lower": 0.7305011317743723,
+                  "upper": 1.0711638172728697,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 1.0711638172728697,
+                  "upper": 2.1347115514792216,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 4,
+              "at_risk_rows": 50,
+              "rows_within_bandwidth": 9,
+              "observed_exposure_range": [
+                0.1746546548487563,
+                2.3024427216894487
+              ],
+              "strata": [
+                {
+                  "lower": 0.12653393685741038,
+                  "upper": 0.6404311722929803,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.6404311722929803,
+                  "upper": 0.9826104535234976,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.9826104535234976,
+                  "upper": 2.6220203106870765,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 5,
+              "at_risk_rows": 48,
+              "rows_within_bandwidth": 10,
+              "observed_exposure_range": [
+                0.16785467967794218,
+                2.4383212497689226
+              ],
+              "strata": [
+                {
+                  "lower": 0.16460648496567748,
+                  "upper": 0.6317697595705349,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.6317697595705349,
+                  "upper": 0.9822278047418295,
+                  "rows_within_bandwidth": 5
+                },
+                {
+                  "lower": 0.9822278047418295,
+                  "upper": 2.878578853269805,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 6,
+              "at_risk_rows": 46,
+              "rows_within_bandwidth": 7,
+              "observed_exposure_range": [
+                0.08236352753934445,
+                2.5196072357501573
+              ],
+              "strata": [
+                {
+                  "lower": 0.18687331980232402,
+                  "upper": 0.6165312082990869,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.6165312082990869,
+                  "upper": 0.9473974082334349,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.9473974082334349,
+                  "upper": 2.2455424107345436,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 7,
+              "at_risk_rows": 42,
+              "rows_within_bandwidth": 11,
+              "observed_exposure_range": [
+                0.04041442682289308,
+                2.568234576731337
+              ],
+              "strata": [
+                {
+                  "lower": 0.10755892220820673,
+                  "upper": 0.6317830970747331,
+                  "rows_within_bandwidth": 7
+                },
+                {
+                  "lower": 0.6317830970747331,
+                  "upper": 0.947075280717866,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.947075280717866,
+                  "upper": 2.3991902583930207,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 8,
+              "at_risk_rows": 38,
+              "rows_within_bandwidth": 12,
+              "observed_exposure_range": [
+                0.20021682000656954,
+                2.5311614817489625
+              ],
+              "strata": [
+                {
+                  "lower": 0.06747575337251482,
+                  "upper": 0.5894015278914727,
+                  "rows_within_bandwidth": 6
+                },
+                {
+                  "lower": 0.5894015278914727,
+                  "upper": 0.8886593490565784,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.8886593490565784,
+                  "upper": 2.2066386446701327,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 9,
+              "at_risk_rows": 37,
+              "rows_within_bandwidth": 11,
+              "observed_exposure_range": [
+                0.28543300861904175,
+                2.39133373511656
+              ],
+              "strata": [
+                {
+                  "lower": 0.001,
+                  "upper": 0.5892656765072446,
+                  "rows_within_bandwidth": 6
+                },
+                {
+                  "lower": 0.5892656765072446,
+                  "upper": 0.9097388274995103,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.9097388274995103,
+                  "upper": 2.193823246511255,
+                  "rows_within_bandwidth": 3
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 10,
+              "at_risk_rows": 36,
+              "rows_within_bandwidth": 11,
+              "observed_exposure_range": [
+                0.1400572775876069,
+                2.605586891754825
+              ],
+              "strata": [
+                {
+                  "lower": 0.1580752006863771,
+                  "upper": 0.5777751158944825,
+                  "rows_within_bandwidth": 7
+                },
+                {
+                  "lower": 0.5777751158944825,
+                  "upper": 0.9165290343927106,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.9165290343927106,
+                  "upper": 2.2147025196126626,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "sparse"
+            }
+          ]
+        },
+        {
+          "level": 1.0,
+          "verdict": "sparse",
+          "interval_verdicts": {
+            "sparse": 8,
+            "supported": 2
+          },
+          "intervals": [
+            {
+              "interval": 1,
+              "at_risk_rows": 60,
+              "rows_within_bandwidth": 30,
+              "observed_exposure_range": [
+                0.3934357085645314,
+                1.1934060887596238
+              ],
+              "strata": [
+                {
+                  "lower": 0.5138870363784602,
+                  "upper": 0.9062501659018892,
+                  "rows_within_bandwidth": 11
+                },
+                {
+                  "lower": 0.9062501659018892,
+                  "upper": 1.1420523550641597,
+                  "rows_within_bandwidth": 10
+                },
+                {
+                  "lower": 1.1420523550641597,
+                  "upper": 1.55947274246297,
+                  "rows_within_bandwidth": 9
+                }
+              ],
+              "verdict": "supported"
+            },
+            {
+              "interval": 2,
+              "at_risk_rows": 59,
+              "rows_within_bandwidth": 10,
+              "observed_exposure_range": [
+                0.21346141633694707,
+                1.8055996085452766
+              ],
+              "strata": [
+                {
+                  "lower": 0.2760904888859329,
+                  "upper": 0.7375799432938208,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.7375799432938208,
+                  "upper": 1.110958657421656,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 1.110958657421656,
+                  "upper": 2.1725861618834568,
+                  "rows_within_bandwidth": 4
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 3,
+              "at_risk_rows": 53,
+              "rows_within_bandwidth": 22,
+              "observed_exposure_range": [
+                0.10123714660399696,
+                2.150125037616836
+              ],
+              "strata": [
+                {
+                  "lower": 0.0804397438209577,
+                  "upper": 0.6776087025549822,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.6776087025549822,
+                  "upper": 0.9904572139515424,
+                  "rows_within_bandwidth": 9
+                },
+                {
+                  "lower": 0.9904572139515424,
+                  "upper": 1.9910520538844012,
+                  "rows_within_bandwidth": 10
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 4,
+              "at_risk_rows": 50,
+              "rows_within_bandwidth": 21,
+              "observed_exposure_range": [
+                0.1746546548487563,
+                2.3024427216894487
+              ],
+              "strata": [
+                {
+                  "lower": 0.1111284493900977,
+                  "upper": 0.5741258004007846,
+                  "rows_within_bandwidth": 9
+                },
+                {
+                  "lower": 0.5741258004007846,
+                  "upper": 0.8856627614742505,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.8856627614742505,
+                  "upper": 2.398238843447707,
+                  "rows_within_bandwidth": 9
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 5,
+              "at_risk_rows": 48,
+              "rows_within_bandwidth": 15,
+              "observed_exposure_range": [
+                0.16785467967794218,
+                2.4383212497689226
+              ],
+              "strata": [
+                {
+                  "lower": 0.1405013167651829,
+                  "upper": 0.5458781034105331,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.5458781034105331,
+                  "upper": 0.8556236641798669,
+                  "rows_within_bandwidth": 5
+                },
+                {
+                  "lower": 0.8556236641798669,
+                  "upper": 2.589633944274972,
+                  "rows_within_bandwidth": 8
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 6,
+              "at_risk_rows": 46,
+              "rows_within_bandwidth": 18,
+              "observed_exposure_range": [
+                0.08236352753934445,
+                2.5196072357501573
+              ],
+              "strata": [
+                {
+                  "lower": 0.15930836181140917,
+                  "upper": 0.5247132991603096,
+                  "rows_within_bandwidth": 6
+                },
+                {
+                  "lower": 0.5247132991603096,
+                  "upper": 0.8024801791921617,
+                  "rows_within_bandwidth": 5
+                },
+                {
+                  "lower": 0.8024801791921617,
+                  "upper": 1.9986599465721346,
+                  "rows_within_bandwidth": 7
+                }
+              ],
+              "verdict": "supported"
+            },
+            {
+              "interval": 7,
+              "at_risk_rows": 42,
+              "rows_within_bandwidth": 12,
+              "observed_exposure_range": [
+                0.04041442682289308,
+                2.568234576731337
+              ],
+              "strata": [
+                {
+                  "lower": 0.08966615847048243,
+                  "upper": 0.5295311691278985,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.5295311691278985,
+                  "upper": 0.7979641852233337,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.7979641852233337,
+                  "upper": 2.1120922329139735,
+                  "rows_within_bandwidth": 7
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 8,
+              "at_risk_rows": 38,
+              "rows_within_bandwidth": 14,
+              "observed_exposure_range": [
+                0.20021682000656954,
+                2.5311614817489625
+              ],
+              "strata": [
+                {
+                  "lower": 0.05509464810341627,
+                  "upper": 0.4914705133786768,
+                  "rows_within_bandwidth": 5
+                },
+                {
+                  "lower": 0.4914705133786768,
+                  "upper": 0.7391087778133087,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.7391087778133087,
+                  "upper": 1.897201098566359,
+                  "rows_within_bandwidth": 7
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 9,
+              "at_risk_rows": 37,
+              "rows_within_bandwidth": 16,
+              "observed_exposure_range": [
+                0.28543300861904175,
+                2.39133373511656
+              ],
+              "strata": [
+                {
+                  "lower": 0.001,
+                  "upper": 0.4804025747355584,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.4804025747355584,
+                  "upper": 0.7491965789110491,
+                  "rows_within_bandwidth": 5
+                },
+                {
+                  "lower": 0.7491965789110491,
+                  "upper": 1.8176925407025566,
+                  "rows_within_bandwidth": 8
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 10,
+              "at_risk_rows": 36,
+              "rows_within_bandwidth": 11,
+              "observed_exposure_range": [
+                0.1400572775876069,
+                2.605586891754825
+              ],
+              "strata": [
+                {
+                  "lower": 0.12572568904329415,
+                  "upper": 0.4684376428005584,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.4684376428005584,
+                  "upper": 0.7525377166326664,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.7525377166326664,
+                  "upper": 1.8241192452013713,
+                  "rows_within_bandwidth": 5
+                }
+              ],
+              "verdict": "sparse"
+            }
+          ]
+        },
+        {
+          "level": 1.5,
+          "verdict": "extrapolation_dominated",
+          "interval_verdicts": {
+            "extrapolation_dominated": 1,
+            "sparse": 5,
+            "unsupported": 4
+          },
+          "intervals": [
+            {
+              "interval": 1,
+              "at_risk_rows": 60,
+              "rows_within_bandwidth": 0,
+              "observed_exposure_range": [
+                0.3934357085645314,
+                1.1934060887596238
+              ],
+              "strata": [
+                {
+                  "lower": 0.5138870363784602,
+                  "upper": 0.9062501659018892,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.9062501659018892,
+                  "upper": 1.1420523550641597,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 1.1420523550641597,
+                  "upper": 1.55947274246297,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 2,
+              "at_risk_rows": 59,
+              "rows_within_bandwidth": 18,
+              "observed_exposure_range": [
+                0.21346141633694707,
+                1.8055996085452766
+              ],
+              "strata": [
+                {
+                  "lower": 0.2685459911788289,
+                  "upper": 0.7174247028382711,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.7174247028382711,
+                  "upper": 1.080600403946767,
+                  "rows_within_bandwidth": 6
+                },
+                {
+                  "lower": 1.080600403946767,
+                  "upper": 2.1132176867760517,
+                  "rows_within_bandwidth": 8
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 3,
+              "at_risk_rows": 53,
+              "rows_within_bandwidth": 4,
+              "observed_exposure_range": [
+                0.10123714660399696,
+                2.150125037616836
+              ],
+              "strata": [
+                {
+                  "lower": 0.07492631386086473,
+                  "upper": 0.6390824862815659,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.6390824862815659,
+                  "upper": 0.9407045003534764,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.9407045003534764,
+                  "upper": 1.8963886192031063,
+                  "rows_within_bandwidth": 3
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 4,
+              "at_risk_rows": 50,
+              "rows_within_bandwidth": 4,
+              "observed_exposure_range": [
+                0.1746546548487563,
+                2.3024427216894487
+              ],
+              "strata": [
+                {
+                  "lower": 0.10097710972226331,
+                  "upper": 0.5303584925956311,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.5303584925956311,
+                  "upper": 0.8215431709551249,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.8215431709551249,
+                  "upper": 2.2507795897153455,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 5,
+              "at_risk_rows": 48,
+              "rows_within_bandwidth": 5,
+              "observed_exposure_range": [
+                0.16785467967794218,
+                2.4383212497689226
+              ],
+              "strata": [
+                {
+                  "lower": 0.12461738250651677,
+                  "upper": 0.48847934712167534,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.48847934712167534,
+                  "upper": 0.7789610122515053,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.7789610122515053,
+                  "upper": 2.399235690229351,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 6,
+              "at_risk_rows": 46,
+              "rows_within_bandwidth": 4,
+              "observed_exposure_range": [
+                0.08236352753934445,
+                2.5196072357501573
+              ],
+              "strata": [
+                {
+                  "lower": 0.13405046573643148,
+                  "upper": 0.45887957780453487,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.45887957780453487,
+                  "upper": 0.7111648148306401,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.7111648148306401,
+                  "upper": 1.8359784503155459,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 7,
+              "at_risk_rows": 42,
+              "rows_within_bandwidth": 6,
+              "observed_exposure_range": [
+                0.04041442682289308,
+                2.568234576731337
+              ],
+              "strata": [
+                {
+                  "lower": 0.0778758452666099,
+                  "upper": 0.4634532559369982,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.4634532559369982,
+                  "upper": 0.7008803840821484,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.7008803840821484,
+                  "upper": 1.922910970017477,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 8,
+              "at_risk_rows": 38,
+              "rows_within_bandwidth": 3,
+              "observed_exposure_range": [
+                0.20021682000656954,
+                2.5311614817489625
+              ],
+              "strata": [
+                {
+                  "lower": 0.046936204216683625,
+                  "upper": 0.4225846225656245,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.4225846225656245,
+                  "upper": 0.633725325899197,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.633725325899197,
+                  "upper": 1.693299362698178,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 9,
+              "at_risk_rows": 37,
+              "rows_within_bandwidth": 5,
+              "observed_exposure_range": [
+                0.28543300861904175,
+                2.39133373511656
+              ],
+              "strata": [
+                {
+                  "lower": 0.001,
+                  "upper": 0.4099586143895466,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.4099586143895466,
+                  "upper": 0.6358528025622593,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.6358528025622593,
+                  "upper": 1.5698438074334606,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 10,
+              "at_risk_rows": 36,
+              "rows_within_bandwidth": 6,
+              "observed_exposure_range": [
+                0.1400572775876069,
+                2.605586891754825
+              ],
+              "strata": [
+                {
+                  "lower": 0.10440920155957925,
+                  "upper": 0.39847749757537926,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.39847749757537926,
+                  "upper": 0.6361479677108121,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.6361479677108121,
+                  "upper": 1.566747091575153,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "sparse"
+            }
+          ]
+        },
+        {
+          "level": 2.0,
+          "verdict": "extrapolation_dominated",
+          "interval_verdicts": {
+            "extrapolation_dominated": 2,
+            "sparse": 5,
+            "unsupported": 3
+          },
+          "intervals": [
+            {
+              "interval": 1,
+              "at_risk_rows": 60,
+              "rows_within_bandwidth": 0,
+              "observed_exposure_range": [
+                0.3934357085645314,
+                1.1934060887596238
+              ],
+              "strata": [
+                {
+                  "lower": 0.5138870363784602,
+                  "upper": 0.9062501659018892,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.9062501659018892,
+                  "upper": 1.1420523550641597,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 1.1420523550641597,
+                  "upper": 1.55947274246297,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 2,
+              "at_risk_rows": 59,
+              "rows_within_bandwidth": 3,
+              "observed_exposure_range": [
+                0.21346141633694707,
+                1.8055996085452766
+              ],
+              "strata": [
+                {
+                  "lower": 0.2631997339334696,
+                  "upper": 0.70314209523459,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.70314209523459,
+                  "upper": 1.0590876354500982,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 1.0590876354500982,
+                  "upper": 2.071147405557724,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 3,
+              "at_risk_rows": 53,
+              "rows_within_bandwidth": 13,
+              "observed_exposure_range": [
+                0.10123714660399696,
+                2.150125037616836
+              ],
+              "strata": [
+                {
+                  "lower": 0.07101933210869685,
+                  "upper": 0.6131263462080104,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.6131263462080104,
+                  "upper": 0.905700353284444,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.905700353284444,
+                  "upper": 1.8293072715530285,
+                  "rows_within_bandwidth": 7
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 4,
+              "at_risk_rows": 50,
+              "rows_within_bandwidth": 13,
+              "observed_exposure_range": [
+                0.1746546548487563,
+                2.3024427216894487
+              ],
+              "strata": [
+                {
+                  "lower": 0.09378356611522384,
+                  "upper": 0.49821261136869155,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.49821261136869155,
+                  "upper": 0.7795551699231428,
+                  "rows_within_bandwidth": 3
+                },
+                {
+                  "lower": 0.7795551699231428,
+                  "upper": 2.146285541964549,
+                  "rows_within_bandwidth": 10
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 5,
+              "at_risk_rows": 48,
+              "rows_within_bandwidth": 13,
+              "observed_exposure_range": [
+                0.16785467967794218,
+                2.4383212497689226
+              ],
+              "strata": [
+                {
+                  "lower": 0.1133615505198172,
+                  "upper": 0.4512455292326071,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.4512455292326071,
+                  "upper": 0.725504744896209,
+                  "rows_within_bandwidth": 6
+                },
+                {
+                  "lower": 0.725504744896209,
+                  "upper": 2.2643137796246653,
+                  "rows_within_bandwidth": 5
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 6,
+              "at_risk_rows": 46,
+              "rows_within_bandwidth": 10,
+              "observed_exposure_range": [
+                0.08236352753934445,
+                2.5196072357501573
+              ],
+              "strata": [
+                {
+                  "lower": 0.11615196339263355,
+                  "upper": 0.4153754335208514,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.4153754335208514,
+                  "upper": 0.6522576639056678,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.6522576639056678,
+                  "upper": 1.7206974651773685,
+                  "rows_within_bandwidth": 8
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 7,
+              "at_risk_rows": 42,
+              "rows_within_bandwidth": 9,
+              "observed_exposure_range": [
+                0.04041442682289308,
+                2.568234576731337
+              ],
+              "strata": [
+                {
+                  "lower": 0.06952087587853467,
+                  "upper": 0.41203608501810235,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.41203608501810235,
+                  "upper": 0.6278943032649084,
+                  "rows_within_bandwidth": 4
+                },
+                {
+                  "lower": 0.6278943032649084,
+                  "upper": 1.7888514558242063,
+                  "rows_within_bandwidth": 3
+                }
+              ],
+              "verdict": "sparse"
+            },
+            {
+              "interval": 8,
+              "at_risk_rows": 38,
+              "rows_within_bandwidth": 7,
+              "observed_exposure_range": [
+                0.20021682000656954,
+                2.5311614817489625
+              ],
+              "strata": [
+                {
+                  "lower": 0.04115488630346717,
+                  "upper": 0.3707772883453339,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.3707772883453339,
+                  "upper": 0.567839295206235,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.567839295206235,
+                  "upper": 1.548808480064585,
+                  "rows_within_bandwidth": 6
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 9,
+              "at_risk_rows": 37,
+              "rows_within_bandwidth": 4,
+              "observed_exposure_range": [
+                0.28543300861904175,
+                2.39133373511656
+              ],
+              "strata": [
+                {
+                  "lower": 0.001,
+                  "upper": 0.358006703981003,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.358006703981003,
+                  "upper": 0.5636798250894893,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.5636798250894893,
+                  "upper": 1.3942107649917743,
+                  "rows_within_bandwidth": 3
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 10,
+              "at_risk_rows": 36,
+              "rows_within_bandwidth": 4,
+              "observed_exposure_range": [
+                0.1400572775876069,
+                2.605586891754825
+              ],
+              "strata": [
+                {
+                  "lower": 0.0893036994996993,
+                  "upper": 0.3491815154815734,
+                  "rows_within_bandwidth": 2
+                },
+                {
+                  "lower": 0.3491815154815734,
+                  "upper": 0.5554256690854518,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.5554256690854518,
+                  "upper": 1.3843654679738588,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "sparse"
+            }
+          ]
+        },
+        {
+          "level": 2.5,
+          "verdict": "extrapolation_dominated",
+          "interval_verdicts": {
+            "extrapolation_dominated": 6,
+            "unsupported": 4
+          },
+          "intervals": [
+            {
+              "interval": 1,
+              "at_risk_rows": 60,
+              "rows_within_bandwidth": 0,
+              "observed_exposure_range": [
+                0.3934357085645314,
+                1.1934060887596238
+              ],
+              "strata": [
+                {
+                  "lower": 0.5138870363784602,
+                  "upper": 0.9062501659018892,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.9062501659018892,
+                  "upper": 1.1420523550641597,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 1.1420523550641597,
+                  "upper": 1.55947274246297,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 2,
+              "at_risk_rows": 59,
+              "rows_within_bandwidth": 0,
+              "observed_exposure_range": [
+                0.21346141633694707,
+                1.8055996085452766
+              ],
+              "strata": [
+                {
+                  "lower": 0.25921313407694635,
+                  "upper": 0.6924918330398484,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.6924918330398484,
+                  "upper": 1.04304598315649,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 1.04304598315649,
+                  "upper": 2.0397764165888597,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 3,
+              "at_risk_rows": 53,
+              "rows_within_bandwidth": 0,
+              "observed_exposure_range": [
+                0.10123714660399696,
+                2.150125037616836
+              ],
+              "strata": [
+                {
+                  "lower": 0.06810597194329304,
+                  "upper": 0.5936911914886126,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.5936911914886126,
+                  "upper": 0.8765872478388707,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.8765872478388707,
+                  "upper": 1.779286017684386,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 4,
+              "at_risk_rows": 50,
+              "rows_within_bandwidth": 1,
+              "observed_exposure_range": [
+                0.1746546548487563,
+                2.3024427216894487
+              ],
+              "strata": [
+                {
+                  "lower": 0.08841948081300416,
+                  "upper": 0.4733861972596187,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.4733861972596187,
+                  "upper": 0.7479472743823642,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.7479472743823642,
+                  "upper": 2.0683663666138936,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 5,
+              "at_risk_rows": 48,
+              "rows_within_bandwidth": 3,
+              "observed_exposure_range": [
+                0.16785467967794218,
+                2.4383212497689226
+              ],
+              "strata": [
+                {
+                  "lower": 0.1049682959262083,
+                  "upper": 0.4199551147790032,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.4199551147790032,
+                  "upper": 0.6839257288836149,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.6839257288836149,
+                  "upper": 2.1637051398280334,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 6,
+              "at_risk_rows": 46,
+              "rows_within_bandwidth": 5,
+              "observed_exposure_range": [
+                0.08236352753934445,
+                2.5196072357501573
+              ],
+              "strata": [
+                {
+                  "lower": 0.1028053989455704,
+                  "upper": 0.3832049861849552,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.3832049861849552,
+                  "upper": 0.6054085683371453,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.6054085683371453,
+                  "upper": 1.6347346807994474,
+                  "rows_within_bandwidth": 4
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 7,
+              "at_risk_rows": 42,
+              "rows_within_bandwidth": 2,
+              "observed_exposure_range": [
+                0.04041442682289308,
+                2.568234576731337
+              ],
+              "strata": [
+                {
+                  "lower": 0.0632907380016734,
+                  "upper": 0.37151312668852277,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.37151312668852277,
+                  "upper": 0.5732972624182061,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.5732972624182061,
+                  "upper": 1.6888858882278504,
+                  "rows_within_bandwidth": 1
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 8,
+              "at_risk_rows": 38,
+              "rows_within_bandwidth": 1,
+              "observed_exposure_range": [
+                0.20021682000656954,
+                2.5311614817489625
+              ],
+              "strata": [
+                {
+                  "lower": 0.03684387018404081,
+                  "upper": 0.33259061056805755,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.33259061056805755,
+                  "upper": 0.5166849150777931,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.5166849150777931,
+                  "upper": 1.441064444276556,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "unsupported"
+            },
+            {
+              "interval": 9,
+              "at_risk_rows": 37,
+              "rows_within_bandwidth": 1,
+              "observed_exposure_range": [
+                0.28543300861904175,
+                2.39133373511656
+              ],
+              "strata": [
+                {
+                  "lower": 0.001,
+                  "upper": 0.3188678917038865,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.3188678917038865,
+                  "upper": 0.5069291755081782,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.5069291755081782,
+                  "upper": 1.2632446274370304,
+                  "rows_within_bandwidth": 0
+                }
+              ],
+              "verdict": "extrapolation_dominated"
+            },
+            {
+              "interval": 10,
+              "at_risk_rows": 36,
+              "rows_within_bandwidth": 3,
+              "observed_exposure_range": [
+                0.1400572775876069,
+                2.605586891754825
+              ],
+              "strata": [
+                {
+                  "lower": 0.07803982094299464,
+                  "upper": 0.311003106346083,
+                  "rows_within_bandwidth": 1
+                },
+                {
+                  "lower": 0.311003106346083,
+                  "upper": 0.4911422885281061,
+                  "rows_within_bandwidth": 0
+                },
+                {
+                  "lower": 0.4911422885281061,
+                  "upper": 1.2483670449438917,
+                  "rows_within_bandwidth": 2
+                }
+              ],
+              "verdict": "unsupported"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "failures": {
+    "subjects": [],
+    "trajectories": {
+      "requested": 60,
+      "succeeded": 60,
+      "failed": 0
+    }
+  }
+}

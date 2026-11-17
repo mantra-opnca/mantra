@@ -1,0 +1,325 @@
+"""The independent data-generating process of the causal exposure-response study (issue #281).
+
+A NumPy transcription of the discrete-time process of Braniff (2026), Supporting Information A, and
+of `sim_step` in the paper's supplementary code (`functions.R`): per interval, in order, biomarker,
+dose, PK, outcome. Nothing here calls MANTRA: the truth this process produces is the interventional
+risk computed from the process's own hazards, and the observed data it writes are what MANTRA is
+then asked to analyse.
+
+Two deliberate deviations from the paper's code, both stated in the study README:
+
+* Concentrations are generated at the observation times the fit reads (`t_i + k / 2.001`, the
+  paper's own data times, chosen there to avoid a tie with the next dose), where the paper's code
+  generated them at `t_i + k / 2` and recorded them at the shifted times.
+* NumPy's generator is not R's, so a replicate is never the paper's replicate; the paper's tables are
+  matched in distribution only.
+"""
+
+from dataclasses import dataclass, field, replace
+
+import numpy as np
+
+# Parameters of SI Tables S1-S4, and the derived PK targets of `run_dose.R` / `run_pk.R`.
+COMMON = {
+    "hl_targ": 1.0,
+    "cl_targ": 10.0,
+    "ss_hl": 4.0,
+    "a_frac": 0.5,
+    "a_low": 10.0,
+    "a_high": 20.0,
+    "b0_lmu": 0.0,
+    "b0_lsd": 0.25,
+    "v0_lsd": 0.1,
+    "c_sd": 0.05,
+}
+
+SCENARIOS = {
+    "dose": {
+        **COMMON,
+        "ie50": 1.5,
+        "kb": 0.25,
+        "b_sd": 0.25,
+        "gamma_0": -3.0,
+        "gamma_b": 4.0,
+        "cl0_lsd": 0.2,
+        "phi_b": 0.0,
+        "alpha_0": -3.5,
+        "alpha_b": 3.0,
+        "alpha_e": 0.25,
+    },
+    "pk": {
+        **COMMON,
+        "ie50": 5.0,
+        "kb": 0.15,
+        "b_sd": 0.2,
+        "gamma_0": -4.0,
+        "gamma_b": 0.0,
+        "cl0_lsd": 0.1,
+        "phi_b": 1.0,
+        "alpha_0": -2.0,
+        "alpha_b": -4.0,
+        "alpha_e": -0.5,
+    },
+}
+
+N_INTERVALS = 10
+EXPOSURE_LEVELS = (0.5, 1.0, 1.5, 2.0, 2.5)
+EVALUATION_LEVELS = (1.0, 2.0)
+OBSERVATION_OFFSETS = tuple(k / 2.001 for k in range(3))
+BIOMARKER_FLOOR = 0.001
+
+
+def derived(param):
+    k = np.log(2.0) / param["hl_targ"]
+    v = param["cl_targ"] / k
+    e_ref = (param["a_frac"] * param["a_low"] + (1 - param["a_frac"]) * param["a_high"]) / param[
+        "cl_targ"
+    ]
+    return {"v0_median": v, "cl0_median": param["cl_targ"], "e_ref": e_ref}
+
+
+@dataclass
+class Population:
+    """One simulated population: baseline draws and, per arm of `interventions`, the trajectories.
+
+    Arrays are `[arm][subject, interval]`; arm 0 is the natural course (`None`).
+    """
+
+    scenario: str
+    interventions: tuple
+    b0: np.ndarray
+    v0: np.ndarray
+    cl0: np.ndarray
+    dose: np.ndarray
+    biomarker: list = field(default_factory=list)
+    interrupted: list = field(default_factory=list)
+    given: list = field(default_factory=list)
+    clearance: list = field(default_factory=list)
+    exposure: list = field(default_factory=list)
+    hazard: list = field(default_factory=list)
+    event: list = field(default_factory=list)
+    # Natural course only: true concentrations at the observation offsets and their observations.
+    concentration_true: np.ndarray = None
+    concentration_observed: np.ndarray = None
+
+
+def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=None):
+    """Simulates `n` subjects under every arm of `interventions` from shared baseline draws."""
+    p = dict(SCENARIOS[scenario]) if param is None else dict(param)
+    d = derived(p)
+    b0_med = np.exp(p["b0_lmu"])
+    b0 = np.exp(rng.normal(p["b0_lmu"], p["b0_lsd"], n))
+    v0 = np.exp(rng.normal(np.log(d["v0_median"]), p["v0_lsd"], n))
+    cl0 = np.exp(rng.normal(np.log(d["cl0_median"]), p["cl0_lsd"], n))
+    n_low = int(round(n * p["a_frac"]))
+    dose = rng.permutation(np.r_[np.full(n_low, p["a_low"]), np.full(n - n_low, p["a_high"])])
+    pop = Population(scenario, tuple(interventions), b0, v0, cl0, dose)
+    offsets = np.asarray(OBSERVATION_OFFSETS)
+    for arm, level in enumerate(interventions):
+        b = np.empty((n, N_INTERVALS))
+        interrupted = np.zeros((n, N_INTERVALS), dtype=bool)
+        given = np.empty((n, N_INTERVALS))
+        clearance = np.empty((n, N_INTERVALS))
+        exposure = np.empty((n, N_INTERVALS))
+        hazard = np.empty((n, N_INTERVALS))
+        event = np.zeros((n, N_INTERVALS), dtype=bool)
+        if level is None:
+            c_true = np.empty((n, N_INTERVALS, offsets.size))
+            c_obs = np.empty((n, N_INTERVALS, offsets.size))
+        residual = np.zeros(n)
+        for i in range(N_INTERVALS):
+            # Biomarker (P_B): baseline at interval 1, then the indirect-response recursion.
+            if i == 0:
+                b[:, i] = b0
+            else:
+                setpoint = b0 / (1.0 + exposure[:, i - 1] / p["ie50"])
+                mu = setpoint - (setpoint - b[:, i - 1]) * np.exp(-p["kb"])
+                b[:, i] = np.maximum(rng.normal(mu, p["b_sd"] * mu), BIOMARKER_FLOOR)
+            # Dose interruption: none at interval 1.
+            if i > 0:
+                pi = 1.0 / (1.0 + np.exp(-(p["gamma_0"] + p["gamma_b"] * (b0_med - b[:, i]))))
+                interrupted[:, i] = rng.random(n) < pi
+            given[:, i] = np.where(interrupted[:, i], 0.0, dose)
+            # PK: one-compartment IV bolus at the interval start, clearance constant in the interval.
+            clearance[:, i] = cl0 * 2.0 ** (-(b0_med - b[:, i]) * p["phi_b"])
+            k = clearance[:, i] / v0
+            c_start = residual + given[:, i] / v0
+            if level is None:
+                c_true[:, i, :] = c_start[:, None] * np.exp(-k[:, None] * offsets[None, :])
+                c_obs[:, i, :] = rng.normal(c_true[:, i, :], p["c_sd"] * c_true[:, i, :])
+                exposure[:, i] = c_start * v0 / clearance[:, i] * (1.0 - np.exp(-k))
+            else:
+                exposure[:, i] = level
+            residual = c_start * np.exp(-k)
+            # Outcome (P_R).
+            hazard[:, i] = 1.0 / (
+                1.0
+                + np.exp(
+                    -(
+                        p["alpha_0"]
+                        + p["alpha_e"] * (exposure[:, i] - d["e_ref"])
+                        + p["alpha_b"] * (b0_med - b[:, i])
+                    )
+                )
+            )
+            event[:, i] = rng.random(n) < hazard[:, i]
+        pop.biomarker.append(b)
+        pop.interrupted.append(interrupted)
+        pop.given.append(given)
+        pop.clearance.append(clearance)
+        pop.exposure.append(exposure)
+        pop.hazard.append(hazard)
+        pop.event.append(event)
+        if level is None:
+            pop.concentration_true = c_true
+            pop.concentration_observed = c_obs
+    return pop
+
+
+def subset(pop, index):
+    """The subjects `index` of `pop`, in that order."""
+    pick = lambda arrays: [a[index] for a in arrays]
+    return replace(
+        pop,
+        b0=pop.b0[index],
+        v0=pop.v0[index],
+        cl0=pop.cl0[index],
+        dose=pop.dose[index],
+        biomarker=pick(pop.biomarker),
+        interrupted=pick(pop.interrupted),
+        given=pick(pop.given),
+        clearance=pick(pop.clearance),
+        exposure=pick(pop.exposure),
+        hazard=pick(pop.hazard),
+        event=pick(pop.event),
+        concentration_true=pop.concentration_true[index],
+        concentration_observed=pop.concentration_observed[index],
+    )
+
+
+def sample_trial(pop, n, rng):
+    """`n` subjects drawn without replacement, stratified by assigned dose, as `sample_trial` does."""
+    p = SCENARIOS[pop.scenario]
+    n_low = int(round(n * p["a_frac"]))
+    low = np.flatnonzero(pop.dose == p["a_low"])
+    high = np.flatnonzero(pop.dose == p["a_high"])
+    index = np.r_[rng.choice(low, n_low, replace=False), rng.choice(high, n - n_low, replace=False)]
+    return subset(pop, index)
+
+
+def followed(pop):
+    """Per subject, the number of natural-course intervals observed: censored at the first event."""
+    event = pop.event[0]
+    first = np.where(event.any(axis=1), event.argmax(axis=1) + 1, N_INTERVALS)
+    return first
+
+
+def truth(pop):
+    """Per intervention level: the within-sample interventional cumulative risk by interval.
+
+    Each subject's risk under the intervention is `1 - prod(1 - Pr)` over its own counterfactual
+    hazards; the sample ACERC is their mean (SI E).
+    """
+    out = {}
+    for arm, level in enumerate(pop.interventions):
+        if level is None:
+            continue
+        survival = np.cumprod(1.0 - pop.hazard[arm], axis=1)
+        out[level] = (1.0 - survival).mean(axis=0)
+    return out
+
+
+def subject_ids(n):
+    return [f"S{j + 1:04d}" for j in range(n)]
+
+
+def events_document(pop, observations=(0, 1, 2), missing_biomarker=None, follow=None,
+                    events=True):
+    """The observed natural course as a `mantra.events/v1alpha5` document.
+
+    Per observed interval `i` (starting at `t = i - 1`): a dose record unless interrupted, the
+    concentration observations at `observations` (indices into `OBSERVATION_OFFSETS`), the biomarker
+    `B` and the event indicator `R` as series records at the interval start, and per subject the
+    baseline biomarker `B0` and assigned dose `ARM` as covariates. Records after a subject's first
+    event are not written. `missing_biomarker[j, i]` drops a biomarker record, `follow[j]` ends a
+    subject's follow-up earlier (administrative censoring), and `events=False` writes every event
+    indicator as 0 (a data set the hazard cannot be fit to).
+    """
+    n = pop.b0.size
+    n_obs = followed(pop) if follow is None else np.minimum(followed(pop), follow)
+    records = []
+    row = 0
+    orders = {}
+
+    def add(record):
+        # Every record sharing a timestamp carries an explicit, distinct order: series values, then
+        # the dose, then the observation at the dose instant (which reads the post-dose state).
+        nonlocal row
+        record["source_row"] = row
+        row += 1
+        if record.pop("ordered", False):
+            key = (record["subject"], record["time"])
+            record["order"] = orders.get(key, 0)
+            orders[key] = record["order"] + 1
+        else:
+            record["order"] = None
+        records.append(record)
+
+    for j, sid in enumerate(subject_ids(n)):
+        add({"subject": sid, "time": 0.0, "ordered": True, "kind": "covariate_value",
+             "covariate": "B0", "value": float(pop.b0[j])})
+        add({"subject": sid, "time": 0.0, "ordered": True, "kind": "covariate_value",
+             "covariate": "ARM", "value": float(pop.dose[j])})
+        for i in range(int(n_obs[j])):
+            t = float(i)
+            if i == 0 or missing_biomarker is None or not missing_biomarker[j, i]:
+                add({"subject": sid, "time": t, "ordered": True, "kind": "series_event",
+                     "series": "B", "value": float(pop.biomarker[0][j, i])})
+            add({"subject": sid, "time": t, "ordered": True, "kind": "series_event",
+                 "series": "R", "value": float(pop.event[0][j, i]) if events else 0.0})
+            if not pop.interrupted[0][j, i]:
+                add({"subject": sid, "time": t, "ordered": True, "kind": "dose",
+                     "administration": "iv", "amount": float(pop.given[0][j, i])})
+            for k in observations:
+                offset = OBSERVATION_OFFSETS[k]
+                add({"subject": sid, "time": t + offset, "ordered": k == 0,
+                     "kind": "observation",
+                     "value": float(pop.concentration_observed[j, i, k])})
+    return {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [
+            {"id": "B", "value": {"type": "numeric", "unit": "1", "lower": 0.0},
+             "missingness": {"policy": "forbidden"}},
+            {"id": "R", "value": {"type": "numeric", "unit": "1", "lower": 0.0, "upper": 1.0},
+             "missingness": {"policy": "forbidden"}},
+        ],
+        "covariates": [
+            {"id": "B0", "value": {"type": "numeric", "unit": "1", "lower": 0.0},
+             "missingness": {"policy": "forbidden"}},
+            {"id": "ARM", "value": {"type": "numeric", "unit": "mg", "lower": 0.0},
+             "missingness": {"policy": "forbidden"}},
+        ],
+        "records": records,
+    }
+
+
+def person_interval_rows(pop, exposure=None):
+    """The observed person-interval table, censored at the first event, as dictionaries.
+
+    `exposure` replaces the true natural-course exposure (an imputed one, `[subject, interval]`).
+    """
+    n = pop.b0.size
+    n_obs = followed(pop)
+    e = pop.exposure[0] if exposure is None else exposure
+    rows = []
+    for j, sid in enumerate(subject_ids(n)):
+        for i in range(int(n_obs[j])):
+            rows.append({
+                "id": sid, "interval": i + 1, "arm": float(pop.dose[j]), "b0": float(pop.b0[j]),
+                "b": float(pop.biomarker[0][j, i]), "e": float(e[j, i]),
+                "e_true": float(pop.exposure[0][j, i]), "r": int(pop.event[0][j, i]),
+                "interrupted": int(pop.interrupted[0][j, i]),
+                "cl": float(pop.clearance[0][j, i]),
+            })
+    return rows

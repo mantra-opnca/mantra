@@ -8,7 +8,7 @@ use crate::layout::DATA_DIR;
 use crate::manifests::*;
 use crate::store::{Store, StoreError};
 use mantra_data::{CanonicalEventDocument, EventKind};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 type Result<T> = std::result::Result<T, StoreError>;
 
@@ -160,36 +160,17 @@ fn apply(
             if draws.is_empty() {
                 return Err("resample draws nothing".into());
             }
-            let present = subjects_of(document);
-            let mut by_subject: BTreeMap<&str, Vec<&mantra_data::EventRecord>> = BTreeMap::new();
-            for record in &document.records {
-                by_subject
-                    .entry(record.subject.0.as_str())
-                    .or_default()
-                    .push(record);
-            }
-            let mut ids = BTreeSet::new();
-            let mut records = Vec::new();
-            for draw in draws {
-                if !present.contains(&draw.source_subject) {
-                    return Err(format!(
-                        "resample draws subject `{}`, which is not in the data",
-                        draw.source_subject
-                    ));
-                }
-                if draw.subject.trim().is_empty() || !ids.insert(draw.subject.clone()) {
-                    return Err(format!(
-                        "resample gives the synthetic id `{}` twice or empty; each draw is its own subject",
-                        draw.subject
-                    ));
-                }
-                for record in &by_subject[draw.source_subject.as_str()] {
-                    let mut copy = (*record).clone();
-                    copy.subject = mantra_types::SubjectId(draw.subject.clone());
-                    records.push(copy);
-                }
-            }
-            document.records = records;
+            let pairs: Vec<(String, String)> = draws
+                .iter()
+                .map(|d| (d.source_subject.clone(), d.subject.clone()))
+                .collect();
+            *document =
+                mantra_data::replication::resample_subjects(document, &pairs).map_err(|error| {
+                    match error {
+                        mantra_types::MantraError::Validation(message) => message,
+                        other => other.to_string(),
+                    }
+                })?;
         }
     }
     Ok(())
@@ -241,26 +222,16 @@ pub fn subjects(bytes: &[u8]) -> Result<Vec<String>> {
     Ok(subjects_of(&document).into_iter().collect())
 }
 
-/// SplitMix64, the generator a bootstrap's draws are made with: published constants, no state
-/// beyond one word, so the draws a seed gives can be reproduced anywhere.
-fn splitmix64(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    let mut z = *state;
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
-
-/// `count` draws with replacement from `subjects` (sorted, as `subjects` returns them), each
-/// index `(x * n) >> 64` of the next SplitMix64 output, with the synthetic id
+/// `count` draws with replacement from `subjects` (sorted, as `subjects` returns them), by
+/// `mantra_data::replication::bootstrap_indices`, with the synthetic id
 /// `boot-<seed>-<k>-<source>` (`k` from 1). The draws are written into the view, so resolving it
 /// never runs this again.
 pub fn bootstrap_draws(subjects: &[String], seed: u64, count: usize) -> Vec<ResampleDraw> {
-    let mut state = seed;
-    let n = subjects.len() as u128;
-    (1..=count)
-        .map(|k| {
-            let index = ((splitmix64(&mut state) as u128 * n) >> 64) as usize;
+    mantra_data::replication::bootstrap_indices(subjects.len(), seed, count)
+        .into_iter()
+        .enumerate()
+        .map(|(i, index)| {
+            let k = i + 1;
             let source = &subjects[index];
             ResampleDraw {
                 source_subject: source.clone(),

@@ -22692,6 +22692,31 @@ fn tbs_transform_value_expr(transform: &TbsTransform, z: Expression) -> Expressi
 
 /// The residual-parameter ids `error`'s own variance formula references, in the exact field
 /// order used elsewhere for the equivalent built-in kind (`likelihood_residual_parameter_ids`).
+impl TbsErrorModel {
+    /// The parameter ids this normal-family error reads, in its canonical order (scales, then
+    /// `power_normal`'s exponent).
+    pub fn parameter_ids(&self) -> Vec<SemanticId> {
+        tbs_error_parameter_ids(self)
+    }
+
+    /// `V(u)`, this kind's variance at location `u`, as an expression over its parameters' `fixed`
+    /// leaves: the one builder every normal-family composition reads (issue #281's nuisance models
+    /// beside `transform_both_sides` and `sample_size_scaled`).
+    pub fn variance_expression(&self, u: Expression) -> Expression {
+        tbs_error_variance_expr(self, u)
+    }
+
+    /// `0.5 (ln(2 pi V(mean)) + (observation - mean)^2 / V(mean))`: this kind's Gaussian negative
+    /// log-density, the same expression the aggregate terms score with.
+    pub fn negative_log_density_expression(
+        &self,
+        observation: Expression,
+        mean: Expression,
+    ) -> Expression {
+        aggregate::gaussian_nll(observation, mean.clone(), self.variance_expression(mean))
+    }
+}
+
 fn tbs_error_parameter_ids(error: &TbsErrorModel) -> Vec<SemanticId> {
     match error {
         TbsErrorModel::AdditiveNormal { sigma_add } => vec![sigma_add.clone()],

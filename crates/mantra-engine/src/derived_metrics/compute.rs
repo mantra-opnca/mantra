@@ -1540,9 +1540,10 @@ fn run(
 /// output quantity): the same scenario reduction, segment partition at every dose/reset/covariate
 /// boundary and adaptive quadrature `mantra metrics` runs, reached through the same entry point
 /// rather than reimplemented. The window reads `after` at its start and `before` at its end.
-/// A zero-length window integrates to exactly zero.
+/// A window of no positive length is an error. Public for analyses that read a fitted trajectory's
+/// interval integrals directly (issue #281's interval exposure).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn endpoint_window_integral(
+pub fn endpoint_window_integral(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],

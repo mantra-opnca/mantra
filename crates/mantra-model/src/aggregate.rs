@@ -103,7 +103,11 @@ pub(crate) struct LikelihoodParts {
 /// `0.5 * (ln(2*pi*V) + (y - mu)^2 / V)`, the Gaussian negative log-density shared by every
 /// normal-family term, built from `variance` and `mean` as expressions so the residual parameters
 /// stay symbolic.
-fn gaussian_nll(observation: Expression, mean: Expression, variance: Expression) -> Expression {
+pub(crate) fn gaussian_nll(
+    observation: Expression,
+    mean: Expression,
+    variance: Expression,
+) -> Expression {
     let residual = Expression::Subtract {
         left: Box::new(observation),
         right: Box::new(mean),

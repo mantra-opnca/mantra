@@ -6,7 +6,7 @@
 //! the `TrajectoryEvaluator` this contract runs on.
 
 mod compute;
-pub(crate) use compute::endpoint_window_integral;
+pub use compute::endpoint_window_integral;
 mod events;
 mod extended;
 pub mod individual;

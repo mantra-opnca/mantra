@@ -3,6 +3,7 @@
  "crates": {
   "mantra-authoring": 97.75,
   "mantra-benchmark": 90.97,
+  "mantra-causal-er": 91.0,
   "mantra-cli": 92.26,
   "mantra-data": 99.32,
   "mantra-design": 95.04,
