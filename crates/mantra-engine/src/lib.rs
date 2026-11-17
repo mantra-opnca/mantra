@@ -3339,7 +3339,7 @@ pub fn conditional_nll_adjoint_gradient(
     reject_residual_effect_bindings(model, "conditional_nll_adjoint_gradient")?;
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
-    reject_time_varying_inputs(model, "conditional_nll_adjoint_gradient")?;
+    reject_time_varying_inputs_except_dose_inputs(model, "conditional_nll_adjoint_gradient")?;
     // The checkpointed adjoint splits a subject's solve into chunks at its resets, taking time zero
     // as where the first chunk begins (issue #303 keeps it there; it is research only).
     if subject.state_start() != 0.0 {

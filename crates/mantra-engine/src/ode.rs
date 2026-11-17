@@ -7553,6 +7553,10 @@ struct AdjointChunkLink {
     /// holds only its own records, so without them a split after a transit dose dropped its
     /// forcing from every later chunk.
     transit_history: Vec<(f64, f64)>,
+    /// Also report `dL/dr_c = integral of mu_c` over the chunk for a constant inflow `r_c` into
+    /// each compartment (issue #197): what an infusion rate that depends on the parameters adds to
+    /// the gradient, through `n` extra parameters that enter the right-hand side as inflows.
+    rate_cotangents: bool,
 }
 
 struct AdjointTerminal {
@@ -7567,6 +7571,8 @@ struct AdjointChunkResult {
     terminal_state: Option<Vec<f64>>,
     /// `dL/dy0` for the chunk's initial state, when a carried state was supplied.
     dy0: Option<Vec<f64>>,
+    /// `dL/dr_c` for an inflow into each compartment over the chunk, when requested.
+    rate_cotangent: Option<Vec<f64>>,
 }
 
 /// Checkpointed adjoint across `reset` events (issue #105). diffsol's discrete adjoint restarts
@@ -7593,13 +7599,61 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<f64>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
-    crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_adjoint")?;
+    if crate::dose_events::resolves_doses_at_execution(model) {
+        // Model `dose_values` (issue #197): every dose is resolved once, in a value pass, with
+        // its derivatives in the parameters and in the state it reads, and the chain below carries
+        // what each adds to the gradient across its boundaries.
+        let resolved = resolve_adjoint_doses(model, subject, fixed, random, solver)?;
+        // A dose input's slope reads the event time; nothing spreads a dose here.
+        let mut fixed = fixed.clone();
+        if model.reads_time {
+            fixed
+                .entry(mantra_model::time_leaf_synthetic_id())
+                .or_insert(0.0);
+        }
+        return adjoint_chain(
+            model,
+            subject,
+            &resolved.events,
+            &fixed,
+            random,
+            &dgdu,
+            solver,
+            Some(&resolved),
+        );
+    }
     let lowered = crate::dose_events::lowered_events(subject)?;
+    adjoint_chain(
+        model,
+        subject,
+        &lowered.events,
+        fixed,
+        random,
+        &dgdu,
+        solver,
+        None,
+    )
+}
+
+/// The chunk chain of [`simulate_subject_ode_forward_adjoint`] over `events`, a lowered stream of
+/// `subject`'s records. With `resolved` (issue #197) the stream is the one the doses' resolution
+/// wrote: every boundary is chained, a split also falls where a dose read the state (a
+/// `StateStart` marker), and each dose's jump terms are added at its boundaries.
+#[allow(clippy::too_many_arguments)]
+fn adjoint_chain(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    events: &[mantra_data::EventRecord],
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    dgdu: &dyn Fn(&Prediction) -> Result<f64>,
+    solver: GenericOdeSolverPolicy,
+    resolved: Option<&ResolvedAdjointDoses>,
+) -> Result<(Vec<Prediction>, Vec<f64>)> {
     let lags = model
         .uses_observed_lag()
         .then(|| crate::observed_lag::observed_lags(model, subject))
         .transpose()?;
-    let events = &lowered.events;
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     // Issue #261: a bolus after t = 0 is also a split point. Its state jump is `y+ = y- + amount`
@@ -7620,6 +7674,8 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         }
         let splits = match record.event {
             EventKind::Reset { .. } => true,
+            // Where a resolved dose read the state (issue #197).
+            EventKind::StateStart => resolved.is_some(),
             EventKind::BolusDose { .. }
             | EventKind::ExtravascularDose { .. }
             | EventKind::InfusionStart { .. }
@@ -7641,13 +7697,13 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             split_at.push(index);
         }
     }
-    if split_at.is_empty() {
+    if split_at.is_empty() && resolved.is_none() {
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             subject,
             fixed,
             random,
-            &dgdu,
+            dgdu,
             solver,
             &AdjointChunkLink {
                 lags: lags.clone(),
@@ -7670,10 +7726,11 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         };
         survivors.push(mask);
     }
-    // A boundary needs chaining only if some compartment survives it.
+    // A boundary needs chaining only if some compartment survives it; with resolved doses every
+    // boundary is chained, the first chunk's start included, where a dose reads the state.
     let linked: Vec<bool> = survivors
         .iter()
-        .map(|mask| mask.iter().any(|&kept| kept))
+        .map(|mask| resolved.is_some() || mask.iter().any(|&kept| kept))
         .collect();
     let mut bounds = vec![0usize];
     bounds.extend(&split_at);
@@ -7763,6 +7820,10 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
 
     // Forward pass: each partially reset boundary needs the end state of the chunk before it.
     let mut carried: Vec<Option<Vec<f64>>> = vec![None; chunk_count];
+    if let Some(resolved) = resolved {
+        carried[0] = Some(resolved.baseline.clone());
+    }
+    let rate_cotangents = resolved.is_some_and(|resolved| !resolved.infusions.is_empty());
     for k in 0..chunk_count - 1 {
         if !linked[k] {
             continue;
@@ -7776,13 +7837,14 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             forward_only: true,
             lags: lags.clone(),
             transit_history: chunk_transit[k].clone(),
+            rate_cotangents: false,
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             &chunk_subjects[k],
             fixed,
             random,
-            &dgdu,
+            dgdu,
             solver,
             &link,
         )?;
@@ -7793,6 +7855,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     let mut per_chunk: Vec<Vec<Prediction>> = vec![Vec::new(); chunk_count];
     let mut gradient = vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()];
     let mut seed: Option<Vec<f64>> = None;
+    let mut terms = resolved.map(AdjointDoseCotangents::new);
     for k in (0..chunk_count).rev() {
         let link = AdjointChunkLink {
             carried_state: carried[k].clone(),
@@ -7803,13 +7866,14 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             forward_only: false,
             lags: lags.clone(),
             transit_history: chunk_transit[k].clone(),
+            rate_cotangents,
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             &chunk_subjects[k],
             fixed,
             random,
-            &dgdu,
+            dgdu,
             solver,
             &link,
         )?;
@@ -7821,19 +7885,550 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             prediction.time += origins[k];
         }
         per_chunk[k] = predictions;
+        // The resolved doses' terms at this chunk's opening boundary (issue #197): what reaches
+        // the gradient directly, and the cotangent impulse on the state a dose read here.
+        let impulse = match (&mut terms, resolved) {
+            (Some(terms), Some(resolved)) => Some(
+                terms.at_boundary(
+                    model,
+                    ode,
+                    resolved,
+                    origins[k],
+                    carried[k]
+                        .as_deref()
+                        .expect("every resolved boundary carries its state"),
+                    result
+                        .dy0
+                        .as_deref()
+                        .expect("every resolved boundary reports dL/dy0"),
+                    result.rate_cotangent.as_deref(),
+                    &mut gradient,
+                )?,
+            ),
+            _ => None,
+        };
+        if k == 0 {
+            if let (Some(resolved), Some(dy0)) = (resolved, result.dy0.as_deref()) {
+                // The first chunk starts from the baseline, carried: its own dependence on the
+                // parameters, and the impulse of a dose that read it at time zero.
+                let impulse = impulse.clone().unwrap_or_else(|| vec![0.0; n]);
+                for (i, row) in resolved.baseline_sens.iter().enumerate() {
+                    for (total, d) in gradient.iter_mut().zip(row) {
+                        *total += (dy0[i] + impulse[i]) * d;
+                    }
+                }
+            }
+        }
         if k > 0 && linked[k - 1] {
             let dy0 = result
                 .dy0
                 .expect("a chunk with a carried state reports dL/dy0");
-            seed = Some(
-                dy0.iter()
-                    .zip(&survivors[k - 1])
-                    .map(|(value, &kept)| if kept { *value } else { 0.0 })
-                    .collect(),
-            );
+            let mut next: Vec<f64> = dy0
+                .iter()
+                .zip(&survivors[k - 1])
+                .map(|(value, &kept)| if kept { *value } else { 0.0 })
+                .collect();
+            if let Some(impulse) = impulse {
+                for (total, part) in next.iter_mut().zip(impulse) {
+                    *total += part;
+                }
+            }
+            seed = Some(next);
         }
     }
     Ok((per_chunk.into_iter().flatten().collect(), gradient))
+}
+
+/// One resolved dose's jump in the adjoint (issue #197): an amount `amount` into compartment
+/// `index` at `at`, a time that moves where `time` carries derivatives. `amount` and `time` are
+/// duals over `[fixed_log; eta; y]`, `y` the state the dose read at its record (`read`).
+struct AdjointJumpTerm {
+    read: f64,
+    at: f64,
+    index: usize,
+    amount: ForwardValue,
+    time: Option<ForwardValue>,
+}
+
+/// One resolved infusion in the adjoint (issue #197): `rate` into `index` from `start_at` to
+/// `stop_at`, each end moving where its dual carries derivatives, in the coordinates of
+/// [`AdjointJumpTerm`].
+struct AdjointInfusionTerm {
+    read: f64,
+    index: usize,
+    rate: ForwardValue,
+    start_at: f64,
+    start: Option<ForwardValue>,
+    stop_at: f64,
+    stop: Option<ForwardValue>,
+}
+
+/// What resolving a subject's model `dose_values` gives the adjoint (issue #197): the lowered
+/// stream the chunks solve (each dose at its resolved value and time, a `StateStart` marker where
+/// a dose read the state), the terms each dose adds at its boundaries, and the baseline the first
+/// chunk starts from with its derivatives.
+struct ResolvedAdjointDoses {
+    events: Vec<mantra_data::EventRecord>,
+    jumps: Vec<AdjointJumpTerm>,
+    infusions: Vec<AdjointInfusionTerm>,
+    baseline: Vec<f64>,
+    baseline_sens: Vec<Vec<f64>>,
+    fixed: BTreeMap<SemanticId, ForwardValue>,
+    random: BTreeMap<SemanticId, ForwardValue>,
+    /// `p + q`: where the state's coordinates start in a term's dual.
+    parameters: usize,
+}
+
+/// Resolves every dose of `subject` for the adjoint (issue #197): a value pass whose scheduler
+/// evaluates each dose's sources on a dual over `[fixed_log; eta; y]`, `y` the pre-dose amounts
+/// seeded as unit tangents of their own, so a term's partials in the parameters and in the state
+/// it read are both exact.
+fn resolve_adjoint_doses(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<ResolvedAdjointDoses> {
+    let ode = generic_ode_kernel(model)?;
+    if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) {
+        return Err(MantraError::Unsupported(
+            "the checkpointed adjoint does not resolve doses into a transit-dosed generic_ode \
+(issue #93)"
+                .into(),
+        ));
+    }
+    if model.model.has_lag_spread() {
+        return Err(MantraError::Unsupported(
+            "the checkpointed adjoint does not carry a spread dose's input, which changes with \
+time between events (issue #303); the forward passes do"
+                .into(),
+        ));
+    }
+    let n = ode.compartments.len();
+    let eta: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
+    let (seed_fixed, seed_random) = seed_fixed_and_random(model, &eta);
+    let parameters = model.fixed_parameter_ids.len() + model.eta_ids.len();
+    let width = parameters + n;
+    let mut fixed0: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    if model.reads_time {
+        // Only a dose input's slope reads it here, and nothing spreads a dose.
+        fixed0
+            .entry(mantra_model::time_leaf_synthetic_id())
+            .or_insert_with(|| ForwardValue::constant(0.0, 0));
+    }
+    let random0: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let initial = model.initial_state_forward(&seed_fixed, &seed_random, parameters, 0.0)?;
+    let baseline: Vec<f64> = (0..n)
+        .map(|i| {
+            initial
+                .get(i)
+                .and_then(Option::as_ref)
+                .map_or(0.0, |a| a.value)
+        })
+        .collect();
+    let baseline_sens: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            initial
+                .get(i)
+                .and_then(Option::as_ref)
+                .map_or_else(|| vec![0.0; parameters], |a| a.derivatives.clone())
+        })
+        .collect();
+    let widen = move |mut value: ForwardValue| {
+        value.derivatives.resize(width, 0.0);
+        value
+    };
+    let context = crate::dose_events::DoseContext::new(seed_fixed, seed_random, parameters)
+        .embedded(width, widen);
+    let stream = crate::dose_events::events_for_execution(model, subject)?;
+    let read_time: BTreeMap<usize, f64> = stream
+        .events
+        .iter()
+        .filter(|record| matches!(record.event, EventKind::Dose { .. }))
+        .map(|record| (record.source_row, record.time))
+        .collect();
+    let mut scheduler = crate::dose_events::EventScheduler::new(model, &stream, Some(&context))?;
+    let plan = Rc::new(model.clone());
+    let smooth = BTreeMap::new();
+    let mut state = OdeState {
+        compartments: baseline
+            .iter()
+            .map(|value| ForwardValue::constant(*value, 0))
+            .collect(),
+        infusion_rates: vec![0.0; n],
+        transit_history: Vec::new(),
+        time: 0.0,
+    };
+    let mut events = Vec::new();
+    let mut jumps = Vec::new();
+    let mut infusions: Vec<AdjointInfusionTerm> = Vec::new();
+    let mut open: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut dose_times: Vec<f64> = Vec::new();
+    while let Some(step) = scheduler.pop() {
+        state = solve_ode_segment_value_only(
+            ode,
+            &plan,
+            &state,
+            step.time.value,
+            &fixed0,
+            &random0,
+            solver.value_only,
+            solver.tolerances,
+            &smooth,
+            None,
+        )?;
+        let pre: Vec<ForwardValue> = state
+            .compartments
+            .iter()
+            .enumerate()
+            .map(|(i, amount)| {
+                let mut derivatives = vec![0.0; width];
+                derivatives[parameters + i] = 1.0;
+                ForwardValue {
+                    value: amount.value,
+                    derivatives,
+                }
+            })
+            .collect();
+        let mut read = || crate::dose_events::amounts_by_name(&ode.compartments, &pre);
+        let source_row = step.source_row;
+        if let crate::dose_events::Slot::Deferred(record) = &step.slot {
+            dose_times.push(record.time);
+            if record.time > 0.0 {
+                let mut marker = (*record).clone();
+                marker.event = EventKind::StateStart;
+                events.push(marker);
+            }
+        }
+        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut read)? else {
+            continue;
+        };
+        let action = match slot {
+            crate::dose_events::Slot::Record(record) => {
+                if let EventKind::Reset { compartments } = &record.event {
+                    let values = model.initial_state_forward(&fixed0, &random0, 0, record.time)?;
+                    for index in crate::initial_state::reset_indices(model, compartments)? {
+                        state.compartments[index] =
+                            crate::initial_state::amount_or_zero(&values, index, 0);
+                    }
+                }
+                events.push(record.clone());
+                continue;
+            }
+            crate::dose_events::Slot::Action(action) => action,
+            crate::dose_events::Slot::Deferred(_) => {
+                unreachable!("a deferred dose is settled into an action or queued")
+            }
+        };
+        let at = step.time.value;
+        dose_times.push(at);
+        let read = *read_time.get(&source_row).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "a resolved dose action at source row {source_row} has no nominal record"
+            ))
+        })?;
+        let mut record = mantra_data::EventRecord {
+            nominal_time: None,
+            endpoint: None,
+            subject: subject.subject.clone(),
+            time: at,
+            order: None,
+            source_row,
+            event: EventKind::StateStart,
+        };
+        let administration = match &action {
+            crate::dose_events::Action::InfusionStart { administration, .. }
+            | crate::dose_events::Action::InfusionStop { administration, .. } => {
+                Some(*administration)
+            }
+            _ => None,
+        };
+        let static_event =
+            |value: f64, shape: &crate::dose_events::Action<ForwardValue>| match shape {
+                crate::dose_events::Action::Bolus { .. } => EventKind::BolusDose { amount: value },
+                crate::dose_events::Action::Extravascular { .. } => {
+                    EventKind::ExtravascularDose { amount: value }
+                }
+                crate::dose_events::Action::InfusionStart { .. } => EventKind::InfusionStart {
+                    rate: value,
+                    administration: administration.expect("an infusion names its route"),
+                },
+                crate::dose_events::Action::InfusionStop { .. } => EventKind::InfusionStop {
+                    rate: value,
+                    administration: administration.expect("an infusion names its route"),
+                },
+            };
+        let shape = match &action {
+            crate::dose_events::Action::Bolus { amount } => crate::dose_events::Action::Bolus {
+                amount: amount.clone(),
+            },
+            crate::dose_events::Action::Extravascular { amount, .. } => {
+                crate::dose_events::Action::Extravascular {
+                    amount: amount.clone(),
+                    extras: BTreeMap::new(),
+                }
+            }
+            crate::dose_events::Action::InfusionStart { rate, .. } => {
+                crate::dose_events::Action::InfusionStart {
+                    rate: rate.clone(),
+                    administration: administration.expect("an infusion names its route"),
+                    extras: BTreeMap::new(),
+                }
+            }
+            crate::dose_events::Action::InfusionStop { rate, .. } => {
+                crate::dose_events::Action::InfusionStop {
+                    rate: rate.clone(),
+                    administration: administration.expect("an infusion names its route"),
+                    extras: BTreeMap::new(),
+                }
+            }
+        };
+        let moving = step.time.dual.clone();
+        match action_dose_effect(ode, action)? {
+            OdeDoseEffect::Jump { index, amount } => {
+                state.compartments[index] =
+                    ForwardValue::constant(state.compartments[index].value + amount.value, 0);
+                record.event = static_event(amount.value, &shape);
+                jumps.push(AdjointJumpTerm {
+                    read,
+                    at,
+                    index,
+                    amount,
+                    time: moving,
+                });
+            }
+            OdeDoseEffect::InflowStart { index, rate } => {
+                state.infusion_rates[index] += rate.value;
+                record.event = static_event(rate.value, &shape);
+                open.insert((source_row, index), infusions.len());
+                infusions.push(AdjointInfusionTerm {
+                    read,
+                    index,
+                    rate,
+                    start_at: at,
+                    start: moving,
+                    stop_at: f64::INFINITY,
+                    stop: None,
+                });
+            }
+            OdeDoseEffect::InflowStop { index, rate } => {
+                state.infusion_rates[index] = (state.infusion_rates[index] - rate.value).max(0.0);
+                record.event = static_event(rate.value, &shape);
+                let term = open.remove(&(source_row, index)).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "an infusion stop at source row {source_row} has no start"
+                    ))
+                })?;
+                infusions[term].stop_at = at;
+                infusions[term].stop = moving;
+            }
+            OdeDoseEffect::Transit { .. } => unreachable!("transit dosing was refused above"),
+        }
+        events.push(record);
+    }
+    // A reset at a dose's time, or at time zero, has no declared order against the dose's read
+    // and jump in this chain: refused by name.
+    for record in &events {
+        if let EventKind::Reset { .. } = record.event {
+            if record.time <= 0.0 || dose_times.contains(&record.time) {
+                return Err(MantraError::Unsupported(format!(
+                    "the checkpointed adjoint does not chain a reset at time {} beside a dose the \
+model resolves there or at time zero (issue #197)",
+                    record.time
+                )));
+            }
+        }
+    }
+    Ok(ResolvedAdjointDoses {
+        events,
+        jumps,
+        infusions,
+        baseline,
+        baseline_sens,
+        fixed: fixed0,
+        random: random0,
+        parameters,
+    })
+}
+
+/// The cotangents of the resolved doses' quantities, filled boundary by boundary as the adjoint
+/// runs backwards (issue #197).
+struct AdjointDoseCotangents {
+    amount: Vec<Option<f64>>,
+    time: Vec<Option<f64>>,
+    rate: Vec<f64>,
+    start: Vec<Option<f64>>,
+    stop: Vec<Option<f64>>,
+}
+
+impl AdjointDoseCotangents {
+    fn new(resolved: &ResolvedAdjointDoses) -> Self {
+        Self {
+            amount: vec![None; resolved.jumps.len()],
+            time: vec![None; resolved.jumps.len()],
+            rate: vec![0.0; resolved.infusions.len()],
+            start: vec![None; resolved.infusions.len()],
+            stop: vec![None; resolved.infusions.len()],
+        }
+    }
+
+    /// At the boundary `at`, where the state is `y_minus` before its actions and `dy0` is
+    /// `dL/dy` just after them: each rate's integral over the chunk that opens here, each
+    /// action's own cotangent (`dL/dA = dL/dy_c`, `dL/dtau = dL/dy . (f- - f+)`), and, for each
+    /// dose that read the state here, its parameter gradient (into `gradient`) and the impulse on
+    /// the state it read (returned).
+    #[allow(clippy::too_many_arguments)]
+    fn at_boundary(
+        &mut self,
+        model: &ExecutableModelPlan,
+        ode: &CompiledOdeComponent,
+        resolved: &ResolvedAdjointDoses,
+        at: f64,
+        y_minus: &[f64],
+        dy0: &[f64],
+        rate_cotangent: Option<&[f64]>,
+        gradient: &mut [f64],
+    ) -> Result<Vec<f64>> {
+        let n = y_minus.len();
+        if let Some(cotangent) = rate_cotangent {
+            for (term, total) in resolved.infusions.iter().zip(&mut self.rate) {
+                if term.start_at <= at && at < term.stop_at {
+                    *total += cotangent[term.index];
+                }
+            }
+        }
+        let moves = |time: &Option<ForwardValue>| {
+            time.as_ref()
+                .is_some_and(|dual| dual.derivatives.iter().any(|g| *g != 0.0))
+        };
+        let jumps_here: Vec<usize> = (0..resolved.jumps.len())
+            .filter(|&j| resolved.jumps[j].at == at)
+            .collect();
+        let starts_here: Vec<usize> = (0..resolved.infusions.len())
+            .filter(|&i| resolved.infusions[i].start_at == at)
+            .collect();
+        let stops_here: Vec<usize> = (0..resolved.infusions.len())
+            .filter(|&i| resolved.infusions[i].stop_at == at)
+            .collect();
+        let moving = jumps_here.iter().any(|&j| moves(&resolved.jumps[j].time))
+            || starts_here
+                .iter()
+                .any(|&i| moves(&resolved.infusions[i].start))
+            || stops_here
+                .iter()
+                .any(|&i| moves(&resolved.infusions[i].stop));
+        let actions = jumps_here.len() + starts_here.len() + stops_here.len();
+        if moving && actions > 1 {
+            return Err(MantraError::Unsupported(format!(
+                "a dose instant the model moves falls at {at} together with another action there; \
+its derivative is one-sided (issue #197)"
+            )));
+        }
+        let d_time = if moving {
+            let rates = |after: bool| -> Vec<f64> {
+                let mut rates = vec![0.0; n];
+                for term in &resolved.infusions {
+                    let active = if after {
+                        term.start_at <= at && at < term.stop_at
+                    } else {
+                        term.start_at < at && at <= term.stop_at
+                    };
+                    if active {
+                        rates[term.index] += term.rate.value;
+                    }
+                }
+                rates
+            };
+            let mut y_plus = y_minus.to_vec();
+            for &j in &jumps_here {
+                y_plus[resolved.jumps[j].index] += resolved.jumps[j].amount.value;
+            }
+            let state = |values: &[f64]| -> Vec<ForwardValue> {
+                values
+                    .iter()
+                    .map(|v| ForwardValue::constant(*v, 0))
+                    .collect()
+            };
+            let before = ode_rhs_values(
+                model,
+                ode,
+                &resolved.fixed,
+                &resolved.random,
+                &state(y_minus),
+                &rates(false),
+            )?;
+            let after = ode_rhs_values(
+                model,
+                ode,
+                &resolved.fixed,
+                &resolved.random,
+                &state(&y_plus),
+                &rates(true),
+            )?;
+            (0..n).map(|i| dy0[i] * (before[i] - after[i])).sum()
+        } else {
+            0.0
+        };
+        for &j in &jumps_here {
+            self.amount[j] = Some(dy0[resolved.jumps[j].index]);
+            self.time[j] = Some(d_time);
+        }
+        for &i in &starts_here {
+            self.start[i] = Some(d_time);
+        }
+        for &i in &stops_here {
+            self.stop[i] = Some(d_time);
+        }
+        let p = resolved.parameters;
+        let mut impulse = vec![0.0; n];
+        let mut add = |weight: f64, dual: &ForwardValue| {
+            for (k, d) in dual.derivatives.iter().enumerate() {
+                if k < p {
+                    gradient[k] += weight * d;
+                } else {
+                    impulse[k - p] += weight * d;
+                }
+            }
+        };
+        let unresolved = || {
+            MantraError::Numerical(
+                "checkpointed adjoint: a dose's cotangent was read before its boundary was reached"
+                    .into(),
+            )
+        };
+        for (j, term) in resolved.jumps.iter().enumerate() {
+            if term.read != at {
+                continue;
+            }
+            add(self.amount[j].ok_or_else(unresolved)?, &term.amount);
+            if let Some(time) = &term.time {
+                add(self.time[j].ok_or_else(unresolved)?, time);
+            }
+        }
+        for (i, term) in resolved.infusions.iter().enumerate() {
+            if term.read != at {
+                continue;
+            }
+            add(self.rate[i], &term.rate);
+            if let Some(start) = &term.start {
+                add(self.start[i].ok_or_else(unresolved)?, start);
+            }
+            if let Some(stop) = &term.stop {
+                // A stop past the subject's last record moves nothing it reads.
+                if let Some(d_stop) = self.stop[i] {
+                    add(d_stop, stop);
+                }
+            }
+        }
+        Ok(impulse)
+    }
 }
 
 /// Checkpointed discrete-adjoint (vector-Jacobian product) primitive for `generic_ode` (issue
@@ -7888,10 +8483,8 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     solver: GenericOdeSolverPolicy,
     link: &AdjointChunkLink,
 ) -> Result<AdjointChunkResult> {
-    crate::dose_events::reject_resolving_doses(
-        model,
-        "simulate_subject_ode_forward_adjoint_chunk",
-    )?;
+    // A chunk solves the lowered stream it is handed: a model's `dose_values` were resolved into
+    // it by `resolve_adjoint_doses` (issue #197).
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     if solver.first_order != GenericOdeSolverMethod::Bdf {
@@ -8048,6 +8641,7 @@ unsplit (issues #129, #261)"
             gradient: vec![0.0; dimension],
             terminal_state: None,
             dy0: link.carried_state.as_ref().map(|_| vec![0.0; n]),
+            rate_cotangent: link.rate_cotangents.then(|| vec![0.0; n]),
         });
     }
     // One column per distinct observation time: records of different endpoints observed at the
@@ -8088,7 +8682,9 @@ unsplit (issues #129, #261)"
     });
     // `dL/dy0` is read from `n` extra identity parameters on the initial condition.
     let extra_params = if link.carried_state.is_some() { n } else { 0 };
-    let parameter_count = dimension + extra_params;
+    // `dL/dr` is read from `n` more, each an inflow into its compartment (issue #197).
+    let rate_params = if link.rate_cotangents { n } else { 0 };
+    let parameter_count = dimension + extra_params + rate_params;
 
     let param_id_at: Vec<SemanticId> = model
         .fixed_parameter_ids
@@ -8427,9 +9023,13 @@ unsplit (issues #129, #261)"
             let chart = rsadj_chart.get(id).copied().unwrap_or(1.0);
             y[k] = -acc[k] * chart;
         }
-        // The extra `dL/dy0` parameters do not enter the right-hand side.
-        for k in k_dim..parameter_count {
+        // The extra `dL/dy0` parameters do not enter the right-hand side; an inflow parameter
+        // enters its compartment's row with derivative one.
+        for k in k_dim..k_dim + extra_params {
             y[k] = 0.0;
+        }
+        for i in 0..rate_params {
+            y[k_dim + extra_params + i] = -v[i];
         }
     };
 
@@ -8449,8 +9049,12 @@ unsplit (issues #129, #261)"
             y[k] = -acc;
         }
         // Extra parameter `dimension + i` is `y0[i]` itself (`dy0/dp = 1`), so its adjoint is `-v[i]`.
-        for i in 0..parameter_count - dimension {
+        for i in 0..extra_params {
             y[dimension + i] = -v[i];
+        }
+        // An inflow parameter does not move the initial state.
+        for i in 0..rate_params {
+            y[dimension + extra_params + i] = 0.0;
         }
     };
 
@@ -8553,6 +9157,7 @@ unsplit (issues #129, #261)"
             gradient: vec![0.0; dimension],
             terminal_state,
             dy0: None,
+            rate_cotangent: None,
         });
     }
 
@@ -8595,12 +9200,18 @@ unsplit (issues #129, #261)"
     let sg = state.into_common().sg;
     let gradient: Vec<f64> = (0..dimension).map(|k| sg[0][k]).collect();
     let dy0 = (extra_params > 0).then(|| (0..n).map(|i| sg[0][dimension + i]).collect());
+    let rate_cotangent = (rate_params > 0).then(|| {
+        (0..n)
+            .map(|i| sg[0][dimension + extra_params + i])
+            .collect()
+    });
 
     Ok(AdjointChunkResult {
         predictions,
         gradient,
         terminal_state,
         dy0,
+        rate_cotangent,
     })
 }
 

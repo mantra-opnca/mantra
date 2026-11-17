@@ -304,3 +304,52 @@ fn a_spread_dose_stays_refused_by_name_on_the_directional_path() {
     .to_string();
     assert!(error.contains("spread"), "{error}");
 }
+
+// --------------------------------------------------------------------------------------------
+// The checkpointed adjoint (issue #197)
+// --------------------------------------------------------------------------------------------
+
+/// `subject(case)` with a reset of every compartment at 10 h, which the adjoint chains as a
+/// boundary like any other.
+fn subject_with_reset(case: Case) -> SubjectEvents {
+    let mut subject = subject(case);
+    let row = subject.events.len();
+    subject.events.push(record(
+        row,
+        10.0,
+        EventKind::Reset {
+            compartments: Vec::new(),
+        },
+    ));
+    subject.events.sort_by(|a, b| {
+        a.time
+            .total_cmp(&b.time)
+            .then(a.source_row.cmp(&b.source_row))
+    });
+    subject
+}
+
+#[test]
+fn the_adjoint_gradient_with_model_dose_values_is_the_forward_joint_gradient() {
+    use mantra_engine::conditional_nll_adjoint_gradient;
+    for case in CASES {
+        let plan = plan(case);
+        for (label, subject) in [
+            ("plain", subject(case)),
+            ("with a reset", subject_with_reset(case)),
+        ] {
+            let (_, expected, _) =
+                conditional_nll_joint_gradient_hessian(&plan, &subject, &ETA, integrator())
+                    .unwrap_or_else(|error| panic!("{case:?} {label}: forward: {error}"));
+            let got = conditional_nll_adjoint_gradient(&plan, &subject, &ETA, integrator())
+                .unwrap_or_else(|error| panic!("{case:?} {label}: adjoint: {error}"));
+            assert_eq!(got.len(), expected.len());
+            for (k, (g, e)) in got.iter().zip(&expected).enumerate() {
+                assert!(
+                    (g - e).abs() <= 1e-4 * (1.0 + e.abs()),
+                    "{case:?} {label}: d/dx[{k}]: adjoint {g} vs forward {e}"
+                );
+            }
+        }
+    }
+}

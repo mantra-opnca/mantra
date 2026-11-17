@@ -1347,19 +1347,6 @@ elimination, washout, lookahead) does not carry; use the full derivative scope (
     Ok(())
 }
 
-/// Guard for execution paths that cannot resolve model-sourced doses (the checkpointed adjoint,
-/// the directional/JVP path, occasion-aware passes): an explicit, path-named error rather than
-/// silently lowering the doses with their data values.
-pub(crate) fn reject_resolving_doses(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
-    if resolves_doses_at_execution(model) {
-        return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not support model dose_values (issue #99): its dose jumps are \
-assumed state-independent"
-        )));
-    }
-    Ok(())
-}
-
 /// The compartment-name to amount map an event-scoped parameter reads, for a kernel whose state
 /// is one derivative-carrying value per declared compartment.
 pub(crate) fn amounts_by_name<T: DualNumber>(
