@@ -8571,6 +8571,16 @@ changes within the subject, so the instant would move with it (issue #303)",
             if ode.clock_switches.iter().any(|switch| switch.moving))
     }
 
+    /// Whether the plan reads the event time only through its dose inputs' slopes (issue #197):
+    /// it declares a spread or a model-timed infusion, and no clock leaf anywhere.
+    pub fn reads_time_through_dose_inputs_only(&self) -> bool {
+        self.model.has_dose_inputs()
+            && self.clocks.is_empty()
+            && !serde_json::to_value(&self.model)
+                .map(|value| CLOCK_OPS.iter().any(|op| json_has_op(&value, op)))
+                .unwrap_or(true)
+    }
+
     /// Whether this plan's `generic_ode` dynamics read the event time (issue #303): a right-hand
     /// side that reads `time` or a clock, directly or through an individual parameter, a switch in
     /// time, or a spread dose's input. Only then is the event time a continuous input of the solve;

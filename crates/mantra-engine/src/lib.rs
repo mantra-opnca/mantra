@@ -888,6 +888,24 @@ pub fn reject_leaf_reads_without_derivative_support(
 /// decision probes solve every segment with the subject's initial `fixed` map, so such a plan would
 /// silently read its first values throughout. An explicit, path-named error instead.
 pub fn reject_time_varying_inputs(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    reject_time_varying_inputs_beyond(model, entry_point, false)
+}
+
+/// [`reject_time_varying_inputs`] for an entry point that carries a model-timed infusion as a
+/// forcing of its own (issue #197): a model whose only read of the event time is a dose input's
+/// slope passes; a spread dose, which that slope is for, is refused by the entry point itself.
+pub(crate) fn reject_time_varying_inputs_except_dose_inputs(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    reject_time_varying_inputs_beyond(model, entry_point, true)
+}
+
+fn reject_time_varying_inputs_beyond(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+    dose_inputs_carried: bool,
+) -> Result<()> {
     if !model.model_events.is_empty() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not carry model-triggered events (issue #194): their generated \
@@ -904,7 +922,9 @@ instants are stops of the subject-level generic_ode solves, which this entry poi
     } else if let Some(clock) = model.clocks.first() {
         clocks = format!("a clock (`{}`, issue #303)", clock.describe());
         Some(clocks.as_str())
-    } else if model.reads_time {
+    } else if model.reads_time
+        && !(dose_inputs_carried && model.reads_time_through_dose_inputs_only())
+    {
         Some("the event time (`time`, issue #303)")
     } else if !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()
@@ -3116,7 +3136,10 @@ pub fn simulate_subject_with_directional_sensitivities(
         "simulate_subject_with_directional_sensitivities",
     )?;
     reject_iov_lumped(model, "simulate_subject_with_directional_sensitivities")?;
-    reject_time_varying_inputs(model, "simulate_subject_with_directional_sensitivities")?;
+    reject_time_varying_inputs_except_dose_inputs(
+        model,
+        "simulate_subject_with_directional_sensitivities",
+    )?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_fixed_and_random_directional(model, eta, directions);
@@ -3182,7 +3205,7 @@ pub fn conditional_nll_directional_derivative(
     reject_residual_effect_bindings(model, "conditional_nll_directional_derivative")?;
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_directional_derivative")?;
     reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
-    reject_time_varying_inputs(model, "conditional_nll_directional_derivative")?;
+    reject_time_varying_inputs_except_dose_inputs(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     // A residual relation's dependent slot (issue #98) moves with its source and auxiliary: each

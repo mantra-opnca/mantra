@@ -7058,7 +7058,54 @@ pub(crate) fn simulate_subject_ode_forward_directional(
     random: &BTreeMap<SemanticId, ForwardValue>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
-    crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_directional")?;
+    // A model whose doses resolve at execution (model `dose_values`, issue #197) runs on the
+    // scheduler: a dose that reads the state, a model lag's moving instant, a rate or a stop that
+    // moves with the parameters.
+    if crate::dose_events::resolves_doses_at_execution(model) {
+        if matches!(
+            generic_ode_kernel(model)?.dosing,
+            CompiledGenericOdeDosing::Transit { .. }
+        ) {
+            return Err(MantraError::Unsupported(
+                "simulate_subject_ode_forward_directional does not resolve doses into a \
+transit-dosed generic_ode (issue #93)"
+                    .into(),
+            ));
+        }
+        if model.model.has_lag_spread() {
+            return Err(MantraError::Unsupported(
+                "simulate_subject_ode_forward_directional does not carry a spread dose's input, \
+which changes with time between events (issue #303); the forward first-order pass does"
+                    .into(),
+            ));
+        }
+        // A dose input's slope reads the event time; nothing here spreads a dose, so it is zero.
+        let mut at = fixed.clone();
+        if model.reads_time {
+            let width = fixed
+                .values()
+                .next()
+                .map_or(0, |value| value.derivatives.len());
+            at.entry(mantra_model::time_leaf_synthetic_id())
+                .or_insert_with(|| ForwardValue::constant(0.0, width));
+        }
+        let mut predictions = Vec::new();
+        simulate_subject_ode_scheduled_directional(
+            model,
+            subject,
+            &at,
+            random,
+            solver,
+            None,
+            Some(&mut predictions),
+        )?;
+        crate::record_data::attach_record_data(
+            model,
+            subject,
+            predictions.iter_mut().map(|(prediction, _)| prediction),
+        )?;
+        return Ok(predictions);
+    }
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     let dimension = fixed
@@ -7201,9 +7248,34 @@ pub(crate) fn simulate_subject_ode_decision_probes(
     solver: GenericOdeSolverPolicy,
     probes: &mut Vec<crate::derived_metrics::probe::TrajectoryPoint>,
 ) -> Result<()> {
+    crate::reject_time_varying_inputs(model, "decision sensitivities on a generic_ode component")?;
+    simulate_subject_ode_scheduled_directional(
+        model,
+        subject,
+        fixed,
+        random,
+        solver,
+        Some(probes),
+        None,
+    )
+}
+
+/// The directional solve of a `generic_ode` subject whose doses its scheduler resolves (issue
+/// #197): the loop of [`simulate_subject_ode_decision_probes`] (its event-boundary calculus, the
+/// moving instants of a model lag or a model-timed infusion's end, the forcing derivative of a
+/// rate that depends on the parameters), answering the subject's probes into `probes` and its
+/// observation-class records into `predictions`.
+fn simulate_subject_ode_scheduled_directional(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    solver: GenericOdeSolverPolicy,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    mut predictions: Option<&mut Vec<(Prediction, ForwardValue)>>,
+) -> Result<()> {
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
-    crate::reject_time_varying_inputs(model, "decision sensitivities on a generic_ode component")?;
     let dimension = fixed
         .values()
         .next()
@@ -7337,16 +7409,31 @@ compartment (no compartment names): absorption-history state cannot be partially
                     }
                 }
                 EventKind::AnalysisProbe { .. } => {
-                    push_value_prediction_or_probe(
-                        &mut sink,
-                        Some(&mut *probes),
-                        subject,
-                        record,
-                        &state,
-                        model,
-                        fixed,
-                        random,
-                    )?;
+                    if let Some(probes) = probes.as_deref_mut() {
+                        push_value_prediction_or_probe(
+                            &mut sink,
+                            Some(probes),
+                            subject,
+                            record,
+                            &state,
+                            model,
+                            fixed,
+                            random,
+                        )?;
+                    }
+                }
+                event if is_observation_like(event) => {
+                    if let Some(predictions) = predictions.as_deref_mut() {
+                        push_forward_value_prediction(
+                            predictions,
+                            subject,
+                            record,
+                            &state,
+                            model,
+                            fixed,
+                            random,
+                        )?;
+                    }
                 }
                 _ => {}
             },
