@@ -218,7 +218,14 @@ not do. Per trial, the study compares three 95% intervals against the trial's tr
 
 The rule was declared before the runs: an alternative is validated only if its coverage lies within
 the binomial band of 95% in every fixture and no more than 2 points below the refit bootstrap's. The
-sparse-PK fixture is where the popPK stage's uncertainty is not negligible.
+sparse-PK fixture is where the popPK stage's uncertainty would be expected to matter most. The arms
+were run in order: a pilot of 30 trials (B = 50), a standard arm of 100 (B = 100) and an extended
+arm of 250 (B = 200).
+
+**Tolerance decision.** After the standard arm, and before the extended arm's results were read, the
+owner widened the band by 2 points on each side (0.903 to 0.997 at 250 trials) for a second verdict.
+A small finite-sample shortfall of a percentile bootstrap at N = 200 is accepted; a larger one is
+not. The pre-declared verdict is rendered unchanged beside it.
 
 <!-- coverage:start -->
 Each coverage is against the trial's own truth / the population ACERC.
@@ -234,8 +241,10 @@ Each coverage is against the trial's own truth / the population ACERC.
 | pilot | 30 | 50 | sparse pk | refit | 0.87 / 0.90 | 0.87 / 0.90 | 0.93 / 0.93 | 19.4 | 4.7 | 30/30 | 6.2 |
 | pilot | 30 | 50 | sparse pk | fixed imputation | 0.87 / 0.90 | 0.83 / 0.93 | 0.93 / 0.97 | 19.4 | 4.7 | 30/30 | 2.7 |
 | pilot | 30 | 50 | sparse pk | delta | 0.87 / 0.90 | 0.90 / 0.90 | 0.93 / 1.00 | 21.0 | 4.7 | 30/30 | — |
-| pilot verdict (trial truth) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
-| pilot verdict (population ACERC) | | | | refit: not nominal; fixed imputation: not validated; delta: validated alternative | | | | | | | |
+| pilot verdict (trial truth, pre-declared band) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| pilot verdict (population ACERC, pre-declared band) | | | | refit: not nominal; fixed imputation: not validated; delta: validated alternative | | | | | | | |
+| pilot verdict (trial truth, band + 2 points) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| pilot verdict (population ACERC, band + 2 points) | | | | refit: nominal; fixed imputation: validated alternative; delta: validated alternative | | | | | | | |
 | standard | 100 | 100 | dose | refit | 0.92 / 0.90 | 0.88 / 0.90 | 0.87 / 0.88 | 19.6 | 5.9 | 100/100 | 20.7 |
 | standard | 100 | 100 | dose | fixed imputation | 0.92 / 0.90 | 0.88 / 0.90 | 0.87 / 0.88 | 19.6 | 5.9 | 100/100 | 4.7 |
 | standard | 100 | 100 | dose | delta | 0.93 / 0.91 | 0.90 / 0.93 | 0.89 / 0.89 | 20.2 | 5.9 | 100/100 | — |
@@ -245,11 +254,42 @@ Each coverage is against the trial's own truth / the population ACERC.
 | standard | 100 | 100 | sparse pk | refit | 0.92 / 0.95 | 0.89 / 0.89 | 0.95 / 0.93 | 20.0 | 5.6 | 100/100 | 11.3 |
 | standard | 100 | 100 | sparse pk | fixed imputation | 0.92 / 0.95 | 0.89 / 0.90 | 0.95 / 0.92 | 20.1 | 5.6 | 100/100 | 4.4 |
 | standard | 100 | 100 | sparse pk | delta | 0.93 / 0.94 | 0.91 / 0.91 | 0.94 / 0.95 | 21.0 | 5.6 | 100/100 | — |
-| standard verdict (trial truth) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
-| standard verdict (population ACERC) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| standard verdict (trial truth, pre-declared band) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| standard verdict (population ACERC, pre-declared band) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| standard verdict (trial truth, band + 2 points) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| standard verdict (population ACERC, band + 2 points) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| extended | 250 | 200 | dose | refit | 0.94 / 0.91 | 0.92 / 0.94 | 0.91 / 0.94 | 20.1 | 5.4 | 250/250 | 39.7 |
+| extended | 250 | 200 | dose | fixed imputation | 0.94 / 0.91 | 0.92 / 0.94 | 0.91 / 0.94 | 20.1 | 5.4 | 250/250 | 8.1 |
+| extended | 250 | 200 | dose | delta | 0.93 / 0.92 | 0.92 / 0.94 | 0.92 / 0.93 | 20.2 | 5.4 | 250/250 | — |
+| extended | 250 | 200 | pk | refit | 0.94 / 0.95 | 0.94 / 0.94 | 0.94 / 0.95 | 18.6 | 4.7 | 250/250 | 52.7 |
+| extended | 250 | 200 | pk | fixed imputation | 0.94 / 0.95 | 0.94 / 0.94 | 0.94 / 0.95 | 18.6 | 4.7 | 250/250 | 7.8 |
+| extended | 250 | 200 | pk | delta | 0.90 / 0.89 | 0.94 / 0.95 | 0.94 / 0.95 | 19.1 | 4.7 | 250/250 | — |
+| extended | 250 | 200 | sparse pk | refit | 0.92 / 0.94 | 0.93 / 0.94 | 0.93 / 0.94 | 20.6 | 5.5 | 250/250 | 21.2 |
+| extended | 250 | 200 | sparse pk | fixed imputation | 0.92 / 0.94 | 0.94 / 0.94 | 0.94 / 0.94 | 20.6 | 5.5 | 250/250 | 7.9 |
+| extended | 250 | 200 | sparse pk | delta | 0.92 / 0.94 | 0.94 / 0.94 | 0.94 / 0.95 | 21.1 | 5.5 | 250/250 | — |
+| extended verdict (trial truth, pre-declared band) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| extended verdict (population ACERC, pre-declared band) | | | | refit: not nominal; fixed imputation: not validated; delta: not validated | | | | | | | |
+| extended verdict (trial truth, band + 2 points) | | | | refit: nominal; fixed imputation: validated alternative; delta: not validated | | | | | | | |
+| extended verdict (population ACERC, band + 2 points) | | | | refit: nominal; fixed imputation: validated alternative; delta: not validated | | | | | | | |
 
 ![Coverage](assets/coverage.png)
 <!-- coverage:end -->
+
+* **Refitting the popPK model changed nothing measurable.** Refit and fixed-imputation coverages
+  differ by at most 0.01 in every fixture of the standard and extended arms, sparse PK included
+  (by up to 0.04, about one trial, in the 30-trial pilot). The popPK stage's
+  uncertainty is negligible against the nuisance models' in these designs. Refitting costs 21 to
+  53 s a trial at B = 200, against about 8 s.
+* **The dose scenario's undercoverage was mostly too few replicates.** At B = 100 the refit
+  bootstrap covered the risk difference in 0.87 of trials (0.88 for the population ACERC), its
+  implied standard error (mean width over 3.92) 15% below the estimates' spread. At B = 200 the
+  same coverages are 0.91 and 0.94 and the implied standard error is 5% below. The lowest refit
+  coverage in the extended arm is 0.908 (dose, psi(1), population ACERC).
+* **Verdicts.** Under the pre-declared band no method passes in the standard or extended arm. Under the owner's
+  tolerance the extended arm's refit bootstrap is nominal against both targets and the
+  fixed-imputation bootstrap is a validated alternative; the delta interval is not, covering psi(1)
+  of the PK scenario in 0.90 of trials (0.89 for the population ACERC). The standard arm fails the
+  tolerance too (dose RD 0.87), and the pilot is too small to decide anything.
 
 ## Information-geometric gates 1-3
 

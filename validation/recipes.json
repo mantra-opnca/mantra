@@ -167,6 +167,13 @@
    ],
    "seconds": 250.8
   },
+  "causal-er-coverage-extended": {
+   "head": "1d3c89d0affcf9764a9c738b917ee1c24c9a9d6b",
+   "reports": [
+    "validation/causal_er/reports/coverage_extended.json"
+   ],
+   "seconds": 17213.8
+  },
   "causal-er-coverage-pilot": {
    "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
    "reports": [

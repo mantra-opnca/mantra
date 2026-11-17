@@ -8161,5 +8161,21 @@
  },
  "seconds": 615.2,
  "head": "69cd1dcc68daa55eb8990e13f7dfdad22f1ede3a",
- "working_tree_dirty": false
+ "working_tree_dirty": false,
+ "tolerance": {
+  "points": 0.02,
+  "declared": "2026-11-17, after the standard arm, before the extended arm's results"
+ },
+ "verdict_tolerant": {
+  "coverage": {
+   "refit": "not_nominal",
+   "fixed_imputation": "not_validated",
+   "delta": "not_validated"
+  },
+  "population_coverage": {
+   "refit": "nominal",
+   "fixed_imputation": "validated_alternative",
+   "delta": "validated_alternative"
+  }
+ }
 }

@@ -310,11 +310,15 @@ def coverage(reports, assets, mode):
                 values = [summary[q]["population_coverage"] for q in ("1.0", "2.0", "rd") if summary[q]["population_coverage"] is not None]
                 ax.scatter([x + (k - 1) * 0.22] * len(values), values, color=style.SERIES[k], s=18, label=method.replace("_", " ") if x == 0 else None)
         band = report["fixtures"][fixtures[0]]["binomial_band"]
-        ax.axhspan(0.95 - band, 0.95 + band, color=style.TEXT_MUTED, alpha=0.15)
+        widen = report.get("tolerance", {}).get("points", 0.0)
+        if widen:
+            ax.axhspan(0.95 - band - widen, min(0.95 + band + widen, 1.0), color=style.TEXT_MUTED, alpha=0.08,
+                       label=f"band + {round(100 * widen)} points (owner's tolerance)")
+        ax.axhspan(0.95 - band, 0.95 + band, color=style.TEXT_MUTED, alpha=0.15, label="binomial band (pre-declared)")
         ax.axhline(0.95, color=style.TEXT_MUTED, ls="--", lw=1)
         ax.set_xticks(range(len(fixtures)))
         ax.set_xticklabels([f.replace("_", " ") for f in fixtures], fontsize=8)
-        ax.set_ylim(0.5, 1.0)
+        ax.set_ylim(0.75, 1.0)
         ax.set_title(f"{arm}: {report['configuration']['trials']} trials, B = {report['configuration']['bootstrap']}", fontsize=9)
         ax.set_ylabel("coverage of the population ACERC (psi(1), psi(2), RD)")
         ax.grid(True)

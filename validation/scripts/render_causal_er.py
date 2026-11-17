@@ -170,9 +170,13 @@ def coverage_block(reports, mode):
                 lines.append(f"| {arm} | {r['configuration']['trials']} | {r['configuration']['bootstrap']} | {name.replace('_', ' ')} | "
                              f"{method.replace('_', ' ')} | {cov('1.0')} | {cov('2.0')} | {cov('rd')} | {width} | "
                              f"{'—' if sd is None else f'{100 * sd:.1f}'} | {m['succeeded']}/{m['trials']} | {secs} |")
-        for target, label in (("coverage", "trial truth"), ("population_coverage", "population ACERC")):
-            v = r["verdict"][target]
-            lines.append(f"| {arm} verdict ({label}) | | | | " + "; ".join(f"{k.replace('_', ' ')}: {x.replace('_', ' ')}" for k, x in v.items()) + " | | | | | | | |")
+        verdicts = [("verdict", "pre-declared band")]
+        if "verdict_tolerant" in r:
+            verdicts.append(("verdict_tolerant", f"band + {round(100 * r['tolerance']['points'])} points"))
+        for key, rule in verdicts:
+            for target, label in (("coverage", "trial truth"), ("population_coverage", "population ACERC")):
+                v = r[key][target]
+                lines.append(f"| {arm} verdict ({label}, {rule}) | | | | " + "; ".join(f"{k.replace('_', ' ')}: {x.replace('_', ' ')}" for k, x in v.items()) + " | | | | | | | |")
     lines += ["", f"![Coverage](assets/{evidence_tier.asset_name('coverage', 'png', mode)})"]
     return "\n".join(lines)
 

@@ -185,6 +185,12 @@ def population_truth(f, name):
     return truth
 
 
+# The owner's tolerance, declared after the standard arm and before the extended arm's results were
+# read: coverage within the binomial band widened by two points on each side. The pre-declared rule
+# (`verdict`) is reported unchanged beside it.
+TOLERANCE = {"points": 0.02, "declared": "2026-11-17, after the standard arm, before the extended arm's results"}
+
+
 def summarize(report):
     """Coverage and width per method against both targets, and the verdict on each."""
     for f, (name, fixture) in enumerate(report["fixtures"].items()):
@@ -207,6 +213,13 @@ def summarize(report):
         summary["empirical_sd_rd"] = float(np.std(estimates, ddof=1)) if estimates.size > 1 else None
         fixture["summary"] = summary
     band = {n: v["binomial_band"] for n, v in report["fixtures"].items()}
+    report["verdict"] = verdicts(report, band, 0.0)
+    report["tolerance"] = TOLERANCE
+    report["verdict_tolerant"] = verdicts(report, band, TOLERANCE["points"])
+
+
+def verdicts(report, band, widen):
+    """The rule over every fixture and quantity, the band around 95% widened by `widen` on each side."""
     verdict = {}
     for target in ("coverage", "population_coverage"):
         for method in ("refit", "fixed_imputation", "delta"):
@@ -214,11 +227,11 @@ def summarize(report):
             for n, v in report["fixtures"].items():
                 for q in ("1.0", "2.0", "rd"):
                     c, ref = v["summary"][method][q][target], v["summary"]["refit"][q][target]
-                    if c is None or abs(c - 0.95) > band[n] or (ref is not None and c < ref - 0.02):
+                    if c is None or abs(c - 0.95) > band[n] + widen or (ref is not None and c < ref - 0.02):
                         ok = False
             name = "nominal" if method == "refit" else "validated_alternative"
             verdict.setdefault(target, {})[method] = name if ok else ("not_nominal" if method == "refit" else "not_validated")
-    report["verdict"] = verdict
+    return verdict
 
 
 if __name__ == "__main__":
