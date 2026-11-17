@@ -503,9 +503,6 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     static_values: BTreeMap<(usize, SemanticId), T>,
     /// Event-scoped individual parameters to evaluate alongside each dose (depot dose fractions).
     extra_ids: Vec<SemanticId>,
-    /// The loop driving this scheduler propagates over fixed data times, so a dose whose stop
-    /// time would depend on a model-sourced value cannot be represented (occasion loops).
-    fixed_timing: bool,
     /// The subject's clocks, resolved at the first dose whose value reads one (issue #303).
     dose_clocks: Option<crate::clocks::SubjectClocks>,
     /// The model event registers in force at each dose record, by source row (issue #326).
@@ -526,21 +523,21 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                 "this execution path does not resolve model dose_values (issue #99)".into(),
             ));
         }
-        Ok(Self::build(model, events, context, false))
+        Ok(Self::build(model, events, context))
     }
 
-    /// A scheduler for a loop that supplies the dose context per call
-    /// ([`Self::settle_in`]) because the parameters change with the occasion group, and whose
-    /// event times are fixed data (occasion-aware and `iov_lumped` loops).
+    /// A scheduler for a loop that supplies the dose context per call ([`Self::settle_in`])
+    /// because the parameters change with the occasion and period (occasion-aware and
+    /// `iov_lumped` loops). Its queued instants carry their derivatives as a plain loop's do
+    /// (issue #197).
     pub fn for_groups(model: &'a ExecutableModelPlan, events: &'a ExecutionStream<'_>) -> Self {
-        Self::build(model, events, None, true)
+        Self::build(model, events, None)
     }
 
     fn build(
         model: &'a ExecutableModelPlan,
         events: &'a ExecutionStream<'_>,
         context: Option<&'a DoseContext<T>>,
-        fixed_timing: bool,
     ) -> Self {
         let mut scheduler = Self {
             model,
@@ -555,7 +552,6 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             static_values: BTreeMap::new(),
             registers: None,
             extra_ids: Vec::new(),
-            fixed_timing,
             dose_clocks: None,
         };
         #[cfg(test)]
@@ -913,16 +909,6 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             let (rate, duration) = match (amount, rate, duration) {
                 (_, Some(rate), Some(duration)) => (rate, duration),
                 (Some(amount), Some(rate), None) => {
-                    if self.fixed_timing
-                        && matches!(sources.amount, Some(DoseValueSource::Individual { .. }))
-                    {
-                        return Err(MantraError::Unsupported(format!(
-                            "dose at source row {} records a rate but no duration while the model \
-sources its amount: the infusion would stop at a model-dependent time, which occasion-aware and \
-iov_lumped execution cannot represent (record the duration instead; issue #99)",
-                            record.source_row
-                        )));
-                    }
                     let duration = amount.divide(&rate);
                     (rate, duration)
                 }
@@ -1332,6 +1318,33 @@ pub(crate) mod styles {
             model.with_transform_masked_definitions(masked),
         )))
     }
+}
+
+/// Whether `time` moves with the coordinates its dual carries: a lagged start or an infusion stop
+/// the model places (issue #197). A recorded instant, or one whose dual has no derivative, does
+/// not.
+pub(crate) fn moves<T: DualNumber>(time: &EventTime<T>) -> bool {
+    time.dual
+        .as_ref()
+        .is_some_and(|dual| dual.gradient_vector().iter().any(|g| *g != 0.0))
+}
+
+/// The refusal of a truncated derivative scope (block elimination, washout, lookahead) at an
+/// instant that moves (issue #197): the scope drops and shifts carried derivative blocks at fixed
+/// switches, and a moving instant's saltation would be formed in a window that is no longer the
+/// one in force. Full-scope passes carry it exactly.
+pub(crate) fn refuse_moving_instant_in_truncated_scope<T: DualNumber>(
+    time: &EventTime<T>,
+    source_row: usize,
+) -> Result<()> {
+    if moves(time) {
+        return Err(MantraError::Unsupported(format!(
+            "the dose of source row {source_row} is applied at an instant the model moves (a \
+model-sourced lag, rate or duration), which a truncated occasion derivative scope (block \
+elimination, washout, lookahead) does not carry; use the full derivative scope (issue #197)"
+        )));
+    }
+    Ok(())
 }
 
 /// Guard for execution paths that cannot resolve model-sourced doses (the checkpointed adjoint,

@@ -197,11 +197,11 @@ crate::simulate_subject_forward for a model without one"
             // the whole of its own occasion (including the stretch after its last record) and
             // reaches later records only through carried-over state — mirroring
             // `occasion_execution::simulate_subject_occasion_aware`'s own group-switch handling.
-            propagate(&mut state, step.time.value, &rates)?;
+            crate::propagate_to(&mut state, &step.time, &rates)?;
             active_group = group;
             rates = crate::OneCompartmentRates::new(seed(active_group, &*covariates.plan(model)?)?);
         }
-        propagate(&mut state, step.time.value, &rates)?;
+        crate::propagate_to(&mut state, &step.time, &rates)?;
         let has_depot = rates.ka.is_some();
         let Some(slot) = feed.settle((group, 0), &contexts, step.slot, &step.time, &mut || {
             crate::one_compartment_amounts(&state, has_depot)

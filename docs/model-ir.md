@@ -766,8 +766,8 @@ starting `lag` after the dose arrives, instead of all at once; a delayed-release
 `dosing: bolus` depot may declare one; an `event` or event-scoped source is refused (a dose record
 carries no per-depot duration). A release window's edges carry the derivatives of their lag and
 duration, so both are fitted like any other quantity. A reset during a release window is refused
-(it has no declared meaning); under occasion- or period-level effects a release's sources must be
-literals.
+(it has no declared meaning). Under occasion- or period-level effects the window's edges move as a
+model lag does (issue #197; before it a release's sources had to be literals there).
 
 Within one dose, central-direct dosing together with a depot remains an explicit capability boundary
 that the tagged union makes inexpressible; what a route set adds is *per-event* selection among an
@@ -887,15 +887,23 @@ model's value and ignore the record's. The absorption models' *own* dose values
 pathway fractions; and the transit model's `bioavailability`) may name an event-scoped parameter, resolved
 once per dose (below).
 
-Under **occasion-level random effects** (`one_compartment_linear`, `generic_ode`) and `iov_lumped`
-(`one_compartment_linear`) only the *magnitude* slots `amount` and `bioavailability` may be
-model-sourced: a dose belongs to the occasion of its *nominal* record and is resolved from the pre-dose
-amounts under that occasion's own parameters (its kappas, or its group's masked eta and
-transform-masked definitions — never a stale earlier occasion's), at every derivative order those loops
-support. A model-sourced `lag`, `rate` or `duration` is a compile error there (it would make event times
-depend on occasion-level effects, which the occasion loops' fixed data times cannot carry), and so is an
-`iov_lumped` model of any other kernel; an amount-sourced dose whose event records a rate but no
-duration is rejected at run time for the same reason.
+Under **occasion- and period-level random effects** and `iov_lumped`, a dose belongs to the
+(occasion, period) pair of its *nominal* record (issue #197; before it, to the occasion alone, and a
+period-level block refused dose values outright) and is resolved from the pre-dose amounts under that
+pair's own parameters (its kappas and period effects, or its group's masked eta and transform-masked
+definitions — never a stale earlier occasion's), at every derivative order those loops support. On the
+closed-form kernels (one-compartment, Michaelis-Menten, zero-order elimination, `mammillary_linear`,
+`matrix_exponential`, integer-stage `transit_absorption_linear`) a model-sourced `lag`, `rate` or
+`duration` is carried there too: the lagged start or the infusion stop is queued at an instant that
+moves with the parameters, and when the loop reaches it, it switches back to the dose's own pair until
+the next record, exactly as for a recorded lag (a literal model lag is bitwise the recorded one).
+`iov_lumped` takes dose values on every kernel its loops cover; a `generic_ode` has no `iov_lumped` path
+(issue #183) and refuses them by name, and the `generic_ode` occasion loops still take only `amount`
+and `bioavailability`. Three cases are refused by name: a truncated occasion derivative scope (block
+elimination, washout, lookahead) at an instant that moves (the composed treatment falls back to the
+full-width pass), a moving instant on an occasion or period boundary of a `mammillary_linear` component
+that carries an absorption history (the history is folded at that boundary), and `lag_spread` under
+occasion-level or lumped effects.
 
 An individual-parameter expression may read `{"op": "state", "id": ...}`, naming an addressable
 compartment of the component (`CompiledComponent::compartment_names`, the same authority

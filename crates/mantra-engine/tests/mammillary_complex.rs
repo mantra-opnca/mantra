@@ -715,20 +715,45 @@ fn with_literal_release(mut document: Value) -> Value {
 }
 
 #[test]
-fn under_occasions_transit_and_individual_releases_are_refused_and_the_rest_carries() {
-    // Wrong implementation caught: a transit history carried by a form it has none of, a release
-    // window moved by occasion-level derivatives over fixed data times, and, for what does run, a
-    // boundary that folds the submodel's history into the state twice (or not at all) or drops a
-    // depot's amount or its open release window.
+fn under_occasions_a_transit_history_is_refused_and_the_rest_carries() {
+    // Wrong implementation caught: a transit history carried by a form it has none of, and, for
+    // what does run, a boundary that folds the submodel's history into the state twice (or not at
+    // all) or drops a depot's amount or its open release window. A release whose window reads an
+    // individual parameter runs under occasions since issue #197 (its edges move exactly).
     let error = error_of(&with_occasion_kappa_on_clearance(complex()));
     assert!(
         error.contains("transit absorption in mammillary_linear does not execute under occasion"),
         "{error}"
     );
-    let error = error_of(&with_occasion_kappa_on_clearance(first_order_submodel()));
-    assert!(
-        error.contains("depot_1's release reads an individual parameter"),
-        "{error}"
+    let individual = first_order_submodel();
+    let individual_occasion = plan_of(&with_occasion_kappa_on_clearance(individual.clone()));
+    let individual_subject = design(&[oral(0.0, 100.0), oral(12.0, 80.0), oral(24.0, 60.0)]);
+    let individual_schedule = mantra_engine::occasions::build_subject_schedule(
+        &individual_occasion.occasion_block.as_ref().unwrap().rule,
+        &individual_subject,
+    )
+    .unwrap();
+    let at_zero_kappa: Vec<f64> =
+        mantra_engine::occasion_execution::simulate_subject_occasion_aware(
+            &individual_occasion,
+            &individual_subject,
+            &individual_schedule,
+            &[0.1, -0.05, 0.2, 0.0, 0.0, 0.0],
+            solver(),
+        )
+        .unwrap()
+        .into_iter()
+        .map(|p| p.prediction)
+        .collect();
+    assert_close(
+        &at_zero_kappa,
+        &predictions(
+            &plan_of(&individual),
+            &individual_subject,
+            &[0.1, -0.05, 0.2],
+        ),
+        1e-12,
+        "individual release, zero kappa",
     );
     let plain = with_literal_release(first_order_submodel());
     let occasion = plan_of(&with_occasion_kappa_on_clearance(plain.clone()));

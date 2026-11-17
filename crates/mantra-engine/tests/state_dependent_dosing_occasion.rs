@@ -1076,40 +1076,7 @@ fn iov_lumped_amount_sourced_from_the_group_eta_differs_per_occasion() {
 // --------------------------------------------------------------------------------------------
 
 #[test]
-fn model_sourced_timing_stays_rejected_with_occasion_effects() {
-    for (slot, source) in [
-        ("lag", json!({"source": "literal", "value": 0.5})),
-        ("rate", json!({"source": "literal", "value": 10.0})),
-        ("duration", json!({"source": "literal", "value": 1.0})),
-        ("lag", json!({"source": "individual", "id": "LAG_i"})),
-    ] {
-        for document in [
-            occasion_document("analytical", Sources::Both, true),
-            iov_document(Sources::Both),
-        ] {
-            let mut document = document;
-            // A lag sourced from an individual parameter needs a parameter in a unit of time.
-            document["scientific_model"]["individual_parameters"]
-                .as_array_mut()
-                .unwrap()
-                .push(json!({"id": "LAG_i", "unit": {"symbol": "h"},
-                             "expression": {"op": "constant", "value": 0.5}}));
-            document["scientific_model"]["dose_values"][slot] = source.clone();
-            let error = compile(&document).unwrap_err();
-            assert!(
-                error.contains(&format!("dose_values.{slot}")),
-                "dose_values.{slot}: {error}"
-            );
-            assert!(
-                error.contains("occasion-level random effects") || error.contains("iov_lumped"),
-                "{error}"
-            );
-        }
-    }
-}
-
-#[test]
-fn iov_lumped_dose_values_are_limited_to_the_one_compartment_kernel() {
+fn iov_lumped_dose_values_are_refused_on_generic_ode_which_has_no_lumped_path() {
     let mut document = iov_document(Sources::FOnly);
     let (ode, prediction, _) = component("ode");
     document["scientific_model"]["components"] = json!([ode]);
@@ -1125,15 +1092,16 @@ fn iov_lumped_dose_values_are_limited_to_the_one_compartment_kernel() {
     }
     let error = compile(&document).unwrap_err();
     assert!(
-        error.contains("iov_lumped") && error.contains("one_compartment_linear"),
+        error.contains("iov_lumped") && error.contains("issue #183"),
         "{error}"
     );
 }
 
 #[test]
-fn a_model_sourced_amount_with_a_recorded_rate_but_no_duration_is_rejected() {
-    // The infusion would stop at amount/rate, a model-dependent time the occasion loops (fixed
-    // data times) cannot represent.
+fn a_model_sourced_amount_with_a_recorded_rate_but_no_duration_stops_at_its_moving_time() {
+    // The infusion stops at amount/rate, a time that moves with the occasion's amount (issue
+    // #197: once refused, as the occasion loops ran on data times alone). At zero occasion draws
+    // it is the single-level model's infusion.
     let mut document = occasion_document("analytical", Sources::Both, true);
     document["scientific_model"]["components"][0]["administration"] = json!("infusion");
     let plan = plan(&document);
@@ -1154,23 +1122,43 @@ fn a_model_sourced_amount_with_a_recorded_rate_but_no_duration_is_rejected() {
         observe(1, 1.0),
     ];
     // `compile_events` already refuses a dose that records only a rate while omitting its amount,
-    // so this is reachable only by a caller that builds the subject directly; the loop must still
-    // refuse rather than stop the infusion at a model-dependent time it cannot represent.
+    // so this is reachable only by a caller that builds the subject directly.
     let subject = SubjectEvents {
         subject: SubjectId("s1".into()),
         events: records,
     };
-    let error = simulate_subject_occasion_aware(
+    let occasion: Vec<f64> = simulate_subject_occasion_aware(
         &plan,
         &subject,
         &schedule(&plan, &subject),
-        // One occasion: `[eta; kappa_CL, kappa_F, kappa_A]`.
-        &latent()[..4],
+        // One occasion: `[eta; kappa_CL, kappa_F, kappa_A]`, the draws at zero.
+        &[latent()[0], 0.0, 0.0, 0.0],
         GenericOdeSolverPolicy::default(),
     )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("model-dependent time"), "{error}");
+    .unwrap()
+    .into_iter()
+    .map(|p| p.prediction)
+    .collect();
+    let mut single_document = occasion_document("analytical", Sources::Both, false);
+    single_document["scientific_model"]["components"][0]["administration"] = json!("infusion");
+    let single: Vec<f64> = simulate_subject(
+        &plan_of(&single_document),
+        &subject,
+        &latent()[..1],
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap()
+    .into_iter()
+    .map(|p| p.prediction)
+    .collect();
+    assert_eq!(occasion.len(), single.len());
+    for (a, b) in occasion.iter().zip(&single) {
+        assert!((a - b).abs() <= 1e-12 * b.abs().max(1e-12), "{a} vs {b}");
+    }
+}
+
+fn plan_of(document: &Value) -> ExecutableModelPlan {
+    plan(document)
 }
 
 // --------------------------------------------------------------------------------------------

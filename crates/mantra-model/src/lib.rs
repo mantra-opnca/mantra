@@ -5246,10 +5246,8 @@ peripherals); use a generic_ode component with transit dosing"
 }
 
 /// The `mammillary_linear` dosing that has no carried form under occasion- and period-level
-/// random effects (issue #171), each refused by name: a transit submodel's Gamma-density input
-/// has no state to carry across a parameter switch, and a depot release whose duration or lag is
-/// an individual parameter would move a window edge with occasion-level derivatives, which the
-/// occasion loops (fixed data times) do not represent.
+/// random effects (issue #171), refused by name: a transit submodel's Gamma-density input has no
+/// state to carry across a parameter switch.
 fn refuse_mammillary_occasion_dosing(kernel: &CompiledComponent) -> Result<()> {
     let CompiledComponent::MammillaryLinear(mammillary) = kernel else {
         return Ok(());
@@ -5266,20 +5264,9 @@ stages"
                 .into(),
         ));
     }
-    if let Some((index, _)) = mammillary
-        .dosing
-        .depots()
-        .iter()
-        .enumerate()
-        .find(|(_, depot)| !depot.release_ids().is_empty())
-    {
-        return Err(MantraError::Unsupported(format!(
-            "depot_{}'s release reads an individual parameter, which occasion- and period-level \
-execution cannot represent (issue #171): its window would move with occasion-level derivatives \
-over fixed data times; declare the release's duration and lag as literals",
-            index + 1
-        )));
-    }
+    // A depot release that reads an individual parameter opens and closes at moving instants,
+    // which the occasion drive carries as it carries a model-sourced lag (issue #197): the
+    // window's edges are applied at their moving times under the dose's own pair.
     Ok(())
 }
 
@@ -17525,31 +17512,36 @@ coverage)",
         // A directly-dosed generic_ode takes a model-sourced rate or duration as a dose input
         // whose ends move with the parameters (issue #326, `ExecutableModelPlan::has_dose_inputs`).
         if occasion || iov_lumped {
-            // A dose belongs to the occasion of its nominal record and its *magnitude* is resolved
-            // under that occasion's parameters; lag, rate and duration would move event times with
-            // occasion-level derivatives, which the occasion loops (fixed data times) cannot
-            // represent, so they stay rejected rather than being approximated.
+            // A dose belongs to the (occasion, period) pair of its nominal record: its quantities
+            // are resolved under that pair's parameters, and a lagged start or an infusion stop
+            // is applied under them at its moving instant (issue #197), the loop switching back to
+            // the nominal pair there exactly as for a recorded lag.
             let reason = if occasion {
                 "occasion-level random effects"
             } else {
                 "iov_lumped"
             };
-            if iov_lumped && !matches!(kernel, CompiledComponent::OneCompartmentLinear(_)) {
+            // `iov_lumped` runs on the one-compartment loop and the closed-form kernels' shared
+            // loop; a `generic_ode` has no lumped execution path at all (issue #183).
+            if iov_lumped && matches!(kernel, CompiledComponent::GenericOde(_)) {
                 return Err(MantraError::Unsupported(format!(
-                    "{label} together with iov_lumped is only supported for the \
-one_compartment_linear kernel (issue #99); this package compiles a {} kernel",
-                    kernel_kind_name(kernel)
+                    "{label} together with iov_lumped is not supported for the generic_ode \
+kernel, which has no iov_lumped execution path (issue #183)"
                 )));
             }
-            if let Some((name, _)) = declared
-                .iter()
-                .find(|(name, _)| !matches!(*name, "amount" | "bioavailability"))
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{label}.{name} cannot be model-sourced together with {reason}: only the \
-magnitude quantities (amount, bioavailability) are resolved under an occasion's parameters, and a \
-model-sourced {name} would make event times depend on them (issue #99)"
-                )));
+            // The `generic_ode` occasion loops resolve magnitudes; their moving instants are
+            // the remaining stage of issue #197.
+            if matches!(kernel, CompiledComponent::GenericOde(_)) {
+                if let Some((name, _)) = declared
+                    .iter()
+                    .find(|(name, _)| !matches!(*name, "amount" | "bioavailability"))
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "{label}.{name} cannot be model-sourced on a generic_ode together with \
+{reason}: its occasion loops resolve only the magnitude quantities (amount, bioavailability) \
+(issue #197)"
+                    )));
+                }
             }
         }
         for (name, source) in declared {

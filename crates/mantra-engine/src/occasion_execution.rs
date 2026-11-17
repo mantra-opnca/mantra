@@ -40,7 +40,7 @@ use crate::ode::{
 };
 use crate::prior_whitening::PriorWhitening;
 use crate::{
-    propagate, record_nll_derivatives, record_nll_dual,
+    propagate, propagate_to, record_nll_derivatives, record_nll_dual,
     seed_residual_log_positive_through_directed, widen_structural, Prediction,
     PredictionJointHigherOrderSensitivity, PredictionRecordState, PredictionSecondOrderSensitivity,
     State, SubjectModeCarrier,
@@ -402,7 +402,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                     // period) pair: integrate it under that pair's parameters before reseeding
                     // (issue #81 Stage 2a phase 3b's combined reseed rule — see
                     // `OccasionFeed::pop`'s own doc comment).
-                    propagate(&mut state, step.time.value, &rates)?;
+                    propagate_to(&mut state, &step.time, &rates)?;
                     active_group = group;
                     active_period_group = period_group;
                     rates = crate::OneCompartmentRates::new(seed(
@@ -411,7 +411,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                         &covariates,
                     )?);
                 }
-                propagate(&mut state, step.time.value, &rates)?;
+                propagate_to(&mut state, &step.time, &rates)?;
                 let has_depot = rates.ka.is_some();
                 let Some(slot) = feed.settle(
                     (group, period_group),
@@ -1589,6 +1589,9 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
             let Some((step, group)) = feed.pop()? else {
                 break;
             };
+            if !matches!(scope, DerivativeScope::Full) {
+                dose_events::refuse_moving_instant_in_truncated_scope(&step.time, step.source_row)?;
+            }
             let period_group = feed.period_group_of(step.source_row)?;
             if group != active_group || period_group != active_period_group {
                 // The interval ending at the switch belongs to the *outgoing* (occasion,
@@ -1601,7 +1604,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 // window shifts on a period-only switch exactly like the kappa window's own
                 // mechanism, but resets to a single fresh block on an occasion switch, since a
                 // period group never spans two occasions (issue #81 Stage 2a phase 7).
-                propagate(&mut state, step.time.value, &rates)?;
+                propagate_to(&mut state, &step.time, &rates)?;
                 carry_over.observe([&state.gut, &state.central]);
                 let occasion_changed = group != active_group;
                 if let Some(live) = &mut live {
@@ -1654,7 +1657,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                     &covariates,
                 )?);
             }
-            propagate(&mut state, step.time.value, &rates)?;
+            propagate_to(&mut state, &step.time, &rates)?;
             let has_depot = rates.ka.is_some();
             let Some(slot) = feed.settle(
                 (group, period_group),
@@ -2928,11 +2931,11 @@ fn occasion_aware_directed_third_order_pass(
                     break;
                 };
                 if group != active_group {
-                    propagate(&mut state, step.time.value, &rates)?;
+                    propagate_to(&mut state, &step.time, &rates)?;
                     active_group = group;
                     rates = crate::OneCompartmentRates::new(seed(active_group, &covariates)?);
                 }
-                propagate(&mut state, step.time.value, &rates)?;
+                propagate_to(&mut state, &step.time, &rates)?;
                 let has_depot = rates.ka.is_some();
                 let Some(slot) =
                     feed.settle((group, 0), &contexts, step.slot, &step.time, &mut || {

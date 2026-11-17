@@ -3087,6 +3087,19 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             // the structural values and baseline for the incoming one.
             active = (group, period);
             if occasion.is_some() {
+                // The histories are folded into the state at a data time; a boundary the model
+                // moves (a lagged dose landing in another pair, issue #197) would need the fold's
+                // derivative in the instant, which this kernel's closed-form responses do not
+                // give: refused by name rather than folded at the instant's value.
+                if crate::dose_events::moves(&step.time) && !dose_histories.is_empty() {
+                    return Err(MantraError::Unsupported(format!(
+                        "the dose of source row {} lands at an instant the model moves, on an \
+occasion or period boundary of a mammillary_linear component that carries an absorption history \
+(issue #197): the history is folded into the state at that boundary, which this kernel does not \
+differentiate in the instant",
+                        step.source_row
+                    )));
+                }
                 fold_histories(
                     &mut state,
                     &mut dose_histories,
