@@ -10,6 +10,7 @@ pub mod block_elimination;
 mod carrier;
 pub mod clocks;
 pub mod composed_latent_treatment;
+pub mod conditional_sampler;
 pub mod covariates;
 pub mod derived_metrics;
 pub mod diagnostics;
