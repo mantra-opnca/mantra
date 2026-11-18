@@ -134,13 +134,13 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-254 event fixtures found, 1 of them unreadable by design or by a load error (listed in the report), 139 with at least 8 subjects. Over those 139, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+256 event fixtures found, 1 of them unreadable by design or by a load error (listed in the report), 141 with at least 8 subjects. Over those 141, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
-| exact | same times, kinds and endpoints | 83% | 81% | 77% | 101 of 139 |
-| topology | same kinds and endpoints | 96% | 94% | 88% | 117 of 139 |
-| length | same lowered record count | 99% | 98% | 93% | 128 of 139 |
+| exact | same times, kinds and endpoints | 83% | 80% | 76% | 101 of 141 |
+| topology | same kinds and endpoints | 96% | 93% | 87% | 117 of 141 |
+| length | same lowered record count | 99% | 97% | 92% | 128 of 141 |
 <!-- generated:census-summary:end -->
 
 ![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
@@ -153,10 +153,10 @@ subjects by record count, group four at a time and pad every lane to the longest
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `validation/large_scale/fixtures/sparse_multidose_study.events.json` | 300 | 56401 | 183 to 200 | 251 (50) | 152 (100) | 5 (100) | 16% | 99% | 0.1% |
 | `validation/categorical_covariates/fixtures/population_form.events.json` | 60 | 1800 | 30 to 30 | 1 (60) | 1 (60) | 1 (60) | 100% | 100% | 0.0% |
+| `validation/causal_er/fixtures/dose.events.json` | 60 | 1789 | 4 to 40 | 42 (9) | 42 (9) | 23 (9) | 20% | 53% | 3.3% |
 | `validation/model_composition/fixtures/chain_four.events.json` | 30 | 1710 | 57 to 57 | 1 (30) | 1 (30) | 1 (30) | 93% | 93% | 0.0% |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.events.json` | 60 | 1560 | 26 to 26 | 2 (30) | 2 (30) | 1 (60) | 93% | 100% | 0.0% |
 | `validation/vpc/fixtures/derived_endpoints.design.events.json` | 60 | 1560 | 26 to 26 | 1 (60) | 1 (60) | 1 (60) | 100% | 100% | 0.0% |
-| `validation/vpc/fixtures/derived_endpoints.events.json` | 60 | 1483 | 18 to 26 | 6 (33) | 6 (33) | 4 (42) | 80% | 87% | 1.4% |
 <!-- generated:census-large:end -->
 
 ## 3. Baseline: scaling, counters and ceilings
@@ -1740,12 +1740,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 253 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 255 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 266 of 6,128 | 3,407 of 128,176 | 13 of 253 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 4,364 of 6,128 | 104,180 of 128,176 | 214 of 253 |
+| every dose lowered | every kernel but those below | 266 of 6,248 | 3,407 of 133,050 | 13 of 255 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 4,364 of 6,248 | 104,180 of 133,050 | 214 of 255 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1764,7 +1764,7 @@ How to read it:
   kernel that reads an absorption history step through the document's own records, and a subject
   with no declared-value record is that stream as it stands. The row counts every subject that would
   be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
-  stream. It is 214 of 253 fixtures and 4,364 of 6,128 subjects; of the 1,764 subjects that are not,
+  stream. It is 214 of 255 fixtures and 4,364 of 6,248 subjects; of the 1,884 subjects that are not,
   600 are the virtual population of `validation/pediatric_ads`, each subject of which carries
   covariate values.
 <!-- r-pediatric:end -->
@@ -1964,11 +1964,11 @@ shared routine. They also return how many passes a lane pass computed, so a call
 what a request for lanes amounted to.
 
 <!-- generated:lane-capabilities:begin -->
-The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 415 checked-in models that compile (24 of 439 are invalid on purpose) placed in their rows: 265 of them (64%) are plans of a kernel with a lane form.
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 417 checked-in models that compile (24 of 441 are invalid on purpose) placed in their rows: 267 of them (64%) are plans of a kernel with a lane form.
 
 | Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
 |---|---|---|---|---:|
-| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 237 |
+| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 239 |
 | `mammillary_linear` | central dosing, depots, and route sets of those | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 14 |
 | `mammillary_linear` | an absorption model | no lane form: each read-out sums over a dose history | none | 10 |
 | `mammillary_linear` | more peripherals than the analytical kernel solves (the matrix-exponential backend) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 1 |
