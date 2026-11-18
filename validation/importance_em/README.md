@@ -157,29 +157,25 @@ fixtures, every seed in the denominators, and writes `reports/recovery.json`; it
 `assets/recovery.png`.
 
 <!-- recovery:start -->
-Run at `241c9bc3`.
+Run at `ea458ea3`.
 
 **parent-metabolite chain, two effects, two endpoints, 24 subjects** (distances in the Laplace fit's standard errors).
 
 | policy | seeds | failed | stationary | median rms distance (SE) | largest (SE) | median Laplace evaluations | median draws evaluated |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `mode_curvature` | 10 | 0 | 10 | 0.018 | 0.033 | 30 | 588192 |
+| `mode_curvature` | 10 | 0 | 10 | 0.017 | 0.033 | 29 | 531912 |
 | `moment_adaptation` | 10 | 0 | 10 | 0.024 | 0.042 | 2 | 543768 |
-| `hybrid` | 10 | 0 | 9 | 0.024 | 0.036 | 7 | 654240 |
+| `hybrid` | 10 | 0 | 10 | 0.024 | 0.036 | 7 | 654240 |
 | Laplace fit |  |  |  | 0.060 |  |  |  |
-
-The other stops, all at their last accepted iterate: `draw_budget`: `hybrid` seed 7.
 
 **one effect, two records per subject, skewed** (distances in chart units: the Laplace fit's observed Hessian has no Cholesky factor).
 
 | policy | seeds | failed | stationary | median rms distance (chart units) | largest (chart units) | median Laplace evaluations | median draws evaluated |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `mode_curvature` | 10 | 0 | 8 | 0.068 | 0.100 | 12 | 113560 |
-| `moment_adaptation` | 10 | 0 | 8 | 0.063 | 0.104 | 2 | 84248 |
-| `hybrid` | 10 | 0 | 7 | 0.063 | 0.101 | 3 | 94688 |
+| `mode_curvature` | 10 | 0 | 10 | 0.068 | 0.100 | 11 | 71488 |
+| `moment_adaptation` | 10 | 0 | 10 | 0.063 | 0.104 | 2 | 73904 |
+| `hybrid` | 10 | 0 | 10 | 0.065 | 0.104 | 3 | 69640 |
 | Laplace fit |  |  |  | 6.383 |  |  |  |
-
-The other stops, all at their last accepted iterate: `draw_budget`: `hybrid` seeds 7, 8, 9; `draw_budget`: `mode_curvature` seeds 5, 7; `draw_budget`: `moment_adaptation` seeds 8, 10.
 <!-- recovery:end -->
 
 ## 6. Against nlmixr2's importance-sampling EM (on demand)
@@ -193,11 +189,11 @@ configurations estimating one maximum-likelihood estimate. It is not a ranking, 
 compatibility with nlmixr2 or NONMEM is claimed. The figure is `assets/nlmixr2.png`.
 
 <!-- nlmixr2:start -->
-Run at `241c9bc3` with R 4.6.1, nlmixr2 7.0.1, nlmixr2est 7.0.2, rxode2 5.1.6.
+Run at `ea458ea3` with R 4.6.1, nlmixr2 7.0.1, nlmixr2est 7.0.2, rxode2 5.1.6.
 
 | method | seeds | failed | median rms distance from AGQ-7 (Laplace SE) | range |
 |---|---:|---:|---:|---|
-| MANTRA `importance-em`, `hybrid` | 5 | 0 | 0.021 | 0.015 to 0.024 |
+| MANTRA `importance-em`, `hybrid` | 5 | 0 | 0.021 | 0.016 to 0.024 |
 | MANTRA `importance-em`, `mode_curvature` | 5 | 0 | 0.016 | 0.011 to 0.019 |
 | nlmixr2est `imp` | 5 | 0 | 0.036 | 0.016 to 0.059 |
 | nlmixr2est `impmap` | 5 | 0 | 0.021 | 0.018 to 0.037 |

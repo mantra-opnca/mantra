@@ -1019,18 +1019,18 @@
    "seconds": 114.1
   },
   "importance-em-nlmixr2": {
-   "head": "241c9bc39709981c257dcbd2198974ff19c18da6",
+   "head": "ea458ea314ffca2e79328a6358791e1d019c74cd",
    "reports": [
     "validation/importance_em/reports/nlmixr2.json"
    ],
-   "seconds": 415.5
+   "seconds": 414.0
   },
   "importance-em-recovery": {
-   "head": "241c9bc39709981c257dcbd2198974ff19c18da6",
+   "head": "ea458ea314ffca2e79328a6358791e1d019c74cd",
    "reports": [
     "validation/importance_em/reports/recovery.json"
    ],
-   "seconds": 481.6
+   "seconds": 692.2
   },
   "iov-fit-k181": {
    "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413",
