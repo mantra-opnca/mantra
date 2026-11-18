@@ -7,10 +7,12 @@ from one start. nlmixr2 fits the same model from the same start by its own SAEM,
 seeds; its estimates are mapped to MANTRA's chart (log rate constants, log residual scales, the
 log-Cholesky factor of Omega) and compared in units of the Laplace fit's standard errors.
 
-The two SAEMs differ in their kernels, their schedules, their step sizes and their random number
-streams, and nlmixr2 treats a parameter without a random effect in its own way; the comparison is
-of two estimators of one maximum-likelihood estimate, and no compatibility is claimed. On demand:
-needs R with nlmixr2; the versions are recorded.
+Nothing but the model, the data and the start is matched: each SAEM runs on its own defaults
+(nlmixr2's chains, kernel counts, step-size rule and treatment of a parameter without a random
+effect are its own, read back from its control object and recorded), and MANTRA runs one seed
+against nlmixr2's five. The comparison is of two default configurations estimating one
+maximum-likelihood estimate, never a ranking of the algorithms, and no compatibility is claimed.
+On demand: needs R with nlmixr2; the versions are recorded.
 
     uv run python3 validation/scripts/saem_nlmixr2.py .
 """
@@ -58,11 +60,18 @@ chain <- function() {
 model <- chain()
 model <- model |> ini(lke = start$lke, lk12 = start$lk12, lkm = start$lkm,
                       add.sd = start$add_sd, prop.sd = start$prop_sd)
+control_for <- function(seed) {
+  saemControl(seed = seed, nBurn = cfg$burn, nEm = cfg$em, print = 0,
+              calcTables = FALSE, compress = FALSE)
+}
+# What nlmixr2 ran with beyond the two iteration counts: its own defaults, read back from the
+# control object it was given.
+in_force <- control_for(cfg$seeds[1])
+settings <- list(chains = in_force$mcmc$nmc, kernel_transitions = in_force$mcmc$nu,
+                 iterations = in_force$mcmc$niter, non_mu_theta = in_force$nonMuTheta)
 fits <- lapply(cfg$seeds, function(seed) {
   fit <- suppressMessages(suppressWarnings(nlmixr2(
-    model, data, est = "saem",
-    control = saemControl(seed = seed, nBurn = cfg$burn, nEm = cfg$em, print = 0,
-                          calcTables = FALSE, compress = FALSE))))
+    model, data, est = "saem", control = control_for(seed))))
   theta <- fit$theta
   omega <- fit$omega
   list(seed = seed, lke = theta[["lke"]], lk12 = theta[["lk12"]], lkm = theta[["lkm"]],
@@ -73,7 +82,8 @@ versions <- list(R = as.character(getRversion()),
                  nlmixr2 = as.character(packageVersion("nlmixr2")),
                  nlmixr2est = as.character(packageVersion("nlmixr2est")),
                  rxode2 = as.character(packageVersion("rxode2")))
-writeLines(jsonlite::toJSON(list(fits = fits, versions = versions), auto_unbox = TRUE, digits = 17),
+writeLines(jsonlite::toJSON(list(fits = fits, settings = settings, versions = versions),
+                            auto_unbox = TRUE, digits = 17),
            file.path(dir, "nlmixr2.json"))
 """
 
@@ -138,7 +148,8 @@ def main():
             "saem_rms_from_agq_in_standard_errors": rms(scaled(mantra["saem"], mantra["agq_7"])),
             "laplace_rms_from_agq_in_standard_errors": rms(scaled(mantra["laplace"], mantra["agq_7"])),
         },
-        "nlmixr2": {"burn_in_iterations": BURN, "em_iterations": EM, "fits": fits},
+        "nlmixr2": {"burn_in_iterations": BURN, "em_iterations": EM,
+                    "settings_in_force": external["settings"], "fits": fits},
         "versions": external["versions"],
     }
     evidence_provenance.stamp(report, root)

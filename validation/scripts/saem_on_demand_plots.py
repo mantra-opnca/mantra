@@ -74,7 +74,7 @@ def nlmixr2(layer):
         return [(value - target) / error for value, target, error in zip(chart, reference, errors)]
     axis.plot(scaled(report["mantra"]["laplace"]), [y - 0.18 for y in ys], "s", color=style.SERIES[1], markersize=5,
               label="MANTRA LaplaceContinuous fit")
-    axis.plot(scaled(report["mantra"]["saem"]), ys, "o", color=style.SERIES[0], markersize=5, label="MANTRA SAEM")
+    axis.plot(scaled(report["mantra"]["saem"]), ys, "o", color=style.SERIES[0], markersize=5, label="MANTRA SAEM (one seed)")
     axis.set_yticks(ys)
     axis.set_yticklabels(names, fontsize=8)
     axis.invert_yaxis()
