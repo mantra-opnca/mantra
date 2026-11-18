@@ -43,7 +43,7 @@ pub enum Unit {
 
 impl Unit {
     /// Every unit, in a fixed order an observer can index a table by ([`Unit::index`]).
-    pub const ALL: [Unit; 14] = [
+    pub const ALL: [Unit; 15] = [
         Unit::Axis(Axis::Subject),
         Unit::Axis(Axis::Group),
         Unit::Axis(Axis::Occasion),
@@ -54,6 +54,7 @@ impl Unit {
         Unit::Axis(Axis::Candidate),
         Unit::Axis(Axis::Point),
         Unit::Axis(Axis::Record),
+        Unit::Axis(Axis::Chain),
         Unit::SimulatedSubject,
         Unit::MetricSubject,
         Unit::SirIteration,
@@ -63,10 +64,10 @@ impl Unit {
     pub const fn index(self) -> usize {
         match self {
             Unit::Axis(axis) => axis.index(),
-            Unit::SimulatedSubject => 10,
-            Unit::MetricSubject => 11,
-            Unit::SirIteration => 12,
-            Unit::FailedCandidate => 13,
+            Unit::SimulatedSubject => 11,
+            Unit::MetricSubject => 12,
+            Unit::SirIteration => 13,
+            Unit::FailedCandidate => 14,
         }
     }
 

@@ -815,3 +815,167 @@ impl<'a, P: Potential> NutsChain<'a, P> {
         }
     }
 }
+
+/// A run's declared shape: where its chains' streams are keyed and how long each runs.
+#[derive(Debug, Clone)]
+pub struct ChainSchedule {
+    pub seed: u64,
+    pub run: String,
+    pub warmup: usize,
+    pub draws: usize,
+}
+
+/// What a phase of one chain did, counted over its transitions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ChainSummary {
+    pub transitions: usize,
+    pub divergences: usize,
+    /// Transitions whose trajectory ended on a failed evaluation, by reason (sorted by reason).
+    pub failures: Vec<FailureCount>,
+    /// Transitions that reached the largest depth without a U-turn.
+    pub saturations: usize,
+    pub mean_accept_stat: f64,
+    pub mean_depth: f64,
+    /// Every leapfrog step taken, each one gradient evaluation.
+    pub leapfrog_steps: u64,
+    /// The energy Bayesian fraction of missing information, where there are two transitions or
+    /// more and the energies vary.
+    pub e_bfmi: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FailureCount {
+    pub reason: String,
+    pub transitions: usize,
+}
+
+impl ChainSummary {
+    pub fn of(transitions: &[Transition]) -> Self {
+        let count = transitions.len();
+        let mean = |f: &dyn Fn(&Transition) -> f64| {
+            if count == 0 {
+                0.0
+            } else {
+                transitions.iter().map(f).sum::<f64>() / count as f64
+            }
+        };
+        let mut failures: Vec<FailureCount> = Vec::new();
+        for reason in transitions.iter().filter_map(|t| t.failure.as_deref()) {
+            match failures.iter_mut().find(|f| f.reason == reason) {
+                Some(entry) => entry.transitions += 1,
+                None => failures.push(FailureCount {
+                    reason: reason.to_string(),
+                    transitions: 1,
+                }),
+            }
+        }
+        failures.sort_by(|a, b| a.reason.cmp(&b.reason));
+        let energies: Vec<f64> = transitions.iter().map(|t| t.energy).collect();
+        Self {
+            transitions: count,
+            divergences: transitions.iter().filter(|t| t.divergent).count(),
+            failures,
+            saturations: transitions.iter().filter(|t| t.saturated).count(),
+            mean_accept_stat: mean(&|t| t.accept_stat),
+            mean_depth: mean(&|t| t.depth as f64),
+            leapfrog_steps: transitions.iter().map(|t| t.leapfrog_steps as u64).sum(),
+            e_bfmi: e_bfmi(&energies),
+        }
+    }
+
+    /// Transitions that ended on a failed evaluation, whatever the reason.
+    pub fn failed_transitions(&self) -> usize {
+        self.failures.iter().map(|f| f.transitions).sum()
+    }
+}
+
+/// The energy Bayesian fraction of missing information of one chain's energies,
+/// `sum_{n>=1} (E_n - E_{n-1})^2 / sum_n (E_n - E_bar)^2` (Betancourt 2016, *Diagnosing
+/// suboptimal cotangent disintegrations in Hamiltonian Monte Carlo*, the estimator Stan reports):
+/// small where the momentum resampling moves the energy little against its marginal
+/// spread. `None` for fewer than two energies, energies that do not vary, or a non-finite one.
+pub fn e_bfmi(energies: &[f64]) -> Option<f64> {
+    if energies.len() < 2 || energies.iter().any(|e| !e.is_finite()) {
+        return None;
+    }
+    let mean = energies.iter().sum::<f64>() / energies.len() as f64;
+    let spread: f64 = energies.iter().map(|e| (e - mean) * (e - mean)).sum();
+    if spread <= 0.0 {
+        return None;
+    }
+    let steps: f64 = energies
+        .windows(2)
+        .map(|w| (w[1] - w[0]) * (w[1] - w[0]))
+        .sum();
+    Some(steps / spread)
+}
+
+/// One chain's run: its retained transitions, what its two phases did, and what it adapted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChainRun {
+    pub chain: usize,
+    pub draws: Vec<Transition>,
+    pub warmup: ChainSummary,
+    pub sampling: ChainSummary,
+    /// The step size and inverse metric the warm-up ended with.
+    pub step_size: f64,
+    pub inverse_metric: Vec<f64>,
+    /// Evaluations the step-size heuristic could not make, by reason.
+    pub heuristic_failures: Vec<String>,
+}
+
+/// One NUTS chain per start, each warmed up and then sampled on its own keyed streams, on the
+/// chain axis of the execution layer.
+///
+/// Chains share nothing: each adapts its own step size and metric, so a chain's transitions depend
+/// on its key and start alone, and the result is the same at every thread count. A chain that
+/// cannot start fails the run, the lowest such chain named.
+pub fn run_chains<P: Potential>(
+    potential: &P,
+    settings: &NutsSettings,
+    schedule: &ChainSchedule,
+    starts: &[Vec<f64>],
+    threads: Option<usize>,
+) -> Result<Vec<ChainRun>> {
+    settings.validate()?;
+    if starts.is_empty() {
+        return Err(MantraError::Validation(
+            "nuts: a run needs at least one chain".into(),
+        ));
+    }
+    let runs = mantra_exec::map_outer(mantra_exec::Axis::Chain, threads, starts.len(), |chain| {
+        run_chain(potential, settings, schedule, chain, &starts[chain])
+    })?;
+    runs.into_iter().collect()
+}
+
+fn run_chain<P: Potential>(
+    potential: &P,
+    settings: &NutsSettings,
+    schedule: &ChainSchedule,
+    chain: usize,
+    start: &[f64],
+) -> Result<ChainRun> {
+    let key = ChainKey {
+        seed: schedule.seed,
+        run: schedule.run.clone(),
+        chain,
+    };
+    let mut sampler = NutsChain::new(potential, settings, key, start, schedule.warmup)?;
+    let warmup: Vec<Transition> = (0..schedule.warmup)
+        .map(|iteration| sampler.transition(iteration))
+        .collect();
+    sampler.end_warmup();
+    let draws: Vec<Transition> = (schedule.warmup..schedule.warmup + schedule.draws)
+        .map(|iteration| sampler.transition(iteration))
+        .collect();
+    Ok(ChainRun {
+        chain,
+        warmup: ChainSummary::of(&warmup),
+        sampling: ChainSummary::of(&draws),
+        draws,
+        step_size: sampler.step_size(),
+        inverse_metric: sampler.inverse_metric().to_vec(),
+        heuristic_failures: sampler.heuristic_failures().to_vec(),
+    })
+}

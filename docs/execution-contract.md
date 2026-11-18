@@ -16,7 +16,7 @@ an analysis request, and changing any of it never changes which model is being f
 
 | Layer | What it decides | Where | Changes a result? |
 |---|---|---|---|
-| Regions and axes | which threads run a map over subjects, groups, replicates, draws, points or candidates | `mantra-exec`: `scope`, `map`, `try_map`, `map_outer` | never |
+| Regions and axes | which threads run a map over subjects, groups, replicates, draws, points, candidates or a sampler's chains | `mantra-exec`: `scope`, `map`, `try_map`, `map_outer` | never |
 | Prepared population | what is computed once per run instead of once per pass | `mantra-engine::prepared` | never |
 | Lanes | how many subjects, quadrature nodes or mixture classes one kernel pass carries | `RuntimePolicy.lanes`, `mantra fit --lanes`; `mantra-engine::lane_passes` | never |
 | Numerical mode | the order a population's contributions are summed in | `RuntimePolicy.execution`, `mantra fit --numerical-mode`; `mantra-exec::reduce` | the last bits, in the relaxed mode only |

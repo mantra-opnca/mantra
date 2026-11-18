@@ -24,7 +24,8 @@ fn every_axis_has_its_own_lowercase_name() {
             "draw",
             "candidate",
             "point",
-            "record"
+            "record",
+            "chain"
         ]
     );
 }

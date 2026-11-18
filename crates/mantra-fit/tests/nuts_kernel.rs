@@ -1,11 +1,13 @@
 //! The NUTS kernel on analytic targets (issue #304): a standard normal's mean and standard
 //! deviation within four Monte Carlo standard errors, a badly scaled Gaussian whose metric the
 //! warm-up must find, Neal's funnel whose divergences must be counted, a potential that fails in
-//! a region (counted and named, never a draw), and the same draws from the same key.
+//! a region (counted and named, never a draw), the same draws from the same key at every thread
+//! count, and each chain's summary.
 
 use mantra_engine::chain_diagnostics::{ess_bulk, mcse_mean, mcse_sd, rank_normalized_r_hat};
 use mantra_fit::posterior_sampling::nuts::{
-    ChainKey, NutsChain, NutsSettings, Potential, Transition,
+    e_bfmi, run_chains, ChainKey, ChainSchedule, ChainSummary, NutsChain, NutsSettings, Potential,
+    Transition,
 };
 use mantra_types::{math, MantraError, Result};
 
@@ -97,24 +99,26 @@ fn run<P: Potential>(
     draws: usize,
     start: &[f64],
 ) -> Vec<Vec<Transition>> {
-    (0..chains)
-        .map(|chain| {
-            let key = ChainKey {
-                seed: 304,
-                run: "nuts-kernel-test".into(),
-                chain,
-            };
-            let mut sampler =
-                NutsChain::new(potential, &NutsSettings::default(), key, start, warmup).unwrap();
-            for iteration in 0..warmup {
-                sampler.transition(iteration);
-            }
-            sampler.end_warmup();
-            (warmup..warmup + draws)
-                .map(|iteration| sampler.transition(iteration))
-                .collect()
-        })
-        .collect()
+    run_chains(
+        potential,
+        &NutsSettings::default(),
+        &schedule(warmup, draws),
+        &vec![start.to_vec(); chains],
+        None,
+    )
+    .unwrap()
+    .into_iter()
+    .map(|run| run.draws)
+    .collect()
+}
+
+fn schedule(warmup: usize, draws: usize) -> ChainSchedule {
+    ChainSchedule {
+        seed: 304,
+        run: "nuts-kernel-test".into(),
+        warmup,
+        draws,
+    }
 }
 
 fn coordinate(transitions: &[Vec<Transition>], i: usize) -> Vec<Vec<f64>> {
@@ -246,4 +250,98 @@ fn a_chain_s_draws_depend_on_its_key_alone() {
     let again = run(&target, 2, 100, 50, &[0.1, 0.1]);
     assert_eq!(once, again);
     assert_ne!(once[0], once[1]);
+}
+
+#[test]
+fn chains_on_the_chain_axis_give_the_same_bits_at_every_thread_count() {
+    let target = Funnel { dimension: 4 };
+    let starts: Vec<Vec<f64>> = (0..4)
+        .map(|c| vec![0.5 * c as f64 - 0.5, 0.1, -0.1, 0.2])
+        .collect();
+    let at = |threads: usize| {
+        mantra_exec::scope(Some(threads), || {
+            run_chains(
+                &target,
+                &NutsSettings::default(),
+                &schedule(150, 100),
+                &starts,
+                Some(threads),
+            )
+        })
+        .unwrap()
+        .unwrap()
+    };
+    let one = at(1);
+    assert_eq!(one, at(2));
+    assert_eq!(one, at(8));
+    assert_eq!(
+        one.iter().map(|run| run.chain).collect::<Vec<_>>(),
+        [0, 1, 2, 3]
+    );
+}
+
+#[test]
+fn e_bfmi_is_the_squared_energy_steps_over_the_energy_spread() {
+    // Steps 1, -2, 3: 1 + 4 + 9 = 14; mean 1.5, deviations -0.5, 0.5, -1.5, 1.5: spread 5.
+    assert_eq!(e_bfmi(&[1.0, 2.0, 0.0, 3.0]), Some(14.0 / 5.0));
+    assert_eq!(e_bfmi(&[2.0]), None);
+    assert_eq!(e_bfmi(&[2.0, 2.0, 2.0]), None);
+    assert_eq!(e_bfmi(&[1.0, f64::INFINITY]), None);
+}
+
+#[test]
+fn each_chain_s_summary_counts_its_own_transitions() {
+    let mut start = vec![0.0; 10];
+    start[0] = 1.0;
+    let runs = run_chains(
+        &Funnel { dimension: 10 },
+        &NutsSettings::default(),
+        &schedule(1000, 1000),
+        &vec![start; 4],
+        None,
+    )
+    .unwrap();
+    for run in &runs {
+        assert_eq!(run.sampling, ChainSummary::of(&run.draws));
+        assert_eq!(run.warmup.transitions, 1000);
+        assert_eq!(
+            run.sampling.leapfrog_steps,
+            run.draws
+                .iter()
+                .map(|t| t.leapfrog_steps as u64)
+                .sum::<u64>()
+        );
+        assert_eq!(run.sampling.failed_transitions(), 0);
+    }
+    let divergences: usize = runs.iter().map(|run| run.sampling.divergences).sum();
+    assert_eq!(
+        divergences,
+        runs.iter()
+            .flat_map(|run| &run.draws)
+            .filter(|t| t.divergent)
+            .count()
+    );
+    let failing = run_chains(
+        &FailsBeyond,
+        &NutsSettings::default(),
+        &schedule(200, 300),
+        &vec![vec![0.0, 0.0]; 2],
+        None,
+    )
+    .unwrap();
+    for run in &failing {
+        let counted = run.sampling.failed_transitions();
+        assert_eq!(
+            counted,
+            run.draws.iter().filter(|t| t.failure.is_some()).count()
+        );
+        assert!(run
+            .sampling
+            .failures
+            .iter()
+            .all(|f| f.reason.contains("cannot be evaluated")));
+    }
+    assert!(failing
+        .iter()
+        .any(|run| run.sampling.failed_transitions() > 0));
 }

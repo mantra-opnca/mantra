@@ -335,8 +335,17 @@ warm-up). Stan's defaults are the reference for MANTRA's:
 - a divergence where the energy error exceeds 1000.
 
 A numerically failed gradient ends the trajectory. It is counted apart from divergences and
-unqualifies the run. Reported per chain: divergences, depth saturations, step size, mass diagonal
-and E-BFMI. Below 0.3, E-BFMI is flagged.
+unqualifies the run. Reported per chain, for the warm-up and the sampling phase apart
+(`nuts::ChainSummary`): divergences, failed transitions by reason, depth saturations, the mean
+acceptance statistic and depth, the leapfrog steps (each one gradient evaluation, the cost an
+effective sample size is read against), and E-BFMI, Betancourt's (2016) estimator
+$\sum_{n\ge1}(E_n-E_{n-1})^2 / \sum_n (E_n-\bar E)^2$ over the sampling phase's energies; with the
+step size and mass diagonal the warm-up ended with. Below 0.3, E-BFMI is flagged.
+
+Chains run on the execution layer's chain axis (`mantra_exec::Axis::Chain`, `nuts::run_chains`):
+each adapts its own step size and metric on its own keyed streams and shares nothing with another,
+while each potential fans its subjects out inside the chain's worker. The draws are the same bits
+at every thread count (`tests/posterior_target.rs`, `tests/nuts_kernel.rs`).
 
 **`metropolis-gibbs`.** It runs on the centred state $(c, \eta)$, whose target carries
 $\tfrac N2 \log|\Omega|$. One sweep, in a fixed order:

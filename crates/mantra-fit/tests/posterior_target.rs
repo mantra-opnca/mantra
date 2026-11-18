@@ -132,6 +132,39 @@ fn the_potential_and_its_gradient_are_the_same_bits_at_every_thread_count() {
     assert_eq!(one, at(8));
 }
 
+#[test]
+fn nuts_chains_on_the_posterior_are_the_same_bits_at_every_thread_count() {
+    use mantra_fit::posterior_sampling::nuts::{run_chains, ChainSchedule, NutsSettings};
+    let plan = plan_with(|_| {});
+    let population = population();
+    let policy = RuntimePolicy::default();
+    let target = PosteriorTarget::new(&plan, &population, &policy, &full_prior(), "nuts").unwrap();
+    let starts = vec![target.start().unwrap(), state(&target)];
+    let settings = NutsSettings {
+        max_depth: 4,
+        ..NutsSettings::default()
+    };
+    let schedule = ChainSchedule {
+        seed: 11,
+        run: "posterior-target-test".into(),
+        warmup: 20,
+        draws: 10,
+    };
+    // The chains fan out on the chain axis and each potential over subjects inside its worker.
+    let at = |threads: usize| {
+        mantra_exec::scope(Some(threads), || {
+            run_chains(&target, &settings, &schedule, &starts, Some(threads))
+        })
+        .unwrap()
+        .unwrap()
+    };
+    let one = at(1);
+    assert_eq!(one, at(2));
+    assert_eq!(one, at(8));
+    assert!(one.iter().all(|run| run.draws.len() == 10));
+    assert_ne!(one[0].draws, one[1].draws);
+}
+
 fn refusal(plan: &ExecutableModelPlan, document: &PopulationPriorDocument) -> String {
     let population = population();
     let policy = RuntimePolicy::default();

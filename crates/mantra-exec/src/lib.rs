@@ -86,10 +86,13 @@ pub enum Axis {
     /// A point of a surface exploration.
     Point,
     Record,
+    /// A Markov chain of a posterior sampler: each one adapts and draws on its own keyed
+    /// streams, so no state crosses chains.
+    Chain,
 }
 
 impl Axis {
-    pub const ALL: [Axis; 10] = [
+    pub const ALL: [Axis; 11] = [
         Axis::Subject,
         Axis::Group,
         Axis::Occasion,
@@ -100,6 +103,7 @@ impl Axis {
         Axis::Candidate,
         Axis::Point,
         Axis::Record,
+        Axis::Chain,
     ];
 
     const fn index(self) -> usize {
@@ -118,6 +122,7 @@ impl Axis {
             Axis::Candidate => "candidate",
             Axis::Point => "point",
             Axis::Record => "record",
+            Axis::Chain => "chain",
         }
     }
 }
