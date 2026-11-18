@@ -45,39 +45,40 @@ paths are skipped there (the instrumented build compiles them to a result one ul
 ## Coverage by crate
 
 <!-- crates:start -->
-Measured at `84c5f6e5d1`.
+Measured at a working tree based at `f6f666cea2` with uncommitted changes to the code.
 
 | Crate | Lines covered | Lines | Regions | Functions | Floor (lines) |
 |---|---:|---:|---:|---:|---:|
-| `mantra-authoring` | 8,096 / 8,282 | 97.75% | 96.95% | 93.86% | 97.75% |
+| `mantra-authoring` | 8,092 / 8,282 | 97.71% | 96.90% | 93.86% | 97.75% |
 | `mantra-benchmark` | 1,381 / 1,518 | 90.97% | 89.95% | 85.71% | 90.97% |
-| `mantra-cli` | 15,016 / 16,286 | 92.20% | 88.17% | 80.58% | 92.26% |
-| `mantra-data` | 7,013 / 7,061 | 99.32% | 98.41% | 96.60% | 99.32% |
+| `mantra-causal-er` | 2,027 / 2,222 | 91.22% | 93.15% | 94.35% | 91.00% |
+| `mantra-cli` | 15,170 / 16,456 | 92.19% | 88.09% | 80.62% | 92.26% |
+| `mantra-data` | 7,061 / 7,109 | 99.32% | 98.41% | 96.63% | 99.32% |
 | `mantra-design` | 10,771 / 11,333 | 95.04% | 95.56% | 95.11% | 95.04% |
-| `mantra-engine` | 97,598 / 106,405 | 91.72% | 92.45% | 92.99% | 91.75% |
+| `mantra-engine` | 98,062 / 106,898 | 91.73% | 92.46% | 93.01% | 91.75% |
 | `mantra-exec` | 1,917 / 1,943 | 98.66% | 98.80% | 99.07% | 98.66% |
 | `mantra-explore` | 3,521 / 3,743 | 94.07% | 93.63% | 90.88% | 94.07% |
-| `mantra-fit` | 49,409 / 54,575 | 90.53% | 91.23% | 92.36% | 90.53% |
+| `mantra-fit` | 50,800 / 56,085 | 90.58% | 91.21% | 92.20% | 90.53% |
 | `mantra-frem` | 3,594 / 3,728 | 96.41% | 96.73% | 96.16% | 96.41% |
-| `mantra-geometry` | 3,724 / 4,014 | 92.78% | 94.03% | 95.85% | 92.78% |
+| `mantra-geometry` | 3,726 / 4,021 | 92.66% | 94.02% | 95.85% | 92.78% |
 | `mantra-identifiability` | 3,478 / 3,652 | 95.24% | 96.09% | 95.91% | 95.24% |
-| `mantra-information` | 34,344 / 35,626 | 96.40% | 96.62% | 96.79% | 96.40% |
+| `mantra-information` | 34,669 / 35,971 | 96.38% | 96.61% | 96.75% | 96.40% |
 | `mantra-interop` | 1,140 / 1,159 | 98.36% | 97.63% | 89.32% | 98.36% |
-| `mantra-jobs` | 857 / 876 | 97.83% | 96.78% | 94.44% | 97.83% |
+| `mantra-jobs` | 858 / 876 | 97.95% | 96.85% | 94.44% | 97.83% |
 | `mantra-manifolds` | 3,710 / 3,780 | 98.15% | 97.66% | 99.47% | 98.15% |
-| `mantra-model` | 53,244 / 58,451 | 91.09% | 91.93% | 91.54% | 91.14% |
+| `mantra-model` | 53,264 / 58,468 | 91.10% | 91.94% | 91.54% | 91.14% |
 | `mantra-plot` | 9,108 / 9,523 | 95.64% | 96.04% | 94.67% | 95.64% |
 | `mantra-plot-render` | 2,739 / 2,820 | 97.13% | 96.35% | 94.20% | 97.13% |
-| `mantra-plot-spec` | 2,237 / 2,298 | 97.35% | 97.06% | 96.27% | 97.35% |
+| `mantra-plot-spec` | 2,234 / 2,298 | 97.21% | 96.79% | 96.27% | 97.35% |
 | `mantra-predictive-check` | 6,773 / 6,942 | 97.57% | 97.44% | 95.56% | 97.57% |
-| `mantra-project` | 7,667 / 8,435 | 90.90% | 87.28% | 74.03% | 90.90% |
-| `mantra-reference` | 8,720 / 8,833 | 98.72% | 98.17% | 99.79% | 98.72% |
+| `mantra-project` | 7,643 / 8,421 | 90.76% | 87.22% | 74.06% | 90.90% |
+| `mantra-reference` | 8,978 / 9,092 | 98.75% | 98.21% | 99.80% | 98.72% |
 | `mantra-screening` | 7,157 / 7,342 | 97.48% | 96.82% | 94.49% | 97.50% |
 | `mantra-sites` | 1,491 / 1,609 | 92.67% | 90.89% | 76.67% | 92.67% |
 | `mantra-tui` | 10,613 / 10,811 | 98.17% | 97.28% | 89.32% | 98.17% |
-| `mantra-tuning` | 2,382 / 2,571 | 92.65% | 90.93% | 71.43% | 92.65% |
-| `mantra-types` | 1,511 / 1,598 | 94.56% | 93.99% | 78.33% | 94.56% |
-| **workspace** | 359,211 / 385,214 | **93.25%** | 93.41% | 92.21% |  |
+| `mantra-tuning` | 2,361 / 2,571 | 91.83% | 90.05% | 71.43% | 92.65% |
+| `mantra-types` | 1,511 / 1,598 | 94.56% | 93.95% | 78.33% | 94.56% |
+| **workspace** | 363,849 / 390,271 | **93.23%** | 93.39% | 92.22% |  |
 <!-- crates:end -->
 
 ## The files with the most uncovered lines
@@ -85,14 +86,14 @@ Measured at `84c5f6e5d1`.
 <!-- files:start -->
 | File | Uncovered lines | Lines covered |
 |---|---:|---:|
-| `crates/mantra-model/src/lib.rs` | 2,802 | 90.03% |
+| `crates/mantra-model/src/lib.rs` | 2,799 | 90.05% |
 | `crates/mantra-engine/src/ode.rs` | 1,517 | 90.48% |
-| `crates/mantra-engine/src/lib.rs` | 850 | 93.20% |
+| `crates/mantra-engine/src/lib.rs` | 849 | 93.21% |
 | `crates/mantra-fit/src/joint_simultaneous.rs` | 792 | 81.66% |
 | `crates/mantra-model/src/parameter_relations.rs` | 465 | 78.66% |
 | `crates/mantra-engine/src/occasion_execution.rs` | 429 | 93.33% |
 | `crates/mantra-engine/src/output_trace/compute.rs` | 419 | 81.91% |
-| `crates/mantra-cli/src/lib.rs` | 384 | 93.95% |
+| `crates/mantra-cli/src/lib.rs` | 397 | 93.86% |
 | `crates/mantra-engine/src/processed.rs` | 367 | 82.11% |
 | `crates/mantra-engine/src/mammillary.rs` | 366 | 89.75% |
 | `crates/mantra-engine/src/derived_metrics/extended.rs` | 351 | 71.92% |
@@ -102,7 +103,7 @@ Measured at `84c5f6e5d1`.
 | `crates/mantra-model/src/fixed_jet.rs` | 239 | 77.83% |
 | `crates/mantra-engine/src/transit_absorption.rs` | 237 | 85.73% |
 | `crates/mantra-model/src/processed_values.rs` | 230 | 78.50% |
-| `crates/mantra-cli/src/tuning_cli.rs` | 222 | 75.06% |
+| `crates/mantra-cli/src/tuning_cli.rs` | 229 | 74.27% |
 | `crates/mantra-fit/src/rtr.rs` | 210 | 89.72% |
 | `crates/mantra-cli/src/project_cli.rs` | 202 | 88.58% |
 <!-- files:end -->
@@ -140,3 +141,17 @@ python3 validation/scripts/coverage_ratchet.py . --update   # raise floors after
   tests found ten defects, fixed in the same change, among them VPCs of occasion and group plans read
   with their effects ignored, and a derived series view that counted a censored value as a failed
   simulation.
+- 2026-11-18 (issue #54): measured at `f6f666ce`, 93.23% of lines workspace-wide. The ratchet failed on four
+  crates by less than a point. Treat these numbers as a minimum, not a clean measurement:
+  - **Patched run.** `mantra-tui`'s remote-job test needs `target/debug/mantra`, which a `cargo clean` before the
+    run had removed. The tests of `mantra-tui`, `mantra-tuning` and `mantra-types` were rerun on their own without
+    a clean. That rerun's feature set rebuilt 56 crates, and `llvm-cov` reported 744 functions with mismatched
+    data. The report's `working_tree_dirty` is from uncommitted validation scripts, not source.
+  - **Drops in unchanged files.** mantra-plot-spec (97.21 against 97.35, `labels.rs` +3 uncovered lines) and
+    mantra-tuning (91.83 against 92.65, `plan.rs` +20) dropped in files with no change since the last measurement.
+  - **Gaps from #54.** mantra-geometry (92.66 against 92.78) and mantra-project (90.76 against 90.90) are down by
+    the refusal arms #54 added: the geometry chart's `CompleteDataLouis` refusal, and `fit_estimates_of`'s SAEM
+    and importance-sampling refusals. Tests for both were added after this measurement
+    (`geometry_refuses_the_louis_information_by_name`,
+    `a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name`).
+  - **Floors.** The floors were not changed. The next full `just coverage` is the measurement to raise them from.
