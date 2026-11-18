@@ -505,6 +505,7 @@ fn information_kind_label(kind: InformationKind) -> String {
         }
         InformationKind::MonteCarloExpectedFim => "monte_carlo_expected_fim",
         InformationKind::LaplaceExpectedScoreInformation => "laplace_expected_score_information",
+        InformationKind::CompleteDataLouis => "complete_data_louis",
         InformationKind::PopulationMixtureLaplaceNllObservedHessian => {
             "population_mixture_laplace_nll_observed_hessian"
         }
@@ -791,6 +792,11 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
             "analyze_geometry does not consume LaplaceExpectedScoreInformation: it is a Monte \
              Carlo average over declared virtual subjects, evaluated by `mantra identifiability` \
              (issue #216)"
+                .into(),
+        )),
+        CompleteDataLouis => Err(MantraError::Unsupported(
+            "analyze_geometry does not consume CompleteDataLouis: it is a Monte Carlo estimate \
+             over declared chains, evaluated by `mantra information --louis-request` (issue #54)"
                 .into(),
         )),
         PriorMomentGaussianFisherRao { .. } => Err(MantraError::Unsupported(
@@ -2176,6 +2182,7 @@ mod tests {
             PopulationLaplaceNllObservedHessian,
             MonteCarloExpectedFim,
             LaplaceExpectedScoreInformation,
+            CompleteDataLouis,
             PopulationMixtureLaplaceNllObservedHessian,
             FixedEffectExpectedFimAtLatentZero,
             FixedEffectConditionalGaussNewtonLatentModes,

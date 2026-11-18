@@ -160,6 +160,7 @@ pub mod first_order_marginal;
 mod frem_term;
 pub mod laplace_expected;
 pub mod linearization;
+pub mod louis;
 pub mod monte_carlo;
 pub mod prior_moment_gaussian;
 pub use first_order_gaussian::{
@@ -350,6 +351,14 @@ pub enum InformationKind {
         variant: first_order_marginal::FirstOrderInformationVariant,
         points_per_dimension: u8,
     },
+    /// The observed information of the exact marginal likelihood by Louis' identity (issue #54,
+    /// `louis`): the conditional expectation of the complete-data Hessian less the conditional
+    /// covariance of the complete-data score, both by Metropolis-Hastings draws of each subject's
+    /// random effects given its records. No Laplace approximation enters; the estimate is
+    /// stochastic and carries its seed, draw counts and Monte Carlo error. It needs a declared
+    /// sampling request, so the generic dispatcher refuses it; `louis::
+    /// complete_data_louis_information` evaluates it.
+    CompleteDataLouis,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2963,6 +2972,12 @@ fn information_decomposition_in_region(
              virtual subjects (`laplace_expected_score_information`); `mantra identifiability`'s \
              `laplace_expected_score_information` operator declares them and evaluates it, not \
              this dispatcher (issue #216)"
+                .into(),
+        )),
+        InformationKind::CompleteDataLouis => Err(MantraError::Unsupported(
+            "the Louis information is a Monte Carlo estimate over declared chains \
+             (`louis::complete_data_louis_information`); `mantra information --louis-request` \
+             declares them and evaluates it, not this dispatcher (issue #54)"
                 .into(),
         )),
         InformationKind::PriorMomentGaussianFisherRao { .. } => Err(MantraError::Unsupported(
