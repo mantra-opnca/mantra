@@ -225,6 +225,7 @@ fn evaluate_in_region(
     let key = ImportanceKey {
         seed: rules.seed,
         run: STREAM_RUN,
+        iteration: 0,
     };
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
     let estimates = mantra_exec::map(Axis::Subject, &indices, |&i| {

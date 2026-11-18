@@ -33,6 +33,7 @@ pub fn derive_stream_seed(
 }
 
 /// A reproducible random number stream keyed to a specific subject, replicate, and purpose.
+#[derive(Debug, Clone)]
 pub struct KeyedRng {
     rng: ChaCha8Rng,
     spare: Option<f64>,

@@ -25,8 +25,17 @@
 //! weight, and the caller unqualifies an estimate that has one. Nothing is renormalized over the
 //! draws that happened to succeed.
 //!
-//! Every draw comes from one stream keyed by `(seed, run, subject)`, so an estimate is a function
-//! of its key alone: no thread count or order of evaluation reaches it.
+//! Every draw comes from one stream keyed by `(seed, run, iteration, subject)`, so an estimate is
+//! a function of its key alone: no thread count or order of evaluation reaches it. The evaluation
+//! uses iteration zero; an importance-sampling EM (issue #304) keys each iterate's draws by the
+//! iterate.
+//!
+//! The work is in two parts, so that a caller who needs the draws themselves (an EM E-step, issue
+//! #304) gets the same draws the estimate is made from: a [`ProposalSampler`] draws from one
+//! subject's proposal into a [`SubjectImportanceDraws`], keeping each draw's point, log weight,
+//! observation term and status, and continues the same stream when asked for more, so a larger
+//! sample keeps the smaller one as its prefix; [`SubjectImportanceDraws::estimate`] is the
+//! summary. [`subject_importance_estimate`] is the two in one call.
 
 use crate::prior_whitening::PriorWhitening;
 use crate::rng::KeyedRng;
@@ -88,6 +97,43 @@ impl ImportanceSettings {
 pub struct ImportanceKey<'a> {
     pub seed: u64,
     pub run: &'a str,
+    /// The iterate the draws belong to: zero for an evaluation, the iterate of an EM (issue #304).
+    pub iteration: usize,
+}
+
+/// What one draw's evaluation gave.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawStatus {
+    /// A finite observation term: the draw has a weight.
+    Weighted,
+    /// An infinite observation term: the integrand is exactly zero there.
+    ZeroIntegrand,
+    /// The evaluation failed numerically (an error, or a term that is not a number): the draw's
+    /// weight is unknown.
+    Failed,
+}
+
+/// One draw of a subject's proposal.
+#[derive(Debug, Clone)]
+pub struct ImportanceDraw {
+    /// The draw, in the whitened coordinates.
+    pub z: Vec<f64>,
+    /// `ln f(z) - ln q(z)`; minus infinity for a zero-integrand or failed draw.
+    pub log_weight: f64,
+    /// The observation term `obs(L z)` where it was finite; infinity for a zero integrand, not a
+    /// number for a failed draw.
+    pub observation: f64,
+    pub status: DrawStatus,
+}
+
+/// A subject's draws, in the order the stream gave them.
+#[derive(Debug, Clone, Default)]
+pub struct SubjectImportanceDraws {
+    pub draws: Vec<ImportanceDraw>,
+    pub zero_weight_draws: usize,
+    pub failed_draws: usize,
+    /// The first failed draw's message.
+    pub first_failure: Option<String>,
 }
 
 /// One subject's estimate.
@@ -123,6 +169,260 @@ fn lower_cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     })
 }
 
+/// One subject's proposal and its stream: draws are taken from it in order, and a later call
+/// continues where the last one stopped, so a sample grown by appending keeps its prefix.
+#[derive(Debug, Clone)]
+pub struct ProposalSampler {
+    q: usize,
+    centre: Vec<f64>,
+    factor: Vec<Vec<f64>>,
+    scale: f64,
+    proposal: ImportanceProposal,
+    log_proposal_constant: f64,
+    rng: KeyedRng,
+}
+
+fn half_log_two_pi() -> f64 {
+    0.5 * math::ln(2.0 * std::f64::consts::PI)
+}
+
+impl ProposalSampler {
+    /// The proposal centred at `centre` with covariance `covariance` (the whitened coordinates of
+    /// a `q`-dimensional prior), on the stream `key` completes with `subject_id`. A covariance
+    /// with no Cholesky factor is an error that names it, never a repaired proposal.
+    pub fn new(
+        q: usize,
+        centre: &[f64],
+        covariance: &[Vec<f64>],
+        key: ImportanceKey<'_>,
+        settings: &ImportanceSettings,
+        subject_id: &str,
+    ) -> Result<Self> {
+        settings.validate()?;
+        if centre.len() != q || covariance.len() != q {
+            return Err(MantraError::Validation(format!(
+                "importance sampling: a proposal of dimension {} for {q} random effects",
+                centre.len()
+            )));
+        }
+        let factor = lower_cholesky(covariance)?;
+        let scale = settings.proposal_scale;
+        // ln |s A|, the Jacobian of `z = centre + s A t`.
+        let log_jacobian: f64 =
+            q as f64 * math::ln(scale) + (0..q).map(|i| math::ln(factor[i][i])).sum::<f64>();
+        let log_proposal_constant = match settings.proposal {
+            ImportanceProposal::Normal => -(q as f64) * half_log_two_pi(),
+            ImportanceProposal::StudentT { degrees_of_freedom } => {
+                ln_gamma(0.5 * (degrees_of_freedom + q as f64))
+                    - ln_gamma(0.5 * degrees_of_freedom)
+                    - 0.5 * q as f64 * math::ln(degrees_of_freedom * std::f64::consts::PI)
+            }
+        } - log_jacobian;
+        let rng = KeyedRng::new(
+            key.seed,
+            Some(key.run),
+            key.iteration,
+            subject_id,
+            "importance_sampling/draws",
+        );
+        Ok(Self {
+            q,
+            centre: centre.to_vec(),
+            factor,
+            scale,
+            proposal: settings.proposal,
+            log_proposal_constant,
+            rng,
+        })
+    }
+
+    /// The next standard draw `t` of the proposal's base distribution.
+    fn next_t(&mut self) -> Vec<f64> {
+        let mut t = self.rng.sample_standard_normal_vector(self.q);
+        if let ImportanceProposal::StudentT { degrees_of_freedom } = self.proposal {
+            // A chi-square with `nu` degrees of freedom is twice a Gamma(nu / 2).
+            let chi_square = 2.0 * self.rng.sample_gamma(0.5 * degrees_of_freedom);
+            let shrink = (degrees_of_freedom / chi_square).sqrt();
+            for value in &mut t {
+                *value *= shrink;
+            }
+        }
+        t
+    }
+
+    /// Moves the stream past `count` draws without evaluating them: what a resumed run does to
+    /// reach the draw it stopped at.
+    pub fn skip(&mut self, count: usize) {
+        for _ in 0..count {
+            self.next_t();
+        }
+    }
+
+    /// The proposal's log density at a draw `z`.
+    pub fn log_density(&self, z: &[f64]) -> Result<f64> {
+        let q = self.q;
+        if z.len() != q {
+            return Err(MantraError::Validation(format!(
+                "importance sampling: a point of dimension {} for {q} random effects",
+                z.len()
+            )));
+        }
+        // t = (s A)^-1 (z - centre), by forward substitution.
+        let mut t = vec![0.0; q];
+        for i in 0..q {
+            let partial: f64 = (0..i).map(|j| self.factor[i][j] * t[j]).sum();
+            t[i] = ((z[i] - self.centre[i]) / self.scale - partial) / self.factor[i][i];
+        }
+        let radius2: f64 = t.iter().map(|v| v * v).sum();
+        Ok(self.log_density_at_radius(radius2))
+    }
+
+    fn log_density_at_radius(&self, radius2: f64) -> f64 {
+        self.log_proposal_constant
+            + match self.proposal {
+                ImportanceProposal::Normal => -0.5 * radius2,
+                ImportanceProposal::StudentT { degrees_of_freedom } => {
+                    -0.5 * (degrees_of_freedom + self.q as f64)
+                        * math::ln(1.0 + radius2 / degrees_of_freedom)
+                }
+            }
+    }
+
+    /// Takes `count` more draws, evaluates each and appends it to `into`. `model` is the plan
+    /// bound to this subject's covariates; `whitening` its prior's.
+    pub fn draw(
+        &mut self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        whitening: &PriorWhitening,
+        solver: GenericOdeSolverPolicy,
+        count: usize,
+        into: &mut SubjectImportanceDraws,
+    ) {
+        let q = self.q;
+        into.draws.reserve(count);
+        for _ in 0..count {
+            let t = self.next_t();
+            let radius2: f64 = t.iter().map(|v| v * v).sum();
+            let z: Vec<f64> = (0..q)
+                .map(|i| {
+                    self.centre[i]
+                        + self.scale * (0..=i).map(|j| self.factor[i][j] * t[j]).sum::<f64>()
+                })
+                .collect();
+            let log_proposal = self.log_density_at_radius(radius2);
+            let (log_weight, observation, status) = match crate::observation_nll_at_eta(
+                model,
+                subject,
+                &whitening.latent(&z),
+                solver,
+            ) {
+                Ok(observation) if observation.is_nan() => {
+                    into.failed_draws += 1;
+                    into.first_failure
+                        .get_or_insert_with(|| "the observation term is not a number".to_string());
+                    (f64::NEG_INFINITY, f64::NAN, DrawStatus::Failed)
+                }
+                Ok(observation) if observation == f64::INFINITY => {
+                    into.zero_weight_draws += 1;
+                    (f64::NEG_INFINITY, observation, DrawStatus::ZeroIntegrand)
+                }
+                Ok(observation) => {
+                    let log_integrand = -observation
+                        - 0.5 * z.iter().map(|v| v * v).sum::<f64>()
+                        - q as f64 * half_log_two_pi();
+                    (
+                        log_integrand - log_proposal,
+                        observation,
+                        DrawStatus::Weighted,
+                    )
+                }
+                Err(error) => {
+                    into.failed_draws += 1;
+                    into.first_failure.get_or_insert_with(|| error.to_string());
+                    (f64::NEG_INFINITY, f64::NAN, DrawStatus::Failed)
+                }
+            };
+            into.draws.push(ImportanceDraw {
+                z,
+                log_weight,
+                observation,
+                status,
+            });
+        }
+    }
+}
+
+impl SubjectImportanceDraws {
+    /// The largest log weight; minus infinity where no draw has a weight.
+    pub fn largest_log_weight(&self) -> f64 {
+        self.draws
+            .iter()
+            .map(|draw| draw.log_weight)
+            .fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    /// The draws' weights over their sum, every draw in its place (a zero-integrand or failed draw
+    /// takes zero), or `None` where no draw has a weight.
+    pub fn normalized_weights(&self) -> Option<Vec<f64>> {
+        let largest = self.largest_log_weight();
+        if largest == f64::NEG_INFINITY {
+            return None;
+        }
+        let relative: Vec<f64> = self
+            .draws
+            .iter()
+            .map(|draw| math::exp(draw.log_weight - largest))
+            .collect();
+        let sum: f64 = relative.iter().sum();
+        Some(relative.iter().map(|w| w / sum).collect())
+    }
+
+    /// The estimate these draws give (see the module doc). An estimate with every weight zero has
+    /// no logarithm and is an error that names `subject_id` and says so.
+    pub fn estimate(&self, subject_id: &str) -> Result<SubjectImportanceEstimate> {
+        let (zero_weight_draws, failed_draws) = (self.zero_weight_draws, self.failed_draws);
+        if self.draws.len() < 2 {
+            return Err(MantraError::Validation(
+                "importance sampling needs at least two draws per subject".into(),
+            ));
+        }
+        let largest = self.largest_log_weight();
+        if largest == f64::NEG_INFINITY {
+            return Err(MantraError::Numerical(format!(
+                "importance sampling: every one of subject {subject_id}'s {} draws has no weight \
+                 ({zero_weight_draws} with a zero integrand, {failed_draws} failed{})",
+                self.draws.len(),
+                self.first_failure
+                    .as_ref()
+                    .map(|message| format!(": {message}"))
+                    .unwrap_or_default()
+            )));
+        }
+        // Weights relative to the largest: sums that neither overflow nor lose the small ones.
+        let relative: Vec<f64> = self
+            .draws
+            .iter()
+            .map(|draw| math::exp(draw.log_weight - largest))
+            .collect();
+        let draws = self.draws.len() as f64;
+        let sum: f64 = relative.iter().sum();
+        let sum_of_squares: f64 = relative.iter().map(|w| w * w).sum();
+        let mean = sum / draws;
+        let variance = relative.iter().map(|w| (w - mean).powi(2)).sum::<f64>() / (draws - 1.0);
+        Ok(SubjectImportanceEstimate {
+            log_likelihood: largest + math::ln(mean),
+            standard_error: (variance / draws).sqrt() / mean,
+            effective_sample_size: sum * sum / sum_of_squares,
+            largest_normalized_weight: 1.0 / sum,
+            draws: self.draws.len(),
+            zero_weight_draws,
+            failed_draws,
+            first_failure: self.first_failure.clone(),
+        })
+    }
+}
+
 /// The importance-sampling estimate of one subject's marginal likelihood (see the module doc).
 ///
 /// `model` is the plan bound to this subject's covariates; `centre` and `covariance` are the
@@ -139,120 +439,19 @@ pub fn subject_importance_estimate(
     settings: &ImportanceSettings,
     solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectImportanceEstimate> {
-    settings.validate()?;
-    let q = whitening.dimension();
-    if centre.len() != q || covariance.len() != q {
-        return Err(MantraError::Validation(format!(
-            "importance sampling: a proposal of dimension {} for {q} random effects",
-            centre.len()
-        )));
-    }
-    let factor = lower_cholesky(covariance)?;
-    let scale = settings.proposal_scale;
-    // ln |s A|, the Jacobian of `z = centre + s A t`.
-    let log_jacobian: f64 =
-        q as f64 * math::ln(scale) + (0..q).map(|i| math::ln(factor[i][i])).sum::<f64>();
-    let half_log_two_pi = 0.5 * math::ln(2.0 * std::f64::consts::PI);
-    let log_proposal_constant = match settings.proposal {
-        ImportanceProposal::Normal => -(q as f64) * half_log_two_pi,
-        ImportanceProposal::StudentT { degrees_of_freedom } => {
-            ln_gamma(0.5 * (degrees_of_freedom + q as f64))
-                - ln_gamma(0.5 * degrees_of_freedom)
-                - 0.5 * q as f64 * math::ln(degrees_of_freedom * std::f64::consts::PI)
-        }
-    } - log_jacobian;
-    let mut rng = KeyedRng::new(
-        key.seed,
-        Some(key.run),
-        0,
-        subject.subject.0.as_str(),
-        "importance_sampling/draws",
+    let id = subject.subject.0.as_str();
+    let mut sampler =
+        ProposalSampler::new(whitening.dimension(), centre, covariance, key, settings, id)?;
+    let mut draws = SubjectImportanceDraws::default();
+    sampler.draw(
+        model,
+        subject,
+        whitening,
+        solver,
+        settings.draws,
+        &mut draws,
     );
-    let mut log_weights = Vec::with_capacity(settings.draws);
-    let (mut zero_weight_draws, mut failed_draws) = (0usize, 0usize);
-    let mut first_failure = None;
-    for _ in 0..settings.draws {
-        let mut t = rng.sample_standard_normal_vector(q);
-        if let ImportanceProposal::StudentT { degrees_of_freedom } = settings.proposal {
-            // A chi-square with `nu` degrees of freedom is twice a Gamma(nu / 2).
-            let chi_square = 2.0 * rng.sample_gamma(0.5 * degrees_of_freedom);
-            let shrink = (degrees_of_freedom / chi_square).sqrt();
-            for value in &mut t {
-                *value *= shrink;
-            }
-        }
-        let radius2: f64 = t.iter().map(|v| v * v).sum();
-        let z: Vec<f64> = (0..q)
-            .map(|i| centre[i] + scale * (0..=i).map(|j| factor[i][j] * t[j]).sum::<f64>())
-            .collect();
-        let log_proposal = log_proposal_constant
-            + match settings.proposal {
-                ImportanceProposal::Normal => -0.5 * radius2,
-                ImportanceProposal::StudentT { degrees_of_freedom } => {
-                    -0.5 * (degrees_of_freedom + q as f64)
-                        * math::ln(1.0 + radius2 / degrees_of_freedom)
-                }
-            };
-        match crate::observation_nll_at_eta(model, subject, &whitening.latent(&z), solver) {
-            Ok(observation) if observation.is_nan() => {
-                failed_draws += 1;
-                first_failure
-                    .get_or_insert_with(|| "the observation term is not a number".to_string());
-                log_weights.push(f64::NEG_INFINITY);
-            }
-            Ok(observation) if observation == f64::INFINITY => {
-                zero_weight_draws += 1;
-                log_weights.push(f64::NEG_INFINITY);
-            }
-            Ok(observation) => {
-                let log_integrand = -observation
-                    - 0.5 * z.iter().map(|v| v * v).sum::<f64>()
-                    - q as f64 * half_log_two_pi;
-                log_weights.push(log_integrand - log_proposal);
-            }
-            Err(error) => {
-                failed_draws += 1;
-                first_failure.get_or_insert_with(|| error.to_string());
-                log_weights.push(f64::NEG_INFINITY);
-            }
-        }
-    }
-    let largest = log_weights
-        .iter()
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max);
-    if largest == f64::NEG_INFINITY {
-        return Err(MantraError::Numerical(format!(
-            "importance sampling: every one of subject {}'s {} draws has no weight ({zero_weight_draws} \
-             with a zero integrand, {failed_draws} failed{})",
-            subject.subject.0,
-            settings.draws,
-            first_failure
-                .as_ref()
-                .map(|message| format!(": {message}"))
-                .unwrap_or_default()
-        )));
-    }
-    // Weights relative to the largest: sums that neither overflow nor lose the small ones.
-    let relative: Vec<f64> = log_weights
-        .iter()
-        .map(|lw| math::exp(lw - largest))
-        .collect();
-    let draws = settings.draws as f64;
-    let sum: f64 = relative.iter().sum();
-    let sum_of_squares: f64 = relative.iter().map(|w| w * w).sum();
-    let mean = sum / draws;
-    let variance = relative.iter().map(|w| (w - mean).powi(2)).sum::<f64>() / (draws - 1.0);
-    Ok(SubjectImportanceEstimate {
-        log_likelihood: largest + math::ln(mean),
-        standard_error: (variance / draws).sqrt() / mean,
-        effective_sample_size: sum * sum / sum_of_squares,
-        largest_normalized_weight: 1.0 / sum,
-        draws: settings.draws,
-        zero_weight_draws,
-        failed_draws,
-        first_failure,
-    })
+    draws.estimate(id)
 }
 
 #[cfg(test)]
