@@ -279,3 +279,86 @@ fn fit_pipeline_evaluates_the_marginal_likelihood_at_the_saem_stage_estimates() 
     assert!(text.contains("\"importance_evaluation\""), "{text}");
     assert!(text.contains("ImportanceSamplingContinuous"));
 }
+
+/// A SAEM stage or an importance-sampling evaluation recorded as a project attempt has no
+/// marginal fit estimates: a population search's seed taken from it is refused by name.
+#[test]
+fn a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name() {
+    let dir = std::env::temp_dir().join(format!("mantra-saem-seed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let project = dir.join("project");
+    stdout_json(&mantra(&[
+        "project",
+        "init",
+        project.to_str().unwrap(),
+        "--name",
+        "saem-seeds",
+    ]));
+    type Fit = fn(&[&str]) -> Output;
+    let cases: [(&str, Fit, &str); 2] = [
+        (
+            "saem",
+            saem_fit,
+            "StochasticApproximationEm stage, which has no marginal fit estimates",
+        ),
+        (
+            "importance",
+            importance_fit,
+            "ImportanceSamplingContinuous evaluation, which has no fit estimates",
+        ),
+    ];
+    for (label, fit, expected) in cases {
+        let bundle = dir.join(label);
+        stdout_json(&fit(&["--bundle", bundle.to_str().unwrap()]));
+        let attempt = stdout_json(&mantra(&[
+            "project",
+            "record-attempt",
+            "--project",
+            project.to_str().unwrap(),
+            "--bundle",
+            bundle.to_str().unwrap(),
+        ]));
+        let request = serde_json::json!({
+            "schema_version": "mantra.global-search-request/v1alpha1",
+            "algorithm": {
+                "kind": "cma_es", "population": 6, "initial_step": 0.2,
+                "initial_mean": "package_start", "restarts": {"kind": "none"},
+                "injection": {"seeded": [{
+                    "seed": {"provenance": {"kind": "attempt",
+                                            "attempt": attempt["attempt_id"],
+                                            "sha256": format!("sha256:{}", "0".repeat(64))},
+                             "values": []},
+                    "generations": [0], "copies": 1}]}
+            },
+            "coordinates": [{"label": "log_CL", "range": {"offset": [-1.0, 1.0]}}],
+            "held": "package_values",
+            "box_policy": {"kind": "reflect"},
+            "budget": {"evaluations": 24},
+            "seed": 306,
+            "stops": {"sigma_tolerance": 1e-6, "flat_window": 4, "flat_resolution": 1e-6,
+                      "max_consecutive_refusals": 2}
+        });
+        let request_path = dir.join(format!("{label}-search.json"));
+        std::fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+        let refused = mantra(&[
+            "fit",
+            MODEL,
+            EVENTS,
+            "--optimizer",
+            "cma-es",
+            "--search-request",
+            request_path.to_str().unwrap(),
+            "--search-project",
+            project.to_str().unwrap(),
+            "--no-uncertainty",
+        ]);
+        assert!(!refused.status.success(), "{label}");
+        let message = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            message.contains(expected) && message.contains("(issue #54)"),
+            "{label}: {message}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}

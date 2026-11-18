@@ -2162,6 +2162,21 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, load_event_document};
 
+    /// The Louis information is a Monte Carlo estimate over declared chains: geometry's probes do
+    /// not consume it, and the refusal says where it is evaluated (issue #54).
+    #[test]
+    fn geometry_refuses_the_louis_information_by_name() {
+        let Err(error) = geometry_chart_for(InformationKind::CompleteDataLouis) else {
+            panic!("the Louis information has no geometry chart");
+        };
+        let error = error.to_string();
+        assert!(
+            error.contains("does not consume CompleteDataLouis")
+                && error.contains("--louis-request"),
+            "{error}"
+        );
+    }
+
     /// Every unit variant's provenance label is the kind's own serde name, and each parameterized
     /// kind names its parameters (a non-default grid factor only when it is not the default).
     #[test]
