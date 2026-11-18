@@ -1607,6 +1607,11 @@ enum Command {
         /// omitted, the defaults (issue #54).
         #[arg(long)]
         importance_request: Option<PathBuf>,
+        /// The importance-sampling EM stage's declared rules, a JSON `ImportanceEmPolicy` (seed,
+        /// starting draws, proposal and its policy, iterations, the ascent rule, the final
+        /// evaluation's rules); omitted, the defaults (issue #304).
+        #[arg(long)]
+        importance_em_request: Option<PathBuf>,
         /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
         /// factor they are whitened by, by effect id) to start each subject's first mode search
         /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
@@ -2308,6 +2313,13 @@ pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
                  read its information with `mantra information --louis-request` (issue #54)",
                 path.display()
             ),
+            fit::stage::StagePayload::ImportanceEm(_) => anyhow::bail!(
+                "{} is an ImportanceSamplingEm stage result: a Monte Carlo EM stage's point, \
+                 scored by an importance estimate and never a marginal fit, with no uncertainty \
+                 of its own; fit a marginal objective from it first (`mantra fit-pipeline`) \
+                 (issue #304)",
+                path.display()
+            ),
         };
     }
     fit::AnyFitResult::from_json(&bytes)
@@ -2384,7 +2396,7 @@ fn gaussian_law_of(
 }
 /// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
 /// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 7] = [
+const FIT_POPULATION_OBJECTIVES: [&str; 8] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
     FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
@@ -2392,8 +2404,10 @@ const FIT_POPULATION_OBJECTIVES: [&str; 7] = [
     ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG,
     SAEM_OBJECTIVE_FLAG,
     IMPORTANCE_SAMPLING_OBJECTIVE_FLAG,
+    IMPORTANCE_EM_OBJECTIVE_FLAG,
 ];
 const IMPORTANCE_SAMPLING_OBJECTIVE_FLAG: &str = "importance-sampling-continuous";
+const IMPORTANCE_EM_OBJECTIVE_FLAG: &str = "importance-sampling-em";
 const SAEM_OBJECTIVE_FLAG: &str = "stochastic-approximation-em";
 const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
 
@@ -2412,6 +2426,7 @@ fn population_objective_of(
     if objective == ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG
         || objective == SAEM_OBJECTIVE_FLAG
         || objective == IMPORTANCE_SAMPLING_OBJECTIVE_FLAG
+        || objective == IMPORTANCE_EM_OBJECTIVE_FLAG
     {
         anyhow::ensure!(
             information.is_none(),
@@ -2423,6 +2438,8 @@ fn population_objective_of(
             fit::PopulationObjective::StochasticApproximationEm
         } else if objective == IMPORTANCE_SAMPLING_OBJECTIVE_FLAG {
             fit::PopulationObjective::ImportanceSamplingContinuous
+        } else if objective == IMPORTANCE_EM_OBJECTIVE_FLAG {
+            fit::PopulationObjective::ImportanceSamplingEm
         } else {
             fit::PopulationObjective::IterativeTwoStageGaussian
         });
@@ -7451,6 +7468,7 @@ fn run(
             its_request,
             saem_request,
             importance_request,
+            importance_em_request,
             latent_seed,
             stage_request,
             population_prior,
@@ -7486,6 +7504,7 @@ fn run(
                 && its_request.is_none()
                 && saem_request.is_none()
                 && importance_request.is_none()
+                && importance_em_request.is_none()
                 && search_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -7507,6 +7526,10 @@ fn run(
                 saem_request.as_deref().map(read_json).transpose()?;
             let importance_sampling: Option<fit::ImportanceSamplingPolicy> =
                 importance_request.as_deref().map(read_json).transpose()?;
+            let importance_em: Option<fit::ImportanceEmPolicy> = importance_em_request
+                .as_deref()
+                .map(read_json)
+                .transpose()?;
             let latent_seed: Option<fit::stage::LatentSeed> =
                 latent_seed.as_deref().map(read_json).transpose()?;
             let population_prior =
@@ -7570,6 +7593,7 @@ fn run(
                 iterative_two_stage,
                 saem,
                 importance_sampling,
+                importance_em,
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),
@@ -7694,10 +7718,14 @@ fn run(
             if !config.population_objective.is_default() {
                 let saem_stage = config.population_objective.is_saem();
                 let importance_stage = config.population_objective.is_importance_sampling();
+                let importance_em_stage = config.population_objective.is_importance_em();
                 let iterative = config.population_objective.is_iterative_two_stage()
                     || saem_stage
-                    || importance_stage;
-                let (objective, issue) = if importance_stage {
+                    || importance_stage
+                    || importance_em_stage;
+                let (objective, issue) = if importance_em_stage {
+                    ("an ImportanceSamplingEm".to_string(), "#304")
+                } else if importance_stage {
                     ("an ImportanceSamplingContinuous".to_string(), "#54")
                 } else if saem_stage {
                     ("a StochasticApproximationEm".to_string(), "#54")

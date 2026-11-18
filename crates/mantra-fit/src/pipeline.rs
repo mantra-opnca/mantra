@@ -227,6 +227,11 @@ pub fn validate_stage_for(
                  distribution and updates Omega alone"
                     .to_string()
             }
+            crate::ObjectiveSupport::ImportanceSamplingEm => {
+                "the importance-sampling EM stage samples each subject's single-level \
+                 conditional distribution and updates Omega alone"
+                    .to_string()
+            }
         };
         return Err(MantraError::Unsupported(format!(
             "stage `{stage_id}`: {} is not defined for {} plans: {why} (issue #315)",
@@ -311,6 +316,7 @@ pub fn starts_from_modes(optimizer: OptimizerKind) -> bool {
             | OptimizerKind::IterativeTwoStage
             | OptimizerKind::Saem
             | OptimizerKind::ImportanceSampling
+            | OptimizerKind::ImportanceEm
     )
 }
 

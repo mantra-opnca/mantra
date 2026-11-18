@@ -122,6 +122,8 @@ pub fn fit_with_optimizer(
             ("runs the StochasticApproximationEm stage", "#54")
         } else if optimizer == OptimizerKind::ImportanceSampling {
             ("runs the ImportanceSamplingContinuous evaluation", "#54")
+        } else if optimizer == OptimizerKind::ImportanceEm {
+            ("runs the ImportanceSamplingEm stage", "#304")
         } else {
             (
                 "optimizes the FirstOrderGaussianContinuous objective",
@@ -252,7 +254,8 @@ pub fn fit_with_optimizer(
         OptimizerKind::FullFisherRaoTrustRegion
         | OptimizerKind::IterativeTwoStage
         | OptimizerKind::Saem
-        | OptimizerKind::ImportanceSampling => {
+        | OptimizerKind::ImportanceSampling
+        | OptimizerKind::ImportanceEm => {
             unreachable!("refused at the top of fit_with_optimizer")
         }
     };

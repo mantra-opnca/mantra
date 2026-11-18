@@ -70,6 +70,12 @@ pub enum PopulationObjective {
     /// proposal at its conditional mode. Never `LaplaceContinuous`; no parameter moves. Only
     /// [`OptimizerKind::ImportanceSampling`] runs it.
     ImportanceSamplingContinuous,
+    /// Importance-sampling EM (issue #304, `docs/importance-em.md`): Monte Carlo EM whose E-step
+    /// is an importance sample of each subject's conditional distribution and whose M-step is the
+    /// shared one, each step accepted by an ascent rule. It targets the marginal likelihood; its
+    /// final iterate is scored by the evaluation-only importance estimate. Not another tool's
+    /// IMP. Only [`OptimizerKind::ImportanceEm`] runs it.
+    ImportanceSamplingEm,
 }
 
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
@@ -104,7 +110,8 @@ impl PopulationObjective {
             Self::MarginalIntegral
             | Self::IterativeTwoStageGaussian
             | Self::StochasticApproximationEm
-            | Self::ImportanceSamplingContinuous => None,
+            | Self::ImportanceSamplingContinuous
+            | Self::ImportanceSamplingEm => None,
         }
     }
 
@@ -146,6 +153,11 @@ impl PopulationObjective {
         *self == Self::ImportanceSamplingContinuous
     }
 
+    /// Whether the objective is the importance-sampling EM stage's (issue #304).
+    pub fn is_importance_em(&self) -> bool {
+        *self == Self::ImportanceSamplingEm
+    }
+
     /// The objective's name as a result reports it; the marginal integral's is its
     /// approximation's.
     pub fn name(&self, config: &FitConfig) -> String {
@@ -167,6 +179,7 @@ impl PopulationObjective {
             Self::ImportanceSamplingContinuous => {
                 crate::importance::IMPORTANCE_SAMPLING_OBJECTIVE.into()
             }
+            Self::ImportanceSamplingEm => crate::importance_em::IMPORTANCE_EM_OBJECTIVE.into(),
         }
     }
 }
@@ -332,6 +345,8 @@ pub(crate) fn validate_population_objective(
     let fits_saem = support == crate::ObjectiveSupport::StochasticApproximationEm;
     let importance = config.population_objective.is_importance_sampling();
     let fits_importance = support == crate::ObjectiveSupport::ImportanceSamplingContinuous;
+    let importance_em = config.population_objective.is_importance_em();
+    let fits_importance_em = support == crate::ObjectiveSupport::ImportanceSamplingEm;
     let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
     let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
@@ -345,6 +360,8 @@ pub(crate) fn validate_population_objective(
                 "the StochasticApproximationEm stage"
             } else if fits_importance {
                 "the ImportanceSamplingContinuous evaluation"
+            } else if fits_importance_em {
+                "the ImportanceSamplingEm stage"
             } else {
                 "the subject-marginal integral"
             },
@@ -404,6 +421,28 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
+    if importance_em && !fits_importance_em {
+        return Err(MantraError::Validation(format!(
+            "{} does not run the ImportanceSamplingEm stage, which only importance-em does \
+             (issue #304)",
+            optimizer.name()
+        )));
+    }
+    if fits_importance_em && !importance_em {
+        return Err(MantraError::Validation(format!(
+            "{} runs the ImportanceSamplingEm stage; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             importance-sampling-em`) (issue #304)",
+            optimizer.name()
+        )));
+    }
+    if !importance_em && config.importance_em.is_some() {
+        return Err(MantraError::Validation(
+            "importance_em rules are read only by the importance-sampling EM stage \
+             (importance-em, issue #304)"
+                .into(),
+        ));
+    }
     if !importance && config.importance_sampling.is_some() {
         return Err(MantraError::Validation(
             "importance_sampling rules are read only by the importance-sampling evaluation \
@@ -430,7 +469,7 @@ pub(crate) fn validate_population_objective(
                 .into(),
         ));
     }
-    if !first_order && !iterative && !saem && !importance {
+    if !first_order && !iterative && !saem && !importance && !importance_em {
         return Ok(());
     }
     let mut ignored = Vec::new();
@@ -470,7 +509,8 @@ pub(crate) fn validate_population_objective(
         }
         _ => {}
     }
-    if (iterative || saem || importance) && config.stopping.conditional_hessian_stop_below.is_some()
+    if (iterative || saem || importance || importance_em)
+        && config.stopping.conditional_hessian_stop_below.is_some()
     {
         ignored.push(
             "conditional_hessian_stop_below (the stage audits its Laplace blocks at the point it \
@@ -497,6 +537,13 @@ pub(crate) fn validate_population_objective(
                     ignored.join(", ")
                 ),
             }
+        } else if importance_em {
+            format!(
+                "the ImportanceSamplingEm stage samples each subject's conditional distribution \
+                 by importance and its M-step takes no metric, so {} would have no effect (issue \
+                 #304)",
+                ignored.join(", ")
+            )
         } else if importance {
             format!(
                 "the ImportanceSamplingContinuous evaluation samples each subject's integral at \
@@ -528,6 +575,9 @@ pub(crate) fn validate_population_objective(
         rules.validate()?;
     }
     if let Some(rules) = &config.importance_sampling {
+        rules.validate()?;
+    }
+    if let Some(rules) = &config.importance_em {
         rules.validate()?;
     }
     Ok(())

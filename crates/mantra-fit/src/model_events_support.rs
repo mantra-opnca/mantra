@@ -100,6 +100,14 @@ pub fn check_model_events_fit(
                     .into(),
             ))
         }
+        OptimizerKind::ImportanceEm => {
+            return Err(MantraError::Unsupported(
+                "the `importance-em` stage is not verified with model-triggered events (issue \
+                 #304): every draw would decide the model's events again; fit such a plan with a \
+                 marginal optimizer or the iterative two-stage stage (docs/model-events.md)"
+                    .into(),
+            ))
+        }
         OptimizerKind::Saem => {
             return Err(MantraError::Unsupported(
                 "the `saem` reference stage is not verified with model-triggered events (issue \
@@ -121,7 +129,8 @@ pub fn check_model_events_fit(
         | PopulationObjective::PriorMomentGaussianContinuous { .. }
         | PopulationObjective::IterativeTwoStageGaussian
         | PopulationObjective::StochasticApproximationEm
-        | PopulationObjective::ImportanceSamplingContinuous => {}
+        | PopulationObjective::ImportanceSamplingContinuous
+        | PopulationObjective::ImportanceSamplingEm => {}
     }
     // A population search, a population prior and the saddle audit read the objective and its
     // derivatives as any fit does.

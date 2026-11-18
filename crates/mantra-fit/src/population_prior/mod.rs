@@ -93,6 +93,9 @@ pub(crate) const READERS: &[&str] = &[
     // The importance-sampling evaluation: the prior's value at the point evaluated, added to the
     // estimate (issue #304); it moves nothing, so it has no gradient or metric to add.
     "evaluate_importance_sampling",
+    // Importance-sampling EM (issue #304): the same MAP M-step on the weighted draws, the prior's
+    // change in the ascent rule, and the final evaluation's added term.
+    "fit_importance_em",
 ];
 
 /// Refuses a population prior on an entry point that does not read one.

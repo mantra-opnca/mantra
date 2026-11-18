@@ -110,13 +110,26 @@ follows a SAEM stage in a pipeline: a Monte Carlo estimate of the exact marginal
 point given, each subject's integral sampled from a Student's t or normal proposal at its
 conditional mode with the conditional covariance the Laplace term's own factor gives (the Laplace
 evaluation places the proposals and enters nothing else). It moves no parameter
-(`population_updates` must be zero; importance-sampling EM is issue #304), is never converged or
+(`population_updates` must be zero), is never converged or
 authoritative, reports its standard error and its log's expected bias, keeps a zero-weight or
 numerically failed draw in the denominator (a failed draw unqualifies it), and is qualified only
-on its declared effective-sample-size rule. Every stochastic path here is bitwise thread-invariant
+on its declared effective-sample-size rule. On request (`diagnostics`, issue #304) it adds each
+subject's Pareto `k` (R `posterior`'s `pareto_khat` to `1e-12`, never used to smooth) and a tail
+and a mode probe on their own streams; it reads a population prior as an added term.
+`ImportanceSamplingEm` (issue #304, `docs/importance-em.md`, `docs/extended-inference.md` section 4;
+optimizer `importance-em`, `--importance-em-request`, `mantra-fit`'s `importance_em/`) is Monte Carlo
+EM over the same sampler (`ProposalSampler`, whose stream is keyed by iterate and grows by appending,
+so a larger sample keeps its prefix) and the shared M-step unchanged: proposals by mode and curvature
+(IMPMAP-like), by the previous draws' moments (IMP-like) or a declared hybrid; only draws with a
+positive weight become points; each step accepted by Caffo, Jank and Jones's ascent rule (the change
+in `Q` at the same draws, its ratio-estimator standard error, appended draws until the lower bound is
+positive, the next start sized by their equation 15), `stationary` only on the upper bound below a
+declared tolerance at an iterate with no failed draw; its one objective is the evaluation-only
+estimate at its last iterate on its own streams, the surrogate and its changes reported apart.
+Every stochastic path here is bitwise thread-invariant
 and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`, `just
-stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals and
-failed draws).
+stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
+failed and appended draws).
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

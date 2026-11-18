@@ -1,0 +1,128 @@
+# Importance-sampling EM (issue #304)
+
+`--optimizer importance-em --population-objective importance-sampling-em
+--importance-em-request RULES.json` (`mantra_fit::fit_importance_em`, `FitConfig::importance_em`,
+`mantra fit-pipeline`). The design and its sources are in
+[`extended-inference.md`](extended-inference.md) section 4; this page says what the stage does,
+what it reports and what it refuses.
+
+Importance-sampling EM is Monte Carlo EM. Its E-step is an importance sample of each subject's
+conditional distribution, drawn by the same sampler the `importance-sampling` evaluation uses
+(`mantra_engine::importance_sampling`). Its M-step is the shared one of
+[`iterative-two-stage.md`](iterative-two-stage.md), unchanged. It is an opt-in stage, never the
+production estimator, and never authoritative in a pipeline. NONMEM's `IMP` and `IMPMAP` name the
+proposal policies it offers; no compatibility with any tool is claimed.
+
+## One iterate
+
+At iterate `k`, from the current point `psi_k`:
+
+1. **Proposals.** Each subject's proposal comes from the declared policy:
+   - `mode_curvature` (the default): the subject's conditional mode and the inverse of its
+     conditional Hessian, from a production Laplace evaluation at `psi_k`.
+   - `moment_adaptation`: the previous iterate's weighted mean and covariance of the subject's
+     draws, moved with the M-step's means and written in the new factor. A subject whose effective
+     sample size fell below `refresh_below_effective_sample_size`, or whose weighted covariance has
+     no factor, is refreshed from its mode, and named in `refreshed_subjects`.
+   - `hybrid`: `moment_adaptation`, with every subject refreshed from its mode every
+     `mode_refresh_every` iterates.
+
+   The proposal is a Student's t (default four degrees of freedom) or a normal with that centre and
+   covariance, times `proposal_scale`. A subject with no conditional covariance has no proposal: it
+   is named, and no repaired factor stands in.
+2. **E-step.** Each subject draws its sample on a stream keyed by `(seed, "importance-em/v1", k,
+   subject)`. Only draws with a positive weight become the M-step's points, with their weights
+   normalized over all `S` draws. A draw whose integrand is exactly zero adds nothing to either sum.
+   A draw whose evaluation failed is counted, and an iterate with one cannot be `stationary`.
+3. **M-step.** The shared one: Omega and the mu-referenced population parameters in closed form,
+   everything else by the conditional maximization of the surrogate `Q` over the weighted draws. A
+   population prior makes it a MAP-EM, as for SAEM and the iterative two-stage stage.
+4. **Ascent.** The change in `Q` the step makes, `dQ`, is estimated at the same draws, with the
+   latent variable the M-step holds fixed. `ASE` is its asymptotic standard error (Caffo, Jank and
+   Jones 2005, expressions 7 and 14).
+   - If `dQ - z_alpha ASE > 0`, the step is accepted.
+   - Otherwise `m / growth_divisor` draws are appended to every subject's sample on the same
+     stream, so the first `m` draws are unchanged, and the M-step is taken again from the larger
+     sample.
+   - A step that would need more than `maximum_draws` stops the stage as `draw_budget`.
+5. **Next start.** The next iterate starts from
+   `max(m_start, m ASE^2 (z_alpha + z_beta)^2 / dQ^2)` draws (their equation 15), capped at
+   `maximum_draws`.
+
+The stage is `stationary` when an accepted step's upper bound `dQ + z_gamma ASE` is below
+`tolerance`, at an iterate with no failed draw and no carried subject. It is the only converged
+stop. The others are:
+
+| Stop | Meaning |
+|---|---|
+| `budget` | `iterations` accepted iterates ran |
+| `draw_budget` | a step's ascent could not be shown within `maximum_draws` |
+| `failed_subject_update` | a subject had no proposal or no weighted draw, and `failed_subject` is `refuse_iteration` (the default) |
+| `failed_evaluation` | the Laplace evaluation that places proposals failed |
+| `covariance_pivot_floor` | the M-step's Omega reached the fit's covariance pivot floor |
+| `m_step_failed` | the M-step could not be formed, or its candidate could not be scored at the draws |
+
+Under `failed_subject: carry_previous`, a subject with no weighted draw takes its last accepted
+points, kept at the individual parameters the M-step held, and is named with the iterate they came
+from.
+
+## The rules
+
+```json
+{
+  "seed": 20261304,
+  "draws": 300,
+  "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0},
+  "proposal_scale": 1.0,
+  "proposal_policy": {"kind": "mode_curvature"},
+  "iterations": 50,
+  "ascent": {"alpha": 0.25, "beta": 0.25, "gamma": 0.05, "tolerance": 0.01,
+             "growth_divisor": 3, "maximum_draws": 6000},
+  "conditional_maximization_steps": 3,
+  "failed_subject": "refuse_iteration",
+  "final_evaluation": { "...": "the importance-sampling evaluation's own rules" }
+}
+```
+
+The defaults are provisional: issue #304's gate GA decides the default proposal policy, the draw
+schedule, the ascent levels and the tolerance from the evidence in `validation/importance_em/`. The
+tolerance is in nats of the population's sum.
+
+## What it reports
+
+`ImportanceEmFitResult` (the stage payload `importance_em`):
+
+- **The fitted model**: the last accepted iterate.
+- **`objective`**: the evaluation-only importance estimate (`importance-sampling`, under
+  `final_evaluation`'s rules and on its own streams) at that point, with its standard error.
+  `final_evaluation` keeps that evaluation whole. Where a population prior is declared, the
+  objective is `map(ImportanceSamplingContinuous)`.
+- **Per iterate**:
+  - the proposals placed by a mode, and the subjects refreshed;
+  - zero-weight and failed draws, and the smallest effective sample size;
+  - every ascent with its draws, `dQ`, `ASE` and both bounds;
+  - the closed form's moves, and the surrogate before and after;
+  - the chart change and the next starting sample.
+- **At the reported point**: the conditional-Hessian audit and the block evaluations of its Laplace
+  evaluation, the latent seed for a following stage, the counts of Laplace evaluations, surrogate
+  evaluations and draws, and the mu-reference analysis.
+
+The surrogate `Q`, each iterate's change in it and the final objective are three different
+numbers. `dQ` is maximized on the sample it is evaluated on, so it is biased up.
+
+## Scope
+
+Single-level plans with continuous likelihoods, refused in the shared M-step's words
+(`expectation_maximization::refuse_unsupported`): mixtures, occasion and group effects,
+`iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads, observed-lag, discrete,
+time-to-event, mixed and hidden-Markov likelihoods, censored records, scaled charts and held-zero
+effects. A plan with model-triggered events is refused too: the stage is not verified with them.
+Structured plans and the other model types are issue #308's.
+
+## Parallel invariance
+
+Every draw comes from a stream keyed by `(seed, run, iterate, subject)`, consumed in order, so a
+grown sample keeps its prefix. Subjects run through `mantra_exec`. `dQ`, its variance and the
+M-step's statistics are summed through `reduce::Accumulator` in subject order. The result is the
+same bytes at 1, 2 and 8 threads, on the failure paths too
+(`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`, `just stochastic-invariance-smoke`).

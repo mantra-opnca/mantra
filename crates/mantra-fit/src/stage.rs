@@ -119,6 +119,8 @@ pub enum StagePayload {
     Saem(Box<crate::SaemFitResult>),
     /// An importance-sampling evaluation of the marginal likelihood (issue #54).
     ImportanceEvaluation(Box<crate::ImportanceEvaluationResult>),
+    /// An importance-sampling EM stage (issue #304).
+    ImportanceEm(Box<crate::ImportanceEmFitResult>),
     /// A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level
     /// plan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as
     /// `mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.
@@ -242,6 +244,7 @@ impl StageResult {
             | StagePayload::IterativeTwoStage(_)
             | StagePayload::Saem(_)
             | StagePayload::ImportanceEvaluation(_)
+            | StagePayload::ImportanceEm(_)
             | StagePayload::StructuredFit(_) => None,
         }
     }
@@ -284,6 +287,14 @@ impl StageResult {
     pub fn importance_evaluation(&self) -> Option<&crate::ImportanceEvaluationResult> {
         match &self.payload {
             StagePayload::ImportanceEvaluation(result) => Some(result),
+            _ => None,
+        }
+    }
+
+    /// The importance-sampling EM stage this is, if it is one.
+    pub fn importance_em(&self) -> Option<&crate::ImportanceEmFitResult> {
+        match &self.payload {
+            StagePayload::ImportanceEm(fit) => Some(fit),
             _ => None,
         }
     }
@@ -527,6 +538,46 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 latent_seed: None,
             }
         }
+        StagePayload::ImportanceEm(fit) => {
+            let (active, held) = identities(&fit.model, fit.held.as_ref());
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: fit.objective_name.clone(),
+                population_objective: PopulationObjective::ImportanceSamplingEm,
+                optimizer: fit.optimizer.clone(),
+                metric: fit.metric.clone(),
+                model: fit.model.clone(),
+                active,
+                held,
+                source_chart: "the marginal fitters' joint chart (log/identity/square fixed \
+                               effects, log residual scales, log-Cholesky covariances)"
+                    .into(),
+                converged: fit.converged,
+                terminal_reason: fit.stop.name().into(),
+                finite_accepted_point: fit.finite_accepted_point,
+                // The stage's last iterate is scored by the evaluation-only importance estimate.
+                standing: StageStanding {
+                    objective: fit.objective,
+                    total_subjects: fit.total_subjects,
+                    failed_subjects: fit.failures.len(),
+                    groups: None,
+                },
+                boundary_diagnostics: fit.boundary_diagnostics.clone(),
+                execution: fit.execution,
+                cost: StageCost {
+                    iterations: fit.iterations.len(),
+                    objective_evaluations: fit.laplace_evaluations as u64,
+                    gradient_evaluations: 0,
+                    wall_seconds,
+                },
+                latent_seed: fit.latent_seed.as_ref().map(|seed| LatentSeed {
+                    coordinates: "prior_whitened".into(),
+                    effects: seed.effects.clone(),
+                    source_covariance_factor: seed.covariance_factor.clone(),
+                    subjects: seed.subjects.clone(),
+                }),
+            }
+        }
         StagePayload::StructuredFit(fit) => structured_header(stage_id, fit, wall_seconds),
     }
 }
@@ -682,6 +733,9 @@ pub fn fit_stage_with(
                 initial, population, policy, config,
             )?))
         }
+        ObjectiveSupport::ImportanceSamplingEm => StagePayload::ImportanceEm(Box::new(
+            crate::fit_importance_em(initial, population, policy, config)?,
+        )),
     };
     Ok(StageResult::new(
         stage_id,

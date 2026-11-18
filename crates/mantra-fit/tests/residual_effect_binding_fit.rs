@@ -95,6 +95,10 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 OptimizerKind::ImportanceSampling,
                 "an evaluation that refuses residual-effect bindings (issue #54)",
             ),
+            (
+                OptimizerKind::ImportanceEm,
+                "an EM stage whose shared M-step refuses residual-effect bindings (issue #304)",
+            ),
         ],
     )
     .expect("every optimizer is covered");

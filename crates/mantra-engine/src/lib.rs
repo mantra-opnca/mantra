@@ -5231,7 +5231,7 @@ pub fn conditional_nll(
 /// The observation term of [`conditional_nll`]: the subject's observation NLL at `eta`, with no
 /// eta prior. The conditional-mode search adds the prior in the basis where it is the identity
 /// (issue #280, [`prior_whitening`]).
-pub(crate) fn observation_nll_at_eta(
+pub fn observation_nll_at_eta(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],

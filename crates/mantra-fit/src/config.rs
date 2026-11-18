@@ -109,6 +109,11 @@ pub struct FitConfig {
     /// nothing. Refused by name for any other objective.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importance_sampling: Option<crate::ImportanceSamplingPolicy>,
+    /// The declared rules of the importance-sampling EM stage (issue #304): its seed, draws,
+    /// proposal policy, ascent rule and final evaluation; `None` is the default policy and
+    /// serializes to nothing. Refused by name for any other objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub importance_em: Option<crate::ImportanceEmPolicy>,
     /// Conditional modes to start each subject's first mode search from (issue #307): a stage
     /// hand-over's latent seed, set by the pipeline or `mantra fit --latent-seed` on the fit's own
     /// copy of the configuration, never part of a serialized request. Every search still runs; a
@@ -154,6 +159,7 @@ impl Default for FitConfig {
             iterative_two_stage: None,
             saem: None,
             importance_sampling: None,
+            importance_em: None,
             latent_start: None,
             population_prior: None,
         }

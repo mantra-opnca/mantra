@@ -51,6 +51,13 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--importance-request",
             "crates/mantra-cli/tests/fixtures/probe_importance.json",
         ],
+        // And importance-sampling EM (issue #304), for one iterate of a handful of draws.
+        Ok(OptimizerKind::ImportanceEm) => vec![
+            "--population-objective",
+            "importance-sampling-em",
+            "--importance-em-request",
+            "crates/mantra-cli/tests/fixtures/probe_importance_em.json",
+        ],
         Ok(OptimizerKind::Saem) => vec![
             "--population-objective",
             "stochastic-approximation-em",

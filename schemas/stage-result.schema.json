@@ -53,6 +53,53 @@
       ],
       "type": "object"
     },
+    "AscentRule": {
+      "additionalProperties": false,
+      "description": "The ascent rule of Caffo, Jank and Jones (2005), sections 2.1 to 2.3.",
+      "properties": {
+        "alpha": {
+          "description": "The step is accepted when `dQ - z_alpha ASE > 0` (their expression 12).",
+          "format": "double",
+          "type": "number"
+        },
+        "beta": {
+          "description": "The type-2 error rate the next iterate's starting sample is sized for (their equation 15).",
+          "format": "double",
+          "type": "number"
+        },
+        "gamma": {
+          "description": "The stage is stationary when `dQ + z_gamma ASE < tolerance` (their expression 13).",
+          "format": "double",
+          "type": "number"
+        },
+        "growth_divisor": {
+          "description": "An unresolved step appends `m / growth_divisor` draws per subject (their `k`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_draws": {
+          "description": "The largest sample per subject; a step that would need more stops the stage as\n`draw_budget`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tolerance": {
+          "description": "In nats of the population's sum.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha",
+        "beta",
+        "gamma",
+        "tolerance",
+        "growth_divisor",
+        "maximum_draws"
+      ],
+      "type": "object"
+    },
     "BlockEvaluationReport": {
       "additionalProperties": false,
       "description": "What a reader's evaluations said of their blocks (issues #276, #283). Present only when a\nblock was damped or its search stopped short in an evaluation the reader used; absent means\nnone was, in any of them.",
@@ -2080,6 +2127,516 @@
         }
       },
       "type": "object"
+    },
+    "ImportanceEmAscent": {
+      "additionalProperties": false,
+      "description": "One evaluation of the ascent rule: the change in `Q` the M-step makes at the iterate's draws.",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "delta_q": {
+          "description": "`sum_i sum_s w_is [l_c(psi_new; x_is) - l_c(psi; x_is)]`, plus the population prior's\nchange where one is declared.",
+          "format": "double",
+          "type": "number"
+        },
+        "draws_per_subject": {
+          "description": "Draws per subject the M-step was taken from.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lower_bound": {
+          "description": "`delta_q - z_alpha ASE`.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "Its asymptotic standard error (the ratio estimator's, per subject, in quadrature).",
+          "format": "double",
+          "type": "number"
+        },
+        "upper_bound": {
+          "description": "`delta_q + z_gamma ASE`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "draws_per_subject",
+        "delta_q",
+        "standard_error",
+        "lower_bound",
+        "upper_bound",
+        "accepted"
+      ],
+      "type": "object"
+    },
+    "ImportanceEmFitResult": {
+      "additionalProperties": false,
+      "properties": {
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "conditional_hessian_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionalHessianAudit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "draws_evaluated": {
+          "description": "Every draw the E-steps evaluated, appended ones included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluator": {
+          "description": "The evaluator whose value `objective` is at the final iterate.",
+          "type": "string"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "description": "The subjects the final Laplace evaluation has no mode for.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "final_evaluation": {
+          "$ref": "#/$defs/ImportanceEvaluationResult",
+          "description": "The evaluation at the reported point, whole."
+        },
+        "finite_accepted_point": {
+          "description": "The reported point's final evaluation is complete, every subject included.",
+          "type": "boolean"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/ImportanceEmIteration"
+          },
+          "type": "array"
+        },
+        "laplace_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latent_seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IterativeTwoStageLatentSeed"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The final Laplace evaluation's conditional modes, in the whitened basis of the reported\nOmega."
+        },
+        "metric": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The fitted model: the last accepted iterate."
+        },
+        "mu_reference": {
+          "$ref": "#/$defs/MuReferenceAnalysis",
+          "description": "Which population parameters the closed form moved and why the others were not."
+        },
+        "objective": {
+          "description": "The final evaluation's objective: the evaluation-only importance estimate at the reported\npoint, on its own streams (plus a declared population prior).",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "objective_standard_error": {
+          "description": "Its standard error.",
+          "format": "double",
+          "type": "number"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The chart coordinates of every iteration's `coordinates`, by name.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "population_prior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationPriorRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declared population prior the stage maximized the posterior under (issue #202)."
+        },
+        "regressed_coefficients": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "$ref": "#/$defs/ImportanceEmPolicy"
+        },
+        "stop": {
+          "$ref": "#/$defs/ImportanceEmStop"
+        },
+        "surrogate": {
+          "type": "string"
+        },
+        "surrogate_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unregressed_coefficients": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective_name",
+        "evaluator",
+        "surrogate",
+        "optimizer",
+        "metric",
+        "rules",
+        "model",
+        "objective",
+        "objective_standard_error",
+        "converged",
+        "stop",
+        "finite_accepted_point",
+        "total_subjects",
+        "parameters",
+        "iterations",
+        "final_evaluation",
+        "mu_reference",
+        "boundary_diagnostics",
+        "laplace_evaluations",
+        "surrogate_evaluations",
+        "draws_evaluated"
+      ],
+      "type": "object"
+    },
+    "ImportanceEmIteration": {
+      "additionalProperties": false,
+      "description": "One iterate: the E-step's draws, every M-step taken from them, and the outcome.",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "ascents": {
+          "description": "Every evaluation of the ascent rule at this iterate, the sample growing between them.",
+          "items": {
+            "$ref": "#/$defs/ImportanceEmAscent"
+          },
+          "type": "array"
+        },
+        "carried_subjects": {
+          "description": "Subjects whose previous points stood in for them (`carry_previous`), with the iterate the\npoints came from.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "chart_change": {
+          "description": "The largest change from the iterate to the next, in chart units.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coordinates": {
+          "description": "The chart coordinates the iterate started from, in `ImportanceEmFitResult::parameters`'\norder.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "failed_draws": {
+          "description": "Draws whose evaluation failed numerically: an iterate with one is not stationary.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode_placed_subjects": {
+          "description": "Subjects whose proposal was placed by a Laplace evaluation at this iterate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "next_draws": {
+          "description": "The draws per subject the next iterate starts from (their equation 15).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "population_moves": {
+          "description": "The closed form's moves at the last M-step.",
+          "items": {
+            "$ref": "#/$defs/PopulationMove"
+          },
+          "type": "array"
+        },
+        "refreshed_subjects": {
+          "description": "Of those, the subjects refreshed because their moment-adapted proposal fell below the\nfloor (`moment_adaptation`, `hybrid`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "refusal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "smallest_effective_sample_size": {
+          "description": "The smallest effective sample size of a subject's weights at the final sample.",
+          "format": "double",
+          "type": "number"
+        },
+        "surrogate_after": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "surrogate_before": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "surrogate_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "surrogate_stop": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zero_weight_draws": {
+          "description": "Draws whose integrand is exactly zero, over every subject, at the iterate's final sample.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iteration",
+        "coordinates",
+        "mode_placed_subjects",
+        "zero_weight_draws",
+        "failed_draws",
+        "smallest_effective_sample_size",
+        "ascents",
+        "surrogate_iterations",
+        "accepted"
+      ],
+      "type": "object"
+    },
+    "ImportanceEmPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage.",
+      "properties": {
+        "ascent": {
+          "$ref": "#/$defs/AscentRule"
+        },
+        "conditional_maximization_steps": {
+          "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "draws": {
+          "description": "Draws per subject at the first iterate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subject": {
+          "$ref": "#/$defs/FailedSubjectPolicy",
+          "description": "What the M-step does with a subject whose draws have no weight."
+        },
+        "final_evaluation": {
+          "$ref": "#/$defs/ImportanceSamplingPolicy",
+          "description": "The evaluation at the last iterate that is the stage's reported objective: the\n`importance-sampling` stage's rules, on its own streams."
+        },
+        "iterations": {
+          "description": "Accepted iterates at most; the stage stops as `budget` after them.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_policy": {
+          "$ref": "#/$defs/ProposalPolicy"
+        },
+        "proposal_scale": {
+          "description": "A multiplier on the proposal's scale.",
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "description": "The master seed of every E-step stream.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "draws",
+        "proposal",
+        "proposal_scale",
+        "proposal_policy",
+        "iterations",
+        "ascent",
+        "conditional_maximization_steps",
+        "failed_subject",
+        "final_evaluation"
+      ],
+      "type": "object"
+    },
+    "ImportanceEmStop": {
+      "description": "Why the stage stopped. Only `stationary` is convergence.",
+      "oneOf": [
+        {
+          "const": "stationary",
+          "description": "An accepted step's upper bound on the change in `Q` fell below the tolerance, at an\niterate with no failed draw.",
+          "type": "string"
+        },
+        {
+          "const": "budget",
+          "description": "The declared number of accepted iterates ran.",
+          "type": "string"
+        },
+        {
+          "const": "draw_budget",
+          "description": "A step's ascent could not be resolved within the declared largest sample.",
+          "type": "string"
+        },
+        {
+          "const": "failed_subject_update",
+          "description": "A subject had no draw with a weight (or no proposal) and the failed-subject policy\nrefused the iteration.",
+          "type": "string"
+        },
+        {
+          "const": "failed_evaluation",
+          "description": "The Laplace evaluation that places the proposals failed.",
+          "type": "string"
+        },
+        {
+          "const": "covariance_pivot_floor",
+          "description": "The M-step's Omega was at or below the fit's covariance pivot floor.",
+          "type": "string"
+        },
+        {
+          "const": "m_step_failed",
+          "description": "The M-step could not be formed, or its candidate could not be scored at the draws.",
+          "type": "string"
+        }
+      ]
     },
     "ImportanceEvaluationResult": {
       "additionalProperties": false,
@@ -4670,6 +5227,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Importance-sampling EM (issue #304, `docs/importance-em.md`): Monte Carlo EM whose E-step\nis an importance sample of each subject's conditional distribution and whose M-step is the\nshared one, each step accepted by an ascent rule. It targets the marginal likelihood; its\nfinal iterate is scored by the evaluation-only importance estimate. Not another tool's\nIMP. Only [`OptimizerKind::ImportanceEm`] runs it.",
+          "properties": {
+            "kind": {
+              "const": "importance_sampling_em",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5423,6 +5994,69 @@
         "subjects_beyond_four_standard_errors"
       ],
       "type": "object"
+    },
+    "ProposalPolicy": {
+      "description": "Where each iterate's proposals come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every iterate: each subject's conditional mode and the inverse of its conditional Hessian,\nfrom a production Laplace evaluation at the iterate (as NONMEM's `IMPMAP` re-centres each\niteration; the curvature here is the Laplace term's own exact factor).",
+          "properties": {
+            "kind": {
+              "const": "mode_curvature",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The previous iterate's weighted mean and covariance of each subject's draws, moved with\nthe M-step's means and re-expressed in the new factor (as NONMEM's `IMP`). A subject whose\ndraws' effective sample size fell below the floor, or whose weighted covariance has no\nCholesky factor, is refreshed from its mode, counted and named.",
+          "properties": {
+            "kind": {
+              "const": "moment_adaptation",
+              "type": "string"
+            },
+            "refresh_below_effective_sample_size": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "refresh_below_effective_sample_size"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`moment_adaptation`, with every subject refreshed from its mode every\n`mode_refresh_every` iterates.",
+          "properties": {
+            "kind": {
+              "const": "hybrid",
+              "type": "string"
+            },
+            "mode_refresh_every": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "refresh_below_effective_sample_size": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mode_refresh_every",
+            "refresh_below_effective_sample_size"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "QuantileValue": {
       "additionalProperties": false,
@@ -6714,6 +7348,23 @@
             },
             "result": {
               "$ref": "#/$defs/ImportanceEvaluationResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An importance-sampling EM stage (issue #304).",
+          "properties": {
+            "kind": {
+              "const": "importance_em",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/ImportanceEmFitResult"
             }
           },
           "required": [

@@ -137,6 +137,9 @@ impl AnyFitConfig {
                     crate::ObjectiveSupport::ImportanceSamplingContinuous => {
                         "runs the ImportanceSamplingContinuous evaluation"
                     }
+                    crate::ObjectiveSupport::ImportanceSamplingEm => {
+                        "runs the ImportanceSamplingEm stage"
+                    }
                     _ => "optimizes the FirstOrderGaussianContinuous objective",
                 }
             )));
@@ -372,6 +375,7 @@ fn validate_structured_request(
         || config.iterative_two_stage.is_some()
         || config.saem.is_some()
         || config.importance_sampling.is_some()
+        || config.importance_em.is_some()
     {
         return refuse(
             "a recovery-stage policy",

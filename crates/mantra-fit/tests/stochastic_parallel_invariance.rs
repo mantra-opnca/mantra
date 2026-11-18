@@ -1,5 +1,6 @@
 //! Issue #54's parallel-invariance smoke: every stochastic path (the SAEM stage, the Louis
-//! information, the importance-sampling evaluation and a pipeline of them) gives the same bytes
+//! information, the importance-sampling evaluation, importance-sampling EM (issue #304) and a
+//! pipeline of them) gives the same bytes
 //! at 1, 2 and 8 threads, on the failure paths as on the clean ones.
 //!
 //! It is one small test target (a few seconds) so that it can run on every change, and in a CI
@@ -271,6 +272,108 @@ fn the_importance_sampling_evaluation_is_thread_invariant_with_failed_draws() {
         .unwrap();
         assert!(result.failed_draws > 0);
         bytes(&result)
+    });
+}
+
+fn importance_em_config(rules: mantra_fit::ImportanceEmPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingEm,
+        importance_em: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+/// Issue #304: the importance-sampling EM stage at every thread count, on each path that draws:
+/// a sample grown by appending, failed draws counted, moment-adapted proposals refreshed from
+/// their modes, and the final evaluation; another seed gives another run.
+#[test]
+fn the_importance_em_stage_is_thread_invariant_with_appended_and_failed_draws() {
+    use mantra_fit::{AscentRule, ImportanceEmPolicy, ProposalPolicy};
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    let evaluation = ImportanceSamplingPolicy {
+        draws: 40,
+        minimum_effective_sample_size: 1.0,
+        ..ImportanceSamplingPolicy::default()
+    };
+    let appending = ImportanceEmPolicy {
+        draws: 12,
+        iterations: 6,
+        ascent: AscentRule {
+            alpha: 0.05,
+            beta: 0.45,
+            maximum_draws: 400,
+            ..AscentRule::default()
+        },
+        final_evaluation: evaluation.clone(),
+        ..ImportanceEmPolicy::default()
+    };
+    let first = invariant(|policy| {
+        let result = mantra_fit::fit_importance_em(
+            &plan,
+            &population,
+            policy,
+            &importance_em_config(appending.clone()),
+        )
+        .unwrap();
+        assert!(result.iterations.iter().any(|i| i.ascents.len() > 1));
+        bytes(&result)
+    });
+    let reseeded = ImportanceEmPolicy {
+        seed: appending.seed + 1,
+        ..appending.clone()
+    };
+    let other = bytes(
+        &mantra_fit::fit_importance_em(
+            &plan,
+            &population,
+            &threads(2),
+            &importance_em_config(reseeded),
+        )
+        .unwrap(),
+    );
+    assert_ne!(first, other);
+
+    // A proposal thirty times too wide: some draws fail numerically and are counted.
+    let wide = ImportanceEmPolicy {
+        draws: 60,
+        iterations: 2,
+        proposal_scale: 30.0,
+        final_evaluation: evaluation.clone(),
+        ..ImportanceEmPolicy::default()
+    };
+    invariant(|policy| {
+        let result = mantra_fit::fit_importance_em(
+            &plan,
+            &population,
+            policy,
+            &importance_em_config(wide.clone()),
+        )
+        .unwrap();
+        assert!(result.iterations.iter().any(|i| i.failed_draws > 0));
+        bytes(&result)
+    });
+
+    // Moment-adapted proposals, every subject below a high floor refreshed from its mode.
+    let moments = ImportanceEmPolicy {
+        draws: 40,
+        iterations: 3,
+        proposal_policy: ProposalPolicy::MomentAdaptation {
+            refresh_below_effective_sample_size: 30.0,
+        },
+        final_evaluation: evaluation,
+        ..ImportanceEmPolicy::default()
+    };
+    invariant(|policy| {
+        bytes(
+            &mantra_fit::fit_importance_em(
+                &plan,
+                &population,
+                policy,
+                &importance_em_config(moments.clone()),
+            )
+            .unwrap(),
+        )
     });
 }
 

@@ -144,6 +144,11 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                 OptimizerKind::ImportanceSampling,
                 "an evaluation: it sums draws, not the terms a decomposition regroups",
             ),
+            (
+                OptimizerKind::ImportanceEm,
+                "an expectation-maximization stage scored by an importance estimate, which sums \
+                 draws",
+            ),
         ],
     )
     .unwrap();

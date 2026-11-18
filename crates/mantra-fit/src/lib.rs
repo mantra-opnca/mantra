@@ -44,6 +44,7 @@ pub mod group_occasion_fit;
 pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;
 pub mod importance;
+pub mod importance_em;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
 pub mod iterative_two_stage;
@@ -111,6 +112,11 @@ pub use importance::{
     ImportanceEvaluationResult, ImportanceSamplingPolicy, ImportanceSubject,
     ImportanceSubjectDiagnostics, ProbeOutcome, ProbeSummary, TailProbe,
     IMPORTANCE_SAMPLING_OBJECTIVE,
+};
+pub use importance_em::{
+    fit_importance_em, AscentRule, ImportanceEmAscent, ImportanceEmFitResult,
+    ImportanceEmIteration, ImportanceEmPolicy, ImportanceEmStop, ProposalPolicy,
+    IMPORTANCE_EM_OBJECTIVE,
 };
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use iterative_two_stage::{

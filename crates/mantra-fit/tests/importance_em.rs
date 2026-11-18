@@ -1,0 +1,400 @@
+//! Issue #304: the importance-sampling EM stage.
+//!
+//! On a linear-Gaussian model the exact maximum-likelihood estimate is known (the reference EM
+//! run to its fixed point, `mantra-reference`'s `em.rs`), so the stage's estimate has a target
+//! that owes nothing to its algorithm; the ascent rule, the proposal policies, the refusals and
+//! the stage's place in a pipeline are held here too.
+
+#![allow(clippy::needless_range_loop)]
+
+#[path = "support/linear_gaussian.rs"]
+mod linear_gaussian;
+use linear_gaussian::{lmm_data, plan, point_of, root, LMM_MODEL};
+
+use mantra_engine::importance_sampling::ImportanceProposal;
+use mantra_fit::pipeline::{
+    run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageRequest,
+    FIT_PIPELINE_REQUEST_SCHEMA,
+};
+use mantra_fit::{
+    fit_importance_em, AscentRule, FitConfig, ImportanceEmFitResult, ImportanceEmPolicy,
+    ImportanceEmStop, ImportanceSamplingPolicy, OptimizerKind, PopulationObjective, ProposalPolicy,
+    SaemPolicy,
+};
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_reference::em::{reference_linear_gaussian_em_step, LinearGaussianPoint};
+
+fn config(rules: ImportanceEmPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingEm,
+        importance_em: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+fn final_evaluation(draws: usize) -> ImportanceSamplingPolicy {
+    ImportanceSamplingPolicy {
+        draws,
+        minimum_effective_sample_size: 10.0,
+        ..ImportanceSamplingPolicy::default()
+    }
+}
+
+/// The exact maximum-likelihood estimate: the reference EM run to its fixed point.
+fn exact_mle(
+    reference: &[mantra_reference::em::LinearGaussianSubject],
+    start: &LinearGaussianPoint,
+) -> LinearGaussianPoint {
+    let mut point = start.clone();
+    for _ in 0..5000 {
+        point = reference_linear_gaussian_em_step(reference, &point);
+    }
+    point
+}
+
+/// The largest difference, in each parameter's own scale (an effect's standard deviation for a
+/// mean, the variances' geometric mean for an Omega cell, relative for sigma squared).
+fn worst_difference(a: &LinearGaussianPoint, b: &LinearGaussianPoint) -> f64 {
+    let mut worst: f64 = 0.0;
+    for (k, (x, y)) in a.theta.iter().zip(&b.theta).enumerate() {
+        worst = worst.max((x - y).abs() / b.omega[k][k].sqrt());
+    }
+    for i in 0..2 {
+        for j in 0..2 {
+            let scale = (b.omega[i][i] * b.omega[j][j]).sqrt();
+            worst = worst.max((a.omega[i][j] - b.omega[i][j]).abs() / scale);
+        }
+    }
+    worst.max((a.sigma2 - b.sigma2).abs() / b.sigma2)
+}
+
+fn fitted(result: &ImportanceEmFitResult) -> LinearGaussianPoint {
+    point_of(&serde_json::to_value(&result.model).unwrap())
+}
+
+fn run(rules: ImportanceEmPolicy, subjects: usize) -> (ImportanceEmFitResult, LinearGaussianPoint) {
+    let plan = plan(LMM_MODEL);
+    let (reference, population) = lmm_data(subjects);
+    let start = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let mle = exact_mle(&reference, &start);
+    let result = fit_importance_em(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config(rules),
+    )
+    .unwrap();
+    (result, mle)
+}
+
+#[test]
+fn on_a_linear_gaussian_model_the_stage_reaches_the_exact_maximum_likelihood_estimate() {
+    let rules = ImportanceEmPolicy {
+        draws: 300,
+        iterations: 60,
+        conditional_maximization_steps: 10,
+        final_evaluation: final_evaluation(300),
+        ..ImportanceEmPolicy::default()
+    };
+    let (result, mle) = run(rules, 30);
+    let worst = worst_difference(&fitted(&result), &mle);
+    eprintln!(
+        "worst {worst:e}; stop {:?}; iterations {}; draws {}",
+        result.stop,
+        result.iterations.len(),
+        result.draws_evaluated
+    );
+    // Monte Carlo error only: the exact estimate's own standard errors are an order of magnitude
+    // larger (a mean's is its effect's standard deviation over sqrt(30), 0.18 in these units).
+    assert!(
+        worst < 0.03,
+        "{:?} against {mle:?}: {worst}",
+        fitted(&result)
+    );
+    assert_eq!(result.objective_name, "ImportanceSamplingEm");
+    assert_eq!(result.evaluator, "ImportanceSamplingContinuous");
+    assert_eq!(result.optimizer, "importance-em");
+    // The objective is the final evaluation's, on its own streams, and nothing else.
+    assert_eq!(
+        result.objective.to_bits(),
+        result.final_evaluation.objective.to_bits()
+    );
+    assert!(result.finite_accepted_point);
+    // Every accepted iterate was accepted by its last ascent, whose lower bound was positive;
+    // every refused ascent's was not.
+    for iteration in result.iterations.iter().filter(|i| i.accepted) {
+        let last = iteration.ascents.last().unwrap();
+        assert!(last.accepted && last.lower_bound > 0.0);
+        for refused in &iteration.ascents[..iteration.ascents.len() - 1] {
+            assert!(!refused.accepted && refused.lower_bound <= 0.0);
+        }
+    }
+    assert!(matches!(
+        result.stop,
+        ImportanceEmStop::Stationary | ImportanceEmStop::Budget | ImportanceEmStop::DrawBudget
+    ));
+    assert_eq!(
+        result.converged,
+        result.stop == ImportanceEmStop::Stationary
+    );
+}
+
+#[test]
+fn an_unresolved_step_grows_the_sample_by_appending_and_the_next_start_is_sized_for_it() {
+    // A strict acceptance level and a loose type-2 level keep the starting sample small, so the
+    // steps near the estimate are lost in Monte Carlo error and the rule must append draws before
+    // it accepts one. (At the defaults the next start is sized ahead of need and no step appends.)
+    let ascent = AscentRule {
+        alpha: 0.05,
+        beta: 0.45,
+        maximum_draws: 2000,
+        ..AscentRule::default()
+    };
+    let rules = ImportanceEmPolicy {
+        draws: 12,
+        iterations: 25,
+        ascent,
+        final_evaluation: final_evaluation(100),
+        ..ImportanceEmPolicy::default()
+    };
+    let (result, _) = run(rules, 12);
+    let grown: Vec<_> = result
+        .iterations
+        .iter()
+        .filter(|i| i.ascents.len() > 1)
+        .collect();
+    assert!(!grown.is_empty(), "no step needed a larger sample");
+    for iteration in &grown {
+        for pair in iteration.ascents.windows(2) {
+            let m = pair[0].draws_per_subject;
+            assert_eq!(pair[1].draws_per_subject, m + m.div_ceil(3));
+        }
+    }
+    // Their equation 15, exactly: the next start covers the accepted step at type-2 error beta,
+    // never below this iterate's start nor above the declared largest sample.
+    let quantile = mantra_engine::diagnostics::standard_normal_quantile;
+    let z = quantile(1.0 - ascent.alpha) + quantile(1.0 - ascent.beta);
+    let mut start = 12;
+    for iteration in result.iterations.iter().filter(|i| i.accepted) {
+        assert_eq!(iteration.ascents[0].draws_per_subject, start);
+        let last = iteration.ascents.last().unwrap();
+        let sigma2 = last.draws_per_subject as f64 * last.standard_error * last.standard_error;
+        let needed = (sigma2 * z * z / (last.delta_q * last.delta_q)).ceil() as usize;
+        let next = iteration.next_draws.unwrap();
+        assert_eq!(next, needed.max(start).min(ascent.maximum_draws));
+        start = next;
+    }
+}
+
+#[test]
+fn the_three_proposal_policies_reach_the_same_estimate() {
+    let base = ImportanceEmPolicy {
+        draws: 300,
+        iterations: 60,
+        conditional_maximization_steps: 10,
+        final_evaluation: final_evaluation(200),
+        ..ImportanceEmPolicy::default()
+    };
+    for policy in [
+        ProposalPolicy::MomentAdaptation {
+            refresh_below_effective_sample_size: 30.0,
+        },
+        ProposalPolicy::Hybrid {
+            mode_refresh_every: 5,
+            refresh_below_effective_sample_size: 30.0,
+        },
+    ] {
+        let (result, mle) = run(
+            ImportanceEmPolicy {
+                proposal_policy: policy,
+                ..base.clone()
+            },
+            30,
+        );
+        let worst = worst_difference(&fitted(&result), &mle);
+        assert!(worst < 0.03, "{}: {worst}", policy.name());
+        // After the first iterate, a moment-adapted proposal is placed by no Laplace evaluation
+        // unless it refreshes; the hybrid places every subject by its mode every fifth iterate.
+        let first = &result.iterations[0];
+        assert_eq!(first.mode_placed_subjects, 30);
+        for iteration in &result.iterations[1..] {
+            let every =
+                matches!(policy, ProposalPolicy::Hybrid { .. }) && iteration.iteration % 5 == 0;
+            if every {
+                assert_eq!(iteration.mode_placed_subjects, 30);
+            } else {
+                assert_eq!(
+                    iteration.mode_placed_subjects,
+                    iteration.refreshed_subjects.len()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_step_never_resolved_within_the_budget_stops_the_stage_by_name() {
+    let rules = ImportanceEmPolicy {
+        draws: 4,
+        iterations: 40,
+        ascent: AscentRule {
+            maximum_draws: 6,
+            ..AscentRule::default()
+        },
+        final_evaluation: final_evaluation(50),
+        ..ImportanceEmPolicy::default()
+    };
+    let (result, _) = run(rules, 8);
+    assert_eq!(result.stop, ImportanceEmStop::DrawBudget);
+    assert!(!result.converged);
+    let last = result.iterations.last().unwrap();
+    assert!(!last.accepted);
+    assert!(last
+        .refusal
+        .as_ref()
+        .unwrap()
+        .contains("not shown positive within 6 draws"));
+}
+
+#[test]
+fn the_rules_are_validated_and_the_evaluation_refers_updates_to_the_stage() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(4);
+    let refused = |rules: ImportanceEmPolicy| {
+        fit_importance_em(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config(rules),
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    assert!(refused(ImportanceEmPolicy {
+        iterations: 0,
+        ..ImportanceEmPolicy::default()
+    })
+    .contains("iterations"));
+    assert!(refused(ImportanceEmPolicy {
+        ascent: AscentRule {
+            alpha: 0.7,
+            ..AscentRule::default()
+        },
+        ..ImportanceEmPolicy::default()
+    })
+    .contains("alpha"));
+    assert!(refused(ImportanceEmPolicy {
+        draws: 500,
+        ascent: AscentRule {
+            maximum_draws: 100,
+            ..AscentRule::default()
+        },
+        ..ImportanceEmPolicy::default()
+    })
+    .contains("maximum_draws"));
+    assert!(refused(ImportanceEmPolicy {
+        proposal: ImportanceProposal::StudentT {
+            degrees_of_freedom: 1.5
+        },
+        ..ImportanceEmPolicy::default()
+    })
+    .contains("degrees of freedom"));
+    // The objective and the optimizer go together, in both directions.
+    let wrong = FitConfig {
+        population_objective: PopulationObjective::StochasticApproximationEm,
+        importance_em: Some(ImportanceEmPolicy::default()),
+        ..FitConfig::default()
+    };
+    assert!(fit_importance_em(&plan, &population, &RuntimePolicy::default(), &wrong).is_err());
+    assert_eq!(
+        "importance-em".parse::<OptimizerKind>().unwrap(),
+        OptimizerKind::ImportanceEm
+    );
+}
+
+#[test]
+fn a_pipeline_runs_saem_then_importance_em_then_the_evaluation() {
+    let package: ModelPackage = load_model_package(&std::fs::read(root().join(LMM_MODEL)).unwrap())
+        .unwrap()
+        .package;
+    let (_, population) = lmm_data(10);
+    let saem = FitConfig {
+        population_objective: PopulationObjective::StochasticApproximationEm,
+        saem: Some(SaemPolicy {
+            adaptation_iterations: 6,
+            burn_in_iterations: 8,
+            accumulation_iterations: 4,
+            ..SaemPolicy::default()
+        }),
+        ..FitConfig::default()
+    };
+    let em = config(ImportanceEmPolicy {
+        draws: 100,
+        iterations: 5,
+        final_evaluation: final_evaluation(100),
+        ..ImportanceEmPolicy::default()
+    });
+    let evaluation = FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(final_evaluation(200)),
+        ..FitConfig::default()
+    };
+    let stage =
+        |id: &str, optimizer: OptimizerKind, config: FitConfig, from: Option<&str>| StageRequest {
+            id: id.into(),
+            optimizer,
+            config,
+            from: from.map(str::to_string),
+            on_failure: StageFailurePolicy::Stop,
+            continuation: ContinuationPolicy::AllowFiniteSeed,
+            transfer: Default::default(),
+            latent_seed: Default::default(),
+            latent_structure: Default::default(),
+        };
+    let request = PipelineRequest {
+        schema_version: FIT_PIPELINE_REQUEST_SCHEMA.into(),
+        stages: vec![
+            stage("saem", OptimizerKind::Saem, saem, None),
+            stage(
+                "importance-em",
+                OptimizerKind::ImportanceEm,
+                em,
+                Some("saem"),
+            ),
+            stage(
+                "evaluate",
+                OptimizerKind::ImportanceSampling,
+                evaluation,
+                Some("importance-em"),
+            ),
+        ],
+    };
+    let result = run_pipeline(
+        &package,
+        &population,
+        &RuntimePolicy::default(),
+        &request,
+        &|p: &ModelPackage| p.compile(),
+    )
+    .unwrap();
+    assert_eq!(result.ran, 3);
+    let em = result
+        .stage("importance-em")
+        .unwrap()
+        .importance_em()
+        .unwrap()
+        .clone();
+    assert_eq!(em.objective_name, "ImportanceSamplingEm");
+    // The evaluation starts where the EM stage ended, and no stage is authoritative.
+    let evaluated = result
+        .stage("evaluate")
+        .unwrap()
+        .importance_evaluation()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        point_of(&serde_json::to_value(&evaluated.model).unwrap()),
+        point_of(&serde_json::to_value(&em.model).unwrap())
+    );
+    assert_eq!(result.authoritative_stage, None);
+}

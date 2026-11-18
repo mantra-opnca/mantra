@@ -60,6 +60,11 @@ pub enum OptimizerKind {
     /// stage, through `evaluate_importance_sampling` / `stage::fit_stage`, never
     /// `fit_with_optimizer`.
     ImportanceSampling,
+    /// Importance-sampling EM (issue #304): Monte Carlo EM with an importance-sampling E-step,
+    /// the shared EM M-step and the ascent rule of Caffo, Jank and Jones (2005). Opt-in only;
+    /// runs only the `ImportanceSamplingEm` stage, through `fit_importance_em` /
+    /// `stage::fit_stage`, never `fit_with_optimizer`.
+    ImportanceEm,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -113,6 +118,9 @@ pub enum ObjectiveSupport {
     StochasticApproximationEm,
     /// The `ImportanceSamplingContinuous` evaluation (issue #54).
     ImportanceSamplingContinuous,
+    /// The `ImportanceSamplingEm` stage (issue #304), whose final iterate the evaluation-only
+    /// importance estimate scores.
+    ImportanceSamplingEm,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -197,7 +205,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 15] = [
+static CATALOG: [OptimizerSpec; 16] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -445,11 +453,27 @@ static CATALOG: [OptimizerSpec; 15] = [
         objective: ObjectiveSupport::ImportanceSamplingContinuous,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::ImportanceEm,
+        name: "importance-em",
+        aliases: &[alias("importance_em")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::ExpectationMaximization,
+        entry_point: "fit_importance_em",
+        display_name: "Importance-sampling EM (Monte Carlo EM with an ascent rule)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::ImportanceSamplingEm,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -465,6 +489,7 @@ impl OptimizerKind {
         Self::IterativeTwoStage,
         Self::Saem,
         Self::ImportanceSampling,
+        Self::ImportanceEm,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -723,6 +748,8 @@ mod tests {
                 "saem",
                 "importance-sampling",
                 "importance_sampling",
+                "importance-em",
+                "importance_em",
             ]
         );
         assert_eq!(
@@ -732,7 +759,7 @@ mod tests {
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
                  'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
-                 'importance-sampling'"
+                 'importance-sampling', 'importance-em'"
                     .into()
             )
             .to_string()

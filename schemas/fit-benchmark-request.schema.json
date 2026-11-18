@@ -275,6 +275,11 @@
           "const": "importance-sampling",
           "description": "The importance-sampling evaluation stage (issue #54; the evaluation-only mode issue #304\nscopes): a Monte Carlo estimate of the exact marginal likelihood at the point it is given,\nwhich moves no parameter. Opt-in only; runs only the `ImportanceSamplingContinuous`\nstage, through `evaluate_importance_sampling` / `stage::fit_stage`, never\n`fit_with_optimizer`.",
           "type": "string"
+        },
+        {
+          "const": "importance-em",
+          "description": "Importance-sampling EM (issue #304): Monte Carlo EM with an importance-sampling E-step,\nthe shared EM M-step and the ascent rule of Caffo, Jank and Jones (2005). Opt-in only;\nruns only the `ImportanceSamplingEm` stage, through `fit_importance_em` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
         }
       ]
     },
