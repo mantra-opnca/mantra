@@ -25,10 +25,10 @@ rule enlarges a sample only near the estimate).
 <!-- exact_em_path:start -->
 | draws per subject | iterates at that sample | rms distance from exact EM (chart units) | stop |
 |---:|---:|---:|---|
-| 250 | 5 | 4.10e-03 | `budget` |
-| 1000 | 5 | 1.49e-03 | `budget` |
-| 4000 | 5 | 8.78e-04 | `budget` |
-| slope of log rms on log S |  | -0.56 |  |
+| 250 | 5 | 4.18e-03 | `budget` |
+| 1000 | 5 | 1.44e-03 | `budget` |
+| 4000 | 5 | 8.19e-04 | `budget` |
+| slope of log rms on log S |  | -0.59 |  |
 <!-- exact_em_path:end -->
 
 ![The stage's distance from the exact EM path by iterate, and its rms against the sample size](assets/exact_em.png)
@@ -39,11 +39,11 @@ over seeds, ends at the exact estimate within Monte Carlo error:
 <!-- exact_em_seeds:start -->
 | seed | stop | iterates | draws evaluated | largest distance from the exact estimate (chart units) |
 |---:|---|---:|---:|---:|
-| 1 | `stationary` | 4 | 48000 | 0.0033 |
-| 2 | `stationary` | 4 | 48000 | 0.0044 |
-| 3 | `stationary` | 4 | 48000 | 0.0029 |
-| 4 | `stationary` | 4 | 48000 | 0.0043 |
-| 5 | `stationary` | 4 | 48000 | 0.0051 |
+| 1 | `stationary` | 6 | 84040 | 0.0008 |
+| 2 | `stationary` | 12 | 279160 | 0.0011 |
+| 3 | `stationary` | 10 | 256400 | 0.0009 |
+| 4 | `stationary` | 7 | 88000 | 0.0010 |
+| 5 | `stationary` | 14 | 220040 | 0.0015 |
 <!-- exact_em_seeds:end -->
 
 Its whole result at 1, 2, 4 and 8 threads:
@@ -65,7 +65,7 @@ larger sample. Each accepted one sizes the next iterate's start by their equatio
 stops as `stationary` only when an accepted step's upper bound is below the tolerance.
 
 <!-- ascent:start -->
-Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0.01; 14 ascents refused, the stage stopped `stationary` after 20980 draws.
+Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0.001; 21 ascents refused, the stage stopped `stationary` after 126300 draws.
 
 | iterate | draws per subject at each ascent | change in Q | its standard error | lower bound | upper bound | accepted | next start |
 |---:|---|---:|---:|---:|---:|---|---:|
@@ -73,10 +73,12 @@ Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0
 | 1 | 12 | 6.33e-01 | 1.83e-01 | +3.32e-01 | 9.33e-01 | yes | 12 |
 | 2 | 12 -> 16 -> 22 -> 30 | 6.04e-02 | 3.22e-02 | +7.46e-03 | 1.13e-01 | yes | 27 |
 | 3 | 27 -> 36 -> 48 -> 64 | 1.40e-02 | 8.24e-03 | +4.36e-04 | 2.75e-02 | yes | 70 |
-| 4 | 70 | 2.60e-02 | 1.12e-02 | +7.50e-03 | 4.44e-02 | yes | 70 |
-| 5 | 70 | 3.16e-02 | 1.59e-02 | +5.44e-03 | 5.77e-02 | yes | 70 |
-| 6 | 70 -> 94 -> 126 -> 168 | 7.41e-03 | 3.91e-03 | +9.74e-04 | 1.38e-02 | yes | 147 |
-| 7 | 147 -> 196 -> 262 -> 350 -> 467 -> 623 | 3.17e-03 | 1.59e-03 | +5.50e-04 | 5.78e-03 | yes | 493 |
+| 4 | 70 | 2.86e-02 | 1.23e-02 | +8.37e-03 | 4.89e-02 | yes | 70 |
+| 5 | 70 | 3.37e-02 | 1.64e-02 | +6.76e-03 | 6.06e-02 | yes | 70 |
+| 6 | 70 -> 94 | 6.41e-03 | 3.87e-03 | +3.89e-05 | 1.28e-02 | yes | 108 |
+| 7 | 108 -> 144 -> 192 -> 256 -> 342 -> 456 | 2.27e-03 | 1.06e-03 | +5.22e-04 | 4.02e-03 | yes | 314 |
+| 8 | 314 -> 419 -> 559 -> 746 -> 995 -> 1327 -> 1770 -> 2360 | 5.65e-04 | 2.76e-04 | +1.10e-04 | 1.02e-03 | yes | 1770 |
+| 9 | 1770 -> 2360 -> 3147 | 4.68e-04 | 2.74e-04 | +1.72e-05 | 9.18e-04 | yes | 3383 |
 <!-- ascent:end -->
 
 ![Every ascent's change in Q with its bounds, and the sample it was taken at](assets/ascent.png)
@@ -99,18 +101,18 @@ Laplace fit is.
 
 | policy | stop | iterates | draws evaluated | Laplace evaluations | rms distance (SE) | worst coordinate (SE) | final objective minus AGQ-15 at the estimate (nats) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `mode_curvature` | `stationary` | 20 | 155112 | 22 | 0.036 | 0.066 | +0.020 ± 0.062 |
-| `moment_adaptation` | `stationary` | 17 | 122400 | 2 | 0.079 | 0.163 | +0.020 ± 0.062 |
-| `hybrid` | `stationary` | 17 | 122400 | 5 | 0.076 | 0.157 | +0.020 ± 0.062 |
+| `mode_curvature` | `stationary` | 30 | 459432 | 32 | 0.017 | 0.027 | +0.020 ± 0.062 |
+| `moment_adaptation` | `stationary` | 24 | 564888 | 2 | 0.033 | 0.064 | +0.020 ± 0.062 |
+| `hybrid` | `stationary` | 25 | 411696 | 7 | 0.024 | 0.048 | +0.020 ± 0.062 |
 | Laplace fit |  |  |  |  | 0.060 | 0.114 |  |
 
 **one effect, two records per subject, skewed** (8 subjects; distances from the AGQ-15 fit in chart units: the Laplace fit's observed Hessian has no Cholesky factor).
 
 | policy | stop | iterates | draws evaluated | Laplace evaluations | rms distance (chart units) | worst coordinate (chart units) | final objective minus AGQ-15 at the estimate (nats) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `mode_curvature` | `stationary` | 7 | 21104 | 9 | 0.071 | 0.094 | -0.007 ± 0.023 |
-| `moment_adaptation` | `stationary` | 7 | 21104 | 2 | 0.077 | 0.103 | -0.007 ± 0.023 |
-| `hybrid` | `stationary` | 7 | 24304 | 3 | 0.078 | 0.104 | -0.007 ± 0.023 |
+| `mode_curvature` | `stationary` | 11 | 159328 | 13 | 0.068 | 0.097 | -0.007 ± 0.022 |
+| `moment_adaptation` | `stationary` | 11 | 142208 | 2 | 0.073 | 0.103 | -0.007 ± 0.022 |
+| `hybrid` | `stationary` | 11 | 153360 | 4 | 0.071 | 0.101 | -0.007 ± 0.022 |
 | Laplace fit |  |  |  |  | 6.383 | 14.247 |  |
 <!-- nonlinear:end -->
 
@@ -208,7 +210,7 @@ What MANTRA ran with: 300 starting draws, a Student's t proposal, ascent alpha 0
 
 ```sh
 cargo build --release -p mantra-fit --example importance_em_evidence
-just importance-em                      # this page, every commit (about 40 s)
+just importance-em                      # this page, every commit (about 80 s)
 just on-demand importance-em-recovery   # section 5
 just on-demand importance-em-nlmixr2    # section 6 (needs R with nlmixr2)
 cargo test -p mantra-fit --test importance_em --test importance_sampling --test stochastic_parallel_invariance

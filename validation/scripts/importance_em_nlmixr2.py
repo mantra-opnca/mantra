@@ -4,7 +4,7 @@
 The release example `saem_evidence --export DIR` writes the nonlinear chain fixture's rows, its
 start and MANTRA's `LaplaceContinuous` and adaptive Gauss-Hermite (7-node) fits of them;
 `importance_em_evidence --estimates DIR` writes MANTRA's importance-sampling EM over five seeds
-from the same start, under the default (mode and curvature) and the moment-adapted proposals.
+from the same start, under the default (hybrid) proposals and with every proposal placed by its mode.
 nlmixr2est fits the same model from the same start by its `imp` (proposals at the running
 conditional mean, `mapIter = 0`) and `impmap` (re-centred at the mode each iteration) over the
 same five seeds; every estimate is mapped to MANTRA's chart and compared in units of the Laplace

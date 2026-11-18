@@ -18,14 +18,14 @@ proposal policies it offers; no compatibility with any tool is claimed.
 At iterate `k`, from the current point `psi_k`:
 
 1. **Proposals.** Each subject's proposal comes from the declared policy:
-   - `mode_curvature` (the default): the subject's conditional mode and the inverse of its
-     conditional Hessian, from a production Laplace evaluation at `psi_k`.
+   - `mode_curvature`: the subject's conditional mode and the inverse of its conditional Hessian,
+     from a production Laplace evaluation at `psi_k`.
    - `moment_adaptation`: the previous iterate's weighted mean and covariance of the subject's
      draws, moved with the M-step's means and written in the new factor. A subject whose effective
      sample size fell below `refresh_below_effective_sample_size`, or whose weighted covariance has
      no factor, is refreshed from its mode, and named in `refreshed_subjects`.
-   - `hybrid`: `moment_adaptation`, with every subject refreshed from its mode every
-     `mode_refresh_every` iterates.
+   - `hybrid` (the default, every 5 iterates, refresh floor 50): `moment_adaptation`, with every
+     subject refreshed from its mode every `mode_refresh_every` iterates.
 
    The proposal is a Student's t (default four degrees of freedom) or a normal with that centre and
    covariance, times `proposal_scale`. A subject with no conditional covariance has no proposal: it
@@ -74,9 +74,10 @@ from.
   "draws": 300,
   "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0},
   "proposal_scale": 1.0,
-  "proposal_policy": {"kind": "mode_curvature"},
+  "proposal_policy": {"kind": "hybrid", "mode_refresh_every": 5,
+                      "refresh_below_effective_sample_size": 50.0},
   "iterations": 50,
-  "ascent": {"alpha": 0.25, "beta": 0.25, "gamma": 0.05, "tolerance": 0.01,
+  "ascent": {"alpha": 0.25, "beta": 0.25, "gamma": 0.05, "tolerance": 0.001,
              "growth_divisor": 3, "maximum_draws": 6000},
   "conditional_maximization_steps": 3,
   "failed_subject": "refuse_iteration",
@@ -84,9 +85,13 @@ from.
 }
 ```
 
-The defaults are provisional: issue #304's gate GA decides the default proposal policy, the draw
-schedule, the ascent levels and the tolerance from the evidence in `validation/importance_em/`. The
-tolerance is in nats of the population's sum.
+The defaults were decided at issue #304's gate GA from the evidence in `validation/importance_em/`:
+- `hybrid` proposals, as accurate as re-centring every iterate on both recovery fixtures at a
+  quarter of its Laplace evaluations;
+- a tolerance of `1e-3` nats of the population's sum, since at `1e-2` the stage stopped with
+  0.03 to 0.05 standard errors of Monte Carlo error that nlmixr2's longer runs did not keep;
+- Caffo et al.'s `alpha = beta = 0.25` and nimble's `gamma = 0.05`;
+- no resampling of the surrogate's points, since the draws are not the bottleneck.
 
 ## What it reports
 

@@ -684,9 +684,10 @@ Taken here (G0):
 
 Open, decided from evidence at:
 
-- **GA.** The default proposal policy, draw schedule, $\alpha$, $\beta$ and $\gamma$ levels and
-  tolerance. Whether surrogate resampling ships. Whether jobs and project attempts inject a
-  checkpoint directory.
+- **GA (decided 2026-11-18).** The default proposal policy is `hybrid`, re-centred every five iterates.
+  The tolerance is $10^{-3}$ nats. $\alpha = \beta = 0.25$ and $\gamma = 0.05$ are kept. Surrogate
+  resampling does not ship. The checkpoint layer moves to workstream B, where the samplers' long
+  chains need it, and importance EM takes it from there.
 - **GB.** The default kernel by data regime (effective samples per gradient on a rich and a sparse
   fixture). Whether a centred NUTS state is needed where the data dominate the prior.
   Qualification thresholds. The latent-draw retention default.

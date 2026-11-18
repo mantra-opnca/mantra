@@ -118,7 +118,10 @@ impl Default for AscentRule {
             alpha: 0.25,
             beta: 0.25,
             gamma: 0.05,
-            tolerance: 1e-2,
+            // Issue #304's gate GA: at 1e-2 the stage stopped with 0.03 to 0.05 standard errors of
+            // Monte Carlo error that nlmixr2's longer runs did not keep
+            // (`validation/importance_em/README.md` section 6).
+            tolerance: 1e-3,
             growth_divisor: 3,
             maximum_draws: 6000,
         }
@@ -158,7 +161,14 @@ impl Default for ImportanceEmPolicy {
                 degrees_of_freedom: 4.0,
             },
             proposal_scale: 1.0,
-            proposal_policy: ProposalPolicy::ModeCurvature,
+            // Issue #304's gate GA: as accurate as re-centring every iterate on both fixtures of the
+            // recovery study, at a quarter of its Laplace evaluations, and re-centred often enough
+            // that a moment-adapted proposal cannot drift for long
+            // (`validation/importance_em/README.md` section 5).
+            proposal_policy: ProposalPolicy::Hybrid {
+                mode_refresh_every: 5,
+                refresh_below_effective_sample_size: 50.0,
+            },
             iterations: 50,
             ascent: AscentRule::default(),
             conditional_maximization_steps: 3,

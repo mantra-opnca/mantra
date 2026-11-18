@@ -1099,7 +1099,7 @@ stochastic-invariance-smoke:
 # shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and
 # adaptive Gauss-Hermite fits of two nonlinear models under each proposal policy, and the evaluation's
 # Pareto k, probes and standard-error coverage; regenerates validation/importance_em/ (README via
-# render_importance_em.py). About 40 s with the release example.
+# render_importance_em.py). About 80 s with the release example.
 importance-em:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/importance_em_evidence.py .
     python3 validation/scripts/render_importance_em.py .

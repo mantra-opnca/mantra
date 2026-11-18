@@ -200,8 +200,9 @@ def nlmixr2():
     """The on-demand comparison: each seed's distance from the quadrature fit, by method."""
     data = json.loads((REP / "nlmixr2.json").read_text())
     fig, axis = plt.subplots(1, 1, figsize=(9.5, 4.8))
+    policies = sorted({run["policy"] for run in data["mantra"]["importance_em"]})
     groups = [(f"MANTRA {policy}", [run for run in data["mantra"]["importance_em"] if run["policy"] == policy])
-              for policy in ("mode_curvature", "moment_adaptation")]
+              for policy in policies]
     groups += [(f"nlmixr2 {method}", [fit for fit in data["nlmixr2"]["fits"] if fit["method"] == method and "failed" not in fit])
                for method in data["nlmixr2"]["methods"]]
     for k, (label, runs) in enumerate(groups):

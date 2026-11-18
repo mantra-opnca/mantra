@@ -623,7 +623,7 @@ fn diagnostics(label: &str, config: Config) -> Value {
 
 /// The stage's estimates on the chain fixture, from the start `saem_evidence --export` writes, for
 /// the on-demand comparison with nlmixr2 (`importance_em_nlmixr2.py`): each seed under the default
-/// rules and under moment adaptation, in the closures' chart.
+/// rules (hybrid proposals) and with every proposal placed by its mode, in the closures' chart.
 fn estimates(config: Config, directory: &std::path::Path) {
     let truth = agq_models::plan(config);
     let population = agq_models::population(config, &truth);
@@ -632,10 +632,8 @@ fn estimates(config: Config, directory: &std::path::Path) {
     let policy = RuntimePolicy::default();
     let mut runs = Vec::new();
     for proposal_policy in [
+        ImportanceEmPolicy::default().proposal_policy,
         ProposalPolicy::ModeCurvature,
-        ProposalPolicy::MomentAdaptation {
-            refresh_below_effective_sample_size: 50.0,
-        },
     ] {
         for seed in 1..=5u64 {
             let rules = ImportanceEmPolicy {

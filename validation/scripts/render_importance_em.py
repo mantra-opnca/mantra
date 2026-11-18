@@ -175,7 +175,7 @@ def nlmixr2_table(layer):
         return "Not yet run: `just on-demand importance-em-nlmixr2` (needs R with nlmixr2)."
     data = json.loads(path.read_text())
     rows = []
-    for policy in ("mode_curvature", "moment_adaptation"):
+    for policy in sorted({run["policy"] for run in data["mantra"]["importance_em"]}):
         runs = [run for run in data["mantra"]["importance_em"] if run["policy"] == policy]
         rms = sorted(run["rms_from_agq_in_standard_errors"] for run in runs)
         rows.append([f"MANTRA `importance-em`, `{policy}`", str(len(runs)), "0", f"{rms[len(rms) // 2]:.3f}",
