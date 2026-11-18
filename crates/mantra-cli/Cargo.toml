@@ -20,7 +20,7 @@ clap.workspace = true
 mantra-api = { path = "../mantra-api" }
 mantra-sites = { path = "../mantra-sites" }
 mantra-types = { path = "../mantra-types" }
-jsonschema = { version = "0.33", default-features = false }
+jsonschema = { version = "0.61", default-features = false }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
