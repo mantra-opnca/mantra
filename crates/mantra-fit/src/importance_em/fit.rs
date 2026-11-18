@@ -15,6 +15,7 @@ use mantra_information::block_evaluations::{of_population_evaluation, BlockEvalu
 use mantra_information::theta_parameter_names;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
+use serde::{Deserialize, Serialize};
 
 use super::result::{
     ImportanceEmAscent, ImportanceEmFitResult, ImportanceEmIteration, ImportanceEmStop,
@@ -34,7 +35,7 @@ const WHAT: &str = "the importance-sampling EM stage (issue #304)";
 const STREAM_RUN: &str = "importance-em/v1";
 
 /// A subject's proposal, in the whitened basis of the current iterate's Omega.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Proposal {
     centre: Vec<f64>,
     covariance: Vec<Vec<f64>>,
@@ -58,7 +59,7 @@ struct WeightedPoint {
 
 /// A subject's last accepted points, as latent vectors at the iterate they moved to, for
 /// `carry_previous`.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Carried {
     iteration: usize,
     points: Vec<(Vec<f64>, f64)>,
@@ -94,6 +95,30 @@ struct Driver<'a> {
     draws_evaluated: u64,
 }
 
+/// Where a checkpointed run keeps the driver's state (`crate::checkpointing`).
+const CHECKPOINT: &str = "importance-em/state";
+
+/// The driver between two iterates, as a checkpoint stores it: everything the next iterate and
+/// the report read. The run context is not stored: the loop never adopts a point, so its start
+/// is rebuilt as it was. A subject's carried points are read only under `carry_previous` and are
+/// stored only then.
+#[derive(Serialize, Deserialize)]
+struct DriverState {
+    next_iteration: usize,
+    stop: Option<ImportanceEmStop>,
+    model: mantra_model::ScientificModel,
+    proposals: Vec<std::result::Result<Proposal, SubjectUpdateFailure>>,
+    carried: Option<Vec<Option<Carried>>>,
+    draws_start: usize,
+    mode_placed: usize,
+    refreshed: Vec<SubjectId>,
+    trace: Vec<ImportanceEmIteration>,
+    blocks: BlockEvaluations,
+    laplace_evaluations: usize,
+    surrogate_evaluations: usize,
+    draws_evaluated: u64,
+}
+
 fn failure(subject: &SubjectId, stage: &str, message: String) -> SubjectUpdateFailure {
     SubjectUpdateFailure {
         subject: subject.clone(),
@@ -112,6 +137,50 @@ fn squared_norm(v: &[f64]) -> f64 {
 }
 
 impl Driver<'_> {
+    fn state(&self, next_iteration: usize, stop: Option<ImportanceEmStop>) -> DriverState {
+        DriverState {
+            next_iteration,
+            stop,
+            model: self.model.model.clone(),
+            proposals: self.proposals.clone(),
+            carried: (self.rules.failed_subject == FailedSubjectPolicy::CarryPrevious)
+                .then(|| self.carried.clone()),
+            draws_start: self.draws_start,
+            mode_placed: self.mode_placed,
+            refreshed: self.refreshed.clone(),
+            trace: self.trace.clone(),
+            blocks: self.blocks.clone(),
+            laplace_evaluations: self.laplace_evaluations,
+            surrogate_evaluations: self.surrogate_evaluations,
+            draws_evaluated: self.draws_evaluated,
+        }
+    }
+
+    /// Puts back the state a checkpoint stored, on the plan `initial` carries.
+    fn restore(&mut self, initial: &ExecutableModelPlan, state: DriverState) -> Result<()> {
+        if state.proposals.len() != self.proposals.len() {
+            return Err(MantraError::Validation(format!(
+                "an importance-EM checkpoint of {} subjects cannot resume a run of {}",
+                state.proposals.len(),
+                self.proposals.len()
+            )));
+        }
+        self.model = initial.with_model_values(state.model)?;
+        self.proposals = state.proposals;
+        if let Some(carried) = state.carried {
+            self.carried = carried;
+        }
+        self.draws_start = state.draws_start;
+        self.mode_placed = state.mode_placed;
+        self.refreshed = state.refreshed;
+        self.trace = state.trace;
+        self.blocks = state.blocks;
+        self.laplace_evaluations = state.laplace_evaluations;
+        self.surrogate_evaluations = state.surrogate_evaluations;
+        self.draws_evaluated = state.draws_evaluated;
+        Ok(())
+    }
+
     /// The population prior's negative log density at `plan`, zero without one.
     fn prior_value(&self, plan: &ExecutableModelPlan) -> Result<f64> {
         match &self.run.prior {
@@ -870,13 +939,33 @@ fn fit_in_region(
         surrogate_evaluations: 0,
         draws_evaluated: 0,
     };
-    driver.place_by_mode(&start, &vec![true; n]);
+    let checkpointing = crate::checkpointing::Checkpointing::current();
     let mut stop = None;
-    for iteration in 0..rules.iterations {
-        crate::run_context::attempt_started();
-        if let Some(found) = driver.iterate(iteration)? {
-            stop = Some(found);
-            break;
+    let mut first_iteration = 0;
+    match checkpointing
+        .as_ref()
+        .map(|checkpointing| checkpointing.load::<DriverState>(CHECKPOINT))
+        .transpose()?
+        .flatten()
+    {
+        Some(state) => {
+            first_iteration = state.next_iteration;
+            stop = state.stop;
+            driver.restore(initial, state)?;
+        }
+        None => driver.place_by_mode(&start, &vec![true; n]),
+    }
+    if stop.is_none() {
+        for iteration in first_iteration..rules.iterations {
+            crate::run_context::attempt_started();
+            let found = driver.iterate(iteration)?;
+            if let Some(checkpointing) = &checkpointing {
+                checkpointing.write(CHECKPOINT, &driver.state(iteration + 1, found))?;
+            }
+            if let Some(found) = found {
+                stop = Some(found);
+                break;
+            }
         }
     }
     let stop = stop.unwrap_or(ImportanceEmStop::Budget);

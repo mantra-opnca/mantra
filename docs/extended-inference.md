@@ -285,19 +285,44 @@ pipeline can end in one.
 
 An importance-EM run (and a sampler run, section 5) can be resumed:
 
-- **Granularity.** A checkpoint is the complete state after an accepted or refused iterate.
-- **Storage.** Floats are stored as their bit patterns, because JSON floats are not guaranteed to
-  round-trip under the workspace's `serde_json`. Each checkpoint is written by temporary file and
-  rename under the request's hash.
-- **Where the code lives.** It moves to `mantra-jobs`, beside `write_file_atomically`, from
-  `mantra-screening`'s `resume.rs`, which keeps calling it.
-- **How a run reaches it.** A run reaches it through an execution context, which by the
-  `mantra_exec` contract is only ever a cache or an observer. It is enabled with `--resume DIR`
-  on `fit` and `fit-pipeline`.
-- **What resuming guarantees.** Every draw is keyed by iterate, so a resumed run is byte-identical
-  to one that was never interrupted. What was reused is said on stderr, never in the report.
-
-Whether a job or project attempt injects its own checkpoint directory is decided at GA.
+- **Granularity.**
+  - Importance EM writes its whole driver state after every iterate, accepted or not, and the stop
+    with it (`importance_em/fit.rs`, `importance-em/state`). The state holds the model package
+    (restored by `ExecutableModelPlan::with_model_values`), every proposal, the next starting
+    sample, the trace and the block evaluations. A subject's carried points are stored only under
+    `carry_previous`, the one policy that reads them. The run context is not stored: the loop adopts
+    no point, so its start is rebuilt as it was.
+  - A NUTS chain writes numbered segments (`nuts/<run>/chain-<c>/segment-<k>`). Each segment holds
+    the transitions since the last one and the chain's state after them: point, step size, metric,
+    dual averaging, the Welford window and the window count (`NutsChain::snapshot`, `resume`). A run
+    resumes after the last of the unbroken run of segments it finds.
+- **Storage.** A checkpoint is `mantra_jobs::Checkpoint`: a name under `DIR/<hash>/`, written whole
+  by `write_file_atomically`.
+  - Every float of a stored value is written as its bit pattern and restored from it. `serde_json`'s
+    parser returns some floats one unit in the last place off (`1.0715660391465826e-75` is the
+    test's case) unless `float_roundtrip` is on, which only a build linking `jsonschema` gets, by
+    feature unification.
+  - The store moved from `mantra-screening`'s `resume.rs`, whose candidate checkpoints it now also
+    makes exact.
+- **How a run reaches it.** `mantra_fit::checkpointing::Checkpointing`, installed as task context
+  (`mantra_exec::with_context`), so a driver reaches it on every worker with no parameter.
+  - It is runtime policy: `--resume DIR` on `fit` and `fit-pipeline`, and `--checkpoint-every N`
+    for a sampler (default 100 transitions).
+  - The hash covers the model package, the bound population, the held parameters, the
+    configuration or pipeline request and the runtime policy without its thread count, so a run
+    may resume at another thread count.
+  - A fit whose optimizer writes none (`checkpointing::writes_checkpoints`) refuses the flag.
+- **Pipelines.** Each stage runs under its own scope of the checkpoints. A finished stage's result
+  is stored whole and read back instead of run again, and a stage that checkpoints resumes inside
+  itself. A checkpoint that cannot be read or written fails the run by name and is never recorded
+  as the stage's outcome.
+- **What resuming guarantees.** Every draw is keyed by its iterate or transition, so a resumed run
+  is byte-identical to one never interrupted. That holds for its timings aside, at any thread count,
+  and is tested for NUTS at every cut (warm-up buffers, slow windows, sampling), for importance EM
+  under both failed-subject policies, and on the command line.
+  - That a run read checkpoints is said on stderr, never in the result.
+  - Whether a job or project attempt injects its own checkpoint directory is left open: no job
+    passes one today.
 
 ## 5. Bayesian sampling
 

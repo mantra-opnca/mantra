@@ -128,6 +128,15 @@ time-to-event, mixed and hidden-Markov likelihoods, censored records, scaled cha
 effects. A plan with model-triggered events is refused too: the stage is not verified with them.
 Structured plans and the other model types are issue #308's.
 
+## Resuming
+
+`--resume DIR` on `fit` and `fit-pipeline` (`docs/extended-inference.md`, "Checkpoints") writes
+the stage's whole state after every iterate, with its stop. A rerun of the same analysis with the
+same directory resumes after the last iterate written and gives the same result bytes, timings
+aside. The proposals, the next starting sample, the trace, the model package and, under
+`carry_previous`, the carried points come back with the bits they were stored with. An optimizer
+that writes no checkpoints refuses the flag.
+
 ## Parallel invariance
 
 Every draw comes from a stream keyed by `(seed, run, iterate, subject)`, consumed in order, so a

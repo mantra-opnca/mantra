@@ -37,6 +37,7 @@ pub use intended_use::{
     IntendedUseDeclaration, IntendedUseReport, IntendedUseSummary, IntendedUseValue,
     RetainedEnvelope,
 };
+pub use mantra_jobs::Checkpoint;
 pub use nesting::{derivation_nested, nestings};
 pub use policy::{
     decide, decide_all, decide_condition_eigenvalue_only, decide_objective_only, CandidateEvidence,
@@ -56,7 +57,6 @@ pub use request::{
     ReferenceChoice, ResourceLimits, RuntimeReference, ScreeningRequest, SearchPlan, SeparationLaw,
     StabilityArmRule, StabilitySpec, ThinningSpec, POLICY_ID, SCREENING_REQUEST_SCHEMA,
 };
-pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
 pub use stages::stability::{
     any_transition, apply_stability, arm_is_counted, arms_with_unconverged_refits,
@@ -312,7 +312,9 @@ pub fn screen(
             let p = work[k];
             let node = &graph.nodes[p.index];
             if let Some(checkpoint) = &runtime.checkpoint {
-                if let Some(stored) = checkpoint.load::<CandidateEvaluation>(&node.candidate_id)? {
+                if let Some(stored) =
+                    resume::load::<CandidateEvaluation>(checkpoint, &node.candidate_id)?
+                {
                     return Ok((stored, true));
                 }
             }
@@ -332,7 +334,7 @@ pub fn screen(
                 &event_fingerprint,
             );
             if let Some(checkpoint) = &runtime.checkpoint {
-                checkpoint.store(&node.candidate_id, &evaluation)?;
+                resume::store(checkpoint, &node.candidate_id, &evaluation)?;
             }
             if evaluation.record.has_failure() {
                 failed_candidates.tick();
@@ -351,7 +353,7 @@ pub fn screen(
         by_index.insert(work[k].index, evaluation);
     }
     if let Some(checkpoint) = &runtime.checkpoint {
-        checkpoint.note_reuse(&reused, &fresh)?;
+        resume::note_reuse(checkpoint, &reused, &fresh)?;
         if !reused.is_empty() {
             eprintln!(
                 "mantra screen-models: resumed {} candidate(s) from {}",

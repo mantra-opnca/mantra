@@ -2,8 +2,8 @@
 //!
 //! On a linear-Gaussian model the exact maximum-likelihood estimate is known (the reference EM
 //! run to its fixed point, `mantra-reference`'s `em.rs`), so the stage's estimate has a target
-//! that owes nothing to its algorithm; the ascent rule, the proposal policies, the refusals and
-//! the stage's place in a pipeline are held here too.
+//! that owes nothing to its algorithm; the ascent rule, the proposal policies, the refusals,
+//! the stage's place in a pipeline and a run resumed from its checkpoint are held here too.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -12,15 +12,17 @@ mod linear_gaussian;
 use linear_gaussian::{lmm_data, plan, point_of, root, LMM_MODEL};
 
 use mantra_engine::importance_sampling::ImportanceProposal;
+use mantra_fit::checkpointing::Checkpointing;
 use mantra_fit::pipeline::{
     run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageRequest,
     FIT_PIPELINE_REQUEST_SCHEMA,
 };
 use mantra_fit::{
-    fit_importance_em, AscentRule, FitConfig, ImportanceEmFitResult, ImportanceEmPolicy,
-    ImportanceEmStop, ImportanceSamplingPolicy, OptimizerKind, PopulationObjective, ProposalPolicy,
-    SaemPolicy,
+    fit_importance_em, AscentRule, FailedSubjectPolicy, FitConfig, ImportanceEmFitResult,
+    ImportanceEmPolicy, ImportanceEmStop, ImportanceSamplingPolicy, OptimizerKind,
+    PopulationObjective, ProposalPolicy, SaemPolicy,
 };
+use mantra_jobs::Checkpoint;
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use mantra_reference::em::{reference_linear_gaussian_em_step, LinearGaussianPoint};
 
@@ -444,4 +446,81 @@ fn a_pipeline_runs_saem_then_importance_em_then_the_evaluation() {
         point_of(&serde_json::to_value(&em.model).unwrap())
     );
     assert_eq!(result.authoritative_stage, None);
+}
+
+#[test]
+fn an_interrupted_run_resumes_from_its_checkpoint_to_the_same_bytes() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(12);
+    let root = std::env::temp_dir().join(format!(
+        "mantra-importance-em-resume-{}",
+        std::process::id()
+    ));
+    // A tolerance no step meets, so the run goes on until a budget stops it.
+    let rules = |iterations: usize, failed_subject: FailedSubjectPolicy| ImportanceEmPolicy {
+        draws: 60,
+        iterations,
+        proposal_policy: ProposalPolicy::Hybrid {
+            mode_refresh_every: 3,
+            refresh_below_effective_sample_size: 20.0,
+        },
+        ascent: AscentRule {
+            tolerance: 1e-12,
+            maximum_draws: 400,
+            ..AscentRule::default()
+        },
+        failed_subject,
+        final_evaluation: final_evaluation(100),
+        ..ImportanceEmPolicy::default()
+    };
+    let fit = |rules: ImportanceEmPolicy, checkpointed: bool| {
+        let work = || {
+            fit_importance_em(
+                &plan,
+                &population,
+                &RuntimePolicy::default(),
+                &config(rules),
+            )
+            .unwrap()
+        };
+        let result = if checkpointed {
+            let store = Checkpoint::new(&root, "request").unwrap();
+            Checkpointing::new(store, 1).unwrap().install(work)
+        } else {
+            work()
+        };
+        serde_json::to_string(&result).unwrap()
+    };
+    for failed_subject in [
+        FailedSubjectPolicy::RefuseIteration,
+        FailedSubjectPolicy::CarryPrevious,
+    ] {
+        let full = 9;
+        let plain = fit(rules(full, failed_subject), false);
+        let iterates = serde_json::from_str::<ImportanceEmFitResult>(&plain)
+            .unwrap()
+            .iterations
+            .len();
+        assert!(iterates >= 5, "{iterates} iterates");
+        // Interrupted after the first iterate, and after one placed by moments.
+        for cut in [1, 5] {
+            let _ = std::fs::remove_dir_all(&root);
+            // A run with a shorter budget leaves the state the longer run had after `cut`
+            // iterates: the budget is read only by the loop's bound.
+            fit(rules(cut, failed_subject), true);
+            let resumed = fit(rules(full, failed_subject), true);
+            assert!(
+                resumed == plain,
+                "resumed after {cut} iterates ({failed_subject:?})"
+            );
+            // A finished run's checkpoint holds its stop: the next run goes straight to the end.
+            assert!(fit(rules(full, failed_subject), true) == plain);
+        }
+        let state = std::fs::read_to_string(root.join("request/importance-em/state.json")).unwrap();
+        assert_eq!(
+            state.contains("\"carried\":null"),
+            failed_subject == FailedSubjectPolicy::RefuseIteration
+        );
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }

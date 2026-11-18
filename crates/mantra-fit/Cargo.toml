@@ -15,6 +15,7 @@ mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-exec = { path = "../mantra-exec" }
 mantra-information = { path = "../mantra-information" }
+mantra-jobs = { path = "../mantra-jobs" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }

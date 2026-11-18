@@ -150,7 +150,15 @@ A stage header holds:
 
 ```sh
 mantra fit-pipeline MODEL EVENTS REQUEST.json [--held-request H.json] [--no-uncertainty] [--bundle DIR]
+    [--resume DIR [--checkpoint-every N]]
 ```
+
+With `--resume DIR` (issue #304, `docs/extended-inference.md` "Checkpoints"):
+- each stage runs under its own scope of the checkpoints, and a finished stage's result is read
+  back whole rather than run again;
+- a stage that checkpoints (`importance-em`) resumes inside itself;
+- the rerun gives the same result, timings aside;
+- a pipeline with no such stage refuses the flag.
 
 The default uncertainty is computed for the authoritative stage alone, by its structure's own
 provider. Where it ends in a named error, the stage's fit is kept with `uncertainty_unavailable`

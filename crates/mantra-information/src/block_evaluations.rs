@@ -278,15 +278,16 @@ impl crate::mixture_information::PopulationMixtureClosure {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 struct Tally {
     damped_evaluations: usize,
     largest_damping: f64,
     unconverged_evaluations: usize,
 }
 
-/// The collector: one per reader, fed after each population evaluation returns.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// The collector: one per reader, fed after each population evaluation returns. It serializes
+/// so that a checkpointed run carries what its evaluations said so far (issue #304).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BlockEvaluations {
     block_evaluations: usize,
     /// The blocks with something to report, by name.

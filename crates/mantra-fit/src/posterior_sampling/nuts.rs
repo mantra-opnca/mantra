@@ -19,7 +19,10 @@
 //! key, never on a thread count or another chain.
 
 use mantra_engine::KeyedRng;
+use mantra_jobs::checkpoint::{bits, floats};
 use mantra_types::{math, MantraError, Result};
+
+use crate::checkpointing::Checkpointing;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -814,6 +817,209 @@ impl<'a, P: Potential> NutsChain<'a, P> {
             self.adapting = false;
         }
     }
+
+    /// Everything the next transition reads, every float as its bit pattern. The momentum is
+    /// left out: each transition draws a fresh one.
+    pub fn snapshot(&self) -> ChainState {
+        let metric = &self.metric;
+        ChainState {
+            seed: self.key.seed,
+            run: self.key.run.clone(),
+            chain: self.key.chain,
+            q: bits(&self.point.q),
+            potential: self.point.potential.to_bits(),
+            gradient: bits(&self.point.gradient),
+            step_size: self.step_size.to_bits(),
+            inverse_metric: bits(&self.inverse_metric),
+            dual: bits(&[
+                self.dual.mu,
+                self.dual.counter,
+                self.dual.s_bar,
+                self.dual.x_bar,
+            ]),
+            metric: MetricState {
+                warmup: metric.warmup,
+                init_buffer: metric.init_buffer,
+                term_buffer: metric.term_buffer,
+                window_size: metric.window_size,
+                next_window: metric.next_window,
+                counter: metric.counter,
+                enabled: metric.enabled,
+                samples: metric.samples.to_bits(),
+                mean: bits(&metric.mean),
+                m2: bits(&metric.m2),
+            },
+            adapting: self.adapting,
+            windows: self.windows,
+            heuristic_failures: self.heuristic_failures.clone(),
+        }
+    }
+
+    /// The chain [`snapshot`](Self::snapshot) recorded, under `key`: its next transition is the
+    /// one the recorded chain would have made. A state recorded under another key or dimension
+    /// is refused.
+    pub fn resume(
+        potential: &'a P,
+        settings: &NutsSettings,
+        key: ChainKey,
+        state: &ChainState,
+    ) -> Result<Self> {
+        settings.validate()?;
+        let n = potential.dimension();
+        if state.seed != key.seed || state.run != key.run || state.chain != key.chain {
+            return Err(MantraError::Validation(format!(
+                "nuts: a checkpoint of chain {} of run {:?} (seed {}) cannot resume chain {} of \
+                 run {:?} (seed {})",
+                state.chain, state.run, state.seed, key.chain, key.run, key.seed
+            )));
+        }
+        let lengths = [
+            state.q.len(),
+            state.gradient.len(),
+            state.inverse_metric.len(),
+            state.metric.mean.len(),
+            state.metric.m2.len(),
+        ];
+        if lengths.iter().any(|&len| len != n) || state.dual.len() != 4 {
+            return Err(MantraError::Validation(format!(
+                "nuts: a checkpoint of chain {} does not hold a state of {n} coordinates",
+                key.chain
+            )));
+        }
+        let dual = floats(&state.dual);
+        let metric = &state.metric;
+        Ok(Self {
+            potential,
+            settings: settings.clone(),
+            key,
+            point: Point {
+                q: floats(&state.q),
+                p: vec![0.0; n],
+                potential: f64::from_bits(state.potential),
+                gradient: floats(&state.gradient),
+            },
+            step_size: f64::from_bits(state.step_size),
+            inverse_metric: floats(&state.inverse_metric),
+            dual: DualAveraging {
+                mu: dual[0],
+                counter: dual[1],
+                s_bar: dual[2],
+                x_bar: dual[3],
+            },
+            metric: MetricAdaptation {
+                warmup: metric.warmup,
+                init_buffer: metric.init_buffer,
+                term_buffer: metric.term_buffer,
+                window_size: metric.window_size,
+                next_window: metric.next_window,
+                counter: metric.counter,
+                enabled: metric.enabled,
+                samples: f64::from_bits(metric.samples),
+                mean: floats(&metric.mean),
+                m2: floats(&metric.m2),
+            },
+            adapting: state.adapting,
+            windows: state.windows,
+            heuristic_failures: state.heuristic_failures.clone(),
+        })
+    }
+}
+
+/// A chain's state between two transitions ([`NutsChain::snapshot`]), floats as bit patterns.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChainState {
+    seed: u64,
+    run: String,
+    chain: usize,
+    q: Vec<u64>,
+    potential: u64,
+    gradient: Vec<u64>,
+    step_size: u64,
+    inverse_metric: Vec<u64>,
+    /// Dual averaging's `mu`, counter, `s_bar` and `x_bar`.
+    dual: Vec<u64>,
+    metric: MetricState,
+    adapting: bool,
+    windows: usize,
+    heuristic_failures: Vec<String>,
+}
+
+/// The windowed metric adaptation's schedule and Welford accumulators.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct MetricState {
+    warmup: usize,
+    init_buffer: usize,
+    term_buffer: usize,
+    window_size: usize,
+    next_window: usize,
+    counter: usize,
+    enabled: bool,
+    samples: u64,
+    mean: Vec<u64>,
+    m2: Vec<u64>,
+}
+
+/// A transition as a checkpoint stores it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct StoredTransition {
+    q: Vec<u64>,
+    potential: u64,
+    energy: u64,
+    accept_stat: u64,
+    step_size: u64,
+    leapfrog_steps: usize,
+    depth: usize,
+    saturated: bool,
+    divergent: bool,
+    failure: Option<String>,
+}
+
+impl From<&Transition> for StoredTransition {
+    fn from(t: &Transition) -> Self {
+        Self {
+            q: bits(&t.q),
+            potential: t.potential.to_bits(),
+            energy: t.energy.to_bits(),
+            accept_stat: t.accept_stat.to_bits(),
+            step_size: t.step_size.to_bits(),
+            leapfrog_steps: t.leapfrog_steps,
+            depth: t.depth,
+            saturated: t.saturated,
+            divergent: t.divergent,
+            failure: t.failure.clone(),
+        }
+    }
+}
+
+impl From<StoredTransition> for Transition {
+    fn from(t: StoredTransition) -> Self {
+        Self {
+            q: floats(&t.q),
+            potential: f64::from_bits(t.potential),
+            energy: f64::from_bits(t.energy),
+            accept_stat: f64::from_bits(t.accept_stat),
+            step_size: f64::from_bits(t.step_size),
+            leapfrog_steps: t.leapfrog_steps,
+            depth: t.depth,
+            saturated: t.saturated,
+            divergent: t.divergent,
+            failure: t.failure,
+        }
+    }
+}
+
+/// One checkpoint of a chain: the transitions from `first_iteration` on and the state after the
+/// last of them. Segments are numbered from zero; a run resumes after the last of the unbroken
+/// run of segments it finds.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Segment {
+    first_iteration: usize,
+    transitions: Vec<StoredTransition>,
+    state: ChainState,
+}
+
+fn segment_name(run: &str, chain: usize, segment: usize) -> String {
+    format!("nuts/{run}/chain-{chain}/segment-{segment}")
 }
 
 /// A run's declared shape: where its chains' streams are keyed and how long each runs.
@@ -961,14 +1167,61 @@ fn run_chain<P: Potential>(
         run: schedule.run.clone(),
         chain,
     };
-    let mut sampler = NutsChain::new(potential, settings, key, start, schedule.warmup)?;
-    let warmup: Vec<Transition> = (0..schedule.warmup)
-        .map(|iteration| sampler.transition(iteration))
-        .collect();
+    let total = schedule.warmup + schedule.draws;
+    let checkpointing = Checkpointing::current();
+    let mut transitions: Vec<Transition> = Vec::with_capacity(total);
+    let mut segments = 0;
+    let mut resumed = None;
+    if let Some(checkpointing) = &checkpointing {
+        while let Some(segment) =
+            checkpointing.load::<Segment>(&segment_name(&schedule.run, chain, segments))?
+        {
+            let end = segment.first_iteration + segment.transitions.len();
+            if segment.first_iteration != transitions.len() || end > total {
+                return Err(MantraError::Validation(format!(
+                    "nuts: checkpoint segment {segments} of chain {chain} holds iterations {} to \
+                     {end}, where the chain has {} of {total}",
+                    segment.first_iteration,
+                    transitions.len()
+                )));
+            }
+            transitions.extend(segment.transitions.into_iter().map(Transition::from));
+            resumed = Some(segment.state);
+            segments += 1;
+        }
+    }
+    let mut sampler = match &resumed {
+        Some(state) => NutsChain::resume(potential, settings, key, state)?,
+        None => NutsChain::new(potential, settings, key, start, schedule.warmup)?,
+    };
+    let mut segment_start = transitions.len();
+    for iteration in transitions.len()..total {
+        if iteration == schedule.warmup {
+            sampler.end_warmup();
+        }
+        transitions.push(sampler.transition(iteration));
+        let done = iteration + 1;
+        if let Some(checkpointing) = &checkpointing {
+            if done % checkpointing.every() == 0 || done == total {
+                checkpointing.write(
+                    &segment_name(&schedule.run, chain, segments),
+                    &Segment {
+                        first_iteration: segment_start,
+                        transitions: transitions[segment_start..]
+                            .iter()
+                            .map(StoredTransition::from)
+                            .collect(),
+                        state: sampler.snapshot(),
+                    },
+                )?;
+                segments += 1;
+                segment_start = done;
+            }
+        }
+    }
     sampler.end_warmup();
-    let draws: Vec<Transition> = (schedule.warmup..schedule.warmup + schedule.draws)
-        .map(|iteration| sampler.transition(iteration))
-        .collect();
+    let draws = transitions.split_off(schedule.warmup);
+    let warmup = transitions;
     Ok(ChainRun {
         chain,
         warmup: ChainSummary::of(&warmup),

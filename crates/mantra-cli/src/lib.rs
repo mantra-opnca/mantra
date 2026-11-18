@@ -774,6 +774,74 @@ struct ZeroVarianceArgs {
     exclude_zero_variance_records: bool,
 }
 
+/// `--resume DIR` (issue #304) on `fit` and `fit-pipeline`: checkpoints of the stages that write
+/// them, so an interrupted run of the same analysis resumes and gives the same result bytes.
+#[derive(Debug, Clone, Default, clap::Args)]
+struct CheckpointArgs {
+    /// A directory for the checkpoints of a stage that writes them (`importance-em`; issue #304),
+    /// kept under the hash of the analysis's inputs: the model package, the bound data, the
+    /// configuration or pipeline request, the held parameters and the runtime policy but its
+    /// thread count. A rerun of the same analysis with the same directory resumes where the last
+    /// one stopped, at any thread count, and gives the same result bytes; a pipeline reads a
+    /// finished stage back whole. Another analysis keeps its own checkpoints there. A fit whose
+    /// optimizer writes no checkpoints is refused.
+    #[arg(long)]
+    resume: Option<PathBuf>,
+    /// A posterior sampler's checkpoint interval, in transitions. An EM stage writes one after
+    /// every iterate.
+    #[arg(long, default_value_t = 100, requires = "resume")]
+    checkpoint_every: usize,
+}
+
+impl CheckpointArgs {
+    /// The checkpoints for an analysis whose inputs are `inputs` (with the runtime policy
+    /// `policy`), where `--resume` names a directory. Creates the directory.
+    fn checkpointing(
+        &self,
+        inputs: serde_json::Value,
+        policy: &model::RuntimePolicy,
+    ) -> Result<Option<fit::checkpointing::Checkpointing>> {
+        let Some(dir) = &self.resume else {
+            return Ok(None);
+        };
+        // Threads never change a result, so a run may resume at another count.
+        let mut policy = serde_json::to_value(policy).context("serialize runtime policy")?;
+        if let Some(fields) = policy.as_object_mut() {
+            fields.remove("num_threads");
+        }
+        let key = serde_json::json!({
+            "engine_version": env!("CARGO_PKG_VERSION"),
+            "inputs": inputs,
+            "runtime_policy": policy,
+        });
+        let hash = bundle::compute_sha256(&serde_json::to_vec(&key)?);
+        let existing = dir.join(&hash);
+        if fs::read_dir(&existing).is_ok_and(|mut entries| entries.next().is_some()) {
+            eprintln!(
+                "mantra: reading the checkpoints in {} where they apply",
+                existing.display()
+            );
+        }
+        let store = jobs::Checkpoint::new(dir, &hash)
+            .with_context(|| format!("create the checkpoint directory under {}", dir.display()))?;
+        Ok(Some(
+            fit::checkpointing::Checkpointing::new(store, self.checkpoint_every)
+                .map_err(anyhow::Error::msg)?,
+        ))
+    }
+}
+
+/// `work` under `checkpointing`, where there is one.
+fn with_checkpointing<R>(
+    checkpointing: Option<fit::checkpointing::Checkpointing>,
+    work: impl FnOnce() -> R,
+) -> R {
+    match checkpointing {
+        Some(checkpointing) => checkpointing.install(work),
+        None => work(),
+    }
+}
+
 // `Fit` carries every optimizer, stopping and marginal-approximation flag inline (clap's derive
 // cannot box a flattened argument group), so it is the large variant by construction.
 #[allow(clippy::large_enum_variant)]
@@ -1480,6 +1548,8 @@ enum Command {
     Fit {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
+        #[command(flatten)]
+        checkpoint: CheckpointArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
@@ -1675,6 +1745,8 @@ enum Command {
     FitPipeline {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
+        #[command(flatten)]
+        checkpoint: CheckpointArgs,
         model: PathBuf,
         events: PathBuf,
         /// The `mantra.fit-pipeline-request/v1alpha1` document.
@@ -7481,6 +7553,7 @@ fn run(
             overwrite,
             latent_coordinates,
             zero_variance: _,
+            checkpoint,
         } => {
             let flags = FitFlags {
                 max_iterations,
@@ -7618,6 +7691,12 @@ fn run(
             }
             let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
             let threads = runtime.threads;
+            anyhow::ensure!(
+                checkpoint.resume.is_none() || fit::checkpointing::writes_checkpoints(opt_kind),
+                "--resume keeps the checkpoints of a stage that writes them (importance-em; issue \
+                 #304); --optimizer {} writes none",
+                opt_kind.name()
+            );
             if structure != engine::LatentStructure::SingleLevel
                 && (stage_request.is_some() || !opt_kind.fits_marginal_objective())
             {
@@ -7777,17 +7856,30 @@ fn run(
                     })?;
                     return Ok(Exit::Success);
                 }
-                let _phase = ctx.progress.phase("fit");
-                let stage = fit::stage::fit_stage(
-                    stage_request
-                        .as_ref()
-                        .map_or("fit", |stage| stage.stage_id.as_str()),
-                    opt_kind,
-                    &plan,
-                    &population,
+                let checkpointing = checkpoint.checkpointing(
+                    json!({
+                        "command": "fit",
+                        "optimizer": opt_kind.name(),
+                        "package": &package,
+                        "population": &population,
+                        "held": &held_request_document,
+                        "configuration": &config,
+                    }),
                     &policy,
-                    &config,
-                )
+                )?;
+                let _phase = ctx.progress.phase("fit");
+                let stage = with_checkpointing(checkpointing, || {
+                    fit::stage::fit_stage(
+                        stage_request
+                            .as_ref()
+                            .map_or("fit", |stage| stage.stage_id.as_str()),
+                        opt_kind,
+                        &plan,
+                        &population,
+                        &policy,
+                        &config,
+                    )
+                })
                 .map_err(anyhow::Error::msg)?;
                 let failures = stage.header.standing.failed_subjects;
                 ctx.progress.failures("failed_subjects", failures);
@@ -8203,6 +8295,7 @@ fn run(
             bundle,
             overwrite,
             zero_variance: _,
+            checkpoint,
         } => {
             let request_bytes =
                 fs::read(&request).with_context(|| format!("read {}", request.display()))?;
@@ -8224,10 +8317,32 @@ fn run(
                     .map(|(plan, _)| plan)
                     .map_err(|error| types::MantraError::Validation(error.to_string()))
             };
+            if checkpoint.resume.is_some() {
+                anyhow::ensure!(
+                    pipeline
+                        .stages
+                        .iter()
+                        .any(|stage| fit::checkpointing::writes_checkpoints(stage.optimizer)),
+                    "--resume keeps the checkpoints of a stage that writes them (importance-em; \
+                     issue #304), and no stage of this pipeline does"
+                );
+            }
+            let checkpointing = checkpoint.checkpointing(
+                json!({
+                    "command": "fit-pipeline",
+                    "package": &package,
+                    "population": &population,
+                    "held": &held_request_document,
+                    "pipeline": &pipeline,
+                }),
+                &policy,
+            )?;
             let mut result = {
                 let _phase = ctx.progress.phase("fit-pipeline");
-                fit::pipeline::run_pipeline(&package, &population, &policy, &pipeline, &compile)
-                    .map_err(anyhow::Error::msg)?
+                with_checkpointing(checkpointing, || {
+                    fit::pipeline::run_pipeline(&package, &population, &policy, &pipeline, &compile)
+                })
+                .map_err(anyhow::Error::msg)?
             };
             let uncertainty_request_document = (!no_uncertainty)
                 .then(|| parameter_uncertainty_request(None, None, false))

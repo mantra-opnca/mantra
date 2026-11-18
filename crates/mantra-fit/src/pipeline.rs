@@ -504,6 +504,27 @@ pub fn seed_available(result: &StageResult, continuation: ContinuationPolicy) ->
 /// Runs `request`'s stages on `package` over `population`. `compile` turns a package into the
 /// plan a stage fits (the caller's held request and covariate binding applied); it is called on
 /// the package for a stage that starts from it and on each transferred package.
+/// Where checkpoints are installed (`crate::checkpointing`), a stage runs under its own scope of
+/// them: a stage that finished is read back whole instead of run again, and one that did not runs
+/// with the scope installed, so a stage that checkpoints resumes inside itself. A stage that
+/// failed is run again. Without checkpoints, `run` runs as it is.
+fn checkpointed_stage(
+    stage_id: &str,
+    run: impl FnOnce() -> Result<StageResult>,
+) -> Result<StageResult> {
+    const FINISHED: &str = "stage-result";
+    let Some(checkpointing) = crate::checkpointing::Checkpointing::current() else {
+        return run();
+    };
+    let scope = checkpointing.scoped(stage_id)?;
+    if let Some(finished) = scope.load::<StageResult>(FINISHED)? {
+        return Ok(finished);
+    }
+    let result = scope.clone().install(run)?;
+    scope.write(FINISHED, &result)?;
+    Ok(result)
+}
+
 pub fn run_pipeline(
     package: &ModelPackage,
     population: &SegmentedPopulation,
@@ -618,16 +639,23 @@ pub fn run_pipeline(
                 record.latent_seed = state.into();
                 record.latent_seed_note = Some(note);
             }
-            fit_stage_with(
-                &stage.id,
-                stage.optimizer,
-                &plan,
-                population,
-                policy,
-                &config,
-                &stage.latent_structure,
-            )
+            checkpointed_stage(&stage.id, || {
+                fit_stage_with(
+                    &stage.id,
+                    stage.optimizer,
+                    &plan,
+                    population,
+                    policy,
+                    &config,
+                    &stage.latent_structure,
+                )
+            })
         });
+        // A stage reads and writes no file but its checkpoints: one that cannot be read or
+        // written fails the run by name, never stands as the stage's outcome.
+        if let Err(MantraError::Io(detail)) = &outcome {
+            return Err(MantraError::Io(format!("stage `{}`: {detail}", stage.id)));
+        }
         let entry = match outcome {
             Ok(result) => {
                 let seed = seed_available(&result, stage.continuation);

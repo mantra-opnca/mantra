@@ -11,6 +11,7 @@ mod capabilities;
 mod catalog;
 mod chart;
 pub mod chart_units;
+pub mod checkpointing;
 pub mod composition_stage;
 mod conditional_hessian_audit;
 mod config;

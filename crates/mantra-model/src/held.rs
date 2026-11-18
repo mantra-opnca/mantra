@@ -1192,6 +1192,32 @@ impl ExecutableModelPlan {
         Ok(self.carry_held_into(model.compile()?))
     }
 
+    /// This plan at the values `model` declares, recompiled with everything this plan carries
+    /// (held parameters, binding): how a checkpoint restores a plan from the package it stored
+    /// (issue #304). `model` must declare this plan's parameters and random effects in its
+    /// order, values aside; another model is refused.
+    pub fn with_model_values(&self, model: ScientificModel) -> Result<Self> {
+        let ids = |m: &ScientificModel| {
+            m.parameters
+                .iter()
+                .map(|p| p.id.clone())
+                .collect::<Vec<_>>()
+        };
+        let effects = |m: &ScientificModel| {
+            m.random_effects
+                .iter()
+                .map(|block| block.effects.clone())
+                .collect::<Vec<_>>()
+        };
+        if ids(&model) != ids(&self.model) || effects(&model) != effects(&self.model) {
+            return Err(MantraError::Validation(
+                "a stored model with other parameters or random effects cannot restore this plan"
+                    .into(),
+            ));
+        }
+        self.recompile_carrying(model)
+    }
+
     pub(crate) fn carry_held_into(&self, mut recompiled: Self) -> Self {
         recompiled.held_fixed_parameter_ids = self.held_fixed_parameter_ids.clone();
         // Issue #320: and a held parameter stays out of the coordinates.

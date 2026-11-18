@@ -537,7 +537,8 @@ uncertainty-qualified and predictive-complete candidates, and the failures by cl
 ## Checkpoints and determinism
 
 `--resume DIR` writes each completed candidate's evaluation whole under `DIR/<request hash>/`
-(temporary file, sync, rename) and reads it back on a later run with the same request, so an
+(`mantra_jobs::Checkpoint`: temporary file, sync, rename, every float stored as its bits) and reads
+it back on a later run with the same request, so an
 interrupted run evaluates no completed candidate twice; `--stop-after-candidates N` evaluates the
 first `N` in canonical order, checkpoints them and stops with an error naming the count. What was
 reused is written beside the checkpoints and said on stderr, never in the report: a resumed report

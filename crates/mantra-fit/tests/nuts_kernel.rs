@@ -2,13 +2,17 @@
 //! deviation within four Monte Carlo standard errors, a badly scaled Gaussian whose metric the
 //! warm-up must find, Neal's funnel whose divergences must be counted, a potential that fails in
 //! a region (counted and named, never a draw), the same draws from the same key at every thread
-//! count, and each chain's summary.
+//! count, each chain's summary, and a chain resumed from a checkpoint to the same bits.
 
 use mantra_engine::chain_diagnostics::{ess_bulk, mcse_mean, mcse_sd, rank_normalized_r_hat};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use mantra_fit::checkpointing::Checkpointing;
 use mantra_fit::posterior_sampling::nuts::{
-    e_bfmi, run_chains, ChainKey, ChainSchedule, ChainSummary, NutsChain, NutsSettings, Potential,
-    Transition,
+    e_bfmi, run_chains, ChainKey, ChainRun, ChainSchedule, ChainState, ChainSummary, NutsChain,
+    NutsSettings, Potential, Transition,
 };
+use mantra_jobs::Checkpoint;
 use mantra_types::{math, MantraError, Result};
 
 /// `U(q) = 1/2 sum (q_i / s_i)^2`.
@@ -56,7 +60,6 @@ impl Potential for Funnel {
     }
 }
 
-/// A standard normal whose evaluation fails beyond `q_0 > 1.5`.
 /// The same funnel non-centred: `x_j = e^(v/2) z_j` with `z_j ~ N(0, 1)`, so the potential is
 /// Gaussian in `(v, z)`.
 struct NonCentredFunnel {
@@ -75,6 +78,7 @@ impl Potential for NonCentredFunnel {
     }
 }
 
+/// A standard normal whose evaluation fails beyond `q_0 > 1.5`.
 struct FailsBeyond;
 
 impl Potential for FailsBeyond {
@@ -344,4 +348,182 @@ fn each_chain_s_summary_counts_its_own_transitions() {
     assert!(failing
         .iter()
         .any(|run| run.sampling.failed_transitions() > 0));
+}
+
+/// Every float a transition carries, as bits, so a comparison cannot pass on `-0.0 == 0.0`.
+fn transition_bits(t: &Transition) -> Vec<u64> {
+    let mut bits: Vec<u64> = t.q.iter().map(|x| x.to_bits()).collect();
+    bits.extend(
+        [t.potential, t.energy, t.accept_stat, t.step_size]
+            .iter()
+            .map(|x| x.to_bits()),
+    );
+    bits.extend([t.leapfrog_steps as u64, t.depth as u64]);
+    bits
+}
+
+fn run_bits(runs: &[ChainRun]) -> Vec<Vec<u64>> {
+    runs.iter()
+        .map(|run| {
+            let mut bits: Vec<u64> = run.draws.iter().flat_map(transition_bits).collect();
+            bits.push(run.step_size.to_bits());
+            bits.extend(run.inverse_metric.iter().map(|x| x.to_bits()));
+            bits
+        })
+        .collect()
+}
+
+fn funnel_key() -> ChainKey {
+    ChainKey {
+        seed: 304,
+        run: "nuts-resume-test".into(),
+        chain: 0,
+    }
+}
+
+#[test]
+fn a_chain_resumed_from_its_snapshot_continues_with_the_same_bits() {
+    let target = Funnel { dimension: 4 };
+    let settings = NutsSettings::default();
+    let start = [0.5, 0.1, -0.1, 0.2];
+    let (warmup, total) = (150, 250);
+    let advance = |chain: &mut NutsChain<Funnel>, from: usize, to: usize| -> Vec<Transition> {
+        (from..to)
+            .map(|iteration| {
+                if iteration == warmup {
+                    chain.end_warmup();
+                }
+                chain.transition(iteration)
+            })
+            .collect()
+    };
+    let mut whole = NutsChain::new(&target, &settings, funnel_key(), &start, warmup).unwrap();
+    let uninterrupted: Vec<Vec<u64>> = advance(&mut whole, 0, total)
+        .iter()
+        .map(transition_bits)
+        .collect();
+    // Inside the first buffer, inside the slow windows, the last warm-up transition, and the
+    // sampling phase.
+    for cut in [0, 37, 90, 149, 150, 200] {
+        let mut first = NutsChain::new(&target, &settings, funnel_key(), &start, warmup).unwrap();
+        let mut resumed_bits: Vec<Vec<u64>> = advance(&mut first, 0, cut)
+            .iter()
+            .map(transition_bits)
+            .collect();
+        let json = serde_json::to_string(&first.snapshot()).unwrap();
+        drop(first);
+        let state: ChainState = serde_json::from_str(&json).unwrap();
+        let mut second = NutsChain::resume(&target, &settings, funnel_key(), &state).unwrap();
+        resumed_bits.extend(advance(&mut second, cut, total).iter().map(transition_bits));
+        assert_eq!(
+            resumed_bits, uninterrupted,
+            "resumed after {cut} transitions"
+        );
+        assert_eq!(second.step_size().to_bits(), whole.step_size().to_bits());
+        assert_eq!(second.inverse_metric(), whole.inverse_metric());
+    }
+    let state = whole.snapshot();
+    let other = ChainKey {
+        chain: 1,
+        ..funnel_key()
+    };
+    let refused = NutsChain::resume(&target, &settings, other, &state)
+        .err()
+        .unwrap();
+    assert!(
+        refused.to_string().contains("cannot resume chain 1"),
+        "{refused}"
+    );
+    let refused = NutsChain::resume(&Funnel { dimension: 5 }, &settings, funnel_key(), &state)
+        .err()
+        .unwrap();
+    assert!(refused.to_string().contains("5 coordinates"), "{refused}");
+}
+
+/// The funnel, counting its evaluations.
+struct CountedFunnel {
+    funnel: Funnel,
+    evaluations: AtomicUsize,
+}
+
+impl Potential for CountedFunnel {
+    fn dimension(&self) -> usize {
+        self.funnel.dimension()
+    }
+    fn potential_with_gradient(&self, q: &[f64]) -> Result<(f64, Vec<f64>)> {
+        self.evaluations.fetch_add(1, Ordering::Relaxed);
+        self.funnel.potential_with_gradient(q)
+    }
+}
+
+#[test]
+fn an_interrupted_run_resumes_from_its_checkpoints_to_the_same_bits() {
+    let root = std::env::temp_dir().join(format!("mantra-nuts-resume-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let target = CountedFunnel {
+        funnel: Funnel { dimension: 4 },
+        evaluations: AtomicUsize::new(0),
+    };
+    let starts: Vec<Vec<f64>> = (0..4)
+        .map(|c| vec![0.5 * c as f64 - 0.5, 0.1, -0.1, 0.2])
+        .collect();
+    let schedule = schedule(150, 100);
+    let at = |threads: usize, checkpointed: bool| {
+        let work = || {
+            mantra_exec::scope(Some(threads), || {
+                run_chains(
+                    &target,
+                    &NutsSettings::default(),
+                    &schedule,
+                    &starts,
+                    Some(threads),
+                )
+            })
+            .unwrap()
+            .unwrap()
+        };
+        target.evaluations.store(0, Ordering::Relaxed);
+        let runs = if checkpointed {
+            let store = Checkpoint::new(&root, "request").unwrap();
+            Checkpointing::new(store, 40).unwrap().install(work)
+        } else {
+            work()
+        };
+        (runs, target.evaluations.load(Ordering::Relaxed))
+    };
+    let (plain, fresh_evaluations) = at(1, false);
+    let (written, _) = at(2, true);
+    assert_eq!(written, plain);
+    assert_eq!(run_bits(&written), run_bits(&plain));
+    // 250 transitions in segments of 40: six full ones and one of 10.
+    let segment = |chain: usize, k: usize| {
+        root.join(format!(
+            "request/nuts/nuts-kernel-test/chain-{chain}/segment-{k}.json"
+        ))
+    };
+    for chain in 0..4 {
+        assert!((0..7).all(|k| segment(chain, k).exists()));
+        assert!(!segment(chain, 7).exists());
+    }
+    // Every segment present: nothing is evaluated again.
+    let (reread, evaluations) = at(8, true);
+    assert_eq!(run_bits(&reread), run_bits(&plain));
+    assert_eq!(evaluations, 0);
+    // Interrupted at different points: chain 1 in the sampling phase, chain 3 in the warm-up,
+    // chain 2 with a stray later segment past a missing one, which is not read.
+    for k in 4..7 {
+        std::fs::remove_file(segment(1, k)).unwrap();
+    }
+    for k in 2..7 {
+        std::fs::remove_file(segment(3, k)).unwrap();
+    }
+    std::fs::remove_file(segment(2, 3)).unwrap();
+    let (resumed, evaluations) = at(8, true);
+    assert_eq!(resumed, plain);
+    assert_eq!(run_bits(&resumed), run_bits(&plain));
+    assert!(evaluations > 0 && evaluations < fresh_evaluations);
+    for chain in 0..4 {
+        assert!((0..7).all(|k| segment(chain, k).exists()));
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }

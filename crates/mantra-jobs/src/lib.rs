@@ -8,6 +8,7 @@
 //! `mantra` binary's, and this crate is what it and every reader agree on.
 
 pub mod atomic;
+pub mod checkpoint;
 pub mod directory;
 pub mod preview;
 pub mod progress_event;
@@ -18,6 +19,7 @@ pub mod state;
 pub mod tail;
 
 pub use atomic::{write_file_atomically, write_json_atomically};
+pub use checkpoint::Checkpoint;
 pub use directory::{
     create_job_directory, injected_flags, list_jobs, reconcile_lost, request_cancel, reserved_flag,
     resolve_job, JobStatus, ProgressSummary, UnreadableFile, JOB_STATUS_SCHEMA, RESERVED_FLAGS,

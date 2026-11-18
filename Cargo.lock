@@ -1901,6 +1901,7 @@ dependencies = [
  "mantra-exec",
  "mantra-geometry",
  "mantra-information",
+ "mantra-jobs",
  "mantra-manifolds",
  "mantra-model",
  "mantra-predictive-check",
