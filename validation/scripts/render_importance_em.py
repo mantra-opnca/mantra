@@ -161,10 +161,17 @@ def recovery_table(layer):
                          f"{sorted(run['laplace_evaluations'] for run in ok)[len(ok) // 2]}" if ok else "-",
                          f"{sorted(run['draws_evaluated'] for run in ok)[len(ok) // 2]}" if ok else "-"])
         rows.append(["Laplace fit", "", "", "", f"{case['laplace_rms_from_agq_in_standard_errors']:.3f}", "", "", ""])
+        others = {}
+        for run in case["runs"]:
+            if "failed" not in run and run["stop"] != "stationary":
+                others.setdefault((run["stop"], run["policy"]), []).append(str(run["seed"]))
+        stops = "; ".join(f"`{stop}`: `{policy}` seed{'s' if len(seeds) > 1 else ''} {', '.join(seeds)}"
+                          for (stop, policy), seeds in sorted(others.items()))
         blocks.append(f"**{case['case']}** (distances in {case['distance_scale']}).\n\n" + table(
             ["policy", "seeds", "failed", "stationary", f"median rms distance ({unit})", f"largest ({unit})",
              "median Laplace evaluations", "median draws evaluated"],
-            ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows))
+            ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+            + (f"\n\nThe other stops, all at their last accepted iterate: {stops}." if stops else ""))
     head = f"Run at `{data['head'][:8]}`" + (" on a modified tree" if data.get("working_tree_dirty") else "") + ".\n\n"
     return head + "\n\n".join(blocks)
 
