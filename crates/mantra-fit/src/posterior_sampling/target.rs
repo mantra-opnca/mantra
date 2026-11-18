@@ -303,3 +303,14 @@ impl<'a> PosteriorTarget<'a> {
         })
     }
 }
+
+impl crate::posterior_sampling::nuts::Potential for PosteriorTarget<'_> {
+    fn dimension(&self) -> usize {
+        PosteriorTarget::dimension(self)
+    }
+
+    fn potential_with_gradient(&self, q: &[f64]) -> Result<(f64, Vec<f64>)> {
+        let evaluated = PosteriorTarget::potential_with_gradient(self, q)?;
+        Ok((evaluated.parts.total(), evaluated.gradient))
+    }
+}
