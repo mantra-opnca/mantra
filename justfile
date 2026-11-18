@@ -1095,6 +1095,24 @@ stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
     cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
 
+# Issue #304: importance-sampling EM against the exact EM path of a linear-Gaussian model (its distance
+# shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and
+# adaptive Gauss-Hermite fits of two nonlinear models under each proposal policy, and the evaluation's
+# Pareto k, probes and standard-error coverage; regenerates validation/importance_em/ (README via
+# render_importance_em.py). About 40 s with the release example.
+importance-em:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/importance_em_evidence.py .
+    python3 validation/scripts/render_importance_em.py .
+
+# Issue #304, on demand: every proposal policy over ten seeds on both nonlinear fixtures, every seed in the
+# denominators; writes validation/importance_em/reports/recovery.json and assets/recovery.png. The evidence
+# gate GA chooses the default proposal policy from. Estimated half an hour.
+importance-em-recovery:
+    cargo build --release -p mantra-fit --example importance_em_evidence
+    ./target/release/examples/importance_em_evidence --recovery
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/importance_em_evidence.py . recovery
+    python3 validation/scripts/render_importance_em.py .
+
 # Issue #54, on demand: the SAEM stage's distance from the adaptive Gauss-Hermite fit over twelve seeds,
 # three step exponents and three schedules, and how its burn-in iterates wander; writes
 # validation/saem/reports/schedules.json. About an hour.
@@ -1744,6 +1762,7 @@ validation-serial:
     just design-information
     just first-order-gaussian
     just iterative-two-stage
+    just importance-em
     just saem
     just population-prior
     just population-prior-study-smoke

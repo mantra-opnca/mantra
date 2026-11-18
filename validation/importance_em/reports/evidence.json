@@ -1,0 +1,1058 @@
+{
+  "ascent": {
+    "ascent_rule": {
+      "alpha": 0.05,
+      "beta": 0.45,
+      "gamma": 0.05,
+      "growth_divisor": 3,
+      "maximum_draws": 4000,
+      "tolerance": 0.01
+    },
+    "draws_evaluated": 20980,
+    "iterations": [
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": true,
+            "delta_q": 4.956504256905816,
+            "draws_per_subject": 12,
+            "lower_bound": 4.3697326303637665,
+            "standard_error": 0.35673181952245464,
+            "upper_bound": 5.543275883447866
+          }
+        ],
+        "iteration": 0,
+        "next_draws": 12,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": true,
+            "delta_q": 0.6328500987191567,
+            "draws_per_subject": 12,
+            "lower_bound": 0.33234770605299774,
+            "standard_error": 0.18269248282912295,
+            "upper_bound": 0.9333524913853155
+          }
+        ],
+        "iteration": 1,
+        "next_draws": 12,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": false,
+            "delta_q": 0.03446418837140851,
+            "draws_per_subject": 12,
+            "lower_bound": -0.018867342164841254,
+            "standard_error": 0.03242326838165603,
+            "upper_bound": 0.08779571890765828
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.050902838311952386,
+            "draws_per_subject": 16,
+            "lower_bound": -0.01097612278698825,
+            "standard_error": 0.037619737193278165,
+            "upper_bound": 0.11278179941089303
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.04809034146145445,
+            "draws_per_subject": 22,
+            "lower_bound": -0.007891706002508804,
+            "standard_error": 0.03403466825773804,
+            "upper_bound": 0.1040723889254177
+          },
+          {
+            "accepted": true,
+            "delta_q": 0.06040456793166035,
+            "draws_per_subject": 30,
+            "lower_bound": 0.007460528996217221,
+            "standard_error": 0.03218769021537687,
+            "upper_bound": 0.11334860686710349
+          }
+        ],
+        "iteration": 2,
+        "next_draws": 27,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": false,
+            "delta_q": 0.013876159140668164,
+            "draws_per_subject": 27,
+            "lower_bound": -0.0031898082895764762,
+            "standard_error": 0.010375371503867078,
+            "upper_bound": 0.030942126570912803
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.015063524485911514,
+            "draws_per_subject": 36,
+            "lower_bound": -0.0029535174414840396,
+            "standard_error": 0.010953583742706025,
+            "upper_bound": 0.03308056641330707
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.013477393055675694,
+            "draws_per_subject": 48,
+            "lower_bound": -0.003310709910559404,
+            "standard_error": 0.010206441904440287,
+            "upper_bound": 0.030265496021910792
+          },
+          {
+            "accepted": true,
+            "delta_q": 0.013983039645235257,
+            "draws_per_subject": 64,
+            "lower_bound": 0.0004356019627997955,
+            "standard_error": 0.0082362573030377,
+            "upper_bound": 0.027530477327670718
+          }
+        ],
+        "iteration": 3,
+        "next_draws": 70,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": true,
+            "delta_q": 0.025968243848394783,
+            "draws_per_subject": 70,
+            "lower_bound": 0.00750061465986919,
+            "standard_error": 0.011227521346785181,
+            "upper_bound": 0.04443587303692038
+          }
+        ],
+        "iteration": 4,
+        "next_draws": 70,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": true,
+            "delta_q": 0.03157070478290304,
+            "draws_per_subject": 70,
+            "lower_bound": 0.005439890636957132,
+            "standard_error": 0.015886407001001024,
+            "upper_bound": 0.05770151892884895
+          }
+        ],
+        "iteration": 5,
+        "next_draws": 70,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": false,
+            "delta_q": 0.0047190465253292395,
+            "draws_per_subject": 70,
+            "lower_bound": -0.003383031675953595,
+            "standard_error": 0.00492571380059686,
+            "upper_bound": 0.012821124726612074
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.00355616570908035,
+            "draws_per_subject": 94,
+            "lower_bound": -0.0012009745491430917,
+            "standard_error": 0.0028921359235456385,
+            "upper_bound": 0.008313305967303793
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.0046032706356762265,
+            "draws_per_subject": 126,
+            "lower_bound": -0.0004937722021286332,
+            "standard_error": 0.0030987820192149656,
+            "upper_bound": 0.009700313473481086
+          },
+          {
+            "accepted": true,
+            "delta_q": 0.007407329749222251,
+            "draws_per_subject": 168,
+            "lower_bound": 0.0009739292849870584,
+            "standard_error": 0.003911229768978541,
+            "upper_bound": 0.013840730213457443
+          }
+        ],
+        "iteration": 6,
+        "next_draws": 147,
+        "refusal": null
+      },
+      {
+        "accepted": true,
+        "ascents": [
+          {
+            "accepted": false,
+            "delta_q": 0.001026144196712737,
+            "draws_per_subject": 147,
+            "lower_bound": -0.0010052871024507498,
+            "standard_error": 0.0012350225382507004,
+            "upper_bound": 0.0030575754958762236
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.0007272628649279776,
+            "draws_per_subject": 196,
+            "lower_bound": -0.0012303503286387658,
+            "standard_error": 0.0011901443165847796,
+            "upper_bound": 0.002684876058494721
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.001394525655363828,
+            "draws_per_subject": 262,
+            "lower_bound": -0.0011909344953476507,
+            "standard_error": 0.0015718481639977687,
+            "upper_bound": 0.003979985806075307
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.0017349171385651757,
+            "draws_per_subject": 350,
+            "lower_bound": -0.0008376470928336435,
+            "standard_error": 0.0015640080017391902,
+            "upper_bound": 0.004307481369963995
+          },
+          {
+            "accepted": false,
+            "delta_q": 0.001854285962246063,
+            "draws_per_subject": 467,
+            "lower_bound": -0.0003221700172044628,
+            "standard_error": 0.0013231912835244635,
+            "upper_bound": 0.004030741941696589
+          },
+          {
+            "accepted": true,
+            "delta_q": 0.0031673696926904048,
+            "draws_per_subject": 623,
+            "lower_bound": 0.0005503710519882878,
+            "standard_error": 0.0015910222044769478,
+            "upper_bound": 0.005784368333392522
+          }
+        ],
+        "iteration": 7,
+        "next_draws": 493,
+        "refusal": null
+      }
+    ],
+    "starting_draws": 12,
+    "stop": "stationary",
+    "subjects": 20
+  },
+  "diagnostics": {
+    "agq_15_objective": 71.16834618669586,
+    "case": "one effect, two records per subject, skewed",
+    "cases": [
+      {
+        "by_subject": [
+          {
+            "effective_sample_size": 956.1772254253489,
+            "pareto_k": -1.3741104396317583,
+            "subject": "s000"
+          },
+          {
+            "effective_sample_size": 949.2767170800986,
+            "pareto_k": -1.4867440932000524,
+            "subject": "s001"
+          },
+          {
+            "effective_sample_size": 940.6121894224644,
+            "pareto_k": -1.482173173399408,
+            "subject": "s002"
+          },
+          {
+            "effective_sample_size": 924.572377522347,
+            "pareto_k": -1.4234102485790296,
+            "subject": "s003"
+          },
+          {
+            "effective_sample_size": 938.7589023147647,
+            "pareto_k": -1.512516630814642,
+            "subject": "s004"
+          },
+          {
+            "effective_sample_size": 949.8488207075653,
+            "pareto_k": -1.5719834266354495,
+            "subject": "s005"
+          },
+          {
+            "effective_sample_size": 930.8451574320433,
+            "pareto_k": -1.3781273336272877,
+            "subject": "s006"
+          },
+          {
+            "effective_sample_size": 953.2633312744285,
+            "pareto_k": -0.8724518368532,
+            "subject": "s007"
+          }
+        ],
+        "largest_pareto_k": -0.8724518368532,
+        "mode_probe": {
+          "objective_difference": 0.05125928103599797,
+          "standard_error": 0.03126595558046412,
+          "subjects_beyond_four_standard_errors": []
+        },
+        "objective_minus_agq_15": -0.01606959424401566,
+        "pareto_k_threshold": 0.6666666666666667,
+        "proposal": "Student's t, 4 degrees of freedom, at the conditional covariance",
+        "qualified": true,
+        "smallest_effective_sample_size": 924.572377522347,
+        "standard_error": 0.02204144091039943,
+        "subjects_above_pareto_threshold": 0,
+        "tail_probe": {
+          "objective_difference": 0.01698361603647136,
+          "standard_error": 0.03440540733991878,
+          "subjects_beyond_four_standard_errors": []
+        },
+        "unqualified": []
+      },
+      {
+        "by_subject": [
+          {
+            "effective_sample_size": 167.56890028025592,
+            "pareto_k": 0.5994850265609936,
+            "subject": "s000"
+          },
+          {
+            "effective_sample_size": 88.4881110472085,
+            "pareto_k": 0.9218254236290652,
+            "subject": "s001"
+          },
+          {
+            "effective_sample_size": 34.74386746933516,
+            "pareto_k": 0.9240573727125949,
+            "subject": "s002"
+          },
+          {
+            "effective_sample_size": 167.0770056985316,
+            "pareto_k": 0.6715617714998021,
+            "subject": "s003"
+          },
+          {
+            "effective_sample_size": 289.1024055569368,
+            "pareto_k": 0.53494107350197,
+            "subject": "s004"
+          },
+          {
+            "effective_sample_size": 53.615911205997904,
+            "pareto_k": 0.6239547516340298,
+            "subject": "s005"
+          },
+          {
+            "effective_sample_size": 59.560233239586864,
+            "pareto_k": 0.8350559864999473,
+            "subject": "s006"
+          },
+          {
+            "effective_sample_size": 184.60444611939624,
+            "pareto_k": 0.7405828497545023,
+            "subject": "s007"
+          }
+        ],
+        "largest_pareto_k": 0.9240573727125949,
+        "mode_probe": {
+          "objective_difference": -1.6731809842168301,
+          "standard_error": 0.7689461413962824,
+          "subjects_beyond_four_standard_errors": []
+        },
+        "objective_minus_agq_15": 2.7259133501039656,
+        "pareto_k_threshold": 0.6666666666666667,
+        "proposal": "normal at 0.3 of the conditional scale (designed to fail)",
+        "qualified": false,
+        "smallest_effective_sample_size": 34.74386746933516,
+        "standard_error": 0.2973907970800846,
+        "subjects_above_pareto_threshold": 5,
+        "tail_probe": {
+          "objective_difference": -2.669210009422029,
+          "standard_error": 0.3311771215688726,
+          "subjects_beyond_four_standard_errors": [
+            "s000",
+            "s004",
+            "s007"
+          ]
+        },
+        "unqualified": [
+          "4 subjects have an effective sample size below 100 (the smallest, 34.7, is subject s002's)"
+        ]
+      }
+    ],
+    "coverage": {
+      "draws": 300,
+      "seeds": 60,
+      "within_95_percent_interval": 58,
+      "z": [
+        -0.4102207865408368,
+        2.0701771652796634,
+        -0.08219824761945745,
+        -0.13113885993554072,
+        -0.11166103832164352,
+        0.30913623043796207,
+        0.792983535211749,
+        -0.8676530852946229,
+        -0.44953902492856124,
+        0.40072940451576866,
+        -0.4517967351911539,
+        1.7338704078388067,
+        -1.649398211103648,
+        1.2837215261632728,
+        0.8754853738115899,
+        -0.9141540844648774,
+        -1.2870025134337073,
+        0.5437851244308811,
+        0.18115986475742415,
+        -0.013986336116623341,
+        0.07503471369992128,
+        0.28548669231091306,
+        0.7743000126909888,
+        0.8646966120666697,
+        0.6069679189436822,
+        0.21386793385127215,
+        -0.6704327988830532,
+        0.2364094114505862,
+        0.4425710724043607,
+        -0.4081587012859174,
+        0.13761040477532915,
+        -2.4181374240299354,
+        1.488323631939616,
+        0.5157434735561071,
+        0.20869277122670918,
+        0.39913171294714234,
+        0.2013472104527711,
+        -0.1760229092954724,
+        1.822519821149012,
+        1.0701625084323865,
+        -0.1307621439369357,
+        -0.5176838704996671,
+        -0.16772620008303937,
+        0.9743084418100333,
+        0.14725524970899276,
+        1.1206366957326068,
+        0.0921388583793838,
+        0.39120362359632666,
+        -0.056205059340819645,
+        -0.3807018975133809,
+        -0.7066403897346756,
+        0.005964635970060477,
+        1.2242026596023625,
+        0.8879652888155765,
+        -1.360310264892974,
+        -0.6979556463336543,
+        0.7478934353134049,
+        0.04251804686938643,
+        0.408108687349863,
+        1.2264027082984863
+      ]
+    },
+    "subjects": 8
+  },
+  "exact_em": {
+    "by_sample": [
+      {
+        "coordinates": [
+          [
+            10.0,
+            0.5,
+            -1.2039728043259361,
+            0.0,
+            0.05,
+            -1.641707173002886
+          ],
+          [
+            9.845397472526189,
+            0.5011502566150776,
+            -1.2572365495224653,
+            0.010680588842161332,
+            0.045602280420814253,
+            -1.657564959926844
+          ],
+          [
+            9.834592905267959,
+            0.5029611590118714,
+            -1.2773357200754543,
+            0.011439501266872066,
+            0.045169608283101036,
+            -1.6603812841501082
+          ],
+          [
+            9.835726227139608,
+            0.5037745192862132,
+            -1.2906964867418222,
+            0.015608448230682814,
+            0.04392232440841303,
+            -1.6581105899851372
+          ],
+          [
+            9.835849786570469,
+            0.5031227106572564,
+            -1.299962318319641,
+            0.013875672824958402,
+            0.04486932530919862,
+            -1.6564658663340721
+          ],
+          [
+            9.835049463101564,
+            0.5032925921549478,
+            -1.3041754439285709,
+            0.017125510019946357,
+            0.04411363287718855,
+            -1.6539261640184955
+          ]
+        ],
+        "distance_from_exact_em": [
+          2.220446049250313e-16,
+          0.0029400557423395757,
+          0.005786235837061726,
+          0.0024075351786967403,
+          0.0027741600558204293,
+          0.00532860491217213
+        ],
+        "draws": 250,
+        "draws_per_iterate": [
+          250,
+          250,
+          250,
+          250,
+          250,
+          281
+        ],
+        "iterates_at_nominal_sample": 5,
+        "iterations": 6,
+        "rms_distance_from_exact_em": 0.004099040690019025,
+        "stop": "budget"
+      },
+      {
+        "coordinates": [
+          [
+            10.0,
+            0.5,
+            -1.2039728043259361,
+            0.0,
+            0.05,
+            -1.641707173002886
+          ],
+          [
+            9.8435630147742,
+            0.5015429547237127,
+            -1.2584700280805943,
+            0.011056614410398556,
+            0.04564719279668578,
+            -1.6591807103378735
+          ],
+          [
+            9.835750450671831,
+            0.5030401113845353,
+            -1.2832961521052932,
+            0.013015299242535321,
+            0.04525646462413268,
+            -1.6569761781004906
+          ],
+          [
+            9.836053085987187,
+            0.5033819512456306,
+            -1.2944548083118268,
+            0.014230546462551568,
+            0.04468355021246314,
+            -1.6576040305523545
+          ],
+          [
+            9.835882062291185,
+            0.5033300598595261,
+            -1.297380795164913,
+            0.014154023893906674,
+            0.04476119218773854,
+            -1.657310791297445
+          ],
+          [
+            9.835294147570359,
+            0.5036605024832601,
+            -1.300259968788101,
+            0.01516724283842737,
+            0.04436504510947252,
+            -1.6539083637718477
+          ]
+        ],
+        "distance_from_exact_em": [
+          2.220446049250313e-16,
+          0.001324305331310116,
+          0.0017276696326145036,
+          0.0013507863913078122,
+          0.0015455492350446853,
+          0.001449395088591876
+        ],
+        "draws": 1000,
+        "draws_per_iterate": [
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "iterates_at_nominal_sample": 5,
+        "iterations": 6,
+        "rms_distance_from_exact_em": 0.0014867897905029193,
+        "stop": "budget"
+      },
+      {
+        "coordinates": [
+          [
+            10.0,
+            0.5,
+            -1.2039728043259361,
+            0.0,
+            0.05,
+            -1.641707173002886
+          ],
+          [
+            9.844315821049694,
+            0.5014272286948658,
+            -1.2584664262609033,
+            0.00958088133585923,
+            0.046309775849317496,
+            -1.6604075965972762
+          ],
+          [
+            9.835900780005023,
+            0.5031405539835293,
+            -1.2827733679384528,
+            0.013014231372033678,
+            0.04526942147671714,
+            -1.6571909687602053
+          ],
+          [
+            9.835806202633206,
+            0.5034198417836602,
+            -1.2936738204818392,
+            0.01459230092069601,
+            0.04460512193990403,
+            -1.6564632935381207
+          ],
+          [
+            9.836229129940486,
+            0.5032886742412861,
+            -1.2975505176428408,
+            0.014677999713112623,
+            0.04456599847014775,
+            -1.6557537082159468
+          ],
+          [
+            9.835096047638702,
+            0.5035403753909382,
+            -1.2990773882602464,
+            0.015212264579177645,
+            0.04446585587195279,
+            -1.6553896685600293
+          ]
+        ],
+        "distance_from_exact_em": [
+          2.220446049250313e-16,
+          0.0006671698932518844,
+          0.001512878972899756,
+          0.0005697985613202228,
+          0.0008484387590446119,
+          0.0002790301809536544
+        ],
+        "draws": 4000,
+        "draws_per_iterate": [
+          4000,
+          4000,
+          4000,
+          4000,
+          4000,
+          4000
+        ],
+        "iterates_at_nominal_sample": 5,
+        "iterations": 6,
+        "rms_distance_from_exact_em": 0.0008782135302212939,
+        "stop": "budget"
+      }
+    ],
+    "exact_em_path": [
+      [
+        10.0,
+        0.5,
+        -1.203972804325936,
+        0.0,
+        0.05,
+        -1.641707173002886
+      ],
+      [
+        9.84417413357661,
+        0.5015098139066205,
+        -1.2591335961541552,
+        0.00983764590164324,
+        0.046165196155250554,
+        -1.6605050156691836
+      ],
+      [
+        9.83613954725202,
+        0.5031791820723008,
+        -1.283121955912516,
+        0.01332179903482571,
+        0.045201065081532946,
+        -1.658703847733105
+      ],
+      [
+        9.83544365113488,
+        0.5033539080248032,
+        -1.293104021920519,
+        0.014492071262291845,
+        0.04475090721560762,
+        -1.656725521201921
+      ],
+      [
+        9.835380691181442,
+        0.5033700126342329,
+        -1.2971881582638205,
+        0.014947567838157901,
+        0.04455413475373141,
+        -1.6557652420624003
+      ],
+      [
+        9.835375077819656,
+        0.5033714510915354,
+        -1.2988468390163987,
+        0.015131280077894176,
+        0.04447226973205444,
+        -1.6553577588604396
+      ],
+      [
+        9.835374582044965,
+        0.5033715781593365,
+        -1.2995183378948574,
+        0.015205609065643628,
+        0.044438883567787364,
+        -1.6551909280900934
+      ]
+    ],
+    "exact_estimate": [
+      9.83537453424356,
+      0.5033715904111229,
+      -1.299973862855231,
+      0.015256009099442186,
+      0.04441619674053157,
+      -1.6550774698820272
+    ],
+    "log_log_slope": -0.5556606611500335,
+    "parameters": [
+      "A",
+      "B",
+      "log_SIGMA_ADD",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
+    ],
+    "seeds": [
+      {
+        "distance_from_exact_estimate": 0.0032502062978208013,
+        "draws_evaluated": 48000,
+        "iterations": 4,
+        "objective_standard_error": 0.09420369058045995,
+        "seed": 1,
+        "stop": "stationary"
+      },
+      {
+        "distance_from_exact_estimate": 0.0044116889427032735,
+        "draws_evaluated": 48000,
+        "iterations": 4,
+        "objective_standard_error": 0.09420369058045999,
+        "seed": 2,
+        "stop": "stationary"
+      },
+      {
+        "distance_from_exact_estimate": 0.0028809952768839766,
+        "draws_evaluated": 48000,
+        "iterations": 4,
+        "objective_standard_error": 0.09420369058045996,
+        "seed": 3,
+        "stop": "stationary"
+      },
+      {
+        "distance_from_exact_estimate": 0.004324706632023112,
+        "draws_evaluated": 48000,
+        "iterations": 4,
+        "objective_standard_error": 0.09420369058045998,
+        "seed": 4,
+        "stop": "stationary"
+      },
+      {
+        "distance_from_exact_estimate": 0.005057454864758171,
+        "draws_evaluated": 48000,
+        "iterations": 4,
+        "objective_standard_error": 0.09420369058046,
+        "seed": 5,
+        "stop": "stationary"
+      }
+    ],
+    "subjects": 40,
+    "thread_invariance": [
+      {
+        "identical_to_one_thread": true,
+        "threads": 2
+      },
+      {
+        "identical_to_one_thread": true,
+        "threads": 4
+      },
+      {
+        "identical_to_one_thread": true,
+        "threads": 8
+      }
+    ]
+  },
+  "issue": 304,
+  "nonlinear": [
+    {
+      "case": "parent-metabolite chain, two effects, two endpoints, 24 subjects",
+      "distance_scale": "the Laplace fit's standard errors",
+      "laplace_rms_from_agq_in_standard_errors": 0.06047557705926984,
+      "laplace_worst_from_agq_in_standard_errors": 0.11373269712396061,
+      "quadrature_nodes": 7,
+      "random_effects": 2,
+      "runs": [
+        {
+          "converged": true,
+          "draws_evaluated": 155112,
+          "final_evaluation_qualified": true,
+          "final_objective_minus_agq_15": 0.02020790449478227,
+          "final_objective_standard_error": 0.06178414897705524,
+          "iterations": 20,
+          "laplace_evaluations": 22,
+          "policy": "mode_curvature",
+          "rms_from_agq_in_standard_errors": 0.036030279449317595,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_from_agq_in_standard_errors": 0.06619767749967742
+        },
+        {
+          "converged": true,
+          "draws_evaluated": 122400,
+          "final_evaluation_qualified": true,
+          "final_objective_minus_agq_15": 0.02047200134063587,
+          "final_objective_standard_error": 0.061868233546281584,
+          "iterations": 17,
+          "laplace_evaluations": 2,
+          "policy": "moment_adaptation",
+          "rms_from_agq_in_standard_errors": 0.07894698595437474,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_from_agq_in_standard_errors": 0.16261074382289425
+        },
+        {
+          "converged": true,
+          "draws_evaluated": 122400,
+          "final_evaluation_qualified": true,
+          "final_objective_minus_agq_15": 0.020436456097854716,
+          "final_objective_standard_error": 0.061857959243297726,
+          "iterations": 17,
+          "laplace_evaluations": 5,
+          "policy": "hybrid",
+          "rms_from_agq_in_standard_errors": 0.07610635723041151,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_from_agq_in_standard_errors": 0.15718116519966313
+        }
+      ],
+      "shown": {
+        "parameters": [
+          {
+            "agq": -1.600080731498066,
+            "importance_em": -1.6045674302630928,
+            "importance_em_minus_agq_in_standard_errors": -0.037630502247895894,
+            "laplace": -1.5958974017461627,
+            "laplace_minus_agq_in_standard_errors": 0.03508610849022593,
+            "laplace_standard_error": 0.11923037156054947,
+            "parameter": "log_KE"
+          },
+          {
+            "agq": -1.184879082672245,
+            "importance_em": -1.1805060211017881,
+            "importance_em_minus_agq_in_standard_errors": 0.03732901116191094,
+            "laplace": -1.188258397988066,
+            "laplace_minus_agq_in_standard_errors": -0.02884626642261511,
+            "laplace_standard_error": 0.11714914042295918,
+            "parameter": "log_K12"
+          },
+          {
+            "agq": -2.1055204175373685,
+            "importance_em": -2.1023955101656564,
+            "importance_em_minus_agq_in_standard_errors": 0.06619767749967742,
+            "laplace": -2.106998263016378,
+            "laplace_minus_agq_in_standard_errors": -0.03130650825026586,
+            "laplace_standard_error": 0.04720569496909228,
+            "parameter": "log_KM"
+          },
+          {
+            "agq": 1.2276881300042055,
+            "importance_em": 1.2281235167432163,
+            "importance_em_minus_agq_in_standard_errors": 0.006782475220916072,
+            "laplace": 1.2266769544219727,
+            "laplace_minus_agq_in_standard_errors": -0.015752141064452316,
+            "laplace_standard_error": 0.06419289784769368,
+            "parameter": "log_SIG_ADD"
+          },
+          {
+            "agq": -1.4282772522490967,
+            "importance_em": -1.4303281720697727,
+            "importance_em_minus_agq_in_standard_errors": -0.03008203323993351,
+            "laplace": -1.4268836119267576,
+            "laplace_minus_agq_in_standard_errors": 0.02044133275151629,
+            "laplace_standard_error": 0.06817756646692971,
+            "parameter": "log_SIG_PROP"
+          },
+          {
+            "agq": -0.750873781032984,
+            "importance_em": -0.7437972008942284,
+            "importance_em_minus_agq_in_standard_errors": 0.04164553569932131,
+            "laplace": -0.7686643268489272,
+            "laplace_minus_agq_in_standard_errors": -0.10469701414538952,
+            "laplace_standard_error": 0.16992409918431875,
+            "parameter": "omega_log_cholesky_0_0"
+          },
+          {
+            "agq": 0.2809864144858081,
+            "importance_em": 0.2805294255647499,
+            "importance_em_minus_agq_in_standard_errors": -0.003830525452954889,
+            "laplace": 0.2858362301204572,
+            "laplace_minus_agq_in_standard_errors": 0.040651624962036205,
+            "laplace_standard_error": 0.11930188864967387,
+            "parameter": "omega_log_cholesky_1_0"
+          },
+          {
+            "agq": -0.7706908349322271,
+            "importance_em": -0.7667044009652009,
+            "importance_em_minus_agq_in_standard_errors": 0.022222775581845967,
+            "laplace": -0.7910927818135538,
+            "laplace_minus_agq_in_standard_errors": -0.11373269712396061,
+            "laplace_standard_error": 0.1793850616159221,
+            "parameter": "omega_log_cholesky_1_1"
+          }
+        ],
+        "policy": "mode_curvature",
+        "seed": 1
+      },
+      "subjects": 24
+    },
+    {
+      "case": "one effect, two records per subject, skewed",
+      "distance_scale": "chart units: the Laplace fit's observed Hessian has no Cholesky factor",
+      "laplace_rms_from_agq_in_standard_errors": 6.3828356195537,
+      "laplace_worst_from_agq_in_standard_errors": 14.246663668811957,
+      "quadrature_nodes": 15,
+      "random_effects": 1,
+      "runs": [
+        {
+          "converged": true,
+          "draws_evaluated": 21104,
+          "final_evaluation_qualified": true,
+          "final_objective_minus_agq_15": -0.007402009604675186,
+          "final_objective_standard_error": 0.022541509542432166,
+          "iterations": 7,
+          "laplace_evaluations": 9,
+          "policy": "mode_curvature",
+          "rms_from_agq_in_standard_errors": 0.07095851512390504,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_from_agq_in_standard_errors": 0.09403459373778911
+        },
+        {
+          "converged": true,
+          "draws_evaluated": 21104,
+          "final_evaluation_qualified": true,
+          "final_objective_minus_agq_15": -0.007413083694842726,
+          "final_objective_standard_error": 0.02259600385795988,
+          "iterations": 7,
+          "laplace_evaluations": 2,
+          "policy": "moment_adaptation",
+          "rms_from_agq_in_standard_errors": 0.07734379195773056,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_from_agq_in_standard_errors": 0.10317813660049158
+        },
+        {
+          "converged": true,
+          "draws_evaluated": 24304,
+          "final_evaluation_qualified": true,
+          "final_objective_minus_agq_15": -0.007383306781761689,
+          "final_objective_standard_error": 0.022578399504104778,
+          "iterations": 7,
+          "laplace_evaluations": 3,
+          "policy": "hybrid",
+          "rms_from_agq_in_standard_errors": 0.0776854414583513,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_from_agq_in_standard_errors": 0.10444970221874095
+        }
+      ],
+      "shown": {
+        "parameters": [
+          {
+            "agq": -1.523115711120665,
+            "importance_em": -1.6096791031143862,
+            "importance_em_minus_agq_in_standard_errors": -0.0865633919937212,
+            "laplace": -1.0001175400000362,
+            "laplace_minus_agq_in_standard_errors": 0.5229981711206289,
+            "laplace_standard_error": 1.0,
+            "parameter": "log_KE"
+          },
+          {
+            "agq": -2.0564243779278697,
+            "importance_em": -1.9623897841900806,
+            "importance_em_minus_agq_in_standard_errors": 0.09403459373778911,
+            "laplace": -16.303088046739827,
+            "laplace_minus_agq_in_standard_errors": -14.246663668811957,
+            "laplace_standard_error": 1.0,
+            "parameter": "log_K12"
+          },
+          {
+            "agq": -1.8971199848858813,
+            "importance_em": -1.8971199848858813,
+            "importance_em_minus_agq_in_standard_errors": 0.0,
+            "laplace": -1.8971199848858813,
+            "laplace_minus_agq_in_standard_errors": 0.0,
+            "laplace_standard_error": 1.0,
+            "parameter": "log_KM"
+          },
+          {
+            "agq": 2.722493043594795,
+            "importance_em": 2.719189527758191,
+            "importance_em_minus_agq_in_standard_errors": -0.003303515836603932,
+            "laplace": 2.752762175501138,
+            "laplace_minus_agq_in_standard_errors": 0.030269131906343283,
+            "laplace_standard_error": 1.0,
+            "parameter": "log_SIG_ADD"
+          },
+          {
+            "agq": -0.2754654205712141,
+            "importance_em": -0.18150311178106715,
+            "importance_em_minus_agq_in_standard_errors": 0.09396230879014694,
+            "laplace": -0.9544968864318595,
+            "laplace_minus_agq_in_standard_errors": -0.6790314658606453,
+            "laplace_standard_error": 1.0,
+            "parameter": "omega_log_cholesky_0_0"
+          }
+        ],
+        "policy": "mode_curvature",
+        "seed": 1
+      },
+      "subjects": 8
+    }
+  ],
+  "schema": "mantra.importance-em-evidence/v1alpha1"
+}

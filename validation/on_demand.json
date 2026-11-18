@@ -535,6 +535,12 @@
   "ift-predictor-spike": {
    "class": "default"
   },
+  "importance-em": {
+   "class": "core"
+  },
+  "importance-em-recovery": {
+   "class": "default"
+  },
   "intrinsic-hessian-ablation": {
    "class": "record"
   },

@@ -432,6 +432,12 @@
     "runs": "`just ift-predictor-spike`"
   },
   {
+    "dir": "importance_em",
+    "evidence": "Importance-sampling EM (issue #304): the stage's path against the exact EM path of a linear-Gaussian model as its sample grows (distance shrinking as 1/sqrt(S)) and its end against the exact estimate over seeds; the ascent rule appending draws until each step is resolved; the stage against LaplaceContinuous and adaptive Gauss-Hermite fits of two nonlinear models under each proposal policy, its final importance objective against 15-node quadrature; the evaluation's Pareto k and tail and mode probes naming a proposal designed to fail, and the coverage of its reported standard error; all bitwise the same at every thread count. On demand: recovery over ten seeds per policy.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test importance_em`, `--test importance_sampling`, `--test stochastic_parallel_invariance`, `-p mantra-engine --test importance_draws`); `just importance-em` (about 40 s, run by `just validation`); `just on-demand importance-em-recovery` (estimated half an hour)"
+  },
+  {
     "dir": "information",
     "evidence": "Five declared information operators, Monte Carlo expected FIM, matrix-free operators, and the clean-room likelihood reference (G0 exit criteria 4 and 8).",
     "tier": "every commit",

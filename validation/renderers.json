@@ -119,6 +119,11 @@
   "write": true
  },
  {
+  "script": "render_importance_em.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_saem.py",
   "args": [],
   "write": true
