@@ -35,6 +35,7 @@ pub enum InputKind {
     FirstOrderEvaluation,
     FitResult,
     IterativeTwoStageResult,
+    SaemResult,
     StageResult,
     PipelineResult,
 }
@@ -236,6 +237,10 @@ fn from_stage(
             summary(path, InputKind::StageResult, name),
             result.objective_decomposition.as_deref(),
         ),
+        StagePayload::Saem(result) => from_fit_path(
+            summary(path, InputKind::StageResult, name),
+            result.objective_decomposition.as_deref(),
+        ),
         StagePayload::FirstOrderGaussian(result) => from_fit_path(
             summary(path, InputKind::StageResult, name),
             result.objective_decomposition.as_deref(),
@@ -396,6 +401,13 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
             units,
             path: None,
         });
+    }
+    if value.get("surrogate").is_some() && value.get("chains").is_some() {
+        let result: fit::SaemFitResult = serde_json::from_value(value)?;
+        return Ok(from_fit_path(
+            summary(path, InputKind::SaemResult, &result.evaluator),
+            result.objective_decomposition.as_deref(),
+        ));
     }
     if value.get("surrogate").is_some() && value.get("rules").is_some() {
         let result: fit::iterative_two_stage::IterativeTwoStageFitResult =

@@ -180,6 +180,81 @@ struct Column {
     values: Vec<f64>,
 }
 
+/// The mean regression's columns: each moved effect's intercept, then its regressed terms.
+fn mean_columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Column>> {
+    let subjects = design.covariates.len();
+    let moved = mu_referenced_effects(plan);
+    let mut columns = Vec::new();
+    for (index, reference) in &moved {
+        columns.push(Column {
+            effect: *index,
+            coefficient: reference.population.clone(),
+            intercept: true,
+            values: vec![1.0; subjects],
+        });
+        for term in &reference.covariate_terms {
+            if design.regressed.contains(&term.coefficient) {
+                let values = design
+                    .covariates
+                    .iter()
+                    .map(|c| {
+                        mantra_model::mu_reference::evaluate_data_expression(&term.regressor, c)
+                    })
+                    .collect::<Result<Vec<f64>>>()?;
+                columns.push(Column {
+                    effect: *index,
+                    coefficient: term.coefficient.clone(),
+                    intercept: false,
+                    values,
+                });
+            }
+        }
+    }
+    Ok(columns)
+}
+
+/// The latent variable under which Louis' identity is well conditioned at `plan` (issue #54,
+/// `mantra_information::louis`): the individual parameter, not the random effect, for every
+/// coordinate the closed form's regression moves. An intercept is listed where its mu-reference's
+/// chart is its fit chart (so the individual parameter's chart value is affine in the coordinate
+/// with slope one), a regressed coefficient with its regressor.
+pub fn latent_centering(
+    plan: &ExecutableModelPlan,
+    design: &MuDesign,
+) -> Result<mantra_information::louis::LatentCentering> {
+    let free = plan.free_fixed_parameter_ids();
+    let coordinates = plan.free_fixed_coordinates();
+    let labels = plan.free_fixed_coordinate_labels();
+    let mut centered = Vec::new();
+    for column in mean_columns(plan, design)? {
+        let Some(theta) = free.iter().position(|id| *id == column.coefficient) else {
+            continue;
+        };
+        if column.intercept {
+            let reference = plan
+                .mu_reference
+                .of_population(&column.coefficient)
+                .ok_or_else(|| MantraError::Numerical("a mu-reference disappeared".into()))?;
+            let on_chart = reference
+                .chart
+                .forward(parameter_value(plan, &column.coefficient)?);
+            let scale = on_chart.abs().max(coordinates[theta].abs()).max(1.0);
+            if (on_chart - coordinates[theta]).abs() > 1e-12 * scale {
+                continue;
+            }
+        }
+        centered.push(mantra_information::louis::CenteredCoordinate {
+            theta,
+            effect: column.effect,
+            values: column.values,
+            name: labels[theta].clone(),
+        });
+    }
+    Ok(mantra_information::louis::LatentCentering {
+        coordinates: centered,
+    })
+}
+
 /// The closed-form M-step at `plan` (the point the statistics were formed at), with `design`'s
 /// regressors, summing over subjects under `order`.
 pub fn closed_form_m_step(
@@ -215,34 +290,8 @@ pub(crate) fn closed_form_m_step_with_prior(
         ));
     }
 
-    // The columns: each moved effect's intercept, then its regressed terms.
     let moved = mu_referenced_effects(plan);
-    let mut columns = Vec::new();
-    for (index, reference) in &moved {
-        columns.push(Column {
-            effect: *index,
-            coefficient: reference.population.clone(),
-            intercept: true,
-            values: vec![1.0; subjects],
-        });
-        for term in &reference.covariate_terms {
-            if design.regressed.contains(&term.coefficient) {
-                let values = design
-                    .covariates
-                    .iter()
-                    .map(|c| {
-                        mantra_model::mu_reference::evaluate_data_expression(&term.regressor, c)
-                    })
-                    .collect::<Result<Vec<f64>>>()?;
-                columns.push(Column {
-                    effect: *index,
-                    coefficient: term.coefficient.clone(),
-                    intercept: false,
-                    values,
-                });
-            }
-        }
-    }
+    let columns = mean_columns(plan, design)?;
     // u_j = L^-1 e_j, the whitened direction of a moved effect.
     let directions: BTreeMap<usize, Vec<f64>> = moved
         .iter()

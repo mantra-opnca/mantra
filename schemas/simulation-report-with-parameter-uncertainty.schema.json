@@ -281,11 +281,54 @@
       "type": "object"
     },
     "MetricOperator": {
-      "enum": [
-        "full_observed_laplace_hessian",
-        "expected_block_product_information"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "full_observed_laplace_hessian",
+            "expected_block_product_information"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Louis information (issue #54, `docs/saem.md`): the exact marginal likelihood's\nobserved information by Louis' identity over Metropolis-Hastings draws of each subject's\nrandom effects, with the default kernels. Opt-in, single-level plans; a report built on it\nis never qualified (its metric is known to Monte Carlo error only), and the dOFV test and\nconnection-aware draws refuse it by name.",
+          "properties": {
+            "complete_data_louis_information": {
+              "properties": {
+                "burn_in_sweeps": {
+                  "default": 200,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "chains": {
+                  "default": 4,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "draws": {
+                  "default": 500,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "seed": {
+                  "default": 20260054,
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "complete_data_louis_information"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "NumericalMode": {
       "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",

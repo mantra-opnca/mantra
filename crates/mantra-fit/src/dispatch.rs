@@ -118,6 +118,8 @@ pub fn fit_with_optimizer(
     if !optimizer.fits_marginal_objective() {
         let objective = if optimizer == OptimizerKind::IterativeTwoStage {
             ("runs the IterativeTwoStageGaussian stage", "#307")
+        } else if optimizer == OptimizerKind::Saem {
+            ("runs the StochasticApproximationEm stage", "#54")
         } else {
             (
                 "optimizes the FirstOrderGaussianContinuous objective",
@@ -245,7 +247,9 @@ pub fn fit_with_optimizer(
                 config,
             )
         }
-        OptimizerKind::FullFisherRaoTrustRegion | OptimizerKind::IterativeTwoStage => {
+        OptimizerKind::FullFisherRaoTrustRegion
+        | OptimizerKind::IterativeTwoStage
+        | OptimizerKind::Saem => {
             unreachable!("refused at the top of fit_with_optimizer")
         }
     };

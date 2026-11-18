@@ -195,6 +195,52 @@ impl SufficientStatistics {
         })
     }
 
+    /// The same statistics with every subject's points moved by its own shift, `z -> z - d_i`
+    /// (in the statistics' basis): what a closed-form update's `shift` does to the points it was
+    /// formed from, applied to their moments. A running average carried across iterates (#54)
+    /// takes each M-step's shift, so that it stays the moments of the effects about the current
+    /// population means: `first_i - d_i`, and `second - sum_i (m_i d_i' + d_i m_i' - d_i d_i')`.
+    pub fn shifted(&self, shift: &[Vec<f64>], order: ReductionOrder) -> Result<Self> {
+        let block = &self.blocks[0];
+        let q = block.basis.len();
+        if shift.len() != block.subject_first.len() || shift.iter().any(|d| d.len() != q) {
+            return Err(MantraError::Validation(
+                "a shift for another population or dimension than the statistics'".into(),
+            ));
+        }
+        let mut total = Accumulator::vector(order, q);
+        let mut correction = Accumulator::matrix(order, q, q);
+        let mut subject_first = Vec::with_capacity(shift.len());
+        for (m, d) in block.subject_first.iter().zip(shift) {
+            total.add(d);
+            let term: Vec<Vec<f64>> = (0..q)
+                .map(|r| {
+                    (0..q)
+                        .map(|c| m[r] * d[c] + d[r] * m[c] - d[r] * d[c])
+                        .collect()
+                })
+                .collect();
+            correction.add(&term);
+            subject_first.push(m.iter().zip(d).map(|(a, b)| a - b).collect());
+        }
+        let (total, correction) = (total.finish(), correction.finish());
+        Ok(Self {
+            blocks: vec![BlockStatistics {
+                basis: block.basis.clone(),
+                first: block.first.iter().zip(&total).map(|(a, b)| a - b).collect(),
+                second: (0..q)
+                    .map(|r| {
+                        (0..q)
+                            .map(|c| block.second[r][c] - correction[r][c])
+                            .collect()
+                    })
+                    .collect(),
+                subject_first,
+            }],
+            subjects: self.subjects,
+        })
+    }
+
     /// `S <- (1 - gamma) S + gamma S_new` in `new`'s basis: the stochastic-approximation step of
     /// SAEM (#54). The iterative two-stage stage replaces its statistics outright and never calls
     /// it.

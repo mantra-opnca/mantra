@@ -393,6 +393,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..optimizer_config.clone()
     };
+    // Issue #54: three SAEM iterations (two burn-in, one averaging, the stationarity pass
+    // included), then the one evaluation of the stage's last iterate.
+    let saem_config = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::StochasticApproximationEm,
+        saem: Some(mantra_fit::SaemPolicy {
+            adaptation_iterations: 2,
+            burn_in_iterations: 2,
+            accumulation_iterations: 1,
+            ..mantra_fit::SaemPolicy::default()
+        }),
+        ..optimizer_config.clone()
+    };
     // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
     // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
     let conditional_gauss_newton_config = FitConfig {
@@ -527,6 +539,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         MultistartStarts,
         FirstOrderRecovery,
         IterativeTwoStage,
+        Saem,
     }
 
     let optimizers = [
@@ -599,6 +612,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "iterative-two-stage",
             PolicyVariant::IterativeTwoStage,
         ),
+        // Issue #54: three SAEM iterations, every chain of every subject swept and scored in
+        // parallel over subjects, the shared M-step, and one LaplaceContinuous evaluation.
+        (OptimizerKind::Saem, "saem", PolicyVariant::Saem),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -624,7 +640,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::CmaEsGeneration
             | PolicyVariant::MultistartStarts
             | PolicyVariant::FirstOrderRecovery
-            | PolicyVariant::IterativeTwoStage => (&single_policy, &parallel_policy),
+            | PolicyVariant::IterativeTwoStage
+            | PolicyVariant::Saem => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -639,6 +656,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::MultistartStarts => &multistart_config,
             PolicyVariant::FirstOrderRecovery => &first_order_config,
             PolicyVariant::IterativeTwoStage => &iterative_two_stage_config,
+            PolicyVariant::Saem => &saem_config,
             _ => &optimizer_config,
         };
         // The row's objective at its reported point, under its own objective.

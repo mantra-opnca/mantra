@@ -49,6 +49,11 @@ pub enum OptimizerKind {
     /// surrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`
     /// stage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.
     IterativeTwoStage,
+    /// The SAEM reference stage (issue #54): stochastic-approximation EM with Metropolis-Hastings
+    /// chains on each subject's conditional distribution and the shared EM M-step. Opt-in only, a
+    /// reference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /
+    /// `stage::fit_stage`, never `fit_with_optimizer`.
+    Saem,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -95,6 +100,9 @@ pub enum ObjectiveSupport {
     FirstOrderGaussian,
     /// The `IterativeTwoStageGaussian` stage, whose iterates `LaplaceContinuous` evaluates.
     IterativeTwoStageGaussian,
+    /// The `StochasticApproximationEm` stage (issue #54), whose final iterate the declared
+    /// evaluator scores once.
+    StochasticApproximationEm,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -179,7 +187,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 13] = [
+static CATALOG: [OptimizerSpec; 14] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -395,11 +403,27 @@ static CATALOG: [OptimizerSpec; 13] = [
         objective: ObjectiveSupport::IterativeTwoStageGaussian,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::Saem,
+        name: "saem",
+        aliases: &[],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::ExpectationMaximization,
+        entry_point: "fit_saem",
+        display_name: "SAEM (stochastic-approximation EM, reference pathway)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::StochasticApproximationEm,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -413,6 +437,7 @@ impl OptimizerKind {
         Self::Multistart,
         Self::FullFisherRaoTrustRegion,
         Self::IterativeTwoStage,
+        Self::Saem,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -668,6 +693,7 @@ mod tests {
                 "full_fisher_rao_trust_region",
                 "iterative-two-stage",
                 "iterative_two_stage",
+                "saem",
             ]
         );
         assert_eq!(
@@ -676,7 +702,7 @@ mod tests {
                 "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
-                 'full-fisher-rao-trust-region', 'iterative-two-stage'"
+                 'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem'"
                     .into()
             )
             .to_string()

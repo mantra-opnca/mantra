@@ -131,6 +131,9 @@ impl AnyFitConfig {
                     crate::ObjectiveSupport::IterativeTwoStageGaussian => {
                         "runs the IterativeTwoStageGaussian stage"
                     }
+                    crate::ObjectiveSupport::StochasticApproximationEm => {
+                        "runs the StochasticApproximationEm stage"
+                    }
                     _ => "optimizes the FirstOrderGaussianContinuous objective",
                 }
             )));
@@ -362,7 +365,8 @@ fn validate_structured_request(
             "the structured fitters minimize LaplaceContinuous",
         );
     }
-    if config.fisher_rao.is_some() || config.iterative_two_stage.is_some() {
+    if config.fisher_rao.is_some() || config.iterative_two_stage.is_some() || config.saem.is_some()
+    {
         return refuse(
             "a recovery-stage policy",
             "the recovery stages are single-level stages",

@@ -23,6 +23,7 @@ before any stage runs (`PipelineRequest::validate_for`):
 | `FirstOrderGaussianContinuous` / `full-fisher-rao-trust-region` | yes | yes: every kappa linearized at zero (`docs/first-order-recovery.md`) | refused: the law couples a group's subjects |
 | `FirstOrderConditionalGaussianContinuous`, `PriorMomentGaussianContinuous` | yes | refused | refused |
 | `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | refused | refused |
+| `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | refused | refused |
 
 The decisions, taken under issue #315:
 

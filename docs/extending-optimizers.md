@@ -134,6 +134,15 @@ adds an E-step provider that fills `expectation_maximization::SubjectLatentSet`s
 same `closed_form_m_step` and `ConditionalSurrogate`; it does not write a second M-step. Benchmarks
 exclude it with the first-order step, as a recovery stage.
 
+`saem` (issue #54, `docs/saem.md`) is that pattern's second instance: the
+`StochasticApproximationEm` stage through `fit_saem` or `stage::fit_stage`, a `SaemFitResult`
+inside a `StageResult`. Its E-step provider is the conditional sampler
+(`mantra_engine::conditional_sampler`); it calls `SufficientStatistics::{accumulate, blend,
+shifted}`, `closed_form_m_step_with_prior` and `surrogate::conditional_maximization`, the step the
+iterative two-stage stage takes. It evaluates the declared evaluator once, at its last iterate,
+through `FitRunContext::try_plan`. What the two drivers refuse is one list
+(`expectation_maximization::refuse_unsupported`).
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

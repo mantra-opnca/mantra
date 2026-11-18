@@ -19,7 +19,7 @@ use mantra_engine::conditional_nll_joint_higher_order_derivatives;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_model::{ExecutableModelPlan, GradingPolicy, RuntimePolicy, SemanticId};
-use mantra_types::{math, MantraError, Result};
+use mantra_types::{MantraError, Result};
 
 use crate::rtr_core::{ManifoldObjective, ObjectiveEvaluation};
 
@@ -153,10 +153,7 @@ impl<'a> ConditionalSurrogate<'a> {
     pub fn evaluate_at(&mut self, x: &[f64]) -> Result<SurrogateValue> {
         self.evaluations += 1;
         let plan = self.plan_at(x)?;
-        let lower = plan.omega_lower()?.to_vec();
-        let q = lower.len();
-        let log_det_omega: f64 = 2.0 * (0..q).map(|i| math::ln(lower[i][i])).sum::<f64>();
-        let constant = 0.5 * log_det_omega + 0.5 * q as f64 * math::ln(2.0 * std::f64::consts::PI);
+        let q = plan.omega_lower()?.len();
         let p = plan.fixed_parameter_ids.len();
         let r = plan.residual_parameter_ids().len();
         let joint: Vec<usize> = self.coordinates.iter().map(|c| c.joint).collect();
@@ -182,32 +179,24 @@ impl<'a> ConditionalSurrogate<'a> {
                         solver,
                     )?;
                     let eta_at = |j: usize| p + r + j;
-                    // The observation term: the conditional value less the prior, `0.5 |L^-1 eta|^2`
-                    // and its constant.
-                    let z = mantra_engine::solve_cholesky_forward_substitution(&lower, &point.eta)?;
-                    let prior = 0.5 * z.iter().map(|v| v * v).sum::<f64>() + constant;
-                    let mut term = dual.value - prior;
+                    // The observation term: the higher-order pass returns the data term alone
+                    // (it adds no eta prior), which is all of `Q` that depends on the
+                    // surrogate's coordinates.
+                    let mut term = dual.value;
                     let mut term_gradient: Vec<f64> = joint.iter().map(|&a| dual.d1[a]).collect();
                     let mut term_hessian: Vec<Vec<f64>> = joint
                         .iter()
                         .map(|&a| joint.iter().map(|&b| dual.d2[a][b]).collect())
                         .collect();
                     if let Some(c) = &point.covariance {
-                        // 1/2 tr(C A): the conditional Hessian's eta block is A + Omega^-1, and
-                        // tr(C Omega^-1) = |L^-1 C L^-T| traced, which carries no psi.
+                        // 1/2 tr(C A), with A the data term's own eta block.
                         let mut spread = 0.0;
                         for j in 0..q {
                             for l in 0..q {
                                 spread += c[j][l] * dual.d2[eta_at(j)][eta_at(l)];
                             }
                         }
-                        let mut prior_trace = 0.0;
-                        for l in 0..q {
-                            let column: Vec<f64> = (0..q).map(|j| c[j][l]).collect();
-                            let solved = mantra_engine::solve_cholesky(&lower, &column)?;
-                            prior_trace += solved[l];
-                        }
-                        term += 0.5 * (spread - prior_trace);
+                        term += 0.5 * spread;
                         for (ai, &a) in joint.iter().enumerate() {
                             let mut g = 0.0;
                             for j in 0..q {
@@ -329,4 +318,120 @@ impl ManifoldObjective for ConditionalSurrogate<'_> {
             }),
         }
     }
+}
+
+/// The surrogate's coordinates after a closed-form update that moved `moved`: every free fixed
+/// effect the closed form did not move, every free residual parameter.
+pub(crate) fn coordinates_after(
+    plan: &ExecutableModelPlan,
+    moved: &[(SemanticId, f64)],
+) -> Vec<SurrogateCoordinate> {
+    let p = plan.fixed_parameter_ids.len();
+    let mut coordinates = Vec::new();
+    for (position, id) in plan.free_fixed_parameter_ids().into_iter().enumerate() {
+        if moved.iter().any(|(m, _)| *m == id) {
+            continue;
+        }
+        let joint = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|f| *f == id)
+            .expect("a free fixed effect is a fixed effect");
+        coordinates.push(SurrogateCoordinate {
+            id,
+            residual: false,
+            free_position: position,
+            joint,
+        });
+    }
+    let residual_ids = plan.residual_parameter_ids();
+    for (position, index) in plan.free_residual_indices().into_iter().enumerate() {
+        coordinates.push(SurrogateCoordinate {
+            id: residual_ids[index].clone(),
+            residual: true,
+            free_position: position,
+            joint: p + index,
+        });
+    }
+    coordinates
+}
+
+/// What a conditional maximization of the surrogate found.
+#[derive(Debug, Clone)]
+pub(crate) struct ConditionalMaximization {
+    /// The base plan with the surrogate's coordinates where the trust region left them.
+    pub plan: ExecutableModelPlan,
+    /// `Q` at the base plan and where the maximization ended; none where the surrogate has no
+    /// coordinate to move.
+    pub before: Option<f64>,
+    pub after: Option<f64>,
+    pub iterations: usize,
+    pub stop: Option<String>,
+    pub evaluations: usize,
+}
+
+/// The conditional-maximization step every EM driver takes (issue #307; SAEM, issue #54, calls it
+/// unchanged): at most `steps` trust-region iterations of the surrogate over `points` from
+/// `base`, in the surrogate's exact Hessian. The inner `Err` is a refusal of the M-step, in the
+/// words a trace records.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn conditional_maximization(
+    base: ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    points: Vec<Vec<SurrogatePoint>>,
+    moved: &[(SemanticId, f64)],
+    prior: Option<&crate::population_prior::BoundPopulationPrior>,
+    steps: usize,
+    gradient_tolerance: f64,
+) -> Result<std::result::Result<ConditionalMaximization, String>> {
+    use crate::rtr_core::{minimize_on_manifold, RtrCoreConfig, RtrCoreReason};
+    use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
+
+    let coordinates = coordinates_after(&base, moved);
+    if coordinates.is_empty() {
+        return Ok(Ok(ConditionalMaximization {
+            plan: base,
+            before: None,
+            after: None,
+            iterations: 0,
+            stop: None,
+            evaluations: 0,
+        }));
+    }
+    let mut surrogate = ConditionalSurrogate::new(base, population, policy, points, coordinates)?
+        .with_population_prior(prior);
+    let start = surrogate.start();
+    let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
+        dimension: start.len(),
+    }]);
+    let point = ProductPoint::from_coordinates(&manifold, &start)?;
+    let core = RtrCoreConfig {
+        max_iterations: steps,
+        gradient_tolerance,
+        ..RtrCoreConfig::default()
+    };
+    let outcome = minimize_on_manifold(&manifold, &mut surrogate, &point, &core)?;
+    if outcome.reason == RtrCoreReason::InfeasibleStart {
+        return Ok(Err(outcome.detail.clone().unwrap_or_else(|| {
+            "the surrogate is infeasible at its start".into()
+        })));
+    }
+    let plan = match surrogate.plan_at(&outcome.natural) {
+        Ok(plan) => plan,
+        Err(error) => return Ok(Err(crate::result::rejection_detail(&error))),
+    };
+    Ok(Ok(ConditionalMaximization {
+        plan,
+        before: Some(
+            outcome
+                .iterations
+                .first()
+                .map_or(outcome.value, |first| first.value),
+        ),
+        after: Some(outcome.value),
+        iterations: outcome.iterations.len(),
+        stop: Some(format!("{:?}", outcome.reason)),
+        evaluations: surrogate.evaluations,
+    }))
 }

@@ -88,6 +88,8 @@ pub(crate) const READERS: &[&str] = &[
     // The iterative two-stage stage: a MAP-EM, the conjugate M-step and the surrogate with the
     // prior, acceptance on LaplaceContinuous plus the prior.
     "fit_iterative_two_stage",
+    // The SAEM reference stage: the same MAP M-step on the averaged statistics.
+    "fit_saem",
 ];
 
 /// Refuses a population prior on an entry point that does not read one.

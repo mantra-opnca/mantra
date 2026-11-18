@@ -86,38 +86,46 @@ pub struct LatentPoint {
 /// A subject's points, or the named reason it has none at this iterate.
 pub enum SubjectLatentSet {
     Points { subject: SubjectId, points: Vec<LatentPoint> },
-    Failed { subject: SubjectId, reason: SubjectUpdateFailure },
+    Failed(SubjectUpdateFailure),            // subject, stage, message
 }
 
-/// Per-subject sufficient statistics, in the whitened basis of `basis` (the factor they were
-/// formed under), one entry per free prior block, plus the mu-reference regression statistics.
+/// One prior block's moments in the whitened basis of `basis` (the factor they were formed under).
+pub struct BlockStatistics {
+    pub basis: Vec<Vec<f64>>,                // L_k
+    pub first: Vec<f64>,                     // sum_i sum_s w z
+    pub second: Vec<Vec<f64>>,               // sum_i sum_s w (z z^T + C)
+    pub subject_first: Vec<Vec<f64>>,        // each subject's sum_s w z: the mean regression's
+}
+
 pub struct SufficientStatistics {
-    pub basis: Vec<Vec<f64>>,              // L_k, the free factor
-    pub blocks: Vec<BlockMoments>,         // per PriorBlock: sum w z, sum w (z z^T + C), weight
-    pub regression: RegressionMoments,     // per mu-referenced parameter (below)
-    pub subjects: usize,                   // N, failures counted
-    pub failed: Vec<(SubjectId, SubjectUpdateFailure)>,
+    pub blocks: Vec<BlockStatistics>,        // the subject-level block, for a single-level plan
+    pub subjects: usize,                     // N: a failed subject refuses accumulation
 }
 
 impl SufficientStatistics {
     /// Sums subjects' sets in canonical subject order through `mantra_exec::reduce::Accumulator`
     /// under the runtime policy's declared reduction order.
-    pub fn accumulate(sets: &[SubjectLatentSet], basis: &Factor, plan: &ExecutableModelPlan,
-                      order: ReductionOrder) -> Result<Self>;
+    pub fn accumulate(sets: &[SubjectLatentSet], basis: &[Vec<f64>], order: ReductionOrder)
+        -> Result<Self>;
+    /// The same statistics in another factor's basis.
+    pub fn rebased(&self, new_basis: &[Vec<f64>]) -> Result<Self>;
+    /// The same statistics with each subject's points moved by its own shift: what a running
+    /// average takes after each M-step moved the means (#54).
+    pub fn shifted(&self, shift: &[Vec<f64>], order: ReductionOrder) -> Result<Self>;
     /// `S <- (1 - gamma) S + gamma S_new`, re-expressed in `S_new`'s basis first: SAEM's stochastic
     /// approximation (#54). ITS never calls it (gamma = 1).
     pub fn blend(&mut self, new: &Self, gamma: f64) -> Result<()>;
 }
 
 /// The closed-form part of the M-step: Omega's new free factor and the mu-referenced fixed
-/// effects, from statistics alone.
-pub fn closed_form_m_step(plan: &ExecutableModelPlan, stats: &SufficientStatistics)
-    -> Result<ClosedFormUpdate>;
+/// effects, from statistics and the regression's design.
+pub fn closed_form_m_step(plan: &ExecutableModelPlan, stats: &SufficientStatistics,
+                          design: &MuDesign, order: ReductionOrder) -> Result<ClosedFormUpdate>;
 
-/// The surrogate `Q` over the same weighted point sets, its exact gradient and Hessian on the
+/// The surrogate `Q` over weighted points in latent units, its exact gradient and Hessian on the
 /// fit chart, for the conditional-maximization step of every parameter the closed form does not
-/// cover (below).
-pub struct ConditionalSurrogate<'a> { /* plan, population, sets */ }
+/// cover (below). `surrogate::conditional_maximization` is the step both drivers take.
+pub struct ConditionalSurrogate<'a> { /* base plan, population, points, coordinates */ }
 ```
 
 What each method needs from it:
@@ -127,11 +135,12 @@ What each method needs from it:
 | Points per subject | 1, weight 1 | `S` draws, normalized weights | `S` chain states, weight `1/S` |
 | Covariance per point | `C_{w,i}` | none | none |
 | Statistics across iterations | replaced (`gamma = 1`) | replaced | `blend(gamma_k)` |
-| Basis change between iterates | factor of `psi_k` | factor of `psi_k` | `blend` re-expresses the running average in the new factor (`z' = L_{k+1}^-1 L_k z`, `C' = M C M^T`, `M = L_{k+1}^-1 L_k`, by triangular solves) |
+| Basis change between iterates | factor of `psi_k` | factor of `psi_k` | `blend` re-expresses the running average in the new factor (`z' = L_{k+1}^-1 L_k z`, `C' = M C M^T`, `M = L_{k+1}^-1 L_k`, by triangular solves), after `shifted` re-centred it on the M-step's means |
 | Failed subject | named, policy below | named, never renormalized away (#304 §2) | named |
-| Surrogate | `Q` with the spread term | `Q` over draws (term vanishes) | `Q` over SA-averaged statistics |
+| Surrogate | `Q` with the spread term | `Q` over draws (term vanishes) | `Q` over the retained iterations' states, each with its stochastic-approximation weight (`docs/saem.md`) |
 
-Louis information (#54) and marginal-likelihood estimation (#304) are not part of this interface.
+Louis information (#54, `mantra_information::louis`, which reads the M-step's mean design as its
+latent centering) and marginal-likelihood estimation (#304) are not part of this interface.
 
 ## M-step
 

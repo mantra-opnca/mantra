@@ -37,6 +37,16 @@ pub enum ExperimentalMetricKind {
     /// objective (issue #222). Never the Laplace curvature: a field built for such a fit reports
     /// this kind.
     ObservedExpectedCurvatureHessian,
+    /// The observed information of the exact marginal likelihood by Louis' identity (issue #54,
+    /// `mantra_information::louis`): a stochastic estimate over the declared chains, with the
+    /// default kernels. Never a Laplace curvature, and never qualified: its spectrum is known to
+    /// Monte Carlo error only.
+    CompleteDataLouis {
+        seed: u64,
+        chains: usize,
+        burn_in_sweeps: usize,
+        draws: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1390,6 +1400,9 @@ impl<'a> PopulationMetricField<'a> {
                 "full observed LaplaceExpectedCurvatureContinuous Hessian"
             }
             ExperimentalMetricKind::ExpectedBlockProduct => "expected block-product information",
+            ExperimentalMetricKind::CompleteDataLouis { .. } => {
+                "Louis information (complete-data identity over Metropolis-Hastings draws)"
+            }
         }
         .into()
     }
@@ -1444,6 +1457,17 @@ impl<'a> PopulationMetricField<'a> {
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
                 random_effect_treatment: "conditional eta modes profiled per subject; the expected-information log-determinant differentiated through the conditional mode exactly (issue #222)".into(),
                 block_treatment: "full dense cross-block curvature".into(),
+                ridge: self.ridge,
+            },
+            ExperimentalMetricKind::CompleteDataLouis { seed, chains, burn_in_sweeps, draws } => ExperimentalMetricProvenance {
+                kind: self.kind,
+                objective: "the exact marginal likelihood (no marginal approximation)".into(),
+                expectation: format!(
+                    "conditional on the realized records, over each subject's random effects given its records (Louis' identity): {draws} Metropolis-Hastings draws per chain, {chains} chains per subject, after {burn_in_sweeps} adapting sweeps, seed {seed}; an observed information, estimated stochastically"
+                ),
+                chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
+                random_effect_treatment: "integrated exactly in expectation: no Laplace approximation; the latent variable is the individual parameter wherever the plan is mu-referenced".into(),
+                block_treatment: "full dense cross-block information".into(),
                 ridge: self.ridge,
             },
             ExperimentalMetricKind::ObservedLaplaceHessian => ExperimentalMetricProvenance {
@@ -1594,6 +1618,13 @@ impl<'a> PopulationMetricField<'a> {
                     "an expected information has no observed gradient and Hessian".into(),
                 ))
             }
+            ExperimentalMetricKind::CompleteDataLouis { .. } => {
+                return Err(MantraError::Validation(
+                    "a Louis information is a stochastic estimate with no exact gradient and \
+                     Hessian to be measured against"
+                        .into(),
+                ))
+            }
         })
     }
 
@@ -1607,7 +1638,11 @@ impl<'a> PopulationMetricField<'a> {
         values: &[Vec<f64>],
         units: &[crate::chart_units::ChartUnit],
     ) -> Result<Option<crate::metric_spectrum::StationaryReference>> {
-        if self.kind == ExperimentalMetricKind::ExpectedBlockProduct {
+        if matches!(
+            self.kind,
+            ExperimentalMetricKind::ExpectedBlockProduct
+                | ExperimentalMetricKind::CompleteDataLouis { .. }
+        ) {
             return Ok(None);
         }
         let reference_eta_tolerance =
@@ -1682,6 +1717,40 @@ impl<'a> PopulationMetricField<'a> {
             // `crate::mixture_weight_bhhh_metric` (the same observed-data BHHH estimator `Rbfgs`'s
             // own `assemble_metric` already uses) — `coordinates()`/`parameter_names()` already
             // count this block, so omitting it here would be a dimension mismatch.
+            ExperimentalMetricKind::CompleteDataLouis {
+                seed,
+                chains,
+                burn_in_sweeps,
+                draws,
+            } => {
+                // The latent variable the identity is taken over: the individual parameter
+                // wherever the plan is mu-referenced.
+                let design = crate::expectation_maximization::MuDesign::new(
+                    &candidate,
+                    self.population
+                        .subjects
+                        .iter()
+                        .map(mantra_engine::covariates::resolve_subject_covariates)
+                        .collect(),
+                );
+                let centering =
+                    crate::expectation_maximization::latent_centering(&candidate, &design)?;
+                mantra_information::louis::complete_data_louis_information(
+                    &candidate,
+                    self.population,
+                    self.policy,
+                    &centering,
+                    &mantra_information::louis::LouisRequest {
+                        seed,
+                        chains,
+                        burn_in_sweeps,
+                        draws,
+                        ..mantra_information::louis::LouisRequest::default()
+                    },
+                )?
+                .information
+                .values
+            }
             ExperimentalMetricKind::ExpectedBlockProduct
                 if candidate.population_mixture.is_some() =>
             {

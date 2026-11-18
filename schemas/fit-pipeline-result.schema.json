@@ -2168,6 +2168,11 @@
             "prior_moment_gaussian_fisher_rao"
           ],
           "type": "object"
+        },
+        {
+          "const": "complete_data_louis",
+          "description": "The observed information of the exact marginal likelihood by Louis' identity (issue #54,\n`louis`): the conditional expectation of the complete-data Hessian less the conditional\ncovariance of the complete-data score, both by Metropolis-Hastings draws of each subject's\nrandom effects given its records. No Laplace approximation enters; the estimate is\nstochastic and carries its seed, draw counts and Monte Carlo error. It needs a declared\nsampling request, so the generic dispatcher refuses it; `louis::\ncomplete_data_louis_information` evaluates it.",
+          "type": "string"
         }
       ]
     },
@@ -2726,6 +2731,33 @@
           "type": "string"
         }
       ]
+    },
+    "KernelCounts": {
+      "description": "What one kernel proposed over a chain's life.",
+      "properties": {
+        "accepted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "description": "Proposals whose evaluation failed numerically: counted in `proposed`, never accepted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "proposed",
+        "accepted",
+        "failed"
+      ],
+      "type": "object"
     },
     "LatentSeed": {
       "additionalProperties": false,
@@ -4252,6 +4284,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The SAEM reference stage (issue #54, `docs/saem.md`): stochastic-approximation EM, its\nE-step Metropolis-Hastings chains on each subject's conditional distribution, its M-step\nthe shared one. It targets the marginal likelihood without computing it; its final iterate\nis scored once by the declared evaluator. A reference pathway, not another tool's SAEM.\nOnly [`OptimizerKind::Saem`] runs it.",
+          "properties": {
+            "kind": {
+              "const": "stochastic_approximation_em",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5004,6 +5050,594 @@
       ],
       "type": "string"
     },
+    "SaemChainSummary": {
+      "additionalProperties": false,
+      "description": "The chains over the whole run.",
+      "properties": {
+        "chains_per_subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_proposals": {
+          "description": "Subjects with a proposal whose evaluation failed numerically, with the first message:\nsuch a proposal is counted in its kernel's `failed` and never accepted.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "proposals": {
+          "description": "Per kernel, over every chain, subject and iteration.",
+          "items": {
+            "$ref": "#/$defs/KernelCounts"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "random_walk_scale": {
+          "description": "The smallest, median and largest full-vector random-walk scale the adaptation left, in\nprior standard deviations.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "chains_per_subject",
+        "proposals",
+        "random_walk_scale"
+      ],
+      "type": "object"
+    },
+    "SaemFitResult": {
+      "additionalProperties": false,
+      "properties": {
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "chains": {
+          "$ref": "#/$defs/SaemChainSummary"
+        },
+        "conditional_hessian_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionalHessianAudit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "evaluator": {
+          "description": "The evaluator whose value `objective` reports at the final iterate.",
+          "type": "string"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "description": "The subjects the final evaluation has no mode for.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "finite_accepted_point": {
+          "description": "The reported point is a complete finite evaluation, every subject included.",
+          "type": "boolean"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/SaemIteration"
+          },
+          "type": "array"
+        },
+        "laplace_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latent_seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IterativeTwoStageLatentSeed"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The final evaluation's conditional modes, in the whitened basis of the reported Omega."
+        },
+        "metric": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The fitted model: the last iterate."
+        },
+        "mu_reference": {
+          "$ref": "#/$defs/MuReferenceAnalysis",
+          "description": "Which population parameters the closed form moved and why the others were not."
+        },
+        "objective": {
+          "description": "The evaluator's value at the reported point: one evaluation, made after the schedule. The\nstage itself computes no marginal likelihood.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_decomposition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitObjectiveDecomposition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The chart coordinates of every iteration's `coordinates`, by name.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "population_prior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationPriorRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declared population prior the stage maximized the posterior under (issue #202)."
+        },
+        "regressed_coefficients": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "$ref": "#/$defs/SaemPolicy"
+        },
+        "stationarity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SaemStationarity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stop": {
+          "$ref": "#/$defs/SaemStop"
+        },
+        "surrogate": {
+          "type": "string"
+        },
+        "surrogate_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unregressed_coefficients": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective_name",
+        "evaluator",
+        "surrogate",
+        "optimizer",
+        "metric",
+        "rules",
+        "model",
+        "objective",
+        "converged",
+        "stop",
+        "finite_accepted_point",
+        "total_subjects",
+        "parameters",
+        "iterations",
+        "chains",
+        "mu_reference",
+        "boundary_diagnostics",
+        "laplace_evaluations",
+        "surrogate_evaluations"
+      ],
+      "type": "object"
+    },
+    "SaemIteration": {
+      "additionalProperties": false,
+      "description": "One iteration: the chains' sweeps at the iterate and the M-step from the averaged statistics.",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "adapting": {
+          "description": "Whether the random-walk scales adapted in this iteration.",
+          "type": "boolean"
+        },
+        "chart_change": {
+          "description": "The largest change from the iterate to the next, in chart units.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coordinates": {
+          "description": "The chart coordinates the iteration started from, in `SaemFitResult::parameters`' order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "dropped_weight": {
+          "description": "The averaging weight of the iterations dropped at the retention cap in this iteration.",
+          "format": "double",
+          "type": "number"
+        },
+        "failed_subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase": {
+          "$ref": "#/$defs/SaemPhase"
+        },
+        "population_moves": {
+          "description": "The closed form's moves of the mu-referenced population parameters.",
+          "items": {
+            "$ref": "#/$defs/PopulationMove"
+          },
+          "type": "array"
+        },
+        "proposals": {
+          "description": "What every chain of every subject proposed in this iteration, per kernel\n(`prior_independence`, `random_walk`, `coordinate_walk`).",
+          "items": {
+            "$ref": "#/$defs/KernelCounts"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "refusal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retained_iterations": {
+          "description": "Iterations whose states the surrogate averaged over.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "step_size": {
+          "description": "The stochastic-approximation step size of this iteration.",
+          "format": "double",
+          "type": "number"
+        },
+        "surrogate_after": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "surrogate_before": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "surrogate_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "surrogate_stop": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "iteration",
+        "phase",
+        "step_size",
+        "adapting",
+        "coordinates",
+        "proposals",
+        "retained_iterations",
+        "dropped_weight",
+        "surrogate_iterations",
+        "accepted"
+      ],
+      "type": "object"
+    },
+    "SaemPhase": {
+      "enum": [
+        "burn_in",
+        "accumulation"
+      ],
+      "type": "string"
+    },
+    "SaemPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage. Its two phase lengths are its whole iteration budget:\n`FitConfig::max_iterations` is not read.",
+      "properties": {
+        "acceptance_target": {
+          "description": "The acceptance rate the random-walk scales adapt toward.",
+          "format": "double",
+          "type": "number"
+        },
+        "accumulation_iterations": {
+          "description": "Iterations of the averaging phase, with step size `k^-step_exponent` at its `k`-th.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "adaptation_iterations": {
+          "description": "The first iterations, in which the random-walk scales adapt; they are frozen after.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "burn_in_iterations": {
+          "description": "Iterations with step size one: each M-step reads its own iteration's states alone.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chains": {
+          "description": "Chains per subject; each contributes its state after the iteration's sweeps with weight\n`1 / chains`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conditional_maximization_steps": {
+          "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "coordinate_walk_passes": {
+          "description": "Passes of the coordinate-wise random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prior_independence_proposals": {
+          "description": "Proposals of the prior-independence kernel per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_walk_proposals": {
+          "description": "Proposals of the full-vector random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "retained_iterations": {
+          "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "description": "The master seed of every chain's streams.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stationarity_test": {
+          "description": "Whether the averaging phase accumulates the complete-data score and information for the\nstage's stationarity test (one second-order pass per chain state per iteration).",
+          "type": "boolean"
+        },
+        "stationarity_tolerance": {
+          "description": "The test's bound on the Newton decrement of the averaged score in the averaged\ninformation, in units of the negative log-likelihood.",
+          "format": "double",
+          "type": "number"
+        },
+        "step_exponent": {
+          "description": "The step-size exponent, in `(0.5, 1]`.",
+          "format": "double",
+          "type": "number"
+        },
+        "sweeps_per_iteration": {
+          "description": "Sweeps of every chain per iteration.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "chains",
+        "sweeps_per_iteration",
+        "prior_independence_proposals",
+        "random_walk_proposals",
+        "coordinate_walk_passes",
+        "acceptance_target",
+        "adaptation_iterations",
+        "burn_in_iterations",
+        "accumulation_iterations",
+        "step_exponent",
+        "retained_iterations",
+        "conditional_maximization_steps",
+        "stationarity_test",
+        "stationarity_tolerance"
+      ],
+      "type": "object"
+    },
+    "SaemStationarity": {
+      "additionalProperties": false,
+      "description": "The stage's stationarity statistic: the stochastic-approximation averages, over the averaging\nphase, of the complete-data score and of Louis' pieces, in the closures' chart\n(`parameters`). It is the stage's own stop statistic at varying iterates, not an information\nmatrix of the estimate: `mantra information` computes that at a fixed point.",
+      "properties": {
+        "information_positive_definite": {
+          "description": "Whether the averaged information (expected complete-data Hessian less the score's\nconditional covariance) has a Cholesky factor.",
+          "type": "boolean"
+        },
+        "newton_decrement": {
+          "description": "`0.5 score' information^-1 score`: the decrease a Newton step would predict. None where\nthe information has no factor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "score": {
+          "description": "The averaged estimate of the marginal negative log-likelihood's gradient (Fisher's\nidentity: the conditional expectation of the complete-data one).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "undecided": {
+          "description": "Why the test was not decided, where it was not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameters",
+        "score",
+        "information_positive_definite",
+        "tolerance",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "SaemStop": {
+      "description": "Why the stage stopped. Only `stationary` is convergence: a completed schedule is a budget.",
+      "oneOf": [
+        {
+          "const": "stationary",
+          "description": "The schedule completed and the declared stationarity test passed.",
+          "type": "string"
+        },
+        {
+          "const": "schedule_complete",
+          "description": "The schedule completed; the stationarity test was not applied, could not be decided, or\ndid not pass (`stationarity` says which).",
+          "type": "string"
+        },
+        {
+          "const": "failed_subject_update",
+          "description": "A subject's chains could not be started or continued at an iterate.",
+          "type": "string"
+        },
+        {
+          "const": "covariance_pivot_floor",
+          "description": "The M-step's Omega was at or below the fit's covariance pivot floor.",
+          "type": "string"
+        },
+        {
+          "const": "m_step_failed",
+          "description": "The M-step could not be formed.",
+          "type": "string"
+        }
+      ]
+    },
     "ScalarFamily": {
       "description": "A scalar factor's family, with Stan's parameter names (`docs/likelihood-library.md`).",
       "oneOf": [
@@ -5642,6 +6276,23 @@
             },
             "result": {
               "$ref": "#/$defs/IterativeTwoStageFitResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A SAEM reference stage (issue #54).",
+          "properties": {
+            "kind": {
+              "const": "saem",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/SaemFitResult"
             }
           },
           "required": [

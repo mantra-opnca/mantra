@@ -1,0 +1,939 @@
+//! The SAEM loop (issue #54): per iteration, every subject's chains swept at the iterate, their
+//! states' moments blended into the running statistics with the iteration's step size, and the
+//! shared M-step from the average.
+
+#![allow(clippy::needless_range_loop)]
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::conditional_sampler::{
+    subject_whitening, ConditionalChain, KernelCounts, SweepKey,
+};
+use mantra_engine::prior_whitening::PriorWhitening;
+use mantra_exec::reduce::Accumulator;
+use mantra_exec::Axis;
+use mantra_information::block_evaluations::{of_population_evaluation, BlockEvaluations};
+use mantra_information::{
+    subject_whitened_joint_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
+};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+
+use super::result::{
+    SaemChainSummary, SaemFitResult, SaemIteration, SaemPhase, SaemStationarity, SaemStop,
+};
+use super::{SaemPolicy, SAEM_OBJECTIVE};
+use crate::expectation_maximization::{
+    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
+    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+};
+use crate::run_context::FitRunContext;
+use crate::{read_coordinates, FitConfig, OptimizerKind};
+
+const ENTRY_POINT: &str = "fit_saem";
+const WHAT: &str = "the SAEM reference stage (issue #54)";
+/// The run id of every chain stream of the stage.
+const STREAM_RUN: &str = "saem/v1";
+
+/// One subject's complete-data score and Hessian over its chains at an iterate: the means over
+/// chains of the gradient, the Hessian and the gradient's outer product.
+struct SubjectScore {
+    gradient: Vec<f64>,
+    hessian: Vec<Vec<f64>>,
+    outer: Vec<Vec<f64>>,
+}
+
+/// One subject's sweep of an iteration.
+struct SubjectSweep {
+    chains: Vec<ConditionalChain>,
+    proposals: [KernelCounts; 3],
+    score: Option<SubjectScore>,
+}
+
+/// The running stochastic-approximation averages of the stationarity statistic.
+struct ScoreAverage {
+    /// Each subject's averaged score.
+    subject: Vec<Vec<f64>>,
+    /// The averaged sum of the subjects' expected complete-data Hessians.
+    hessian: Vec<Vec<f64>>,
+    /// The averaged sum of the subjects' expected score outer products.
+    outer: Vec<Vec<f64>>,
+}
+
+/// One retained iteration's chain states, in latent units, with its averaging weight.
+struct Retained {
+    weight: f64,
+    /// Per subject, per chain.
+    eta: Vec<Vec<Vec<f64>>>,
+}
+
+struct Driver<'a> {
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    config: &'a FitConfig,
+    rules: SaemPolicy,
+    floor: f64,
+    design: MuDesign,
+    /// The latent variable the stationarity statistic's derivatives are taken under.
+    centering: mantra_information::louis::LatentCentering,
+    prior: Option<crate::population_prior::BoundPopulationPrior>,
+    model: ExecutableModelPlan,
+    /// Per subject, per chain, in the whitened basis of `model`'s Omega.
+    chains: Vec<Vec<ConditionalChain>>,
+    statistics: Option<SufficientStatistics>,
+    retained: Vec<Retained>,
+    score: Option<ScoreAverage>,
+    trace: Vec<SaemIteration>,
+    proposals: [KernelCounts; 3],
+    surrogate_evaluations: usize,
+}
+
+fn failure(subject: &SubjectId, stage: &str, error: &MantraError) -> SubjectUpdateFailure {
+    SubjectUpdateFailure {
+        subject: subject.clone(),
+        stage: stage.into(),
+        message: error.to_string(),
+    }
+}
+
+fn latent(lower: &[Vec<f64>], z: &[f64]) -> Vec<f64> {
+    (0..lower.len())
+        .map(|i| (0..=i).map(|k| lower[i][k] * z[k]).sum())
+        .collect()
+}
+
+impl Driver<'_> {
+    /// Every subject's chains swept `sweeps_per_iteration` times at the current model, in
+    /// parallel over subjects; with `score`, the complete-data blocks at each chain's state.
+    /// A subject whose blocks cannot be evaluated is a named failure.
+    fn sweep(
+        &self,
+        iteration: usize,
+        adapt: bool,
+        score: bool,
+    ) -> Result<Vec<std::result::Result<SubjectSweep, SubjectUpdateFailure>>> {
+        let model = &self.model;
+        let whitening = subject_whitening(model)?;
+        let lower = model.omega_lower()?.to_vec();
+        let settings = self.rules.sweep(adapt);
+        let solver = self.policy.generic_ode_solver;
+        let precomputed = if score {
+            Some(OmegaPrecomputedDerivatives::for_omega(model)?)
+        } else {
+            None
+        };
+        let sweeps = self.rules.sweeps_per_iteration;
+        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
+        Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
+            let subject = &self.population.subjects[i];
+            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)
+                .map_err(|e| failure(&subject.subject, "covariate_binding", &e))?;
+            let plan = bound.as_ref().unwrap_or(model);
+            let mut chains = self.chains[i].clone();
+            let before: Vec<[KernelCounts; 3]> = chains.iter().map(|c| c.counts).collect();
+            for (index, chain) in chains.iter_mut().enumerate() {
+                for sweep in 0..sweeps {
+                    let key = SweepKey {
+                        seed: self.rules.seed,
+                        run: STREAM_RUN,
+                        iteration: iteration * sweeps + sweep,
+                        chain: index,
+                    };
+                    chain.sweep(plan, subject, &whitening, key, &settings, solver);
+                }
+            }
+            let mut proposals = [KernelCounts::default(); 3];
+            for (chain, before) in chains.iter().zip(&before) {
+                for kernel in 0..3 {
+                    proposals[kernel].proposed +=
+                        chain.counts[kernel].proposed - before[kernel].proposed;
+                    proposals[kernel].accepted +=
+                        chain.counts[kernel].accepted - before[kernel].accepted;
+                    proposals[kernel].failed += chain.counts[kernel].failed - before[kernel].failed;
+                }
+            }
+            let score = match &precomputed {
+                Some(precomputed) => {
+                    let share = 1.0 / chains.len() as f64;
+                    let mut found: Option<SubjectScore> = None;
+                    for chain in &chains {
+                        let blocks = subject_whitened_joint_blocks_at(
+                            plan,
+                            subject,
+                            &chain.eta(&whitening),
+                            precomputed,
+                            solver,
+                        )
+                        .map_err(|e| failure(&subject.subject, "complete_data_score", &e))?;
+                        let (gradient, hessian) = self
+                            .centering
+                            .apply(i, &lower, &blocks)
+                            .map_err(|e| failure(&subject.subject, "complete_data_score", &e))?;
+                        let k = gradient.len();
+                        let entry = found.get_or_insert_with(|| SubjectScore {
+                            gradient: vec![0.0; k],
+                            hessian: vec![vec![0.0; k]; k],
+                            outer: vec![vec![0.0; k]; k],
+                        });
+                        for a in 0..k {
+                            entry.gradient[a] += share * gradient[a];
+                            for b in 0..k {
+                                entry.hessian[a][b] += share * hessian[a][b];
+                                entry.outer[a][b] += share * gradient[a] * gradient[b];
+                            }
+                        }
+                    }
+                    found
+                }
+                None => None,
+            };
+            Ok(SubjectSweep {
+                chains,
+                proposals,
+                score,
+            })
+        }))
+    }
+
+    /// Blends an iteration's subject scores into the running averages with step `gamma`.
+    fn blend_score(&mut self, scores: &[&SubjectScore], gamma: f64) {
+        let order = self.policy.execution.reduction();
+        let k = scores.first().map_or(0, |s| s.gradient.len());
+        let mut hessian = Accumulator::matrix(order, k, k);
+        let mut outer = Accumulator::matrix(order, k, k);
+        for score in scores {
+            hessian.add(&score.hessian);
+            outer.add(&score.outer);
+        }
+        let (hessian, outer) = (hessian.finish(), outer.finish());
+        match &mut self.score {
+            Some(average) if gamma < 1.0 => {
+                let blend = |old: &mut f64, new: f64| *old = (1.0 - gamma) * *old + gamma * new;
+                for (subject, score) in average.subject.iter_mut().zip(scores) {
+                    for a in 0..k {
+                        blend(&mut subject[a], score.gradient[a]);
+                    }
+                }
+                for a in 0..k {
+                    for b in 0..k {
+                        blend(&mut average.hessian[a][b], hessian[a][b]);
+                        blend(&mut average.outer[a][b], outer[a][b]);
+                    }
+                }
+            }
+            _ => {
+                self.score = Some(ScoreAverage {
+                    subject: scores.iter().map(|s| s.gradient.clone()).collect(),
+                    hessian,
+                    outer,
+                });
+            }
+        }
+    }
+
+    /// One iteration from the current model. `Some(stop)` ends the stage at the current model.
+    #[allow(clippy::too_many_lines)]
+    fn iterate(&mut self, iteration: usize) -> Result<Option<SaemStop>> {
+        let burn_in = iteration < self.rules.burn_in_iterations;
+        let gamma = if burn_in {
+            1.0
+        } else {
+            mantra_types::math::powf(
+                (iteration - self.rules.burn_in_iterations + 1) as f64,
+                -self.rules.step_exponent,
+            )
+        };
+        let adapting = iteration < self.rules.adaptation_iterations;
+        let model = self.model.clone();
+        let lower = model.omega_lower()?.to_vec();
+        let order = self.policy.execution.reduction();
+        let mut record = SaemIteration {
+            iteration,
+            phase: if burn_in {
+                SaemPhase::BurnIn
+            } else {
+                SaemPhase::Accumulation
+            },
+            step_size: gamma,
+            adapting,
+            coordinates: read_coordinates(&model)?.to_theta_order_vec(),
+            proposals: [KernelCounts::default(); 3],
+            failed_subjects: Vec::new(),
+            population_moves: Vec::new(),
+            retained_iterations: 0,
+            dropped_weight: 0.0,
+            surrogate_before: None,
+            surrogate_after: None,
+            surrogate_iterations: 0,
+            surrogate_stop: None,
+            chart_change: None,
+            accepted: false,
+            refusal: None,
+        };
+
+        // The E-step: the chains' states after this iteration's sweeps.
+        let score_pass = !burn_in && self.rules.stationarity_test && self.prior.is_none();
+        let swept = self.sweep(iteration, adapting, score_pass)?;
+        let mut sweeps = Vec::with_capacity(swept.len());
+        for outcome in swept {
+            match outcome {
+                Ok(sweep) => sweeps.push(sweep),
+                Err(failure) => record.failed_subjects.push(failure),
+            }
+        }
+        if !record.failed_subjects.is_empty() {
+            record.refusal = Some(format!(
+                "{} of {} subjects have no chain states at this iterate",
+                record.failed_subjects.len(),
+                self.population.subjects.len()
+            ));
+            self.trace.push(record);
+            return Ok(Some(SaemStop::FailedSubjectUpdate));
+        }
+        for sweep in &sweeps {
+            for kernel in 0..3 {
+                record.proposals[kernel].add(&sweep.proposals[kernel]);
+            }
+        }
+        let share = 1.0 / self.rules.chains as f64;
+        let sets: Vec<SubjectLatentSet> = self
+            .population
+            .subjects
+            .iter()
+            .zip(&sweeps)
+            .map(|(subject, sweep)| SubjectLatentSet::Points {
+                subject: subject.subject.clone(),
+                points: sweep
+                    .chains
+                    .iter()
+                    .map(|chain| LatentPoint {
+                        z: chain.z.clone(),
+                        weight: share,
+                        covariance: None,
+                    })
+                    .collect(),
+            })
+            .collect();
+
+        // The stochastic-approximation step on the statistics the closed form reads.
+        let fresh = SufficientStatistics::accumulate(&sets, &lower, order)?;
+        let statistics = match self.statistics.take() {
+            Some(mut running) if gamma < 1.0 => {
+                running.blend(&fresh, gamma)?;
+                running
+            }
+            _ => fresh,
+        };
+        let closed = match crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
+            &model,
+            &statistics,
+            &self.design,
+            order,
+            self.prior.as_ref(),
+        ) {
+            Ok(closed) => closed,
+            Err(error) => {
+                record.refusal = Some(crate::result::rejection_detail(&error));
+                self.statistics = Some(statistics);
+                self.trace.push(record);
+                return Ok(Some(SaemStop::MStepFailed));
+            }
+        };
+        record.population_moves = closed.moves.clone();
+
+        // The same step on the surrogate: every retained iteration's weight shrinks by
+        // `1 - gamma`, this iteration's states enter with `gamma`, and an iteration past the cap
+        // is dropped with its weight reported and the rest renormalized.
+        let mut retained: Vec<Retained> = Vec::new();
+        for kept in &self.retained {
+            if (1.0 - gamma) * kept.weight > 0.0 {
+                retained.push(Retained {
+                    weight: (1.0 - gamma) * kept.weight,
+                    eta: kept.eta.clone(),
+                });
+            }
+        }
+        retained.push(Retained {
+            weight: gamma,
+            eta: sweeps
+                .iter()
+                .map(|sweep| {
+                    sweep
+                        .chains
+                        .iter()
+                        .map(|chain| latent(&lower, &chain.z))
+                        .collect()
+                })
+                .collect(),
+        });
+        while retained.len() > self.rules.retained_iterations {
+            record.dropped_weight += retained.remove(0).weight;
+        }
+        let total: f64 = retained.iter().map(|kept| kept.weight).sum();
+        for kept in &mut retained {
+            kept.weight /= total;
+        }
+        // Every retained state moves with the closed form's means, so that each individual
+        // parameter stays where its chain found it.
+        let latent_shift: Vec<Vec<f64>> = closed.shift.iter().map(|d| latent(&lower, d)).collect();
+        for kept in &mut retained {
+            for (subject, shift) in kept.eta.iter_mut().zip(&latent_shift) {
+                for eta in subject {
+                    for (value, d) in eta.iter_mut().zip(shift) {
+                        *value -= d;
+                    }
+                }
+            }
+        }
+        record.retained_iterations = retained.len();
+        let points: Vec<Vec<SurrogatePoint>> = (0..self.population.subjects.len())
+            .map(|i| {
+                retained
+                    .iter()
+                    .flat_map(|kept| {
+                        kept.eta[i].iter().map(|eta| SurrogatePoint {
+                            eta: eta.clone(),
+                            weight: kept.weight * share,
+                            covariance: None,
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+
+        let refused = |record: &mut SaemIteration, detail: String| {
+            record.refusal = Some(detail);
+        };
+        let base = match crate::expectation_maximization::m_step::with_fixed_values(
+            &model,
+            &closed.values,
+        ) {
+            Ok(base) => base,
+            Err(error) => {
+                refused(&mut record, crate::result::rejection_detail(&error));
+                self.statistics = Some(statistics);
+                self.trace.push(record);
+                return Ok(Some(SaemStop::MStepFailed));
+            }
+        };
+        let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
+            base,
+            self.population,
+            self.policy,
+            points,
+            &closed.values,
+            self.prior.as_ref(),
+            self.rules.conditional_maximization_steps,
+            self.config.gradient_tolerance,
+        )? {
+            Ok(found) => {
+                self.surrogate_evaluations += found.evaluations;
+                record.surrogate_before = found.before;
+                record.surrogate_after = found.after;
+                record.surrogate_iterations = found.iterations;
+                record.surrogate_stop = found.stop;
+                found.plan
+            }
+            Err(detail) => {
+                refused(&mut record, detail);
+                self.statistics = Some(statistics);
+                self.trace.push(record);
+                return Ok(Some(SaemStop::MStepFailed));
+            }
+        };
+        let candidate = match maximized.with_free_omega_factor(&closed.free_factor) {
+            Ok(candidate) => candidate,
+            Err(error) => {
+                refused(&mut record, crate::result::rejection_detail(&error));
+                self.statistics = Some(statistics);
+                self.trace.push(record);
+                return Ok(Some(SaemStop::MStepFailed));
+            }
+        };
+        if let Some(detail) = crate::chart::covariance_pivot_refusal(&candidate, self.floor)? {
+            refused(&mut record, detail);
+            self.statistics = Some(statistics);
+            self.trace.push(record);
+            return Ok(Some(SaemStop::CovariancePivotFloor));
+        }
+
+        // The chains at the candidate: the same individual parameters, in its factor's basis.
+        let old = PriorWhitening::single(lower.clone())?;
+        let new = subject_whitening(&candidate)?;
+        let solver = self.policy.generic_ode_solver;
+        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
+        let moved = mantra_exec::map(Axis::Subject, &indices, |&i| {
+            let subject = &self.population.subjects[i];
+            let bound = mantra_engine::covariates::bind_subject_covariates(&candidate, subject)
+                .map_err(|e| failure(&subject.subject, "covariate_binding", &e))?;
+            let plan = bound.as_ref().unwrap_or(&candidate);
+            let mut chains = sweeps[i].chains.clone();
+            for chain in &mut chains {
+                for (z, d) in chain.z.iter_mut().zip(&closed.shift[i]) {
+                    *z -= d;
+                }
+                chain
+                    .rebase(&old, &new)
+                    .and_then(|()| chain.refresh(plan, subject, &new, solver))
+                    .map_err(|e| failure(&subject.subject, "chain_state", &e))?;
+            }
+            Ok(chains)
+        });
+        let mut chains = Vec::with_capacity(moved.len());
+        for outcome in moved {
+            match outcome {
+                Ok(subject) => chains.push(subject),
+                Err(failure) => record.failed_subjects.push(failure),
+            }
+        }
+        if !record.failed_subjects.is_empty() {
+            refused(
+                &mut record,
+                format!(
+                    "{} of {} subjects' chain states have no density at the M-step's candidate",
+                    chains.len().abs_diff(self.population.subjects.len()),
+                    self.population.subjects.len()
+                ),
+            );
+            self.statistics = Some(statistics);
+            self.trace.push(record);
+            return Ok(Some(SaemStop::FailedSubjectUpdate));
+        }
+
+        // Adopt the iterate.
+        if score_pass {
+            let scores: Vec<&SubjectScore> = sweeps
+                .iter()
+                .map(|sweep| {
+                    sweep
+                        .score
+                        .as_ref()
+                        .expect("a score pass scored every subject")
+                })
+                .collect();
+            self.blend_score(&scores, gamma);
+        }
+        for kernel in 0..3 {
+            self.proposals[kernel].add(&record.proposals[kernel]);
+        }
+        record.chart_change = Some(crate::chart::chart_change(&model, &candidate)?);
+        record.accepted = true;
+        self.statistics = Some(statistics.shifted(&closed.shift, order)?);
+        self.retained = retained;
+        self.chains = chains;
+        self.model = candidate;
+        self.trace.push(record);
+        Ok(None)
+    }
+
+    fn stationarity(&self) -> Result<Option<SaemStationarity>> {
+        if !self.rules.stationarity_test {
+            return Ok(None);
+        }
+        let parameters = theta_parameter_names(&self.model);
+        let tolerance = self.rules.stationarity_tolerance;
+        let undecided = |why: &str| SaemStationarity {
+            parameters: parameters.clone(),
+            score: Vec::new(),
+            information_positive_definite: false,
+            newton_decrement: None,
+            tolerance,
+            passed: false,
+            undecided: Some(why.into()),
+        };
+        if self.prior.is_some() {
+            return Ok(Some(undecided(
+                "the stage maximized a posterior under a population prior; the test is defined \
+                 for the likelihood's score alone",
+            )));
+        }
+        let Some(average) = &self.score else {
+            return Ok(Some(undecided(
+                "no averaging iteration completed, so no score was averaged",
+            )));
+        };
+        let order = self.policy.execution.reduction();
+        let k = average.hessian.len();
+        let mut score = Accumulator::vector(order, k);
+        let mut centre = Accumulator::matrix(order, k, k);
+        for subject in &average.subject {
+            score.add(subject);
+            let term: Vec<Vec<f64>> = (0..k)
+                .map(|a| (0..k).map(|b| subject[a] * subject[b]).collect())
+                .collect();
+            centre.add(&term);
+        }
+        let (score, centre) = (score.finish(), centre.finish());
+        let mut information = vec![vec![0.0; k]; k];
+        for a in 0..k {
+            for b in 0..k {
+                information[a][b] = average.hessian[a][b] - average.outer[a][b] + centre[a][b];
+            }
+        }
+        for a in 0..k {
+            for b in 0..a {
+                let mean = 0.5 * (information[a][b] + information[b][a]);
+                information[a][b] = mean;
+                information[b][a] = mean;
+            }
+        }
+        let decrement = match mantra_model::cholesky(&information) {
+            Ok(factor) => {
+                let step = mantra_engine::solve_cholesky(&factor, &score)?;
+                Some(0.5 * score.iter().zip(&step).map(|(g, s)| g * s).sum::<f64>())
+            }
+            Err(_) => None,
+        };
+        Ok(Some(SaemStationarity {
+            parameters,
+            score,
+            information_positive_definite: decrement.is_some(),
+            newton_decrement: decrement,
+            tolerance,
+            passed: decrement.is_some_and(|d| d <= tolerance),
+            undecided: decrement.is_none().then(|| {
+                "the averaged information has no Cholesky factor, so the score has no scale to be \
+                 read in"
+                    .into()
+            }),
+        }))
+    }
+}
+
+/// Runs the SAEM reference stage from `initial` (see the module doc). `config` must declare the
+/// `StochasticApproximationEm` objective; the schedule is `config.saem`'s. A plan or population
+/// the shared M-step is not derived for is refused by name.
+pub fn fit_saem(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<SaemFitResult> {
+    crate::population_prior::require_read_by(config, ENTRY_POINT)?;
+    crate::model_events_support::check_model_events_fit_on(
+        OptimizerKind::Saem,
+        initial,
+        config,
+        ENTRY_POINT,
+    )?;
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+        fit_in_region(initial, population, policy, config)
+    })?
+}
+
+#[allow(clippy::too_many_lines)]
+fn fit_in_region(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<SaemFitResult> {
+    crate::first_order::validate_population_objective(OptimizerKind::Saem, config)?;
+    policy.generic_ode_solver.tolerances.validate()?;
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    let initial = bound.as_ref();
+    crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
+    crate::expectation_maximization::refuse_unsupported(initial, population, WHAT)?;
+    let rules = config.saem.clone().unwrap_or_default();
+    rules.validate()?;
+    let floor = config.covariance_pivot_floor()?;
+    // The evaluations at the start and at the final iterate name every failed subject rather
+    // than failing as a whole.
+    let mut stage_policy = policy.clone();
+    stage_policy.capture_subject_failures = true;
+    stage_policy.retry_captured_subjects = true;
+    let design = MuDesign::new(
+        initial,
+        population
+            .subjects
+            .iter()
+            .map(mantra_engine::covariates::resolve_subject_covariates)
+            .collect(),
+    );
+    let mut run = FitRunContext::start(initial, population, &stage_policy, config)?;
+    let mut blocks = BlockEvaluations::default();
+    blocks.record(of_population_evaluation(&run.evaluation));
+
+    // Every chain starts at its subject's conditional mode at the start, or at the prior mean
+    // where the start's evaluation has none.
+    let whitening = subject_whitening(initial)?;
+    let q = whitening.dimension();
+    let solver = stage_policy.generic_ode_solver;
+    let indices: Vec<usize> = (0..population.subjects.len()).collect();
+    let started = mantra_exec::map(Axis::Subject, &indices, |&i| {
+        let subject = &population.subjects[i];
+        let mode = run
+            .evaluation
+            .subjects
+            .iter()
+            .find(|s| s.subject == subject.subject)
+            .and_then(|s| s.eta_whitened.clone())
+            .unwrap_or_else(|| vec![0.0; q]);
+        let bound = mantra_engine::covariates::bind_subject_covariates(initial, subject)
+            .map_err(|e| failure(&subject.subject, "covariate_binding", &e))?;
+        let plan = bound.as_ref().unwrap_or(initial);
+        (0..rules.chains)
+            .map(|_| ConditionalChain::start(plan, subject, &whitening, mode.clone(), solver))
+            .collect::<Result<Vec<_>>>()
+            .map_err(|e| failure(&subject.subject, "chain_start", &e))
+    });
+    let mut chains = Vec::with_capacity(started.len());
+    let mut start_failures = Vec::new();
+    for outcome in started {
+        match outcome {
+            Ok(subject) => chains.push(subject),
+            Err(failure) => start_failures.push(failure),
+        }
+    }
+    let centering = crate::expectation_maximization::latent_centering(initial, &design)?;
+    let mut driver = Driver {
+        population,
+        centering,
+        policy: &stage_policy,
+        config,
+        rules: rules.clone(),
+        floor,
+        design,
+        prior: run.prior.as_ref().map(|prior| prior.bound.clone()),
+        model: initial.clone(),
+        chains,
+        statistics: None,
+        retained: Vec::new(),
+        score: None,
+        trace: Vec::new(),
+        proposals: [KernelCounts::default(); 3],
+        surrogate_evaluations: 0,
+    };
+    let mut stop = None;
+    if !start_failures.is_empty() {
+        driver.trace.push(SaemIteration {
+            iteration: 0,
+            phase: if rules.burn_in_iterations > 0 {
+                SaemPhase::BurnIn
+            } else {
+                SaemPhase::Accumulation
+            },
+            step_size: 1.0,
+            adapting: rules.adaptation_iterations > 0,
+            coordinates: read_coordinates(initial)?.to_theta_order_vec(),
+            proposals: [KernelCounts::default(); 3],
+            refusal: Some(format!(
+                "{} of {} subjects' chains could not be started",
+                start_failures.len(),
+                population.subjects.len()
+            )),
+            failed_subjects: start_failures,
+            population_moves: Vec::new(),
+            retained_iterations: 0,
+            dropped_weight: 0.0,
+            surrogate_before: None,
+            surrogate_after: None,
+            surrogate_iterations: 0,
+            surrogate_stop: None,
+            chart_change: None,
+            accepted: false,
+        });
+        stop = Some(SaemStop::FailedSubjectUpdate);
+    }
+    if stop.is_none() {
+        for iteration in 0..rules.iterations() {
+            crate::run_context::attempt_started();
+            if let Some(found) = driver.iterate(iteration)? {
+                stop = Some(found);
+                break;
+            }
+        }
+    }
+    let stationarity = match stop {
+        None => driver.stationarity()?,
+        Some(_) => None,
+    };
+    let stop = stop.unwrap_or(if stationarity.as_ref().is_some_and(|test| test.passed) {
+        SaemStop::Stationary
+    } else {
+        SaemStop::ScheduleComplete
+    });
+
+    // The final likelihood evaluation: the declared evaluator at the last iterate.
+    let mut laplace_evaluations = 1;
+    if driver.trace.iter().any(|iteration| iteration.accepted) {
+        laplace_evaluations += 1;
+        let trial = run.try_plan(driver.model.clone(), None)?;
+        run.adopt(trial);
+        run.decompositions.label_last(driver.trace.len());
+        blocks.record(of_population_evaluation(&run.evaluation));
+    }
+    let model = run.model.clone();
+    let evaluation = run.evaluation.clone();
+    let mut failures = Vec::new();
+    let mut seed_subjects = Vec::new();
+    for subject in &population.subjects {
+        match evaluation
+            .subjects
+            .iter()
+            .find(|s| s.subject == subject.subject)
+            .and_then(|s| s.eta_whitened.clone())
+        {
+            Some(z) => seed_subjects.push((subject.subject.clone(), z)),
+            None => failures.push(
+                match evaluation
+                    .failures
+                    .iter()
+                    .find(|f| f.subject == subject.subject)
+                {
+                    Some(failure) => SubjectUpdateFailure {
+                        subject: subject.subject.clone(),
+                        stage: format!("{:?}", failure.stage).to_lowercase(),
+                        message: failure.message.clone(),
+                    },
+                    None => SubjectUpdateFailure {
+                        subject: subject.subject.clone(),
+                        stage: "conditional_mode".into(),
+                        message: "the evaluation kept no whitened mode".into(),
+                    },
+                },
+            ),
+        }
+    }
+    let objective = run.objective;
+    let finite_accepted_point = objective.is_finite() && failures.is_empty();
+    let population_prior = match &run.prior {
+        Some(prior) => Some(Box::new(prior.resolved.record(
+            &evaluation.objective_name,
+            run.likelihood_objective(),
+            &prior.resolved.factor_values_at_plan(&model)?,
+        ))),
+        None => None,
+    };
+    let mut boundary_diagnostics = vec![format!(
+        "the SAEM reference stage applied no stationarity test to {}: its value here is one \
+         evaluation at the stage's last iterate, and the stage's own test reads a stochastic \
+         estimate of the marginal score",
+        evaluation.objective_name
+    )];
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
+                &model,
+                population,
+                &stage_policy,
+                &evaluation,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::single_level(
+                &model,
+                &stage_policy,
+                config.marginal_approximation,
+                &evaluation.objective_name,
+                evaluation.failures.len(),
+            ),
+            config.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
+    let block_evaluations = crate::block_evaluations::report(
+        &blocks,
+        crate::conditional_hessian_audit::BlockKind::Subject,
+        population.subjects.len(),
+        &of_population_evaluation(&evaluation),
+        &mut boundary_diagnostics,
+    );
+    let latent_seed =
+        finite_accepted_point.then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
+            effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
+            covariance_factor: model
+                .omega_lower()
+                .map(<[Vec<f64>]>::to_vec)
+                .unwrap_or_default(),
+            subjects: seed_subjects,
+        });
+    let mut scales: Vec<f64> = driver
+        .chains
+        .iter()
+        .flatten()
+        .map(|chain| chain.walk_scale)
+        .collect();
+    scales.sort_by(f64::total_cmp);
+    let random_walk_scale = if scales.is_empty() {
+        [0.0; 3]
+    } else {
+        [
+            scales[0],
+            scales[scales.len() / 2],
+            scales[scales.len() - 1],
+        ]
+    };
+    let failed_proposals = population
+        .subjects
+        .iter()
+        .zip(&driver.chains)
+        .filter_map(|(subject, chains)| {
+            chains
+                .iter()
+                .find_map(|chain| chain.first_failure.clone())
+                .map(|message| (subject.subject.clone(), message))
+        })
+        .collect();
+    let decompositions = std::mem::take(&mut run.decompositions);
+    let objective_decomposition = Some(Box::new(
+        decompositions.finish(
+            &evaluation.objective_name,
+            crate::objective_trace::TraceKind::ExpectationMaximization,
+            crate::objective_trace::single_level_point(
+                &evaluation,
+                population_prior
+                    .as_ref()
+                    .map(|record| record.components.population_prior),
+                true,
+            ),
+        ),
+    ));
+    Ok(SaemFitResult {
+        objective_decomposition,
+        objective_name: SAEM_OBJECTIVE.into(),
+        evaluator: evaluation.objective_name.clone(),
+        surrogate: CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE.into(),
+        optimizer: OptimizerKind::Saem.name().into(),
+        metric: "none: stochastic-approximation averages of the chains' moments, a moment update \
+                 of Omega, a GLS of the mu-referenced population parameters, and the surrogate's \
+                 exact Hessian in its trust region"
+            .into(),
+        rules,
+        model: model.model.clone(),
+        objective,
+        converged: stop.converged(),
+        stop,
+        finite_accepted_point,
+        total_subjects: population.subjects.len(),
+        failures,
+        parameters: theta_parameter_names(&model),
+        iterations: driver.trace,
+        chains: SaemChainSummary {
+            chains_per_subject: driver.rules.chains,
+            proposals: driver.proposals,
+            random_walk_scale,
+            failed_proposals,
+        },
+        stationarity,
+        mu_reference: model.mu_reference.clone(),
+        regressed_coefficients: driver
+            .design
+            .regressed
+            .iter()
+            .map(|c| c.0.clone())
+            .collect(),
+        unregressed_coefficients: driver
+            .design
+            .not_regressed
+            .iter()
+            .map(|(c, why)| (c.0.clone(), why.clone()))
+            .collect(),
+        conditional_hessian_audit,
+        block_evaluations,
+        boundary_diagnostics,
+        laplace_evaluations,
+        surrogate_evaluations: driver.surrogate_evaluations,
+        latent_seed,
+        held: model.held_parameter_request(),
+        execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
+        population_prior,
+    })
+}

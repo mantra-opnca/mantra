@@ -451,3 +451,32 @@ pub(crate) fn joint_norm(coordinates: &JointCoordinates) -> f64 {
 pub(crate) fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
     a.dot(b)
 }
+
+/// The largest change from `from` to `to`, coordinate by coordinate in chart units; a coordinate
+/// with no unit of its own (a `real` fixed effect) relative to its own size.
+pub(crate) fn chart_change(from: &ExecutableModelPlan, to: &ExecutableModelPlan) -> Result<f64> {
+    let a = crate::read_coordinates(from)?.to_theta_order_vec();
+    let b = crate::read_coordinates(to)?.to_theta_order_vec();
+    let units = crate::chart_units::laplace_closure_chart_units(from)?;
+    let mut largest = 0.0f64;
+    for (i, (x, y)) in a.iter().zip(&b).enumerate() {
+        let delta = (y - x).abs();
+        let change = match units
+            .get(i)
+            .copied()
+            .unwrap_or(crate::chart_units::ChartUnit::ONE)
+        {
+            crate::chart_units::ChartUnit::Scale { squared } => delta / squared.sqrt(),
+            crate::chart_units::ChartUnit::OwnEntry => {
+                let size = x.abs().max(y.abs());
+                if size > 0.0 {
+                    delta / size
+                } else {
+                    0.0
+                }
+            }
+        };
+        largest = largest.max(change);
+    }
+    Ok(largest)
+}

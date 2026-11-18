@@ -88,7 +88,8 @@ pub fn check_model_events_fit(
         | OptimizerKind::CmaEs
         | OptimizerKind::Multistart
         | OptimizerKind::FullFisherRaoTrustRegion
-        | OptimizerKind::IterativeTwoStage => {}
+        | OptimizerKind::IterativeTwoStage
+        | OptimizerKind::Saem => {}
     }
     match config.marginal_approximation.kind() {
         ApproximationKind::Laplace
@@ -100,7 +101,8 @@ pub fn check_model_events_fit(
         | PopulationObjective::FirstOrderGaussianContinuous { .. }
         | PopulationObjective::FirstOrderConditionalGaussianContinuous { .. }
         | PopulationObjective::PriorMomentGaussianContinuous { .. }
-        | PopulationObjective::IterativeTwoStageGaussian => {}
+        | PopulationObjective::IterativeTwoStageGaussian
+        | PopulationObjective::StochasticApproximationEm => {}
     }
     // A population search, a population prior and the saddle audit read the objective and its
     // derivatives as any fit does.

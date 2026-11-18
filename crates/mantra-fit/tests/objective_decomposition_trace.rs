@@ -139,6 +139,7 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                 OptimizerKind::IterativeTwoStage,
                 "an expectation-maximization stage",
             ),
+            (OptimizerKind::Saem, "an expectation-maximization stage"),
         ],
     )
     .unwrap();

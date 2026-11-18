@@ -115,6 +115,8 @@ pub enum StagePayload {
     FirstOrderGaussian(Box<FirstOrderFitResult>),
     /// An iterative two-stage recovery stage (issue #307).
     IterativeTwoStage(Box<IterativeTwoStageFitResult>),
+    /// A SAEM reference stage (issue #54).
+    Saem(Box<crate::SaemFitResult>),
     /// A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level
     /// plan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as
     /// `mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.
@@ -236,6 +238,7 @@ impl StageResult {
             StagePayload::MarginalFit(fit) => Some(fit),
             StagePayload::FirstOrderGaussian(_)
             | StagePayload::IterativeTwoStage(_)
+            | StagePayload::Saem(_)
             | StagePayload::StructuredFit(_) => None,
         }
     }
@@ -270,6 +273,14 @@ impl StageResult {
     pub fn first_order(&self) -> Option<&FirstOrderFitResult> {
         match &self.payload {
             StagePayload::FirstOrderGaussian(fit) => Some(fit),
+            _ => None,
+        }
+    }
+
+    /// The SAEM reference stage this is, if it is one.
+    pub fn saem(&self) -> Option<&crate::SaemFitResult> {
+        match &self.payload {
+            StagePayload::Saem(fit) => Some(fit),
             _ => None,
         }
     }
@@ -410,6 +421,46 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 terminal_reason: fit.stop.name().into(),
                 finite_accepted_point: fit.finite_accepted_point,
                 // The stage's iterates are scored by its evaluator, `LaplaceContinuous`.
+                standing: StageStanding {
+                    objective: fit.objective,
+                    total_subjects: fit.total_subjects,
+                    failed_subjects: fit.failures.len(),
+                    groups: None,
+                },
+                boundary_diagnostics: fit.boundary_diagnostics.clone(),
+                execution: fit.execution,
+                cost: StageCost {
+                    iterations: fit.iterations.len(),
+                    objective_evaluations: fit.laplace_evaluations as u64,
+                    gradient_evaluations: 0,
+                    wall_seconds,
+                },
+                latent_seed: fit.latent_seed.as_ref().map(|seed| LatentSeed {
+                    coordinates: "prior_whitened".into(),
+                    effects: seed.effects.clone(),
+                    source_covariance_factor: seed.covariance_factor.clone(),
+                    subjects: seed.subjects.clone(),
+                }),
+            }
+        }
+        StagePayload::Saem(fit) => {
+            let (active, held) = identities(&fit.model, fit.held.as_ref());
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: fit.objective_name.clone(),
+                population_objective: PopulationObjective::StochasticApproximationEm,
+                optimizer: fit.optimizer.clone(),
+                metric: fit.metric.clone(),
+                model: fit.model.clone(),
+                active,
+                held,
+                source_chart: "the marginal fitters' joint chart (log/identity/square fixed \
+                               effects, log residual scales, log-Cholesky covariances)"
+                    .into(),
+                converged: fit.converged,
+                terminal_reason: fit.stop.name().into(),
+                finite_accepted_point: fit.finite_accepted_point,
+                // The stage's last iterate is scored once by its evaluator.
                 standing: StageStanding {
                     objective: fit.objective,
                     total_subjects: fit.total_subjects,
@@ -578,6 +629,9 @@ pub fn fit_stage_with(
         )),
         ObjectiveSupport::IterativeTwoStageGaussian => StagePayload::IterativeTwoStage(Box::new(
             crate::fit_iterative_two_stage(initial, population, policy, config)?,
+        )),
+        ObjectiveSupport::StochasticApproximationEm => StagePayload::Saem(Box::new(
+            crate::fit_saem(initial, population, policy, config)?,
         )),
     };
     Ok(StageResult::new(

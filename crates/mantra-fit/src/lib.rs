@@ -65,6 +65,7 @@ mod result;
 mod rtr;
 pub mod rtr_core;
 mod run_context;
+pub mod saem;
 pub use run_context::validate_population_size;
 pub mod saddle_audit;
 mod simulate_occasion_uncertainty;
@@ -124,6 +125,10 @@ pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
 #[doc(hidden)]
 pub use rtr::fit_rtr_block_diagonal_masked_experimental;
+pub use saem::{
+    fit_saem, SaemChainSummary, SaemFitResult, SaemIteration, SaemPhase, SaemPolicy,
+    SaemStationarity, SaemStop, SAEM_OBJECTIVE,
+};
 pub use simulate_occasion_uncertainty::{
     simulate_occasion_population_with_uncertainty_report, OccasionUncertaintySimulationConfig,
     OccasionUncertaintySimulationReport, OccasionUncertaintySimulationSource,

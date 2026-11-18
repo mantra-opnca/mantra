@@ -59,6 +59,12 @@ pub enum PopulationObjective {
     /// every iterate is evaluated by `LaplaceContinuous`. Not `LaplaceContinuous`, not FOCE/FOCEI,
     /// not NONMEM's ITS. Only [`OptimizerKind::IterativeTwoStage`] runs it.
     IterativeTwoStageGaussian,
+    /// The SAEM reference stage (issue #54, `docs/saem.md`): stochastic-approximation EM, its
+    /// E-step Metropolis-Hastings chains on each subject's conditional distribution, its M-step
+    /// the shared one. It targets the marginal likelihood without computing it; its final iterate
+    /// is scored once by the declared evaluator. A reference pathway, not another tool's SAEM.
+    /// Only [`OptimizerKind::Saem`] runs it.
+    StochasticApproximationEm,
 }
 
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
@@ -90,7 +96,9 @@ impl PopulationObjective {
             Self::PriorMomentGaussianContinuous { rule, information } => {
                 Some((GaussianLaw::PriorMoment(rule), information))
             }
-            Self::MarginalIntegral | Self::IterativeTwoStageGaussian => None,
+            Self::MarginalIntegral
+            | Self::IterativeTwoStageGaussian
+            | Self::StochasticApproximationEm => None,
         }
     }
 
@@ -122,6 +130,11 @@ impl PopulationObjective {
         *self == Self::IterativeTwoStageGaussian
     }
 
+    /// Whether the objective is the SAEM reference stage's (issue #54).
+    pub fn is_saem(&self) -> bool {
+        *self == Self::StochasticApproximationEm
+    }
+
     /// The objective's name as a result reports it; the marginal integral's is its
     /// approximation's.
     pub fn name(&self, config: &FitConfig) -> String {
@@ -139,6 +152,7 @@ impl PopulationObjective {
             Self::IterativeTwoStageGaussian => {
                 crate::iterative_two_stage::ITERATIVE_TWO_STAGE_OBJECTIVE.into()
             }
+            Self::StochasticApproximationEm => crate::saem::SAEM_OBJECTIVE.into(),
         }
     }
 }
@@ -299,7 +313,9 @@ pub(crate) fn validate_population_objective(
 ) -> Result<()> {
     let first_order = config.population_objective.first_order().is_some();
     let iterative = config.population_objective.is_iterative_two_stage();
+    let saem = config.population_objective.is_saem();
     let support = optimizer.spec().objective;
+    let fits_saem = support == crate::ObjectiveSupport::StochasticApproximationEm;
     let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
     let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
@@ -309,6 +325,8 @@ pub(crate) fn validate_population_objective(
             optimizer.name(),
             if fits_iterative {
                 "the IterativeTwoStageGaussian stage"
+            } else if fits_saem {
+                "the StochasticApproximationEm stage"
             } else {
                 "the subject-marginal integral"
             },
@@ -339,6 +357,25 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
+    if saem && !fits_saem {
+        return Err(MantraError::Validation(format!(
+            "{} does not run the StochasticApproximationEm stage, which only saem does (issue #54)",
+            optimizer.name()
+        )));
+    }
+    if fits_saem && !saem {
+        return Err(MantraError::Validation(format!(
+            "{} runs the StochasticApproximationEm stage; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             stochastic-approximation-em`) (issue #54)",
+            optimizer.name()
+        )));
+    }
+    if !saem && config.saem.is_some() {
+        return Err(MantraError::Validation(
+            "saem rules are read only by the SAEM reference stage (saem, issue #54)".into(),
+        ));
+    }
     if !first_order && config.fisher_rao.is_some() {
         return Err(MantraError::Validation(
             "fisher_rao rules are read only by the first-order recovery step \
@@ -353,7 +390,7 @@ pub(crate) fn validate_population_objective(
                 .into(),
         ));
     }
-    if !first_order && !iterative {
+    if !first_order && !iterative && !saem {
         return Ok(());
     }
     let mut ignored = Vec::new();
@@ -393,7 +430,7 @@ pub(crate) fn validate_population_objective(
         }
         _ => {}
     }
-    if iterative && config.stopping.conditional_hessian_stop_below.is_some() {
+    if (iterative || saem) && config.stopping.conditional_hessian_stop_below.is_some() {
         ignored.push(
             "conditional_hessian_stop_below (the stage audits its Laplace blocks at the point it \
              reports, with no per-iteration stop)",
@@ -419,6 +456,13 @@ pub(crate) fn validate_population_objective(
                     ignored.join(", ")
                 ),
             }
+        } else if saem {
+            format!(
+                "the StochasticApproximationEm stage samples each subject's conditional \
+                 distribution and its M-step takes no metric, so {} would have no effect (issue \
+                 #54)",
+                ignored.join(", ")
+            )
         } else {
             format!(
                 "the IterativeTwoStageGaussian stage's E-step is the LaplaceContinuous evaluation \
@@ -431,6 +475,9 @@ pub(crate) fn validate_population_objective(
         rules.validate()?;
     }
     if let Some(rules) = &config.iterative_two_stage {
+        rules.validate()?;
+    }
+    if let Some(rules) = &config.saem {
         rules.validate()?;
     }
     Ok(())

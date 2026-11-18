@@ -87,6 +87,10 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 OptimizerKind::IterativeTwoStage,
                 "a recovery stage whose result is a stage result, not a marginal fit (issue #307)",
             ),
+            (
+                OptimizerKind::Saem,
+                "a reference stage whose result is a stage result, not a marginal fit (issue #54)",
+            ),
         ],
     )
     .expect("every optimizer is covered");

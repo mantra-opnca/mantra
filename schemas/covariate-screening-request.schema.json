@@ -620,6 +620,11 @@
           "const": "iterative-two-stage",
           "description": "The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian\nE-step at each subject's conditional mode, a moment update of Omega and a declared\nsurrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`\nstage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.",
           "type": "string"
+        },
+        {
+          "const": "saem",
+          "description": "The SAEM reference stage (issue #54): stochastic-approximation EM with Metropolis-Hastings\nchains on each subject's conditional distribution and the shared EM M-step. Opt-in only, a\nreference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
         }
       ]
     },

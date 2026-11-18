@@ -6,101 +6,27 @@
 
 use std::collections::BTreeMap;
 
-use mantra_data::{EventKind, SegmentedPopulation};
+use mantra_data::SegmentedPopulation;
 use mantra_engine::{solve_cholesky_forward_substitution, PopulationEvaluation};
 use mantra_information::block_evaluations::{of_population_evaluation, BlockEvaluations};
-use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
-use mantra_model::{
-    ExecutableModelPlan, LikelihoodFamily, ResidualError, RuntimePolicy, SemanticId,
-};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{Result, SubjectId};
 
 use super::result::{
     IterativeTwoStageFitResult, IterativeTwoStageIteration, IterativeTwoStageLatentSeed,
     IterativeTwoStageStop,
 };
 use super::{FailedSubjectPolicy, IterativeTwoStagePolicy, ITERATIVE_TWO_STAGE_OBJECTIVE};
-use crate::chart_units::{laplace_closure_chart_units, ChartUnit};
 use crate::episode::{EpisodeDriver, EpisodeEnd, EpisodeStop};
 use crate::expectation_maximization::{
-    ConditionalSurrogate, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
-    SufficientStatistics, SurrogateCoordinate, SurrogatePoint,
-    CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
+    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
-use crate::rtr_core::{minimize_on_manifold, RtrCoreConfig};
 use crate::run_context::FitRunContext;
-use crate::{read_coordinates, FitConfig, OptimizerKind};
+use crate::{FitConfig, OptimizerKind};
 
 const ENTRY_POINT: &str = "fit_iterative_two_stage";
 const WHAT: &str = "the iterative two-stage stage (issue #307)";
-
-/// Refuses, by name, every plan and population the first release has no M-step for.
-fn refuse_unsupported(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Result<()> {
-    mantra_engine::reject_population_mixture_for_fitting(plan, WHAT)?;
-    mantra_engine::reject_occasion_level_random_effects(plan, WHAT)?;
-    mantra_engine::reject_group_level_random_effects(plan, WHAT)?;
-    mantra_engine::reject_iov_lumped(plan, WHAT)?;
-    mantra_engine::reject_frem_covariate_density(plan, WHAT)?;
-    mantra_engine::reject_non_subject_residual_effect_bindings(plan, WHAT)?;
-    mantra_engine::reject_free_omega_sigma_reads(plan, WHAT)?;
-    if plan.uses_observed_lag() {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: an observed-lag likelihood has no derived M-step"
-        )));
-    }
-    if plan.chart_scale.is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: a plan on a scaled chart has no derived M-step"
-        )));
-    }
-    if plan.omega_held.iter().any(|group| group.zero) {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: a held-zero random effect has no whitened conditional mode to read"
-        )));
-    }
-    for endpoint in 0..plan.endpoint_count() {
-        if let ResidualError::Custom(custom) = plan.endpoint_residual(endpoint) {
-            let refused = match custom.family {
-                LikelihoodFamily::Poisson
-                | LikelihoodFamily::NegativeBinomial
-                | LikelihoodFamily::BernoulliLogit
-                | LikelihoodFamily::ExponentialTte
-                | LikelihoodFamily::MixedLikelihood
-                | LikelihoodFamily::ObservedLagLikelihood
-                | LikelihoodFamily::HiddenMarkovLikelihood => true,
-                LikelihoodFamily::Distribution(family) => family.is_discrete(),
-                LikelihoodFamily::UserDefined => false,
-            };
-            if refused {
-                return Err(MantraError::Unsupported(format!(
-                    "{WHAT}: endpoint {} has a {} likelihood; the first release covers continuous \
-                     likelihoods only",
-                    plan.model.endpoints[endpoint].id.0,
-                    custom.family.name()
-                )));
-            }
-        }
-    }
-    for subject in &population.subjects {
-        for record in &subject.events {
-            let censored = match &record.event {
-                EventKind::CensoredObservation { .. } => true,
-                EventKind::AggregateObservation { lloq, uloq, .. } => {
-                    lloq.is_some() || uloq.is_some()
-                }
-                _ => false,
-            };
-            if censored {
-                return Err(MantraError::Unsupported(format!(
-                    "{WHAT}: subject {} has a censored record (source row {}); a censored \
-                     contribution has no derived M-step",
-                    subject.subject.0, record.source_row
-                )));
-            }
-        }
-    }
-    Ok(())
-}
 
 /// A subject's last good Gaussian, basis-free, for `carry_previous`.
 #[derive(Debug, Clone)]
@@ -183,31 +109,6 @@ fn failure_of(subject: &SubjectId, evaluation: &PopulationEvaluation) -> Subject
     }
 }
 
-/// The largest change from `from` to `to`, coordinate by coordinate in chart units; a coordinate
-/// with no unit of its own (a `real` fixed effect) relative to its own size.
-fn chart_change(from: &ExecutableModelPlan, to: &ExecutableModelPlan) -> Result<f64> {
-    let a = read_coordinates(from)?.to_theta_order_vec();
-    let b = read_coordinates(to)?.to_theta_order_vec();
-    let units = laplace_closure_chart_units(from)?;
-    let mut largest = 0.0f64;
-    for (i, (x, y)) in a.iter().zip(&b).enumerate() {
-        let delta = (y - x).abs();
-        let change = match units.get(i).copied().unwrap_or(ChartUnit::ONE) {
-            ChartUnit::Scale { squared } => delta / squared.sqrt(),
-            ChartUnit::OwnEntry => {
-                let size = x.abs().max(y.abs());
-                if size > 0.0 {
-                    delta / size
-                } else {
-                    0.0
-                }
-            }
-        };
-        largest = largest.max(change);
-    }
-    Ok(largest)
-}
-
 impl Driver<'_> {
     fn record_current(&mut self) {
         if !self.current_recorded {
@@ -280,42 +181,6 @@ impl Driver<'_> {
             }
         }
         Ok((sets, failed, carried))
-    }
-
-    /// The surrogate's coordinates: every free fixed effect the closed form did not move, every
-    /// free residual parameter.
-    fn surrogate_coordinates(
-        plan: &ExecutableModelPlan,
-        moved: &[(SemanticId, f64)],
-    ) -> Vec<SurrogateCoordinate> {
-        let p = plan.fixed_parameter_ids.len();
-        let mut coordinates = Vec::new();
-        for (position, id) in plan.free_fixed_parameter_ids().into_iter().enumerate() {
-            if moved.iter().any(|(m, _)| *m == id) {
-                continue;
-            }
-            let joint = plan
-                .fixed_parameter_ids
-                .iter()
-                .position(|f| *f == id)
-                .expect("a free fixed effect is a fixed effect");
-            coordinates.push(SurrogateCoordinate {
-                id,
-                residual: false,
-                free_position: position,
-                joint,
-            });
-        }
-        let residual_ids = plan.residual_parameter_ids();
-        for (position, index) in plan.free_residual_indices().into_iter().enumerate() {
-            coordinates.push(SurrogateCoordinate {
-                id: residual_ids[index].clone(),
-                residual: true,
-                free_position: position,
-                joint: p + index,
-            });
-        }
-        coordinates
     }
 
     /// One iteration from the run's current point. `Some(stop)` ends the episode.
@@ -408,46 +273,30 @@ impl Driver<'_> {
                 return Ok(Some(IterativeTwoStageStop::MStepFailed));
             }
         };
-        let coordinates = Self::surrogate_coordinates(&base, &closed.values);
-        let maximized = if coordinates.is_empty() {
-            base
-        } else {
-            let mut surrogate =
-                ConditionalSurrogate::new(base, self.population, self.policy, points, coordinates)?
-                    .with_population_prior(self.run.prior.as_ref().map(|prior| &prior.bound));
-            let start = surrogate.start();
-            let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
-                dimension: start.len(),
-            }]);
-            let point = ProductPoint::from_coordinates(&manifold, &start)?;
-            let core = RtrCoreConfig {
-                max_iterations: self.rules.conditional_maximization_steps,
-                gradient_tolerance: self.config.gradient_tolerance,
-                ..RtrCoreConfig::default()
-            };
-            let outcome = minimize_on_manifold(&manifold, &mut surrogate, &point, &core)?;
-            self.surrogate_evaluations += surrogate.evaluations;
-            record.surrogate_before = Some(
-                outcome
-                    .iterations
-                    .first()
-                    .map_or(outcome.value, |first| first.value),
-            );
-            record.surrogate_after = Some(outcome.value);
-            record.surrogate_iterations = outcome.iterations.len();
-            record.surrogate_stop = Some(format!("{:?}", outcome.reason));
-            if outcome.reason == crate::rtr_core::RtrCoreReason::InfeasibleStart {
-                record.refusal = outcome.detail.clone();
+        let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
+            base,
+            self.population,
+            self.policy,
+            points,
+            &closed.values,
+            self.run.prior.as_ref().map(|prior| &prior.bound),
+            self.rules.conditional_maximization_steps,
+            self.config.gradient_tolerance,
+        )? {
+            Ok(found) => {
+                self.surrogate_evaluations += found.evaluations;
+                record.surrogate_before = found.before;
+                record.surrogate_after = found.after;
+                record.surrogate_iterations = found.iterations;
+                record.surrogate_stop = found.stop;
+                found.plan
+            }
+            Err(detail) => {
+                // The trust region ran no iteration: the trace says where it stood.
+                record.surrogate_stop = Some("InfeasibleStart".into());
+                record.refusal = Some(detail);
                 self.trace.push(record);
                 return Ok(Some(IterativeTwoStageStop::MStepFailed));
-            }
-            match surrogate.plan_at(&outcome.natural) {
-                Ok(plan) => plan,
-                Err(error) => {
-                    record.refusal = Some(crate::result::rejection_detail(&error));
-                    self.trace.push(record);
-                    return Ok(Some(IterativeTwoStageStop::MStepFailed));
-                }
             }
         };
         let candidate = match maximized.with_free_omega_factor(&closed.free_factor) {
@@ -463,7 +312,7 @@ impl Driver<'_> {
             self.trace.push(record);
             return Ok(Some(IterativeTwoStageStop::CovariancePivotFloor));
         }
-        let change = chart_change(&model, &candidate)?;
+        let change = crate::chart::chart_change(&model, &candidate)?;
         record.chart_change = Some(change);
         self.laplace_evaluations += 1;
         let trial = match self.run.try_plan(candidate, None) {
@@ -577,7 +426,7 @@ fn fit_in_region(
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
     crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
-    refuse_unsupported(initial, population)?;
+    crate::expectation_maximization::refuse_unsupported(initial, population, WHAT)?;
     let rules = config.iterative_two_stage.clone().unwrap_or_default();
     rules.validate()?;
     let floor = config.covariance_pivot_floor()?;

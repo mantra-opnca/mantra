@@ -1224,6 +1224,12 @@ enum Command {
         seed: u64,
         #[arg(long)]
         matrix_free_check: bool,
+        /// The sampling request of `--kind complete_data_louis` (issue #54, `docs/saem.md`): a
+        /// JSON `LouisRequest` (seed, chains per subject, adapting sweeps, kept draws, kernel
+        /// counts); omitted, the defaults. The report is the Louis information with its Monte
+        /// Carlo error, score and chain diagnostics.
+        #[arg(long)]
+        louis_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1588,6 +1594,11 @@ enum Command {
         /// omitted, the defaults (issue #307).
         #[arg(long)]
         its_request: Option<PathBuf>,
+        /// The SAEM reference stage's declared rules, a JSON `SaemPolicy` (seed, chains,
+        /// kernels, burn-in and averaging schedule, retention, stationarity test); omitted, the
+        /// defaults (issue #54).
+        #[arg(long)]
+        saem_request: Option<PathBuf>,
         /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
         /// factor they are whitened by, by effect id) to start each subject's first mode search
         /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
@@ -2276,6 +2287,13 @@ pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
                  first (`mantra fit-pipeline`, issue #307)",
                 path.display()
             ),
+            fit::stage::StagePayload::Saem(_) => anyhow::bail!(
+                "{} is a StochasticApproximationEm stage result: a reference stage's point, \
+                 scored once by its evaluator and never a marginal fit, with no uncertainty of \
+                 its own; fit a marginal objective from it first (`mantra fit-pipeline`), or \
+                 read its information with `mantra information --louis-request` (issue #54)",
+                path.display()
+            ),
         };
     }
     fit::AnyFitResult::from_json(&bytes)
@@ -2352,13 +2370,15 @@ fn gaussian_law_of(
 }
 /// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
 /// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 5] = [
+const FIT_POPULATION_OBJECTIVES: [&str; 6] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
     FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
     PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG,
     ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG,
+    SAEM_OBJECTIVE_FLAG,
 ];
+const SAEM_OBJECTIVE_FLAG: &str = "stochastic-approximation-em";
 const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
 
 /// The population objective `--population-objective` and `--first-order-information` declare.
@@ -2373,14 +2393,18 @@ fn population_objective_of(
             first_order_information_variant(information),
         ));
     }
-    if objective == ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG {
+    if objective == ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG || objective == SAEM_OBJECTIVE_FLAG {
         anyhow::ensure!(
             information.is_none(),
             "--first-order-information applies only to --population-objective \
              {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG} or \
              {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
         );
-        return Ok(fit::PopulationObjective::IterativeTwoStageGaussian);
+        return Ok(if objective == SAEM_OBJECTIVE_FLAG {
+            fit::PopulationObjective::StochasticApproximationEm
+        } else {
+            fit::PopulationObjective::IterativeTwoStageGaussian
+        });
     }
     anyhow::ensure!(
         information.is_none(),
@@ -6785,6 +6809,7 @@ fn run(
             samples,
             seed,
             matrix_free_check,
+            louis_request,
             output,
             zero_variance: _,
         } => {
@@ -6792,6 +6817,57 @@ fn run(
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let kind = parse_information_kind(&kind)?;
+            anyhow::ensure!(
+                louis_request.is_none() || kind == information::InformationKind::CompleteDataLouis,
+                "--louis-request is read only by --kind complete_data_louis (issue #54)"
+            );
+            if kind == information::InformationKind::CompleteDataLouis {
+                anyhow::ensure!(
+                    !matrix_free_check,
+                    "--matrix-free-check has no matrix-free operator to compare the Louis \
+                     information with (issue #54)"
+                );
+                let request: information::louis::LouisRequest = louis_request
+                    .as_deref()
+                    .map(read_json)
+                    .transpose()?
+                    .unwrap_or_default();
+                let policy = model::RuntimePolicy {
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                let _phase = ctx.progress.phase_with(
+                    "information",
+                    Some("complete_data_louis"),
+                    progress_settings([
+                        ("chains", request.chains.to_string()),
+                        ("draws", request.draws.to_string()),
+                        ("seed", request.seed.to_string()),
+                    ]),
+                );
+                // The latent variable the identity is taken over: the individual parameter
+                // wherever the plan is mu-referenced.
+                let design = fit::expectation_maximization::MuDesign::new(
+                    &plan,
+                    population
+                        .subjects
+                        .iter()
+                        .map(engine::covariates::resolve_subject_covariates)
+                        .collect(),
+                );
+                let centering = fit::expectation_maximization::latent_centering(&plan, &design)
+                    .map_err(anyhow::Error::msg)?;
+                let report = information::louis::complete_data_louis_information(
+                    &plan,
+                    &population,
+                    &policy,
+                    &centering,
+                    &request,
+                )
+                .map_err(anyhow::Error::msg)?;
+                ctx.write_json(&report, output.as_deref())?;
+                return Ok(Exit::Success);
+            }
             // Issue #212: of the declared operators, only the observed Hessian of the population
             // objective differentiates a FREM plan's joint objective; every expected-information
             // operator is of the response model alone.
@@ -7349,6 +7425,7 @@ fn run(
             prior_moment_nodes,
             fisher_rao_request,
             its_request,
+            saem_request,
             latent_seed,
             stage_request,
             population_prior,
@@ -7382,6 +7459,7 @@ fn run(
             let flag_config_is_default = flags.is_default()?
                 && fisher_rao_request.is_none()
                 && its_request.is_none()
+                && saem_request.is_none()
                 && search_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -7399,6 +7477,8 @@ fn run(
                 fisher_rao_request.as_deref().map(read_json).transpose()?;
             let iterative_two_stage: Option<fit::IterativeTwoStagePolicy> =
                 its_request.as_deref().map(read_json).transpose()?;
+            let saem: Option<fit::SaemPolicy> =
+                saem_request.as_deref().map(read_json).transpose()?;
             let latent_seed: Option<fit::stage::LatentSeed> =
                 latent_seed.as_deref().map(read_json).transpose()?;
             let population_prior =
@@ -7460,6 +7540,7 @@ fn run(
                 global_search,
                 fisher_rao,
                 iterative_two_stage,
+                saem,
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),
@@ -7582,8 +7663,11 @@ fn run(
                     .map_err(anyhow::Error::msg)?;
             }
             if !config.population_objective.is_default() {
-                let iterative = config.population_objective.is_iterative_two_stage();
-                let (objective, issue) = if iterative {
+                let saem_stage = config.population_objective.is_saem();
+                let iterative = config.population_objective.is_iterative_two_stage() || saem_stage;
+                let (objective, issue) = if saem_stage {
+                    ("a StochasticApproximationEm".to_string(), "#54")
+                } else if iterative {
                     ("an IterativeTwoStageGaussian".to_string(), "#307")
                 } else {
                     (
@@ -7693,6 +7777,16 @@ fn run(
                                 "failures.json",
                                 "first_order_subject_failures",
                                 serde_json::to_vec_pretty(&fo.evaluation.failures)?,
+                            );
+                        }
+                    }
+                    if let Some(saem) = stage.saem() {
+                        if !saem.failures.is_empty() {
+                            builder = builder.with_artifact(
+                                "failures",
+                                "failures.json",
+                                "saem_subject_failures",
+                                serde_json::to_vec_pretty(&saem.failures)?,
                             );
                         }
                     }

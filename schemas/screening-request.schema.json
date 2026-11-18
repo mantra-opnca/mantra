@@ -5494,6 +5494,11 @@
             "prior_moment_gaussian_fisher_rao"
           ],
           "type": "object"
+        },
+        {
+          "const": "complete_data_louis",
+          "description": "The observed information of the exact marginal likelihood by Louis' identity (issue #54,\n`louis`): the conditional expectation of the complete-data Hessian less the conditional\ncovariance of the complete-data score, both by Metropolis-Hastings draws of each subject's\nrandom effects given its records. No Laplace approximation enters; the estimate is\nstochastic and carries its seed, draw counts and Monte Carlo error. It needs a declared\nsampling request, so the generic dispatcher refuses it; `louis::\ncomplete_data_louis_information` evaluates it.",
+          "type": "string"
         }
       ]
     },
@@ -7293,11 +7298,54 @@
       ]
     },
     "MetricOperator": {
-      "enum": [
-        "full_observed_laplace_hessian",
-        "expected_block_product_information"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "full_observed_laplace_hessian",
+            "expected_block_product_information"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Louis information (issue #54, `docs/saem.md`): the exact marginal likelihood's\nobserved information by Louis' identity over Metropolis-Hastings draws of each subject's\nrandom effects, with the default kernels. Opt-in, single-level plans; a report built on it\nis never qualified (its metric is known to Monte Carlo error only), and the dOFV test and\nconnection-aware draws refuse it by name.",
+          "properties": {
+            "complete_data_louis_information": {
+              "properties": {
+                "burn_in_sweeps": {
+                  "default": 200,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "chains": {
+                  "default": 4,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "draws": {
+                  "default": 500,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "seed": {
+                  "default": 20260054,
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "complete_data_louis_information"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "MetricRegularization": {
       "oneOf": [
@@ -9320,6 +9368,11 @@
         {
           "const": "iterative-two-stage",
           "description": "The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian\nE-step at each subject's conditional mode, a moment update of Omega and a declared\nsurrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`\nstage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "saem",
+          "description": "The SAEM reference stage (issue #54): stochastic-approximation EM with Metropolis-Hastings\nchains on each subject's conditional distribution and the shared EM M-step. Opt-in only, a\nreference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
           "type": "string"
         }
       ]

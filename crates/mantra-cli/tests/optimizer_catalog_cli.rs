@@ -43,6 +43,13 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
         Ok(OptimizerKind::IterativeTwoStage) => {
             vec!["--population-objective", "iterative-two-stage-gaussian"]
         }
+        // And the SAEM reference stage (issue #54), on a schedule short enough for a probe.
+        Ok(OptimizerKind::Saem) => vec![
+            "--population-objective",
+            "stochastic-approximation-em",
+            "--saem-request",
+            "crates/mantra-cli/tests/fixtures/probe_saem.json",
+        ],
         _ => Vec::new(),
     }
 }

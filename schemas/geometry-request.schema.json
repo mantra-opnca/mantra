@@ -260,6 +260,11 @@
             "prior_moment_gaussian_fisher_rao"
           ],
           "type": "object"
+        },
+        {
+          "const": "complete_data_louis",
+          "description": "The observed information of the exact marginal likelihood by Louis' identity (issue #54,\n`louis`): the conditional expectation of the complete-data Hessian less the conditional\ncovariance of the complete-data score, both by Metropolis-Hastings draws of each subject's\nrandom effects given its records. No Laplace approximation enters; the estimate is\nstochastic and carries its seed, draw counts and Monte Carlo error. It needs a declared\nsampling request, so the generic dispatcher refuses it; `louis::\ncomplete_data_louis_information` evaluates it.",
+          "type": "string"
         }
       ]
     },

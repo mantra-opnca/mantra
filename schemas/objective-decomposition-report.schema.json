@@ -391,6 +391,7 @@
         "first_order_evaluation",
         "fit_result",
         "iterative_two_stage_result",
+        "saem_result",
         "stage_result",
         "pipeline_result"
       ],

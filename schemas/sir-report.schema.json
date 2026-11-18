@@ -395,6 +395,47 @@
           "const": "observed_expected_curvature_hessian",
           "description": "The realized-data observed Hessian of the `LaplaceExpectedCurvatureContinuous` population\nobjective (issue #222). Never the Laplace curvature: a field built for such a fit reports\nthis kind.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observed information of the exact marginal likelihood by Louis' identity (issue #54,\n`mantra_information::louis`): a stochastic estimate over the declared chains, with the\ndefault kernels. Never a Laplace curvature, and never qualified: its spectrum is known to\nMonte Carlo error only.",
+          "properties": {
+            "complete_data_louis": {
+              "properties": {
+                "burn_in_sweeps": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "chains": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "draws": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "seed": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "seed",
+                "chains",
+                "burn_in_sweeps",
+                "draws"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "complete_data_louis"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -710,11 +751,54 @@
       "type": "object"
     },
     "MetricOperator": {
-      "enum": [
-        "full_observed_laplace_hessian",
-        "expected_block_product_information"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "full_observed_laplace_hessian",
+            "expected_block_product_information"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Louis information (issue #54, `docs/saem.md`): the exact marginal likelihood's\nobserved information by Louis' identity over Metropolis-Hastings draws of each subject's\nrandom effects, with the default kernels. Opt-in, single-level plans; a report built on it\nis never qualified (its metric is known to Monte Carlo error only), and the dOFV test and\nconnection-aware draws refuse it by name.",
+          "properties": {
+            "complete_data_louis_information": {
+              "properties": {
+                "burn_in_sweeps": {
+                  "default": 200,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "chains": {
+                  "default": 4,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "draws": {
+                  "default": 500,
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "seed": {
+                  "default": 20260054,
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "complete_data_louis_information"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "MetricOutcome": {
       "description": "What became of the selected metric at the fitted point.",

@@ -48,6 +48,41 @@ pub enum MetricOperator {
     #[default]
     FullObservedLaplaceHessian,
     ExpectedBlockProductInformation,
+    /// The Louis information (issue #54, `docs/saem.md`): the exact marginal likelihood's
+    /// observed information by Louis' identity over Metropolis-Hastings draws of each subject's
+    /// random effects, with the default kernels. Opt-in, single-level plans; a report built on it
+    /// is never qualified (its metric is known to Monte Carlo error only), and the dOFV test and
+    /// connection-aware draws refuse it by name.
+    CompleteDataLouisInformation {
+        #[serde(default = "default_louis_seed")]
+        seed: u64,
+        #[serde(default = "default_louis_chains")]
+        chains: usize,
+        #[serde(default = "default_louis_burn_in_sweeps")]
+        burn_in_sweeps: usize,
+        #[serde(default = "default_louis_draws")]
+        draws: usize,
+    },
+}
+
+fn default_louis_seed() -> u64 {
+    mantra_information::louis::LouisRequest::default().seed
+}
+fn default_louis_chains() -> usize {
+    mantra_information::louis::LouisRequest::default().chains
+}
+fn default_louis_burn_in_sweeps() -> usize {
+    mantra_information::louis::LouisRequest::default().burn_in_sweeps
+}
+fn default_louis_draws() -> usize {
+    mantra_information::louis::LouisRequest::default().draws
+}
+
+impl MetricOperator {
+    /// Whether the metric is a Monte Carlo estimate with no exact value to be measured against.
+    pub fn is_monte_carlo(self) -> bool {
+        matches!(self, Self::CompleteDataLouisInformation { .. })
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -178,6 +213,41 @@ impl ParameterUncertaintyRequest {
             return Err(MantraError::Validation(
                 "the geometry uncertainty request supports only provider `geometry`; SIR has its own request (`mantra sir`)".into(),
             ));
+        }
+        if let MetricOperator::CompleteDataLouisInformation {
+            seed,
+            chains,
+            burn_in_sweeps,
+            draws,
+        } = self.metric_operator
+        {
+            mantra_information::louis::LouisRequest {
+                seed,
+                chains,
+                burn_in_sweeps,
+                draws,
+                ..mantra_information::louis::LouisRequest::default()
+            }
+            .validate()?;
+            if self.d_ofv.is_some() {
+                return Err(MantraError::Validation(
+                    "the dOFV test reads draws against the fit's own marginal approximation; a \
+                     Louis information is the exact marginal likelihood's, known to Monte Carlo \
+                     error, and the test is not calibrated for the pair (issue #54)"
+                        .into(),
+                ));
+            }
+            if self
+                .draws
+                .as_ref()
+                .is_some_and(|draws| draws.construction == DrawConstruction::ConnectionAware)
+            {
+                return Err(MantraError::Validation(
+                    "connection-aware draws differentiate the metric along the chart; a Louis \
+                     information is a Monte Carlo estimate with no derivative to take (issue #54)"
+                        .into(),
+                ));
+            }
         }
         validate_regularization_and_draws(
             self.finite_difference_step,
@@ -616,6 +686,17 @@ fn metric_kind(operator: MetricOperator) -> ExperimentalMetricKind {
         MetricOperator::ExpectedBlockProductInformation => {
             ExperimentalMetricKind::ExpectedBlockProduct
         }
+        MetricOperator::CompleteDataLouisInformation {
+            seed,
+            chains,
+            burn_in_sweeps,
+            draws,
+        } => ExperimentalMetricKind::CompleteDataLouis {
+            seed,
+            chains,
+            burn_in_sweeps,
+            draws,
+        },
     }
 }
 
@@ -1246,20 +1327,37 @@ pub fn estimate_parameter_uncertainty(
         .map_or(spectrum.outcome, |posterior| {
             posterior.metric_spectrum.outcome
         });
-    let qualified = qualified(
-        fit_qualified,
-        qualifying_outcome,
-        draw_qualification.as_ref(),
-        d_ofv.as_ref(),
-    );
+    // A Monte Carlo metric (issue #54) qualifies nothing: its spectrum is an estimate's.
+    let monte_carlo = request.metric_operator.is_monte_carlo();
+    let qualified = !monte_carlo
+        && qualified(
+            fit_qualified,
+            qualifying_outcome,
+            draw_qualification.as_ref(),
+            d_ofv.as_ref(),
+        );
     let block_evaluations = draw_phase.block_evaluations(field.block_kind());
-    let diagnostics = unqualified_diagnostics(
+    let mut diagnostics = unqualified_diagnostics(
         qualified,
         "parameter_uncertainty_unqualified",
         "parameter uncertainty did not satisfy every enabled fit, metric, draw, and dOFV qualification condition",
         &spectrum,
         block_evaluations.as_ref(),
     );
+    if monte_carlo {
+        diagnostics.push(Diagnostic {
+            code: "metric_monte_carlo".into(),
+            status: Status::Warning,
+            message: format!(
+                "the metric is the {}: a stochastic estimate, so its spectrum, its covariance \
+                 and everything read from them carry Monte Carlo error that this report does not \
+                 propagate; `mantra information --kind complete_data_louis` reports that error \
+                 entry by entry",
+                field.operator_label()
+            ),
+            context: std::collections::BTreeMap::new(),
+        });
+    }
     let metric_provenance = field.provenance()?;
     let matrices = matrix_summaries(
         coordinate_names,
