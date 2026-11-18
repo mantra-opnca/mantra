@@ -34,14 +34,15 @@ use mantra_engine::conditional_sampler::{
     batch_means_error, split_r_hat, subject_whitening, ConditionalChain, SweepKey, SweepSettings,
     KERNELS,
 };
+use mantra_engine::importance_sampling::ImportanceProposal;
 use mantra_fit::expectation_maximization::{latent_centering, MuDesign};
 use mantra_fit::pipeline::{
     run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageRequest,
     FIT_PIPELINE_REQUEST_SCHEMA,
 };
 use mantra_fit::{
-    fit_saem, fit_with_optimizer, FitConfig, OptimizerKind, PopulationObjective, SaemFitResult,
-    SaemPolicy,
+    evaluate_importance_sampling, fit_saem, fit_with_optimizer, FitConfig,
+    ImportanceSamplingPolicy, OptimizerKind, PopulationObjective, SaemFitResult, SaemPolicy,
 };
 use mantra_information::louis::{
     complete_data_louis_information, LatentCentering, LouisInformation, LouisRequest,
@@ -107,6 +108,7 @@ fn sampler() -> Value {
     let solver = GenericOdeSolverPolicy::default();
     let (chains, adaptation, draws) = (4usize, 200usize, 1000usize);
     let mut rows = Vec::new();
+    let mut histogram = Value::Null;
     for (index, subject) in population.subjects.iter().enumerate().take(4) {
         let (mean, covariance) = reference_linear_gaussian_posterior(&reference[index], &point);
         let mut series = vec![vec![Vec::new(); chains]; 2];
@@ -137,6 +139,24 @@ fn sampler() -> Value {
                 counts[kernel][0] += chain.counts[kernel].proposed;
                 counts[kernel][1] += chain.counts[kernel].accepted;
             }
+        }
+        if index == 0 {
+            // The first subject's draws of its first effect, binned, beside the exact density's
+            // mean and standard deviation: what the figure draws.
+            let centre = mean[0] - point.theta[0];
+            let spread = covariance[0][0].sqrt();
+            let bins = 40usize;
+            let (low, high) = (centre - 4.0 * spread, centre + 4.0 * spread);
+            let mut counts = vec![0usize; bins];
+            for value in series[0].iter().flatten() {
+                let position = (value - low) / (high - low) * bins as f64;
+                if position >= 0.0 && (position as usize) < bins {
+                    counts[position as usize] += 1;
+                }
+            }
+            histogram = json!({"subject": subject.subject.0, "effect": "ETA_A", "low": low,
+                               "high": high, "counts": counts, "draws": chains * draws,
+                               "exact_mean": centre, "exact_standard_deviation": spread});
         }
         let n = (chains * draws) as f64;
         let means: Vec<f64> = (0..2)
@@ -175,7 +195,8 @@ fn sampler() -> Value {
         }));
     }
     json!({"model": "linear-Gaussian, two effects", "chains": chains,
-           "adapting_sweeps": adaptation, "draws_per_chain": draws, "subjects": rows})
+           "adapting_sweeps": adaptation, "draws_per_chain": draws, "subjects": rows,
+           "histogram": histogram})
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -751,6 +772,270 @@ fn louis_nonlinear(label: &str, config: Config) -> Value {
 }
 
 // ---------------------------------------------------------------------------------------------
+// 5. The importance-sampling evaluation.
+
+fn importance_config(rules: ImportanceSamplingPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+fn agq_objective(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    nodes: usize,
+) -> Vec<f64> {
+    let evaluation = mantra_engine::evaluate_population_with_approximation(
+        plan,
+        population,
+        &RuntimePolicy::default(),
+        MarginalApproximation::AdaptiveGaussHermiteContinuous {
+            nodes_per_dimension: NonZeroUsize::new(nodes).unwrap(),
+            grid_factor: Default::default(),
+        },
+        None,
+        None,
+    )
+    .unwrap();
+    population
+        .subjects
+        .iter()
+        .map(|subject| {
+            evaluation
+                .subjects
+                .iter()
+                .find(|s| s.subject == subject.subject)
+                .unwrap()
+                .laplace_nll
+        })
+        .collect()
+}
+
+fn importance_linear_gaussian() -> Value {
+    let plan = plan_at(LMM_MODEL);
+    let (reference, population) = lmm_data(20);
+    let point = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let exact =
+        -mantra_reference::em::reference_linear_gaussian_marginal_score(&reference, &point).0;
+    let policy = RuntimePolicy::default();
+    let normal = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &policy,
+        &importance_config(ImportanceSamplingPolicy {
+            draws: 50,
+            proposal: ImportanceProposal::Normal,
+            minimum_effective_sample_size: 49.0,
+            ..ImportanceSamplingPolicy::default()
+        }),
+    )
+    .unwrap();
+    let seeds: Vec<Value> = (1..=5u64)
+        .map(|seed| {
+            let result = evaluate_importance_sampling(
+                &plan,
+                &population,
+                &policy,
+                &importance_config(ImportanceSamplingPolicy {
+                    seed,
+                    draws: 2000,
+                    ..ImportanceSamplingPolicy::default()
+                }),
+            )
+            .unwrap();
+            json!({"seed": seed, "objective_minus_exact": result.objective - exact,
+                   "standard_error": result.standard_error,
+                   "expected_bias": result.expected_bias,
+                   "smallest_effective_sample_size": result.smallest_effective_sample_size,
+                   "qualified": result.qualified})
+        })
+        .collect();
+    let bytes = |count: usize| {
+        let result = evaluate_importance_sampling(
+            &plan,
+            &population,
+            &threads(count),
+            &importance_config(ImportanceSamplingPolicy {
+                draws: 100,
+                minimum_effective_sample_size: 1.0,
+                ..ImportanceSamplingPolicy::default()
+            }),
+        )
+        .unwrap();
+        let mut value = serde_json::to_value(&result).unwrap();
+        value.as_object_mut().unwrap().remove("execution");
+        serde_json::to_string(&value).unwrap()
+    };
+    let one = bytes(1);
+    let thread_invariance: Vec<Value> = [2usize, 4, 8]
+        .iter()
+        .map(|&count| json!({"threads": count, "identical_to_one_thread": bytes(count) == one}))
+        .collect();
+    json!({
+        "subjects": population.subjects.len(),
+        "exact_negative_log_likelihood": exact,
+        "exact_posterior_as_proposal": {
+            "draws": 50,
+            "objective_minus_exact": normal.objective - exact,
+            "smallest_effective_sample_size": normal.smallest_effective_sample_size,
+        },
+        "student_t": {"draws": 2000, "degrees_of_freedom": 4.0, "seeds": seeds},
+        "thread_invariance": thread_invariance,
+    })
+}
+
+fn importance_nonlinear(label: &str, config: Config) -> Value {
+    let plan = agq_models::plan(config);
+    let population = agq_models::population(config, &plan);
+    let rules = ImportanceSamplingPolicy {
+        seed: 54,
+        draws: 2000,
+        ..ImportanceSamplingPolicy::default()
+    };
+    let result = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &importance_config(rules.clone()),
+    )
+    .unwrap();
+    let quadrature = agq_objective(&plan, &population, 15);
+    let subjects: Vec<Value> = result
+        .subjects
+        .iter()
+        .zip(&quadrature)
+        .map(|(subject, agq)| {
+            json!({
+                "subject": subject.subject.0,
+                "importance_minus_agq": subject.negative_log_likelihood - agq,
+                "standard_error": subject.estimate.standard_error,
+                "laplace_minus_agq": subject.laplace_negative_log_likelihood - agq,
+                "effective_sample_size": subject.estimate.effective_sample_size,
+                "largest_normalized_weight": subject.estimate.largest_normalized_weight,
+            })
+        })
+        .collect();
+    let agq_total: f64 = quadrature.iter().sum();
+    json!({
+        "case": label,
+        "subjects": population.subjects.len(),
+        "rules": rules,
+        "agq_15_objective": agq_total,
+        "importance_minus_agq": result.objective - agq_total,
+        "standard_error": result.standard_error,
+        "expected_bias": result.expected_bias,
+        "laplace_minus_agq": result.laplace_objective - agq_total,
+        "smallest_effective_sample_size": result.smallest_effective_sample_size,
+        "failed_draws": result.failed_draws,
+        "qualified": result.qualified,
+        "unqualified": result.unqualified,
+        "by_subject": subjects,
+    })
+}
+
+/// The standard pair on the nonlinear fixture: the SAEM stage, then the importance-sampling
+/// evaluation at its estimates, against the quadrature objective at the same estimates.
+fn saem_then_importance(label: &str, config: Config) -> Value {
+    let truth = agq_models::plan(config);
+    let population = agq_models::population(config, &truth);
+    let document = moved_package(config, 1.25);
+    let policy = RuntimePolicy::default();
+    let stage =
+        |id: &str, optimizer: OptimizerKind, config: FitConfig, from: Option<&str>| StageRequest {
+            id: id.into(),
+            optimizer,
+            config,
+            from: from.map(str::to_string),
+            on_failure: StageFailurePolicy::default(),
+            continuation: ContinuationPolicy::AllowFiniteSeed,
+            transfer: Default::default(),
+            latent_seed: Default::default(),
+            latent_structure: Default::default(),
+        };
+    let saem_rules = SaemPolicy {
+        seed: 1,
+        chains: 2,
+        adaptation_iterations: 30,
+        burn_in_iterations: 40,
+        accumulation_iterations: 60,
+        retained_iterations: 60,
+        ..SaemPolicy::default()
+    };
+    let importance_rules = ImportanceSamplingPolicy {
+        seed: 54,
+        draws: 2000,
+        ..ImportanceSamplingPolicy::default()
+    };
+    let pipeline = run_pipeline(
+        &load(&document),
+        &population,
+        &policy,
+        &PipelineRequest {
+            schema_version: FIT_PIPELINE_REQUEST_SCHEMA.into(),
+            stages: vec![
+                stage(
+                    "saem",
+                    OptimizerKind::Saem,
+                    saem_config(saem_rules.clone()),
+                    None,
+                ),
+                stage(
+                    "importance",
+                    OptimizerKind::ImportanceSampling,
+                    importance_config(importance_rules.clone()),
+                    Some("saem"),
+                ),
+            ],
+        },
+        &|p: &ModelPackage| p.compile(),
+    )
+    .unwrap();
+    let saem = pipeline.stage("saem").unwrap().saem().unwrap().clone();
+    let evaluation = pipeline
+        .stage("importance")
+        .unwrap()
+        .importance_evaluation()
+        .unwrap()
+        .clone();
+    let at_saem = plan_of(&saem.model, &document);
+    let quadrature: f64 = agq_objective(&at_saem, &population, 15).iter().sum();
+    // The quadrature fit's own optimum, for what the SAEM estimates give up.
+    let agq_fit = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &load(&document).compile().unwrap(),
+        &population,
+        &policy,
+        &FitConfig {
+            max_iterations: 200,
+            marginal_approximation: MarginalApproximation::AdaptiveGaussHermiteContinuous {
+                nodes_per_dimension: NonZeroUsize::new(15).unwrap(),
+                grid_factor: Default::default(),
+            },
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    json!({
+        "case": label,
+        "subjects": population.subjects.len(),
+        "saem_rules": saem_rules,
+        "importance_rules": importance_rules,
+        "saem_stop": saem.stop.name(),
+        "authoritative_stage": pipeline.authoritative_stage,
+        "importance_objective": evaluation.objective,
+        "standard_error": evaluation.standard_error,
+        "expected_bias": evaluation.expected_bias,
+        "qualified": evaluation.qualified,
+        "smallest_effective_sample_size": evaluation.smallest_effective_sample_size,
+        "agq_15_objective_at_saem_estimates": quadrature,
+        "laplace_objective_at_saem_estimates": saem.objective,
+        "agq_15_objective_at_its_own_optimum": agq_fit.objective,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
 // On demand (`--schedules`): how the stage's accuracy depends on its schedule.
 
 /// The time-spread and lag-one autocorrelation of each coordinate over the tail of a burn-in.
@@ -872,8 +1157,11 @@ fn schedules(config: Config) -> Value {
                 .iter()
                 .map(|i| i.coordinates.clone())
                 .collect();
+            // The first coordinate's iterates, for the figure.
+            let trace: Vec<f64> = coordinates.iter().map(|c| c[0]).collect();
             json!({"chains": chains, "iterations": 400,
-                   "coordinates": burn_in_wander(&coordinates, &errors, &names)})
+                   "coordinates": burn_in_wander(&coordinates, &errors, &names),
+                   "trace": {"parameter": names[0], "values": trace}})
         })
         .collect();
     json!({
@@ -979,8 +1267,13 @@ fn export(config: Config, directory: &Path) {
     println!("wrote {}", directory.display());
 }
 
-fn write(name: &str, mut report: Value) {
-    evidence_provenance::stamp(&mut report, &root());
+/// Writes a report. An on-demand report is stamped with the revision it ran at (nothing reruns
+/// it when the code moves); the every-commit one is not, since `just validation` reruns it and a
+/// stamp would change with every commit.
+fn write(name: &str, mut report: Value, on_demand: bool) {
+    if on_demand {
+        evidence_provenance::stamp(&mut report, &root());
+    }
     let dir = root().join("validation/saem/reports");
     std::fs::create_dir_all(&dir).unwrap();
     let mut bytes = serde_json::to_vec_pretty(&report).unwrap();
@@ -1000,6 +1293,7 @@ fn main() {
             "schedules.json",
             json!({"schema": "mantra.saem-schedules/v1alpha1", "issue": 54,
                    "study": schedules(agq_models::BASELINE)}),
+            true,
         );
         return;
     }
@@ -1029,6 +1323,14 @@ fn main() {
         "saem_nonlinear": [
             timed("saem nonlinear", || saem_nonlinear(chain, well_identified)),
         ],
+        "importance": {
+            "linear_gaussian": timed("importance linear-Gaussian", importance_linear_gaussian),
+            "nonlinear": [
+                timed("importance nonlinear", || importance_nonlinear(chain, well_identified)),
+                timed("importance skewed", || importance_nonlinear("one effect, two records per subject, skewed", skewed)),
+            ],
+            "saem_then_importance": timed("saem then importance", || saem_then_importance(chain, well_identified)),
+        },
         "louis": {
             "linear_gaussian": timed("louis linear-Gaussian", louis_linear_gaussian),
             "nonlinear": [
@@ -1037,5 +1339,5 @@ fn main() {
             ],
         },
     });
-    write("evidence.json", report);
+    write("evidence.json", report, false);
 }

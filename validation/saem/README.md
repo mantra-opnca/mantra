@@ -1,25 +1,36 @@
-# SAEM and the Louis information (issue #54)
+# SAEM, importance sampling and the Louis information (issue #54)
 
-Two opt-in reference pathways for single-level plans (`docs/saem.md`), both built on one
-Metropolis-Hastings sampler of each subject's conditional distribution `p(eta | y, psi)`:
+Three opt-in reference pathways for single-level plans (`docs/saem.md`), none of which uses a
+Laplace approximation:
 
 - the **SAEM reference stage** (optimizer `saem`, objective `StochasticApproximationEm`), a
-  stochastic-approximation EM whose M-step is the shared one the iterative two-stage stage uses
+  stochastic-approximation EM whose E-step is Metropolis-Hastings chains on each subject's
+  conditional distribution and whose M-step is the shared one the iterative two-stage stage uses
   (`mantra-fit`'s `expectation_maximization/`), unchanged;
+- the **importance-sampling evaluation** (optimizer `importance-sampling`, objective
+  `ImportanceSamplingContinuous`), a Monte Carlo estimate of the exact marginal likelihood at a
+  point, which moves no parameter: what follows a SAEM stage in a pipeline, since SAEM computes
+  no marginal likelihood;
 - the **Louis information** (`mantra information --kind complete_data_louis`, and the opt-in
   uncertainty metric `complete_data_louis_information`), the observed information of the exact
-  marginal likelihood by Louis' identity.
+  marginal likelihood by Louis' identity over the same chains.
 
-Neither uses a Laplace approximation, which is what they are for. Neither is exact: both are Monte
-Carlo estimates that carry their seed, their counts and their Monte Carlo error, and neither
-qualifies an uncertainty report. Neither is the production estimator. No compatibility with
-another tool's SAEM or its information matrix is claimed.
+None is exact: all are Monte Carlo estimates that carry their seed, their counts and their Monte
+Carlo error, and none is the production estimator. No compatibility with another tool's SAEM,
+importance sampling or information matrix is claimed.
 
 `just saem` (run by `just validation`) writes `reports/evidence.json` from the release example
-`saem_evidence` and the figure; the tables below are rendered from the report by `render_saem.py`,
-which fails when a bound stated here no longer holds.
+`saem_evidence` and the figure below; the tables are rendered from the reports by
+`render_saem.py`, which fails when a bound stated here no longer holds.
 
-![The stage's trace against the exact estimate, the Louis information against the exact observed information with and without the latent centering, and standard errors from three informations where the conditional distributions are skewed](assets/saem.png)
+![Six panels: the sampler's draws against the exact conditional density; the SAEM trace against the exact estimate; the SAEM and Laplace estimates against the quadrature fit on the nonlinear model; the Louis information with and without the latent centering; Louis and Laplace information against the quadrature Hessian on skewed data; importance-sampling and Laplace subject terms against the quadrature's](assets/saem.png)
+
+Thread counts are runtime policy and change no bit of any of the three: sections 2, 4 and 5 each
+compare a whole result's bytes at 1, 2, 4 and 8 threads, and
+`just stochastic-invariance-smoke` (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`,
+0.4 s, in `just check`) holds the same at 1, 2 and 8 threads with a failed subject, failed
+proposals and failed draws in its fixtures. It is the target a CI job would run. A sampler whose
+streams are seeded from the order subjects arrive in fails four of its six tests.
 
 ## 1. The sampler draws from the conditional distribution
 
@@ -148,6 +159,8 @@ after it converges in a third of the direct fit's iterations, to the same optimu
 `just on-demand saem-schedules` runs the stage on the same data over twelve seeds, three step
 exponents and three schedules (`reports/schedules.json`):
 
+![Left: every seed's distance from the quadrature fit by schedule and step exponent. Right: the burn-in's iterates of one coordinate about the quadrature fit's value, with two and with eight chains per subject](assets/saem-schedules.png)
+
 <!-- schedules:start -->
 parent-metabolite chain, two effects, two endpoints, 24 subjects; 12 seeds per row.
 
@@ -196,6 +209,8 @@ kernels, schedules, step sizes and random streams, and nlmixr2 treats the parame
 random effect (`KM`) in its own way; both estimate one maximum-likelihood estimate, and no
 compatibility is claimed (`reports/nlmixr2.json`).
 
+![Each coordinate's estimate minus MANTRA's quadrature fit, in standard errors: nlmixr2's SAEM over five seeds, MANTRA's SAEM stage and MANTRA's Laplace fit](assets/saem-nlmixr2.png)
+
 <!-- nlmixr2:start -->
 parent-metabolite chain, two effects, two endpoints, 24 subjects. nlmixr2 7.0.1 (nlmixr2est 7.0.2, rxode2 5.1.6, R 4.6.1), `saemControl(nBurn = 200, nEm = 300)`.
 
@@ -212,7 +227,74 @@ parent-metabolite chain, two effects, two endpoints, 24 subjects. nlmixr2 7.0.1 
 | Laplace standard error | 0.1192 | 0.1171 | 0.0472 | 0.0642 | 0.0682 | 0.1699 | 0.1193 | 0.1794 | - |
 <!-- nlmixr2:end -->
 
-## 4. The Louis information is the exact observed information
+## 4. Importance sampling evaluates the exact marginal likelihood
+
+Each subject's integral is sampled from a proposal centred at its conditional mode with the
+conditional covariance the Laplace term's own factor gives; the Laplace evaluation places the
+proposals and nothing more. On the linear-Gaussian model (20 subjects) the conditional
+distribution is that Gaussian exactly, so a normal proposal there is the posterior itself: every
+weight is the subject's marginal likelihood, and the estimate must be the closed-form value to
+rounding. The default proposal (a Student's t with four degrees of freedom, whose tails bound the
+weights) must agree within its own standard error. The renderer holds `1e-8` nats on the first
+and four standard errors on the second.
+
+<!-- importance_exact:start -->
+| proposal | draws per subject | seed | objective minus exact (nats) | standard error | smallest effective sample size |
+|---|---:|---:|---:|---:|---:|
+| normal at the exact posterior | 50 | - | -2.8e-14 | 0 | 50.0 |
+| Student's t, 4 degrees of freedom | 2000 | 1 | -0.0431 | 0.0328 | 1797 |
+| Student's t, 4 degrees of freedom | 2000 | 2 | -0.0652 | 0.0327 | 1776 |
+| Student's t, 4 degrees of freedom | 2000 | 3 | -0.0177 | 0.0330 | 1787 |
+| Student's t, 4 degrees of freedom | 2000 | 4 | +0.0408 | 0.0334 | 1777 |
+| Student's t, 4 degrees of freedom | 2000 | 5 | +0.0129 | 0.0332 | 1785 |
+<!-- importance_exact:end -->
+
+On the nonlinear fixtures, at the simulation's own parameter values, against adaptive
+Gauss-Hermite quadrature with 15 nodes per dimension (2000 draws per subject, held within four
+standard errors):
+
+<!-- importance_nonlinear:start -->
+| fixture | subjects | AGQ (15 nodes) objective | importance sampling minus AGQ ± standard error | Laplace minus AGQ | largest Laplace subject term minus AGQ | smallest effective sample size | failed draws |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| parent-metabolite chain, two effects, two endpoints, 24 subjects | 24 | 918.7090 | +0.0283 ± 0.0463 | +1.1538 | +0.1327 (s005) | 1560 | 0 |
+| one effect, two records per subject, skewed | 8 | 71.1683 | -0.0093 ± 0.0155 | +0.0675 | +0.0388 (s005) | 1841 | 0 |
+<!-- importance_nonlinear:end -->
+
+The two estimates of the exact integral, a quadrature and a Monte Carlo average, agree; the
+Laplace value is the one apart, by more than a nat in total on the first fixture.
+
+### SAEM, then importance sampling
+
+The standard pair, as one `fit-pipeline`: the SAEM stage from a start 25% high, then the
+importance-sampling evaluation at its estimates. No stage of this pipeline is a converged
+marginal fit, so it names no authoritative fit.
+
+<!-- importance_pipeline:start -->
+parent-metabolite chain, two effects, two endpoints, 24 subjects; SAEM stop `schedule_complete`; the pipeline's authoritative stage: none.
+
+| objective at the SAEM stage's estimates | value (nats) |
+|---|---:|
+| `ImportanceSamplingContinuous` (the pipeline's second stage) | 901.9895 ± 0.0435 |
+| adaptive Gauss-Hermite, 15 nodes | 902.0049 |
+| `LaplaceContinuous` (the SAEM stage's own one evaluation) | 902.7549 |
+| adaptive Gauss-Hermite, 15 nodes, at its own optimum (an `rtr` fit) | 901.9866 |
+<!-- importance_pipeline:end -->
+
+The evaluation and the quadrature agree at SAEM's estimates, and both sit a few hundredths of a
+nat above the quadrature's own optimum: that is what SAEM's remaining Monte Carlo error costs in
+likelihood on this model. The Laplace value at the same point is not comparable with either.
+
+### The evaluation is the same at every thread count
+
+<!-- importance_threads:start -->
+| threads | identical to one thread, byte for byte |
+|---:|---|
+| 2 | yes |
+| 4 | yes |
+| 8 | yes |
+<!-- importance_threads:end -->
+
+## 5. The Louis information is the exact observed information
 
 On the linear-Gaussian model (20 subjects, at the package's own parameter values) the marginal
 likelihood is closed form, and its observed information over the production chart is a second
@@ -272,7 +354,7 @@ result names them.
 | 8 | yes |
 <!-- louis_threads:end -->
 
-## 5. Against the Laplace and quadrature observed Hessians
+## 6. Against the Laplace and quadrature observed Hessians
 
 At a fixed point (the simulation's own parameter values), three informations of the same data:
 the exact observed Hessian of `LaplaceContinuous`, the exact observed Hessian of the adaptive
@@ -333,5 +415,7 @@ just on-demand saem-nlmixr2                            # nlmixr2's SAEM on the s
 cargo test -p mantra-engine --test conditional_sampler # the sampler against the exact posterior
 cargo test -p mantra-fit --test saem                   # the stage, the recursion, the Louis operator
 cargo test -p mantra-reference saem                    # the oracles' own checks
-cargo test -p mantra-cli --test saem_cli               # the stage and the operator through the binary
+cargo test -p mantra-fit --test importance_sampling    # the importance-sampling evaluation
+just stochastic-invariance-smoke                       # every stochastic path at 1, 2 and 8 threads
+cargo test -p mantra-cli --test saem_cli               # the stages and the operator through the binary
 ```

@@ -24,6 +24,7 @@ before any stage runs (`PipelineRequest::validate_for`):
 | `FirstOrderConditionalGaussianContinuous`, `PriorMomentGaussianContinuous` | yes | refused | refused |
 | `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | refused | refused |
 | `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | refused | refused |
+| `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | refused | refused |
 
 The decisions, taken under issue #315:
 

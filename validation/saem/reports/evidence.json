@@ -1,5 +1,427 @@
 {
-  "head": "a4326abc997f5076bdd15176815b7e0795035084",
+  "importance": {
+    "linear_gaussian": {
+      "exact_negative_log_likelihood": 79.8533174910026,
+      "exact_posterior_as_proposal": {
+        "draws": 50,
+        "objective_minus_exact": -2.842170943040401e-14,
+        "smallest_effective_sample_size": 49.99999999999997
+      },
+      "student_t": {
+        "degrees_of_freedom": 4.0,
+        "draws": 2000,
+        "seeds": [
+          {
+            "expected_bias": 0.0005386006713953457,
+            "objective_minus_exact": -0.0431474599187851,
+            "qualified": true,
+            "seed": 1,
+            "smallest_effective_sample_size": 1797.2661442501333,
+            "standard_error": 0.03282074561600774
+          },
+          {
+            "expected_bias": 0.0005338801873669992,
+            "objective_minus_exact": -0.06515262126684718,
+            "qualified": true,
+            "seed": 2,
+            "smallest_effective_sample_size": 1776.2111672067153,
+            "standard_error": 0.03267660286403711
+          },
+          {
+            "expected_bias": 0.0005441596452297671,
+            "objective_minus_exact": -0.017659528108112,
+            "qualified": true,
+            "seed": 3,
+            "smallest_effective_sample_size": 1786.8754656609128,
+            "standard_error": 0.03298968460685149
+          },
+          {
+            "expected_bias": 0.000557191759983777,
+            "objective_minus_exact": 0.04079193568709627,
+            "qualified": true,
+            "seed": 4,
+            "smallest_effective_sample_size": 1777.2956670542656,
+            "standard_error": 0.033382383377577374
+          },
+          {
+            "expected_bias": 0.0005501820560525089,
+            "objective_minus_exact": 0.012940704650276302,
+            "qualified": true,
+            "seed": 5,
+            "smallest_effective_sample_size": 1784.6024804561864,
+            "standard_error": 0.0331717366459011
+          }
+        ]
+      },
+      "subjects": 20,
+      "thread_invariance": [
+        {
+          "identical_to_one_thread": true,
+          "threads": 2
+        },
+        {
+          "identical_to_one_thread": true,
+          "threads": 4
+        },
+        {
+          "identical_to_one_thread": true,
+          "threads": 8
+        }
+      ]
+    },
+    "nonlinear": [
+      {
+        "agq_15_objective": 918.7090467373606,
+        "by_subject": [
+          {
+            "effective_sample_size": 1594.7397251818418,
+            "importance_minus_agq": 0.00882163845946593,
+            "laplace_minus_agq": 0.07829232525260466,
+            "largest_normalized_weight": 0.00140009976356076,
+            "standard_error": 0.011274978279027563,
+            "subject": "s000"
+          },
+          {
+            "effective_sample_size": 1733.9838780334571,
+            "importance_minus_agq": -0.012056302790462325,
+            "laplace_minus_agq": 0.03632278530274391,
+            "largest_normalized_weight": 0.001128970907252686,
+            "standard_error": 0.008760422547347055,
+            "subject": "s001"
+          },
+          {
+            "effective_sample_size": 1714.614287594809,
+            "importance_minus_agq": 0.003919357079006147,
+            "laplace_minus_agq": 0.03475733334560971,
+            "largest_normalized_weight": 0.0012170732449154774,
+            "standard_error": 0.009124866034824345,
+            "subject": "s002"
+          },
+          {
+            "effective_sample_size": 1725.2953189535033,
+            "importance_minus_agq": 0.004134490283092873,
+            "laplace_minus_agq": 0.04728353846214617,
+            "largest_normalized_weight": 0.0010914109137072465,
+            "standard_error": 0.008924726396982448,
+            "subject": "s003"
+          },
+          {
+            "effective_sample_size": 1719.4759551213215,
+            "importance_minus_agq": 0.005468276790942639,
+            "laplace_minus_agq": 0.04113700554443511,
+            "largest_normalized_weight": 0.0011913972230816862,
+            "standard_error": 0.009034010595314505,
+            "subject": "s004"
+          },
+          {
+            "effective_sample_size": 1560.0388997949692,
+            "importance_minus_agq": 0.026260905169394277,
+            "laplace_minus_agq": 0.13265603288812855,
+            "largest_normalized_weight": 0.0019072482790920516,
+            "standard_error": 0.011877718512296711,
+            "subject": "s005"
+          },
+          {
+            "effective_sample_size": 1640.9260394721264,
+            "importance_minus_agq": -0.01499859826938632,
+            "laplace_minus_agq": 0.09997843183526811,
+            "largest_normalized_weight": 0.0013454352627185933,
+            "standard_error": 0.010462634536123512,
+            "subject": "s006"
+          },
+          {
+            "effective_sample_size": 1705.81605101918,
+            "importance_minus_agq": -0.00689043636477038,
+            "laplace_minus_agq": 0.05184106471529759,
+            "largest_normalized_weight": 0.0012305959534559092,
+            "standard_error": 0.009288316195138918,
+            "subject": "s007"
+          },
+          {
+            "effective_sample_size": 1728.3505074088123,
+            "importance_minus_agq": 0.008362797754209339,
+            "laplace_minus_agq": 0.03245015986182409,
+            "largest_normalized_weight": 0.001021731040475223,
+            "standard_error": 0.00886711092268034,
+            "subject": "s008"
+          },
+          {
+            "effective_sample_size": 1593.340818085274,
+            "importance_minus_agq": -0.0026160342217167454,
+            "laplace_minus_agq": 0.10995908939793253,
+            "largest_normalized_weight": 0.0016192976308181195,
+            "standard_error": 0.011299378412232476,
+            "subject": "s009"
+          },
+          {
+            "effective_sample_size": 1726.9581380116456,
+            "importance_minus_agq": -0.0052422177392799085,
+            "laplace_minus_agq": 0.020938679276049754,
+            "largest_normalized_weight": 0.0010881255977703609,
+            "standard_error": 0.008893389559894134,
+            "subject": "s010"
+          },
+          {
+            "effective_sample_size": 1746.5668678097784,
+            "importance_minus_agq": -0.003601207444233978,
+            "laplace_minus_agq": 0.04147679048760722,
+            "largest_normalized_weight": 0.0011595074820949117,
+            "standard_error": 0.008519864539084583,
+            "subject": "s011"
+          },
+          {
+            "effective_sample_size": 1713.4411636476618,
+            "importance_minus_agq": 0.004476861901146378,
+            "laplace_minus_agq": 0.04337845540474916,
+            "largest_normalized_weight": 0.0012751109508368648,
+            "standard_error": 0.00914673100847952,
+            "subject": "s012"
+          },
+          {
+            "effective_sample_size": 1716.8051685368905,
+            "importance_minus_agq": -0.0022528829244023996,
+            "laplace_minus_agq": 0.03172862558819389,
+            "largest_normalized_weight": 0.0011789424525198375,
+            "standard_error": 0.009083971402298711,
+            "subject": "s013"
+          },
+          {
+            "effective_sample_size": 1674.2316706039758,
+            "importance_minus_agq": -0.008416225749328987,
+            "laplace_minus_agq": 0.041547834436208575,
+            "largest_normalized_weight": 0.0013212612528990455,
+            "standard_error": 0.009865980591866667,
+            "subject": "s014"
+          },
+          {
+            "effective_sample_size": 1733.6650618003343,
+            "importance_minus_agq": 0.022612719029893924,
+            "laplace_minus_agq": 0.020968334589177573,
+            "largest_normalized_weight": 0.001054252836626517,
+            "standard_error": 0.008766476545570116,
+            "subject": "s015"
+          },
+          {
+            "effective_sample_size": 1706.938889439611,
+            "importance_minus_agq": -0.0020984268106616355,
+            "laplace_minus_agq": 0.04138733727067745,
+            "largest_normalized_weight": 0.0012266414706638639,
+            "standard_error": 0.009267523840381407,
+            "subject": "s016"
+          },
+          {
+            "effective_sample_size": 1719.4429446643708,
+            "importance_minus_agq": -0.012072615107392437,
+            "laplace_minus_agq": 0.03494580253357782,
+            "largest_normalized_weight": 0.0011491803692347464,
+            "standard_error": 0.009034628838601974,
+            "subject": "s017"
+          },
+          {
+            "effective_sample_size": 1687.2174975158748,
+            "importance_minus_agq": 0.009879307741670118,
+            "laplace_minus_agq": 0.042610479678039326,
+            "largest_normalized_weight": 0.0013954881696210883,
+            "standard_error": 0.009630066643430288,
+            "subject": "s018"
+          },
+          {
+            "effective_sample_size": 1752.7789775485476,
+            "importance_minus_agq": 0.004835415000208343,
+            "laplace_minus_agq": 0.022347187407298463,
+            "largest_normalized_weight": 0.0008960913901515114,
+            "standard_error": 0.008399873083017683,
+            "subject": "s019"
+          },
+          {
+            "effective_sample_size": 1700.106264976976,
+            "importance_minus_agq": -0.0012526654843085794,
+            "laplace_minus_agq": 0.036456203501941786,
+            "largest_normalized_weight": 0.001222755553763991,
+            "standard_error": 0.009393755790504851,
+            "subject": "s020"
+          },
+          {
+            "effective_sample_size": 1731.8356823443064,
+            "importance_minus_agq": -0.014774124216664575,
+            "laplace_minus_agq": 0.02361592492975717,
+            "largest_normalized_weight": 0.0011195813217143244,
+            "standard_error": 0.008801177015816005,
+            "subject": "s021"
+          },
+          {
+            "effective_sample_size": 1692.5120898486064,
+            "importance_minus_agq": 0.012872893011184772,
+            "laplace_minus_agq": 0.05486003272414308,
+            "largest_normalized_weight": 0.001356581964634484,
+            "standard_error": 0.00953326653869944,
+            "subject": "s022"
+          },
+          {
+            "effective_sample_size": 1756.1559689259184,
+            "importance_minus_agq": 0.0029373566129962114,
+            "laplace_minus_agq": 0.032853111312704186,
+            "largest_normalized_weight": 0.0009378527135492095,
+            "standard_error": 0.008334280738173706,
+            "subject": "s023"
+          }
+        ],
+        "case": "parent-metabolite chain, two effects, two endpoints, 24 subjects",
+        "expected_bias": 0.0010702117345808909,
+        "failed_draws": 0,
+        "importance_minus_agq": 0.02831028171078742,
+        "laplace_minus_agq": 1.15379256574613,
+        "qualified": true,
+        "rules": {
+          "draws": 2000,
+          "minimum_effective_sample_size": 100.0,
+          "population_updates": 0,
+          "proposal": {
+            "degrees_of_freedom": 4.0,
+            "kind": "student_t"
+          },
+          "proposal_scale": 1.0,
+          "seed": 54
+        },
+        "smallest_effective_sample_size": 1560.0388997949692,
+        "standard_error": 0.046264710840572446,
+        "subjects": 24,
+        "unqualified": []
+      },
+      {
+        "agq_15_objective": 71.16834618669586,
+        "by_subject": [
+          {
+            "effective_sample_size": 1906.7526340422771,
+            "importance_minus_agq": 0.0009738322295582691,
+            "laplace_minus_agq": 0.03671412949489827,
+            "largest_normalized_weight": 0.0005952404834416148,
+            "standard_error": 0.004946120718036503,
+            "subject": "s000"
+          },
+          {
+            "effective_sample_size": 1891.0290848234051,
+            "importance_minus_agq": -0.0022026057075894556,
+            "laplace_minus_agq": -0.00004407978368803356,
+            "largest_normalized_weight": 0.0005656552156170438,
+            "standard_error": 0.005369079045055673,
+            "subject": "s001"
+          },
+          {
+            "effective_sample_size": 1893.304254785364,
+            "importance_minus_agq": -0.011757202835379843,
+            "laplace_minus_agq": 0.006860147121255267,
+            "largest_normalized_weight": 0.0006257124466562297,
+            "standard_error": 0.005309540624627585,
+            "subject": "s002"
+          },
+          {
+            "effective_sample_size": 1880.2686253415961,
+            "importance_minus_agq": -0.010766124247670206,
+            "laplace_minus_agq": -0.003463458771927108,
+            "largest_normalized_weight": 0.0006074466150035283,
+            "standard_error": 0.005644008220572215,
+            "subject": "s003"
+          },
+          {
+            "effective_sample_size": 1892.9326614655604,
+            "importance_minus_agq": -0.004340266568217288,
+            "laplace_minus_agq": -0.003468768722832749,
+            "largest_normalized_weight": 0.0005676593829882012,
+            "standard_error": 0.005319300485100479,
+            "subject": "s004"
+          },
+          {
+            "effective_sample_size": 1901.9794664014576,
+            "importance_minus_agq": 0.0014486180840567187,
+            "laplace_minus_agq": 0.038806753080917744,
+            "largest_normalized_weight": 0.0006134011335193561,
+            "standard_error": 0.005077491699573444,
+            "subject": "s005"
+          },
+          {
+            "effective_sample_size": 1840.7623695376549,
+            "importance_minus_agq": 0.01346882836302754,
+            "laplace_minus_agq": -0.012689800316254107,
+            "largest_normalized_weight": 0.000615704735931458,
+            "standard_error": 0.006578359331741477,
+            "subject": "s006"
+          },
+          {
+            "effective_sample_size": 1888.3399509589044,
+            "importance_minus_agq": 0.003849400700319805,
+            "laplace_minus_agq": 0.004833238615681523,
+            "largest_normalized_weight": 0.0005651366900399461,
+            "standard_error": 0.005438791615226055,
+            "subject": "s007"
+          }
+        ],
+        "case": "one effect, two records per subject, skewed",
+        "expected_bias": 0.00012013415786464707,
+        "failed_draws": 0,
+        "importance_minus_agq": -0.009325519981885577,
+        "laplace_minus_agq": 0.06754816071804726,
+        "qualified": true,
+        "rules": {
+          "draws": 2000,
+          "minimum_effective_sample_size": 100.0,
+          "population_updates": 0,
+          "proposal": {
+            "degrees_of_freedom": 4.0,
+            "kind": "student_t"
+          },
+          "proposal_scale": 1.0,
+          "seed": 54
+        },
+        "smallest_effective_sample_size": 1840.7623695376549,
+        "standard_error": 0.015500590818717012,
+        "subjects": 8,
+        "unqualified": []
+      }
+    ],
+    "saem_then_importance": {
+      "agq_15_objective_at_its_own_optimum": 901.9865753248203,
+      "agq_15_objective_at_saem_estimates": 902.004926557834,
+      "authoritative_stage": null,
+      "case": "parent-metabolite chain, two effects, two endpoints, 24 subjects",
+      "expected_bias": 0.0009452128505953478,
+      "importance_objective": 901.9894640169821,
+      "importance_rules": {
+        "draws": 2000,
+        "minimum_effective_sample_size": 100.0,
+        "population_updates": 0,
+        "proposal": {
+          "degrees_of_freedom": 4.0,
+          "kind": "student_t"
+        },
+        "proposal_scale": 1.0,
+        "seed": 54
+      },
+      "laplace_objective_at_saem_estimates": 902.7549167796165,
+      "qualified": true,
+      "saem_rules": {
+        "acceptance_target": 0.4,
+        "accumulation_iterations": 60,
+        "adaptation_iterations": 30,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "conditional_maximization_steps": 3,
+        "coordinate_walk_passes": 2,
+        "prior_independence_proposals": 2,
+        "random_walk_proposals": 2,
+        "retained_iterations": 60,
+        "seed": 1,
+        "stationarity_test": true,
+        "stationarity_tolerance": 0.01,
+        "step_exponent": 0.7,
+        "sweeps_per_iteration": 1
+      },
+      "saem_stop": "schedule_complete",
+      "smallest_effective_sample_size": 1638.6163986745355,
+      "standard_error": 0.04347902599174337,
+      "subjects": 24
+    }
+  },
   "issue": 54,
   "louis": {
     "linear_gaussian": {
@@ -1662,6 +2084,57 @@
     "adapting_sweeps": 200,
     "chains": 4,
     "draws_per_chain": 1000,
+    "histogram": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        9,
+        16,
+        22,
+        37,
+        46,
+        78,
+        116,
+        143,
+        172,
+        241,
+        250,
+        275,
+        289,
+        325,
+        311,
+        264,
+        268,
+        260,
+        205,
+        175,
+        131,
+        108,
+        88,
+        62,
+        32,
+        25,
+        20,
+        7,
+        8,
+        8,
+        1,
+        1,
+        0,
+        0
+      ],
+      "draws": 4000,
+      "effect": "ETA_A",
+      "exact_mean": 0.10289571584546131,
+      "exact_standard_deviation": 0.19375972921907014,
+      "high": 0.8779346327217419,
+      "low": -0.6721432010308193,
+      "subject": "s000"
+    },
     "model": "linear-Gaussian, two effects",
     "subjects": [
       {
@@ -1750,6 +2223,5 @@
       }
     ]
   },
-  "schema": "mantra.saem-evidence/v1alpha1",
-  "working_tree_dirty": true
+  "schema": "mantra.saem-evidence/v1alpha1"
 }

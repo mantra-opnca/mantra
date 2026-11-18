@@ -143,6 +143,12 @@ iterative two-stage stage takes. It evaluates the declared evaluator once, at it
 through `FitRunContext::try_plan`. What the two drivers refuse is one list
 (`expectation_maximization::refuse_unsupported`).
 
+`importance-sampling` (issue #54) is the catalog's one evaluation (`OptimizerFamily::Evaluation`):
+the `ImportanceSamplingContinuous` objective at the point given, through
+`evaluate_importance_sampling` or `stage::fit_stage`, an `ImportanceEvaluationResult` inside a
+`StageResult`. It takes no step, so every list of optimizers that times or compares steps
+excludes it with the recovery stages.
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

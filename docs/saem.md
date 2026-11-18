@@ -1,21 +1,23 @@
-# SAEM and the Louis information (issue #54)
+# SAEM, importance sampling and the Louis information (issue #54)
 
-Two opt-in reference pathways for single-level plans, both built on one sampler of each subject's
-conditional distribution `p(eta | y, psi)`:
+Three opt-in reference pathways for single-level plans:
 
 - the **SAEM reference stage** (`--optimizer saem --population-objective
   stochastic-approximation-em`, `mantra fit-pipeline`), a stochastic-approximation EM whose M-step
   is the shared one of [`iterative-two-stage.md`](iterative-two-stage.md);
+- the **importance-sampling evaluation** (`--optimizer importance-sampling --population-objective
+  importance-sampling-continuous`), a Monte Carlo estimate of the exact marginal likelihood at a
+  point, which moves no parameter and is what follows a SAEM stage in a pipeline;
 - the **Louis information** (`mantra information --kind complete_data_louis`, and the opt-in
   uncertainty metric `complete_data_louis_information`), the observed information of the exact
   marginal likelihood by Louis' identity.
 
-Neither is the production estimator or the production curvature. They exist to audit
-`LaplaceContinuous` where a conditional distribution is far from Gaussian: neither uses a Laplace
-approximation anywhere. Neither is exact either. Both are Monte Carlo estimates and say so: every
-result carries its seed, its chain and draw counts, its acceptance rates and its Monte Carlo
-error, and neither qualifies an uncertainty report. No compatibility with another tool's SAEM or
-its information matrix is claimed.
+None is the production estimator or the production curvature. They exist to audit
+`LaplaceContinuous` where a conditional distribution is far from Gaussian: none uses a Laplace
+approximation in what it reports. None is exact either. All are Monte Carlo estimates and say so:
+every result carries its seed, its chain and draw counts, its diagnostics and its Monte Carlo
+error, and none qualifies an uncertainty report. No compatibility with another tool's SAEM,
+importance sampling or information matrix is claimed.
 
 ## 1. The conditional sampler
 
@@ -118,7 +120,8 @@ the first's model and latent seed.
   proposal.
 - `objective`: the declared evaluator (`LaplaceContinuous`) **once**, at the last iterate, with
   its conditional-Hessian audit, block evaluations and objective decomposition. The stage computes
-  no marginal likelihood of its own; an importance-sampling evaluation is issue #304's.
+  no marginal likelihood of its own; the importance-sampling evaluation of section 3 does, as
+  the next stage of a pipeline.
 - `latent_seed`: that evaluation's conditional modes, which a following stage starts its searches
   from.
 - `stationarity`: the stage's own stop statistic (below).
@@ -154,7 +157,51 @@ observed-lag, discrete, time-to-event, mixed and hidden-Markov likelihoods, cens
 scaled charts and held-zero effects. A plan with model-triggered events is refused too: the stage
 is not verified with them (`mantra_fit::model_events_support`).
 
-## 3. The Louis information
+## 3. The importance-sampling evaluation
+
+`mantra_engine::importance_sampling` (one subject's estimate) and `mantra_fit::importance`
+(`evaluate_importance_sampling`, rules `ImportanceSamplingPolicy`, `FitConfig::
+importance_sampling`, `--importance-request`). In the whitened coordinates each subject's
+marginal likelihood is
+
+```text
+L_i = int f(z) dz,      f(z) = exp(-obs(L z)) phi(z)
+```
+
+and with `S` draws of a normalized proposal `q_i`, `L_hat_i = (1/S) sum_s f(z_s) / q_i(z_s)`. The
+objective is `-sum_i ln L_hat_i`, named `ImportanceSamplingContinuous`, never `LaplaceContinuous`.
+
+- **Proposal.** Centred at the subject's conditional mode with the conditional covariance the
+  Laplace term's own factor gives (`RuntimePolicy::retain_conditional_covariance`), times a
+  declared `proposal_scale`, as a multivariate Student's t (default, four degrees of freedom) or
+  a normal. The Laplace evaluation places the proposals and enters nothing else; its value at the
+  same point is reported beside the estimate (`laplace_objective`). A subject with no conditional
+  covariance (a failed mode search, a conditional Hessian with no factor) has no proposal: it is
+  named in `failures`, and no repaired factor stands in.
+- **Error and bias.** Each subject's standard error is the delta method's (the weights' standard
+  deviation over their mean, over `sqrt(S)`); the objective's is their sum in quadrature. The
+  logarithm of an unbiased estimate is biased: `expected_bias` is half the sum of the squared
+  standard errors, reported and never subtracted.
+- **Zero and failed draws.** A draw whose integrand is exactly zero contributes a zero weight and
+  stays in the denominator. A draw whose evaluation fails numerically is not a known zero: it is
+  counted, named, stays in the denominator with no weight, and unqualifies the estimate. Nothing
+  is renormalized over the draws that succeeded.
+- **Qualification.** `qualified` needs every subject to have an estimate, no failed draw, and every
+  subject's effective sample size `(sum w)^2 / sum w^2` at least `minimum_effective_sample_size`
+  (default 100 of 1000 draws). A large effective sample size does not show that a proposal covers
+  the integrand; a small one shows that it does not.
+- **No updates.** `population_updates` must be zero: the stage evaluates at the point it is given.
+  Population updates from importance draws (importance-sampling EM) are issue #304's and are
+  refused by name.
+
+In a pipeline the stage starts from its source's model, as any stage does, so `saem` then
+`importance-sampling` is the standard pair: an estimate, then the marginal likelihood at it. The
+stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
+of the two names no authoritative fit. Its scope is the single subject-level integral: mixtures,
+occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, held-zero effects, a
+population prior and model-triggered events are refused by name.
+
+## 4. The Louis information
 
 `mantra_information::louis`. Louis' identity writes the observed information of the marginal
 negative log-likelihood as
@@ -221,7 +268,7 @@ qualified**: the spectrum is an estimate's, and a `metric_monte_carlo` diagnosti
 dOFV test and connection-aware draws refuse it by name; SIR and the structured fitters' reports do
 not offer it.
 
-## 4. Independent oracles
+## 5. Independent oracles
 
 `mantra-reference`'s `saem.rs`, which draws no random number and calls no production code:
 
@@ -233,20 +280,28 @@ not offer it.
   likelihood over the production chart, which Louis' identity must reproduce to Monte Carlo error.
 
 The sampler itself is tested against the exact Gaussian posterior of a linear-Gaussian subject
-(`mantra-reference`'s `em.rs`).
+(`mantra-reference`'s `em.rs`), and the importance-sampling evaluation against the same model's
+closed-form marginal likelihood: with the exact posterior as its proposal every weight is the
+marginal likelihood, and the estimate is exact to rounding.
 
-## 5. Parallel invariance
+## 6. Parallel invariance
 
 Thread and lane counts are runtime policy and move no bit of any result here.
 
 - Every random number is a function of `(seed, run, iteration, subject, chain, kernel)`, never of
   a worker or an order of arrival.
 - Subjects fan out through `mantra_exec` only; every population sum (the statistics, the
-  surrogate, the score and information averages, Louis' subject terms) goes through
-  `reduce::Accumulator` in the policy's declared order.
+  surrogate, the score and information averages, Louis' subject terms, the importance-sampling
+  objective and its variance) goes through `reduce::Accumulator` in the policy's declared order.
 - A failed subject or proposal is decided inside its own subject's task, so the failure path is
   under the same rule.
 
-`the_result_is_bitwise_the_same_at_every_thread_count_and_a_function_of_its_seed` compares a whole
-stage result, trace included, at 1, 2 and 8 threads; the Louis test does the same for the
-operator's whole report.
+`crates/mantra-fit/tests/stochastic_parallel_invariance.rs` is the smoke that holds it: the SAEM
+stage, the Louis information, the importance-sampling evaluation and a pipeline of SAEM then
+importance sampling, each compared byte for byte at 1, 2 and 8 threads, with a failed subject,
+failed proposals and failed draws in the fixtures. It takes 0.4 s, runs in `just check`, and
+`just stochastic-invariance-smoke` runs it with the binary's own check (`mantra fit --threads 1`
+against `--threads 4`): the target a CI job would run on its own once there is one. Seeding the
+sampler's streams from the order subjects arrive in fails four of its six tests. The large-scale
+benchmark (`validation/large_scale/`) carries a `saem` row and an `importance-sampling` row with
+the same bitwise comparison on its cohort.

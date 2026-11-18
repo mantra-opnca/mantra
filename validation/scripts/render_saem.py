@@ -18,6 +18,8 @@ SAMPLER_COVARIANCE = 0.1      # a covariance entry within this of the exact, sca
 SAMPLER_R_HAT = 1.05
 SAEM_EXACT = 0.03             # the stage's estimate from the exact one, full retention
 SAEM_NONLINEAR_RMS = 0.35     # the stage's estimate from the AGQ fit, rms over coordinates, in standard errors
+IMPORTANCE_EXACT = 1e-8       # the estimate from the exact value with the exact posterior as proposal, nats
+IMPORTANCE_Z = 4.0            # an importance-sampling objective within this many of its own standard errors
 LOUIS_ENTRY_Z = 10.0          # a Louis entry within this many of its own standard errors (a t with 3 df)
 LOUIS_SCALED = 0.15           # and within this of the exact, scaled
 LOUIS_NONLINEAR_SCALED = 0.1  # the Louis matrix from the AGQ Hessian on the informative fixture, scaled
@@ -213,6 +215,57 @@ def main():
         ["---", "---:", "---:", "---:", "---:", "---:"], rows)
     centering_table = f"Centred coordinates: {', '.join(f'`{c}`' for c in louis['centered'])}.\n\n" + centering_table
 
+    # The importance-sampling evaluation.
+    importance = report["importance"]
+    lg_importance = importance["linear_gaussian"]
+    exact_proposal = lg_importance["exact_posterior_as_proposal"]
+    if abs(exact_proposal["objective_minus_exact"]) > IMPORTANCE_EXACT:
+        fail(f"importance sampling: {exact_proposal['objective_minus_exact']:.1e} from the exact value with the "
+             f"exact posterior as proposal")
+    rows = [["normal at the exact posterior", str(exact_proposal["draws"]), "-",
+             f"{exact_proposal['objective_minus_exact']:.1e}", "0", f"{exact_proposal['smallest_effective_sample_size']:.1f}"]]
+    student = lg_importance["student_t"]
+    for seed in student["seeds"]:
+        if abs(seed["objective_minus_exact"]) > IMPORTANCE_Z * seed["standard_error"] or not seed["qualified"]:
+            fail(f"importance sampling, seed {seed['seed']}: outside its bound")
+        rows.append([f"Student's t, {student['degrees_of_freedom']:g} degrees of freedom", str(student["draws"]),
+                     str(seed["seed"]), f"{seed['objective_minus_exact']:+.4f}", f"{seed['standard_error']:.4f}",
+                     f"{seed['smallest_effective_sample_size']:.0f}"])
+    importance_exact_table = table(
+        ["proposal", "draws per subject", "seed", "objective minus exact (nats)", "standard error",
+         "smallest effective sample size"],
+        ["---", "---:", "---:", "---:", "---:", "---:"], rows)
+    rows = []
+    for case in importance["nonlinear"]:
+        if abs(case["importance_minus_agq"]) > IMPORTANCE_Z * case["standard_error"] or not case["qualified"]:
+            fail(f"importance sampling, {case['case']}: outside its bound")
+        worst = max(case["by_subject"], key=lambda row: abs(row["laplace_minus_agq"]))
+        rows.append([case["case"], str(case["subjects"]), f"{case['agq_15_objective']:.4f}",
+                     f"{case['importance_minus_agq']:+.4f} ± {case['standard_error']:.4f}",
+                     f"{case['laplace_minus_agq']:+.4f}",
+                     f"{worst['laplace_minus_agq']:+.4f} ({worst['subject']})",
+                     f"{case['smallest_effective_sample_size']:.0f}", str(case["failed_draws"])])
+    importance_nonlinear_table = table(
+        ["fixture", "subjects", "AGQ (15 nodes) objective", "importance sampling minus AGQ ± standard error",
+         "Laplace minus AGQ", "largest Laplace subject term minus AGQ", "smallest effective sample size",
+         "failed draws"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    pair = importance["saem_then_importance"]
+    if abs(pair["importance_objective"] - pair["agq_15_objective_at_saem_estimates"]) > IMPORTANCE_Z * pair["standard_error"]:
+        fail("SAEM then importance sampling: the evaluation is outside its bound of the quadrature value")
+    pipeline_table = (
+        f"{pair['case']}; SAEM stop `{pair['saem_stop']}`; the pipeline's authoritative stage: "
+        f"{'none' if pair['authoritative_stage'] is None else pair['authoritative_stage']}.\n\n"
+        + table(["objective at the SAEM stage's estimates", "value (nats)"], ["---", "---:"], [
+            ["`ImportanceSamplingContinuous` (the pipeline's second stage)",
+             f"{pair['importance_objective']:.4f} ± {pair['standard_error']:.4f}"],
+            ["adaptive Gauss-Hermite, 15 nodes", f"{pair['agq_15_objective_at_saem_estimates']:.4f}"],
+            ["`LaplaceContinuous` (the SAEM stage's own one evaluation)",
+             f"{pair['laplace_objective_at_saem_estimates']:.4f}"],
+            ["adaptive Gauss-Hermite, 15 nodes, at its own optimum (an `rtr` fit)",
+             f"{pair['agq_15_objective_at_its_own_optimum']:.4f}"],
+        ]))
+
     blocks = []
     informative, skewed = report["louis"]["nonlinear"]
     if informative["louis_against_agq_scaled"] > LOUIS_NONLINEAR_SCALED:
@@ -268,6 +321,10 @@ def main():
         "schedules": schedules_table,
         "burn_in_wander": wander_table,
         "nlmixr2": nlmixr2_table,
+        "importance_exact": importance_exact_table,
+        "importance_nonlinear": importance_nonlinear_table,
+        "importance_pipeline": pipeline_table,
+        "importance_threads": threads_table(lg_importance["thread_invariance"]),
         "louis_exact": louis_table,
         "louis_centering": centering_table,
         "louis_threads": threads_table(louis["thread_invariance"]),

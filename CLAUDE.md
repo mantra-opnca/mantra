@@ -104,6 +104,19 @@ random effect held about 98% of the identity's first term is cancelled and the e
 digits). As an uncertainty metric (`MetricOperator::CompleteDataLouisInformation`) it is never
 qualified (`metric_monte_carlo`), and the dOFV test and connection-aware draws refuse it. The
 oracles are `mantra-reference`'s `saem.rs`; `validation/saem/` is the evidence.
+`ImportanceSamplingContinuous` (issue #54; optimizer `importance-sampling`, `--importance-request`,
+`mantra-engine`'s `importance_sampling.rs`, `mantra-fit`'s `importance/`) is the evaluation that
+follows a SAEM stage in a pipeline: a Monte Carlo estimate of the exact marginal likelihood at the
+point given, each subject's integral sampled from a Student's t or normal proposal at its
+conditional mode with the conditional covariance the Laplace term's own factor gives (the Laplace
+evaluation places the proposals and enters nothing else). It moves no parameter
+(`population_updates` must be zero; importance-sampling EM is issue #304), is never converged or
+authoritative, reports its standard error and its log's expected bias, keeps a zero-weight or
+numerically failed draw in the denominator (a failed draw unqualifies it), and is qualified only
+on its declared effective-sample-size rule. Every stochastic path here is bitwise thread-invariant
+and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`, `just
+stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals and
+failed draws).
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
