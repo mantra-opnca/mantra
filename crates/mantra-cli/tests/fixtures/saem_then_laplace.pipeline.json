@@ -1,0 +1,13 @@
+{"schema_version": "mantra.fit-pipeline-request/v1alpha1",
+ "stages": [
+  {"id": "saem", "optimizer": "saem", "continuation": "allow_finite_seed",
+   "config": {"population_objective": {"kind": "stochastic_approximation_em"},
+              "saem": {"seed": 54, "chains": 2, "sweeps_per_iteration": 1,
+                       "prior_independence_proposals": 2, "random_walk_proposals": 2,
+                       "coordinate_walk_passes": 2, "acceptance_target": 0.4,
+                       "adaptation_iterations": 10, "burn_in_iterations": 15,
+                       "accumulation_iterations": 10, "step_exponent": 1.0,
+                       "retained_iterations": 10, "conditional_maximization_steps": 3,
+                       "stationarity_test": false, "stationarity_tolerance": 0.01}}},
+  {"id": "laplace", "optimizer": "rtr", "from": "saem", "config": {"max_iterations": 60}}
+ ]}

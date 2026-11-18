@@ -83,6 +83,8 @@ fn on_a_linear_gaussian_model_the_stage_reaches_the_exact_maximum_likelihood_est
         adaptation_iterations: 40,
         burn_in_iterations: 60,
         accumulation_iterations: 150,
+        retained_iterations: 150,
+        step_exponent: 1.0,
         conditional_maximization_steps: 10,
         ..SaemPolicy::default()
     };
@@ -320,6 +322,7 @@ fn the_retention_cap_reports_the_weight_it_drops() {
         burn_in_iterations: 2,
         accumulation_iterations: 6,
         adaptation_iterations: 2,
+        step_exponent: 1.0,
         ..SaemPolicy::default()
     };
     let result = fit_saem(
@@ -671,4 +674,191 @@ fn the_blended_shifted_statistics_are_textbook_saem_on_the_individual_parameters
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The surrogate's value, and the Louis information as an uncertainty metric.
+
+#[test]
+fn the_surrogate_of_draws_is_the_weighted_observation_term() {
+    // For draws (no covariance) Q is `sum_i sum_s w_is nll_obs(y_i | eta_is)`: on the linear
+    // model each term is a Gaussian's negative log density in closed form. A value that also
+    // carries a prior term (which the surrogate's parameters do not move, so its gradient would
+    // not show it) fails here.
+    use mantra_fit::expectation_maximization::{
+        ConditionalSurrogate, SurrogateCoordinate, SurrogatePoint,
+    };
+    let plan = plan(LMM_MODEL);
+    let (reference, population) = lmm_data(5);
+    let point = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let etas = [[0.3, -0.05], [-0.4, 0.1]];
+    let weights = [0.25, 0.75];
+    let points: Vec<Vec<SurrogatePoint>> = (0..5)
+        .map(|_| {
+            etas.iter()
+                .zip(weights)
+                .map(|(eta, weight)| SurrogatePoint {
+                    eta: eta.to_vec(),
+                    weight,
+                    covariance: None,
+                })
+                .collect()
+        })
+        .collect();
+    let residual = plan.residual_parameter_ids();
+    let coordinates = vec![SurrogateCoordinate {
+        id: residual[0].clone(),
+        residual: true,
+        free_position: 0,
+        joint: plan.fixed_parameter_ids.len(),
+    }];
+    let policy = RuntimePolicy::default();
+    let mut surrogate =
+        ConditionalSurrogate::new(plan.clone(), &population, &policy, points, coordinates).unwrap();
+    let start = surrogate.start();
+    let found = surrogate.evaluate_at(&start).unwrap();
+    let mut expected = 0.0;
+    for subject in &reference {
+        for (eta, weight) in etas.iter().zip(weights) {
+            for (row, y) in subject.design.iter().zip(&subject.y) {
+                let prediction =
+                    row[0] * (point.theta[0] + eta[0]) + row[1] * (point.theta[1] + eta[1]);
+                expected += weight
+                    * (0.5 * math::ln(2.0 * std::f64::consts::PI * point.sigma2)
+                        + (y - prediction).powi(2) / (2.0 * point.sigma2));
+            }
+        }
+    }
+    assert!(
+        (found.value - expected).abs() < 1e-9 * expected.abs(),
+        "{} against {expected}",
+        found.value
+    );
+    // Its gradient in ln sigma is n - sum w r^2 / sigma^2 over the same terms.
+    let mut gradient = 0.0;
+    for subject in &reference {
+        for (eta, weight) in etas.iter().zip(weights) {
+            for (row, y) in subject.design.iter().zip(&subject.y) {
+                let prediction =
+                    row[0] * (point.theta[0] + eta[0]) + row[1] * (point.theta[1] + eta[1]);
+                gradient += weight * (1.0 - (y - prediction).powi(2) / point.sigma2);
+            }
+        }
+    }
+    assert!((found.gradient[0] - gradient).abs() < 1e-8 * gradient.abs().max(1.0));
+}
+
+#[test]
+fn an_uncertainty_report_on_the_louis_information_is_named_and_never_qualified() {
+    use mantra_fit::{
+        estimate_parameter_uncertainty, fit_with_optimizer, DofvQualificationPolicy,
+        DrawConstruction, MetricOperator, ParameterUncertaintyRequest, UncertaintyDrawRequest,
+    };
+    let package = mantra_model::load_model_package(
+        &std::fs::read(linear_gaussian::root().join(LMM_MODEL)).unwrap(),
+    )
+    .unwrap()
+    .package;
+    let plan = package.compile().unwrap();
+    let (reference, population) = lmm_data(20);
+    let policy = RuntimePolicy::default();
+    let fit = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &FitConfig {
+            max_iterations: 100,
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    assert!(fit.converged);
+    let louis = MetricOperator::CompleteDataLouisInformation {
+        seed: 54,
+        chains: 4,
+        burn_in_sweeps: 100,
+        draws: 300,
+    };
+    let request = ParameterUncertaintyRequest {
+        metric_operator: louis,
+        ..ParameterUncertaintyRequest::default()
+    };
+    let report =
+        estimate_parameter_uncertainty(&package, &fit, &population, &policy, &request).unwrap();
+    assert!(!report.qualification.qualified);
+    assert!(report
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "metric_monte_carlo" && d.message.contains("Louis information")));
+    assert!(report
+        .provenance
+        .metric
+        .expectation
+        .contains("300 Metropolis-Hastings draws per chain, 4 chains"));
+    assert_eq!(
+        report.provenance.metric.objective,
+        "the exact marginal likelihood (no marginal approximation)"
+    );
+    // The covariance is the inverse of the exact observed information at the estimate, to Monte
+    // Carlo error: here Laplace is exact, so the default report's is the same matrix exactly.
+    let exact = estimate_parameter_uncertainty(
+        &package,
+        &fit,
+        &population,
+        &policy,
+        &ParameterUncertaintyRequest::default(),
+    )
+    .unwrap();
+    assert!(exact.qualification.qualified);
+    let (got, want) = (
+        report
+            .coordinate_matrix_summary
+            .covariance
+            .as_ref()
+            .unwrap(),
+        exact.coordinate_matrix_summary.covariance.as_ref().unwrap(),
+    );
+    for a in 0..want.len() {
+        for b in 0..want.len() {
+            let scale = (want[a][a] * want[b][b]).sqrt();
+            assert!(
+                (got[a][b] - want[a][b]).abs() < 0.15 * scale,
+                "[{a}][{b}]: {} against {}",
+                got[a][b],
+                want[a][b]
+            );
+        }
+    }
+    let _ = reference;
+    // The dOFV test and connection-aware draws refuse it by name.
+    let refused = |request: ParameterUncertaintyRequest| {
+        estimate_parameter_uncertainty(&package, &fit, &population, &policy, &request)
+            .unwrap_err()
+            .to_string()
+    };
+    let message = refused(ParameterUncertaintyRequest {
+        draws: Some(UncertaintyDrawRequest::default()),
+        d_ofv: Some(DofvQualificationPolicy::default()),
+        ..request.clone()
+    });
+    assert!(message.contains("dOFV"), "{message}");
+    let message = refused(ParameterUncertaintyRequest {
+        draws: Some(UncertaintyDrawRequest {
+            construction: DrawConstruction::ConnectionAware,
+            ..UncertaintyDrawRequest::default()
+        }),
+        ..request.clone()
+    });
+    assert!(message.contains("connection-aware"), "{message}");
+    let message = refused(ParameterUncertaintyRequest {
+        metric_operator: MetricOperator::CompleteDataLouisInformation {
+            seed: 1,
+            chains: 1,
+            burn_in_sweeps: 10,
+            draws: 50,
+        },
+        ..ParameterUncertaintyRequest::default()
+    });
+    assert!(message.contains("louis.chains"), "{message}");
 }

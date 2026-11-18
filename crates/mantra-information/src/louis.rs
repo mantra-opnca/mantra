@@ -192,8 +192,13 @@ pub struct LouisInformation {
     pub information: InformationMatrix,
     /// The Monte Carlo standard error of each entry: the standard deviation of the chains' own
     /// estimates over the square root of their number. It assumes each chain is long against its
-    /// autocorrelation time, and it does not see a mode no chain visited.
+    /// autocorrelation time, and it does not see a mode no chain visited. It is itself an estimate
+    /// from `chains` values: an entry's error over its standard error follows a Student's t with
+    /// `standard_error_degrees_of_freedom`, not a normal (with four chains, 14% of entries are
+    /// more than two standard errors out and 6% more than three).
     pub standard_error: Vec<Vec<f64>>,
+    /// `chains - 1`.
+    pub standard_error_degrees_of_freedom: usize,
     /// The marginal negative log-likelihood's gradient by Fisher's identity, and its standard
     /// error across chains.
     pub score: Vec<f64>,
@@ -512,6 +517,7 @@ fn evaluate(
             values,
         },
         standard_error,
+        standard_error_degrees_of_freedom: request.chains - 1,
         score,
         score_standard_error,
         expected_complete_information,

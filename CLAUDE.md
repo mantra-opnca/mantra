@@ -76,6 +76,35 @@ whitened coordinates, its score and Fisher from the same law assembly
 most three effects with an additive residual; it is not promoted, and its preregistered comparison is
 `validation/prior_moment_gaussian/`.
 
+`StochasticApproximationEm` (issue #54, `docs/saem.md`; optimizer `saem`, `--saem-request`) is an
+opt-in **reference** stage, never the production estimator and never called exact: SAEM whose
+E-step is Metropolis-Hastings chains on each subject's conditional distribution (`mantra-engine`'s
+`conditional_sampler.rs`: prior-independence, random-walk and coordinate-walk kernels in the
+whitened basis, scales adapted only while declared, every draw keyed by `(seed, run, iteration,
+subject, chain, kernel)`, a numerically failed proposal counted and named, never a draw) and whose
+M-step is the shared one unchanged: `SufficientStatistics::blend` for the stochastic-approximation
+average and `shifted` to re-centre it after each M-step, and the surrogate over the retained
+iterations' states with their averaging weights (`retained_iterations`; `surrogate::
+conditional_maximization` is the step both EM drivers take, and a draw costs it one second-order
+pass). Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
+schedule is never convergence, only `stationary` is (the Newton decrement of the averaged
+complete-data score in the averaged information within `stationarity_tolerance`); it evaluates the
+declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default
+`step_exponent` is 0.7, not the textbook 1: the burn-in's iterates are unbiased but wander with a
+lag-one autocorrelation near 0.9 where EM is slow, and a `1/k` step removes the offset it ends at
+only polynomially (`validation/saem/README.md`, "Schedules"). The **Louis information**
+(`InformationKind::CompleteDataLouis`, `mantra-information`'s `louis.rs`; `mantra information
+--kind complete_data_louis --louis-request`) is the exact marginal likelihood's observed
+information by Louis' identity over the same sampler, with no Laplace approximation: an observed
+information, estimated stochastically, with the Monte Carlo error of every entry read across chains
+(a Student's t with `chains - 1` degrees of freedom) and the latent variable declared
+(`LatentCentering`, read from the M-step's mean design by `expectation_maximization::
+latent_centering`: the individual parameter wherever the plan is mu-referenced, since with the
+random effect held about 98% of the identity's first term is cancelled and the estimate has no
+digits). As an uncertainty metric (`MetricOperator::CompleteDataLouisInformation`) it is never
+qualified (`metric_monte_carlo`), and the dOFV test and connection-aware draws refuse it. The
+oracles are `mantra-reference`'s `saem.rs`; `validation/saem/` is the evidence.
+
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
 never part of a model package: declared factors (`scalar` normal/lognormal/student_t/beta/

@@ -1,0 +1,994 @@
+{
+  "head": "a4326abc997f5076bdd15176815b7e0795035084",
+  "issue": 54,
+  "schema": "mantra.saem-schedules/v1alpha1",
+  "study": {
+    "agq_estimate": [
+      -1.600080731498066,
+      -1.184879082672245,
+      -2.1055204175373685,
+      1.2276881300042055,
+      -1.4282772522490967,
+      -0.750873781032984,
+      0.2809864144858081,
+      -0.7706908349322271
+    ],
+    "burn_in_wander": [
+      {
+        "chains": 2,
+        "coordinates": [
+          {
+            "lag_one_autocorrelation": 0.9016986098757949,
+            "parameter": "log_KE",
+            "time_mean": -1.594886402256514,
+            "time_spread_in_standard_errors": 0.41543550992879014
+          },
+          {
+            "lag_one_autocorrelation": 0.7105918098755449,
+            "parameter": "log_K12",
+            "time_mean": -1.1884115778039488,
+            "time_spread_in_standard_errors": 0.24588684659449023
+          },
+          {
+            "lag_one_autocorrelation": 0.9188174607748956,
+            "parameter": "log_KM",
+            "time_mean": -2.109153447554736,
+            "time_spread_in_standard_errors": 0.5867604227775837
+          },
+          {
+            "lag_one_autocorrelation": 0.2521729121088701,
+            "parameter": "log_SIG_ADD",
+            "time_mean": 1.2276634855467237,
+            "time_spread_in_standard_errors": 0.27541452140263073
+          },
+          {
+            "lag_one_autocorrelation": 0.6463046218541574,
+            "parameter": "log_SIG_PROP",
+            "time_mean": -1.4235281847274557,
+            "time_spread_in_standard_errors": 0.30912618380742346
+          },
+          {
+            "lag_one_autocorrelation": 0.7054333792778722,
+            "parameter": "omega_log_cholesky_0_0",
+            "time_mean": -0.7564033442085535,
+            "time_spread_in_standard_errors": 0.3698383232209023
+          },
+          {
+            "lag_one_autocorrelation": 0.6480631452609833,
+            "parameter": "omega_log_cholesky_1_0",
+            "time_mean": 0.2856296086679294,
+            "time_spread_in_standard_errors": 0.3449777074188124
+          },
+          {
+            "lag_one_autocorrelation": 0.6417748200163719,
+            "parameter": "omega_log_cholesky_1_1",
+            "time_mean": -0.789902777640912,
+            "time_spread_in_standard_errors": 0.36264210347608544
+          }
+        ],
+        "iterations": 400
+      },
+      {
+        "chains": 8,
+        "coordinates": [
+          {
+            "lag_one_autocorrelation": 0.909227912858418,
+            "parameter": "log_KE",
+            "time_mean": -1.6039544968227584,
+            "time_spread_in_standard_errors": 0.238453109240116
+          },
+          {
+            "lag_one_autocorrelation": 0.7464045001703971,
+            "parameter": "log_K12",
+            "time_mean": -1.1849915270197346,
+            "time_spread_in_standard_errors": 0.13550656908535283
+          },
+          {
+            "lag_one_autocorrelation": 0.9199232369130266,
+            "parameter": "log_KM",
+            "time_mean": -2.104217406928715,
+            "time_spread_in_standard_errors": 0.3209208583352215
+          },
+          {
+            "lag_one_autocorrelation": 0.21425144817644082,
+            "parameter": "log_SIG_ADD",
+            "time_mean": 1.2269163152140699,
+            "time_spread_in_standard_errors": 0.13947857891874482
+          },
+          {
+            "lag_one_autocorrelation": 0.6126925373124513,
+            "parameter": "log_SIG_PROP",
+            "time_mean": -1.4291773854266885,
+            "time_spread_in_standard_errors": 0.15075070208194574
+          },
+          {
+            "lag_one_autocorrelation": 0.7218498077746243,
+            "parameter": "omega_log_cholesky_0_0",
+            "time_mean": -0.7508811581646129,
+            "time_spread_in_standard_errors": 0.17654195478152165
+          },
+          {
+            "lag_one_autocorrelation": 0.7089248908888202,
+            "parameter": "omega_log_cholesky_1_0",
+            "time_mean": 0.2777213886769775,
+            "time_spread_in_standard_errors": 0.20032185907302938
+          },
+          {
+            "lag_one_autocorrelation": 0.6840427906253749,
+            "parameter": "omega_log_cholesky_1_1",
+            "time_mean": -0.7700793554937109,
+            "time_spread_in_standard_errors": 0.18698505726857342
+          }
+        ],
+        "iterations": 400
+      }
+    ],
+    "case": "parent-metabolite chain, two effects, two endpoints, 24 subjects",
+    "cells": [
+      {
+        "accumulation_iterations": 60,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.02174247384687078,
+            "newton_decrement": 0.09866432996309059,
+            "rms_from_agq_in_standard_errors": 0.07524475195072203,
+            "seed": 1,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05956333438950878,
+            "newton_decrement": 0.2100663531031563,
+            "rms_from_agq_in_standard_errors": 0.1302161146197566,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04459155276560978,
+            "newton_decrement": 0.03845362599980285,
+            "rms_from_agq_in_standard_errors": 0.12169787833016926,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.07449942667267351,
+            "newton_decrement": 0.04743934909767135,
+            "rms_from_agq_in_standard_errors": 0.11901515616611029,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.084336786463723,
+            "newton_decrement": 0.0525497520620809,
+            "rms_from_agq_in_standard_errors": 0.22128060640123398,
+            "seed": 5,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.24625048417613016,
+            "newton_decrement": 0.02862311447118409,
+            "rms_from_agq_in_standard_errors": 0.25827817163963984,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.21421785090126377,
+            "newton_decrement": 0.03123666140349963,
+            "rms_from_agq_in_standard_errors": 0.2580763755131869,
+            "seed": 7,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04952940435589426,
+            "newton_decrement": 0.08176972705465729,
+            "rms_from_agq_in_standard_errors": 0.11775332023942747,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05450514571339227,
+            "newton_decrement": 0.027789308772353735,
+            "rms_from_agq_in_standard_errors": 0.16615816770141972,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.26869213348231824,
+            "newton_decrement": 0.44175819248873455,
+            "rms_from_agq_in_standard_errors": 0.2641345334856865,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.09670568439764793,
+            "newton_decrement": 0.3713502847416534,
+            "rms_from_agq_in_standard_errors": 0.1055888154333041,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.6148042297596703,
+            "newton_decrement": 0.09892896758536847,
+            "rms_from_agq_in_standard_errors": 0.5442408591449165,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 1.0
+      },
+      {
+        "accumulation_iterations": 60,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.033269911724801204,
+            "newton_decrement": 0.08545903239706415,
+            "rms_from_agq_in_standard_errors": 0.0735708265593927,
+            "seed": 1,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.20817688425563574,
+            "newton_decrement": 0.04803569883177508,
+            "rms_from_agq_in_standard_errors": 0.24059616607467316,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.019468789214670323,
+            "newton_decrement": 0.01194206499303736,
+            "rms_from_agq_in_standard_errors": 0.11520470913316186,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.09821317363139315,
+            "newton_decrement": 0.046324354935568114,
+            "rms_from_agq_in_standard_errors": 0.12002920506280884,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.09682841022083721,
+            "newton_decrement": 0.009161629911859199,
+            "rms_from_agq_in_standard_errors": 0.23247430880631,
+            "seed": 5,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.16787090527509463,
+            "newton_decrement": 0.08320847184531392,
+            "rms_from_agq_in_standard_errors": 0.22095183244164693,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.0997337709071644,
+            "newton_decrement": 0.4495244071258138,
+            "rms_from_agq_in_standard_errors": 0.14930296809498197,
+            "seed": 7,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.06052977596596065,
+            "newton_decrement": 0.0413223266274355,
+            "rms_from_agq_in_standard_errors": 0.07569991606053923,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.049761102004367785,
+            "newton_decrement": 0.22230384268683745,
+            "rms_from_agq_in_standard_errors": 0.1774164804579014,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05586061690723909,
+            "newton_decrement": 0.15461633482708007,
+            "rms_from_agq_in_standard_errors": 0.09933856282981311,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.08656047063004735,
+            "newton_decrement": 0.03393702237469297,
+            "rms_from_agq_in_standard_errors": 0.11139157472880379,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.47139378358951944,
+            "newton_decrement": 0.04741582076383387,
+            "rms_from_agq_in_standard_errors": 0.47594877048104706,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 0.7
+      },
+      {
+        "accumulation_iterations": 60,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.046017792690463466,
+            "newton_decrement": 0.1917002920911304,
+            "rms_from_agq_in_standard_errors": 0.061122691454953915,
+            "seed": 1,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.25208189926127034,
+            "newton_decrement": 0.013410156037416578,
+            "rms_from_agq_in_standard_errors": 0.2768874703368448,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.01156346615516668,
+            "newton_decrement": 0.03525767347812584,
+            "rms_from_agq_in_standard_errors": 0.08795519737403525,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.06014415264780837,
+            "newton_decrement": 0.3226117107907383,
+            "rms_from_agq_in_standard_errors": 0.09196783767409285,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.07532355532453039,
+            "newton_decrement": 0.0055346003971739255,
+            "rms_from_agq_in_standard_errors": 0.2045864434450011,
+            "seed": 5,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.07514070688910124,
+            "newton_decrement": 0.06546154678746297,
+            "rms_from_agq_in_standard_errors": 0.1638314549564712,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.08797127303341767,
+            "newton_decrement": 0.17842329270404816,
+            "rms_from_agq_in_standard_errors": 0.13723382667046363,
+            "seed": 7,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.1268774848057319,
+            "newton_decrement": 0.09016008668115591,
+            "rms_from_agq_in_standard_errors": 0.12520781315357307,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.08163279509938093,
+            "newton_decrement": 0.18928076199151417,
+            "rms_from_agq_in_standard_errors": 0.1793071357688338,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.054773338231939306,
+            "newton_decrement": 0.09663614410815637,
+            "rms_from_agq_in_standard_errors": 0.09763648553745258,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05465796982798565,
+            "newton_decrement": 0.2527309409906404,
+            "rms_from_agq_in_standard_errors": 0.07660268845645031,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.5422604772328441,
+            "newton_decrement": 0.03374179807321386,
+            "rms_from_agq_in_standard_errors": 0.5026778756064844,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 0.55
+      },
+      {
+        "accumulation_iterations": 200,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.020688531521273035,
+            "newton_decrement": 0.02787843259564113,
+            "rms_from_agq_in_standard_errors": 0.06460891902091087,
+            "seed": 1,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.031193066228411226,
+            "newton_decrement": 0.009543754403883038,
+            "rms_from_agq_in_standard_errors": 0.10061193572558644,
+            "seed": 2,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.03854523670963772,
+            "newton_decrement": 0.004157960934811718,
+            "rms_from_agq_in_standard_errors": 0.10022723797749676,
+            "seed": 3,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.06358984998644246,
+            "newton_decrement": 0.019966616217307234,
+            "rms_from_agq_in_standard_errors": 0.10845817737798095,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.044356385980449886,
+            "newton_decrement": 0.12713590807115882,
+            "rms_from_agq_in_standard_errors": 0.16413290704939368,
+            "seed": 5,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.14363239751048695,
+            "newton_decrement": 0.06974833758563091,
+            "rms_from_agq_in_standard_errors": 0.1964198198754755,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.13561895945349534,
+            "newton_decrement": 0.08153625525708626,
+            "rms_from_agq_in_standard_errors": 0.19467596506537949,
+            "seed": 7,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.052091697622131505,
+            "newton_decrement": 0.059859295165647475,
+            "rms_from_agq_in_standard_errors": 0.09737017465074574,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.03805576138813649,
+            "newton_decrement": 0.04482153456466854,
+            "rms_from_agq_in_standard_errors": 0.12117141911402213,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.19397397311627174,
+            "newton_decrement": 0.14368110480137186,
+            "rms_from_agq_in_standard_errors": 0.23136024616227488,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.038164020415024424,
+            "newton_decrement": 0.12328624049679099,
+            "rms_from_agq_in_standard_errors": 0.04741228852807594,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.4090137156229048,
+            "newton_decrement": 0.4468979359575862,
+            "rms_from_agq_in_standard_errors": 0.43819643337122205,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 1.0
+      },
+      {
+        "accumulation_iterations": 200,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.003133713221245671,
+            "newton_decrement": 0.012649796127649852,
+            "rms_from_agq_in_standard_errors": 0.0656390692628782,
+            "seed": 1,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.06090483654872969,
+            "newton_decrement": 0.5078636097352609,
+            "rms_from_agq_in_standard_errors": 0.07029684202453367,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.023476501093114166,
+            "newton_decrement": 0.17864445254192887,
+            "rms_from_agq_in_standard_errors": 0.06082514135314518,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04876478349797253,
+            "newton_decrement": 0.08855692822905749,
+            "rms_from_agq_in_standard_errors": 0.08927123056428143,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.005870678607834634,
+            "newton_decrement": 0.10496664868525385,
+            "rms_from_agq_in_standard_errors": 0.06602334511426124,
+            "seed": 5,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05907063535107682,
+            "newton_decrement": 0.020652468222461667,
+            "rms_from_agq_in_standard_errors": 0.10526768461818661,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05806815375740371,
+            "newton_decrement": 0.026603237092208028,
+            "rms_from_agq_in_standard_errors": 0.08460765304614037,
+            "seed": 7,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05627337747364436,
+            "newton_decrement": 0.0216845415701471,
+            "rms_from_agq_in_standard_errors": 0.06511031157737654,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04824688941596378,
+            "newton_decrement": 0.04632428324599914,
+            "rms_from_agq_in_standard_errors": 0.06480035941282704,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.03222748952111942,
+            "newton_decrement": 0.08470049170299339,
+            "rms_from_agq_in_standard_errors": 0.08001391077934228,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.06863017803482307,
+            "newton_decrement": 0.019563513758025845,
+            "rms_from_agq_in_standard_errors": 0.12949389254678972,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.10112329835124001,
+            "newton_decrement": 0.10433264571889134,
+            "rms_from_agq_in_standard_errors": 0.1966761245420454,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 0.7
+      },
+      {
+        "accumulation_iterations": 200,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.01658309464494323,
+            "newton_decrement": 0.00833261249502927,
+            "rms_from_agq_in_standard_errors": 0.09017709345045745,
+            "seed": 1,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.31990641637958106,
+            "newton_decrement": 0.5373064999042514,
+            "rms_from_agq_in_standard_errors": 0.2510636909340084,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04106709301299816,
+            "newton_decrement": 0.5034758387282733,
+            "rms_from_agq_in_standard_errors": 0.08684017254044775,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04694391749399074,
+            "newton_decrement": 0.011635183382776148,
+            "rms_from_agq_in_standard_errors": 0.1067673538736479,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.020943428651207796,
+            "newton_decrement": 0.01189154521672524,
+            "rms_from_agq_in_standard_errors": 0.10026874135753047,
+            "seed": 5,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.019564928720342323,
+            "newton_decrement": 0.030925381974906997,
+            "rms_from_agq_in_standard_errors": 0.10792902361659323,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.21273119576278532,
+            "newton_decrement": 0.008163010310172978,
+            "rms_from_agq_in_standard_errors": 0.20511853071688094,
+            "seed": 7,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.07211628139134518,
+            "newton_decrement": 0.004036023722133959,
+            "rms_from_agq_in_standard_errors": 0.08938911213674136,
+            "seed": 8,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.08410529796105948,
+            "newton_decrement": 0.028075265249330333,
+            "rms_from_agq_in_standard_errors": 0.11144918811631727,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.01683900394414195,
+            "newton_decrement": 0.17901018396614085,
+            "rms_from_agq_in_standard_errors": 0.07651999380588209,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05586777014821109,
+            "newton_decrement": 0.043808667360855175,
+            "rms_from_agq_in_standard_errors": 0.09573607252655297,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.014902608607371803,
+            "newton_decrement": 0.10304957735888601,
+            "rms_from_agq_in_standard_errors": 0.0725772305835387,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 0.55
+      },
+      {
+        "accumulation_iterations": 200,
+        "burn_in_iterations": 40,
+        "chains": 8,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.03693069327471221,
+            "newton_decrement": 0.002532840024591919,
+            "rms_from_agq_in_standard_errors": 0.06560840953922782,
+            "seed": 1,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.025198152972279786,
+            "newton_decrement": 0.011300573161499575,
+            "rms_from_agq_in_standard_errors": 0.028567389645685577,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04429055823368344,
+            "newton_decrement": 0.031512089185027736,
+            "rms_from_agq_in_standard_errors": 0.053745939204402716,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.01931630917556504,
+            "newton_decrement": 0.0021184296517258658,
+            "rms_from_agq_in_standard_errors": 0.04250401727471372,
+            "seed": 4,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.013403008299064822,
+            "newton_decrement": 0.005069404798903854,
+            "rms_from_agq_in_standard_errors": 0.04970897551188631,
+            "seed": 5,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.07124263215143856,
+            "newton_decrement": 0.05034549777979358,
+            "rms_from_agq_in_standard_errors": 0.12095105043195338,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.007044105003728873,
+            "newton_decrement": 0.0020961189057490865,
+            "rms_from_agq_in_standard_errors": 0.04493529535948404,
+            "seed": 7,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.028771700329116356,
+            "newton_decrement": 0.010234938351347152,
+            "rms_from_agq_in_standard_errors": 0.05225395451381181,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.027855551991706307,
+            "newton_decrement": 0.03446144604868419,
+            "rms_from_agq_in_standard_errors": 0.06991241565867948,
+            "seed": 9,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04961645771425083,
+            "newton_decrement": 0.07494622459185322,
+            "rms_from_agq_in_standard_errors": 0.08457894534569382,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.059273690595091466,
+            "newton_decrement": 0.021595326385351502,
+            "rms_from_agq_in_standard_errors": 0.10456310957065641,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.005191628710576879,
+            "newton_decrement": 0.014823054191500177,
+            "rms_from_agq_in_standard_errors": 0.05723975507368563,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 1.0
+      },
+      {
+        "accumulation_iterations": 200,
+        "burn_in_iterations": 40,
+        "chains": 8,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.038368607498114216,
+            "newton_decrement": 0.024085542717455808,
+            "rms_from_agq_in_standard_errors": 0.07270157019403163,
+            "seed": 1,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05631449954944401,
+            "newton_decrement": 0.024210488405235774,
+            "rms_from_agq_in_standard_errors": 0.06443384511954355,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.05958068230700064,
+            "newton_decrement": 0.06573402780369277,
+            "rms_from_agq_in_standard_errors": 0.1020542698584723,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.01171602048952991,
+            "newton_decrement": 0.004170914756526587,
+            "rms_from_agq_in_standard_errors": 0.025405718061463793,
+            "seed": 4,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.009459239120019447,
+            "newton_decrement": 0.016640241243589225,
+            "rms_from_agq_in_standard_errors": 0.023235437757558538,
+            "seed": 5,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.03512325529243299,
+            "newton_decrement": 0.01112060963653805,
+            "rms_from_agq_in_standard_errors": 0.06795373193562906,
+            "seed": 6,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.010789993134039833,
+            "newton_decrement": 0.0057413395015443415,
+            "rms_from_agq_in_standard_errors": 0.04614348718945179,
+            "seed": 7,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04287980405501912,
+            "newton_decrement": 0.026336056360268353,
+            "rms_from_agq_in_standard_errors": 0.061980321532950945,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.021815654122519845,
+            "newton_decrement": 0.002388575783194624,
+            "rms_from_agq_in_standard_errors": 0.02900030057671382,
+            "seed": 9,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.01726485731376215,
+            "newton_decrement": 0.04964680736930094,
+            "rms_from_agq_in_standard_errors": 0.025012627061376608,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.04914618868792786,
+            "newton_decrement": 0.003079496002380891,
+            "rms_from_agq_in_standard_errors": 0.08460458585202045,
+            "seed": 11,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.030600749893892498,
+            "newton_decrement": 0.027209192213457897,
+            "rms_from_agq_in_standard_errors": 0.04044646398159213,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 0.7
+      },
+      {
+        "accumulation_iterations": 200,
+        "burn_in_iterations": 40,
+        "chains": 8,
+        "runs": [
+          {
+            "laplace_objective_above_laplace_fit": 0.037229571580610354,
+            "newton_decrement": 0.007313853014184479,
+            "rms_from_agq_in_standard_errors": 0.06263342794970062,
+            "seed": 1,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.051760029351157755,
+            "newton_decrement": 0.049341999519338986,
+            "rms_from_agq_in_standard_errors": 0.05815613335887257,
+            "seed": 2,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.09019912031021704,
+            "newton_decrement": 0.10812871595381002,
+            "rms_from_agq_in_standard_errors": 0.15247589509831475,
+            "seed": 3,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.007317083331940921,
+            "newton_decrement": 0.01790396134752823,
+            "rms_from_agq_in_standard_errors": 0.06502562069702873,
+            "seed": 4,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.006881658264660473,
+            "newton_decrement": 0.010773234735089926,
+            "rms_from_agq_in_standard_errors": 0.0332922704351398,
+            "seed": 5,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.015176890566522161,
+            "newton_decrement": 0.0020526701871118455,
+            "rms_from_agq_in_standard_errors": 0.01679179152919969,
+            "seed": 6,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.016170442514408023,
+            "newton_decrement": 0.0037946160345693684,
+            "rms_from_agq_in_standard_errors": 0.020849879574174265,
+            "seed": 7,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.023054492021856277,
+            "newton_decrement": 0.011211714416109908,
+            "rms_from_agq_in_standard_errors": 0.03135130351740664,
+            "seed": 8,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.01361739454318922,
+            "newton_decrement": 0.006978370278893252,
+            "rms_from_agq_in_standard_errors": 0.013568058115943957,
+            "seed": 9,
+            "stop": "stationary"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.023890513803735303,
+            "newton_decrement": 0.025710866459372872,
+            "rms_from_agq_in_standard_errors": 0.09327780419101663,
+            "seed": 10,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.046363423821389915,
+            "newton_decrement": 0.04319077818507149,
+            "rms_from_agq_in_standard_errors": 0.07755549133000655,
+            "seed": 11,
+            "stop": "schedule_complete"
+          },
+          {
+            "laplace_objective_above_laplace_fit": 0.02965930156460672,
+            "newton_decrement": 0.02269129339691524,
+            "rms_from_agq_in_standard_errors": 0.055634156950302216,
+            "seed": 20260054,
+            "stop": "schedule_complete"
+          }
+        ],
+        "step_exponent": 0.55
+      }
+    ],
+    "laplace_standard_errors": [
+      0.11923037156054947,
+      0.11714914042295918,
+      0.04720569496909228,
+      0.06419289784769368,
+      0.06817756646692971,
+      0.16992409918431875,
+      0.11930188864967387,
+      0.1793850616159221
+    ],
+    "parameters": [
+      "log_KE",
+      "log_K12",
+      "log_KM",
+      "log_SIG_ADD",
+      "log_SIG_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
+    ],
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      20260054
+    ],
+    "subjects": 24
+  },
+  "working_tree_dirty": true
+}

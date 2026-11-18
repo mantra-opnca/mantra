@@ -5524,7 +5524,7 @@
           "type": "number"
         },
         "step_exponent": {
-          "description": "The step-size exponent, in `(0.5, 1]`.",
+          "description": "The step-size exponent, in `(0.5, 1]`. The default, 0.7, is not the textbook `1`: where EM\nitself converges slowly (the burn-in's iterates then wander about the estimate with a lag-1\nautocorrelation near 0.9), a step of `1/k` removes the offset the burn-in ended at only as\n`k^-(1 - rate)`, and a slower-decaying step removes it geometrically at a small cost in\nnoise (`validation/saem/README.md`, \"Schedules\").",
           "format": "double",
           "type": "number"
         },

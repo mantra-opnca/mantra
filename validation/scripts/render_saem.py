@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Render `validation/saem/README.md`'s tables from its report (issue #54), and fail when a bound
+the page states no longer holds. `--check` writes nothing and fails when the page is out of date.
+
+    python3 validation/scripts/render_saem.py [ROOT] [--check]
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from readme_blocks import render, table  # noqa: E402
+
+# The bounds the page states.
+SAMPLER_MEAN_Z = 5.0          # a chain mean within this many of its own standard errors
+SAMPLER_COVARIANCE = 0.1      # a covariance entry within this of the exact, scaled
+SAMPLER_R_HAT = 1.05
+SAEM_EXACT = 0.03             # the stage's estimate from the exact one, full retention
+SAEM_NONLINEAR_RMS = 0.35     # the stage's estimate from the AGQ fit, rms over coordinates, in standard errors
+LOUIS_ENTRY_Z = 10.0          # a Louis entry within this many of its own standard errors (a t with 3 df)
+LOUIS_SCALED = 0.15           # and within this of the exact, scaled
+LOUIS_NONLINEAR_SCALED = 0.1  # the Louis matrix from the AGQ Hessian on the informative fixture, scaled
+LOUIS_SKEWED_Z = 4.0          # a Louis diagonal entry from the AGQ Hessian's on the skewed fixture, in standard errors
+LOUIS_WITHIN_THREE = 0.85     # the share of entries within three standard errors, over seeds (0.94 expected)
+
+
+def fail(message):
+    raise SystemExit(f"validation/saem: {message}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation" / "saem"
+    report = json.loads((layer / "reports" / "evidence.json").read_text())
+
+    sampler = report["sampler"]
+    rows = []
+    for subject in sampler["subjects"]:
+        if (subject["worst_mean_error_in_standard_errors"] > SAMPLER_MEAN_Z
+                or subject["worst_covariance_error_scaled"] > SAMPLER_COVARIANCE
+                or subject["worst_split_r_hat"] > SAMPLER_R_HAT):
+            fail(f"sampler: subject {subject['subject']} is outside its bound")
+        rates = " / ".join(f"{kernel['rate']:.2f}" for kernel in subject["acceptance"])
+        rows.append([
+            f"`{subject['subject']}`", f"{subject['worst_mean_error_in_standard_errors']:.2f}",
+            f"{subject['worst_covariance_error_scaled']:.3f}", f"{subject['worst_split_r_hat']:.3f}",
+            f"{subject['smallest_effective_sample_size']:.0f}", rates,
+        ])
+    sampler_table = table(
+        ["subject", "mean error (standard errors)", "covariance error (scaled)", "split R-hat",
+         "effective sample size", "acceptance: prior / walk / coordinate"],
+        ["---", "---:", "---:", "---:", "---:", "---"], rows)
+
+    lg = report["saem_linear_gaussian"]
+
+    def saem_row(case):
+        decrement = case["newton_decrement"]
+        return [case["case"], f"`{case['stop']}`", f"{case['worst_difference_from_exact_estimate']:.4f}",
+                "-" if decrement is None else f"{decrement:.1e}"]
+
+    for case in lg["seeds"]:
+        if case["worst_difference_from_exact_estimate"] > SAEM_EXACT:
+            fail(f"SAEM, {case['case']}: {case['worst_difference_from_exact_estimate']} from the exact estimate")
+    headers = ["case", "stop", "largest difference from the exact estimate", "Newton decrement of the averaged score"]
+    seeds_table = table(headers, ["---", "---", "---:", "---:"], [saem_row(c) for c in lg["seeds"]])
+    variants_table = table(headers, ["---", "---", "---:", "---:"], [saem_row(c) for c in lg["variants"]])
+
+    def threads_table(rows):
+        if not all(row["identical_to_one_thread"] for row in rows):
+            fail("a result differs between thread counts")
+        return table(["threads", "identical to one thread, byte for byte"], ["---:", "---"],
+                     [[str(row["threads"]), "yes"] for row in rows])
+
+    nonlinear_tables = []
+    for case in report["saem_nonlinear"]:
+        rows = []
+        for run in case["runs"]:
+            if run["rms_from_agq_in_standard_errors"] > SAEM_NONLINEAR_RMS:
+                fail(f"SAEM, {case['case']}, seed {run['seed']}, exponent {run['step_exponent']}: "
+                     f"{run['rms_from_agq_in_standard_errors']:.2f} standard errors (rms) from the AGQ fit")
+            decrement = run["newton_decrement"]
+            rows.append([
+                str(run["seed"]), f"{run['step_exponent']:g}", f"`{run['stop']}`",
+                f"{run['rms_from_agq_in_standard_errors']:.3f}", f"{run['worst_from_agq_in_standard_errors']:.3f}",
+                f"{run['laplace_objective_above_laplace_fit']:+.3f}",
+                "-" if decrement is None else f"{decrement:.3f}",
+                " / ".join(f"{rate:.2f}" for rate in run["acceptance"]),
+            ])
+        schedule = case["schedule"]
+        text = (
+            f"**{case['case']}** ({case['subjects']} subjects; {schedule['burn_in_iterations']} burn-in and "
+            f"{schedule['accumulation_iterations']} averaging iterations, {schedule['chains']} chains per subject).\n\n"
+            + table(["seed", "step exponent", "stop", "distance from the AGQ fit (rms, SE)", "worst coordinate (SE)",
+                     "Laplace value above the Laplace fit (nats)", "Newton decrement", "acceptance: prior / walk / coordinate"],
+                    ["---:", "---:", "---", "---:", "---:", "---:", "---:", "---"], rows))
+        shown = case["shown"]
+        rows = []
+        for parameter in shown["parameters"]:
+            rows.append([
+                f"`{parameter['parameter']}`", f"{parameter['laplace']:.4f}", f"{parameter['agq']:.4f}",
+                f"{parameter['saem']:.4f}", f"{parameter['laplace_standard_error']:.4f}",
+                f"{parameter['agq_minus_laplace_in_standard_errors']:+.3f}",
+                f"{parameter['saem_minus_agq_in_standard_errors']:+.3f}",
+            ])
+        pipeline = case["pipeline"]
+        text += (
+            f"\n\nCoordinate by coordinate, for seed {shown['seed']} at step exponent {shown['step_exponent']:g}:\n\n"
+            + table(["coordinate", "Laplace fit", "AGQ fit (7 nodes)", "SAEM", "Laplace standard error",
+                     "AGQ minus Laplace (SE)", "SAEM minus AGQ (SE)"],
+                    ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+            + f"\n\nA Laplace stage started from that SAEM stage's model and latent seed converges in "
+              f"{pipeline['laplace_after_saem']['iterations']} iterations to an objective "
+              f"{abs(pipeline['laplace_after_saem']['objective'] - pipeline['direct_laplace']['objective']):.1e} "
+              f"nats from the direct fit's ({pipeline['direct_laplace']['iterations']} iterations from the same start).")
+        nonlinear_tables.append(text)
+
+    # The on-demand schedule study.
+    study = json.loads((layer / "reports" / "schedules.json").read_text())["study"]
+    rows = []
+    for cell in study["cells"]:
+        runs = cell["runs"]
+        distances = [run["rms_from_agq_in_standard_errors"] for run in runs]
+        excess = [run["laplace_objective_above_laplace_fit"] for run in runs]
+        stationary = sum(run["stop"] == "stationary" for run in runs)
+        worst = max(runs, key=lambda run: run["rms_from_agq_in_standard_errors"])
+        rows.append([
+            str(cell["chains"]), f"{cell['burn_in_iterations']} + {cell['accumulation_iterations']}",
+            f"{cell['step_exponent']:g}", f"{sum(distances) / len(distances):.3f}",
+            f"{max(distances):.3f} (seed {worst['seed']})", f"{sum(excess) / len(excess):+.3f}",
+            f"{stationary} of {len(runs)}",
+        ])
+    schedules_table = (
+        f"{study['case']}; {len(study['seeds'])} seeds per row.\n\n"
+        + table(["chains", "burn-in + averaging", "step exponent", "distance from the AGQ fit (mean rms, SE)",
+                 "worst seed (rms, SE)", "Laplace value above the Laplace fit (mean, nats)", "`stationary`"],
+                ["---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows))
+    wander_rows = []
+    names = [row["parameter"] for row in study["burn_in_wander"][0]["coordinates"]]
+    for index, name in enumerate(names):
+        cells = [f"`{name}`"]
+        for wander in study["burn_in_wander"]:
+            row = wander["coordinates"][index]
+            cells += [f"{row['time_spread_in_standard_errors']:.2f}", f"{row['lag_one_autocorrelation']:.2f}"]
+        wander_rows.append(cells)
+    headers = ["coordinate"]
+    for wander in study["burn_in_wander"]:
+        headers += [f"spread (SE), {wander['chains']} chains", f"lag-1 autocorrelation, {wander['chains']} chains"]
+    wander_table = table(headers, ["---"] + ["---:"] * (len(headers) - 1), wander_rows)
+
+    # The on-demand comparison with nlmixr2's SAEM.
+    external = json.loads((layer / "reports" / "nlmixr2.json").read_text())
+    names = external["parameters"]
+    rows = [["MANTRA `LaplaceContinuous` (`rtr`)"] + [f"{v:.4f}" for v in external["mantra"]["laplace"]]
+            + [f"{external['mantra']['laplace_rms_from_agq_in_standard_errors']:.3f}"],
+            ["MANTRA adaptive Gauss-Hermite, 7 nodes (`rtr`)"] + [f"{v:.4f}" for v in external["mantra"]["agq_7"]] + ["0"],
+            [f"MANTRA SAEM (default schedule, seed {external['mantra']['saem_rules']['seed']})"]
+            + [f"{v:.4f}" for v in external["mantra"]["saem"]]
+            + [f"{external['mantra']['saem_rms_from_agq_in_standard_errors']:.3f}"]]
+    for fit in external["nlmixr2"]["fits"]:
+        rows.append([f"nlmixr2 SAEM, seed {fit['seed']}"] + [f"{v:.4f}" for v in fit["chart"]]
+                    + [f"{fit['rms_from_agq_in_standard_errors']:.3f}"])
+    rows.append(["Laplace standard error"] + [f"{v:.4f}" for v in external["laplace_standard_errors"]] + ["-"])
+    versions = external["versions"]
+    nlmixr2_table = (
+        f"{external['case']}. nlmixr2 {versions['nlmixr2']} (nlmixr2est {versions['nlmixr2est']}, rxode2 "
+        f"{versions['rxode2']}, R {versions['R']}), `saemControl(nBurn = {external['nlmixr2']['burn_in_iterations']}, "
+        f"nEm = {external['nlmixr2']['em_iterations']})`.\n\n"
+        + table(["fit"] + [f"`{name}`" for name in names] + ["distance from the AGQ fit (rms, SE)"],
+                ["---"] + ["---:"] * (len(names) + 1), rows))
+
+    louis = report["louis"]["linear_gaussian"]
+    rows = []
+    for seed in louis["seeds"]:
+        if (seed["worst_entry_error_in_standard_errors"] > LOUIS_ENTRY_Z
+                or seed["worst_scaled_difference"] > LOUIS_SCALED
+                or seed["factorization_status"] != "positive_definite"):
+            fail(f"Louis, seed {seed['seed']}: outside its bound")
+        rows.append([
+            str(seed["seed"]), f"{seed['worst_scaled_difference']:.3f}",
+            f"{seed['worst_entry_error_in_standard_errors']:.2f}",
+            f"{seed['worst_score_error_in_standard_errors']:.2f}", f"{seed['worst_split_r_hat']:.3f}",
+            f"{seed['smallest_effective_sample_size']:.0f}",
+            f"{seed['failed_proposals']} of {seed['proposals']}",
+        ])
+    calibration = louis["calibration"]
+    share = calibration["within_three_standard_errors"] / calibration["entries"]
+    if share < LOUIS_WITHIN_THREE:
+        fail(f"Louis: only {share:.2f} of entries are within three standard errors")
+    louis_table = table(
+        ["seed", "largest difference from the exact (scaled)", "largest entry error (standard errors)",
+         "largest score error (standard errors)", "worst split R-hat", "smallest effective sample size",
+         "failed proposals"],
+        ["---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    louis_table += (
+        f"\n\nOver the {len(louis['seeds'])} seeds, {calibration['within_two_standard_errors']} of "
+        f"{calibration['entries']} entries are within two of their own standard errors and "
+        f"{calibration['within_three_standard_errors']} within three.")
+
+    rows = []
+    for centred, plain in zip(louis["with_centering"], louis["without_centering"]):
+        rows.append([
+            f"`{centred['parameter']}`", f"{centred['exact']:.2f}",
+            f"{centred['expected_complete_information']:.2f}", f"{centred['information']:.2f} ± {centred['standard_error']:.2f}",
+            f"{plain['expected_complete_information']:.2f}", f"{plain['information']:.2f} ± {plain['standard_error']:.2f}",
+        ])
+    centering_table = table(
+        ["coordinate", "exact information", "first term, individual parameter held",
+         "Louis ± standard error", "first term, random effect held", "Louis ± standard error"],
+        ["---", "---:", "---:", "---:", "---:", "---:"], rows)
+    centering_table = f"Centred coordinates: {', '.join(f'`{c}`' for c in louis['centered'])}.\n\n" + centering_table
+
+    blocks = []
+    informative, skewed = report["louis"]["nonlinear"]
+    if informative["louis_against_agq_scaled"] > LOUIS_NONLINEAR_SCALED:
+        fail(f"Louis, {informative['case']}: {informative['louis_against_agq_scaled']:.3f} from the AGQ Hessian (scaled)")
+    if skewed["laplace_against_agq_scaled"] <= skewed["louis_against_agq_scaled"]:
+        fail(f"Louis, {skewed['case']}: the Laplace Hessian is no further from the AGQ Hessian than the Louis matrix")
+    for row in skewed["diagonal"]:
+        if row["parameter"] not in skewed["uninformed"] and abs(row["louis_minus_agq_in_standard_errors"]) > LOUIS_SKEWED_Z:
+            fail(f"Louis, {skewed['case']}: {row['parameter']} is "
+                 f"{row['louis_minus_agq_in_standard_errors']:.1f} standard errors from the AGQ Hessian")
+    for case in report["louis"]["nonlinear"]:
+        rows = []
+        for row in case["diagonal"]:
+            if row["parameter"] in case["uninformed"]:
+                continue
+            rows.append([
+                f"`{row['parameter']}`", f"{row['laplace']:.3f}", f"{row['agq_15']:.3f}",
+                f"{row['louis']:.3f} ± {row['louis_standard_error']:.3f}",
+                f"{row['laplace_minus_agq_in_standard_errors']:+.1f}",
+                f"{row['louis_minus_agq_in_standard_errors']:+.1f}",
+            ])
+        errors = case["standard_errors"]
+
+        def cells(values):
+            return ["-"] * len(errors["parameters"]) if values is None else [f"{v:.4f}" for v in values]
+        blocks.append(
+            f"**{case['case']}** ({case['subjects']} subjects, {case['request']['chains']} chains of "
+            f"{case['request']['draws']} draws; worst split R-hat {case['worst_split_r_hat']:.3f}, smallest effective "
+            f"sample size {case['smallest_effective_sample_size']:.0f}, {case['failed_proposals']} failed proposals; the "
+            f"Louis matrix is `{case['louis_factorization_status']}`"
+            + (f"; the model does not read {', '.join(f'`{name}`' for name in case['uninformed'])}, whose information is "
+               f"zero in all three and which is left out" if case["uninformed"] else "")
+            + "). Largest scaled difference from the AGQ Hessian: "
+            f"Laplace {case['laplace_against_agq_scaled']:.3f}, Louis {case['louis_against_agq_scaled']:.3f}.\n\n"
+            + table(["coordinate", "Laplace observed Hessian", "AGQ (15 nodes)", "Louis ± standard error",
+                     "Laplace minus AGQ (Louis SE)", "Louis minus AGQ (Louis SE)"],
+                    ["---", "---:", "---:", "---:", "---:", "---:"], rows)
+            + ("\n\nNone of the three matrices is positive definite at this point, so none gives standard errors."
+               if all(errors[key] is None for key in ("laplace", "agq_15", "louis")) else
+               "\n\nStandard errors of the coordinates (square roots of the inverse's diagonal):\n\n"
+               + table(["information"] + [f"`{p}`" for p in errors["parameters"]],
+                       ["---"] + ["---:"] * len(errors["parameters"]),
+                       [["Laplace observed Hessian"] + cells(errors["laplace"]),
+                        ["AGQ (15 nodes) observed Hessian"] + cells(errors["agq_15"]),
+                        ["Louis information"] + cells(errors["louis"])])))
+
+    render(layer / "README.md", {
+        "sampler": sampler_table,
+        "saem_seeds": seeds_table,
+        "saem_variants": variants_table,
+        "saem_threads": threads_table(lg["thread_invariance"]),
+        "saem_nonlinear": "\n\n".join(nonlinear_tables),
+        "schedules": schedules_table,
+        "burn_in_wander": wander_table,
+        "nlmixr2": nlmixr2_table,
+        "louis_exact": louis_table,
+        "louis_centering": centering_table,
+        "louis_threads": threads_table(louis["thread_invariance"]),
+        "louis_nonlinear": "\n\n".join(blocks),
+    }, args.check, "python3 validation/scripts/render_saem.py")
+
+
+if __name__ == "__main__":
+    main()

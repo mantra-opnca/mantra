@@ -60,7 +60,7 @@ history alone. Section 5 states what follows.
    blended into the running statistics, `S_k = (1 - gamma_k) S_{k-1} + gamma_k S(states_k)`
    (`blend`, which first re-expresses the running statistics in the current factor's basis). The
    step size is one during `burn_in_iterations` and `j^-step_exponent` at the `j`-th of
-   `accumulation_iterations` (`step_exponent` in `(0.5, 1]`).
+   `accumulation_iterations` (`step_exponent` in `(0.5, 1]`, default 0.7; see "Schedules").
 3. **M-step.** The shared closed form on `S_k`: mu-referenced population parameters by GLS, Omega
    through its factor, a population prior's conjugate and penalized updates where one is declared
    (the stage is then a MAP-SAEM). Every other parameter by the shared
@@ -78,6 +78,30 @@ number bounds each M-step's cost (one second-order pass per retained state per s
 evaluation) at the price of a noise floor: the surrogate's parameters are then a moving average
 over that many iterations. The weight dropped at the cap is in the trace (`dropped_weight`) and the
 rest is renormalized.
+
+For draws the surrogate reads the observation term's second-order pass alone
+(`observation_nll_joint_gradient_hessian`): the fourth-order pass the iterative two-stage stage
+needs for its spread term is not taken, which is most of the stage's cost saved (a factor of six
+on the linear-Gaussian study).
+
+### Schedules
+
+The defaults are 100 burn-in and 200 averaging iterations, two chains per subject, and a step
+exponent of 0.7, not the textbook 1. `validation/saem/README.md` ("Schedules") is the measurement:
+
+- During the burn-in the iterates are those of stochastic EM. They are unbiased (their time
+  average is the maximum-likelihood estimate to within its noise) but they wander, by a few tenths
+  of a standard error with two chains, and consecutive iterates are strongly correlated where EM
+  itself converges slowly (a lag-one autocorrelation near 0.9 on the study's model).
+- The averaging phase starts from wherever the burn-in ended. With step `1/k` the offset it
+  starts with decays only as `k^-(1 - rate)`; with `k^-0.7` it decays geometrically. At 200
+  averaging iterations with two chains the stage is 0.09 standard errors (root mean square, mean
+  over twelve seeds) from the quadrature fit at 0.7 against 0.16 at 1, and its worst seed 0.20
+  against 0.44.
+- More chains shrink the wander: eight chains halve it, and bring the stage to 0.05 to 0.07
+  standard errors at any of the three exponents.
+- The stage's own test is strict: it almost never reports `stationary` at these budgets, and it
+  is right not to.
 
 The stage does not read `FitConfig::max_iterations`: its two phase lengths are its budget. A
 burn-in and an averaging phase also run as two `fit-pipeline` stages (the first with
@@ -127,7 +151,8 @@ Single-level plans with continuous likelihoods. Everything the iterative two-sta
 is refused here in the same words (`expectation_maximization::refuse_unsupported`): mixtures,
 occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads,
 observed-lag, discrete, time-to-event, mixed and hidden-Markov likelihoods, censored records,
-scaled charts and held-zero effects.
+scaled charts and held-zero effects. A plan with model-triggered events is refused too: the stage
+is not verified with them (`mantra_fit::model_events_support`).
 
 ## 3. The Louis information
 
@@ -175,7 +200,10 @@ names the centred coordinates (`centered`), and
 
 The matrix; the **Monte Carlo standard error of every entry**, read across the chains' own
 estimates (so at least two chains; it assumes each chain is long against its autocorrelation time,
-and it does not see a mode no chain visited); the score and its standard error; the first term
+and it does not see a mode no chain visited). That error is itself estimated from `chains` values:
+an entry's error over its standard error follows a Student's t with `chains - 1` degrees of
+freedom (`standard_error_degrees_of_freedom`), so with the default four chains 14% of entries are
+more than two standard errors out. The score and its standard error; the first term
 alone; per-kernel proposal counts; subjects with failed proposals; the worst split R-hat and the
 smallest batch-means effective sample size of a random effect, with the subject and effect they
 are at.

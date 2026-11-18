@@ -1076,6 +1076,29 @@ iterative-two-stage:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/iterative_two_stage_evidence.py .
     python3 validation/scripts/render_iterative_two_stage.py .
 
+# Issue #54's every-commit evidence: the conditional sampler against exact Gaussian posteriors, the SAEM
+# reference stage against the exact maximum-likelihood estimate and against Laplace and adaptive
+# Gauss-Hermite fits, the Louis information against the exact observed information and against the Laplace
+# and adaptive Gauss-Hermite observed Hessians, and thread invariance of both; regenerates validation/saem/
+# (README via render_saem.py). About 25 s with the release example.
+saem:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/saem_evidence.py .
+    python3 validation/scripts/render_saem.py .
+
+# Issue #54, on demand: the SAEM stage's distance from the adaptive Gauss-Hermite fit over twelve seeds,
+# three step exponents and three schedules, and how its burn-in iterates wander; writes
+# validation/saem/reports/schedules.json. About an hour.
+saem-schedules:
+    cargo build --release -p mantra-fit --example saem_evidence
+    ./target/release/examples/saem_evidence --schedules
+    python3 validation/scripts/render_saem.py .
+
+# Issue #54, on demand: nlmixr2's SAEM on the same data as the stage (needs R with nlmixr2); no
+# compatibility is claimed. Writes validation/saem/reports/nlmixr2.json.
+saem-nlmixr2:
+    cargo build --release -p mantra-fit --example saem_evidence
+    python3 validation/scripts/saem_nlmixr2.py .
+
 # Issue #202's every-commit evidence: population priors against SciPy (every family and measure, the
 # inverse-Wishart, NONMEM's NWPRI reading as its guide's inverse-gamma substitution), every estimator on
 # the Gaussian update of a linear mixed model, posterior_local's precision, a prior made from one study's
@@ -1708,6 +1731,7 @@ validation-serial:
     just design-information
     just first-order-gaussian
     just iterative-two-stage
+    just saem
     just population-prior
     just population-prior-study-smoke
     just first-order-recovery-smoke

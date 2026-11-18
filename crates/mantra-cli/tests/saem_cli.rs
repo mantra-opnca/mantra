@@ -1,0 +1,194 @@
+//! The SAEM reference stage and the Louis information on the command line (issue #54).
+
+use serde_json::Value;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+const MODEL: &str = "validation/first_order_gaussian/fixtures/oral_combined.model.json";
+const EVENTS: &str = "validation/first_order_gaussian/fixtures/oral.events.json";
+const RULES: &str = "crates/mantra-cli/tests/fixtures/saem_short.json";
+const PIPELINE: &str = "crates/mantra-cli/tests/fixtures/saem_then_laplace.pipeline.json";
+const LOUIS: &str = "crates/mantra-cli/tests/fixtures/louis_short.json";
+
+fn mantra(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn stdout_json(output: &Output) -> Value {
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+fn saem_fit(extra: &[&str]) -> Output {
+    let mut args = vec![
+        "fit",
+        MODEL,
+        EVENTS,
+        "--optimizer",
+        "saem",
+        "--population-objective",
+        "stochastic-approximation-em",
+        "--saem-request",
+        RULES,
+    ];
+    args.extend_from_slice(extra);
+    mantra(&args)
+}
+
+#[test]
+fn fit_writes_a_saem_stage_result_that_is_the_same_at_every_thread_count() {
+    let output = saem_fit(&["--threads", "1"]);
+    let stage = stdout_json(&output);
+    assert_eq!(stage["schema_version"], "mantra.stage-result/v1alpha1");
+    let header = &stage["header"];
+    assert_eq!(header["objective_name"], "StochasticApproximationEm");
+    assert_eq!(header["optimizer"], "saem");
+    assert_eq!(
+        header["population_objective"]["kind"],
+        "stochastic_approximation_em"
+    );
+    assert_eq!(stage["payload"]["kind"], "saem");
+    let result = &stage["payload"]["result"];
+    assert_eq!(result["evaluator"], "LaplaceContinuous");
+    assert_eq!(result["iterations"].as_array().unwrap().len(), 25);
+    assert_eq!(result["rules"]["seed"], 54);
+    assert!(
+        result["stationarity"]["parameters"]
+            .as_array()
+            .unwrap()
+            .len()
+            > 3
+    );
+    assert_eq!(header["latent_seed"]["coordinates"], "prior_whitened");
+    // The stage says what its reported value is and is not.
+    assert!(header["boundary_diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|line| line
+            .as_str()
+            .unwrap()
+            .contains("applied no stationarity test to LaplaceContinuous")));
+
+    // The thread count is runtime policy: the same stage at four threads, apart from the
+    // recorded execution and the wall time.
+    let strip = |mut value: Value| {
+        value["header"]["cost"]["wall_seconds"] = Value::Null;
+        value["header"].as_object_mut().unwrap().remove("execution");
+        value["payload"]["result"]
+            .as_object_mut()
+            .unwrap()
+            .remove("execution");
+        value
+    };
+    let four = stdout_json(&saem_fit(&["--threads", "4"]));
+    assert_eq!(strip(stage), strip(four));
+}
+
+#[test]
+fn the_stage_refuses_uncertainty_and_rules_it_does_not_read() {
+    let refused = saem_fit(&["--uncertainty-draws", "10"]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        message.contains("StochasticApproximationEm") && message.contains("#54"),
+        "{message}"
+    );
+    // The rules without the objective, and the objective under another optimizer.
+    let refused = mantra(&["fit", MODEL, EVENTS, "--saem-request", RULES]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(message.contains("saem rules are read only"), "{message}");
+    let refused = mantra(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--population-objective",
+        "stochastic-approximation-em",
+    ]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(message.contains("only saem does"), "{message}");
+    // A reader of a marginal fit is told what a SAEM stage result is.
+    let dir = std::env::temp_dir().join(format!("mantra-saem-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("stage.json");
+    let written = saem_fit(&["--output", path.to_str().unwrap()]);
+    assert!(
+        written.status.success(),
+        "{}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+    let refused = mantra(&[
+        "uncertainty",
+        MODEL,
+        EVENTS,
+        "--fit-result",
+        path.to_str().unwrap(),
+    ]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        message.contains("StochasticApproximationEm stage result"),
+        "{message}"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn fit_pipeline_runs_a_laplace_stage_from_the_saem_stage() {
+    let result = stdout_json(&mantra(&[
+        "fit-pipeline",
+        MODEL,
+        EVENTS,
+        PIPELINE,
+        "--no-uncertainty",
+    ]));
+    // The SAEM stage is never authoritative; the marginal stage after it is, and it started its
+    // mode searches from the SAEM stage's seed.
+    assert_eq!(result["authoritative_stage"], "laplace");
+    let stages = result["stages"].as_array().unwrap();
+    assert_eq!(stages.len(), 2);
+    assert_eq!(stages[1]["transfer_in"]["latent_seed"], "seeded");
+}
+
+#[test]
+fn information_reports_the_louis_information_with_its_monte_carlo_error() {
+    let report = stdout_json(&mantra(&[
+        "information",
+        MODEL,
+        EVENTS,
+        "--kind",
+        "complete_data_louis",
+        "--louis-request",
+        LOUIS,
+    ]));
+    let information = &report["information"];
+    assert_eq!(information["kind"], "complete_data_louis");
+    let k = information["parameters"].as_array().unwrap().len();
+    assert_eq!(information["values"].as_array().unwrap().len(), k);
+    assert_eq!(report["standard_error"].as_array().unwrap().len(), k);
+    assert_eq!(report["score"].as_array().unwrap().len(), k);
+    assert_eq!(report["request"]["draws"], 40);
+    assert!(information["expectation"]
+        .as_str()
+        .unwrap()
+        .contains("40 Metropolis-Hastings draws per chain, 2 chains"));
+    assert!(!report["centered"].as_array().unwrap().is_empty());
+    // The request without the kind is refused.
+    let refused = mantra(&["information", MODEL, EVENTS, "--louis-request", LOUIS]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--louis-request is read only by"));
+}

@@ -856,6 +856,16 @@
   "saddle-reset-full": {
    "class": "core"
   },
+  "saem": {
+   "class": "core"
+  },
+  "saem-nlmixr2": {
+   "class": "record",
+   "external": "R with the nlmixr2 package"
+  },
+  "saem-schedules": {
+   "class": "heavy"
+  },
   "sir-full": {
    "class": "core"
   },

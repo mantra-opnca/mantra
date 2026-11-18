@@ -1,0 +1,337 @@
+# SAEM and the Louis information (issue #54)
+
+Two opt-in reference pathways for single-level plans (`docs/saem.md`), both built on one
+Metropolis-Hastings sampler of each subject's conditional distribution `p(eta | y, psi)`:
+
+- the **SAEM reference stage** (optimizer `saem`, objective `StochasticApproximationEm`), a
+  stochastic-approximation EM whose M-step is the shared one the iterative two-stage stage uses
+  (`mantra-fit`'s `expectation_maximization/`), unchanged;
+- the **Louis information** (`mantra information --kind complete_data_louis`, and the opt-in
+  uncertainty metric `complete_data_louis_information`), the observed information of the exact
+  marginal likelihood by Louis' identity.
+
+Neither uses a Laplace approximation, which is what they are for. Neither is exact: both are Monte
+Carlo estimates that carry their seed, their counts and their Monte Carlo error, and neither
+qualifies an uncertainty report. Neither is the production estimator. No compatibility with
+another tool's SAEM or its information matrix is claimed.
+
+`just saem` (run by `just validation`) writes `reports/evidence.json` from the release example
+`saem_evidence` and the figure; the tables below are rendered from the report by `render_saem.py`,
+which fails when a bound stated here no longer holds.
+
+![The stage's trace against the exact estimate, the Louis information against the exact observed information with and without the latent centering, and standard errors from three informations where the conditional distributions are skewed](assets/saem.png)
+
+## 1. The sampler draws from the conditional distribution
+
+On a linear-Gaussian model (`y = A_i + B_i t + e`, a dense Omega over the two effects) each
+subject's conditional distribution is Gaussian in closed form (`mantra-reference`'s `em.rs`).
+Four chains per subject, started at the prior mean, adapt their random-walk scales for 200 sweeps
+and are then frozen for 1000 kept sweeps. The mean error is in units of the chains' own
+batch-means standard error; the covariance error is against `sqrt(V_aa V_bb)`. The bounds the
+renderer holds: a mean within 5 standard errors, a covariance entry within 0.1, split R-hat below
+1.05.
+
+<!-- sampler:start -->
+| subject | mean error (standard errors) | covariance error (scaled) | split R-hat | effective sample size | acceptance: prior / walk / coordinate |
+|---|---:|---:|---:|---:|---|
+| `s000` | 0.84 | 0.041 | 1.005 | 931 | 0.06 / 0.39 / 0.40 |
+| `s001` | 2.00 | 0.019 | 1.001 | 1643 | 0.04 / 0.43 / 0.39 |
+| `s002` | 1.05 | 0.022 | 1.005 | 839 | 0.00 / 0.40 / 0.36 |
+| `s003` | 1.42 | 0.019 | 1.002 | 1041 | 0.04 / 0.38 / 0.38 |
+<!-- sampler:end -->
+
+`crates/mantra-engine/tests/conditional_sampler.rs` holds the same comparison and fails when the
+prior is dropped from the random walk's acceptance ratio (the mean is then 5 standard errors out).
+The prior-independence kernel is accepted rarely here because these subjects' records are far more
+informative than the prior; it is the kernel that can move a chain between separated modes, and it
+is kept for that.
+
+## 2. The stage reaches the exact maximum-likelihood estimate
+
+On the same model with 40 subjects, the reference EM run to its fixed point is the exact
+maximum-likelihood estimate. The stage runs 40 burn-in and 60 averaging iterations with two chains
+per subject at the default step exponent (0.7), the surrogate retaining the whole averaging phase. The difference is the largest over
+the coordinates: a mean in its effect's standard deviations, an Omega cell against
+`sqrt(w_ii w_jj)`, the residual variance relative. The exact estimate's own standard errors are an
+order of magnitude larger than the bound the renderer holds (0.03).
+
+<!-- saem_seeds:start -->
+| case | stop | largest difference from the exact estimate | Newton decrement of the averaged score |
+|---|---|---:|---:|
+| seed 1 | `schedule_complete` | 0.0163 | 2.4e-02 |
+| seed 2 | `stationary` | 0.0091 | 8.3e-03 |
+| seed 3 | `stationary` | 0.0224 | 2.1e-03 |
+<!-- saem_seeds:end -->
+
+The Newton decrement is the stage's own stationarity statistic: `0.5 g' I^-1 g` of the averaged
+complete-data score in the averaged information, against a tolerance of `1e-2` nats. A completed
+schedule is a budget; only `stationary` is convergence.
+
+The same data under other schedules. Each row changes one rule of the schedule above:
+
+<!-- saem_variants:start -->
+| case | stop | largest difference from the exact estimate | Newton decrement of the averaged score |
+|---|---|---:|---:|
+| burn-in of 10 iterations | `schedule_complete` | 0.0232 | 3.1e-02 |
+| step exponent 1 (a step of 1/k) | `stationary` | 0.0147 | 7.6e-03 |
+| one chain per subject | `schedule_complete` | 0.0478 | 2.5e-02 |
+| surrogate retains 10 iterations | `schedule_complete` | 0.0192 | 1.3e-02 |
+<!-- saem_variants:end -->
+
+The retention cap is a cost bound with a price. The surrogate (here it moves only the residual
+scale) is then a moving average over the retained iterations and its parameter keeps their Monte
+Carlo noise; the closed-form part of the M-step averages over the whole phase either way.
+
+`crates/mantra-fit/tests/saem.rs` also holds production's running statistics (moments of the
+whitened random effects, re-centred after every M-step and re-based before every blend) to the
+textbook recursion on statistics of the individual parameters
+(`mantra-reference`'s `reference_saem_step`) from the same draws, to `1e-10` at every iterate.
+
+### The stage is the same at every thread count
+
+A whole stage result (estimates, the trace of every iteration, acceptance counts, adapted scales,
+the latent seed) serialized at each thread count:
+
+<!-- saem_threads:start -->
+| threads | identical to one thread, byte for byte |
+|---:|---|
+| 2 | yes |
+| 4 | yes |
+| 8 | yes |
+<!-- saem_threads:end -->
+
+## 3. The stage against Laplace and adaptive Gauss-Hermite fits
+
+A nonlinear model (a parent-metabolite chain on the matrix-exponential kernel, exponential random
+effects on two rate constants, two endpoints, sparse simulated data), fitted from a start with
+every structural parameter 25% high by `rtr` under `LaplaceContinuous`, by `rtr` under adaptive
+Gauss-Hermite quadrature with 7 nodes per dimension, and by the SAEM stage over three seeds and
+two step exponents. The two marginal fits agree to a tenth of a standard error, so the quadrature
+fit stands for the maximum-likelihood estimate. Distances are in units of the Laplace fit's own
+standard errors (the inverse of its exact observed Hessian), root mean square over the
+coordinates. The renderer holds every run within 0.35.
+
+<!-- saem_nonlinear:start -->
+**parent-metabolite chain, two effects, two endpoints, 24 subjects** (24 subjects; 40 burn-in and 60 averaging iterations, 2 chains per subject).
+
+| seed | step exponent | stop | distance from the AGQ fit (rms, SE) | worst coordinate (SE) | Laplace value above the Laplace fit (nats) | Newton decrement | acceptance: prior / walk / coordinate |
+|---:|---:|---|---:|---:|---:|---:|---|
+| 1 | 0.7 | `schedule_complete` | 0.074 | 0.149 | +0.033 | 0.085 | 0.08 / 0.36 / 0.37 |
+| 2 | 0.7 | `schedule_complete` | 0.241 | 0.548 | +0.208 | 0.048 | 0.09 / 0.37 / 0.37 |
+| 3 | 0.7 | `schedule_complete` | 0.115 | 0.178 | +0.019 | 0.012 | 0.08 / 0.37 / 0.37 |
+| 1 | 1 | `schedule_complete` | 0.075 | 0.145 | +0.022 | 0.099 | 0.08 / 0.36 / 0.37 |
+| 2 | 1 | `schedule_complete` | 0.130 | 0.263 | +0.060 | 0.210 | 0.09 / 0.38 / 0.37 |
+| 3 | 1 | `schedule_complete` | 0.122 | 0.219 | +0.045 | 0.038 | 0.08 / 0.37 / 0.37 |
+
+Coordinate by coordinate, for seed 1 at step exponent 0.7:
+
+| coordinate | Laplace fit | AGQ fit (7 nodes) | SAEM | Laplace standard error | AGQ minus Laplace (SE) | SAEM minus AGQ (SE) |
+|---|---:|---:|---:|---:|---:|---:|
+| `log_KE` | -1.5959 | -1.6001 | -1.5937 | 0.1192 | -0.035 | +0.053 |
+| `log_K12` | -1.1883 | -1.1849 | -1.1937 | 0.1171 | +0.029 | -0.076 |
+| `log_KM` | -2.1070 | -2.1055 | -2.1126 | 0.0472 | +0.031 | -0.149 |
+| `log_SIG_ADD` | 1.2267 | 1.2277 | 1.2290 | 0.0642 | +0.016 | +0.020 |
+| `log_SIG_PROP` | -1.4269 | -1.4283 | -1.4222 | 0.0682 | -0.020 | +0.089 |
+| `omega_log_cholesky_0_0` | -0.7687 | -0.7509 | -0.7431 | 0.1699 | +0.105 | +0.045 |
+| `omega_log_cholesky_1_0` | 0.2858 | 0.2810 | 0.2861 | 0.1193 | -0.041 | +0.043 |
+| `omega_log_cholesky_1_1` | -0.7911 | -0.7707 | -0.7733 | 0.1794 | +0.114 | -0.015 |
+
+A Laplace stage started from that SAEM stage's model and latent seed converges in 3 iterations to an objective 1.7e-08 nats from the direct fit's (9 iterations from the same start).
+<!-- saem_nonlinear:end -->
+
+No run here is `stationary`: at this budget the stage is a few tenths of a standard error from
+the estimate, and its own test says so. As an initializer it does its job: the Laplace stage
+after it converges in a third of the direct fit's iterations, to the same optimum.
+
+### Schedules (on demand)
+
+`just on-demand saem-schedules` runs the stage on the same data over twelve seeds, three step
+exponents and three schedules (`reports/schedules.json`):
+
+<!-- schedules:start -->
+parent-metabolite chain, two effects, two endpoints, 24 subjects; 12 seeds per row.
+
+| chains | burn-in + averaging | step exponent | distance from the AGQ fit (mean rms, SE) | worst seed (rms, SE) | Laplace value above the Laplace fit (mean, nats) | `stationary` |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 40 + 60 | 1 | 0.198 | 0.544 (seed 20260054) | +0.152 | 0 of 12 |
+| 2 | 40 + 60 | 0.7 | 0.174 | 0.476 (seed 20260054) | +0.121 | 1 of 12 |
+| 2 | 40 + 60 | 0.55 | 0.167 | 0.503 (seed 20260054) | +0.122 | 1 of 12 |
+| 2 | 40 + 200 | 1 | 0.155 | 0.438 (seed 20260054) | +0.101 | 2 of 12 |
+| 2 | 40 + 200 | 0.7 | 0.090 | 0.197 (seed 20260054) | +0.047 | 0 of 12 |
+| 2 | 40 + 200 | 0.55 | 0.116 | 0.251 (seed 2) | +0.077 | 3 of 12 |
+| 8 | 40 + 200 | 1 | 0.065 | 0.121 (seed 6) | +0.032 | 4 of 12 |
+| 8 | 40 + 200 | 0.7 | 0.054 | 0.102 (seed 3) | +0.032 | 4 of 12 |
+| 8 | 40 + 200 | 0.55 | 0.057 | 0.152 (seed 3) | +0.030 | 4 of 12 |
+<!-- schedules:end -->
+
+What limits the stage here is EM's own rate, not the sampler. Over a burn-in of 400 iterations
+(step size one, seed 1) each coordinate wanders about the estimate, and consecutive iterates are
+strongly correlated:
+
+<!-- burn_in_wander:start -->
+| coordinate | spread (SE), 2 chains | lag-1 autocorrelation, 2 chains | spread (SE), 8 chains | lag-1 autocorrelation, 8 chains |
+|---|---:|---:|---:|---:|
+| `log_KE` | 0.42 | 0.90 | 0.24 | 0.91 |
+| `log_K12` | 0.25 | 0.71 | 0.14 | 0.75 |
+| `log_KM` | 0.59 | 0.92 | 0.32 | 0.92 |
+| `log_SIG_ADD` | 0.28 | 0.25 | 0.14 | 0.21 |
+| `log_SIG_PROP` | 0.31 | 0.65 | 0.15 | 0.61 |
+| `omega_log_cholesky_0_0` | 0.37 | 0.71 | 0.18 | 0.72 |
+| `omega_log_cholesky_1_0` | 0.34 | 0.65 | 0.20 | 0.71 |
+| `omega_log_cholesky_1_1` | 0.36 | 0.64 | 0.19 | 0.68 |
+<!-- burn_in_wander:end -->
+
+The time average of those iterates is the quadrature fit to within its noise; the iterate the
+burn-in happens to end at is not. An averaging phase with step `1/k` removes that offset only as
+`k^-(1 - rate)`, where `rate` is the lag-one autocorrelation above, so with a rate near 0.9 it
+barely removes it. A slower-decaying step (`k^-0.7`) removes it geometrically at a small cost in
+noise, which is why 0.7 is the default `step_exponent` and the textbook `1` is not. More chains
+per subject shrink the wander itself.
+
+### Against nlmixr2's SAEM (on demand)
+
+`just on-demand saem-nlmixr2` exports the same rows and start, fits the same model with nlmixr2's
+SAEM over five seeds, and maps its estimates onto MANTRA's chart. The two SAEMs differ in their
+kernels, schedules, step sizes and random streams, and nlmixr2 treats the parameter without a
+random effect (`KM`) in its own way; both estimate one maximum-likelihood estimate, and no
+compatibility is claimed (`reports/nlmixr2.json`).
+
+<!-- nlmixr2:start -->
+parent-metabolite chain, two effects, two endpoints, 24 subjects. nlmixr2 7.0.1 (nlmixr2est 7.0.2, rxode2 5.1.6, R 4.6.1), `saemControl(nBurn = 200, nEm = 300)`.
+
+| fit | `log_KE` | `log_K12` | `log_KM` | `log_SIG_ADD` | `log_SIG_PROP` | `omega_log_cholesky_0_0` | `omega_log_cholesky_1_0` | `omega_log_cholesky_1_1` | distance from the AGQ fit (rms, SE) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MANTRA `LaplaceContinuous` (`rtr`) | -1.5959 | -1.1883 | -2.1070 | 1.2267 | -1.4269 | -0.7687 | 0.2858 | -0.7911 | 0.060 |
+| MANTRA adaptive Gauss-Hermite, 7 nodes (`rtr`) | -1.6001 | -1.1849 | -2.1055 | 1.2277 | -1.4283 | -0.7509 | 0.2810 | -0.7707 | 0 |
+| MANTRA SAEM (default schedule, seed 1) | -1.5891 | -1.1859 | -2.1097 | 1.2255 | -1.4272 | -0.7582 | 0.2907 | -0.7858 | 0.065 |
+| nlmixr2 SAEM, seed 1 | -1.6334 | -1.1683 | -2.0775 | 1.2283 | -1.4216 | -0.7579 | 0.2736 | -0.7658 | 0.242 |
+| nlmixr2 SAEM, seed 2 | -1.5998 | -1.1873 | -2.1106 | 1.2280 | -1.4343 | -0.7474 | 0.2746 | -0.7550 | 0.062 |
+| nlmixr2 SAEM, seed 3 | -1.6419 | -1.1681 | -2.0799 | 1.2270 | -1.4324 | -0.7275 | 0.2489 | -0.7365 | 0.267 |
+| nlmixr2 SAEM, seed 4 | -1.6784 | -1.1500 | -2.0582 | 1.2279 | -1.4265 | -0.7229 | 0.2435 | -0.7195 | 0.465 |
+| nlmixr2 SAEM, seed 5 | -1.7088 | -1.1410 | -2.0391 | 1.2286 | -1.4227 | -0.7184 | 0.2131 | -0.7084 | 0.656 |
+| Laplace standard error | 0.1192 | 0.1171 | 0.0472 | 0.0642 | 0.0682 | 0.1699 | 0.1193 | 0.1794 | - |
+<!-- nlmixr2:end -->
+
+## 4. The Louis information is the exact observed information
+
+On the linear-Gaussian model (20 subjects, at the package's own parameter values) the marginal
+likelihood is closed form, and its observed information over the production chart is a second
+difference of a closed form (`mantra-reference`'s `saem.rs`). The standard error of each entry is
+read across the four chains' own estimates, so an entry's error over its standard error follows a
+Student's t with three degrees of freedom: 86% of entries are expected within two standard errors
+and 94% within three. The bounds the renderer holds: every entry within 0.15 of the exact against
+`sqrt(I_aa I_bb)`, the matrix positive definite, and at least 85% of entries within three standard
+errors over the seeds.
+
+<!-- louis_exact:start -->
+| seed | largest difference from the exact (scaled) | largest entry error (standard errors) | largest score error (standard errors) | worst split R-hat | smallest effective sample size | failed proposals |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.009 | 4.62 | 3.83 | 1.036 | 168 | 0 of 256000 |
+| 2 | 0.014 | 4.41 | 5.09 | 1.045 | 199 | 0 of 256000 |
+| 3 | 0.038 | 2.92 | 2.14 | 1.042 | 162 | 1 of 256000 |
+| 4 | 0.009 | 1.46 | 1.81 | 1.041 | 192 | 2 of 256000 |
+| 5 | 0.011 | 2.18 | 4.56 | 1.035 | 210 | 0 of 256000 |
+| 6 | 0.027 | 4.60 | 3.26 | 1.022 | 221 | 0 of 256000 |
+
+Over the 6 seeds, 108 of 126 entries are within two of their own standard errors and 117 within three.
+<!-- louis_exact:end -->
+
+### Which latent variable the identity is taken over
+
+Louis' identity is a difference of two terms, the conditional expectation of the complete-data
+Hessian and the conditional covariance of the complete-data score. The difference does not depend
+on which latent variable is held fixed; the terms do. With the random effect held, a mu-referenced
+population parameter acts through every record, the first term is the records' information, and
+nearly all of it is cancelled. With the individual parameter held, it acts through the prior
+alone. The same request both ways (seed 1):
+
+<!-- louis_centering:start -->
+Centred coordinates: `A`, `B`.
+
+| coordinate | exact information | first term, individual parameter held | Louis ± standard error | first term, random effect held | Louis ± standard error |
+|---|---:|---:|---:|---:|---:|
+| `A` | 20.03 | 21.33 | 20.04 ± 0.03 | 1111.11 | 0.46 ± 13.71 |
+| `B` | 491.59 | 533.33 | 491.59 ± 0.66 | 18944.44 | -49.09 ± 23.60 |
+| `log_SIGMA_ADD` | 78.42 | 159.47 | 79.13 ± 0.71 | 159.47 | 79.13 ± 0.71 |
+| `omega_log_cholesky_0_0` | 49.56 | 54.40 | 49.15 ± 0.20 | 54.40 | 49.15 ± 0.20 |
+| `omega_log_cholesky_1_0` | 626.38 | 693.10 | 621.02 ± 1.45 | 693.10 | 621.02 ± 1.45 |
+| `omega_log_cholesky_1_1` | 23.72 | 27.83 | 23.73 ± 0.22 | 27.83 | 23.73 ± 0.22 |
+<!-- louis_centering:end -->
+
+`expectation_maximization::latent_centering` lists the coordinates the closed-form M-step moves
+(a mu-referenced intercept on its own chart, each regressed covariate coefficient); the operator's
+result names them.
+
+### The operator is the same at every thread count
+
+<!-- louis_threads:start -->
+| threads | identical to one thread, byte for byte |
+|---:|---|
+| 2 | yes |
+| 4 | yes |
+| 8 | yes |
+<!-- louis_threads:end -->
+
+## 5. Against the Laplace and quadrature observed Hessians
+
+At a fixed point (the simulation's own parameter values), three informations of the same data:
+the exact observed Hessian of `LaplaceContinuous`, the exact observed Hessian of the adaptive
+Gauss-Hermite objective with 15 nodes per dimension (whose error against the true marginal
+integral on this family of fixtures is in `validation/agq/README.md`), and the Louis information.
+The last two estimate the same matrix by unrelated means, a deterministic quadrature and a Markov
+chain. Differences are in units of the Louis entry's own standard error.
+
+<!-- louis_nonlinear:start -->
+**parent-metabolite chain, two effects, two endpoints, 24 subjects** (24 subjects, 4 chains of 600 draws; worst split R-hat 1.009, smallest effective sample size 789, 0 failed proposals; the Louis matrix is `positive_definite`). Largest scaled difference from the AGQ Hessian: Laplace 0.021, Louis 0.038.
+
+| coordinate | Laplace observed Hessian | AGQ (15 nodes) | Louis ± standard error | Laplace minus AGQ (Louis SE) | Louis minus AGQ (Louis SE) |
+|---|---:|---:|---:|---:|---:|
+| `log_KE` | 73.089 | 72.763 | 72.934 ± 0.135 | +2.4 | +1.3 |
+| `log_K12` | 66.889 | 66.715 | 66.771 ± 0.032 | +5.4 | +1.7 |
+| `log_KM` | 556.778 | 557.821 | 578.943 ± 13.048 | -0.1 | +1.6 |
+| `log_SIG_ADD` | 114.836 | 114.684 | 115.322 ± 0.474 | +0.3 | +1.3 |
+| `log_SIG_PROP` | 201.241 | 201.569 | 203.317 ± 0.623 | -0.5 | +2.8 |
+| `omega_log_cholesky_0_0` | 27.522 | 27.523 | 27.768 ± 0.234 | -0.0 | +1.0 |
+| `omega_log_cholesky_1_0` | 45.788 | 46.114 | 46.049 ± 0.513 | -0.6 | -0.1 |
+| `omega_log_cholesky_1_1` | 31.201 | 31.264 | 31.505 ± 0.366 | -0.2 | +0.7 |
+
+Standard errors of the coordinates (square roots of the inverse's diagonal):
+
+| information | `log_KE` | `log_K12` | `log_KM` | `log_SIG_ADD` | `log_SIG_PROP` | `omega_log_cholesky_0_0` | `omega_log_cholesky_1_0` | `omega_log_cholesky_1_1` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Laplace observed Hessian | 0.1571 | 0.1408 | 0.0534 | 0.0934 | 0.0713 | 0.1965 | 0.1944 | 0.2290 |
+| AGQ (15 nodes) observed Hessian | 0.1576 | 0.1412 | 0.0536 | 0.0934 | 0.0711 | 0.1968 | 0.1912 | 0.2248 |
+| Louis information | 0.1550 | 0.1406 | 0.0514 | 0.0932 | 0.0707 | 0.1955 | 0.1912 | 0.2244 |
+
+**one effect, two records per subject, skewed** (8 subjects, 4 chains of 600 draws; worst split R-hat 1.002, smallest effective sample size 1941, 0 failed proposals; the Louis matrix is `no Cholesky factor: numerical failure: matrix is not numerically positive definite`; the model does not read `log_KM`, whose information is zero in all three and which is left out). Largest scaled difference from the AGQ Hessian: Laplace 3.284, Louis 0.253.
+
+| coordinate | Laplace observed Hessian | AGQ (15 nodes) | Louis ± standard error | Laplace minus AGQ (Louis SE) | Louis minus AGQ (Louis SE) |
+|---|---:|---:|---:|---:|---:|
+| `log_KE` | 0.426 | 0.645 | 0.682 ± 0.033 | -6.6 | +1.1 |
+| `log_K12` | 1.065 | 0.772 | 0.786 ± 0.010 | +28.9 | +1.4 |
+| `log_SIG_ADD` | 18.509 | 17.975 | 17.943 ± 0.054 | +9.9 | -0.6 |
+| `omega_log_cholesky_0_0` | 1.689 | 0.394 | 0.494 ± 0.284 | +4.6 | +0.4 |
+
+None of the three matrices is positive definite at this point, so none gives standard errors.
+<!-- louis_nonlinear:end -->
+
+This is the audit the operator exists for. Where the data are informative the three agree, the
+Laplace Hessian is adequate, and at this Monte Carlo budget the Louis estimate is the noisiest of
+them. Where the conditional distributions are skewed (two records per subject, a large residual
+variance and a wide prior) the Laplace Hessian's diagonal departs from the quadrature's by many of
+the Louis entries' standard errors, and the Louis information stays with the quadrature. The
+renderer holds both: on the first fixture the Louis matrix within 0.1 of the quadrature Hessian
+(scaled), on the second every informed Louis diagonal entry within 4 of its standard errors of the
+quadrature's and the Laplace Hessian further from the quadrature's than the Louis matrix is.
+
+## Reproduce
+
+```sh
+just saem                                              # the report, the figure and this page's tables
+just on-demand saem-schedules                          # the schedule study (about an hour)
+just on-demand saem-nlmixr2                            # nlmixr2's SAEM on the same rows (needs R)
+cargo test -p mantra-engine --test conditional_sampler # the sampler against the exact posterior
+cargo test -p mantra-fit --test saem                   # the stage, the recursion, the Louis operator
+cargo test -p mantra-reference saem                    # the oracles' own checks
+cargo test -p mantra-cli --test saem_cli               # the stage and the operator through the binary
+```

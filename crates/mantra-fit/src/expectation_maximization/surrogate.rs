@@ -171,6 +171,23 @@ impl<'a> ConditionalSurrogate<'a> {
                 let mut gradient = vec![0.0; k];
                 let mut hessian = vec![vec![0.0; k]; k];
                 for point in &self.points[i] {
+                    let eta_at = |j: usize| p + r + j;
+                    let Some(c) = &point.covariance else {
+                        // A draw: the observation term's value, gradient and Hessian are all of
+                        // `Q` here, and the second-order pass is the whole cost.
+                        let (term, joint_gradient, joint_hessian) =
+                            mantra_engine::observation_nll_joint_gradient_hessian(
+                                plan, subject, &point.eta, solver,
+                            )?;
+                        value += point.weight * term;
+                        for (ai, &a) in joint.iter().enumerate() {
+                            gradient[ai] += point.weight * joint_gradient[a];
+                            for (bi, &b) in joint.iter().enumerate() {
+                                hessian[ai][bi] += point.weight * joint_hessian[a][b];
+                            }
+                        }
+                        continue;
+                    };
                     let dual = conditional_nll_joint_higher_order_derivatives(
                         plan,
                         subject,
@@ -178,7 +195,6 @@ impl<'a> ConditionalSurrogate<'a> {
                         GradingPolicy::Hessian,
                         solver,
                     )?;
-                    let eta_at = |j: usize| p + r + j;
                     // The observation term: the higher-order pass returns the data term alone
                     // (it adds no eta prior), which is all of `Q` that depends on the
                     // surrogate's coordinates.
@@ -188,7 +204,7 @@ impl<'a> ConditionalSurrogate<'a> {
                         .iter()
                         .map(|&a| joint.iter().map(|&b| dual.d2[a][b]).collect())
                         .collect();
-                    if let Some(c) = &point.covariance {
+                    {
                         // 1/2 tr(C A), with A the data term's own eta block.
                         let mut spread = 0.0;
                         for j in 0..q {

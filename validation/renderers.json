@@ -119,6 +119,11 @@
   "write": true
  },
  {
+  "script": "render_saem.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_first_order_recovery.py",
   "args": [
    "--mode",

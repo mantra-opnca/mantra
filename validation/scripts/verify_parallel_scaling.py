@@ -78,6 +78,12 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # the closed-form M-step and up to three trust-region steps of the surrogate, whose plan is
     # rebuilt per evaluation). The rtr row's `a` in the same run was 0.1746.
     "iterative-two-stage": 0.4299,
+    # Issue #54, measured on the tree of a4326abc plus the row (14 threads): three SAEM iterations of
+    # the cohort from its start (two burn-in, one averaging with the stationarity pass: every chain of
+    # every subject swept and scored in parallel over subjects, the shared M-step, the surrogate over
+    # the retained states) and the one LaplaceContinuous evaluation of the last iterate. The rtr
+    # row's `a` in the same run was 0.1144.
+    "saem": 0.0405,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 

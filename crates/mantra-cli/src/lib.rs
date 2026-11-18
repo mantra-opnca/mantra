@@ -1230,6 +1230,9 @@ enum Command {
         /// Carlo error, score and chain diagnostics.
         #[arg(long)]
         louis_request: Option<PathBuf>,
+        /// Worker threads; runtime policy, which changes no bit of the report.
+        #[arg(long)]
+        threads: Option<usize>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -6810,6 +6813,7 @@ fn run(
             seed,
             matrix_free_check,
             louis_request,
+            threads,
             output,
             zero_variance: _,
         } => {
@@ -6834,6 +6838,7 @@ fn run(
                     .unwrap_or_default();
                 let policy = model::RuntimePolicy {
                     generic_ode_solver,
+                    num_threads: threads,
                     ..model::RuntimePolicy::default()
                 };
                 let _phase = ctx.progress.phase_with(
@@ -6900,6 +6905,7 @@ fn run(
             }
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
+                num_threads: threads,
                 ..model::RuntimePolicy::default()
             };
             // The declared operator, never "the FIM" (issue #76).

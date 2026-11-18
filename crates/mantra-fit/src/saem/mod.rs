@@ -48,7 +48,11 @@ pub struct SaemPolicy {
     pub burn_in_iterations: usize,
     /// Iterations of the averaging phase, with step size `k^-step_exponent` at its `k`-th.
     pub accumulation_iterations: usize,
-    /// The step-size exponent, in `(0.5, 1]`.
+    /// The step-size exponent, in `(0.5, 1]`. The default, 0.7, is not the textbook `1`: where EM
+    /// itself converges slowly (the burn-in's iterates then wander about the estimate with a lag-1
+    /// autocorrelation near 0.9), a step of `1/k` removes the offset the burn-in ended at only as
+    /// `k^-(1 - rate)`, and a slower-decaying step removes it geometrically at a small cost in
+    /// noise (`validation/saem/README.md`, "Schedules").
     pub step_exponent: f64,
     /// The most recent iterations whose states the surrogate averages over. The default keeps the
     /// whole averaging phase, which is the stochastic-approximation average exactly; a smaller
@@ -79,10 +83,10 @@ impl Default for SaemPolicy {
             coordinate_walk_passes: sweep.coordinate_walk,
             acceptance_target: sweep.acceptance_target,
             adaptation_iterations: 50,
-            burn_in_iterations: 150,
-            accumulation_iterations: 100,
-            step_exponent: 1.0,
-            retained_iterations: 100,
+            burn_in_iterations: 100,
+            accumulation_iterations: 200,
+            step_exponent: 0.7,
+            retained_iterations: 200,
             conditional_maximization_steps: 3,
             stationarity_test: true,
             stationarity_tolerance: 1e-2,

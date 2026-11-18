@@ -228,6 +228,18 @@ fn the_stages_and_the_pipeline_pass_a_plan_with_rules_to_their_own_checks() {
             "{error}"
         );
     }
+    // The SAEM reference stage is not verified with events (issue #54) and says so.
+    let saem = FitConfig {
+        population_objective: PopulationObjective::StochasticApproximationEm,
+        ..FitConfig::default()
+    };
+    let error = mantra_fit::fit_saem(&plan(), &population, &RuntimePolicy::default(), &saem)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("`saem` reference stage is not verified with model-triggered events"),
+        "{error}"
+    );
     let package = load_model_package(include_bytes!(
         "../../../validation/model_events/fixtures/rescue.model.json"
     ))

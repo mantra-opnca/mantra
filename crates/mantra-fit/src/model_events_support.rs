@@ -88,8 +88,17 @@ pub fn check_model_events_fit(
         | OptimizerKind::CmaEs
         | OptimizerKind::Multistart
         | OptimizerKind::FullFisherRaoTrustRegion
-        | OptimizerKind::IterativeTwoStage
-        | OptimizerKind::Saem => {}
+        | OptimizerKind::IterativeTwoStage => {}
+        // Not verified with events (issue #54): every proposal of every chain would decide the
+        // model's events again, and no study has held the stage to another fitter's objective.
+        OptimizerKind::Saem => {
+            return Err(MantraError::Unsupported(
+                "the `saem` reference stage is not verified with model-triggered events (issue \
+                 #54): fit such a plan with a marginal optimizer or the iterative two-stage stage \
+                 (docs/model-events.md)"
+                    .into(),
+            ))
+        }
     }
     match config.marginal_approximation.kind() {
         ApproximationKind::Laplace
