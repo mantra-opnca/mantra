@@ -22,6 +22,7 @@ pub mod optimizers;
 pub mod parameter_domains;
 pub mod population_prior;
 pub mod prior_moment;
+pub mod saem;
 pub mod score_test;
 pub mod transit_absorption;
 pub mod variability;
