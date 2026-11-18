@@ -204,15 +204,30 @@ per subject shrink the wander itself.
 ### Against nlmixr2's SAEM (on demand)
 
 `just on-demand saem-nlmixr2` exports the same rows and start, fits the same model with nlmixr2's
-SAEM over five seeds, and maps its estimates onto MANTRA's chart. The two SAEMs differ in their
-kernels, schedules, step sizes and random streams, and nlmixr2 treats the parameter without a
-random effect (`KM`) in its own way; both estimate one maximum-likelihood estimate, and no
-compatibility is claimed (`reports/nlmixr2.json`).
+SAEM over five seeds, and maps its estimates onto MANTRA's chart (`reports/nlmixr2.json`).
+
+**No hyperparameter is matched.** The model, the data and the start are the same; everything else
+is each tool's own default, listed in the first table below. The chains, iteration counts, step
+sizes, kernels, adaptation, treatment of `KM` (the parameter without a random effect) and random
+streams all differ. MANTRA's row is also one seed against nlmixr2's five; its spread over seeds on
+these data is in the schedule table above. The distances are therefore not a ranking of the two
+algorithms. They show that both, at their defaults, estimate the same maximum-likelihood
+estimate. No compatibility is claimed.
 
 ![Each coordinate's estimate minus MANTRA's quadrature fit, in standard errors: nlmixr2's SAEM over five seeds, MANTRA's SAEM stage and MANTRA's Laplace fit](assets/saem-nlmixr2.png)
 
 <!-- nlmixr2:start -->
-parent-metabolite chain, two effects, two endpoints, 24 subjects. nlmixr2 7.0.1 (nlmixr2est 7.0.2, rxode2 5.1.6, R 4.6.1), `saemControl(nBurn = 200, nEm = 300)`.
+parent-metabolite chain, two effects, two endpoints, 24 subjects. nlmixr2 7.0.1 (nlmixr2est 7.0.2, rxode2 5.1.6, R 4.6.1), `saemControl(nBurn = 200, nEm = 300)` and its defaults otherwise.
+
+| setting | MANTRA SAEM (its defaults) | nlmixr2 SAEM (its defaults, read back) |
+|---|---|---|
+| chains per subject | 2 | 3 (`nmc`) |
+| transitions per sweep of the three kernels | 2 / 2 / 2 (prior independence / random walk / coordinate walk) | 2 / 2 / 2 (`nu`; its documentation multiplies these by 20 in the first iterations) |
+| burn-in + averaging iterations | 100 + 200 | 200 + 300 |
+| averaging step size | `k^-0.7` | nlmixr2's own (`saemControl` declares no step exponent) |
+| random-walk scale adaptation | toward an acceptance of 0.4, first 50 iterations | nlmixr2's own |
+| `KM`, the parameter without a random effect | the shared M-step's surrogate | `nonMuTheta = "regress"` |
+| seeds | 1 | 1, 2, 3, 4, 5 |
 
 | fit | `log_KE` | `log_K12` | `log_KM` | `log_SIG_ADD` | `log_SIG_PROP` | `omega_log_cholesky_0_0` | `omega_log_cholesky_1_0` | `omega_log_cholesky_1_1` | distance from the AGQ fit (rms, SE) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

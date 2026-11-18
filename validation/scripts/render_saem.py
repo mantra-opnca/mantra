@@ -167,10 +167,36 @@ def main():
                     + [f"{fit['rms_from_agq_in_standard_errors']:.3f}"])
     rows.append(["Laplace standard error"] + [f"{v:.4f}" for v in external["laplace_standard_errors"]] + ["-"])
     versions = external["versions"]
+    # What each side ran with: nothing is matched but the model, the data and the start.
+    ours = external["mantra"]["saem_rules"]
+    theirs = external["nlmixr2"]["settings_in_force"]
+    seeds = [fit["seed"] for fit in external["nlmixr2"]["fits"]]
+    settings_rows = [
+        ["chains per subject", str(ours["chains"]), f"{theirs['chains']} (`nmc`)"],
+        ["transitions per sweep of the three kernels",
+         f"{ours['prior_independence_proposals']} / {ours['random_walk_proposals']} / "
+         f"{ours['coordinate_walk_passes']} (prior independence / random walk / coordinate walk)",
+         " / ".join(str(n) for n in theirs["kernel_transitions"])
+         + " (`nu`; its documentation multiplies these by 20 in the first iterations)"],
+        ["burn-in + averaging iterations",
+         f"{ours['burn_in_iterations']} + {ours['accumulation_iterations']}",
+         " + ".join(str(n) for n in theirs["iterations"])],
+        ["averaging step size", f"`k^-{ours['step_exponent']}`",
+         "nlmixr2's own (`saemControl` declares no step exponent)"],
+        ["random-walk scale adaptation",
+         f"toward an acceptance of {ours['acceptance_target']}, first {ours['adaptation_iterations']} iterations",
+         "nlmixr2's own"],
+        ["`KM`, the parameter without a random effect", "the shared M-step's surrogate",
+         f"`nonMuTheta = \"{theirs['non_mu_theta']}\"`"],
+        ["seeds", str(ours["seed"]), ", ".join(str(s) for s in seeds)],
+    ]
     nlmixr2_table = (
         f"{external['case']}. nlmixr2 {versions['nlmixr2']} (nlmixr2est {versions['nlmixr2est']}, rxode2 "
         f"{versions['rxode2']}, R {versions['R']}), `saemControl(nBurn = {external['nlmixr2']['burn_in_iterations']}, "
-        f"nEm = {external['nlmixr2']['em_iterations']})`.\n\n"
+        f"nEm = {external['nlmixr2']['em_iterations']})` and its defaults otherwise.\n\n"
+        + table(["setting", "MANTRA SAEM (its defaults)", "nlmixr2 SAEM (its defaults, read back)"],
+                ["---", "---", "---"], settings_rows)
+        + "\n\n"
         + table(["fit"] + [f"`{name}`" for name in names] + ["distance from the AGQ fit (rms, SE)"],
                 ["---"] + ["---:"] * (len(names) + 1), rows))
 

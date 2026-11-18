@@ -78,6 +78,19 @@
   "nlmixr2": {
     "burn_in_iterations": 200,
     "em_iterations": 300,
+    "settings_in_force": {
+      "chains": 3,
+      "kernel_transitions": [
+        2,
+        2,
+        2
+      ],
+      "iterations": [
+        200,
+        300
+      ],
+      "non_mu_theta": "regress"
+    },
     "fits": [
       {
         "seed": 1,
@@ -212,6 +225,6 @@
     "nlmixr2est": "7.0.2",
     "rxode2": "5.1.6"
   },
-  "head": "352105ea87855fe7b8bd0f02a20c7f589ab2e954",
+  "head": "8266d5e4af437463759d622f57b5f7dc366e602b",
   "working_tree_dirty": false
 }
