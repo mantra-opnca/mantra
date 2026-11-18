@@ -31,7 +31,9 @@ import evidence_provenance  # noqa: E402
 SEEDS = [1, 2, 3, 4, 5]
 BURN, EM = 200, 300
 
-R_SCRIPT = r"""
+# The chain model and its start, as nlmixr2 reads them: shared with the importance-sampling EM
+# comparison (issue #304, `importance_em_nlmixr2.py`), which fits the same model by another method.
+R_MODEL = r"""
 suppressPackageStartupMessages({library(nlmixr2)})
 args <- commandArgs(trailingOnly = TRUE)
 dir <- args[1]
@@ -60,7 +62,9 @@ chain <- function() {
 model <- chain()
 model <- model |> ini(lke = start$lke, lk12 = start$lk12, lkm = start$lkm,
                       add.sd = start$add_sd, prop.sd = start$prop_sd)
-control_for <- function(seed) {
+"""
+
+R_SCRIPT = R_MODEL + r"""control_for <- function(seed) {
   saemControl(seed = seed, nBurn = cfg$burn, nEm = cfg$em, print = 0,
               calcTables = FALSE, compress = FALSE)
 }

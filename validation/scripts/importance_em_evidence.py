@@ -196,11 +196,37 @@ def recovery():
     save(fig, "recovery.png")
 
 
+def nlmixr2():
+    """The on-demand comparison: each seed's distance from the quadrature fit, by method."""
+    data = json.loads((REP / "nlmixr2.json").read_text())
+    fig, axis = plt.subplots(1, 1, figsize=(9.5, 4.8))
+    groups = [(f"MANTRA {policy}", [run for run in data["mantra"]["importance_em"] if run["policy"] == policy])
+              for policy in ("mode_curvature", "moment_adaptation")]
+    groups += [(f"nlmixr2 {method}", [fit for fit in data["nlmixr2"]["fits"] if fit["method"] == method and "failed" not in fit])
+               for method in data["nlmixr2"]["methods"]]
+    for k, (label, runs) in enumerate(groups):
+        axis.plot([k + 0.08 * (i - len(runs) / 2) for i in range(len(runs))],
+                  [run["rms_from_agq_in_standard_errors"] for run in runs], "o", color=style.SERIES[k],
+                  markersize=6, label=f"{label}, one point per seed")
+    axis.axhline(data["mantra"]["laplace_rms_from_agq_in_standard_errors"], color=style.TEXT_MUTED, linestyle="--",
+                 linewidth=1.0, label="MANTRA Laplace fit")
+    axis.set_xticks(range(len(groups)))
+    axis.set_xticklabels([label.replace(" ", "\n", 1) for label, _ in groups], fontsize=LEGEND)
+    axis.set_yscale("log")
+    axis.set_ylabel("distance from AGQ-7 (rms, Laplace SE)")
+    axis.set_title(data["case"], fontsize=10)
+    below(axis, ncol=2)
+    save(fig, "nlmixr2.png")
+
+
 def main():
     ASSETS.mkdir(parents=True, exist_ok=True)
     style.use()
     if len(sys.argv) > 2 and sys.argv[2] == "recovery":
         recovery()
+        return
+    if len(sys.argv) > 2 and sys.argv[2] == "nlmixr2":
+        nlmixr2()
         return
     # `figures` redraws from the committed report without running the example.
     if not (len(sys.argv) > 2 and sys.argv[2] == "figures"):

@@ -175,12 +175,27 @@ Run at `4488bbc6`.
 | Laplace fit |  |  |  | 6.383 |  |  |  |
 <!-- recovery:end -->
 
+## 6. Against nlmixr2's importance-sampling EM (on demand)
+
+`just on-demand importance-em-nlmixr2` fits the chain fixture of section 3 from the same start with
+nlmixr2est's `imp` and `impmap` over five seeds, and MANTRA's stage over the same five. Every
+estimate is compared with MANTRA's 7-node adaptive Gauss-Hermite fit in the Laplace fit's standard
+errors. Only the model, the data and the start are matched. Each method runs on its own defaults,
+recorded below as read back from nlmixr2's control objects, so this compares default
+configurations estimating one maximum-likelihood estimate. It is not a ranking, and no
+compatibility with nlmixr2 or NONMEM is claimed. The figure is `assets/nlmixr2.png`.
+
+<!-- nlmixr2:start -->
+Not yet run: `just on-demand importance-em-nlmixr2` (needs R with nlmixr2).
+<!-- nlmixr2:end -->
+
 ## Reproduce
 
 ```sh
 cargo build --release -p mantra-fit --example importance_em_evidence
 just importance-em                      # this page, every commit (about 40 s)
 just on-demand importance-em-recovery   # section 5
+just on-demand importance-em-nlmixr2    # section 6 (needs R with nlmixr2)
 cargo test -p mantra-fit --test importance_em --test importance_sampling --test stochastic_parallel_invariance
 cargo test -p mantra-engine --test importance_draws
 ```

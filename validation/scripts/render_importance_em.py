@@ -169,6 +169,41 @@ def recovery_table(layer):
     return head + "\n\n".join(blocks)
 
 
+def nlmixr2_table(layer):
+    path = layer / "reports" / "nlmixr2.json"
+    if not path.exists():
+        return "Not yet run: `just on-demand importance-em-nlmixr2` (needs R with nlmixr2)."
+    data = json.loads(path.read_text())
+    rows = []
+    for policy in ("mode_curvature", "moment_adaptation"):
+        runs = [run for run in data["mantra"]["importance_em"] if run["policy"] == policy]
+        rms = sorted(run["rms_from_agq_in_standard_errors"] for run in runs)
+        rows.append([f"MANTRA `importance-em`, `{policy}`", str(len(runs)), "0", f"{rms[len(rms) // 2]:.3f}",
+                     f"{rms[0]:.3f} to {rms[-1]:.3f}"])
+    for method in data["nlmixr2"]["methods"]:
+        fits = [fit for fit in data["nlmixr2"]["fits"] if fit["method"] == method]
+        ok = [fit for fit in fits if "failed" not in fit]
+        rms = sorted(fit["rms_from_agq_in_standard_errors"] for fit in ok)
+        rows.append([f"nlmixr2est `{method}`", str(len(fits)), str(len(fits) - len(ok)),
+                     f"{rms[len(rms) // 2]:.3f}" if rms else "-",
+                     f"{rms[0]:.3f} to {rms[-1]:.3f}" if rms else "-"])
+    rows.append(["MANTRA Laplace fit", "", "", f"{data['mantra']['laplace_rms_from_agq_in_standard_errors']:.3f}", ""])
+    versions = ", ".join(f"{name} {version}" for name, version in data["versions"].items())
+    settings = []
+    for method, values in data["nlmixr2"]["settings_in_force"].items():
+        shown = ", ".join(f"`{k}` {json.dumps(v)}" for k, v in values.items())
+        settings.append(f"- `{method}`: {shown}")
+    rules = data["mantra"]["rules"]
+    head = (f"Run at `{data['head'][:8]}`" + (" on a modified tree" if data.get("working_tree_dirty") else "")
+            + f" with {versions}.\n\n")
+    return (head + table(["method", "seeds", "failed", "median rms distance from AGQ-7 (Laplace SE)", "range"],
+                         ["---", "---:", "---:", "---:", "---"], rows)
+            + "\n\nWhat nlmixr2 ran with, read back from its control objects:\n\n" + "\n".join(settings)
+            + f"\n\nWhat MANTRA ran with: {rules['draws']} starting draws, a Student's t proposal, ascent "
+              f"alpha {rules['ascent']['alpha']}, beta {rules['ascent']['beta']}, tolerance {rules['ascent']['tolerance']}, "
+              f"up to {rules['iterations']} iterates.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -187,6 +222,7 @@ def main():
         "diagnostics": cases,
         "coverage": coverage,
         "recovery": recovery_table(layer),
+        "nlmixr2": nlmixr2_table(layer),
     }, args.check, "python3 validation/scripts/render_importance_em.py")
 
 

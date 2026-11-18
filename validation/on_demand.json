@@ -538,6 +538,10 @@
   "importance-em": {
    "class": "core"
   },
+  "importance-em-nlmixr2": {
+   "class": "record",
+   "external": "R with the nlmixr2 package"
+  },
   "importance-em-recovery": {
    "class": "default"
   },

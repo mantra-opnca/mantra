@@ -1113,6 +1113,16 @@ importance-em-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/importance_em_evidence.py . recovery
     python3 validation/scripts/render_importance_em.py .
 
+# Issue #304, on demand: nlmixr2est's imp and impmap on the chain fixture importance-sampling EM is checked
+# on, over five seeds, against MANTRA's stage and the adaptive Gauss-Hermite fit; only the model, the data
+# and the start are matched, each side's settings recorded. Writes
+# validation/importance_em/reports/nlmixr2.json. Needs R with the nlmixr2 package.
+importance-em-nlmixr2:
+    cargo build --release -p mantra-fit --example saem_evidence --example importance_em_evidence
+    python3 validation/scripts/importance_em_nlmixr2.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/importance_em_evidence.py . nlmixr2
+    python3 validation/scripts/render_importance_em.py .
+
 # Issue #54, on demand: the SAEM stage's distance from the adaptive Gauss-Hermite fit over twelve seeds,
 # three step exponents and three schedules, and how its burn-in iterates wander; writes
 # validation/saem/reports/schedules.json. About an hour.

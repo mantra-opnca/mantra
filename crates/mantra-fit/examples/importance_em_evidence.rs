@@ -621,6 +621,50 @@ fn diagnostics(label: &str, config: Config) -> Value {
     })
 }
 
+/// The stage's estimates on the chain fixture, from the start `saem_evidence --export` writes, for
+/// the on-demand comparison with nlmixr2 (`importance_em_nlmixr2.py`): each seed under the default
+/// rules and under moment adaptation, in the closures' chart.
+fn estimates(config: Config, directory: &std::path::Path) {
+    let truth = agq_models::plan(config);
+    let population = agq_models::population(config, &truth);
+    let document = moved_package(config, 1.25);
+    let start = load(&document).compile().unwrap();
+    let policy = RuntimePolicy::default();
+    let mut runs = Vec::new();
+    for proposal_policy in [
+        ProposalPolicy::ModeCurvature,
+        ProposalPolicy::MomentAdaptation {
+            refresh_below_effective_sample_size: 50.0,
+        },
+    ] {
+        for seed in 1..=5u64 {
+            let rules = ImportanceEmPolicy {
+                seed,
+                proposal_policy,
+                iterations: 60,
+                ..ImportanceEmPolicy::default()
+            };
+            let result =
+                fit_importance_em(&start, &population, &policy, &em_config(rules.clone())).unwrap();
+            runs.push(json!({
+                "policy": proposal_policy.name(),
+                "seed": seed,
+                "stop": result.stop.name(),
+                "iterations": result.iterations.len(),
+                "draws_evaluated": result.draws_evaluated,
+                "chart": chart(&plan_of(&result.model, &document)),
+                "rules": rules,
+            }));
+        }
+    }
+    std::fs::write(
+        directory.join("importance_em.json"),
+        serde_json::to_vec_pretty(&json!({"runs": runs})).unwrap(),
+    )
+    .unwrap();
+    println!("wrote {}", directory.display());
+}
+
 fn write(name: &str, mut report: Value, on_demand: bool) {
     if on_demand {
         evidence_provenance::stamp(&mut report, &root());
@@ -650,6 +694,17 @@ fn main() {
         let value = section();
         eprintln!("{label}: {:.1} s", started.elapsed().as_secs_f64());
         value
+    }
+    let arguments: Vec<String> = std::env::args().collect();
+    if let Some(position) = arguments
+        .iter()
+        .position(|argument| argument == "--estimates")
+    {
+        estimates(
+            agq_models::BASELINE,
+            std::path::Path::new(&arguments[position + 1]),
+        );
+        return;
     }
     if std::env::args().any(|argument| argument == "--recovery") {
         let seeds: Vec<u64> = (1..=10).collect();
