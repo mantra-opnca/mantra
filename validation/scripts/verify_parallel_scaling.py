@@ -58,7 +58,8 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # at 0.0798 and 0.0807 against the old bound of 0.0780 while every other row scattered from 0.93
     # to 1.17 times its recorded `a` and single-core times moved 1-3% (issue #304's benchmark; the
     # committed run before it was already at 0.0768, 98% of that bound): noise about a bound with
-    # under 2% headroom, not a regression in code the issue did not touch.
+    # under 2% headroom, not a regression in code the issue did not touch. The machine was running a
+    # remote-desktop session (load average 3.7) during both runs; the owner kept the bounds it gave.
     "joint-simultaneous-non-centered": 0.0807,
     # Issue #286, measured on the tree of 5bced479 (14 threads): one saddle audit of the cohort at
     # the start, declared converged (the observed Hessian at the fit's modes and at its stationary
@@ -68,7 +69,10 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # search, 28 cold candidates in a box of one chart unit about the start, unpolished. The rtr
     # row's `a` in the same run was 0.1081.
     "gage-generation": 0.2151,
-    "cma-es-generation": 0.2144,
+    # Re-measured on the tree of c42844bc (14 threads) at 0.2777 against the old bound of 0.2680
+    # (0.2144 x 1.25), on a machine running a remote-desktop session (load average 3.7), where every
+    # row scattered about its recorded `a`; the owner kept the bounds such a run gives (issue #304).
+    "cma-es-generation": 0.2777,
     # Issue #306, measured on the tree of abef54f4 (14 threads): Sobol' multistart's 28 starts
     # scored cold in the same box, then one `rtr` iteration from the best. The rtr row's `a` in the
     # same run was 0.1220.
