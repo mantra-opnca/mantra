@@ -186,7 +186,22 @@ configurations estimating one maximum-likelihood estimate. It is not a ranking, 
 compatibility with nlmixr2 or NONMEM is claimed. The figure is `assets/nlmixr2.png`.
 
 <!-- nlmixr2:start -->
-Not yet run: `just on-demand importance-em-nlmixr2` (needs R with nlmixr2).
+Run at `2b86f63d` with R 4.6.1, nlmixr2 7.0.1, nlmixr2est 7.0.2, rxode2 5.1.6.
+
+| method | seeds | failed | median rms distance from AGQ-7 (Laplace SE) | range |
+|---|---:|---:|---:|---|
+| MANTRA `importance-em`, `mode_curvature` | 5 | 0 | 0.050 | 0.036 to 0.125 |
+| MANTRA `importance-em`, `moment_adaptation` | 5 | 0 | 0.086 | 0.041 to 0.124 |
+| nlmixr2est `imp` | 5 | 0 | 0.036 | 0.016 to 0.059 |
+| nlmixr2est `impmap` | 5 | 0 | 0.021 | 0.018 to 0.037 |
+| MANTRA Laplace fit |  |  | 0.060 |  |
+
+What nlmixr2 ran with, read back from its control objects:
+
+- `imp`: `isample` 300, `nIter` 100, `mapIter` 0, `gamma` 1, `gammaMethod` "auto", `gammaRule` "target", `df` 0, `auto` true, `iscaleMin` 0.1, `iscaleMax` 10, `iaccept` 0.4, `nConvWindow` 20, `muModel` "lin", `qr` false, `sir` false
+- `impmap`: `isample` 300, `nIter` 100, `mapIter` 1, `gamma` 1, `gammaMethod` "auto", `gammaRule` "target", `df` 0, `auto` true, `iscaleMin` 0.1, `iscaleMax` 10, `iaccept` 0.4, `nConvWindow` 20, `muModel` "lin", `qr` false, `sir` false
+
+What MANTRA ran with: 300 starting draws, a Student's t proposal, ascent alpha 0.25, beta 0.25, tolerance 0.01, up to 60 iterates.
 <!-- nlmixr2:end -->
 
 ## Reproduce
