@@ -165,9 +165,7 @@ def recovery_table(layer):
             ["policy", "seeds", "failed", "stationary", f"median rms distance ({unit})", f"largest ({unit})",
              "median Laplace evaluations", "median draws evaluated"],
             ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows))
-    head = ""
-    if "provenance" in data:
-        head = f"Run at `{data['provenance'].get('head', '?')}`.\n\n"
+    head = f"Run at `{data['head'][:8]}`" + (" on a modified tree" if data.get("working_tree_dirty") else "") + ".\n\n"
     return head + "\n\n".join(blocks)
 
 

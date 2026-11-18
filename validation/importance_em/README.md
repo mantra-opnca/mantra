@@ -154,7 +154,25 @@ fixtures, every seed in the denominators, and writes `reports/recovery.json`; it
 `assets/recovery.png`.
 
 <!-- recovery:start -->
-Not yet run: `just on-demand importance-em-recovery`.
+Run at `4488bbc6`.
+
+**parent-metabolite chain, two effects, two endpoints, 24 subjects** (distances in the Laplace fit's standard errors).
+
+| policy | seeds | failed | stationary | median rms distance (SE) | largest (SE) | median Laplace evaluations | median draws evaluated |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `mode_curvature` | 10 | 0 | 10 | 0.077 | 0.125 | 20 | 142032 |
+| `moment_adaptation` | 10 | 0 | 10 | 0.081 | 0.124 | 2 | 129600 |
+| `hybrid` | 10 | 0 | 10 | 0.082 | 0.124 | 5 | 129600 |
+| Laplace fit |  |  |  | 0.060 |  |  |  |
+
+**one effect, two records per subject, skewed** (distances in chart units: the Laplace fit's observed Hessian has no Cholesky factor).
+
+| policy | seeds | failed | stationary | median rms distance (chart units) | largest (chart units) | median Laplace evaluations | median draws evaluated |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `mode_curvature` | 10 | 0 | 10 | 0.071 | 0.114 | 8 | 18832 |
+| `moment_adaptation` | 10 | 0 | 10 | 0.066 | 0.115 | 2 | 16800 |
+| `hybrid` | 10 | 0 | 10 | 0.068 | 0.115 | 3 | 19456 |
+| Laplace fit |  |  |  | 6.383 |  |  |  |
 <!-- recovery:end -->
 
 ## Reproduce

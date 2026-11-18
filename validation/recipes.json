@@ -1018,6 +1018,13 @@
    ],
    "seconds": 114.1
   },
+  "importance-em-recovery": {
+   "head": "4488bbc624688c1599cdedf58cea3d22bff3c298",
+   "reports": [
+    "validation/importance_em/reports/recovery.json"
+   ],
+   "seconds": 270.0
+  },
   "iov-fit-k181": {
    "head": "41e41baae33bbcc769b5f48cb765138aaf3d9413",
    "reports": [
