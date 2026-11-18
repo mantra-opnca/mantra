@@ -532,6 +532,56 @@ impl MovingBasis {
         Ok((composed.value, composed.d1, hessian))
     }
 
+    /// The gradient of `(theta, c, w) -> f(theta, B(c) w)` over `[theta (theta_count); c; w]` from
+    /// `gradient`, that of `f` over `[theta; eta]`: the first order of [`Self::compose`] with no
+    /// jet, for a caller that needs no second derivative (a posterior sampler's leapfrog step,
+    /// issue #304). A chart coordinate's entry is `rate g_eta[row] w[column]` over the cells it
+    /// writes, and a held cell's dependent entry (issue #209) adds its slope along each coordinate.
+    pub fn compose_gradient(
+        &self,
+        theta_count: usize,
+        w: &[f64],
+        gradient: &[f64],
+    ) -> Result<Vec<f64>> {
+        let q = self.factor.len();
+        let k = self.latent;
+        let m = self.cells.len();
+        if gradient.len() != theta_count + q || w.len() != k {
+            return Err(MantraError::Validation(format!(
+                "a gradient over {} coordinates and a latent vector of dimension {} where \
+                 {theta_count} parameters, {q} random effects and {k} latent coordinates were \
+                 expected",
+                gradient.len(),
+                w.len()
+            )));
+        }
+        let along_eta = &gradient[theta_count..];
+        // `g_eta' dB w` over the cells of `B` an entry fills.
+        let along = |cells: &[(usize, usize)]| -> f64 {
+            cells
+                .iter()
+                .map(|&(row, column)| along_eta[row] * w[column])
+                .sum()
+        };
+        let mut out = Vec::with_capacity(theta_count + m + k);
+        out.extend_from_slice(&gradient[..theta_count]);
+        for a in 0..m {
+            out.push(self.rate[a] * along(&self.cells[a]));
+        }
+        for entry in &self.dependent {
+            let moved = along(&entry.cells);
+            if moved != 0.0 {
+                for (a, &slope) in entry.first.iter().enumerate() {
+                    out[theta_count + a] += slope * moved;
+                }
+            }
+        }
+        for j in 0..k {
+            out.push((0..q).map(|i| along_eta[i] * self.factor[i][j]).sum());
+        }
+        Ok(out)
+    }
+
     /// The joint derivative of `(theta, c, w) -> f(theta, B(c) w)` over `[theta (theta_count); c;
     /// w]`, graded by `policy` with the chart coordinates counted with `theta`, from `jet`, that
     /// of `f` over `[theta; eta]`.
@@ -1158,6 +1208,21 @@ mod tests {
                 );
             };
             assert!((composed.value - direct.value).abs() <= 1e-13 * direct.value.abs());
+            if tangent.is_none() {
+                // The first-order composition is the composed derivative's first order.
+                let gradient = self
+                    .basis
+                    .compose_gradient(tc, &self.w, &source.d1)
+                    .unwrap();
+                assert_eq!(gradient.len(), n);
+                for i in 0..n {
+                    let (a, b) = (gradient[i], composed.d1[i]);
+                    assert!(
+                        (a - b).abs() <= 1e-13 * (1.0 + b.abs()),
+                        "first order, coordinate {i}: {a} against {b}"
+                    );
+                }
+            }
             for i in 0..n {
                 close(composed.d1[i], direct.d1[i], &[i]);
                 for j in 0..n {

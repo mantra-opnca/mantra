@@ -822,3 +822,206 @@ fn prior_draws_have_their_declared_moments_and_respect_the_domain() {
     let expected = 0.5 + phi / mantra_reference::likelihood::reference_normal_cdf(z);
     assert!((cl_mean - expected).abs() < 0.02, "{cl_mean} vs {expected}");
 }
+
+/// Central differences of the chart density's value (`prior + jacobian`) against its gradient,
+/// on every coordinate the prior reads.
+fn assert_chart_density_gradient(bound: &BoundPopulationPrior, x: &[f64], tolerance: f64) {
+    let density = bound.chart_density(x).unwrap();
+    let h = 1e-5;
+    for &i in &bound.covered() {
+        let at = |delta: f64| {
+            let mut y = x.to_vec();
+            y[i] += delta;
+            let d = bound.chart_density(&y).unwrap();
+            d.prior + d.jacobian
+        };
+        let fd = (at(h) - at(-h)) / (2.0 * h);
+        assert!(
+            (fd - density.gradient[i]).abs() < tolerance * (1.0 + fd.abs()),
+            "chart density gradient {i}: fd {fd} vs {}",
+            density.gradient[i]
+        );
+    }
+}
+
+/// `ln|det J|` of a small square matrix, by Gaussian elimination with partial pivoting.
+#[allow(clippy::needless_range_loop)]
+fn log_abs_determinant(mut a: Vec<Vec<f64>>) -> f64 {
+    let n = a.len();
+    let mut value = 0.0;
+    for column in 0..n {
+        let pivot = (column..n)
+            .max_by(|&r, &s| a[r][column].abs().total_cmp(&a[s][column].abs()))
+            .unwrap();
+        a.swap(column, pivot);
+        value += math::ln(a[column][column].abs());
+        for row in column + 1..n {
+            let factor = a[row][column] / a[column][column];
+            for k in column..n {
+                a[row][k] -= factor * a[column][k];
+            }
+        }
+    }
+    value
+}
+
+#[test]
+fn under_sampling_a_natural_lognormal_is_the_normal_density_of_its_log_chart() {
+    // A lognormal on CL is a normal on ln CL: written on the log chart with its Jacobian, the
+    // natural-measure factor is exactly that normal, normalizing constant included.
+    let plan = oral();
+    let prior = resolve(
+        &plan,
+        json!([{"kind": "scalar", "parameter": "CL", "measure": "natural",
+                "family": {"kind": "lognormal", "mu": 1.2, "sigma": 0.4}}]),
+    )
+    .unwrap();
+    prior.refuse_for_sampling("nuts").unwrap();
+    let (bound, x) = bind(&plan, prior);
+    let density = bound.chart_density(&x).unwrap();
+    let c = math::ln(4.0_f64);
+    let expected = -reference_log_density(DistributionFamily::Normal, c, &[1.2, 0.4]).unwrap();
+    assert!(
+        (density.prior + density.jacobian - expected).abs() < 1e-12,
+        "{} + {} vs {expected}",
+        density.prior,
+        density.jacobian
+    );
+    // The Jacobian is `-ln|d e^c / dc| = -c`; the MAP reading is unchanged.
+    assert!((density.jacobian + c).abs() < 1e-14);
+    assert_eq!(density.prior, bound.value(&x).unwrap());
+    assert_chart_density_gradient(&bound, &x, 1e-7);
+}
+
+#[test]
+fn under_sampling_an_inverse_wishart_carries_the_log_cholesky_jacobian() {
+    // `|dOmega/dc|` from central differences of the reference log-Cholesky map over the unit's
+    // distinct entries, against `q ln 2 + sum_j (q - j + 2) c_jj`.
+    for q in 1..=3 {
+        let plan = plan_with(|package| {
+            if q < 3 {
+                let groups: Vec<Value> = std::iter::once(json!(["ETA_CL", "ETA_V", "ETA_KA"][..q]))
+                    .chain(
+                        ["ETA_CL", "ETA_V", "ETA_KA"][q..]
+                            .iter()
+                            .map(|e| json!([e])),
+                    )
+                    .collect();
+                let block = &mut package["scientific_model"]["random_effects"][0];
+                block["covariance"] = json!([
+                    [0.09, if q == 2 { 0.01 } else { 0.0 }, 0.0],
+                    [if q == 2 { 0.01 } else { 0.0 }, 0.09, 0.0],
+                    [0.0, 0.0, 0.16]
+                ]);
+                block["structure"] = json!({"kind": "block_diagonal", "blocks": groups});
+            }
+        });
+        let (effects, psi, nu) = iw_case(q);
+        let prior = resolve(
+            &plan,
+            json!([{"kind": "inverse_wishart", "block": "IIV", "effects": effects,
+                    "input": {"convention": "mode", "matrix": psi, "df": nu}}]),
+        )
+        .unwrap();
+        prior.refuse_for_sampling("nuts").unwrap();
+        let (bound, x) = bind(&plan, prior);
+        let covered = bound.covered();
+        let coordinates: Vec<f64> = covered.iter().map(|&i| x[i]).collect();
+        let entries = |c: &[f64]| -> Vec<f64> {
+            let omega = reference_log_cholesky_covariance(q, c);
+            (0..q)
+                .flat_map(|i| (0..=i).map(move |j| (i, j)))
+                .map(|(i, j)| omega[i][j])
+                .collect()
+        };
+        let m = coordinates.len();
+        let h = 1e-6;
+        let mut jacobian = vec![vec![0.0; m]; m];
+        for b in 0..m {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[b] += h;
+            minus[b] -= h;
+            for (a, (p, n)) in entries(&plus).iter().zip(entries(&minus)).enumerate() {
+                jacobian[a][b] = (p - n) / (2.0 * h);
+            }
+        }
+        let expected = -log_abs_determinant(jacobian);
+        let density = bound.chart_density(&x).unwrap();
+        assert!(
+            (density.jacobian - expected).abs() < 1e-7,
+            "q = {q}: {} vs {expected}",
+            density.jacobian
+        );
+        assert_eq!(density.prior, bound.value(&x).unwrap());
+        assert_chart_density_gradient(&bound, &x, 1e-6);
+    }
+}
+
+#[test]
+fn under_sampling_a_natural_flat_carries_its_jacobian_and_a_chart_flat_none() {
+    let plan = oral();
+    let natural = resolve(
+        &plan,
+        json!([{"kind": "flat", "parameters": ["CL", "V"], "measure": "natural"},
+               {"kind": "flat", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "measure": "natural"}]),
+    )
+    .unwrap();
+    natural.refuse_for_sampling("nuts").unwrap();
+    let (bound, x) = bind(&plan, natural);
+    let density = bound.chart_density(&x).unwrap();
+    assert_eq!(density.prior, 0.0);
+    // -(ln CL + ln V) for the log charts, and the unit's -(3 ln 2 + 4 c00 + 3 c11 + 2 c22).
+    let omega: Vec<f64> = bound.covered()[2..].iter().map(|&i| x[i]).collect();
+    let expected = -(math::ln(4.0_f64) + math::ln(20.0_f64))
+        - (3.0 * std::f64::consts::LN_2 + 4.0 * omega[0] + 3.0 * omega[2] + 2.0 * omega[5]);
+    assert!(
+        (density.jacobian - expected).abs() < 1e-12,
+        "{} vs {expected}",
+        density.jacobian
+    );
+    assert_chart_density_gradient(&bound, &x, 1e-7);
+
+    let chart = resolve(
+        &plan,
+        json!([{"kind": "flat", "parameters": ["CL"], "measure": "chart"}]),
+    )
+    .unwrap();
+    chart.refuse_for_sampling("nuts").unwrap();
+    let (bound, x) = bind(&plan, chart);
+    assert_eq!(bound.chart_density(&x).unwrap().jacobian, 0.0);
+}
+
+#[test]
+fn a_sampler_refuses_a_chart_flat_unit_and_a_held_cell_inside_a_natural_unit() {
+    let plan = oral();
+    let error = resolve(
+        &plan,
+        json!([{"kind": "flat", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "measure": "chart"}]),
+    )
+    .unwrap()
+    .refuse_for_sampling("nuts")
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("nuts") && error.contains("Gelman"),
+        "{error}"
+    );
+
+    let held = held_cell_plan("ETA_CL", "ETA_V");
+    let (effects, psi, nu) = iw_case(3);
+    let iw = resolve(
+        &held,
+        json!([{"kind": "inverse_wishart", "block": "IIV", "effects": effects,
+                "input": {"convention": "mode", "matrix": psi, "df": nu}}]),
+    )
+    .unwrap();
+    let error = iw.refuse_for_sampling("nuts").unwrap_err().to_string();
+    assert!(error.contains("held") && error.contains("#325"), "{error}");
+    let flat = resolve(
+        &held,
+        json!([{"kind": "flat", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "measure": "natural"}]),
+    )
+    .unwrap();
+    assert!(flat.refuse_for_sampling("nuts").is_err());
+}

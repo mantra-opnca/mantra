@@ -112,7 +112,21 @@ pub(crate) enum ResolvedFactor {
     },
     Flat {
         addresses: Vec<PriorAddress>,
+        /// The declared measure (issue #304): a MAP fit reads none (the factor is zero), a
+        /// sampler writes a natural-measure flat on the chart with its Jacobian.
+        measure: PriorMeasure,
+        target: FlatTarget,
     },
+}
+
+/// What a `flat` factor covers.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum FlatTarget {
+    /// Fixed-effect or residual coordinates, each on its fit chart.
+    Parameters(Vec<ParameterDomain>),
+    /// One covariance unit of `q` effects on its log-Cholesky chart, with `held` cells held
+    /// inside it (issue #325).
+    Unit { q: usize, held: usize },
 }
 
 impl ResolvedFactor {
@@ -121,7 +135,7 @@ impl ResolvedFactor {
             Self::Scalar { address, .. } => vec![*address],
             Self::Gaussian { addresses, .. }
             | Self::InverseWishart { addresses, .. }
-            | Self::Flat { addresses } => addresses.clone(),
+            | Self::Flat { addresses, .. } => addresses.clone(),
         }
     }
 }
@@ -797,21 +811,31 @@ impl ResolvedPopulationPrior {
                 effects,
                 measure,
             } => {
-                let (addresses, coordinates) = if effects.is_empty() {
+                let (addresses, coordinates, target) = if effects.is_empty() {
                     let mut addresses = Vec::new();
                     let mut coordinates = Vec::new();
+                    let mut charts = Vec::new();
                     for parameter in parameters {
                         let slot = parameter_slot(plan, parameter)?;
                         addresses.push(slot.address);
                         coordinates.push(slot.label);
+                        charts.push(slot.chart);
                     }
-                    (addresses, coordinates)
+                    (addresses, coordinates, FlatTarget::Parameters(charts))
                 } else {
                     let unit = covariance_unit(plan, effects, None)?;
-                    (unit.addresses, unit.labels)
+                    let target = FlatTarget::Unit {
+                        q: unit.positions.len(),
+                        held: unit.held.len(),
+                    };
+                    (unit.addresses, unit.labels, target)
                 };
                 Ok((
-                    ResolvedFactor::Flat { addresses },
+                    ResolvedFactor::Flat {
+                        addresses,
+                        measure: *measure,
+                        target,
+                    },
                     format!(
                         "flat({}, {})",
                         parameters

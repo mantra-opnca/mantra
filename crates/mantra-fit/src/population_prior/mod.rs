@@ -16,6 +16,7 @@ pub mod posterior;
 pub mod predictive;
 pub mod record;
 pub(crate) mod resolve;
+pub(crate) mod sampling;
 #[cfg(test)]
 mod tests;
 

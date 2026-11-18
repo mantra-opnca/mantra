@@ -88,6 +88,19 @@ minimized is named `map(<objective>)`.
 
 *Decision (taken): no default measure.* Either default silently picks one of two different estimates.
 
+**Under a posterior sampler (issue #304).** A sampler targets a distribution, not a mode, and a
+distribution does not depend on the coordinates it is written in. The NUTS and Metropolis-within-
+Gibbs samplers step in the same chart, so they read each factor as the distribution it declared,
+written on the chart: a natural-measure factor contributes `-log pi(p(c)) - log |p'(c)|`, and an
+inverse-Wishart or a natural-measure `flat` on a covariance unit contributes its density on the
+unit's entries minus `q log 2 + sum_j (q - j + 2) c_jj` (1-indexed, with `c_jj` the log-Cholesky
+diagonals). A chart-measure factor adds nothing in either case. This is not a Jacobian "because of
+the chart": the MAP rule above is unchanged, and a sampler's posterior is the same distribution
+whatever chart it steps in. A sampler also refuses three things the MAP fit accepts: a coordinate
+no factor covers, a chart-measure `flat` on a covariance unit (improper for a hierarchical
+variance, Gelman 2006), and a held cell inside a natural-measure unit
+(`population_prior/sampling.rs`; `docs/extended-inference.md` section 1).
+
 **Normalizing constants.** The reported `-log pi` includes every normalizing constant of a proper
 factor (and a truncation's normalizer, section 4), so it is a log density, and a comparison of two fits
 under the same prior is a comparison of the same function. A `flat` factor contributes zero and makes

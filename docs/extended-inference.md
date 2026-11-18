@@ -91,8 +91,10 @@ with each factor's Jacobian computed over that factor's own coordinates:
 Refused by name under sampling:
 
 - A coordinate no factor covers. A sampler has no default density.
-- A chart-measure `flat` on a log-variance coordinate. $p(\log \tau) \propto 1$ is $p(\tau) \propto
-  1/\tau$, under which a hierarchical posterior is improper (Gelman 2006).
+- A chart-measure `flat` on a covariance unit's log-Cholesky coordinates. $p(\log \tau) \propto 1$
+  is $p(\tau) \propto 1/\tau$, under which a hierarchical posterior is improper (Gelman 2006). A
+  chart-measure `flat` on a residual parameter's log coordinate is accepted and reported as
+  improper: the residual scale is informed by every observation, not by the number of subjects.
 - A `nonnegative` fixed effect or ordering auxiliary on the square chart. The chart is two-to-one
   and its Jacobian vanishes at zero.
 - A held cell or held correlation inside a natural-measure unit, until a general

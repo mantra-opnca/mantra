@@ -61,6 +61,7 @@ pub mod occasion_fit;
 pub mod occasion_uncertainty;
 pub mod pipeline;
 pub mod population_prior;
+pub mod posterior_sampling;
 mod rbfgs;
 mod relation_rows;
 mod result;

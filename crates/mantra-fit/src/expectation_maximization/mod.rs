@@ -24,6 +24,24 @@ use mantra_data::{EventKind, SegmentedPopulation};
 use mantra_model::{ExecutableModelPlan, LikelihoodFamily, ResidualError};
 use mantra_types::{MantraError, Result};
 
+/// What a refusal of [`refuse_unsupported_for`] is for: the shared M-step, or a posterior
+/// sampler's target (issue #304), which covers the same plans and says why in its own words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Consumer {
+    MStep,
+    PosteriorSampling,
+}
+
+impl Consumer {
+    /// What a refused feature lacks.
+    fn lacks(self) -> &'static str {
+        match self {
+            Self::MStep => "has no derived M-step",
+            Self::PosteriorSampling => "is not part of the posterior sampler's target (issue #308)",
+        }
+    }
+}
+
 /// Refuses, by name, every plan and population the shared M-step is not derived for. `what`
 /// names the stage that asks.
 pub(crate) fn refuse_unsupported(
@@ -31,6 +49,17 @@ pub(crate) fn refuse_unsupported(
     population: &SegmentedPopulation,
     what: &str,
 ) -> Result<()> {
+    refuse_unsupported_for(plan, population, what, Consumer::MStep)
+}
+
+/// [`refuse_unsupported`] for `consumer`: the same plans, refused in its words.
+pub(crate) fn refuse_unsupported_for(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    what: &str,
+    consumer: Consumer,
+) -> Result<()> {
+    let lacks = consumer.lacks();
     mantra_engine::reject_population_mixture_for_fitting(plan, what)?;
     mantra_engine::reject_occasion_level_random_effects(plan, what)?;
     mantra_engine::reject_group_level_random_effects(plan, what)?;
@@ -40,18 +69,23 @@ pub(crate) fn refuse_unsupported(
     mantra_engine::reject_free_omega_sigma_reads(plan, what)?;
     if plan.uses_observed_lag() {
         return Err(MantraError::Unsupported(format!(
-            "{what}: an observed-lag likelihood has no derived M-step"
+            "{what}: an observed-lag likelihood {lacks}"
         )));
     }
     if plan.chart_scale.is_some() {
         return Err(MantraError::Unsupported(format!(
-            "{what}: a plan on a scaled chart has no derived M-step"
+            "{what}: a plan on a scaled chart {lacks}"
         )));
     }
     if plan.omega_held.iter().any(|group| group.zero) {
-        return Err(MantraError::Unsupported(format!(
-            "{what}: a held-zero random effect has no whitened conditional mode to read"
-        )));
+        return Err(MantraError::Unsupported(match consumer {
+            Consumer::MStep => format!(
+                "{what}: a held-zero random effect has no whitened conditional mode to read"
+            ),
+            Consumer::PosteriorSampling => {
+                format!("{what}: a held-zero random effect has no density to sample")
+            }
+        }));
     }
     for endpoint in 0..plan.endpoint_count() {
         if let ResidualError::Custom(custom) = plan.endpoint_residual(endpoint) {
@@ -88,7 +122,7 @@ pub(crate) fn refuse_unsupported(
             if censored {
                 return Err(MantraError::Unsupported(format!(
                     "{what}: subject {} has a censored record (source row {}); a censored \
-                     contribution has no derived M-step",
+                     contribution {lacks}",
                     subject.subject.0, record.source_row
                 )));
             }

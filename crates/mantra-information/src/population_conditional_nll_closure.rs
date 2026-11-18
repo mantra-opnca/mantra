@@ -1730,6 +1730,58 @@ pub fn subject_moving_joint_blocks_at(
     })
 }
 
+/// The first order of [`SubjectJointBlocks`] in the moving basis: the joint objective
+/// `J(theta, c, w) = f(theta, B(c) w) + 0.5 w'w` and its gradient.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubjectJointGradient {
+    /// `f + 0.5 w'w`, without the prior's normalizing term (as
+    /// [`SubjectJointBlocks::conditional_nll`]).
+    pub conditional_nll: f64,
+    /// Over the free fixed, free residual and Omega chart coordinates: the closures' theta order,
+    /// [`SubjectJointBlocks::theta_gradient`]'s.
+    pub theta_gradient: Vec<f64>,
+    /// Over `w`: `B^T df/d(eta) + w`.
+    pub latent_gradient: Vec<f64>,
+}
+
+/// [`subject_moving_joint_blocks_at`]'s value and gradient from one first-order engine pass
+/// (issue #304): a posterior sampler moves the non-centred state `(theta, c, w)` along this
+/// gradient at every leapfrog step and never reads a second derivative. The basis is given, not
+/// the chart's precomputed derivatives, since nothing here reads Omega's Jacobian.
+///
+/// A plan that reads a free `omega` cell is refused by the engine pass (no fold is taken here),
+/// and a FREM plan by name: its covariate term is not part of this objective.
+pub fn subject_moving_joint_gradient_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    w: &[f64],
+    basis: &MovingBasis,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointGradient> {
+    if model.frem().is_some() {
+        return Err(MantraError::Validation(
+            "the moving-basis joint gradient has no FREM covariate term (issue #212); a FREM \
+             plan is refused here"
+                .into(),
+        ));
+    }
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let eta = basis.eta(w);
+    let (value, gradient) =
+        mantra_engine::observation_nll_joint_gradient(model, subject, &eta, generic_ode_solver)?;
+    let composed = basis.compose_gradient(theta_count, w, &gradient)?;
+    let layout = JetLayout::moving_basis(model, basis.coordinates());
+    Ok(SubjectJointGradient {
+        conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
+        theta_gradient: layout.positions.iter().map(|&c| composed[c]).collect(),
+        latent_gradient: w
+            .iter()
+            .enumerate()
+            .map(|(j, value)| composed[layout.latent_offset + j] + value)
+            .collect(),
+    })
+}
+
 /// The observation term's joint derivative over `[fixed; residual; c; w]` at `eta = B(c) w`, and
 /// the latent block `W = I + d2f/dw2` of the conditional objective there with its inverse.
 struct MovingLogDet {

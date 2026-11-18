@@ -32,9 +32,9 @@ pub(crate) struct PopulationPriorTerm {
 }
 
 /// One factor's contribution over its own coordinates.
-struct LocalTerm {
-    value: f64,
-    gradient: Vec<f64>,
+pub(super) struct LocalTerm {
+    pub(super) value: f64,
+    pub(super) gradient: Vec<f64>,
     hessian: Vec<Vec<f64>>,
     metric: Vec<Vec<f64>>,
 }
@@ -47,7 +47,7 @@ pub(crate) struct BoundPopulationPrior {
     dimension: usize,
 }
 
-fn local_term(factor: &ResolvedFactor, x: &[f64]) -> Result<LocalTerm> {
+pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64]) -> Result<LocalTerm> {
     Ok(match factor {
         ResolvedFactor::Scalar {
             variable, density, ..
@@ -107,7 +107,7 @@ fn local_term(factor: &ResolvedFactor, x: &[f64]) -> Result<LocalTerm> {
                 metric: density.metric(x),
             }
         }
-        ResolvedFactor::Flat { addresses } => {
+        ResolvedFactor::Flat { addresses, .. } => {
             let k = addresses.len();
             LocalTerm {
                 value: 0.0,
@@ -273,8 +273,23 @@ impl BoundPopulationPrior {
         Ok(())
     }
 
+    /// The length of the vector this prior is bound to.
+    pub(crate) fn dimension(&self) -> usize {
+        self.dimension
+    }
+
+    /// The resolved prior this binds.
+    pub(super) fn resolved(&self) -> &ResolvedPopulationPrior {
+        &self.resolved
+    }
+
+    /// Factor `factor`'s own coordinates of `x`, after checking `x`'s length.
+    pub(super) fn gather_factor(&self, factor: usize, x: &[f64]) -> Result<Vec<f64>> {
+        self.check(x)?;
+        Ok(self.gather(factor, x))
+    }
+
     /// The vector indices any factor reads, ascending.
-    #[cfg(test)]
     pub(crate) fn covered(&self) -> Vec<usize> {
         let mut covered: Vec<usize> = self.indices.iter().flatten().copied().collect();
         covered.sort_unstable();
