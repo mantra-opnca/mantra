@@ -43,9 +43,9 @@ use crate::population_conditional_nll_closure::{
 };
 use crate::{InformationKind, InformationMatrix};
 use mantra_data::SegmentedPopulation;
+use mantra_engine::chain_diagnostics::{batch_means_error, split_r_hat};
 use mantra_engine::conditional_sampler::{
-    batch_means_error, split_r_hat, subject_whitening, ConditionalChain, KernelCounts, SweepKey,
-    SweepSettings,
+    subject_whitening, ConditionalChain, KernelCounts, SweepKey, SweepSettings,
 };
 use mantra_engine::solve_cholesky_forward_substitution;
 use mantra_exec::reduce::Accumulator;

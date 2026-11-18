@@ -79,7 +79,7 @@ pub(crate) fn rate_interval(
 
 /// The `p` quantile of a Beta(a, b) distribution, by bisection on the regularised incomplete
 /// beta function (monotone in `x`).
-fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
+pub(crate) fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
     let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
     for _ in 0..200 {
         let mid = 0.5 * (lo + hi);

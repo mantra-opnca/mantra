@@ -30,9 +30,9 @@ use std::path::{Path, PathBuf};
 use agq_models::Config;
 use linear_gaussian::{lmm_data, plan as plan_at, point_of, LMM_MODEL};
 use mantra_data::SegmentedPopulation;
+use mantra_engine::chain_diagnostics::{batch_means_error, split_r_hat};
 use mantra_engine::conditional_sampler::{
-    batch_means_error, split_r_hat, subject_whitening, ConditionalChain, SweepKey, SweepSettings,
-    KERNELS,
+    subject_whitening, ConditionalChain, SweepKey, SweepSettings, KERNELS,
 };
 use mantra_engine::importance_sampling::ImportanceProposal;
 use mantra_fit::expectation_maximization::{latent_centering, MuDesign};

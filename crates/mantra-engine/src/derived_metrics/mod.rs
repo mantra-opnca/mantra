@@ -20,6 +20,7 @@ pub mod sampled_profile;
 mod sensitivity;
 mod series;
 mod summaries;
+pub(crate) use summaries::beta_quantile;
 pub(crate) mod trajectory;
 
 pub use compute::{

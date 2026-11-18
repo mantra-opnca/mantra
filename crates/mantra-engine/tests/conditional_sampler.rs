@@ -6,9 +6,9 @@
 //! walk) fails the moment test by many standard errors.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::chain_diagnostics::{batch_means_error, split_r_hat};
 use mantra_engine::conditional_sampler::{
-    batch_means_error, split_r_hat, subject_whitening, ConditionalChain, SweepKey, SweepSettings,
-    KERNELS,
+    subject_whitening, ConditionalChain, SweepKey, SweepSettings, KERNELS,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_reference::em::{
