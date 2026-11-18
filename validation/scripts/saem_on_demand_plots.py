@@ -31,8 +31,9 @@ def schedules(layer):
         offsets = [position + 0.5 * (k / (len(distances) - 1) - 0.5) for k in range(len(distances))]
         left.plot(offsets, distances, "o", color=colour, markersize=3.5, alpha=0.85)
         left.plot([position - 0.3, position + 0.3], [sum(distances) / len(distances)] * 2, color=colour, linewidth=1.6)
-        labels.append(f"{cell['chains']} ch\\n{cell['burn_in_iterations']}+{cell['accumulation_iterations']}\\n"
-                      f"$k^{{-{cell['step_exponent']:g}}}$")
+        labels.append("\n".join([f"{cell['chains']} chains",
+                                 f"{cell['burn_in_iterations']}+{cell['accumulation_iterations']}",
+                                 f"$k^{{-{cell['step_exponent']:g}}}$"]))
     left.set_xticks(range(len(labels)))
     left.set_xticklabels(labels, fontsize=7)
     left.set_ylabel("distance from the AGQ fit (rms, standard errors)")

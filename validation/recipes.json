@@ -1512,6 +1512,20 @@
    ],
    "seconds": 1999.3
   },
+  "saem-nlmixr2": {
+   "head": "352105ea87855fe7b8bd0f02a20c7f589ab2e954",
+   "reports": [
+    "validation/saem/reports/nlmixr2.json"
+   ],
+   "seconds": 213.2
+  },
+  "saem-schedules": {
+   "head": "352105ea87855fe7b8bd0f02a20c7f589ab2e954",
+   "reports": [
+    "validation/saem/reports/schedules.json"
+   ],
+   "seconds": 2266.4
+  },
   "sir-full": {
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "reports": [
@@ -1581,14 +1595,14 @@
    "seconds": 9.6
   },
   "validation-large-scale": {
-   "head": "3e5747429d14c68a9441ad9d3b057344f4a1d230",
+   "head": "352105ea87855fe7b8bd0f02a20c7f589ab2e954",
    "reports": [
     "validation/large_scale/reports/large_scale_validation_benchmark.json",
     "validation/large_scale/reports/large_scale_verification_summary.json",
     "validation/parallel/reports/parallel_scaling_report.json",
     "validation/parallel/reports/parallel_verification_summary.json"
    ],
-   "seconds": 54.7
+   "seconds": 59.4
   },
   "vpc-evidence": {
    "head": "e1d051b0e68029261ef8e3f932353e69f5b24878",
