@@ -128,10 +128,10 @@
     {
       "case": "linear_gaussian",
       "fixed_point": {
-        "exact_negative_log_likelihood": 168.7118821187731,
+        "exact_negative_log_likelihood": 168.71188211877327,
         "iterations": 15,
-        "laplace_objective": 168.71188211877848,
-        "largest_scaled_marginal_score": 0.000017672166548918956,
+        "laplace_objective": 168.71188211877853,
+        "largest_scaled_marginal_score": 0.000017671221296432965,
         "regressed_coefficients": [],
         "stop": "laplace_resolved"
       },
@@ -173,10 +173,10 @@
     {
       "case": "linear_gaussian_with_covariate",
       "fixed_point": {
-        "exact_negative_log_likelihood": 168.6718211315516,
+        "exact_negative_log_likelihood": 168.67182113155152,
         "iterations": 15,
         "laplace_objective": 168.67182113155556,
-        "largest_scaled_marginal_score": 0.000018405721671067063,
+        "largest_scaled_marginal_score": 0.000018405374535744345,
         "regressed_coefficients": [
           "BETA"
         ],

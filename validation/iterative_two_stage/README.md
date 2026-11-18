@@ -32,7 +32,7 @@ scaled by each coordinate's own scale (a mean by its effect's standard deviation
 <!-- oracles:start -->
 | case | reference | iterates compared | largest relative difference | fixed point | regressed coefficients | largest marginal score (scaled) | Laplace minus exact (nats) |
 |---|---|---:|---:|---|---|---:|---:|
-| `linear_gaussian` | EM | 6 | 5.6e-10 | `laplace_resolved` after 15 | - | 1.8e-05 | 5.4e-12 |
+| `linear_gaussian` | EM | 6 | 5.6e-10 | `laplace_resolved` after 15 | - | 1.8e-05 | 5.3e-12 |
 | `linear_gaussian_with_covariate` | ECM (GLS of the posterior means at the current Omega, then Omega and sigma^2) | 6 | 6.9e-10 | `laplace_resolved` after 15 | `BETA` | 1.8e-05 | 4.0e-12 |
 <!-- oracles:end -->
 
