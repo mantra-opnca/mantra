@@ -98,6 +98,13 @@ pub(crate) fn apply_fit(
     source: &ModelPackage,
     path: &Path,
 ) -> Result<(ModelPackage, FittedEstimates)> {
+    let fitted = read_fitted_for(source, path)?;
+    Ok((with_fitted_model(source, fitted.fit.model()), fitted.record))
+}
+
+/// The fit at `path`, refused by name when a bundle records that it was fitted from a package
+/// other than `source`: its estimates are of another model.
+pub(crate) fn read_fitted_for(source: &ModelPackage, path: &Path) -> Result<Fitted> {
     let fitted = read_fitted(path)?;
     if let Some(hash) = &fitted.source_model_hash {
         let given = source.semantic_hash().map_err(anyhow::Error::msg)?;
@@ -109,5 +116,5 @@ pub(crate) fn apply_fit(
             );
         }
     }
-    Ok((with_fitted_model(source, fitted.fit.model()), fitted.record))
+    Ok(fitted)
 }

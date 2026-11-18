@@ -20,17 +20,7 @@ pub(crate) fn run(
     let request: CausalErRequest = read_json(request_path)?;
     request.validate().map_err(anyhow::Error::msg)?;
     let (package, population) = ctx.load(source, events)?;
-    let fitted = fitted::read_fitted(fit_path)?;
-    if let Some(hash) = &fitted.source_model_hash {
-        let given = package.semantic_hash().map_err(anyhow::Error::msg)?;
-        if &given != hash {
-            bail!(
-                "the fit in {} was fitted from a package with semantic hash {hash}, not the given \
-                 package ({given})",
-                fit_path.display()
-            );
-        }
-    }
+    let fitted = fitted::read_fitted_for(&package, fit_path)?;
     let Some(fit) = fitted.fit.single_level() else {
         bail!(
             "mantra causal-er reads exposure from a single-level popPK fit; {} is a {:?} fit",
