@@ -214,27 +214,35 @@ $$
 \widehat{\mathrm{ASE}}^2 = \sum_i \sum_s \tilde w_{is}^2 \,(d_{is} - R_i)^2 ,
 $$
 
-with $\tilde w_{is}$ the normalized weights. This is the delta-method variance of a ratio
-estimator. It assumes independent draws within an iterate and finite second moments of the
-weights, so the Pareto $\hat k$ of each subject's weights (section 4, diagnostics) is reported
-beside it. $\widehat{\Delta Q}$ is maximized on the sample it is evaluated on, so it is biased up.
-The result says so.
+with $\tilde w_{is}$ the normalized weights. Per subject this is Caffo, Jank and Jones's equation
+(14), the variance of a ratio of two means, rewritten in normalized weights: their
+$\hat\sigma^2/m$ equals $\sum_s \tilde w_s^2 (\Lambda_s - R)^2$. Subjects' draws are independent,
+so their variances add. It assumes independent draws within an iterate and finite second moments
+of the weights, so the Pareto $\hat k$ of each subject's weights (section 4, diagnostics) is
+reported beside it. $\widehat{\Delta Q}$ is maximized on the sample it is evaluated on, so it is
+biased up. The result says so.
 
 **The rules.**
 
-- **Acceptance.** A step is accepted when the lower bound
-  $\widehat{\Delta Q} - z_\alpha \widehat{\mathrm{ASE}}$ is positive. Otherwise the iterate's draws
-  grow by a declared factor and the E-step is repeated at the same point.
+- **Acceptance** (their expression 12). A step is accepted when the lower bound
+  $\widehat{\Delta Q} - z_\alpha \widehat{\mathrm{ASE}}$ is positive. Otherwise the M-step is
+  refused, $m/k$ draws per subject are appended ($k = 3$ in their examples) and the E-step and
+  M-step are repeated at the same point with the larger sample.
 - **Growth appends.** The stream is keyed by iterate and consumed in order, so the first $S$ draws
   are unchanged.
-- **Convergence.** The upper bound $\widehat{\Delta Q} + z_\gamma \widehat{\mathrm{ASE}}$ falls
-  below a declared tolerance.
+- **The next iterate's starting size** (their equation 15) is
+  $m_{t+1,\mathrm{start}} = \max\big[m_{t,\mathrm{start}},\ \hat\sigma^2 (z_\alpha + z_\beta)^2 / \widehat{\Delta Q}^2\big]$,
+  with $\hat\sigma^2 = m\,\widehat{\mathrm{ASE}}^2$, where $\beta$ is the type-2 error rate of the
+  ascent test.
+- **Convergence** (their expression 13). The upper bound
+  $\widehat{\Delta Q} + z_\gamma \widehat{\mathrm{ASE}}$ falls below a declared tolerance. The
+  paper recommends this over a rule on relative parameter change, because it asks whether the
+  likelihood has stopped changing rather than whether the estimates have stopped moving.
 
-nimble's `buildMCEM`, which implements the same paper, defaults to $\alpha = 0.25$,
-$\beta = 0.25$ (the minimum sample size), $\gamma = 0.05$, a tolerance of $10^{-3}$ and a growth
-factor of $1/3$. MANTRA's defaults are decided at GA. The paper's own sample-size rule at the
-start of an iterate is to be checked against its text there; the paper was not accessible when
-this page was written.
+The paper's examples use $\alpha = \beta = 0.25$ and $k = 3$. nimble's `buildMCEM`, which
+implements the paper, also defaults to $\gamma = 0.05$ and a tolerance of $10^{-3}$. MANTRA's
+defaults are decided at GA. A tolerance on $\widehat{\Delta Q}$ is in nats of a population sum,
+so its default is stated against the subject count.
 
 **Named stops.** `stationary` is the only converged one. The others are `budget` (iterations),
 `draw_budget` (the declared largest $S$), `failed_subject_update`, `covariance_pivot_floor` and
@@ -700,8 +708,9 @@ same investigation continuing is filed as its own issue.
 - Schumitzky A. Nonparametric EM algorithms for estimating prior distributions. *Appl. Math.
   Comput.* 1991;45:143-157.
 - Caffo BS, Jank W, Jones GL. Ascent-based Monte Carlo expectation-maximization. *J. R. Stat. Soc.
-  B* 2005;67(2):235-251. <https://doi.org/10.1111/j.1467-9868.2005.00499.x>; defaults as nimble's
-  `buildMCEM` documents them, <https://search.r-project.org/CRAN/refmans/nimble/html/buildMCEM.html>.
+  B* 2005;67(2):235-251. <https://doi.org/10.1111/j.1467-9868.2005.00499.x> (sections 2.1 to 2.3,
+  expressions 7 and 12 to 15); nimble's `buildMCEM` for its $\gamma$ and tolerance defaults,
+  <https://search.r-project.org/CRAN/refmans/nimble/html/buildMCEM.html>.
 - Hoffman MD, Gelman A. The No-U-Turn sampler. *J. Mach. Learn. Res.* 2014;15:1593-1623.
   <https://www.jmlr.org/papers/v15/hoffman14a.html>
 - Betancourt M. A conceptual introduction to Hamiltonian Monte Carlo. arXiv:1701.02434, 2017.
