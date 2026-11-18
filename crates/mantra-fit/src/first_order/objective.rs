@@ -65,6 +65,11 @@ pub enum PopulationObjective {
     /// is scored once by the declared evaluator. A reference pathway, not another tool's SAEM.
     /// Only [`OptimizerKind::Saem`] runs it.
     StochasticApproximationEm,
+    /// The importance-sampling evaluation (issue #54, `docs/saem.md`): a Monte Carlo estimate of
+    /// the exact marginal likelihood at the point given, each subject's integral sampled from a
+    /// proposal at its conditional mode. Never `LaplaceContinuous`; no parameter moves. Only
+    /// [`OptimizerKind::ImportanceSampling`] runs it.
+    ImportanceSamplingContinuous,
 }
 
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
@@ -98,7 +103,8 @@ impl PopulationObjective {
             }
             Self::MarginalIntegral
             | Self::IterativeTwoStageGaussian
-            | Self::StochasticApproximationEm => None,
+            | Self::StochasticApproximationEm
+            | Self::ImportanceSamplingContinuous => None,
         }
     }
 
@@ -135,6 +141,11 @@ impl PopulationObjective {
         *self == Self::StochasticApproximationEm
     }
 
+    /// Whether the objective is the importance-sampling evaluation's (issue #54).
+    pub fn is_importance_sampling(&self) -> bool {
+        *self == Self::ImportanceSamplingContinuous
+    }
+
     /// The objective's name as a result reports it; the marginal integral's is its
     /// approximation's.
     pub fn name(&self, config: &FitConfig) -> String {
@@ -153,6 +164,9 @@ impl PopulationObjective {
                 crate::iterative_two_stage::ITERATIVE_TWO_STAGE_OBJECTIVE.into()
             }
             Self::StochasticApproximationEm => crate::saem::SAEM_OBJECTIVE.into(),
+            Self::ImportanceSamplingContinuous => {
+                crate::importance::IMPORTANCE_SAMPLING_OBJECTIVE.into()
+            }
         }
     }
 }
@@ -316,6 +330,8 @@ pub(crate) fn validate_population_objective(
     let saem = config.population_objective.is_saem();
     let support = optimizer.spec().objective;
     let fits_saem = support == crate::ObjectiveSupport::StochasticApproximationEm;
+    let importance = config.population_objective.is_importance_sampling();
+    let fits_importance = support == crate::ObjectiveSupport::ImportanceSamplingContinuous;
     let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
     let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
@@ -327,6 +343,8 @@ pub(crate) fn validate_population_objective(
                 "the IterativeTwoStageGaussian stage"
             } else if fits_saem {
                 "the StochasticApproximationEm stage"
+            } else if fits_importance {
+                "the ImportanceSamplingContinuous evaluation"
             } else {
                 "the subject-marginal integral"
             },
@@ -371,6 +389,28 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
+    if importance && !fits_importance {
+        return Err(MantraError::Validation(format!(
+            "{} does not run the ImportanceSamplingContinuous evaluation, which only \
+             importance-sampling does (issue #54)",
+            optimizer.name()
+        )));
+    }
+    if fits_importance && !importance {
+        return Err(MantraError::Validation(format!(
+            "{} runs the ImportanceSamplingContinuous evaluation; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             importance-sampling-continuous`) (issue #54)",
+            optimizer.name()
+        )));
+    }
+    if !importance && config.importance_sampling.is_some() {
+        return Err(MantraError::Validation(
+            "importance_sampling rules are read only by the importance-sampling evaluation \
+             (importance-sampling, issue #54)"
+                .into(),
+        ));
+    }
     if !saem && config.saem.is_some() {
         return Err(MantraError::Validation(
             "saem rules are read only by the SAEM reference stage (saem, issue #54)".into(),
@@ -390,7 +430,7 @@ pub(crate) fn validate_population_objective(
                 .into(),
         ));
     }
-    if !first_order && !iterative && !saem {
+    if !first_order && !iterative && !saem && !importance {
         return Ok(());
     }
     let mut ignored = Vec::new();
@@ -430,7 +470,8 @@ pub(crate) fn validate_population_objective(
         }
         _ => {}
     }
-    if (iterative || saem) && config.stopping.conditional_hessian_stop_below.is_some() {
+    if (iterative || saem || importance) && config.stopping.conditional_hessian_stop_below.is_some()
+    {
         ignored.push(
             "conditional_hessian_stop_below (the stage audits its Laplace blocks at the point it \
              reports, with no per-iteration stop)",
@@ -456,6 +497,12 @@ pub(crate) fn validate_population_objective(
                     ignored.join(", ")
                 ),
             }
+        } else if importance {
+            format!(
+                "the ImportanceSamplingContinuous evaluation samples each subject's integral at \
+                 the point given and takes no step, so {} would have no effect (issue #54)",
+                ignored.join(", ")
+            )
         } else if saem {
             format!(
                 "the StochasticApproximationEm stage samples each subject's conditional \
@@ -478,6 +525,9 @@ pub(crate) fn validate_population_objective(
         rules.validate()?;
     }
     if let Some(rules) = &config.saem {
+        rules.validate()?;
+    }
+    if let Some(rules) = &config.importance_sampling {
         rules.validate()?;
     }
     Ok(())

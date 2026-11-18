@@ -625,6 +625,11 @@
           "const": "saem",
           "description": "The SAEM reference stage (issue #54): stochastic-approximation EM with Metropolis-Hastings\nchains on each subject's conditional distribution and the shared EM M-step. Opt-in only, a\nreference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
           "type": "string"
+        },
+        {
+          "const": "importance-sampling",
+          "description": "The importance-sampling evaluation stage (issue #54; the evaluation-only mode issue #304\nscopes): a Monte Carlo estimate of the exact marginal likelihood at the point it is given,\nwhich moves no parameter. Opt-in only; runs only the `ImportanceSamplingContinuous`\nstage, through `evaluate_importance_sampling` / `stage::fit_stage`, never\n`fit_with_optimizer`.",
+          "type": "string"
         }
       ]
     },

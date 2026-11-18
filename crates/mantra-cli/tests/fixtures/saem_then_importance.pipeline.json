@@ -1,0 +1,18 @@
+{"schema_version": "mantra.fit-pipeline-request/v1alpha1",
+ "stages": [
+  {"id": "saem", "optimizer": "saem", "continuation": "allow_finite_seed",
+   "config": {"population_objective": {"kind": "stochastic_approximation_em"},
+              "saem": {"seed": 54, "chains": 2, "sweeps_per_iteration": 1,
+                       "prior_independence_proposals": 2, "random_walk_proposals": 2,
+                       "coordinate_walk_passes": 2, "acceptance_target": 0.4,
+                       "adaptation_iterations": 10, "burn_in_iterations": 15,
+                       "accumulation_iterations": 10, "step_exponent": 0.7,
+                       "retained_iterations": 10, "conditional_maximization_steps": 3,
+                       "stationarity_test": false, "stationarity_tolerance": 0.01}}},
+  {"id": "importance", "optimizer": "importance-sampling", "from": "saem",
+   "config": {"population_objective": {"kind": "importance_sampling_continuous"},
+              "importance_sampling": {"seed": 54, "draws": 200,
+                       "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0},
+                       "proposal_scale": 1.0, "minimum_effective_sample_size": 20.0,
+                       "population_updates": 0}}}
+ ]}

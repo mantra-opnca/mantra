@@ -217,6 +217,11 @@ pub fn validate_stage_for(
                  covariance and updates Omega alone"
                     .to_string()
             }
+            crate::ObjectiveSupport::ImportanceSamplingContinuous => {
+                "the importance-sampling evaluation samples one subject-level integral per \
+                 subject"
+                    .to_string()
+            }
             crate::ObjectiveSupport::StochasticApproximationEm => {
                 "the SAEM reference stage samples each subject's single-level conditional \
                  distribution and updates Omega alone"
@@ -305,6 +310,7 @@ pub fn starts_from_modes(optimizer: OptimizerKind) -> bool {
             | OptimizerKind::Rtr
             | OptimizerKind::IterativeTwoStage
             | OptimizerKind::Saem
+            | OptimizerKind::ImportanceSampling
     )
 }
 

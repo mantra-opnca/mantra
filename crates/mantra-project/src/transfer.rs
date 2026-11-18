@@ -74,6 +74,10 @@ pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, S
                  (issue #307)",
                 stage.header.objective_name
             ))),
+            StagePayload::ImportanceEvaluation(_) => Err(invalid(format!(
+                "attempt {attempt_id} is a {} evaluation, which has no fit estimates (issue #54)",
+                stage.header.objective_name
+            ))),
             StagePayload::Saem(_) => Err(invalid(format!(
                 "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
                  (issue #54)",

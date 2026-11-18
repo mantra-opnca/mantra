@@ -1,0 +1,323 @@
+//! Issue #54's parallel-invariance smoke: every stochastic path (the SAEM stage, the Louis
+//! information, the importance-sampling evaluation and a pipeline of them) gives the same bytes
+//! at 1, 2 and 8 threads, on the failure paths as on the clean ones.
+//!
+//! It is one small test target (a few seconds) so that it can run on every change, and in a CI
+//! job of its own once there is one: `just stochastic-invariance-smoke`. A thread count is
+//! runtime policy and changes no bit of a result. What makes that true here is that every random
+//! number comes from a stream keyed by `(seed, run, iteration, subject, chain, kernel)`, never by
+//! a worker or an order of arrival; a stream seeded from anything a schedule decides fails every
+//! test below.
+
+#[path = "support/linear_gaussian.rs"]
+mod linear_gaussian;
+use linear_gaussian::{lmm_data, plan, root, Normals, LMM_MODEL, TIMES};
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_fit::expectation_maximization::{latent_centering, MuDesign};
+use mantra_fit::pipeline::{
+    run_pipeline, ContinuationPolicy, PipelineRequest, StageFailurePolicy, StageRequest,
+    FIT_PIPELINE_REQUEST_SCHEMA,
+};
+use mantra_fit::{
+    evaluate_importance_sampling, fit_saem, FitConfig, ImportanceSamplingPolicy, OptimizerKind,
+    PopulationObjective, SaemPolicy, SaemStop,
+};
+use mantra_information::louis::{complete_data_louis_information, LouisRequest};
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use serde_json::{json, Value};
+
+const THREADS: [usize; 3] = [1, 2, 8];
+
+fn threads(count: usize) -> RuntimePolicy {
+    RuntimePolicy {
+        num_threads: Some(count),
+        ..RuntimePolicy::default()
+    }
+}
+
+/// A result as bytes, without the one thing a thread count is recorded in.
+fn bytes(value: &impl serde::Serialize) -> String {
+    fn strip(value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                map.remove("execution");
+                map.remove("wall_seconds");
+                map.remove("total_wall_seconds");
+                map.values_mut().for_each(strip);
+            }
+            Value::Array(items) => items.iter_mut().for_each(strip),
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(value).unwrap();
+    strip(&mut value);
+    serde_json::to_string(&value).unwrap()
+}
+
+/// The same bytes at every thread count.
+fn invariant(run: impl Fn(&RuntimePolicy) -> String) -> String {
+    let one = run(&threads(THREADS[0]));
+    for count in &THREADS[1..] {
+        assert_eq!(one, run(&threads(*count)), "{count} threads");
+    }
+    one
+}
+
+fn saem_rules() -> SaemPolicy {
+    SaemPolicy {
+        adaptation_iterations: 6,
+        burn_in_iterations: 8,
+        accumulation_iterations: 6,
+        ..SaemPolicy::default()
+    }
+}
+
+fn saem_config(rules: SaemPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::StochasticApproximationEm,
+        saem: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+fn importance_config(rules: ImportanceSamplingPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+/// The linear-Gaussian plan with its intercept at `value`.
+fn with_intercept(value: f64) -> ExecutableModelPlan {
+    let base = plan(LMM_MODEL);
+    let mut coordinates = base.free_fixed_coordinates();
+    coordinates[0] = value;
+    base.with_free_fixed_coordinates(&coordinates).unwrap()
+}
+
+/// Ten subjects of the linear-Gaussian model, the last with every record far below zero.
+fn population_with_a_negative_subject() -> SegmentedPopulation {
+    let mut normals = Normals(54);
+    let mut records = Vec::new();
+    let mut row = 0;
+    for i in 0..10 {
+        let shift = normals.next();
+        for &t in &TIMES {
+            let value = if i == 9 {
+                -6.0 - 0.2 * t
+            } else {
+                10.0 + shift + 0.5 * t + 0.3 * normals.next()
+            };
+            records.push(
+                json!({"subject": format!("s{i:03}"), "time": t, "order": null,
+                                "source_row": row, "kind": "observation", "value": value}),
+            );
+            row += 1;
+        }
+    }
+    let document = json!({"schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records});
+    let events = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
+    compile_event_document(&events.document).unwrap()
+}
+
+#[test]
+fn the_saem_stage_is_thread_invariant() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    let one = invariant(|policy| {
+        bytes(&fit_saem(&plan, &population, policy, &saem_config(saem_rules())).unwrap())
+    });
+    // And a function of its seed: the comparison above is not of two constants.
+    let other = bytes(
+        &fit_saem(
+            &plan,
+            &population,
+            &threads(1),
+            &saem_config(SaemPolicy {
+                seed: 7,
+                ..saem_rules()
+            }),
+        )
+        .unwrap(),
+    );
+    assert_ne!(one, other);
+}
+
+#[test]
+fn failed_proposals_are_counted_the_same_at_every_thread_count() {
+    // An intercept near zero: a proposal from the prior puts the individual intercept below zero
+    // about a third of the time, where the model has no prediction (a negative initial amount).
+    // Each such proposal is a counted failure, and the counts are part of the bytes compared.
+    let plan = with_intercept(0.4);
+    let (_, population) = lmm_data(10);
+    let one = invariant(|policy| {
+        let result = fit_saem(&plan, &population, policy, &saem_config(saem_rules())).unwrap();
+        assert!(result
+            .chains
+            .proposals
+            .iter()
+            .any(|kernel| kernel.failed > 0));
+        assert!(!result.chains.failed_proposals.is_empty());
+        bytes(&result)
+    });
+    assert!(one.contains("initial amount"));
+}
+
+#[test]
+fn a_failed_subject_is_named_the_same_at_every_thread_count() {
+    // A negative intercept: the model has no prediction at the prior mean (a negative initial
+    // amount). Nine subjects are handed a conditional mode to start from, where their individual
+    // intercepts are positive; the tenth is not, so its mode search fails where it starts and it
+    // has no state to start a chain at. The SAEM stage stops and names it, and the
+    // importance-sampling evaluation has no proposal to place for it and names it too; the
+    // others' order of evaluation must not change either report.
+    let plan = with_intercept(-1.0);
+    let population = population_with_a_negative_subject();
+    let seeded = |config: FitConfig| FitConfig {
+        latent_start: Some(std::sync::Arc::new(mantra_fit::pipeline::LatentStart {
+            modes: population.subjects[..9]
+                .iter()
+                .map(|subject| (subject.subject.clone(), vec![11.0, 0.0]))
+                .collect(),
+        })),
+        ..config
+    };
+    let one = invariant(|policy| {
+        let result = fit_saem(
+            &plan,
+            &population,
+            policy,
+            &seeded(saem_config(saem_rules())),
+        )
+        .unwrap();
+        assert_eq!(result.stop, SaemStop::FailedSubjectUpdate);
+        let failed = &result.iterations[0].failed_subjects;
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].subject.0, "s009");
+        assert_eq!(failed[0].stage, "chain_start");
+        assert!(!result.finite_accepted_point && result.latent_seed.is_none());
+        bytes(&result)
+    });
+    assert!(one.contains("s009"));
+    invariant(|policy| {
+        let result = evaluate_importance_sampling(
+            &plan,
+            &population,
+            policy,
+            &seeded(importance_config(ImportanceSamplingPolicy {
+                draws: 40,
+                minimum_effective_sample_size: 1.0,
+                ..ImportanceSamplingPolicy::default()
+            })),
+        )
+        .unwrap();
+        assert!(!result.finite_accepted_point && !result.qualified);
+        assert_eq!(result.failures.len(), 1);
+        assert_eq!(result.failures[0].subject.0, "s009");
+        assert_eq!(result.subjects.len(), 9);
+        bytes(&result)
+    });
+}
+
+#[test]
+fn the_louis_information_is_thread_invariant() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    let design = MuDesign::new(
+        &plan,
+        population
+            .subjects
+            .iter()
+            .map(mantra_engine::covariates::resolve_subject_covariates)
+            .collect(),
+    );
+    let centering = latent_centering(&plan, &design).unwrap();
+    let request = LouisRequest {
+        seed: 3,
+        chains: 2,
+        burn_in_sweeps: 8,
+        draws: 10,
+        ..LouisRequest::default()
+    };
+    invariant(|policy| {
+        bytes(
+            &complete_data_louis_information(&plan, &population, policy, &centering, &request)
+                .unwrap(),
+        )
+    });
+}
+
+#[test]
+fn the_importance_sampling_evaluation_is_thread_invariant_with_failed_draws() {
+    // A proposal thirty times too wide: some draws fail numerically and are counted.
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    let rules = ImportanceSamplingPolicy {
+        draws: 60,
+        proposal_scale: 30.0,
+        minimum_effective_sample_size: 1.0,
+        ..ImportanceSamplingPolicy::default()
+    };
+    invariant(|policy| {
+        let result = evaluate_importance_sampling(
+            &plan,
+            &population,
+            policy,
+            &importance_config(rules.clone()),
+        )
+        .unwrap();
+        assert!(result.failed_draws > 0);
+        bytes(&result)
+    });
+}
+
+#[test]
+fn a_pipeline_of_saem_then_importance_sampling_is_thread_invariant() {
+    let package: ModelPackage = load_model_package(&std::fs::read(root().join(LMM_MODEL)).unwrap())
+        .unwrap()
+        .package;
+    let (_, population) = lmm_data(10);
+    let stage =
+        |id: &str, optimizer: OptimizerKind, config: FitConfig, from: Option<&str>| StageRequest {
+            id: id.into(),
+            optimizer,
+            config,
+            from: from.map(str::to_string),
+            on_failure: StageFailurePolicy::Stop,
+            continuation: ContinuationPolicy::AllowFiniteSeed,
+            transfer: Default::default(),
+            latent_seed: Default::default(),
+            latent_structure: Default::default(),
+        };
+    let request = PipelineRequest {
+        schema_version: FIT_PIPELINE_REQUEST_SCHEMA.into(),
+        stages: vec![
+            stage("saem", OptimizerKind::Saem, saem_config(saem_rules()), None),
+            stage(
+                "importance",
+                OptimizerKind::ImportanceSampling,
+                importance_config(ImportanceSamplingPolicy {
+                    draws: 60,
+                    minimum_effective_sample_size: 1.0,
+                    ..ImportanceSamplingPolicy::default()
+                }),
+                Some("saem"),
+            ),
+        ],
+    };
+    invariant(|policy| {
+        let result = run_pipeline(
+            &package,
+            &population,
+            policy,
+            &request,
+            &|p: &ModelPackage| p.compile(),
+        )
+        .unwrap();
+        assert_eq!(result.ran, 2);
+        bytes(&result)
+    });
+}

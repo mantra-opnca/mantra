@@ -45,7 +45,7 @@ def default_first(local_only=False):
     """
     specs = [s for s in catalog()
              if not (local_only and s["family"] in ("population-search", "first-order-trust-region",
-                                                    "expectation-maximization"))]
+                                                    "expectation-maximization", "evaluation"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
 
@@ -62,10 +62,11 @@ def search_exclusions(reason="a population search has no per-iteration step to c
 
 def first_order_optimizers():
     """The recovery stages that optimize another objective than the marginal integral: the
-    FirstOrderGaussianContinuous step (issue #305) and the IterativeTwoStageGaussian stage (issue
-    #307), catalog order."""
+    FirstOrderGaussianContinuous step (issue #305), the IterativeTwoStageGaussian stage (issue
+    #307), the SAEM reference stage and the importance-sampling evaluation (issue #54), catalog
+    order."""
     return [spec["name"] for spec in catalog()
-            if spec["family"] in ("first-order-trust-region", "expectation-maximization")]
+            if spec["family"] in ("first-order-trust-region", "expectation-maximization", "evaluation")]
 
 
 def objective_exclusions(reason="a recovery stage of another objective (FirstOrderGaussianContinuous, "

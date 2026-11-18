@@ -2005,6 +2005,315 @@
       ],
       "type": "string"
     },
+    "ImportanceEvaluationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "draws_per_subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_bias": {
+          "description": "By how much `objective` overstates the exact negative log-likelihood in expectation, to\nsecond order: half the sum of the subjects' squared standard errors (the logarithm of an\nunbiased estimate is biased down). Reported, never subtracted.",
+          "format": "double",
+          "type": "number"
+        },
+        "failed_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "description": "The subjects with no estimate: no conditional covariance to place a proposal by, or no\ndraw with a weight.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "finite_accepted_point": {
+          "type": "boolean"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "laplace_objective": {
+          "description": "The proposal evaluator's value at the same point.",
+          "format": "double",
+          "type": "number"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The model the likelihood was evaluated at: the stage's start, unchanged."
+        },
+        "objective": {
+          "description": "`-sum_i ln L_hat_i` over every subject. Zero where a subject has no estimate\n(`finite_accepted_point` is then false and `failures` names it).",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "proposal_evaluator": {
+          "description": "The evaluator that placed the proposals (each subject's conditional mode and covariance),\nand whose value at the same point `laplace_objective` is.",
+          "type": "string"
+        },
+        "qualified": {
+          "description": "Every subject has an estimate, no draw failed and every subject's effective sample size\nis at least the declared minimum.",
+          "type": "boolean"
+        },
+        "rules": {
+          "$ref": "#/$defs/ImportanceSamplingPolicy"
+        },
+        "smallest_effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "The standard error of `objective`: the subjects' delta-method errors in quadrature.",
+          "format": "double",
+          "type": "number"
+        },
+        "stop": {
+          "type": "string"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/ImportanceSubject"
+          },
+          "type": "array"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unqualified": {
+          "description": "Why not, where it is not.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "zero_weight_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "objective_name",
+        "proposal_evaluator",
+        "optimizer",
+        "metric",
+        "rules",
+        "model",
+        "objective",
+        "standard_error",
+        "expected_bias",
+        "laplace_objective",
+        "qualified",
+        "converged",
+        "stop",
+        "finite_accepted_point",
+        "total_subjects",
+        "draws_per_subject",
+        "failed_draws",
+        "zero_weight_draws",
+        "smallest_effective_sample_size",
+        "subjects",
+        "boundary_diagnostics"
+      ],
+      "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportanceSamplingPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage.",
+      "properties": {
+        "draws": {
+          "description": "Draws per subject.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_effective_sample_size": {
+          "description": "The smallest effective sample size of a subject's weights for the estimate to be\nqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "population_updates": {
+          "description": "Population updates from the draws. Zero, an evaluation at the point given, is the only\nvalue this release runs: importance-sampling EM is issue #304's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_scale": {
+          "description": "A multiplier on the proposal's scale: one is the conditional covariance at the mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "draws",
+        "proposal",
+        "proposal_scale",
+        "minimum_effective_sample_size",
+        "population_updates"
+      ],
+      "type": "object"
+    },
+    "ImportanceSubject": {
+      "additionalProperties": false,
+      "description": "One subject's estimate beside the Laplace term its proposal was placed by.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effective_sample_size": {
+          "description": "`(sum w)^2 / sum w^2`: between one and the number of draws. A small value says the\nestimate rests on a few draws; a large one does not show that the proposal covers the\nintegrand.",
+          "format": "double",
+          "type": "number"
+        },
+        "failed_draws": {
+          "description": "Draws whose evaluation failed numerically.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "laplace_negative_log_likelihood": {
+          "description": "The subject's `LaplaceContinuous` term at the same point, for comparison.",
+          "format": "double",
+          "type": "number"
+        },
+        "largest_normalized_weight": {
+          "description": "The largest weight over the sum of the weights.",
+          "format": "double",
+          "type": "number"
+        },
+        "log_likelihood": {
+          "description": "`ln L_hat`.",
+          "format": "double",
+          "type": "number"
+        },
+        "negative_log_likelihood": {
+          "description": "`-ln L_hat`, this subject's term of the objective.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "The standard error of `ln L_hat` by the delta method: the weights' standard deviation over\ntheir mean, over `sqrt(draws)`. It assumes the weights have a variance, which a proposal\nwith lighter tails than the integrand does not give.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "zero_weight_draws": {
+          "description": "Draws whose integrand is exactly zero.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subject",
+        "negative_log_likelihood",
+        "laplace_negative_log_likelihood",
+        "log_likelihood",
+        "standard_error",
+        "effective_sample_size",
+        "largest_normalized_weight",
+        "draws",
+        "zero_weight_draws",
+        "failed_draws"
+      ],
+      "type": "object"
+    },
     "InformationKind": {
       "oneOf": [
         {
@@ -4298,6 +4607,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The importance-sampling evaluation (issue #54, `docs/saem.md`): a Monte Carlo estimate of\nthe exact marginal likelihood at the point given, each subject's integral sampled from a\nproposal at its conditional mode. Never `LaplaceContinuous`; no parameter moves. Only\n[`OptimizerKind::ImportanceSampling`] runs it.",
+          "properties": {
+            "kind": {
+              "const": "importance_sampling_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -6293,6 +6616,23 @@
             },
             "result": {
               "$ref": "#/$defs/SaemFitResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An importance-sampling evaluation of the marginal likelihood (issue #54).",
+          "properties": {
+            "kind": {
+              "const": "importance_evaluation",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/ImportanceEvaluationResult"
             }
           },
           "required": [

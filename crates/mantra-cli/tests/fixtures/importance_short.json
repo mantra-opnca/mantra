@@ -1,0 +1,8 @@
+{
+  "seed": 54,
+  "draws": 200,
+  "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0},
+  "proposal_scale": 1.0,
+  "minimum_effective_sample_size": 20.0,
+  "population_updates": 0
+}

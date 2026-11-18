@@ -405,6 +405,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..optimizer_config.clone()
     };
+    // Issue #54: the importance-sampling evaluation at the cohort's start, 200 draws per subject.
+    let importance_config = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(mantra_fit::ImportanceSamplingPolicy {
+            draws: 200,
+            minimum_effective_sample_size: 1.0,
+            ..mantra_fit::ImportanceSamplingPolicy::default()
+        }),
+        ..optimizer_config.clone()
+    };
     // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
     // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
     let conditional_gauss_newton_config = FitConfig {
@@ -540,6 +550,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         FirstOrderRecovery,
         IterativeTwoStage,
         Saem,
+        ImportanceSampling,
     }
 
     let optimizers = [
@@ -615,6 +626,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Issue #54: three SAEM iterations, every chain of every subject swept and scored in
         // parallel over subjects, the shared M-step, and one LaplaceContinuous evaluation.
         (OptimizerKind::Saem, "saem", PolicyVariant::Saem),
+        // Issue #54: one importance-sampling evaluation, every subject's draws in parallel over
+        // subjects after the Laplace evaluation that places the proposals.
+        (
+            OptimizerKind::ImportanceSampling,
+            "importance-sampling",
+            PolicyVariant::ImportanceSampling,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -641,7 +659,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::MultistartStarts
             | PolicyVariant::FirstOrderRecovery
             | PolicyVariant::IterativeTwoStage
-            | PolicyVariant::Saem => (&single_policy, &parallel_policy),
+            | PolicyVariant::Saem
+            | PolicyVariant::ImportanceSampling => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -657,6 +676,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::FirstOrderRecovery => &first_order_config,
             PolicyVariant::IterativeTwoStage => &iterative_two_stage_config,
             PolicyVariant::Saem => &saem_config,
+            PolicyVariant::ImportanceSampling => &importance_config,
             _ => &optimizer_config,
         };
         // The row's objective at its reported point, under its own objective.

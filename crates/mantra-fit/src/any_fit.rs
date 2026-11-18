@@ -134,6 +134,9 @@ impl AnyFitConfig {
                     crate::ObjectiveSupport::StochasticApproximationEm => {
                         "runs the StochasticApproximationEm stage"
                     }
+                    crate::ObjectiveSupport::ImportanceSamplingContinuous => {
+                        "runs the ImportanceSamplingContinuous evaluation"
+                    }
                     _ => "optimizes the FirstOrderGaussianContinuous objective",
                 }
             )));
@@ -365,7 +368,10 @@ fn validate_structured_request(
             "the structured fitters minimize LaplaceContinuous",
         );
     }
-    if config.fisher_rao.is_some() || config.iterative_two_stage.is_some() || config.saem.is_some()
+    if config.fisher_rao.is_some()
+        || config.iterative_two_stage.is_some()
+        || config.saem.is_some()
+        || config.importance_sampling.is_some()
     {
         return refuse(
             "a recovery-stage policy",

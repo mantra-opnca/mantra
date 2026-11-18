@@ -84,6 +84,11 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # the retained states) and the one LaplaceContinuous evaluation of the last iterate. The rtr
     # row's `a` in the same run was 0.1144.
     "saem": 0.0405,
+    # Issue #54, measured on the tree of f5b10285 plus the row (14 threads): one importance-sampling
+    # evaluation of the cohort at its start, 200 draws per subject (the LaplaceContinuous evaluation
+    # that places the proposals, then every subject's draws in parallel over subjects). The rtr row's
+    # `a` in the same run was 0.1417, a noisier run than the saem row's.
+    "importance-sampling": 0.0289,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 

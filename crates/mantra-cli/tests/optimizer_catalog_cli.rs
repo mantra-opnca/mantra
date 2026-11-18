@@ -44,6 +44,13 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             vec!["--population-objective", "iterative-two-stage-gaussian"]
         }
         // And the SAEM reference stage (issue #54), on a schedule short enough for a probe.
+        // And the importance-sampling evaluation (issue #54), with a handful of draws.
+        Ok(OptimizerKind::ImportanceSampling) => vec![
+            "--population-objective",
+            "importance-sampling-continuous",
+            "--importance-request",
+            "crates/mantra-cli/tests/fixtures/probe_importance.json",
+        ],
         Ok(OptimizerKind::Saem) => vec![
             "--population-objective",
             "stochastic-approximation-em",

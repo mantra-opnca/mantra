@@ -192,3 +192,90 @@ fn information_reports_the_louis_information_with_its_monte_carlo_error() {
     assert!(!refused.status.success());
     assert!(String::from_utf8_lossy(&refused.stderr).contains("--louis-request is read only by"));
 }
+
+const IMPORTANCE: &str = "crates/mantra-cli/tests/fixtures/importance_short.json";
+const SAEM_THEN_IMPORTANCE: &str =
+    "crates/mantra-cli/tests/fixtures/saem_then_importance.pipeline.json";
+
+fn importance_fit(extra: &[&str]) -> Output {
+    let mut args = vec![
+        "fit",
+        MODEL,
+        EVENTS,
+        "--optimizer",
+        "importance-sampling",
+        "--population-objective",
+        "importance-sampling-continuous",
+        "--importance-request",
+        IMPORTANCE,
+    ];
+    args.extend_from_slice(extra);
+    mantra(&args)
+}
+
+#[test]
+fn fit_writes_an_importance_sampling_evaluation_that_is_the_same_at_every_thread_count() {
+    let stage = stdout_json(&importance_fit(&["--threads", "1"]));
+    assert_eq!(stage["schema_version"], "mantra.stage-result/v1alpha1");
+    let header = &stage["header"];
+    assert_eq!(header["objective_name"], "ImportanceSamplingContinuous");
+    assert_eq!(header["optimizer"], "importance-sampling");
+    assert_eq!(header["terminal_reason"], "evaluation_only");
+    assert_eq!(header["converged"], false);
+    assert!(header["active"].as_array().unwrap().is_empty());
+    assert_eq!(stage["payload"]["kind"], "importance_evaluation");
+    let result = &stage["payload"]["result"];
+    assert_eq!(result["proposal_evaluator"], "LaplaceContinuous");
+    assert_eq!(result["draws_per_subject"], 200);
+    let (objective, laplace) = (
+        result["objective"].as_f64().unwrap(),
+        result["laplace_objective"].as_f64().unwrap(),
+    );
+    // The same integral two ways: within a nat of each other on this well-behaved fixture.
+    assert!(
+        (objective - laplace).abs() < 1.0,
+        "{objective} against {laplace}"
+    );
+    assert!(result["standard_error"].as_f64().unwrap() > 0.0);
+    assert_eq!(
+        result["subjects"].as_array().unwrap().len(),
+        result["total_subjects"].as_u64().unwrap() as usize
+    );
+    let strip = |mut value: Value| {
+        value["header"]["cost"]["wall_seconds"] = Value::Null;
+        value["header"].as_object_mut().unwrap().remove("execution");
+        value["payload"]["result"]
+            .as_object_mut()
+            .unwrap()
+            .remove("execution");
+        value
+    };
+    let four = stdout_json(&importance_fit(&["--threads", "4"]));
+    assert_eq!(strip(stage), strip(four));
+    // The rules without the objective are refused, as is an uncertainty request.
+    let refused = mantra(&["fit", MODEL, EVENTS, "--importance-request", IMPORTANCE]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr)
+        .contains("importance_sampling rules are read only"));
+    let refused = importance_fit(&["--uncertainty-draws", "10"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("ImportanceSamplingContinuous"));
+}
+
+#[test]
+fn fit_pipeline_evaluates_the_marginal_likelihood_at_the_saem_stage_estimates() {
+    let result = stdout_json(&mantra(&[
+        "fit-pipeline",
+        MODEL,
+        EVENTS,
+        SAEM_THEN_IMPORTANCE,
+        "--no-uncertainty",
+    ]));
+    let stages = result["stages"].as_array().unwrap();
+    assert_eq!(result["ran"], 2);
+    // Neither stage is a converged marginal fit: the pipeline names no authoritative fit.
+    assert!(result["authoritative_stage"].is_null());
+    let text = serde_json::to_string(&stages[1]).unwrap();
+    assert!(text.contains("\"importance_evaluation\""), "{text}");
+    assert!(text.contains("ImportanceSamplingContinuous"));
+}

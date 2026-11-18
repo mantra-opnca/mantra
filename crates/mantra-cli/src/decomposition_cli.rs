@@ -241,6 +241,10 @@ fn from_stage(
             summary(path, InputKind::StageResult, name),
             result.objective_decomposition.as_deref(),
         ),
+        // An importance-sampling estimate sums draws, not the terms a decomposition regroups.
+        StagePayload::ImportanceEvaluation(_) => {
+            from_fit_path(summary(path, InputKind::StageResult, name), None)
+        }
         StagePayload::FirstOrderGaussian(result) => from_fit_path(
             summary(path, InputKind::StageResult, name),
             result.objective_decomposition.as_deref(),

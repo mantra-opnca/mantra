@@ -54,6 +54,12 @@ pub enum OptimizerKind {
     /// reference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /
     /// `stage::fit_stage`, never `fit_with_optimizer`.
     Saem,
+    /// The importance-sampling evaluation stage (issue #54; the evaluation-only mode issue #304
+    /// scopes): a Monte Carlo estimate of the exact marginal likelihood at the point it is given,
+    /// which moves no parameter. Opt-in only; runs only the `ImportanceSamplingContinuous`
+    /// stage, through `evaluate_importance_sampling` / `stage::fit_stage`, never
+    /// `fit_with_optimizer`.
+    ImportanceSampling,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -88,6 +94,8 @@ pub enum OptimizerFamily {
     /// Fixed-point EM updates: a closed-form M-step and a bounded conditional maximization of a
     /// declared surrogate, with no outer metric or line search (issue #307).
     ExpectationMaximization,
+    /// No step: the declared objective evaluated at the point given (issue #54).
+    Evaluation,
 }
 
 /// The population objective an optimizer optimizes (issue #305).
@@ -103,6 +111,8 @@ pub enum ObjectiveSupport {
     /// The `StochasticApproximationEm` stage (issue #54), whose final iterate the declared
     /// evaluator scores once.
     StochasticApproximationEm,
+    /// The `ImportanceSamplingContinuous` evaluation (issue #54).
+    ImportanceSamplingContinuous,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -187,7 +197,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 14] = [
+static CATALOG: [OptimizerSpec; 15] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -419,11 +429,27 @@ static CATALOG: [OptimizerSpec; 14] = [
         objective: ObjectiveSupport::StochasticApproximationEm,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::ImportanceSampling,
+        name: "importance-sampling",
+        aliases: &[alias("importance_sampling")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::Evaluation,
+        entry_point: "evaluate_importance_sampling",
+        display_name: "Importance-sampling evaluation of the marginal likelihood",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::ImportanceSamplingContinuous,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -438,6 +464,7 @@ impl OptimizerKind {
         Self::FullFisherRaoTrustRegion,
         Self::IterativeTwoStage,
         Self::Saem,
+        Self::ImportanceSampling,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -694,6 +721,8 @@ mod tests {
                 "iterative-two-stage",
                 "iterative_two_stage",
                 "saem",
+                "importance-sampling",
+                "importance_sampling",
             ]
         );
         assert_eq!(
@@ -702,7 +731,8 @@ mod tests {
                 "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
-                 'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem'"
+                 'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
+                 'importance-sampling'"
                     .into()
             )
             .to_string()

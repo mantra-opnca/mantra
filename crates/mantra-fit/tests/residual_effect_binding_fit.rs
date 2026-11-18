@@ -91,6 +91,10 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 OptimizerKind::Saem,
                 "a reference stage whose result is a stage result, not a marginal fit (issue #54)",
             ),
+            (
+                OptimizerKind::ImportanceSampling,
+                "an evaluation that refuses residual-effect bindings (issue #54)",
+            ),
         ],
     )
     .expect("every optimizer is covered");

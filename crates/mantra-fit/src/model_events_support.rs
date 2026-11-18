@@ -91,6 +91,15 @@ pub fn check_model_events_fit(
         | OptimizerKind::IterativeTwoStage => {}
         // Not verified with events (issue #54): every proposal of every chain would decide the
         // model's events again, and no study has held the stage to another fitter's objective.
+        // Nor is the importance-sampling evaluation: every draw would decide the events again.
+        OptimizerKind::ImportanceSampling => {
+            return Err(MantraError::Unsupported(
+                "the `importance-sampling` evaluation is not verified with model-triggered \
+                 events (issue #54): evaluate such a plan with `evaluate-population` \
+                 (docs/model-events.md)"
+                    .into(),
+            ))
+        }
         OptimizerKind::Saem => {
             return Err(MantraError::Unsupported(
                 "the `saem` reference stage is not verified with model-triggered events (issue \
@@ -111,7 +120,8 @@ pub fn check_model_events_fit(
         | PopulationObjective::FirstOrderConditionalGaussianContinuous { .. }
         | PopulationObjective::PriorMomentGaussianContinuous { .. }
         | PopulationObjective::IterativeTwoStageGaussian
-        | PopulationObjective::StochasticApproximationEm => {}
+        | PopulationObjective::StochasticApproximationEm
+        | PopulationObjective::ImportanceSamplingContinuous => {}
     }
     // A population search, a population prior and the saddle audit read the objective and its
     // derivatives as any fit does.

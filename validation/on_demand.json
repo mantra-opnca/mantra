@@ -21,7 +21,8 @@
   "schemas-check",
   "validation",
   "validation-serial",
-  "information-metrics"
+  "information-metrics",
+  "stochastic-invariance-smoke"
  ],
  "recipes": {
   "adapter-check": {

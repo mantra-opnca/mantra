@@ -1080,10 +1080,20 @@ iterative-two-stage:
 # reference stage against the exact maximum-likelihood estimate and against Laplace and adaptive
 # Gauss-Hermite fits, the Louis information against the exact observed information and against the Laplace
 # and adaptive Gauss-Hermite observed Hessians, and thread invariance of both; regenerates validation/saem/
-# (README via render_saem.py). About 25 s with the release example.
+# (README via render_saem.py), with the importance-sampling evaluation against the closed-form and
+# quadrature marginal likelihoods and after a SAEM stage. About 40 s with the release example.
 saem:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/saem_evidence.py .
     python3 validation/scripts/render_saem.py .
+
+# Issue #54's parallel-invariance smoke: the SAEM stage, the Louis information, the importance-sampling
+# evaluation and a pipeline of them give the same bytes at 1, 2 and 8 threads, with a failed subject,
+# failed proposals and failed draws in the fixtures, and the stage through the binary at 1 and 4 threads.
+# A few seconds once built: it is in `just check` through `cargo test`, and it is the target a CI job
+# would run on its own.
+stochastic-invariance-smoke:
+    cargo test -p mantra-fit --test stochastic_parallel_invariance
+    cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
 
 # Issue #54, on demand: the SAEM stage's distance from the adaptive Gauss-Hermite fit over twelve seeds,
 # three step exponents and three schedules, and how its burn-in iterates wander; writes
@@ -1091,6 +1101,7 @@ saem:
 saem-schedules:
     cargo build --release -p mantra-fit --example saem_evidence
     ./target/release/examples/saem_evidence --schedules
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/saem_on_demand_plots.py . schedules
     python3 validation/scripts/render_saem.py .
 
 # Issue #54, on demand: nlmixr2's SAEM on the same data as the stage (needs R with nlmixr2); no
@@ -1098,6 +1109,8 @@ saem-schedules:
 saem-nlmixr2:
     cargo build --release -p mantra-fit --example saem_evidence
     python3 validation/scripts/saem_nlmixr2.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/saem_on_demand_plots.py . nlmixr2
+    python3 validation/scripts/render_saem.py .
 
 # Issue #202's every-commit evidence: population priors against SciPy (every family and measure, the
 # inverse-Wishart, NONMEM's NWPRI reading as its guide's inverse-gamma substitution), every estimator on

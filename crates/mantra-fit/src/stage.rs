@@ -117,6 +117,8 @@ pub enum StagePayload {
     IterativeTwoStage(Box<IterativeTwoStageFitResult>),
     /// A SAEM reference stage (issue #54).
     Saem(Box<crate::SaemFitResult>),
+    /// An importance-sampling evaluation of the marginal likelihood (issue #54).
+    ImportanceEvaluation(Box<crate::ImportanceEvaluationResult>),
     /// A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level
     /// plan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as
     /// `mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.
@@ -239,6 +241,7 @@ impl StageResult {
             StagePayload::FirstOrderGaussian(_)
             | StagePayload::IterativeTwoStage(_)
             | StagePayload::Saem(_)
+            | StagePayload::ImportanceEvaluation(_)
             | StagePayload::StructuredFit(_) => None,
         }
     }
@@ -273,6 +276,14 @@ impl StageResult {
     pub fn first_order(&self) -> Option<&FirstOrderFitResult> {
         match &self.payload {
             StagePayload::FirstOrderGaussian(fit) => Some(fit),
+            _ => None,
+        }
+    }
+
+    /// The importance-sampling evaluation this stage is, if it is one.
+    pub fn importance_evaluation(&self) -> Option<&crate::ImportanceEvaluationResult> {
+        match &self.payload {
+            StagePayload::ImportanceEvaluation(result) => Some(result),
             _ => None,
         }
     }
@@ -483,6 +494,39 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 }),
             }
         }
+        StagePayload::ImportanceEvaluation(fit) => {
+            let (_, held) = identities(&fit.model, fit.held.as_ref());
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: fit.objective_name.clone(),
+                population_objective: PopulationObjective::ImportanceSamplingContinuous,
+                optimizer: fit.optimizer.clone(),
+                metric: fit.metric.clone(),
+                model: fit.model.clone(),
+                // An evaluation moves nothing.
+                active: Vec::new(),
+                held,
+                source_chart: "none: no parameter is moved".into(),
+                converged: fit.converged,
+                terminal_reason: fit.stop.clone(),
+                finite_accepted_point: fit.finite_accepted_point,
+                standing: StageStanding {
+                    objective: fit.objective,
+                    total_subjects: fit.total_subjects,
+                    failed_subjects: fit.failures.len(),
+                    groups: None,
+                },
+                boundary_diagnostics: fit.boundary_diagnostics.clone(),
+                execution: fit.execution,
+                cost: StageCost {
+                    iterations: 0,
+                    objective_evaluations: 1,
+                    gradient_evaluations: 0,
+                    wall_seconds,
+                },
+                latent_seed: None,
+            }
+        }
         StagePayload::StructuredFit(fit) => structured_header(stage_id, fit, wall_seconds),
     }
 }
@@ -633,6 +677,11 @@ pub fn fit_stage_with(
         ObjectiveSupport::StochasticApproximationEm => StagePayload::Saem(Box::new(
             crate::fit_saem(initial, population, policy, config)?,
         )),
+        ObjectiveSupport::ImportanceSamplingContinuous => {
+            StagePayload::ImportanceEvaluation(Box::new(crate::evaluate_importance_sampling(
+                initial, population, policy, config,
+            )?))
+        }
     };
     Ok(StageResult::new(
         stage_id,

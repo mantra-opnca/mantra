@@ -43,6 +43,7 @@ pub mod group_fit;
 pub mod group_occasion_fit;
 pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;
+pub mod importance;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
 pub mod iterative_two_stage;
@@ -104,6 +105,10 @@ pub use group_uncertainty::{
     GroupParameterUncertaintyReport, GroupParameterUncertaintyRequest, GroupUncertaintyProvenance,
     GroupUncertaintyQualification, GROUP_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
     GROUP_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+};
+pub use importance::{
+    evaluate_importance_sampling, ImportanceEvaluationResult, ImportanceSamplingPolicy,
+    ImportanceSubject, IMPORTANCE_SAMPLING_OBJECTIVE,
 };
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use iterative_two_stage::{

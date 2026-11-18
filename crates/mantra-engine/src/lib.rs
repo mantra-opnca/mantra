@@ -37,6 +37,7 @@ pub mod group_membership;
 pub mod group_occasion_execution;
 pub mod group_occasion_population;
 mod held_zero_eta;
+pub mod importance_sampling;
 mod initial_state;
 pub mod iov_lumped;
 #[cfg(test)]
