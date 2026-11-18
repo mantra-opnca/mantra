@@ -454,9 +454,134 @@ pub fn subject_importance_estimate(
     draws.estimate(id)
 }
 
+/// The generalized Pareto shape `k` of a set of importance weights' right tail (issue #304), the
+/// diagnostic of Vehtari, Simpson, Gelman, Yao and Gabry (2024): how heavy the weights' tail is,
+/// so how far the weights' variance, which the standard error assumes, can be trusted. Read
+/// against [`pareto_k_threshold`]; never used to smooth the weights.
+///
+/// The tail is the `M` largest weights, `M = floor(3 sqrt(S))` above 225 draws and `floor(S / 5)`
+/// at or below, as R `posterior` 1.7.0's `pareto_khat` takes it for independent draws
+/// (`r_eff = 1`), and their exceedances over the next largest are fitted by Zhang and Stephens'
+/// (2009) profile-posterior estimator with the weakly informative adjustment toward 0.5 that
+/// `gpdfit` applies. A zero weight (`-inf`) is the smallest there is and never in the tail; R
+/// `posterior` refuses any infinite log weight instead. `None` where the tail has fewer than five
+/// draws, is no smaller than the sample, or is constant.
+pub fn pareto_k_hat(log_weights: &[f64]) -> Option<f64> {
+    let s = log_weights.len();
+    let tail = if s > 225 {
+        (3.0 * (s as f64).sqrt()).floor() as usize
+    } else {
+        s / 5
+    };
+    let tail = tail.max(5);
+    if tail >= s || log_weights.iter().any(|w| w.is_nan()) {
+        return None;
+    }
+    let mut sorted: Vec<f64> = log_weights.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let largest = sorted[s - 1];
+    if !largest.is_finite() {
+        return None;
+    }
+    let draws_tail = &sorted[s - tail..];
+    if draws_tail.iter().all(|w| *w == draws_tail[0]) {
+        return None;
+    }
+    let mut cutoff = sorted[s - tail - 1];
+    if cutoff == draws_tail[0] {
+        cutoff -= f64::EPSILON;
+    }
+    let exp = |lw: f64| mantra_types::math::exp(lw - largest);
+    let cutoff = exp(cutoff);
+    let x: Vec<f64> = draws_tail.iter().map(|&lw| exp(lw) - cutoff).collect();
+    generalized_pareto_shape(&x)
+}
+
+/// Zhang and Stephens' estimate of a generalized Pareto shape from sorted exceedances, with the
+/// weakly informative adjustment `(k N + 5) / (N + 10)`.
+fn generalized_pareto_shape(x: &[f64]) -> Option<f64> {
+    use mantra_types::math;
+    let n = x.len();
+    let prior = 3.0;
+    let m = 30 + (n as f64).sqrt().floor() as usize;
+    let xstar = x[(n as f64 / 4.0 + 0.5).floor() as usize - 1];
+    if xstar <= x[0] {
+        return None;
+    }
+    let theta: Vec<f64> = (1..=m)
+        .map(|j| 1.0 / x[n - 1] + (1.0 - (m as f64 / (j as f64 - 0.5)).sqrt()) / prior / xstar)
+        .collect();
+    let log_likelihood: Vec<f64> = theta
+        .iter()
+        .map(|&t| {
+            let k = x.iter().map(|&v| math::ln_1p(-t * v)).sum::<f64>() / n as f64;
+            n as f64 * (math::ln(-t / k) - k - 1.0)
+        })
+        .collect();
+    let largest = log_likelihood
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let weights: Vec<f64> = log_likelihood
+        .iter()
+        .map(|l| math::exp(l - largest))
+        .collect();
+    let total: f64 = weights.iter().sum();
+    let theta_hat: f64 = theta.iter().zip(&weights).map(|(t, w)| t * w).sum::<f64>() / total;
+    let k = x.iter().map(|&v| math::ln_1p(-theta_hat * v)).sum::<f64>() / n as f64;
+    let k = (k * n as f64 + 0.5 * 10.0) / (n as f64 + 10.0);
+    Some(if k.is_nan() { f64::INFINITY } else { k })
+}
+
+/// The sample-size-dependent threshold `min(1 - 1 / log10 S, 0.7)` above which a Pareto `k` says
+/// the importance-sampling estimate is unreliable (Vehtari et al. 2024).
+pub fn pareto_k_threshold(draws: usize) -> f64 {
+    (1.0 - 1.0 / mantra_types::math::log10(draws as f64)).min(0.7)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Log weights at the quantiles `(i - 0.5) / S` of a Pareto distribution of shape `1 / k`.
+    fn pareto_quantiles(s: usize, k: f64) -> Vec<f64> {
+        (1..=s)
+            .map(|i| -k * math::ln_1p(-(i as f64 - 0.5) / s as f64))
+            .collect()
+    }
+
+    #[test]
+    fn the_pareto_k_is_r_posteriors() {
+        // Reference values from R posterior 1.7.0,
+        // `pareto_khat(lw, are_log_weights = TRUE, r_eff = 1)` on the same vectors.
+        for (s, k, reference) in [
+            (100, 0.5, 0.4919600201988478),
+            (100, 0.9, 0.7205967434897377),
+            (1000, 0.5, 0.496630175163633),
+            (1000, 0.9, 0.8432186317355668),
+        ] {
+            let got = pareto_k_hat(&pareto_quantiles(s, k)).unwrap();
+            assert!(
+                (got - reference).abs() < 1e-12,
+                "S = {s}, k = {k}: {got} against {reference}"
+            );
+        }
+        // A zero weight is below the tail and changes nothing; a reversed order changes nothing.
+        let mut weights = pareto_quantiles(1000, 0.5);
+        weights.reverse();
+        // The smallest weight, now the last, becomes a zero.
+        weights[999] = f64::NEG_INFINITY;
+        let k = pareto_k_hat(&weights).unwrap();
+        assert!((k - 0.496630175163633).abs() < 1e-12);
+        // Too few draws, a constant tail or a weight that is not a number has no estimate.
+        assert!(pareto_k_hat(&[0.0; 5]).is_none());
+        assert!(pareto_k_hat(&[0.0; 100]).is_none());
+        let mut nan = pareto_quantiles(100, 0.5);
+        nan[3] = f64::NAN;
+        assert!(pareto_k_hat(&nan).is_none());
+        assert!((pareto_k_threshold(1000) - 2.0 / 3.0).abs() < 1e-15);
+        assert_eq!(pareto_k_threshold(1_000_000), 0.7);
+    }
 
     #[test]
     fn the_settings_are_validated() {

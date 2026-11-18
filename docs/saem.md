@@ -191,15 +191,36 @@ objective is `-sum_i ln L_hat_i`, named `ImportanceSamplingContinuous`, never `L
   (default 100 of 1000 draws). A large effective sample size does not show that a proposal covers
   the integrand; a small one shows that it does not.
 - **No updates.** `population_updates` must be zero: the stage evaluates at the point it is given.
-  Population updates from importance draws (importance-sampling EM) are issue #304's and are
-  refused by name.
+  Population updates from importance draws are the `importance-em` optimizer's (issue #304,
+  [`extended-inference.md`](extended-inference.md) section 4), and a nonzero value is refused by
+  name.
+- **Diagnostics, on request** (issue #304; `diagnostics` in the rules, off by default, so an
+  evaluation that does not ask keeps its bytes). An effective sample size cannot show that a
+  proposal covers the integrand, so three further reports can be asked for:
+  - `pareto_k`: each subject's Pareto `k` of its weights (Zhang and Stephens' estimator with the
+    weakly informative adjustment, the tail and threshold `min(1 - 1/log10 S, 0.7)` of Vehtari et
+    al. 2024; agreeing with R `posterior` 1.7.0's `pareto_khat` to `1e-12`), with the subjects above
+    the threshold, or with no fit, named. It is never used to smooth the weights.
+  - `tail_probe`: the estimate repeated with a Student's t proposal of fewer degrees of freedom.
+  - `mode_probe`: the estimate repeated with each subject's proposal centred at its weights' own
+    mean.
+
+  Each probe runs on its own stream and is reported as the difference from the estimate, with the
+  two estimates' errors in quadrature. Subjects whose probe differs by more than four of those
+  errors are named. None of the three changes `qualified`; what they should change is decided at
+  issue #304's gate GA.
+- **A population prior** (issue #202) is read as an added term: the objective is the estimate plus
+  the prior's negative log density at the point evaluated, recorded as
+  `map(ImportanceSamplingContinuous)` with both parts, so a MAP-EM pipeline can end in an
+  evaluation of the same posterior. The stage moves nothing, so the prior has no gradient or
+  metric to add here.
 
 In a pipeline the stage starts from its source's model, as any stage does, so `saem` then
 `importance-sampling` is the standard pair: an estimate, then the marginal likelihood at it. The
 stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
 of the two names no authoritative fit. Its scope is the single subject-level integral: mixtures,
-occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, held-zero effects, a
-population prior and model-triggered events are refused by name.
+occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, held-zero effects and
+model-triggered events are refused by name.
 
 ## 4. The Louis information
 

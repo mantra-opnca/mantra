@@ -344,3 +344,179 @@ fn a_pipeline_evaluates_the_marginal_likelihood_at_the_saem_stage_estimates() {
     // And the same number as the SAEM stage's own one Laplace evaluation, exact on this model.
     assert!((evaluation.laplace_objective - saem.objective).abs() < 1e-9 * saem.objective.abs());
 }
+
+/// Issue #304: the diagnostics an effective sample size cannot give are off unless asked for,
+/// and on a linear-Gaussian model, where a t proposal at the mode covers the posterior, the
+/// Pareto `k` sits below its threshold and both probes agree with the estimate within their
+/// errors.
+#[test]
+fn the_diagnostics_are_opt_in_and_agree_where_the_proposal_covers_the_integrand() {
+    use mantra_fit::{ImportanceDiagnosticsRequest, ProbeOutcome, TailProbe};
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(12);
+    let plain = ImportanceSamplingPolicy {
+        draws: 400,
+        ..ImportanceSamplingPolicy::default()
+    };
+    let without = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config(plain.clone()),
+    )
+    .unwrap();
+    let bytes = serde_json::to_string(&without).unwrap();
+    assert!(without.diagnostics.is_none() && !bytes.contains("\"diagnostics\""));
+    assert!(!bytes.contains("pareto_k") && !bytes.contains("population_prior"));
+
+    let asked = ImportanceSamplingPolicy {
+        diagnostics: ImportanceDiagnosticsRequest {
+            pareto_k: true,
+            tail_probe: Some(TailProbe {
+                degrees_of_freedom: 3.0,
+            }),
+            mode_probe: true,
+        },
+        ..plain
+    };
+    let with = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config(asked),
+    )
+    .unwrap();
+    // The estimate itself is the same draws, so the same bits.
+    assert_eq!(with.objective.to_bits(), without.objective.to_bits());
+    let summary = with.diagnostics.as_ref().unwrap();
+    let threshold = summary.pareto_k_threshold.unwrap();
+    assert!((threshold - (1.0 - 1.0 / mantra_types::math::log10(400.0))).abs() < 1e-15);
+    assert!(summary.largest_pareto_k.unwrap() < threshold, "{summary:?}");
+    assert!(summary.subjects_above_pareto_threshold.is_empty());
+    for probe in [&summary.tail_probe, &summary.mode_probe] {
+        let probe = probe.as_ref().unwrap();
+        assert!(probe.failed_subjects.is_empty());
+        assert!(
+            probe.subjects_beyond_four_standard_errors.is_empty(),
+            "{probe:?}"
+        );
+        assert!(probe.objective_difference.abs() < 4.0 * probe.standard_error);
+        assert!(probe.standard_error > 0.0);
+    }
+    for subject in &with.subjects {
+        let found = subject.diagnostics.as_ref().unwrap();
+        assert!(found.pareto_k.is_some());
+        for probe in [&found.tail_probe, &found.mode_probe] {
+            assert!(matches!(probe, Some(ProbeOutcome::Estimated { .. })));
+        }
+    }
+    // A probe that is not heavier than the proposal is refused before anything runs.
+    let lighter = ImportanceSamplingPolicy {
+        diagnostics: ImportanceDiagnosticsRequest {
+            tail_probe: Some(TailProbe {
+                degrees_of_freedom: 6.0,
+            }),
+            ..ImportanceDiagnosticsRequest::default()
+        },
+        ..ImportanceSamplingPolicy::default()
+    };
+    let refused = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config(lighter),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(refused.contains("tail_probe"), "{refused}");
+}
+
+/// A normal proposal far narrower than the posterior has weights with a heavy right tail: the
+/// Pareto `k` says so, and names the subjects, where the estimate alone would not.
+#[test]
+fn a_proposal_narrower_than_the_integrand_is_named_by_its_pareto_k() {
+    use mantra_fit::ImportanceDiagnosticsRequest;
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(6);
+    let narrow = ImportanceSamplingPolicy {
+        draws: 1000,
+        proposal: ImportanceProposal::Normal,
+        proposal_scale: 0.3,
+        diagnostics: ImportanceDiagnosticsRequest {
+            pareto_k: true,
+            ..ImportanceDiagnosticsRequest::default()
+        },
+        ..ImportanceSamplingPolicy::default()
+    };
+    let result = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config(narrow),
+    )
+    .unwrap();
+    // Most subjects are named (the covering proposal of the test above names none), and the
+    // worst tail is past the point where the weights have no variance (`k > 0.5`) and past the
+    // threshold.
+    let summary = result.diagnostics.unwrap();
+    assert!(
+        2 * summary.subjects_above_pareto_threshold.len() > population.subjects.len(),
+        "{summary:?}"
+    );
+    assert!(summary.largest_pareto_k.unwrap() > 0.7);
+}
+
+/// A population prior is read as an added term at the point evaluated: the objective is the
+/// estimate plus the prior's negative log density, named `map(ImportanceSamplingContinuous)`, and
+/// the estimate itself is unchanged.
+#[test]
+fn a_population_prior_adds_its_value_at_the_point_evaluated() {
+    use mantra_fit::population_prior::{population_prior_value, PopulationPriorDocument};
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(8);
+    let rules = ImportanceSamplingPolicy {
+        draws: 200,
+        ..ImportanceSamplingPolicy::default()
+    };
+    let document: PopulationPriorDocument = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "factors": [{"kind": "multivariate_normal", "parameters": ["A", "B"],
+                     "measure": "natural", "mean": [9.0, 0.6],
+                     "covariance": [[4.0, 0.0], [0.0, 0.25]]}]
+    }))
+    .unwrap();
+    let plain = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config(rules.clone()),
+    )
+    .unwrap();
+    let informed = evaluate_importance_sampling(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            population_prior: Some(Box::new(document.clone())),
+            ..config(rules)
+        },
+    )
+    .unwrap();
+    let expected = population_prior_value(&document, &plan).unwrap();
+    let record = informed.population_prior.as_ref().unwrap();
+    assert_eq!(record.objective, "map(ImportanceSamplingContinuous)");
+    assert_eq!(
+        record.components.likelihood.to_bits(),
+        plain.objective.to_bits()
+    );
+    assert!((record.components.population_prior - expected).abs() < 1e-12);
+    assert_eq!(
+        informed.objective.to_bits(),
+        record.components.total.to_bits()
+    );
+    assert_eq!(informed.objective_name, "ImportanceSamplingContinuous");
+    assert_eq!(
+        informed.laplace_objective.to_bits(),
+        plain.laplace_objective.to_bits()
+    );
+}

@@ -274,6 +274,58 @@ fn the_importance_sampling_evaluation_is_thread_invariant_with_failed_draws() {
     });
 }
 
+/// Issue #304: the evaluation's diagnostics (each probe on its own stream) and a population prior
+/// at every thread count, with a failed draw among them.
+#[test]
+fn the_importance_sampling_diagnostics_and_prior_are_thread_invariant() {
+    use mantra_fit::{ImportanceDiagnosticsRequest, TailProbe};
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    let rules = ImportanceSamplingPolicy {
+        draws: 60,
+        proposal_scale: 30.0,
+        minimum_effective_sample_size: 1.0,
+        diagnostics: ImportanceDiagnosticsRequest {
+            pareto_k: true,
+            tail_probe: Some(TailProbe {
+                degrees_of_freedom: 3.0,
+            }),
+            mode_probe: true,
+        },
+        ..ImportanceSamplingPolicy::default()
+    };
+    let prior = serde_json::from_value(json!({
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "factors": [{"kind": "multivariate_normal", "parameters": ["A", "B"],
+                     "measure": "natural", "mean": [9.0, 0.6],
+                     "covariance": [[4.0, 0.0], [0.0, 0.25]]}]
+    }))
+    .unwrap();
+    let config = FitConfig {
+        population_prior: Some(Box::new(prior)),
+        ..importance_config(rules)
+    };
+    let first = invariant(|policy| {
+        let result = evaluate_importance_sampling(&plan, &population, policy, &config).unwrap();
+        assert!(result.failed_draws > 0 && result.diagnostics.is_some());
+        assert!(result.population_prior.is_some());
+        bytes(&result)
+    });
+    // Another seed is another estimate and other probes.
+    let other = FitConfig {
+        importance_sampling: config.importance_sampling.clone().map(|rules| {
+            ImportanceSamplingPolicy {
+                seed: rules.seed + 1,
+                ..rules
+            }
+        }),
+        ..config.clone()
+    };
+    let moved =
+        bytes(&evaluate_importance_sampling(&plan, &population, &threads(2), &other).unwrap());
+    assert_ne!(first, moved);
+}
+
 #[test]
 fn a_pipeline_of_saem_then_importance_sampling_is_thread_invariant() {
     let package: ModelPackage = load_model_package(&std::fs::read(root().join(LMM_MODEL)).unwrap())

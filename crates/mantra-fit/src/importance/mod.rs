@@ -10,12 +10,19 @@
 //! with its standard error and its bias reported, and it is qualified only where every subject's
 //! weights pass the declared effective-sample-size rule and no draw failed. Population updates
 //! from importance draws (importance-sampling EM) are issue #304's and are refused by name.
+//!
+//! Issue #304 adds, on request (`diagnostics`, off by default so an evaluation that does not ask
+//! keeps its bytes), what an effective sample size cannot show: the Pareto `k` of each subject's
+//! weights, and two probes, each the same estimate repeated on its own stream with one thing
+//! changed (a heavier tail; the proposal centred at the weights' own mean), reported as a
+//! difference with its standard error. A population prior is read as an added term, as every
+//! fitter reads one: the objective is then `map(ImportanceSamplingContinuous)`.
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
 use mantra_engine::importance_sampling::{
-    subject_importance_estimate, ImportanceKey, ImportanceProposal, ImportanceSettings,
-    SubjectImportanceEstimate,
+    pareto_k_hat, pareto_k_threshold, ImportanceKey, ImportanceProposal, ImportanceSettings,
+    ProposalSampler, SubjectImportanceDraws, SubjectImportanceEstimate,
 };
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
@@ -34,6 +41,37 @@ const ENTRY_POINT: &str = "evaluate_importance_sampling";
 const WHAT: &str = "the importance-sampling evaluation stage (issue #54)";
 /// The run id of every draw stream of the stage.
 const STREAM_RUN: &str = "importance-sampling/v1";
+/// The run ids of the probes' streams: each its own, so a probe shares no draw with the estimate.
+const TAIL_PROBE_RUN: &str = "importance-sampling/v1/tail-probe";
+const MODE_PROBE_RUN: &str = "importance-sampling/v1/mode-probe";
+
+/// The tail probe: the estimate repeated with a Student's t proposal of fewer degrees of freedom.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TailProbe {
+    /// More than two, and fewer than the estimate's own proposal has where it is a Student's t.
+    pub degrees_of_freedom: f64,
+}
+
+/// What an evaluation reports beyond its estimate (issue #304). Off by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportanceDiagnosticsRequest {
+    /// Each subject's Pareto `k` of its weights, against `min(1 - 1/log10 S, 0.7)`.
+    #[serde(default)]
+    pub pareto_k: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail_probe: Option<TailProbe>,
+    /// The estimate repeated with each subject's proposal centred at its weights' own mean.
+    #[serde(default)]
+    pub mode_probe: bool,
+}
+
+impl ImportanceDiagnosticsRequest {
+    fn is_off(&self) -> bool {
+        *self == Self::default()
+    }
+}
 
 /// The declared rules of the stage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -49,8 +87,11 @@ pub struct ImportanceSamplingPolicy {
     /// qualified.
     pub minimum_effective_sample_size: f64,
     /// Population updates from the draws. Zero, an evaluation at the point given, is the only
-    /// value this release runs: importance-sampling EM is issue #304's.
+    /// value this stage runs: importance-sampling EM is the `importance-em` optimizer.
     pub population_updates: usize,
+    /// Diagnostics beyond the estimate (issue #304); none by default.
+    #[serde(default, skip_serializing_if = "ImportanceDiagnosticsRequest::is_off")]
+    pub diagnostics: ImportanceDiagnosticsRequest,
 }
 
 impl Default for ImportanceSamplingPolicy {
@@ -64,8 +105,71 @@ impl Default for ImportanceSamplingPolicy {
             proposal_scale: 1.0,
             minimum_effective_sample_size: 100.0,
             population_updates: 0,
+            diagnostics: ImportanceDiagnosticsRequest::default(),
         }
     }
+}
+
+/// A probe's outcome for one subject.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProbeOutcome {
+    Estimated {
+        /// The probe's `-ln L_hat`.
+        negative_log_likelihood: f64,
+        /// The probe's value minus the estimate's.
+        difference: f64,
+        /// The difference's standard error: the two independent estimates' in quadrature.
+        standard_error: f64,
+    },
+    /// The probe has no estimate (every draw without a weight, or no proposal).
+    Failed { message: String },
+}
+
+/// What a subject's diagnostics found.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportanceSubjectDiagnostics {
+    /// The Pareto `k` of the subject's weights; none where the tail cannot be fitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pareto_k: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail_probe: Option<ProbeOutcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_probe: Option<ProbeOutcome>,
+}
+
+/// A probe over the population.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProbeSummary {
+    /// The probe's objective minus the estimate's, over the subjects both estimated.
+    pub objective_difference: f64,
+    /// Its standard error: every such subject's difference error in quadrature.
+    pub standard_error: f64,
+    /// Subjects whose probe differs from the estimate by more than four of its standard errors.
+    pub subjects_beyond_four_standard_errors: Vec<SubjectId>,
+    /// Subjects the probe could not estimate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_subjects: Vec<SubjectId>,
+}
+
+/// What the requested diagnostics found over the population.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportanceDiagnosticsSummary {
+    /// `min(1 - 1/log10 S, 0.7)` for the declared draws, where Pareto `k` was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pareto_k_threshold: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_pareto_k: Option<f64>,
+    /// Subjects whose `k` exceeds the threshold or could not be fitted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subjects_above_pareto_threshold: Vec<SubjectId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail_probe: Option<ProbeSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_probe: Option<ProbeSummary>,
 }
 
 impl ImportanceSamplingPolicy {
@@ -83,9 +187,25 @@ impl ImportanceSamplingPolicy {
             return Err(MantraError::Unsupported(format!(
                 "importance_sampling.population_updates is {}: this stage evaluates the marginal \
                  likelihood at the point it is given and moves no parameter; population updates \
-                 from importance draws (importance-sampling EM) are issue #304",
+                 from importance draws are the importance-em optimizer's (issue #304)",
                 self.population_updates
             )));
+        }
+        if let Some(probe) = self.diagnostics.tail_probe {
+            let heavier = match self.proposal {
+                ImportanceProposal::StudentT { degrees_of_freedom } => {
+                    probe.degrees_of_freedom < degrees_of_freedom
+                }
+                ImportanceProposal::Normal => true,
+            };
+            if !(probe.degrees_of_freedom.is_finite() && probe.degrees_of_freedom > 2.0 && heavier)
+            {
+                return Err(MantraError::Validation(format!(
+                    "importance_sampling.diagnostics.tail_probe.degrees_of_freedom must exceed two \
+                     and be fewer than the proposal's own, got {}",
+                    probe.degrees_of_freedom
+                )));
+            }
         }
         if !(self.minimum_effective_sample_size.is_finite()
             && self.minimum_effective_sample_size >= 1.0
@@ -112,6 +232,9 @@ pub struct ImportanceSubject {
     pub laplace_negative_log_likelihood: f64,
     #[serde(flatten)]
     pub estimate: SubjectImportanceEstimate,
+    /// What the requested diagnostics found for this subject (issue #304).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<ImportanceSubjectDiagnostics>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -121,14 +244,22 @@ pub struct ImportanceEvaluationResult {
     /// The evaluator that placed the proposals (each subject's conditional mode and covariance),
     /// and whose value at the same point `laplace_objective` is.
     pub proposal_evaluator: String,
+    /// The population prior read as an added term (issue #202): `objective` is then the estimate
+    /// plus the prior's negative log density, `map(ImportanceSamplingContinuous)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// What the requested diagnostics found (issue #304).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<ImportanceDiagnosticsSummary>,
     pub optimizer: String,
     pub metric: String,
     pub rules: ImportanceSamplingPolicy,
     /// The model the likelihood was evaluated at: the stage's start, unchanged.
     #[schemars(with = "serde_json::Value")]
     pub model: ScientificModel,
-    /// `-sum_i ln L_hat_i` over every subject. Zero where a subject has no estimate
-    /// (`finite_accepted_point` is then false and `failures` names it).
+    /// `-sum_i ln L_hat_i` over every subject, plus a population prior's negative log density
+    /// where one is declared. Zero where a subject has no estimate (`finite_accepted_point` is
+    /// then false and `failures` names it).
     pub objective: f64,
     /// The standard error of `objective`: the subjects' delta-method errors in quadrature.
     pub standard_error: f64,
@@ -269,15 +400,88 @@ fn evaluate_in_region(
         let plan = mantra_engine::covariates::bind_subject_covariates(initial, subject)
             .map_err(|e| failed("covariate_binding", e.to_string()))?;
         let plan = plan.as_ref().unwrap_or(initial);
-        let estimate = subject_importance_estimate(
-            plan, subject, &whitening, centre, covariance, key, &settings, solver,
-        )
-        .map_err(|e| failed("importance_weights", e.to_string()))?;
+        let id = subject.subject.0.as_str();
+        let draw_with = |run: &str, centre: &[f64], settings: &ImportanceSettings| {
+            let key = ImportanceKey { run, ..key };
+            let mut sampler =
+                ProposalSampler::new(whitening.dimension(), centre, covariance, key, settings, id)?;
+            let mut draws = SubjectImportanceDraws::default();
+            sampler.draw(
+                plan,
+                subject,
+                &whitening,
+                solver,
+                settings.draws,
+                &mut draws,
+            );
+            Ok::<_, MantraError>(draws)
+        };
+        let draws = draw_with(STREAM_RUN, centre, &settings)
+            .map_err(|e| failed("importance_weights", e.to_string()))?;
+        let estimate = draws
+            .estimate(id)
+            .map_err(|e| failed("importance_weights", e.to_string()))?;
+        let request = rules.diagnostics;
+        let diagnostics = (!request.is_off()).then(|| {
+            let probe = |run: &str, centre: &[f64], settings: &ImportanceSettings| match draw_with(
+                run, centre, settings,
+            )
+            .and_then(|probe| probe.estimate(id))
+            {
+                Ok(probe) => ProbeOutcome::Estimated {
+                    negative_log_likelihood: -probe.log_likelihood,
+                    difference: estimate.log_likelihood - probe.log_likelihood,
+                    standard_error: (probe.standard_error * probe.standard_error
+                        + estimate.standard_error * estimate.standard_error)
+                        .sqrt(),
+                },
+                Err(error) => ProbeOutcome::Failed {
+                    message: error.to_string(),
+                },
+            };
+            let log_weights: Vec<f64> = draws.draws.iter().map(|d| d.log_weight).collect();
+            ImportanceSubjectDiagnostics {
+                pareto_k: if request.pareto_k {
+                    pareto_k_hat(&log_weights)
+                } else {
+                    None
+                },
+                tail_probe: request.tail_probe.map(|tail| {
+                    let heavier = ImportanceSettings {
+                        proposal: ImportanceProposal::StudentT {
+                            degrees_of_freedom: tail.degrees_of_freedom,
+                        },
+                        ..settings
+                    };
+                    probe(TAIL_PROBE_RUN, centre, &heavier)
+                }),
+                mode_probe: request.mode_probe.then(|| {
+                    // The weights' own mean: a proposal centred where the integrand's mass is
+                    // rather than at its mode.
+                    let weights = draws
+                        .normalized_weights()
+                        .expect("an estimate has a draw with a weight");
+                    let mean: Vec<f64> = (0..centre.len())
+                        .map(|j| {
+                            draws
+                                .draws
+                                .iter()
+                                .zip(&weights)
+                                .filter(|(_, w)| **w > 0.0)
+                                .map(|(d, w)| w * d.z[j])
+                                .sum()
+                        })
+                        .collect();
+                    probe(MODE_PROBE_RUN, &mean, &settings)
+                }),
+            }
+        });
         Ok(ImportanceSubject {
             subject: subject.subject.clone(),
             negative_log_likelihood: -estimate.log_likelihood,
             laplace_negative_log_likelihood: laplace,
             estimate,
+            diagnostics,
         })
     });
     let order = stage_policy.execution.reduction();
@@ -297,11 +501,26 @@ fn evaluate_in_region(
     }
     let variance = variance.finish();
     let finite_accepted_point = failures.is_empty();
-    let objective = if finite_accepted_point {
+    let likelihood = if finite_accepted_point {
         objective.finish()
     } else {
         0.0
     };
+    // A population prior, read once at the point evaluated, outside every likelihood routine.
+    let population_prior = match &run.prior {
+        Some(prior) => Some(Box::new(prior.resolved.record(
+            IMPORTANCE_SAMPLING_OBJECTIVE,
+            likelihood,
+            &prior.resolved.factor_values_at_plan(initial)?,
+        ))),
+        None => None,
+    };
+    let objective = match &population_prior {
+        Some(record) if finite_accepted_point => record.components.total,
+        _ => likelihood,
+    };
+    let diagnostics =
+        (!rules.diagnostics.is_off()).then(|| diagnostics_summary(&rules, &subjects, order));
     let failed_draws: usize = subjects.iter().map(|s| s.estimate.failed_draws).sum();
     let zero_weight_draws: usize = subjects.iter().map(|s| s.estimate.zero_weight_draws).sum();
     let smallest = subjects
@@ -352,6 +571,8 @@ fn evaluate_in_region(
     Ok(ImportanceEvaluationResult {
         objective_name: IMPORTANCE_SAMPLING_OBJECTIVE.into(),
         proposal_evaluator: evaluation.objective_name.clone(),
+        population_prior,
+        diagnostics,
         optimizer: OptimizerKind::ImportanceSampling.name().into(),
         metric: "none: an evaluation at the point given".into(),
         model: initial.model.clone(),
@@ -376,4 +597,76 @@ fn evaluate_in_region(
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         rules,
     })
+}
+
+/// What the requested diagnostics found over the subjects that have an estimate.
+fn diagnostics_summary(
+    rules: &ImportanceSamplingPolicy,
+    subjects: &[ImportanceSubject],
+    order: mantra_types::ReductionOrder,
+) -> ImportanceDiagnosticsSummary {
+    let request = rules.diagnostics;
+    let found = |s: &ImportanceSubject| {
+        s.diagnostics
+            .clone()
+            .unwrap_or(ImportanceSubjectDiagnostics {
+                pareto_k: None,
+                tail_probe: None,
+                mode_probe: None,
+            })
+    };
+    let (mut threshold, mut largest, mut above) = (None, None, Vec::new());
+    if request.pareto_k {
+        let limit = pareto_k_threshold(rules.draws);
+        threshold = Some(limit);
+        for subject in subjects {
+            match found(subject).pareto_k {
+                Some(k) => {
+                    largest = Some(largest.map_or(k, |l: f64| l.max(k)));
+                    if k > limit {
+                        above.push(subject.subject.clone());
+                    }
+                }
+                None => above.push(subject.subject.clone()),
+            }
+        }
+    }
+    let summarize = |pick: &dyn Fn(&ImportanceSubjectDiagnostics) -> Option<ProbeOutcome>| {
+        let mut difference = Accumulator::scalar(order);
+        let mut variance = Accumulator::scalar(order);
+        let (mut beyond, mut failed) = (Vec::new(), Vec::new());
+        for subject in subjects {
+            match pick(&found(subject)) {
+                Some(ProbeOutcome::Estimated {
+                    difference: d,
+                    standard_error,
+                    ..
+                }) => {
+                    difference.add(&d);
+                    variance.add(&(standard_error * standard_error));
+                    if d.abs() > 4.0 * standard_error {
+                        beyond.push(subject.subject.clone());
+                    }
+                }
+                Some(ProbeOutcome::Failed { .. }) | None => failed.push(subject.subject.clone()),
+            }
+        }
+        ProbeSummary {
+            objective_difference: difference.finish(),
+            standard_error: variance.finish().sqrt(),
+            subjects_beyond_four_standard_errors: beyond,
+            failed_subjects: failed,
+        }
+    };
+    ImportanceDiagnosticsSummary {
+        pareto_k_threshold: threshold,
+        largest_pareto_k: largest,
+        subjects_above_pareto_threshold: above,
+        tail_probe: request
+            .tail_probe
+            .map(|_| summarize(&|d| d.tail_probe.clone())),
+        mode_probe: request
+            .mode_probe
+            .then(|| summarize(&|d| d.mode_probe.clone())),
+    }
 }

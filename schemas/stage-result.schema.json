@@ -2005,6 +2005,82 @@
       ],
       "type": "string"
     },
+    "ImportanceDiagnosticsRequest": {
+      "additionalProperties": false,
+      "description": "What an evaluation reports beyond its estimate (issue #304). Off by default.",
+      "properties": {
+        "mode_probe": {
+          "default": false,
+          "description": "The estimate repeated with each subject's proposal centred at its weights' own mean.",
+          "type": "boolean"
+        },
+        "pareto_k": {
+          "default": false,
+          "description": "Each subject's Pareto `k` of its weights, against `min(1 - 1/log10 S, 0.7)`.",
+          "type": "boolean"
+        },
+        "tail_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailProbe"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ImportanceDiagnosticsSummary": {
+      "additionalProperties": false,
+      "description": "What the requested diagnostics found over the population.",
+      "properties": {
+        "largest_pareto_k": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mode_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pareto_k_threshold": {
+          "description": "`min(1 - 1/log10 S, 0.7)` for the declared draws, where Pareto `k` was asked for.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subjects_above_pareto_threshold": {
+          "description": "Subjects whose `k` exceeds the threshold or could not be fitted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tail_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ImportanceEvaluationResult": {
       "additionalProperties": false,
       "properties": {
@@ -2016,6 +2092,17 @@
         },
         "converged": {
           "type": "boolean"
+        },
+        "diagnostics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportanceDiagnosticsSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the requested diagnostics found (issue #304)."
         },
         "draws_per_subject": {
           "format": "uint",
@@ -2074,7 +2161,7 @@
           "description": "The model the likelihood was evaluated at: the stage's start, unchanged."
         },
         "objective": {
-          "description": "`-sum_i ln L_hat_i` over every subject. Zero where a subject has no estimate\n(`finite_accepted_point` is then false and `failures` names it).",
+          "description": "`-sum_i ln L_hat_i` over every subject, plus a population prior's negative log density\nwhere one is declared. Zero where a subject has no estimate (`finite_accepted_point` is\nthen false and `failures` names it).",
           "format": "double",
           "type": "number"
         },
@@ -2083,6 +2170,17 @@
         },
         "optimizer": {
           "type": "string"
+        },
+        "population_prior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationPriorRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population prior read as an added term (issue #202): `objective` is then the estimate\nplus the prior's negative log density, `map(ImportanceSamplingContinuous)`."
         },
         "proposal_evaluator": {
           "description": "The evaluator that placed the proposals (each subject's conditional mode and covariance),\nand whose value at the same point `laplace_objective` is.",
@@ -2198,6 +2296,10 @@
       "additionalProperties": false,
       "description": "The declared rules of the stage.",
       "properties": {
+        "diagnostics": {
+          "$ref": "#/$defs/ImportanceDiagnosticsRequest",
+          "description": "Diagnostics beyond the estimate (issue #304); none by default."
+        },
         "draws": {
           "description": "Draws per subject.",
           "format": "uint",
@@ -2210,7 +2312,7 @@
           "type": "number"
         },
         "population_updates": {
-          "description": "Population updates from the draws. Zero, an evaluation at the point given, is the only\nvalue this release runs: importance-sampling EM is issue #304's.",
+          "description": "Population updates from the draws. Zero, an evaluation at the point given, is the only\nvalue this stage runs: importance-sampling EM is the `importance-em` optimizer.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -2243,6 +2345,17 @@
       "additionalProperties": false,
       "description": "One subject's estimate beside the Laplace term its proposal was placed by.",
       "properties": {
+        "diagnostics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportanceSubjectDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the requested diagnostics found for this subject (issue #304)."
+        },
         "draws": {
           "format": "uint",
           "minimum": 0,
@@ -2312,6 +2425,41 @@
         "zero_weight_draws",
         "failed_draws"
       ],
+      "type": "object"
+    },
+    "ImportanceSubjectDiagnostics": {
+      "additionalProperties": false,
+      "description": "What a subject's diagnostics found.",
+      "properties": {
+        "mode_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pareto_k": {
+          "description": "The Pareto `k` of the subject's weights; none where the tail cannot be fitted.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tail_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
       "type": "object"
     },
     "InformationKind": {
@@ -5186,6 +5334,96 @@
         }
       ]
     },
+    "ProbeOutcome": {
+      "description": "A probe's outcome for one subject.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "difference": {
+              "description": "The probe's value minus the estimate's.",
+              "format": "double",
+              "type": "number"
+            },
+            "negative_log_likelihood": {
+              "description": "The probe's `-ln L_hat`.",
+              "format": "double",
+              "type": "number"
+            },
+            "outcome": {
+              "const": "estimated",
+              "type": "string"
+            },
+            "standard_error": {
+              "description": "The difference's standard error: the two independent estimates' in quadrature.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "outcome",
+            "negative_log_likelihood",
+            "difference",
+            "standard_error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The probe has no estimate (every draw without a weight, or no proposal).",
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "outcome": {
+              "const": "failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome",
+            "message"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProbeSummary": {
+      "additionalProperties": false,
+      "description": "A probe over the population.",
+      "properties": {
+        "failed_subjects": {
+          "description": "Subjects the probe could not estimate.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "objective_difference": {
+          "description": "The probe's objective minus the estimate's, over the subjects both estimated.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "Its standard error: every such subject's difference error in quadrature.",
+          "format": "double",
+          "type": "number"
+        },
+        "subjects_beyond_four_standard_errors": {
+          "description": "Subjects whose probe differs from the estimate by more than four of its standard errors.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective_difference",
+        "standard_error",
+        "subjects_beyond_four_standard_errors"
+      ],
+      "type": "object"
+    },
     "QuantileValue": {
       "additionalProperties": false,
       "properties": {
@@ -6651,6 +6889,21 @@
         "subject",
         "stage",
         "message"
+      ],
+      "type": "object"
+    },
+    "TailProbe": {
+      "additionalProperties": false,
+      "description": "The tail probe: the estimate repeated with a Student's t proposal of fewer degrees of freedom.",
+      "properties": {
+        "degrees_of_freedom": {
+          "description": "More than two, and fewer than the estimate's own proposal has where it is a Student's t.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "degrees_of_freedom"
       ],
       "type": "object"
     },

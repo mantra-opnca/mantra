@@ -90,6 +90,9 @@ pub(crate) const READERS: &[&str] = &[
     "fit_iterative_two_stage",
     // The SAEM reference stage: the same MAP M-step on the averaged statistics.
     "fit_saem",
+    // The importance-sampling evaluation: the prior's value at the point evaluated, added to the
+    // estimate (issue #304); it moves nothing, so it has no gradient or metric to add.
+    "evaluate_importance_sampling",
 ];
 
 /// Refuses a population prior on an entry point that does not read one.
