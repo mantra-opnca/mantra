@@ -233,6 +233,53 @@ fn the_three_proposal_policies_reach_the_same_estimate() {
 }
 
 #[test]
+fn an_unresolved_step_too_small_to_matter_stops_the_stage_at_the_last_accepted_iterate() {
+    // Caffo, Jank and Jones's stop reads their expression (13) whether or not the step's ascent
+    // was shown: near the maximum, a strict ascent level refuses every step, and appending draws
+    // would only spend the budget once the change in Q is bounded below the tolerance.
+    let rules = ImportanceEmPolicy {
+        iterations: 40,
+        ascent: AscentRule {
+            alpha: 1e-4,
+            tolerance: 1e-2,
+            ..AscentRule::default()
+        },
+        final_evaluation: final_evaluation(200),
+        ..ImportanceEmPolicy::default()
+    };
+    let (result, _) = run(rules, 8);
+    assert_eq!(result.stop, ImportanceEmStop::Stationary);
+    assert!(result.converged);
+    let last = result.iterations.last().unwrap();
+    assert!(!last.accepted, "the stop was on an accepted step");
+    let ascent = last.ascents.last().unwrap();
+    assert!(!ascent.accepted && ascent.upper_bound < 1e-2);
+    assert!(last
+        .refusal
+        .as_ref()
+        .unwrap()
+        .contains("stationary at the last accepted iterate"));
+    // The reported point is the last accepted iterate's, not the unresolved candidate's.
+    let mut package: ModelPackage =
+        load_model_package(&std::fs::read(root().join(LMM_MODEL)).unwrap())
+            .unwrap()
+            .package;
+    package.scientific_model = result.model.clone();
+    let reported = package.compile().unwrap();
+    let mut coordinates = reported.free_fixed_coordinates();
+    coordinates.extend(reported.free_residual_log_coordinates());
+    coordinates.extend(
+        mantra_manifolds::CovarianceChart::free_omega_chart_point(&reported)
+            .unwrap()
+            .coordinates()
+            .unwrap(),
+    );
+    for (a, b) in coordinates.iter().zip(&last.coordinates) {
+        assert!((a - b).abs() <= 1e-12 * (1.0 + b.abs()), "{a} against {b}");
+    }
+}
+
+#[test]
 fn a_step_never_resolved_within_the_budget_stops_the_stage_by_name() {
     let rules = ImportanceEmPolicy {
         draws: 4,

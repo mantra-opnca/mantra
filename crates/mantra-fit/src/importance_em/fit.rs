@@ -652,6 +652,24 @@ impl Driver<'_> {
             if accepted {
                 break (candidate, change, error);
             }
+            // Caffo, Jank and Jones's stop is on their expression (13) whether or not the step's
+            // ascent was shown: an upper bound below the tolerance says the change in Q is too
+            // small to detect, which is when appending draws stops paying. The candidate is not
+            // adopted; the stage stops at the last accepted iterate.
+            if change + z_gamma * error < self.rules.ascent.tolerance
+                && record.failed_draws == 0
+                && record.carried_subjects.is_empty()
+            {
+                record.refusal = Some(format!(
+                    "the step's change in Q was not shown positive, and its upper bound \
+                     {:.4e} is below the tolerance {:.4e}: stationary at the last accepted \
+                     iterate",
+                    change + z_gamma * error,
+                    self.rules.ascent.tolerance
+                ));
+                self.trace.push(record);
+                return Ok(Some(ImportanceEmStop::Stationary));
+            }
             // Not resolved: grow every subject's sample on its own stream and step again.
             let extra = draws.div_ceil(self.rules.ascent.growth_divisor).max(1);
             if draws + extra > self.rules.ascent.maximum_draws {

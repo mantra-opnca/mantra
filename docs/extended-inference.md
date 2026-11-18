@@ -246,6 +246,10 @@ implements the paper, also defaults to $\gamma = 0.05$ and a tolerance of $10^{-
 defaults are decided at GA. A tolerance on $\widehat{\Delta Q}$ is in nats of a population sum,
 so its default is stated against the subject count.
 
+The bound is read at every ascent, accepted or not (the paper's rule is on expression 13 alone): a
+step whose ascent is not shown and whose upper bound is below the tolerance stops the stage at the
+last accepted iterate, since appending draws cannot resolve a change that small.
+
 **Named stops.** `stationary` is the only converged one. The others are `budget` (iterations),
 `draw_budget` (the declared largest $S$), `failed_subject_update`, `covariance_pivot_floor` and
 `m_step_failed`. SAEM's Newton decrement of the averaged complete-data score is reported at the

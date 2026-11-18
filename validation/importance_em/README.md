@@ -62,7 +62,8 @@ A run that starts at 12 draws per subject with a strict acceptance level, so tha
 estimate are lost in Monte Carlo error (Caffo, Jank and Jones 2005, sections 2.1 to 2.3). Each
 refused ascent appends a third of the sample on the same stream and takes the M-step again from the
 larger sample. Each accepted one sizes the next iterate's start by their equation 15. The stage
-stops as `stationary` only when an accepted step's upper bound is below the tolerance.
+stops as `stationary` when a step's upper bound is below the tolerance, whether or not its ascent
+was shown; on a refused step it stops at the last accepted iterate.
 
 <!-- ascent:start -->
 Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0.001; 21 ascents refused, the stage stopped `stationary` after 126300 draws.

@@ -49,9 +49,13 @@ At iterate `k`, from the current point `psi_k`:
    `max(m_start, m ASE^2 (z_alpha + z_beta)^2 / dQ^2)` draws (their equation 15), capped at
    `maximum_draws`.
 
-The stage is `stationary` when an accepted step's upper bound `dQ + z_gamma ASE` is below
-`tolerance`, at an iterate with no failed draw and no carried subject. It is the only converged
-stop. The others are:
+The stage is `stationary` when a step's upper bound `dQ + z_gamma ASE` is below `tolerance`, at an
+iterate with no failed draw and no carried subject. The bound is read at every ascent, accepted or
+not, as Caffo, Jank and Jones read their expression 13: a step whose ascent is not shown but whose
+change in `Q` is bounded below the tolerance is too small to resolve by appending draws, and the
+stage stops at the last accepted iterate without adopting it (named in the iterate's `refusal`).
+Read on accepted steps only, the bound left 8 of 60 recovery runs appending to `maximum_draws` with
+it already between `1e-4` and `3e-4`. It is the only converged stop. The others are:
 
 | Stop | Meaning |
 |---|---|
