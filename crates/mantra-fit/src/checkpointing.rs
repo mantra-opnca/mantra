@@ -9,7 +9,7 @@ use std::sync::Arc;
 use mantra_jobs::Checkpoint;
 use mantra_types::{MantraError, Result};
 use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::OptimizerKind;
 
@@ -90,5 +90,107 @@ impl Checkpointing {
         self.store
             .store(name, value)
             .map_err(|error| MantraError::Io(format!("checkpoint {name}: {error}")))
+    }
+}
+
+/// One checkpoint of a chain, as written: the draws from `first_iteration` on and the state after
+/// the last of them.
+#[derive(Serialize)]
+struct SegmentOut<'s, D, S> {
+    first_iteration: usize,
+    draws: Vec<D>,
+    state: &'s S,
+}
+
+/// [`SegmentOut`] as read back.
+#[derive(Deserialize)]
+struct SegmentIn<D, S> {
+    first_iteration: usize,
+    draws: Vec<D>,
+    state: S,
+}
+
+/// A sampler chain's checkpoints (`nuts`, `gibbs`): numbered segments under `prefix`, each the
+/// draws since the last one and the chain's state after them, written every
+/// [`Checkpointing::every`] draws and at the last. A run resumes after the last of the unbroken
+/// run of segments it finds, so a crash between two writes loses only the draws since the last.
+/// Without checkpoints installed nothing is read or written.
+pub(crate) struct Segments {
+    checkpointing: Option<Arc<Checkpointing>>,
+    prefix: String,
+    /// The next segment's number and its first draw.
+    next: usize,
+    start: usize,
+}
+
+impl Segments {
+    fn name(&self, segment: usize) -> String {
+        format!("{}/segment-{segment}", self.prefix)
+    }
+
+    /// The segments under `prefix` of a chain of `total` draws: their draws in order, the state
+    /// after the last, and the writer that continues them.
+    pub(crate) fn resume<D: DeserializeOwned, S: DeserializeOwned>(
+        prefix: &str,
+        total: usize,
+    ) -> Result<(Self, Vec<D>, Option<S>)> {
+        let mut segments = Self {
+            checkpointing: Checkpointing::current(),
+            prefix: prefix.to_string(),
+            next: 0,
+            start: 0,
+        };
+        let mut draws = Vec::new();
+        let mut state = None;
+        if let Some(checkpointing) = segments.checkpointing.clone() {
+            while let Some(segment) =
+                checkpointing.load::<SegmentIn<D, S>>(&segments.name(segments.next))?
+            {
+                let end = segment.first_iteration + segment.draws.len();
+                if segment.first_iteration != draws.len() || end > total {
+                    return Err(MantraError::Validation(format!(
+                        "checkpoint {}: it holds draws {} to {end}, where the chain has {} of \
+                         {total}",
+                        segments.name(segments.next),
+                        segment.first_iteration,
+                        draws.len()
+                    )));
+                }
+                draws.extend(segment.draws);
+                state = Some(segment.state);
+                segments.next += 1;
+            }
+        }
+        segments.start = draws.len();
+        Ok((segments, draws, state))
+    }
+
+    /// After draw `done - 1`: writes the segment of draws `start..done` with the state `state`
+    /// where one is due.
+    pub(crate) fn after<D: Serialize, S: Serialize>(
+        &mut self,
+        done: usize,
+        total: usize,
+        draws: impl FnOnce(std::ops::Range<usize>) -> Vec<D>,
+        state: impl FnOnce() -> S,
+    ) -> Result<()> {
+        let Some(checkpointing) = &self.checkpointing else {
+            return Ok(());
+        };
+        if !done.is_multiple_of(checkpointing.every()) && done != total {
+            return Ok(());
+        }
+        let state = state();
+        checkpointing.write(
+            &self.name(self.next),
+            &SegmentOut {
+                first_iteration: self.start,
+                draws: draws(self.start..done),
+                state: &state,
+            },
+        )?;
+        self.next += 1;
+        self.start = done;
+        Ok(())
     }
 }

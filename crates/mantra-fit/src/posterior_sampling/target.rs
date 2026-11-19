@@ -33,11 +33,13 @@ use mantra_types::{MantraError, Result};
 use std::sync::Arc;
 
 /// The posterior's negative log density at a state, by part (each up to its own constant).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PotentialParts {
     /// `sum_i obs_i`: the observation terms at `eta_i = B(c) w_i`.
     pub likelihood: f64,
-    /// `sum_i 1/2 w_i'w_i`: the latent vectors' standard normal density.
+    /// `sum_i 1/2 w_i'w_i`: the latent vectors' standard normal density. On the centred state
+    /// (Metropolis-within-Gibbs), the effects' Gaussian density
+    /// `sum_i 1/2 eta_i' Omega^-1 eta_i + (N/2) ln|Omega|` instead.
     pub latent: f64,
     /// Each prior factor's own `-ln pi_f` at its values: the MAP fit's prior term.
     pub prior: f64,
@@ -194,6 +196,34 @@ impl<'a> PosteriorTarget<'a> {
     pub fn plan_at(&self, state: &[f64]) -> Result<ExecutableModelPlan> {
         self.check(state)?;
         apply_coordinates_of(self.plan, &state[..self.population_dimension])
+    }
+
+    /// The plan at population coordinates alone (a centred sampler's).
+    pub fn plan_at_population(&self, population: &[f64]) -> Result<ExecutableModelPlan> {
+        if population.len() != self.population_dimension {
+            return Err(MantraError::Validation(format!(
+                "{} population coordinates where {} were expected",
+                population.len(),
+                self.population_dimension
+            )));
+        }
+        apply_coordinates_of(self.plan, population)
+    }
+
+    pub(crate) fn plan(&self) -> &ExecutableModelPlan {
+        self.plan
+    }
+
+    pub(crate) fn population(&self) -> &SegmentedPopulation {
+        self.population
+    }
+
+    pub(crate) fn policy(&self) -> &RuntimePolicy {
+        self.policy
+    }
+
+    pub(crate) fn prior(&self) -> &BoundPopulationPrior {
+        &self.prior
     }
 
     fn check(&self, state: &[f64]) -> Result<()> {

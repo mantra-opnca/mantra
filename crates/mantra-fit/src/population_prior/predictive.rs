@@ -90,7 +90,7 @@ fn lower_cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
 /// One draw of an inverse-Wishart's log-Cholesky coordinates: `Omega = (L_Psi A^-T)(L_Psi A^-T)^T`
 /// with `A` Bartlett's factor of a `Wishart(nu, I)`.
 #[allow(clippy::needless_range_loop)]
-fn draw_inverse_wishart(
+pub(crate) fn draw_inverse_wishart(
     density: &super::inverse_wishart::InverseWishartDensity,
     rng: &mut KeyedRng,
 ) -> Result<Vec<f64>> {

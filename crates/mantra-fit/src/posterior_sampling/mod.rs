@@ -4,8 +4,10 @@
 //! estimate.
 //!
 //! [`target`] is the posterior both kernels sample, written on the state a sampler steps in;
-//! [`nuts`] is the no-U-turn kernel over any [`nuts::Potential`].
+//! [`nuts`] is the no-U-turn kernel over any [`nuts::Potential`], on the non-centred state;
+//! [`gibbs`] is Metropolis-within-Gibbs on the centred one.
 
+pub mod gibbs;
 pub mod nuts;
 pub mod target;
 

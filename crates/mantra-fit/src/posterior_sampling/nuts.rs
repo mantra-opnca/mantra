@@ -22,7 +22,7 @@ use mantra_engine::KeyedRng;
 use mantra_jobs::checkpoint::{bits, floats};
 use mantra_types::{math, MantraError, Result};
 
-use crate::checkpointing::Checkpointing;
+use crate::checkpointing::Segments;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -1008,20 +1008,6 @@ impl From<StoredTransition> for Transition {
     }
 }
 
-/// One checkpoint of a chain: the transitions from `first_iteration` on and the state after the
-/// last of them. Segments are numbered from zero; a run resumes after the last of the unbroken
-/// run of segments it finds.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Segment {
-    first_iteration: usize,
-    transitions: Vec<StoredTransition>,
-    state: ChainState,
-}
-
-fn segment_name(run: &str, chain: usize, segment: usize) -> String {
-    format!("nuts/{run}/chain-{chain}/segment-{segment}")
-}
-
 /// A run's declared shape: where its chains' streams are keyed and how long each runs.
 #[derive(Debug, Clone)]
 pub struct ChainSchedule {
@@ -1168,56 +1154,32 @@ fn run_chain<P: Potential>(
         chain,
     };
     let total = schedule.warmup + schedule.draws;
-    let checkpointing = Checkpointing::current();
+    let (mut segments, stored, resumed) = Segments::resume::<StoredTransition, ChainState>(
+        &format!("nuts/{}/chain-{chain}", schedule.run),
+        total,
+    )?;
     let mut transitions: Vec<Transition> = Vec::with_capacity(total);
-    let mut segments = 0;
-    let mut resumed = None;
-    if let Some(checkpointing) = &checkpointing {
-        while let Some(segment) =
-            checkpointing.load::<Segment>(&segment_name(&schedule.run, chain, segments))?
-        {
-            let end = segment.first_iteration + segment.transitions.len();
-            if segment.first_iteration != transitions.len() || end > total {
-                return Err(MantraError::Validation(format!(
-                    "nuts: checkpoint segment {segments} of chain {chain} holds iterations {} to \
-                     {end}, where the chain has {} of {total}",
-                    segment.first_iteration,
-                    transitions.len()
-                )));
-            }
-            transitions.extend(segment.transitions.into_iter().map(Transition::from));
-            resumed = Some(segment.state);
-            segments += 1;
-        }
-    }
+    transitions.extend(stored.into_iter().map(Transition::from));
     let mut sampler = match &resumed {
         Some(state) => NutsChain::resume(potential, settings, key, state)?,
         None => NutsChain::new(potential, settings, key, start, schedule.warmup)?,
     };
-    let mut segment_start = transitions.len();
     for iteration in transitions.len()..total {
         if iteration == schedule.warmup {
             sampler.end_warmup();
         }
         transitions.push(sampler.transition(iteration));
-        let done = iteration + 1;
-        if let Some(checkpointing) = &checkpointing {
-            if done % checkpointing.every() == 0 || done == total {
-                checkpointing.write(
-                    &segment_name(&schedule.run, chain, segments),
-                    &Segment {
-                        first_iteration: segment_start,
-                        transitions: transitions[segment_start..]
-                            .iter()
-                            .map(StoredTransition::from)
-                            .collect(),
-                        state: sampler.snapshot(),
-                    },
-                )?;
-                segments += 1;
-                segment_start = done;
-            }
-        }
+        segments.after(
+            iteration + 1,
+            total,
+            |range| {
+                transitions[range]
+                    .iter()
+                    .map(StoredTransition::from)
+                    .collect()
+            },
+            || sampler.snapshot(),
+        )?;
     }
     sampler.end_warmup();
     let draws = transitions.split_off(schedule.warmup);

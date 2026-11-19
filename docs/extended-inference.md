@@ -385,16 +385,33 @@ $\tfrac N2 \log|\Omega|$. One sweep, in a fixed order:
 3. **Mu-referenced coefficients by the move that holds every individual parameter fixed.** Moving
    them by $\delta$ while $\eta_i \to \eta_i - X_i\delta$ is a shear with unit Jacobian. The
    mu-reference proof says the moved coefficients and effects are read nowhere else, so the
-   conditional of $\delta$ is the GLS normal equations' Gaussian. Those equations are extracted
-   from the shared M-step (`m_step.rs`), with no change to its bytes. The draw is exact where
-   every prior factor on those coordinates is Gaussian in the chart coordinate (a chart-measure
-   normal, or a natural-measure normal on a `real` domain, untruncated) or chart-flat, and no
-   multivariate factor straddles moved and unmoved coordinates. Otherwise it is an independence
-   Metropolis step from the same Gaussian, accepted on the prior ratio alone. The step re-reads
-   the observation term once and refuses the move if it changed beyond rounding, which checks the
-   mu-reference claim at run time.
+   effects' part of the conditional of $\delta$ is the GLS normal equations' Gaussian. Those
+   equations are extracted from the shared M-step (`m_step::MeanRegression`, the M-step's bytes
+   unchanged).
+   - $\delta$ is proposed from that Gaussian times the prior's local quadratic at the current
+     point (its gradient and Hessian on the chart), and accepted on the Metropolis-Hastings ratio
+     with the reverse proposal built the same way at the candidate. The shear is a translation,
+     so the reverse move is $-\delta$ from the candidate, where the effects' linear term is
+     $r - G\delta$. Where the prior is Gaussian on these chart coordinates the ratio is one and the
+     step is the exact Gibbs draw. Under any other prior it is still exact, so the draw and the
+     fallback of the original plan are one step.
+   - A coefficient joins only where moving its mu-reference value by $\delta$ moves its fit chart
+     coordinate by exactly $\delta$, checked at the plan's value and a unit either side. Any other
+     coefficient walks with step 4.
+   - The step re-reads every observation term after the move and refuses it if one changed beyond
+     `1e-9` of its size, which checks the mu-reference claim at run time.
 4. **Every other coordinate** (non-mu fixed effects, residual parameters): adaptive random-walk
-   Metropolis on value-only evaluations (`observation_nll_at_eta`, made public).
+   Metropolis, one coordinate at a time, on value-only evaluations of every subject
+   (`observation_nll_at_eta`).
+
+Every random walk adapts its scale toward 0.44 during warm-up only, by the conditional chains' own
+Robbins-Monro rule (`conditional_sampler::adapt_scale`). Population draws are keyed
+`(seed, run, iteration, "__population__", "chain/<c>/<block>")`, subjects by their `SweepKey`, and a
+chain checkpoints in the same segments as a NUTS chain (`checkpointing::Segments`).
+`posterior_sampling::gibbs` is the code and `tests/posterior_gibbs.rs` the tests: each block on the
+coordinates it is exact for, the same bits at 1, 2 and 8 threads, a resumed run, and (heavy) the
+linear-Gaussian posterior against an independent random-walk sampler of its exact population
+marginal, under a Student's t prior, every coordinate within four combined Monte Carlo errors.
 
 A numerically failed proposal is a rejection that is counted and named, and it unqualifies the
 run. Without that, the chain would sample the posterior restricted to where the model evaluates,

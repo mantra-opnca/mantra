@@ -242,15 +242,6 @@ impl ConditionalChain {
         }
     }
 
-    /// One Robbins-Monro move of a log scale toward the acceptance target, with gain
-    /// `1 / sqrt(n)` over the proposals this scale was adapted on.
-    fn adapt(scale: &mut f64, adapted: &mut usize, accepted: bool, target: f64) {
-        *adapted += 1;
-        let gain = 1.0 / (*adapted as f64).sqrt();
-        let move_by = if accepted { 1.0 - target } else { -target };
-        *scale *= math::exp(gain * move_by);
-    }
-
     /// One sweep. `model` is the plan bound to this subject's covariates.
     pub fn sweep(
         &mut self,
@@ -299,7 +290,7 @@ impl ConditionalChain {
             let prior = 0.5 * (norm2(&self.z) - norm2(&candidate));
             let accepted = self.propose(1, candidate, prior, uniform, &evaluate);
             if settings.adapt {
-                Self::adapt(
+                adapt_scale(
                     &mut self.walk_scale,
                     &mut self.adapted[0],
                     accepted,
@@ -318,7 +309,7 @@ impl ConditionalChain {
                 let prior = 0.5 * (self.z[j] * self.z[j] - candidate[j] * candidate[j]);
                 let accepted = self.propose(2, candidate, prior, uniform, &evaluate);
                 if settings.adapt {
-                    Self::adapt(
+                    adapt_scale(
                         &mut self.coordinate_scale[j],
                         &mut self.adapted[j + 1],
                         accepted,
@@ -328,6 +319,16 @@ impl ConditionalChain {
             }
         }
     }
+}
+
+/// One Robbins-Monro move of a random walk's log scale toward the acceptance rate `target`, with
+/// gain `1 / sqrt(n)` over the proposals this scale was adapted on (`adapted`, counted here). The
+/// conditional chains' walks and the posterior samplers' population walks (issue #304) adapt by it.
+pub fn adapt_scale(scale: &mut f64, adapted: &mut usize, accepted: bool, target: f64) {
+    *adapted += 1;
+    let gain = 1.0 / (*adapted as f64).sqrt();
+    let move_by = if accepted { 1.0 - target } else { -target };
+    *scale *= math::exp(gain * move_by);
 }
 
 /// The whitening of a single-level plan's subject prior.
@@ -342,10 +343,10 @@ mod tests {
     #[test]
     fn the_scale_moves_up_on_acceptance_and_down_on_rejection() {
         let (mut scale, mut adapted) = (1.0, 0);
-        ConditionalChain::adapt(&mut scale, &mut adapted, true, 0.4);
+        adapt_scale(&mut scale, &mut adapted, true, 0.4);
         assert!(scale > 1.0);
         let (mut scale, mut adapted) = (1.0, 0);
-        ConditionalChain::adapt(&mut scale, &mut adapted, false, 0.4);
+        adapt_scale(&mut scale, &mut adapted, false, 0.4);
         assert!(scale < 1.0 && adapted == 1);
     }
 

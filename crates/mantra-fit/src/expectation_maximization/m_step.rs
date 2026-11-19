@@ -172,12 +172,117 @@ impl MuDesign {
 }
 
 /// One column of the mean regression: an effect's intercept or one of its regressed terms.
-struct Column {
-    effect: usize,
-    coefficient: SemanticId,
-    intercept: bool,
+pub(crate) struct Column {
+    pub(crate) effect: usize,
+    pub(crate) coefficient: SemanticId,
+    pub(crate) intercept: bool,
     /// The regressor per subject (one for an intercept).
-    values: Vec<f64>,
+    pub(crate) values: Vec<f64>,
+}
+
+/// The mean regression's least squares in the whitened basis, at each subject's first moment:
+/// `min sum_i |zbar_i - X_i delta|^2`, column `c` of `X_i` being `u_{j(c)} a_ic` with
+/// `u_j = L^-1 e_j` the whitened direction of a moved effect. The M-step solves it; a posterior
+/// sampler's shear draws `delta` from it (issue #304), `gram` being the precision of the
+/// effects' Gaussian in `delta` and `rhs` its linear term.
+pub(crate) struct MeanRegression {
+    pub(crate) columns: Vec<Column>,
+    /// The effects' dimension `q`.
+    dimension: usize,
+    directions: BTreeMap<usize, Vec<f64>>,
+    pub(crate) gram: Vec<Vec<f64>>,
+    pub(crate) rhs: Vec<f64>,
+}
+
+impl MeanRegression {
+    /// The regression's columns at `plan` under `design`, in its order.
+    pub(crate) fn columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Column>> {
+        mean_columns(plan, design)
+    }
+
+    /// The regression at `plan` under `design`, with `basis` the factor `L` the first moments
+    /// `subject_first` are whitened by, summed over subjects under `order`.
+    pub(crate) fn new(
+        plan: &ExecutableModelPlan,
+        design: &MuDesign,
+        basis: &[Vec<f64>],
+        subject_first: &[Vec<f64>],
+        order: ReductionOrder,
+    ) -> Result<Self> {
+        let q = basis.len();
+        let moved = mu_referenced_effects(plan);
+        let columns = mean_columns(plan, design)?;
+        let directions: BTreeMap<usize, Vec<f64>> = moved
+            .iter()
+            .map(|(index, _)| {
+                let mut unit = vec![0.0; q];
+                unit[*index] = 1.0;
+                Ok((*index, solve_cholesky_forward_substitution(basis, &unit)?))
+            })
+            .collect::<Result<_>>()?;
+        let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
+        let k = columns.len();
+        if k == 0 {
+            return Ok(Self {
+                columns,
+                dimension: q,
+                directions,
+                gram: Vec::new(),
+                rhs: Vec::new(),
+            });
+        }
+        let inner: Vec<Vec<f64>> = (0..k)
+            .map(|c| {
+                (0..k)
+                    .map(|d| {
+                        dot(
+                            &directions[&columns[c].effect],
+                            &directions[&columns[d].effect],
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut gram = Accumulator::matrix(order, k, k);
+        let mut rhs = Accumulator::vector(order, k);
+        for (i, first) in subject_first.iter().enumerate() {
+            let a: Vec<f64> = columns.iter().map(|c| c.values[i]).collect();
+            let term: Vec<Vec<f64>> = (0..k)
+                .map(|c| (0..k).map(|d| a[c] * a[d] * inner[c][d]).collect())
+                .collect();
+            gram.add(&term);
+            let projected: Vec<f64> = (0..k)
+                .map(|c| a[c] * dot(&directions[&columns[c].effect], first))
+                .collect();
+            rhs.add(&projected);
+        }
+        Ok(Self {
+            columns,
+            dimension: q,
+            directions,
+            gram: gram.finish(),
+            rhs: rhs.finish(),
+        })
+    }
+
+    /// Each subject's whitened shift `d_i = X_i delta` over the columns `columns` (indices into
+    /// the regression's), `delta` holding one entry per column listed, for `subjects` subjects.
+    pub(crate) fn shift(&self, columns: &[usize], delta: &[f64], subjects: usize) -> Vec<Vec<f64>> {
+        (0..subjects)
+            .map(|i| {
+                (0..self.dimension)
+                    .map(|r| {
+                        columns
+                            .iter()
+                            .map(|&c| &self.columns[c])
+                            .zip(delta)
+                            .map(|(c, d)| self.directions[&c.effect][r] * c.values[i] * d)
+                            .sum()
+                    })
+                    .collect()
+            })
+            .collect()
+    }
 }
 
 /// The mean regression's columns: each moved effect's intercept, then its regressed terms.
@@ -290,73 +395,27 @@ pub(crate) fn closed_form_m_step_with_prior(
         ));
     }
 
-    let moved = mu_referenced_effects(plan);
-    let columns = mean_columns(plan, design)?;
-    // u_j = L^-1 e_j, the whitened direction of a moved effect.
-    let directions: BTreeMap<usize, Vec<f64>> = moved
-        .iter()
-        .map(|(index, _)| {
-            let mut unit = vec![0.0; q];
-            unit[*index] = 1.0;
-            Ok((*index, solve_cholesky_forward_substitution(basis, &unit)?))
-        })
-        .collect::<Result<_>>()?;
-    let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
+    // The GLS in the whitened basis (`MeanRegression`).
+    let regression = MeanRegression::new(plan, design, basis, &block.subject_first, order)?;
+    let columns = &regression.columns;
     let k = columns.len();
-
-    // The GLS in the whitened basis: min sum_i |zbar_i - X_i delta|^2 with column c of X_i equal
-    // to u_{j(c)} a_ic.
     let delta: Vec<f64> = if k == 0 {
         Vec::new()
     } else {
-        let inner: Vec<Vec<f64>> = (0..k)
-            .map(|c| {
-                (0..k)
-                    .map(|d| {
-                        dot(
-                            &directions[&columns[c].effect],
-                            &directions[&columns[d].effect],
-                        )
-                    })
-                    .collect()
-            })
-            .collect();
-        let mut gram = Accumulator::matrix(order, k, k);
-        let mut rhs = Accumulator::vector(order, k);
-        for i in 0..subjects {
-            let a: Vec<f64> = columns.iter().map(|c| c.values[i]).collect();
-            let term: Vec<Vec<f64>> = (0..k)
-                .map(|c| (0..k).map(|d| a[c] * a[d] * inner[c][d]).collect())
-                .collect();
-            gram.add(&term);
-            let projected: Vec<f64> = (0..k)
-                .map(|c| a[c] * dot(&directions[&columns[c].effect], &block.subject_first[i]))
-                .collect();
-            rhs.add(&projected);
-        }
-        let (gram, rhs) = (gram.finish(), rhs.finish());
         match prior {
-            Some(prior) => penalized_regression(plan, &columns, &gram, &rhs, prior)?,
+            Some(prior) => {
+                penalized_regression(plan, columns, &regression.gram, &regression.rhs, prior)?
+            }
             None => {
-                let gram_factor = cholesky(&gram).map_err(|e| no_factor("mean regression", e))?;
-                mantra_engine::solve_cholesky(&gram_factor, &rhs)?
+                let gram_factor =
+                    cholesky(&regression.gram).map_err(|e| no_factor("mean regression", e))?;
+                mantra_engine::solve_cholesky(&gram_factor, &regression.rhs)?
             }
         }
     };
     // Each subject's whitened shift d_i = X_i delta.
-    let shift: Vec<Vec<f64>> = (0..subjects)
-        .map(|i| {
-            (0..q)
-                .map(|r| {
-                    columns
-                        .iter()
-                        .zip(&delta)
-                        .map(|(c, d)| directions[&c.effect][r] * c.values[i] * d)
-                        .sum()
-                })
-                .collect()
-        })
-        .collect();
+    let all: Vec<usize> = (0..k).collect();
+    let shift = regression.shift(&all, &delta, subjects);
 
     // The second moments centered at the new means:
     // (1/N) [sum w z z' + C - sum_i (zbar_i d_i' + d_i zbar_i' - d_i d_i')].
