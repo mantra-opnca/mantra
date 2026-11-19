@@ -1,8 +1,12 @@
 //! The joint posterior a sampler moves on (issue #304, `docs/extended-inference.md` section 5):
 //! its gradient against central differences of its value over population and latent coordinates,
-//! its two evaluations against each other, the same bits at 1, 2 and 8 threads, and every refusal
-//! by name.
+//! its two evaluations against each other, the same bits at 1, 2 and 8 threads, every refusal by
+//! name, and (heavy) NUTS on a linear-Gaussian posterior against its exact population marginal.
 
+#[path = "support/linear_gaussian.rs"]
+mod linear_gaussian;
+#[path = "support/linear_gaussian_posterior.rs"]
+mod linear_gaussian_posterior;
 #[path = "support/oral_posterior.rs"]
 mod oral_posterior;
 use oral_posterior::{full_prior, plan_with, population, prior, state, ORAL_EVENTS};
@@ -169,4 +173,75 @@ fn every_refusal_is_by_name() {
         error.contains("censored") && error.contains("posterior sampler's target"),
         "{error}"
     );
+}
+
+/// NUTS on the linear-Gaussian model's joint posterior against an independent random-walk sampler
+/// of its exact population marginal: every population coordinate's posterior mean within four
+/// combined Monte Carlo standard errors. Before the checks between a trajectory's parts read the
+/// old trajectory's edge (they read the inner end of its last subtree), the trajectory a NUTS
+/// transition built depended on where in it the transition started, and this posterior's
+/// off-diagonal Omega coordinate came out 14 standard errors from the marginal's, with no
+/// divergence; the Gaussian and funnel targets of `tests/nuts_kernel.rs` did not show it.
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn nuts_samples_the_exact_marginal_posterior_of_a_linear_gaussian_model() {
+    use mantra_engine::chain_diagnostics::mcse_mean;
+    use mantra_fit::posterior_sampling::nuts::{run_chains, ChainSchedule, NutsSettings};
+    let plan = linear_gaussian::plan(linear_gaussian::LMM_MODEL);
+    let (subjects, population) = linear_gaussian::lmm_data(30);
+    let policy = RuntimePolicy::default();
+    let target = PosteriorTarget::new(
+        &plan,
+        &population,
+        &policy,
+        &linear_gaussian_posterior::prior(),
+        "nuts",
+    )
+    .unwrap();
+    let chains = 4;
+    let starts: Vec<Vec<f64>> = (0..chains)
+        .map(|c| {
+            let mut x = target.start().unwrap();
+            x[0] += 0.05 * c as f64;
+            x
+        })
+        .collect();
+    let schedule = ChainSchedule {
+        seed: 304,
+        run: "nuts-marginal-test".into(),
+        warmup: 1000,
+        draws: 4000,
+    };
+    let runs = run_chains(&target, &NutsSettings::default(), &schedule, &starts, None).unwrap();
+    for run in &runs {
+        assert_eq!(run.sampling.divergences, 0);
+        assert_eq!(run.sampling.failed_transitions(), 0);
+    }
+    let oracle = linear_gaussian_posterior::marginal_random_walk(&subjects, chains);
+    for (index, label) in target.labels().iter().enumerate() {
+        let of_nuts: Vec<Vec<f64>> = runs
+            .iter()
+            .map(|run| run.draws.iter().map(|t| t.q[index]).collect())
+            .collect();
+        let of_oracle: Vec<Vec<f64>> = oracle
+            .iter()
+            .map(|chain| chain.iter().map(|c| c[index]).collect())
+            .collect();
+        let mean = |chains: &[Vec<f64>]| {
+            let all: Vec<f64> = chains.iter().flatten().copied().collect();
+            all.iter().sum::<f64>() / all.len() as f64
+        };
+        let error =
+            (mcse_mean(&of_nuts).unwrap().powi(2) + mcse_mean(&of_oracle).unwrap().powi(2)).sqrt();
+        let difference = (mean(&of_nuts) - mean(&of_oracle)).abs();
+        eprintln!(
+            "{label}: nuts {} oracle {} combined mcse {error}",
+            mean(&of_nuts),
+            mean(&of_oracle)
+        );
+        assert!(
+            difference < 4.0 * error,
+            "{label}: {difference} against {error}"
+        );
+    }
 }

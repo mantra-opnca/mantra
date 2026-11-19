@@ -699,10 +699,12 @@ impl<'a, P: Potential> NutsChain<'a, P> {
             let mut rho_backward = vec![0.0; n];
             let mut log_sum_weight_subtree = f64::NEG_INFINITY;
             let valid = if direction.sample_uniform() > 0.5 {
+                // The trajectory so far becomes the backward part: its forward edge is the old
+                // forward end, which the checks between the parts read.
                 z = z_forward.clone();
                 rho_backward.clone_from(&rho);
-                p_backward_forward.clone_from(&p_forward_backward);
-                p_sharp_backward_forward.clone_from(&p_sharp_forward_backward);
+                p_backward_forward.clone_from(&p_forward_forward);
+                p_sharp_backward_forward.clone_from(&p_sharp_forward_forward);
                 let valid = build_tree(
                     &system,
                     &mut tree,
@@ -722,10 +724,12 @@ impl<'a, P: Potential> NutsChain<'a, P> {
                 z_forward = z.clone();
                 valid
             } else {
+                // The trajectory so far becomes the forward part: its backward edge is the old
+                // backward end.
                 z = z_backward.clone();
                 rho_forward.clone_from(&rho);
-                p_forward_backward.clone_from(&p_backward_forward);
-                p_sharp_forward_backward.clone_from(&p_sharp_backward_forward);
+                p_forward_backward.clone_from(&p_backward_backward);
+                p_sharp_forward_backward.clone_from(&p_sharp_backward_backward);
                 let valid = build_tree(
                     &system,
                     &mut tree,

@@ -367,6 +367,15 @@ effective sample size is read against), and E-BFMI, Betancourt's (2016) estimato
 $\sum_{n\ge1}(E_n-E_{n-1})^2 / \sum_n (E_n-\bar E)^2$ over the sampling phase's energies; with the
 step size and mass diagonal the warm-up ended with. Below 0.3, E-BFMI is flagged.
 
+The checks between a trajectory's two parts (Betancourt's additional U-turn criteria) read the
+old trajectory's outer edge on the side being extended: extending forward, the old forward end
+becomes the backward part's forward edge. An earlier version read the inner end of the last
+subtree instead, so the trajectory built depended on where in it the transition started. That
+breaks detailed balance, which a Gaussian target (a linear flow) does not show. On the
+linear-Gaussian posterior it put Omega's off-diagonal coordinate 14 Monte Carlo errors from the
+exact marginal, with no divergence. `tests/posterior_target.rs` now holds NUTS to that marginal,
+through an independent random-walk sampler of it.
+
 Chains run on the execution layer's chain axis (`mantra_exec::Axis::Chain`, `nuts::run_chains`):
 each adapts its own step size and metric on its own keyed streams and shares nothing with another,
 while each potential fans its subjects out inside the chain's worker. The draws are the same bits
