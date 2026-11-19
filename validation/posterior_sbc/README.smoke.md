@@ -11,10 +11,10 @@ One-compartment IV bolus (`validation/posterior_sbc/fixtures/iv_bolus.model.json
 <!-- setup:end -->
 
 <!-- arms:start -->
-| arm | replicates | ranked | fits failed | unqualified (kept) | with a divergence | failed gradients or proposals after warm-up | smallest bulk ESS: least / median | log-likelihood against the oracle |
+| arm | replicates | ranked | fits failed | unqualified (kept) | replicates with a divergence after warm-up (divergences) | failed gradients or proposals after warm-up, all replicates | smallest bulk ESS: least / median | log-likelihood against the oracle |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Metropolis-within-Gibbs | 12 | 12 | 0 | 2 | 0 | 1 | 1409 / 1972 | 8.5e-15 |
-| control: `metropolis-gibbs` reading the inverse-Wishart as `nwpri` | 12 | 12 | 0 | 1 | 0 | 1 | 1242 / 2052 | 1.2e-14 |
+| Metropolis-within-Gibbs | 12 | 12 | 0 | 2 | 0 (0) | 1 | 1409 / 1972 | 8.5e-15 |
+| control: `metropolis-gibbs` reading the inverse-Wishart as `nwpri` | 12 | 12 | 0 | 1 | 0 (0) | 1 | 1242 / 2052 | 1.2e-14 |
 <!-- arms:end -->
 
 <!-- uniformity:start -->

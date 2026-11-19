@@ -1489,6 +1489,13 @@
    ],
    "seconds": 2006.4
   },
+  "posterior-sbc": {
+   "head": "278a58cd9a70e780e0d3a4caac26f254ad116a8d",
+   "reports": [
+    "validation/posterior_sbc/reports/sbc.json"
+   ],
+   "seconds": 7869.1
+  },
   "prior-moment-pilot": {
    "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
    "reports": [

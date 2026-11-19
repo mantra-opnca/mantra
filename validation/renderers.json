@@ -1020,5 +1020,16 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_posterior_sbc.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/posterior_sbc/reports/sbc.json"
+  ]
  }
 ]

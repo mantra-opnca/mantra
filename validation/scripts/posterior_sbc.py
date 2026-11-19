@@ -242,11 +242,18 @@ def figures(report, assets, mode):
     colours = {"metropolis_gibbs": style.SERIES[1], "nuts": style.SERIES[0], "control": style.SERIES[4]}
     present = [a for a in ("metropolis_gibbs", "nuts") if a in report["arms"]]
     for stem, arms in (("ecdf", present), ("ecdf_control", ["control"])):
+        # Arms ranked over the same number of replicates share one band: draw it once, in a neutral colour.
+        shared = len({report["arms"][a]["ranked"] for a in arms}) == 1 and len(arms) > 1
         fig, axes = plt.subplots(2, 5, figsize=(17, 7), sharex=True)
         for k, (axis, quantity) in enumerate(zip(axes.flat, QUANTITIES)):
+            for j, arm in enumerate(arms):
+                u = report["arms"][arm]["uniformity"][quantity]
+                if not shared or j == 0:
+                    axis.fill_between(z, u["band_lower"], u["band_upper"], linewidth=0,
+                                      color=style.TEXT_MUTED if shared else colours[arm],
+                                      alpha=0.18 if shared else 0.14)
             for arm in arms:
                 u = report["arms"][arm]["uniformity"][quantity]
-                axis.fill_between(z, u["band_lower"], u["band_upper"], color=colours[arm], alpha=0.14, linewidth=0)
                 axis.plot(z, u["ecdf_difference"], color=colours[arm], linewidth=1.4)
             axis.axhline(0.0, color=style.TEXT_MUTED, linewidth=0.8)
             axis.set_title(quantity.replace("omega_log_cholesky", "omega"), fontsize=10)
@@ -256,7 +263,12 @@ def figures(report, assets, mode):
         axes[0, 0].set_ylabel("ECDF difference", fontsize=10)
         axes[1, 0].set_ylabel("ECDF difference", fontsize=10)
         handles = [Line2D([], [], color=colours[a], linewidth=1.6, label=labels[a]) for a in arms]
-        handles += [Patch(color=colours[a], alpha=0.25, label=f"simultaneous band ({labels[a]})") for a in arms]
+        if shared:
+            n = report["arms"][arms[0]]["ranked"]
+            handles.append(Patch(color=style.TEXT_MUTED, alpha=0.35,
+                                 label=f"simultaneous band ({n} replicates, each arm)"))
+        else:
+            handles += [Patch(color=colours[a], alpha=0.25, label=f"simultaneous band ({labels[a]})") for a in arms]
         fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=10, frameon=False)
         fig.tight_layout(rect=(0, 0.07, 1, 1))
         fig.savefig(evidence_tier.asset_path(assets, stem, "png", mode), dpi=110)
@@ -288,9 +300,15 @@ def main():
     evidence_tier.add_mode_argument(parser)
     parser.add_argument("--binary", default="./target/release/mantra")
     parser.add_argument("--workers", type=int, default=None)
+    parser.add_argument("--redraw", action="store_true",
+                        help="redraw the figures from the committed report, running nothing")
     args = parser.parse_args()
     root = Path(args.root)
     layer = root / LAYER
+    if args.redraw:
+        report = json.loads(evidence_tier.report_path(layer / "reports", "sbc", args.mode).read_text())
+        figures(report, layer / "assets", args.mode)
+        return
     (layer / "reports").mkdir(parents=True, exist_ok=True)
     (layer / "assets").mkdir(parents=True, exist_ok=True)
     counts = REPLICATES[args.mode]

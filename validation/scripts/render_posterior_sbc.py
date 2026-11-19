@@ -58,12 +58,14 @@ def arms_block(report):
     for name, arm in report["arms"].items():
         ess = sorted(x for x in arm["smallest_bulk_ess"] if x is not None)
         rows.append([LABELS[name], str(arm["replicates"]), str(arm["ranked"]), str(len(arm["failed"])),
-                     str(arm["unqualified"]), str(arm["replicates_with_divergences"]),
+                     str(arm["unqualified"]),
+                     f"{arm['replicates_with_divergences']} ({arm['divergences']})",
                      str(arm["failed_transitions"] + arm["failed_proposals"]),
                      f"{ess[0]:.0f} / {ess[len(ess) // 2]:.0f}" if ess else "-",
                      f"{arm['largest_likelihood_gap']:.1e}"])
-    return table(["arm", "replicates", "ranked", "fits failed", "unqualified (kept)", "with a divergence",
-                  "failed gradients or proposals after warm-up", "smallest bulk ESS: least / median",
+    return table(["arm", "replicates", "ranked", "fits failed", "unqualified (kept)",
+                  "replicates with a divergence after warm-up (divergences)",
+                  "failed gradients or proposals after warm-up, all replicates", "smallest bulk ESS: least / median",
                   "log-likelihood against the oracle"],
                  ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
 
@@ -85,6 +87,63 @@ def uniformity_block(report):
             f"{len(report['quantities'])} quantities ({gammas}); the chi-square over twenty bins is reported "
             "beside it, not used.\n\n")
     return lead + table(["quantity", *[LABELS[a] for a in arms]], ["---", *["---:"] * len(arms)], rows)
+
+
+REASON_CLASSES = (
+    ("proposals after warm-up were rejected because the posterior could not be evaluated",
+     "a proposal after warm-up whose posterior could not be evaluated"),
+    ("divergent transitions after warm-up", "divergent transitions after warm-up"),
+    ("R-hat of", "an R-hat"),
+    ("bulk ESS of", "a bulk ESS"),
+    ("tail ESS of", "a tail ESS"),
+)
+
+
+def reason_classes(arm):
+    """The kinds of reason among an arm's unqualified samples, in a fixed order."""
+    found = []
+    for needle, label in REASON_CLASSES:
+        if any(needle in reason for reason in arm["unqualified_reasons"]):
+            found.append(label)
+    known = [n for n, _ in REASON_CLASSES]
+    stray = [r for r in arm["unqualified_reasons"] if not any(n in r for n in known)]
+    if stray:
+        fail(f"an unqualified reason of no known kind: {stray[0]}")
+    return found
+
+
+def reading_block(report):
+    """What the full run shows, read from the report so a rerun cannot leave it stale."""
+    samplers = [a for a in report["arms"] if a != "control"]
+    passing = [LABELS[a] for a in samplers if all(u["passes"] for u in report["arms"][a]["uniformity"].values())]
+    control = report["arms"]["control"]
+    failing = [f"`{short(q)}`" for q, u in control["uniformity"].items() if not u["passes"]]
+    out = [f"- Calibrated: {' and '.join(passing)} pass all {len(report['quantities'])} quantities. The control "
+           f"fails {len(failing)} ({', '.join(failing)}): reading the inverse-Wishart the other way changes the "
+           "prior on Omega, and the test sees it."]
+    # A variance is exp(2c) of its log-Cholesky diagonal, a monotone map, so the two rank alike.
+    for arm in report["arms"].values():
+        if [r[3] for r in arm["ranks"]] != [r[6] for r in arm["ranks"]]:
+            fail("omega_0_0 and omega_variance[ETA_CL] rank differently")
+    out.append("- `omega_0_0` and `omega_variance[ETA_CL]` have the same ranks in every replicate: the variance is "
+               "`exp(2 c)` of that coordinate, a monotone map. Both were preregistered and both are kept.")
+    for name in report["arms"]:
+        arm = report["arms"][name]
+        if arm["unqualified"]:
+            out.append(f"- {LABELS[name]}: {arm['unqualified']} of {arm['ranked']} samples unqualified, their ranks "
+                       f"kept. Kinds of reason: {'; '.join(reason_classes(arm))}.")
+    unevaluated = [r for arm in report["arms"].values() for r in arm["unqualified_reasons"]
+                   if REASON_CLASSES[0][0] in r]
+    if not unevaluated:
+        return "\n".join(out)
+    if not all("zero_residual_variance" in r for r in unevaluated):
+        fail("a proposal could not be evaluated for a reason other than zero residual variance")
+    out.append("- A proposal whose posterior could not be evaluated is, in every reason recorded, one where a "
+               "subject's predicted concentration far in the tail is so small that its proportional residual "
+               "variance underflows to zero, which the zero-variance rule (issue #312) refuses. The "
+               "proposal is rejected, as a Metropolis step must reject a density of zero; whether such a "
+               "rejection should unqualify a sample is an open decision at gate GB.")
+    return "\n".join(out)
 
 
 def figures_block(report, mode):
@@ -117,6 +176,8 @@ def main():
         "uniformity": uniformity_block(report),
         "figures": figures_block(report, args.mode),
     }
+    if args.mode == "full":
+        blocks["reading"] = reading_block(report)
     if args.check:
         evidence_tier.check_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE, "render_posterior_sbc.py")
     else:
