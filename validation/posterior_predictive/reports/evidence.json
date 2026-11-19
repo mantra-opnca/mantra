@@ -1,0 +1,472 @@
+{
+  "schema": "mantra.validation/posterior-predictive/v1",
+  "issue": 304,
+  "population": {
+    "subjects": 45,
+    "doses": [
+      50.0,
+      100.0,
+      200.0
+    ],
+    "times": [
+      0.25,
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      3.0,
+      4.0,
+      6.0,
+      8.0,
+      12.0,
+      24.0
+    ],
+    "observations": 495,
+    "truth": "validation/basic/fixtures/simple_truth.model.json",
+    "seed": 2304
+  },
+  "model": "validation/basic/fixtures/simple_initial.model.json",
+  "sampling": {
+    "optimizer": "metropolis-gibbs",
+    "chains": 4,
+    "seed": 304
+  },
+  "tolerance": 1e-09,
+  "samples": {
+    "posterior": {
+      "prior": "prior.json",
+      "request": "sampling.json",
+      "warmup": 1000,
+      "draws": 2000,
+      "retain_latent": true,
+      "thin": 40,
+      "qualification": {
+        "qualified": true
+      },
+      "draws_sha256": "bd589664434f52b0226dd492d9edc244b8d7d15d4a719c551e9c4bb2d3058f59",
+      "draws_digest_matches": true,
+      "retained": 8000,
+      "natural": [
+        {
+          "name": "CL",
+          "mean": 3.9651898660257476,
+          "sd": 0.12534640015552562,
+          "q05": 3.7655749069874878,
+          "q95": 4.175596958081718,
+          "r_hat": 1.0002869409279664,
+          "ess_bulk": 7134.68354454419,
+          "ess_tail": 7648.013261286615
+        },
+        {
+          "name": "V",
+          "mean": 20.49509287410592,
+          "sd": 0.5936870455535296,
+          "q05": 19.51333123313604,
+          "q95": 21.49267575732941,
+          "r_hat": 1.0009859873450888,
+          "ess_bulk": 4677.828339949748,
+          "ess_tail": 6855.054111019993
+        },
+        {
+          "name": "Ka",
+          "mean": 1.1751522594109596,
+          "sd": 0.05029585469210078,
+          "q05": 1.0938621627167575,
+          "q95": 1.2593555059078174,
+          "r_hat": 1.000356645617227,
+          "ess_bulk": 4440.3386386451175,
+          "ess_tail": 6838.305534076617
+        },
+        {
+          "name": "SIGMA_ADD",
+          "mean": 0.024209394952738272,
+          "sd": 0.0029620536036032066,
+          "q05": 0.01975864211469042,
+          "q95": 0.02960004668275041,
+          "r_hat": 1.002961886806651,
+          "ess_bulk": 785.6521187415972,
+          "ess_tail": 1024.956310593069
+        },
+        {
+          "name": "SIGMA_PROP",
+          "mean": 0.06428329507744535,
+          "sd": 0.002727485706958937,
+          "q05": 0.059966673679184866,
+          "q95": 0.06884002005950896,
+          "r_hat": 1.0040570424342734,
+          "ess_bulk": 1133.1028151798887,
+          "ess_tail": 1643.806436161889
+        },
+        {
+          "name": "omega_variance[ETA_CL]",
+          "mean": 0.04468552206675906,
+          "sd": 0.00973074298495138,
+          "q05": 0.031359386248564144,
+          "q95": 0.06260163181733858,
+          "r_hat": 0.9999647283083657,
+          "ess_bulk": 7023.732420518626,
+          "ess_tail": 7711.292703853598
+        },
+        {
+          "name": "omega_covariance[ETA_V,ETA_CL]",
+          "mean": 0.002911481142293294,
+          "sd": 0.0061804522341542935,
+          "q05": -0.006959125477578148,
+          "q95": 0.013064442328319279,
+          "r_hat": 1.0001509828203157,
+          "ess_bulk": 5803.582665958382,
+          "ess_tail": 7162.277042648736
+        },
+        {
+          "name": "omega_variance[ETA_V]",
+          "mean": 0.03562068295545913,
+          "sd": 0.008077588781133365,
+          "q05": 0.024737046121093086,
+          "q95": 0.05054028465096107,
+          "r_hat": 1.0004766354583718,
+          "ess_bulk": 3935.551792623102,
+          "ess_tail": 6116.137374520485
+        },
+        {
+          "name": "omega_covariance[ETA_KA,ETA_CL]",
+          "mean": 0.0009141317355714925,
+          "sd": 0.009166302209626016,
+          "q05": -0.014049458664122081,
+          "q95": 0.01583219382266541,
+          "r_hat": 1.0002527273276522,
+          "ess_bulk": 4549.867001650191,
+          "ess_tail": 7120.011184999477
+        },
+        {
+          "name": "omega_covariance[ETA_KA,ETA_V]",
+          "mean": -0.010896336626980025,
+          "sd": 0.008308256037109895,
+          "q05": -0.025192297510483106,
+          "q95": 0.0020944186196313786,
+          "r_hat": 1.0007836420707399,
+          "ess_bulk": 3560.001444488382,
+          "ess_tail": 6324.4740621771225
+        },
+        {
+          "name": "omega_variance[ETA_KA]",
+          "mean": 0.075606075571498,
+          "sd": 0.017227131398548746,
+          "q05": 0.05165502173085649,
+          "q95": 0.10726589818921105,
+          "r_hat": 1.0005945330992185,
+          "ess_bulk": 3607.175590230518,
+          "ess_tail": 5793.43746498454
+        }
+      ]
+    },
+    "conflict": {
+      "prior": "prior_conflict.json",
+      "request": "sampling_conflict.json",
+      "warmup": 2000,
+      "draws": 6000,
+      "retain_latent": false,
+      "thin": 120,
+      "qualification": {
+        "qualified": true
+      },
+      "draws_sha256": "48240ca65af3767189ffe2f47e2c6444c087cda7aadb76ac4ee804ebb87cb049",
+      "draws_digest_matches": true,
+      "retained": 24000,
+      "natural": [
+        {
+          "name": "CL",
+          "mean": 3.9802717016196723,
+          "sd": 0.5636159680990901,
+          "q05": 3.1296243513019384,
+          "q95": 4.967234564324117,
+          "r_hat": 1.0032301168616218,
+          "ess_bulk": 551.9205752238503,
+          "ess_tail": 1243.720248567651
+        },
+        {
+          "name": "V",
+          "mean": 22.89351318660767,
+          "sd": 2.74132517707713,
+          "q05": 18.59727890318957,
+          "q95": 27.695137268452743,
+          "r_hat": 1.0080355720860148,
+          "ess_bulk": 569.5994001656752,
+          "ess_tail": 1075.5778464624973
+        },
+        {
+          "name": "Ka",
+          "mean": 0.3292280049369355,
+          "sd": 0.01710869997938599,
+          "q05": 0.30169458126437654,
+          "q95": 0.35800822710419355,
+          "r_hat": 1.000056262555881,
+          "ess_bulk": 18615.66258445584,
+          "ess_tail": 21888.627420364784
+        },
+        {
+          "name": "SIGMA_ADD",
+          "mean": 0.024247857022623425,
+          "sd": 0.0028534251816593314,
+          "q05": 0.019903294758899858,
+          "q95": 0.029310763812939334,
+          "r_hat": 1.001109111487042,
+          "ess_bulk": 1957.9226832621102,
+          "ess_tail": 3824.5837459803593
+        },
+        {
+          "name": "SIGMA_PROP",
+          "mean": 0.06416507652756388,
+          "sd": 0.002738916811777719,
+          "q05": 0.059746387985913675,
+          "q95": 0.06878468913604001,
+          "r_hat": 1.0009243467999072,
+          "ess_bulk": 2584.7381659289395,
+          "ess_tail": 4534.372873071449
+        },
+        {
+          "name": "omega_variance[ETA_CL]",
+          "mean": 0.06279729137226599,
+          "sd": 0.0315865330107599,
+          "q05": 0.0343862499744736,
+          "q95": 0.12125663930655223,
+          "r_hat": 1.0016520520934333,
+          "ess_bulk": 1864.0351724495067,
+          "ess_tail": 1997.3108206042234
+        },
+        {
+          "name": "omega_covariance[ETA_V,ETA_CL]",
+          "mean": 0.0029425050541447366,
+          "sd": 0.024485222350072534,
+          "q05": -0.034428582806867836,
+          "q95": 0.04258443060801879,
+          "r_hat": 1.0042532195098661,
+          "ess_bulk": 973.5688670772203,
+          "ess_tail": 1574.1466910221172
+        },
+        {
+          "name": "omega_variance[ETA_V]",
+          "mean": 0.0592993998073761,
+          "sd": 0.03410270721683314,
+          "q05": 0.02813080000904522,
+          "q95": 0.12769899615460129,
+          "r_hat": 1.005861813397778,
+          "ess_bulk": 942.3167645926433,
+          "ess_tail": 1263.005402889387
+        },
+        {
+          "name": "omega_covariance[ETA_KA,ETA_CL]",
+          "mean": 0.006820889425545193,
+          "sd": 0.1811447175039267,
+          "q05": -0.2863330087428726,
+          "q95": 0.30096138949874984,
+          "r_hat": 1.003382564869792,
+          "ess_bulk": 572.729779800035,
+          "ess_tail": 1419.7207814576477
+        },
+        {
+          "name": "omega_covariance[ETA_KA,ETA_V]",
+          "mean": -0.14142477441446466,
+          "sd": 0.15609979148753578,
+          "q05": -0.40624898653460606,
+          "q95": 0.10502191306064779,
+          "r_hat": 1.0067368998474224,
+          "ess_bulk": 624.5632137304779,
+          "ess_tail": 1311.7336417942379
+        },
+        {
+          "name": "omega_variance[ETA_KA]",
+          "mean": 1.6216725205677402,
+          "sd": 0.3664483655333681,
+          "q05": 1.1152237117808836,
+          "q95": 2.294607739497617,
+          "r_hat": 1.0001028574870756,
+          "ess_bulk": 16622.513272497385,
+          "ess_tail": 21723.303087962537
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "new_subjects",
+      "what": "new subjects at each selected draw",
+      "sample": "posterior",
+      "subjects": "new",
+      "thin": 40,
+      "seed": 3041,
+      "bundle_status": "success",
+      "source": {
+        "optimizer": "metropolis-gibbs",
+        "qualified": true,
+        "qualification_reasons": [],
+        "draws_sha256": "bd589664434f52b0226dd492d9edc244b8d7d15d4a719c551e9c4bb2d3058f59",
+        "draws_rows": 8000,
+        "request": {
+          "subjects": "new",
+          "thin": 40
+        }
+      },
+      "notes": [
+        "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+        "posterior predictive check: each replicate simulates one draw of a qualified metropolis-gibbs sample (one in 40 retained draws of each chain), of new subjects with the design's records"
+      ],
+      "oracle": {
+        "replicates": 200,
+        "selection_matches": true,
+        "largest_natural_gap": 2.0332323730500007e-16,
+        "largest_prediction_gap": 1.3322676295501878e-15,
+        "records": 99000,
+        "residual_mean_square": 0.990608108822699,
+        "residual_z": -2.0895638742020015,
+        "new_subject_effects": 9000,
+        "chi_square_mean": 3.0082082891798843,
+        "chi_square_z": 0.3179056729454625,
+        "chi_square_z_package_omega": 1.5716307084537338
+      },
+      "vpc_statistics_compared": 231,
+      "vpc_statistics_mismatched": 0,
+      "vpc_mismatches": [],
+      "outside": {
+        "points": 33,
+        "outside": 0,
+        "by_percentile": [
+          {
+            "probability": 0.05,
+            "outside": 0,
+            "points": 11
+          },
+          {
+            "probability": 0.5,
+            "outside": 0,
+            "points": 11
+          },
+          {
+            "probability": 0.95,
+            "outside": 0,
+            "points": 11
+          }
+        ]
+      }
+    },
+    {
+      "name": "sampled_subjects",
+      "what": "the sampled subjects at their drawn effects (in-sample)",
+      "sample": "posterior",
+      "subjects": "sampled",
+      "thin": 40,
+      "seed": 3042,
+      "bundle_status": "success",
+      "source": {
+        "optimizer": "metropolis-gibbs",
+        "qualified": true,
+        "qualification_reasons": [],
+        "draws_sha256": "bd589664434f52b0226dd492d9edc244b8d7d15d4a719c551e9c4bb2d3058f59",
+        "draws_rows": 8000,
+        "request": {
+          "subjects": "sampled",
+          "thin": 40
+        }
+      },
+      "notes": [
+        "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+        "posterior predictive check: each replicate simulates one draw of a qualified metropolis-gibbs sample (one in 40 retained draws of each chain), of the sampled subjects at their drawn effects"
+      ],
+      "oracle": {
+        "replicates": 200,
+        "selection_matches": true,
+        "largest_natural_gap": 2.0332323730500007e-16,
+        "largest_prediction_gap": 1.3322676295501878e-15,
+        "records": 99000,
+        "residual_mean_square": 1.0029119052288948,
+        "residual_z": 0.6478580145928758,
+        "subject_effects_compared": 9000,
+        "subject_effects_mismatched": 0
+      },
+      "vpc_statistics_compared": 231,
+      "vpc_statistics_mismatched": 0,
+      "vpc_mismatches": [],
+      "outside": {
+        "points": 33,
+        "outside": 0,
+        "by_percentile": [
+          {
+            "probability": 0.05,
+            "outside": 0,
+            "points": 11
+          },
+          {
+            "probability": 0.5,
+            "outside": 0,
+            "points": 11
+          },
+          {
+            "probability": 0.95,
+            "outside": 0,
+            "points": 11
+          }
+        ]
+      }
+    },
+    {
+      "name": "conflict_control",
+      "what": "control: new subjects under a prior in conflict with the data on Ka",
+      "sample": "conflict",
+      "subjects": "new",
+      "thin": 120,
+      "seed": 3043,
+      "bundle_status": "success",
+      "source": {
+        "optimizer": "metropolis-gibbs",
+        "qualified": true,
+        "qualification_reasons": [],
+        "draws_sha256": "48240ca65af3767189ffe2f47e2c6444c087cda7aadb76ac4ee804ebb87cb049",
+        "draws_rows": 24000,
+        "request": {
+          "subjects": "new",
+          "thin": 120
+        }
+      },
+      "notes": [
+        "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+        "posterior predictive check: each replicate simulates one draw of a qualified metropolis-gibbs sample (one in 120 retained draws of each chain), of new subjects with the design's records"
+      ],
+      "oracle": {
+        "replicates": 200,
+        "selection_matches": true,
+        "largest_natural_gap": 2.1227030035256703e-16,
+        "largest_prediction_gap": 1.6515677714323829e-12,
+        "records": 99000,
+        "residual_mean_square": 1.0023744636853351,
+        "residual_z": 0.5282848197253762,
+        "new_subject_effects": 9000,
+        "chi_square_mean": 2.968035194521726,
+        "chi_square_z": -1.2379915928211551,
+        "chi_square_z_package_omega": 809.3211553952376
+      },
+      "vpc_statistics_compared": 231,
+      "vpc_statistics_mismatched": 0,
+      "vpc_mismatches": [],
+      "outside": {
+        "points": 33,
+        "outside": 21,
+        "by_percentile": [
+          {
+            "probability": 0.05,
+            "outside": 9,
+            "points": 11
+          },
+          {
+            "probability": 0.5,
+            "outside": 9,
+            "points": 11
+          },
+          {
+            "probability": 0.95,
+            "outside": 3,
+            "points": 11
+          }
+        ]
+      }
+    }
+  ]
+}

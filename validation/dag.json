@@ -2373,6 +2373,11 @@
    "command": "just posterior-sampling-smoke",
    "seconds": 80.0,
    "after": []
+  },
+  {
+   "command": "just posterior-predictive",
+   "seconds": 65.0,
+   "after": []
   }
  ],
  "epilogue": [

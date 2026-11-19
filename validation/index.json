@@ -834,6 +834,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-model --lib cholesky`, `damping`, `covariance_symmetry`; `cargo test -p mantra-fit --test unit_scaling`); `just positive-definiteness` (about 10 s, run by `just validation`)"
   },
   {
+    "dir": "posterior_predictive",
+    "evidence": "Posterior predictive checks (issue #304) through the CLI: a 45-subject oral population sampled by `metropolis-gibbs`, `simulate --posterior-sample` of new and of sampled subjects, `vpc` and `plot vpc`, and a control under a prior in conflict with the data on Ka that the check flags; a NumPy oracle recomputes the draw selection under the draws' digest, every prediction from the closed form, new subjects' effects against each draw's Omega, the residuals against each draw's error, and every VPC statistic.",
+    "tier": "every commit",
+    "runs": "`just posterior-predictive` (about a minute, run by `just validation`)"
+  },
+  {
     "dir": "posterior_sampling",
     "evidence": "The posterior samplers (issue #304): NUTS on the non-centred joint state and Metropolis-within-Gibbs on the centred one, on a linear-Gaussian posterior under a proper prior, against a random walk on its exact population marginal and an independent NumPy conjugate Gibbs sampler (means and sds within four combined Monte Carlo errors, R-hat, ESS, no divergence); the NUTS defect fixed in 74fdad37 against its record; effective draws per subject pass. On demand: the same at the defect's schedule, and both samplers on the one-compartment oral fixture's posterior.",
     "tier": "every commit",

@@ -1116,6 +1116,16 @@ posterior-sampling-smoke:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sampling_evidence.py . --mode smoke
     python3 validation/scripts/render_posterior_sampling.py . --mode smoke
 
+# Issue #304, every commit: posterior predictive checks through the CLI. A 45-subject oral population
+# sampled by metropolis-gibbs, `simulate --posterior-sample` of new and of sampled subjects, `vpc` and
+# `plot vpc`, and a control under a prior in conflict with the data on Ka that the check must flag;
+# an independent NumPy oracle recomputes the draw selection, every prediction, the effects' and
+# residuals' laws and every VPC statistic. Writes validation/posterior_predictive/. About a minute.
+posterior-predictive:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_predictive_evidence.py .
+    python3 validation/scripts/render_posterior_predictive.py .
+
 # Issue #304, on demand: the same at the schedule the NUTS defect was measured under (4 chains of 1000 +
 # 16000), and the two samplers on the one-compartment oral fixture's posterior; writes
 # validation/posterior_sampling/README.md and its reports. About 35 minutes.
@@ -1794,6 +1804,7 @@ validation-serial:
     just iterative-two-stage
     just importance-em
     just posterior-sampling-smoke
+    just posterior-predictive
     just saem
     just population-prior
     just population-prior-study-smoke

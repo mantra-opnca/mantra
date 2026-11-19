@@ -34,14 +34,11 @@ mod oral_posterior;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use mantra_engine::chain_diagnostics::{
-    ess_bulk, ess_tail, mcse_mean, mcse_sd, rank_normalized_r_hat,
-};
 use mantra_fit::posterior_sampling::gibbs::{
     run_gibbs_chains, GibbsChainRun, GibbsSettings, GibbsStart,
 };
 use mantra_fit::posterior_sampling::nuts::{run_chains, ChainRun, ChainSchedule, NutsSettings};
-use mantra_fit::posterior_sampling::PosteriorTarget;
+use mantra_fit::posterior_sampling::{PosteriorSummary, PosteriorTarget};
 use mantra_model::RuntimePolicy;
 use mantra_types::quantile::{quantile_sorted, QuantileType};
 use serde_json::{json, Value};
@@ -107,25 +104,11 @@ fn quantile(sorted: &[f64], p: f64) -> f64 {
     quantile_sorted(sorted, p, QuantileType::Type7).unwrap()
 }
 
-/// One coordinate's draws, chain by chain, summarized.
+/// One coordinate's draws, chain by chain, summarized by the stage's own summary.
 fn summary(chains: &[Vec<f64>]) -> Value {
-    let all = sorted(chains);
-    let n = all.len() as f64;
-    let mean = all.iter().sum::<f64>() / n;
-    let sd = (all.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
-    json!({
-        "mean": mean,
-        "sd": sd,
-        "mcse_mean": mcse_mean(chains),
-        "mcse_sd": mcse_sd(chains),
-        "q05": quantile(&all, 0.05),
-        "q50": quantile(&all, 0.5),
-        "q95": quantile(&all, 0.95),
-        "r_hat": rank_normalized_r_hat(chains),
-        "ess_bulk": ess_bulk(chains),
-        "ess_tail": ess_tail(chains),
-        "draws": all.len(),
-    })
+    let mut value = serde_json::to_value(PosteriorSummary::of("", chains).unwrap()).unwrap();
+    value.as_object_mut().unwrap().remove("name");
+    value
 }
 
 /// Shared histogram edges for one coordinate: the reference's 0.1% to 99.9% range, widened by a

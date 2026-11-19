@@ -826,6 +826,9 @@
   "positive-definiteness": {
    "class": "core"
   },
+  "posterior-predictive": {
+   "class": "core"
+  },
   "posterior-sampling": {
    "class": "heavy"
   },

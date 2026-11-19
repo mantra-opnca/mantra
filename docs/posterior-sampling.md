@@ -182,5 +182,7 @@ sample.
 
 `validation/posterior_sampling/`: both samplers against an exact population marginal of a
 linear-Gaussian posterior and an independent NumPy Gibbs sampler, NUTS's defect record, and the
-two samplers' cost per effective draw on a nonlinear fixture. Simulation-based calibration, the
-posterior predictive check and Stan on demand follow (`extended-inference.md` section 8).
+two samplers' cost per effective draw on a nonlinear fixture. `validation/posterior_predictive/`:
+posterior predictive checks through `simulate --posterior-sample` and `vpc`, against a NumPy
+oracle, with a control the check flags. Simulation-based calibration and Stan on demand follow
+(`extended-inference.md` section 8).

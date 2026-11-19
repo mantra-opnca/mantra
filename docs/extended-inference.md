@@ -740,7 +740,10 @@ runs every commit; full studies run on demand and are stamped with their revisio
 - A funnel target for divergence detection.
 - Preregistered simulation-based calibration (Talts et al. 2018; Modrák et al. 2023), with proper
   priors only and unqualified replicates counted.
-- A posterior predictive check.
+- A posterior predictive check through the CLI (`validation/posterior_predictive/`, every commit):
+  `simulate --posterior-sample` of new and of sampled subjects, `vpc` and `plot vpc`, a control
+  whose prior conflicts with the data on Ka that the check flags, and a NumPy oracle of the draw
+  selection, every prediction, the effects' and residuals' laws and every VPC statistic.
 - The diagnostics against an independent NumPy implementation every commit, and against R
   `posterior` 1.7.0 on demand.
 - Stan through cmdstanpy on demand, with a hand-written Stan model of the same density, in its

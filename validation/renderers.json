@@ -1008,5 +1008,9 @@
    "validation/posterior_sampling/reports/evidence.json",
    "validation/posterior_sampling/reports/numpy_gibbs.json"
   ]
+ },
+ {
+  "script": "render_posterior_predictive.py",
+  "write": true
  }
 ]
