@@ -6,6 +6,7 @@ preregistered criterion does not hold. `--check` writes nothing and fails when t
 """
 import argparse
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ TITLE = "MANTRA's posterior samplers against Stan (issue #304)"
 RECIPE = "posterior-stan"
 PRIMARY = ["mantra_nuts", "mantra_metropolis_gibbs"]
 NUTS_PAIRS = [("mantra_nuts", "stan_nuts"), ("mantra_nuts_095", "stan_nuts_095")]
+P_BEYOND_2 = math.erfc(2 / math.sqrt(2))  # two-sided, for a standard normal
 
 
 def fail(message):
@@ -98,9 +100,14 @@ def agreement_block(report):
     for name in PRIMARY:
         zs = every_z(report, name)
         beyond = sum(1 for z in zs if abs(z) > 2)
+        # The chance of at least this many beyond 2 if the comparisons were independent normals.
+        tail = sum(math.comb(len(zs), k) * P_BEYOND_2 ** k * (1 - P_BEYOND_2) ** (len(zs) - k)
+                   for k in range(beyond, len(zs) + 1))
         lead.append(f"{report['labels'][name]}: {len(zs)} comparisons, root mean square z "
                     f"{statistics.fmean(z * z for z in zs) ** 0.5:.2f}, {beyond} beyond |z| = 2 "
-                    f"({len(zs) * 0.0455:.1f} expected if both sides sample the one posterior)")
+                    f"({len(zs) * P_BEYOND_2:.1f} expected if both sides sample the one posterior; at least "
+                    f"{beyond} has binomial probability {tail:.2f}, the comparisons taken as independent, "
+                    "which the quantities of one dataset are not)")
     c = report["criterion"]
     return (f"Each cell: the largest, over the {len(report['datasets'])} datasets, of the difference from Stan "
             f"in combined Monte Carlo standard errors. The bound is {c['z_bound']:.2f}, a family-wise "

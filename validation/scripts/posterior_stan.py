@@ -276,8 +276,8 @@ def figures(report, assets):
     axis.axhline(density["tolerance"], color=style.PINK, linewidth=1.2, label="preregistered tolerance")
     axis.set_yscale("log")
     axis.set_ylim(3e-18, 1e-8)
-    axis.text(0.995, 0.03, "a deviation of exactly zero is drawn at 1e-17", transform=axis.transAxes,
-              ha="right", va="bottom", fontsize=9, color=style.TEXT_MUTED)
+    axis.text(0.01, 0.97, "a deviation of exactly zero is drawn at 1e-17", transform=axis.transAxes,
+              ha="left", va="top", fontsize=9, color=style.TEXT_MUTED)
     axis.set_xlabel("dataset (calibration replicate)", fontsize=10)
     axis.set_ylabel("|Stan log density + MANTRA potential - constant|\nrelative to max(1, |log density|)",
                     fontsize=10)

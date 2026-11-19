@@ -1496,6 +1496,13 @@
    ],
    "seconds": 7869.1
   },
+  "posterior-stan": {
+   "head": "9da7fd9af66053a85a38faf20539e09ff4cbe5b9",
+   "reports": [
+    "validation/posterior_stan/reports/stan.json"
+   ],
+   "seconds": 1190.0
+  },
   "prior-moment-pilot": {
    "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
    "reports": [
