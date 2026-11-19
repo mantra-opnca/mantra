@@ -846,6 +846,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-fit --test posterior_target`, `--test posterior_gibbs`, `--test nuts_kernel`; their exact-marginal tests under `just check-heavy`); `just posterior-sampling-smoke` (about 80 s, run by `just validation`); `just on-demand posterior-sampling` (about 35 minutes)"
   },
   {
+    "dir": "posterior_sbc",
+    "evidence": "Simulation-based calibration of the posterior samplers (issue #304): datasets drawn from a proper prior in NumPy and SciPy for a one-compartment IV bolus model, each sampled by `mantra fit` with NUTS and Metropolis-within-Gibbs, the true values' ranks among thinned draws tested for uniformity against a preregistered simultaneous ECDF band (S\u00e4ilynoja et al. 2022), with a control under a mis-stated inverse-Wishart convention that must fail; the oracle recomputes each replicate's observation log-likelihood.",
+    "tier": "every commit",
+    "runs": "`just posterior-sbc-smoke` (the pipeline at twelve replicates, run by `just validation`); the preregistered study on demand (`just on-demand posterior-sbc`, revision-stamped)"
+  },
+  {
     "dir": "prior_moment_gaussian",
     "evidence": "Research pilot (issue #222): the PriorMomentGaussianContinuous law (the records' prior moments under a fixed Gauss-Hermite rule) in a preregistered comparison with the FO, conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference: marginal log-density error, recovery, held-out log score, calibration, failures and cost, the declared accuracy and cost gates, and the G3 trigger.",
     "tier": "on demand",

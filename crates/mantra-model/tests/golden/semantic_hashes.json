@@ -335,6 +335,7 @@
   "validation/population_prior/fixtures/oral_study.model.json": "ee94e0dcab7a62782ca26f23dd571d53f6f24a9e25b0e6c81dcd9b6c9ccd80bb",
   "validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json": "8d35b005a6dd1d9d9543755b929198990ce13b7cb59273449e8b52bfb6c61ac7",
   "validation/positive_definiteness/fixtures/near_singular_omega.matrix.model.json": "unloadable",
+  "validation/posterior_sbc/fixtures/iv_bolus.model.json": "de3f72fbae66b37b5515917ae95a2703532c8b98044dee4416441aadafe5b1b2",
   "validation/project_example/inputs/base.model.json": "de16c00606cc18ccad0caa8c8bca73636024b8fd4b5a2a8b7e11634f3e4af779",
   "validation/project_example/inputs/legacy/run5.model.json": "89452257b3f5fa7e01a61ed3aad7de32b8f04b447c1a549689c76abf4343d6a9",
   "validation/project_example/inputs/truth.model.json": "db18af3da0d5c2df5b01baeb632b1c963a5908268cc114854424b9a57836c23d",

@@ -1012,5 +1012,13 @@
  {
   "script": "render_posterior_predictive.py",
   "write": true
+ },
+ {
+  "script": "render_posterior_sbc.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

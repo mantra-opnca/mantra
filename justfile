@@ -1126,6 +1126,22 @@ posterior-predictive:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_predictive_evidence.py .
     python3 validation/scripts/render_posterior_predictive.py .
 
+# Issue #304, every commit: simulation-based calibration's pipeline at twelve replicates of
+# Metropolis-within-Gibbs and of its control (a mis-stated inverse-Wishart convention), datasets drawn
+# from the prior in NumPy and SciPy, every fit through `mantra fit`; writes the smoke-marked files of
+# validation/posterior_sbc/. Too small to test uniformity; about a minute.
+posterior-sbc-smoke:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sbc.py . --mode smoke --workers 4
+    python3 validation/scripts/render_posterior_sbc.py . --mode smoke
+
+# Issue #304, on demand: the preregistered calibration (validation/posterior_sbc/README.md), 1000
+# replicates per arm (NUTS, Metropolis-within-Gibbs, the control), on every core but two.
+posterior-sbc:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sbc.py . --mode full
+    python3 validation/scripts/render_posterior_sbc.py . --mode full
+
 # Issue #304, on demand: the same at the schedule the NUTS defect was measured under (4 chains of 1000 +
 # 16000), and the two samplers on the one-compartment oral fixture's posterior; writes
 # validation/posterior_sampling/README.md and its reports. About 35 minutes.
@@ -1805,6 +1821,7 @@ validation-serial:
     just importance-em
     just posterior-sampling-smoke
     just posterior-predictive
+    just posterior-sbc-smoke
     just saem
     just population-prior
     just population-prior-study-smoke

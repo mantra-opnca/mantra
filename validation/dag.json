@@ -2378,6 +2378,11 @@
    "command": "just posterior-predictive",
    "seconds": 65.0,
    "after": []
+  },
+  {
+   "command": "just posterior-sbc-smoke",
+   "seconds": 60.0,
+   "after": []
   }
  ],
  "epilogue": [

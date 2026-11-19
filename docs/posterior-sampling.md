@@ -189,5 +189,6 @@ sample.
 linear-Gaussian posterior and an independent NumPy Gibbs sampler, NUTS's defect record, and the
 two samplers' cost per effective draw on a nonlinear fixture. `validation/posterior_predictive/`:
 posterior predictive checks through `simulate --posterior-sample` and `vpc`, against a NumPy
-oracle, with a control the check flags. Simulation-based calibration and Stan on demand follow
+oracle, with a control the check flags. `validation/posterior_sbc/`: preregistered simulation-based
+calibration of both samplers, with a control that must fail. Stan on demand follows
 (`extended-inference.md` section 8).

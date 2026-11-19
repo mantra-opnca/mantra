@@ -832,6 +832,12 @@
   "posterior-sampling": {
    "class": "heavy"
   },
+  "posterior-sbc": {
+   "class": "heavy"
+  },
+  "posterior-sbc-smoke": {
+   "class": "core"
+  },
   "posterior-sampling-smoke": {
    "class": "core"
   },

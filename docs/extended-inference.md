@@ -742,7 +742,9 @@ runs every commit; full studies run on demand and are stamped with their revisio
 - `nuts` against `metropolis-gibbs` on the same target.
 - A funnel target for divergence detection.
 - Preregistered simulation-based calibration (Talts et al. 2018; Modrák et al. 2023), with proper
-  priors only and unqualified replicates counted.
+  priors only and unqualified replicates counted (`validation/posterior_sbc/`: datasets drawn from
+  the prior in NumPy and SciPy, both samplers through `mantra fit`, Säilynoja et al.'s simultaneous
+  ECDF band, and a control under a mis-stated inverse-Wishart convention that must fail).
 - A posterior predictive check through the CLI (`validation/posterior_predictive/`, every commit):
   `simulate --posterior-sample` of new and of sampled subjects, `vpc` and `plot vpc`, a control
   whose prior conflicts with the data on Ka that the check flags, and a NumPy oracle of the draw
