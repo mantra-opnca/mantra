@@ -667,6 +667,14 @@ id and the RNG algorithm.
     a divergence and a failed gradient, for Metropolis-within-Gibbs failed proposals, for NPAG a
     failed support point;
   - a resumed run.
+- **Status of the samplers (at d268450c).** Held bit for bit at 1, 2 and 8 threads by ordinary
+  tests in `just check`: the posterior potential and gradient and two NUTS chains
+  (`tests/posterior_target.rs`), two Metropolis-within-Gibbs chains with latent draws
+  (`tests/posterior_gibbs.rs`), and a resume of each. Still owed, with the B5 stage, which they
+  call: the sampler cases in `stochastic_parallel_invariance.rs` (so the smoke runs them), each
+  asserting that its event happened (a divergence from a declared large step, a failed gradient,
+  failed proposals on a subject whose prediction goes negative, a resume), and a stage-level check
+  through `mantra fit` with the thread count set in the runtime policy.
 - **Benchmarks.** `validation/parallel/` and `validation/large_scale/` are re-run with the four
   optimizers: the bitwise 1-against-N objective, the Amdahl consistency check and the scaling
   plots. Every benchmark that enumerates the catalog accounts for them.
