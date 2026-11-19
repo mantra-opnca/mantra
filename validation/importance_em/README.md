@@ -66,7 +66,7 @@ stops as `stationary` when a step's upper bound is below the tolerance, whether 
 was shown; on a refused step it stops at the last accepted iterate.
 
 <!-- ascent:start -->
-Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0.001; 21 ascents refused, the stage stopped `stationary` after 126300 draws.
+Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0.001; 19 ascents refused, the stage stopped `stationary` after 51560 draws.
 
 | iterate | draws per subject at each ascent | change in Q | its standard error | lower bound | upper bound | accepted | next start |
 |---:|---|---:|---:|---:|---:|---|---:|
@@ -78,8 +78,7 @@ Starting at 12 draws per subject, alpha 0.05, beta 0.45, gamma 0.05, tolerance 0
 | 5 | 70 | 3.37e-02 | 1.64e-02 | +6.76e-03 | 6.06e-02 | yes | 70 |
 | 6 | 70 -> 94 | 6.41e-03 | 3.87e-03 | +3.89e-05 | 1.28e-02 | yes | 108 |
 | 7 | 108 -> 144 -> 192 -> 256 -> 342 -> 456 | 2.27e-03 | 1.06e-03 | +5.22e-04 | 4.02e-03 | yes | 314 |
-| 8 | 314 -> 419 -> 559 -> 746 -> 995 -> 1327 -> 1770 -> 2360 | 5.65e-04 | 2.76e-04 | +1.10e-04 | 1.02e-03 | yes | 1770 |
-| 9 | 1770 -> 2360 -> 3147 | 4.68e-04 | 2.74e-04 | +1.72e-05 | 9.18e-04 | yes | 3383 |
+| 8 | 314 -> 419 -> 559 -> 746 -> 995 -> 1327 -> 1770 | 3.53e-04 | 2.52e-04 | -6.09e-05 | 7.67e-04 | no | - |
 <!-- ascent:end -->
 
 ![Every ascent's change in Q with its bounds, and the sample it was taken at](assets/ascent.png)

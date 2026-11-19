@@ -76,15 +76,23 @@ def ascent(report):
     data = report["ascent"]
     fig, (bounds, sample) = plt.subplots(1, 2, figsize=(11, 4.2))
     x, xs_draws, draws, accepted = 0, [], [], []
+    # A refused step whose upper bound is under the tolerance stops the run, stationary at the last
+    # accepted iterate (ea458ea3): no draws are appended after it.
+    stopped_at = None
     for iteration in data["iterations"]:
-        for ascent in iteration["ascents"]:
-            colour = style.SERIES[0] if ascent["accepted"] else style.SERIES[1]
+        stops = "stationary at the last accepted iterate" in (iteration.get("refusal") or "")
+        for k, ascent in enumerate(iteration["ascents"]):
+            stopping = stops and k == len(iteration["ascents"]) - 1
+            colour = style.SERIES[0] if ascent["accepted"] else style.SERIES[3] if stopping else style.SERIES[1]
             bounds.errorbar([x], [ascent["delta_q"]],
                             yerr=[[ascent["delta_q"] - ascent["lower_bound"]], [ascent["upper_bound"] - ascent["delta_q"]]],
-                            fmt="o", color=colour, markersize=4, capsize=2, linewidth=1.0)
+                            fmt="D" if stopping else "o", color=colour, markersize=5 if stopping else 4, capsize=2,
+                            linewidth=1.0)
+            if stopping:
+                stopped_at = (x, ascent["draws_per_subject"])
             xs_draws.append(x)
             draws.append(ascent["draws_per_subject"])
-            accepted.append(ascent["accepted"])
+            accepted.append(ascent["accepted"] or stopping)
             x += 1
     bounds.axhline(0.0, color=style.TEXT_MUTED, linewidth=0.8)
     highest = max(a["upper_bound"] for i in data["iterations"] for a in i["ascents"])
@@ -93,22 +101,28 @@ def ascent(report):
     bounds.set_yscale("symlog", linthresh=1e-3)
     bounds.set_xlabel("ascent evaluation, in order")
     from matplotlib.lines import Line2D
-    below(bounds, ncol=2, handles=[
+    handles = [
         Line2D([], [], marker="o", color=style.SERIES[0], linestyle="-", label="accepted: lower bound above 0"),
         Line2D([], [], marker="o", color=style.SERIES[1], linestyle="-", label="refused: draws appended"),
-    ])
+    ]
+    if stopped_at is not None:
+        handles.append(Line2D([], [], marker="D", color=style.SERIES[3], linestyle="",
+                              label="refused, upper bound under the tolerance: stopped"))
+    handles.append(Line2D([], [], color=style.SERIES[2], linewidth=1.4, label="draws per subject at each ascent"))
     bounds.set_ylabel("change in Q, lower to upper bound")
     bounds.set_title("the ascent rule at each step", fontsize=10)
-    sample.step(xs_draws, draws, where="post", color=style.SERIES[2], linewidth=1.4,
-                label="draws per subject at each ascent")
+    sample.step(xs_draws, draws, where="post", color=style.SERIES[2], linewidth=1.4)
     sample.plot([x for x, a in zip(xs_draws, accepted) if not a],
-                [d for d, a in zip(draws, accepted) if not a], "o", color=style.SERIES[1], markersize=4,
-                label="refused: draws appended")
+                [d for d, a in zip(draws, accepted) if not a], "o", color=style.SERIES[1], markersize=4)
+    if stopped_at is not None:
+        sample.plot([stopped_at[0]], [stopped_at[1]], "D", color=style.SERIES[3], markersize=5)
     sample.set_yscale("log")
     sample.set_xlabel("ascent evaluation, in order")
     sample.set_ylabel("draws per subject")
     sample.set_title(f"the sample grows where steps are small (stop: {data['stop']})", fontsize=10)
-    below(sample, ncol=2)
+    # One legend for both panels, under them: every mark either panel uses.
+    fig.legend(handles=handles, frameon=False, fontsize=LEGEND, loc="upper center",
+               bbox_to_anchor=(0.5, 0.02), ncol=2)
     save(fig, "ascent.png")
 
 

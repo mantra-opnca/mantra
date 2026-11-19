@@ -370,6 +370,7 @@ validation/identifiability_design/reports/pm_post_fit.report.json
 validation/identifiability_design/reports/pm_pre_fit.report.json
 validation/identifiability_design/reports/two_compartment_probe.report.json
 validation/identifiability_design/reports/two_compartment_probe_lm.report.json
+validation/importance_em/reports/evidence.json
 validation/information/reports/information_metrics.json
 validation/initial_state/reports/adjoint_vs_forward.json
 validation/initial_state/reports/iov_baseline_oracle_comparison.json
@@ -601,6 +602,12 @@ validation/population_prior/reports/study_smoke.json
 validation/population_screening/reports/study_smoke.json
 validation/positive_definiteness/reports/positive_definiteness.json
 validation/positive_definiteness/reports/unit_scaling.json
+validation/posterior_predictive/reports/evidence.json
+validation/posterior_predictive/reports/summaries/conflict_control.json
+validation/posterior_predictive/reports/summaries/new_subjects.json
+validation/posterior_predictive/reports/summaries/sampled_subjects.json
+validation/posterior_sampling/reports/evidence_smoke.json
+validation/posterior_sampling/reports/numpy_gibbs_smoke.json
 validation/profiling/reports/higher_order_dual_scaling.json
 validation/project_example/inputs/base.model.json
 validation/project_example/inputs/legacy/run5.model.json

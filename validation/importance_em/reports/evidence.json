@@ -8,7 +8,7 @@
       "maximum_draws": 4000,
       "tolerance": 0.001
     },
-    "draws_evaluated": 126300,
+    "draws_evaluated": 51560,
     "iterations": [
       {
         "accepted": true,
@@ -235,7 +235,7 @@
         "refusal": null
       },
       {
-        "accepted": true,
+        "accepted": false,
         "ascents": [
           {
             "accepted": false,
@@ -292,51 +292,11 @@
             "lower_bound": -0.00006086711305225694,
             "standard_error": 0.00025155040144250783,
             "upper_bound": 0.0007666600663808356
-          },
-          {
-            "accepted": true,
-            "delta_q": 0.0005648006906872707,
-            "draws_per_subject": 2360,
-            "lower_bound": 0.00011040296393929026,
-            "standard_error": 0.0002762542026869081,
-            "upper_bound": 0.001019198417435251
           }
         ],
         "iteration": 8,
-        "next_draws": 1770,
-        "refusal": null
-      },
-      {
-        "accepted": true,
-        "ascents": [
-          {
-            "accepted": false,
-            "delta_q": 0.00045440653465733845,
-            "draws_per_subject": 1770,
-            "lower_bound": -0.00008798664403075957,
-            "standard_error": 0.0003297516389301878,
-            "upper_bound": 0.0009967997133454366
-          },
-          {
-            "accepted": false,
-            "delta_q": 0.000367609085505133,
-            "draws_per_subject": 2360,
-            "lower_bound": -0.00008783157236691511,
-            "standard_error": 0.0002768882597896992,
-            "upper_bound": 0.0008230497433771812
-          },
-          {
-            "accepted": true,
-            "delta_q": 0.00046775766709396954,
-            "draws_per_subject": 3147,
-            "lower_bound": 0.000017228981246518492,
-            "standard_error": 0.0002739019928358857,
-            "upper_bound": 0.0009182863529414206
-          }
-        ],
-        "iteration": 9,
-        "next_draws": 3383,
-        "refusal": null
+        "next_draws": null,
+        "refusal": "the step's change in Q was not shown positive, and its upper bound 7.6666e-4 is below the tolerance 1.0000e-3: stationary at the last accepted iterate"
       }
     ],
     "starting_draws": 12,

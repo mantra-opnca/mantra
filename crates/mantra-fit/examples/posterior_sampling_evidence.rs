@@ -205,6 +205,7 @@ fn gibbs_run(runs: &[GibbsChainRun], subjects: usize, seconds: f64) -> Value {
                 "chain": run.chain,
                 "failed_proposals": s.failed(),
                 "failures": run.failures.iter().map(|f| format!("{}: {}", f.block, f.message)).collect::<Vec<_>>(),
+                "warmup_failures": run.warmup_failures.iter().map(|f| format!("{}: {}", f.block, f.message)).collect::<Vec<_>>(),
                 "subject_kernels": s.subjects.iter().map(|k| json!({"proposed": k.proposed, "accepted": k.accepted})).collect::<Vec<_>>(),
                 "omega_exact_draws": s.omega_exact_draws,
                 "omega_walk": {"proposed": s.omega_walk.proposed, "accepted": s.omega_walk.accepted},

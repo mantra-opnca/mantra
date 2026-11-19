@@ -1614,7 +1614,7 @@
       ]
     },
     "marginal_random_walk": {
-      "wall_seconds": 4.526004416
+      "wall_seconds": 4.534529458
     },
     "metropolis_gibbs": {
       "chains": [
@@ -1654,7 +1654,8 @@
               "coordinate": "log_SIGMA_ADD",
               "scale": 0.12137982655349819
             }
-          ]
+          ],
+          "warmup_failures": []
         },
         {
           "chain": 1,
@@ -1692,14 +1693,13 @@
               "coordinate": "log_SIGMA_ADD",
               "scale": 0.14044816529303522
             }
-          ]
+          ],
+          "warmup_failures": []
         },
         {
           "chain": 2,
           "failed_proposals": 0,
-          "failures": [
-            "subject s008: numerical failure: initial amount for compartment X must be finite and non-negative; got -2.211030395951596"
-          ],
+          "failures": [],
           "mean": {
             "accepted": 1500,
             "proposed": 1500
@@ -1732,15 +1732,15 @@
               "coordinate": "log_SIGMA_ADD",
               "scale": 0.16558015407471818
             }
+          ],
+          "warmup_failures": [
+            "subject s008: numerical failure: initial amount for compartment X must be finite and non-negative; got -2.211030395951596"
           ]
         },
         {
           "chain": 3,
           "failed_proposals": 0,
-          "failures": [
-            "subject s002: numerical failure: initial amount for compartment X must be finite and non-negative; got -0.2505429422618075",
-            "subject s023: numerical failure: initial amount for compartment X must be finite and non-negative; got -1.5029621412962868"
-          ],
+          "failures": [],
           "mean": {
             "accepted": 1500,
             "proposed": 1500
@@ -1773,6 +1773,10 @@
               "coordinate": "log_SIGMA_ADD",
               "scale": 0.15475927745894805
             }
+          ],
+          "warmup_failures": [
+            "subject s002: numerical failure: initial amount for compartment X must be finite and non-negative; got -0.2505429422618075",
+            "subject s023: numerical failure: initial amount for compartment X must be finite and non-negative; got -1.5029621412962868"
           ]
         }
       ],
@@ -1780,7 +1784,7 @@
         "kind": "value",
         "subject_passes": 1800000
       },
-      "wall_seconds": 10.197084667
+      "wall_seconds": 4.955250125
     },
     "nuts": {
       "chains": [
@@ -1865,7 +1869,7 @@
         "kind": "gradient",
         "subject_passes": 5844960
       },
-      "wall_seconds": 63.834969291
+      "wall_seconds": 27.307504083
     },
     "nuts_settings": {
       "base_window": 25,
