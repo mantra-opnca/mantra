@@ -33,7 +33,8 @@ use mantra_types::{MantraError, Result};
 use std::sync::Arc;
 
 /// The posterior's negative log density at a state, by part (each up to its own constant).
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PotentialParts {
     /// `sum_i obs_i`: the observation terms at `eta_i = B(c) w_i`.
     pub likelihood: f64,
@@ -256,6 +257,15 @@ impl<'a> PosteriorTarget<'a> {
             "posterior potential: subject {} could not be evaluated: {error}",
             self.population.subjects[subject].subject.0
         ))
+    }
+
+    /// Every subject's random effects `eta_i = B(c) w_i` at `state`.
+    pub fn effects_at(&self, state: &[f64]) -> Result<Vec<Vec<f64>>> {
+        let plan = self.plan_at(state)?;
+        let basis = MovingBasis::for_omega(&plan)?;
+        Ok((0..self.subjects())
+            .map(|i| basis.eta(self.latent(state, i)))
+            .collect())
     }
 
     /// The potential at `state`, from value-only evaluations.

@@ -149,6 +149,14 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                 "an expectation-maximization stage scored by an importance estimate, which sums \
                  draws",
             ),
+            (
+                OptimizerKind::Nuts,
+                "a posterior sampler: draws, with no point whose objective is decomposed",
+            ),
+            (
+                OptimizerKind::MetropolisGibbs,
+                "a posterior sampler: draws, with no point whose objective is decomposed",
+            ),
         ],
     )
     .unwrap();

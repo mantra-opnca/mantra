@@ -140,6 +140,9 @@ impl AnyFitConfig {
                     crate::ObjectiveSupport::ImportanceSamplingEm => {
                         "runs the ImportanceSamplingEm stage"
                     }
+                    crate::ObjectiveSupport::BayesianJointContinuous => {
+                        "samples the BayesianJointContinuous posterior"
+                    }
                     _ => "optimizes the FirstOrderGaussianContinuous objective",
                 }
             )));
@@ -376,6 +379,7 @@ fn validate_structured_request(
         || config.saem.is_some()
         || config.importance_sampling.is_some()
         || config.importance_em.is_some()
+        || config.posterior_sampling.is_some()
     {
         return refuse(
             "a recovery-stage policy",

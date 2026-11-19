@@ -1,14 +1,29 @@
-//! Bayesian posterior sampling (issue #304, `docs/extended-inference.md` section 5): the joint
-//! posterior of the population parameters and every subject's random effects under a declared
-//! population prior, sampled by NUTS and by Metropolis-within-Gibbs. Draws, never a point
-//! estimate.
+//! Bayesian posterior sampling (issue #304, `docs/extended-inference.md` section 5,
+//! `docs/posterior-sampling.md`): the joint posterior of the population parameters and every
+//! subject's random effects under a declared population prior, sampled by NUTS and by
+//! Metropolis-within-Gibbs. Draws, never a point estimate.
 //!
 //! [`target`] is the posterior both kernels sample, written on the state a sampler steps in;
 //! [`nuts`] is the no-U-turn kernel over any [`nuts::Potential`], on the non-centred state;
-//! [`gibbs`] is Metropolis-within-Gibbs on the centred one.
+//! [`gibbs`] is Metropolis-within-Gibbs on the centred one. [`fit_posterior_sampling`] is the
+//! stage both optimizers run (`nuts`, `metropolis-gibbs`), with its rules in [`policy`] and its
+//! result in [`result`].
 
+mod fit;
 pub mod gibbs;
 pub mod nuts;
+pub mod policy;
+pub mod result;
 pub mod target;
 
+pub use fit::{fit_posterior_sampling, POSTERIOR_DRAWS_FILENAME};
+pub use policy::{
+    OutputModel, PosteriorSamplingPolicy, QualificationRule, StartPolicy,
+    POSTERIOR_SAMPLING_OBJECTIVE,
+};
+pub use result::{
+    ChainReport, DrawsArtifactRecord, DrawsHeader, NaturalSummary, PosteriorDraw,
+    PosteriorSampleResult, PosteriorSummary, Qualification, SampleCounts, SamplingPriorRecord,
+    StartRecord, WalkScale, POSTERIOR_DRAWS_SCHEMA,
+};
 pub use target::{PosteriorTarget, PotentialParts, PotentialWithGradient};

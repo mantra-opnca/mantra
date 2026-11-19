@@ -88,6 +88,11 @@ pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, S
                  (issue #304)",
                 stage.header.objective_name
             ))),
+            StagePayload::PosteriorSample(_) => Err(invalid(format!(
+                "attempt {attempt_id} is a {} posterior sample: draws, never estimates, so it \
+                 has no marginal fit estimates to transfer (issue #304)",
+                stage.header.objective_name
+            ))),
         },
     }
 }

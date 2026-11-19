@@ -124,6 +124,11 @@ pub fn fit_with_optimizer(
             ("runs the ImportanceSamplingContinuous evaluation", "#54")
         } else if optimizer == OptimizerKind::ImportanceEm {
             ("runs the ImportanceSamplingEm stage", "#304")
+        } else if matches!(
+            optimizer,
+            OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs
+        ) {
+            ("samples the BayesianJointContinuous posterior", "#304")
         } else {
             (
                 "optimizes the FirstOrderGaussianContinuous objective",
@@ -255,7 +260,9 @@ pub fn fit_with_optimizer(
         | OptimizerKind::IterativeTwoStage
         | OptimizerKind::Saem
         | OptimizerKind::ImportanceSampling
-        | OptimizerKind::ImportanceEm => {
+        | OptimizerKind::ImportanceEm
+        | OptimizerKind::Nuts
+        | OptimizerKind::MetropolisGibbs => {
             unreachable!("refused at the top of fit_with_optimizer")
         }
     };

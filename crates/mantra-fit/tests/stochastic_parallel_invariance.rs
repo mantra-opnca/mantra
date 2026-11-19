@@ -1,7 +1,7 @@
 //! Issue #54's parallel-invariance smoke: every stochastic path (the SAEM stage, the Louis
-//! information, the importance-sampling evaluation, importance-sampling EM (issue #304) and a
-//! pipeline of them) gives the same bytes
-//! at 1, 2 and 8 threads, on the failure paths as on the clean ones.
+//! information, the importance-sampling evaluation, importance-sampling EM and the two posterior
+//! samplers (issue #304), and a pipeline of them) gives the same bytes at 1, 2 and 8 threads, on
+//! the failure paths as on the clean ones.
 //!
 //! It is one small test target (a few seconds) so that it can run on every change, and in a CI
 //! job of its own once there is one: `just stochastic-invariance-smoke`. A thread count is
@@ -13,6 +13,8 @@
 #[path = "support/linear_gaussian.rs"]
 mod linear_gaussian;
 use linear_gaussian::{lmm_data, plan, root, Normals, LMM_MODEL, TIMES};
+#[path = "support/linear_gaussian_posterior.rs"]
+mod linear_gaussian_posterior;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::expectation_maximization::{latent_centering, MuDesign};
@@ -475,4 +477,184 @@ fn a_pipeline_of_saem_then_importance_sampling_is_thread_invariant() {
         assert_eq!(result.ran, 2);
         bytes(&result)
     });
+}
+
+fn posterior_rules() -> mantra_fit::PosteriorSamplingPolicy {
+    mantra_fit::PosteriorSamplingPolicy {
+        seed: 304,
+        chains: 2,
+        warmup: 12,
+        draws: 8,
+        retain_latent: true,
+        ..mantra_fit::PosteriorSamplingPolicy::default()
+    }
+}
+
+fn posterior_config(rules: mantra_fit::PosteriorSamplingPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::BayesianJointContinuous,
+        population_prior: Some(Box::new(linear_gaussian_posterior::prior())),
+        posterior_sampling: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+fn posterior_stage(
+    kernel: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    rules: mantra_fit::PosteriorSamplingPolicy,
+) -> mantra_fit::stage::StageResult {
+    mantra_fit::stage::fit_stage(
+        "posterior",
+        kernel,
+        plan,
+        population,
+        policy,
+        &posterior_config(rules),
+    )
+    .unwrap()
+}
+
+const SAMPLERS: [OptimizerKind; 2] = [OptimizerKind::Nuts, OptimizerKind::MetropolisGibbs];
+
+/// Every draw, retained effect, summary and chain statistic of both samplers' stages, each chain on
+/// the chain axis and every potential's subjects inside its worker.
+#[test]
+fn the_posterior_samplers_are_thread_invariant() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    for kernel in SAMPLERS {
+        let one = invariant(|policy| {
+            let result = posterior_stage(kernel, &plan, &population, policy, posterior_rules());
+            assert!(result.posterior_sample().unwrap().draws.is_some());
+            bytes(&result)
+        });
+        let other = bytes(&posterior_stage(
+            kernel,
+            &plan,
+            &population,
+            &threads(1),
+            mantra_fit::PosteriorSamplingPolicy {
+                seed: 7,
+                ..posterior_rules()
+            },
+        ));
+        assert_ne!(one, other, "{kernel:?}");
+    }
+}
+
+/// NUTS from an intercept near zero, with a declared step of 0.5 and no warm-up to shrink it: a
+/// trajectory that crosses an individual intercept below zero, where the model has no prediction,
+/// ends on a failed gradient, and one whose energy error passes the threshold diverges. Both are
+/// counted apart, unqualify the run, and are the same at every thread count.
+#[test]
+fn nuts_divergences_and_failed_gradients_are_counted_the_same_at_every_thread_count() {
+    let plan = with_intercept(0.4);
+    let (_, population) = lmm_data(10);
+    let rules = mantra_fit::PosteriorSamplingPolicy {
+        warmup: 0,
+        nuts: Some(mantra_fit::posterior_sampling::nuts::NutsSettings {
+            initial_step_size: 0.5,
+            ..Default::default()
+        }),
+        ..posterior_rules()
+    };
+    let one = invariant(|policy| {
+        let result = posterior_stage(
+            OptimizerKind::Nuts,
+            &plan,
+            &population,
+            policy,
+            rules.clone(),
+        );
+        let sample = result.posterior_sample().unwrap();
+        assert!(sample.counts.divergences > 0);
+        assert!(sample.counts.failed_transitions > 0);
+        assert!(!sample.qualified());
+        assert!(sample
+            .qualification
+            .reasons
+            .iter()
+            .any(|why| why.contains("numerically failed gradient")));
+        bytes(&result)
+    });
+    assert!(one.contains("initial amount"));
+}
+
+/// Metropolis-within-Gibbs from an intercept near zero: a subject proposal that puts its
+/// individual intercept below zero cannot be evaluated, is rejected, counted and named.
+#[test]
+fn failed_gibbs_proposals_are_counted_the_same_at_every_thread_count() {
+    let plan = with_intercept(0.4);
+    let (_, population) = lmm_data(10);
+    let one = invariant(|policy| {
+        let result = posterior_stage(
+            OptimizerKind::MetropolisGibbs,
+            &plan,
+            &population,
+            policy,
+            posterior_rules(),
+        );
+        let sample = result.posterior_sample().unwrap();
+        assert!(sample.counts.failed_proposals > 0);
+        assert!(!sample.qualified());
+        bytes(&result)
+    });
+    assert!(one.contains("initial amount"));
+}
+
+/// Each sampler's stage interrupted inside its chains (every segment after the second removed)
+/// resumes from its checkpoints to the bytes of a run never checkpointed, at another thread count.
+#[test]
+fn an_interrupted_posterior_stage_resumes_to_the_same_bytes() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    for kernel in SAMPLERS {
+        let root = std::env::temp_dir().join(format!(
+            "mantra-posterior-resume-{}-{}",
+            kernel.name(),
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let run = |policy: &RuntimePolicy, checkpointed: bool| {
+            let work = || posterior_stage(kernel, &plan, &population, policy, posterior_rules());
+            if checkpointed {
+                let store = mantra_jobs::Checkpoint::new(&root, "request").unwrap();
+                mantra_fit::checkpointing::Checkpointing::new(store, 4)
+                    .unwrap()
+                    .install(work)
+            } else {
+                work()
+            }
+        };
+        let plain = bytes(&run(&threads(1), false));
+        assert_eq!(bytes(&run(&threads(2), true)), plain, "{kernel:?}");
+        let mut removed = 0;
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if let Some(k) = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.strip_prefix("segment-"))
+                    .and_then(|rest| rest.strip_suffix(".json"))
+                    .and_then(|k| k.parse::<usize>().ok())
+                {
+                    if k >= 2 {
+                        std::fs::remove_file(&path).unwrap();
+                        removed += 1;
+                    }
+                }
+            }
+        }
+        // 20 transitions per chain in segments of 4: five each, three of them removed per chain.
+        assert_eq!(removed, 6, "{kernel:?}");
+        assert_eq!(bytes(&run(&threads(8), true)), plain, "{kernel:?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

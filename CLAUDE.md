@@ -126,10 +126,23 @@ in `Q` at the same draws, its ratio-estimator standard error, appended draws unt
 positive, the next start sized by their equation 15), `stationary` only on the upper bound below a
 declared tolerance at an iterate with no failed draw; its one objective is the evaluation-only
 estimate at its last iterate on its own streams, the surrogate and its changes reported apart.
-Every stochastic path here is bitwise thread-invariant
-and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`, `just
-stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
-failed and appended draws).
+`BayesianJointContinuous` (issue #304, `docs/posterior-sampling.md`, `docs/extended-inference.md`
+section 5; optimizers `nuts` and `metropolis-gibbs`, `--sampling-request`, `mantra-fit`'s
+`posterior_sampling/`) is the joint posterior of the population parameters and every subject's
+random effects under a required population prior (each natural-measure factor with its Jacobian on
+the chart), sampled by NUTS on the non-centred state (`eta = B(c) w`) or Metropolis-within-Gibbs on
+the centred one (exact inverse-Wishart and mu-shear draws where they exist, walks elsewhere): a
+`StagePayload::PosteriorSample`, never converged or authoritative, with chart and natural summaries
+(natural ones from the mapped draws), rank-normalized R-hat, bulk and tail ESS and MCSEs
+(`mantra_engine::chain_diagnostics`), per-chain statistics, a declared qualification rule (a failed
+gradient or proposal always unqualifies it), and its draws as a `mantra.posterior-draws/v1alpha1`
+NDJSON artifact under the digest the result records (moved out of the result by a bundle writer). Its
+`model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
+every reader of a marginal fit refuses it by name. Every stochastic path here is bitwise
+thread-invariant and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`,
+`just stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
+failed and appended draws, NUTS divergences and failed gradients, failed Gibbs proposals and resumed
+samplers; and the SAEM and sampler stages through the binary).
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

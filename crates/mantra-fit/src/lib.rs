@@ -136,6 +136,10 @@ pub use occasion_uncertainty::{
     OccasionUncertaintyProvenance, OccasionUncertaintyQualification,
     OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA, OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
+pub use posterior_sampling::{
+    fit_posterior_sampling, PosteriorSampleResult, PosteriorSamplingPolicy,
+    POSTERIOR_SAMPLING_OBJECTIVE,
+};
 pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
 #[doc(hidden)]

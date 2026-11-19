@@ -431,6 +431,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..optimizer_config.clone()
     };
+    // Issue #304: two short chains of each posterior sampler under a proper prior on every
+    // coordinate; the row's objective is the posterior mean of the observation term, the same
+    // bits at every thread count.
+    let posterior_prior: mantra_fit::population_prior::PopulationPriorDocument =
+        serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": [
+                {"kind": "scalar", "parameter": "CL", "measure": "natural",
+                 "family": {"kind": "lognormal", "mu": 0.2, "sigma": 0.5}},
+                {"kind": "scalar", "parameter": "V", "measure": "natural",
+                 "family": {"kind": "lognormal", "mu": 2.2, "sigma": 0.5}},
+                {"kind": "scalar", "parameter": "Ka", "measure": "natural",
+                 "family": {"kind": "lognormal", "mu": -0.4, "sigma": 0.5}},
+                {"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "natural",
+                 "family": {"kind": "lognormal", "mu": -3.5, "sigma": 0.8}},
+                {"kind": "scalar", "parameter": "SIGMA_PROP", "measure": "natural",
+                 "family": {"kind": "lognormal", "mu": -2.1, "sigma": 0.8}},
+                {"kind": "inverse_wishart", "block": "IIV",
+                 "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                 "input": {"convention": "mode", "df": 8.0,
+                           "matrix": [[0.1, 0.0, 0.0], [0.0, 0.05, 0.0], [0.0, 0.0, 0.05]]}}
+            ]
+        }))?;
+    let posterior_config = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::BayesianJointContinuous,
+        population_prior: Some(Box::new(posterior_prior)),
+        posterior_sampling: Some(mantra_fit::PosteriorSamplingPolicy {
+            chains: 2,
+            warmup: 10,
+            draws: 10,
+            ..mantra_fit::PosteriorSamplingPolicy::default()
+        }),
+        ..optimizer_config.clone()
+    };
     // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
     // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
     let conditional_gauss_newton_config = FitConfig {
@@ -568,6 +602,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Saem,
         ImportanceSampling,
         ImportanceEm,
+        PosteriorSampling,
     }
 
     let optimizers = [
@@ -656,6 +691,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "importance-em",
             PolicyVariant::ImportanceEm,
         ),
+        // Issue #304: two chains of ten warm-up and ten retained transitions per sampler, the
+        // chains on the chain axis and every potential's subjects inside each chain's worker.
+        (
+            OptimizerKind::Nuts,
+            "nuts",
+            PolicyVariant::PosteriorSampling,
+        ),
+        (
+            OptimizerKind::MetropolisGibbs,
+            "metropolis-gibbs",
+            PolicyVariant::PosteriorSampling,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -684,7 +731,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::IterativeTwoStage
             | PolicyVariant::Saem
             | PolicyVariant::ImportanceSampling
-            | PolicyVariant::ImportanceEm => (&single_policy, &parallel_policy),
+            | PolicyVariant::ImportanceEm
+            | PolicyVariant::PosteriorSampling => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -702,6 +750,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::Saem => &saem_config,
             PolicyVariant::ImportanceSampling => &importance_config,
             PolicyVariant::ImportanceEm => &importance_em_config,
+            PolicyVariant::PosteriorSampling => &posterior_config,
             _ => &optimizer_config,
         };
         // The row's objective at its reported point, under its own objective.

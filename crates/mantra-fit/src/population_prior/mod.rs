@@ -97,6 +97,9 @@ pub(crate) const READERS: &[&str] = &[
     // Importance-sampling EM (issue #304): the same MAP M-step on the weighted draws, the prior's
     // change in the ascent rule, and the final evaluation's added term.
     "fit_importance_em",
+    // The posterior samplers (issue #304): the prior as a density on the chart, each
+    // natural-measure factor with its Jacobian (`sampling.rs`); required, never a MAP term.
+    "fit_posterior_sampling",
 ];
 
 /// Refuses a population prior on an entry point that does not read one.

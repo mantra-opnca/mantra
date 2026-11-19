@@ -76,6 +76,11 @@ pub enum PopulationObjective {
     /// final iterate is scored by the evaluation-only importance estimate. Not another tool's
     /// IMP. Only [`OptimizerKind::ImportanceEm`] runs it.
     ImportanceSamplingEm,
+    /// The joint posterior of the population parameters and every subject's random effects under
+    /// a declared population prior (issue #304, `docs/posterior-sampling.md`), sampled by
+    /// [`OptimizerKind::Nuts`] or [`OptimizerKind::MetropolisGibbs`]: draws, never an estimate.
+    /// Not another tool's BAYES.
+    BayesianJointContinuous,
 }
 
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
@@ -111,7 +116,8 @@ impl PopulationObjective {
             | Self::IterativeTwoStageGaussian
             | Self::StochasticApproximationEm
             | Self::ImportanceSamplingContinuous
-            | Self::ImportanceSamplingEm => None,
+            | Self::ImportanceSamplingEm
+            | Self::BayesianJointContinuous => None,
         }
     }
 
@@ -158,6 +164,11 @@ impl PopulationObjective {
         *self == Self::ImportanceSamplingEm
     }
 
+    /// Whether the objective is the posterior samplers' (issue #304).
+    pub fn is_posterior_sampling(&self) -> bool {
+        *self == Self::BayesianJointContinuous
+    }
+
     /// The objective's name as a result reports it; the marginal integral's is its
     /// approximation's.
     pub fn name(&self, config: &FitConfig) -> String {
@@ -180,6 +191,9 @@ impl PopulationObjective {
                 crate::importance::IMPORTANCE_SAMPLING_OBJECTIVE.into()
             }
             Self::ImportanceSamplingEm => crate::importance_em::IMPORTANCE_EM_OBJECTIVE.into(),
+            Self::BayesianJointContinuous => {
+                crate::posterior_sampling::POSTERIOR_SAMPLING_OBJECTIVE.into()
+            }
         }
     }
 }
@@ -347,6 +361,8 @@ pub(crate) fn validate_population_objective(
     let fits_importance = support == crate::ObjectiveSupport::ImportanceSamplingContinuous;
     let importance_em = config.population_objective.is_importance_em();
     let fits_importance_em = support == crate::ObjectiveSupport::ImportanceSamplingEm;
+    let posterior = config.population_objective.is_posterior_sampling();
+    let fits_posterior = support == crate::ObjectiveSupport::BayesianJointContinuous;
     let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
     let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
@@ -362,6 +378,8 @@ pub(crate) fn validate_population_objective(
                 "the ImportanceSamplingContinuous evaluation"
             } else if fits_importance_em {
                 "the ImportanceSamplingEm stage"
+            } else if fits_posterior {
+                "the BayesianJointContinuous posterior (it samples it)"
             } else {
                 "the subject-marginal integral"
             },
@@ -436,6 +454,28 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
+    if posterior && !fits_posterior {
+        return Err(MantraError::Validation(format!(
+            "{} does not sample the BayesianJointContinuous posterior, which only nuts and \
+             metropolis-gibbs do (issue #304)",
+            optimizer.name()
+        )));
+    }
+    if fits_posterior && !posterior {
+        return Err(MantraError::Validation(format!(
+            "{} samples the BayesianJointContinuous posterior; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             bayesian-joint-continuous`) (issue #304)",
+            optimizer.name()
+        )));
+    }
+    if !posterior && config.posterior_sampling.is_some() {
+        return Err(MantraError::Validation(
+            "posterior_sampling rules are read only by the posterior samplers (nuts, \
+             metropolis-gibbs, issue #304)"
+                .into(),
+        ));
+    }
     if !importance_em && config.importance_em.is_some() {
         return Err(MantraError::Validation(
             "importance_em rules are read only by the importance-sampling EM stage \
@@ -469,7 +509,7 @@ pub(crate) fn validate_population_objective(
                 .into(),
         ));
     }
-    if !first_order && !iterative && !saem && !importance && !importance_em {
+    if !first_order && !iterative && !saem && !importance && !importance_em && !posterior {
         return Ok(());
     }
     let mut ignored = Vec::new();
@@ -509,7 +549,7 @@ pub(crate) fn validate_population_objective(
         }
         _ => {}
     }
-    if (iterative || saem || importance || importance_em)
+    if (iterative || saem || importance || importance_em || posterior)
         && config.stopping.conditional_hessian_stop_below.is_some()
     {
         ignored.push(
@@ -537,6 +577,13 @@ pub(crate) fn validate_population_objective(
                     ignored.join(", ")
                 ),
             }
+        } else if posterior {
+            format!(
+                "the BayesianJointContinuous posterior is sampled by Markov chains, which take no \
+                 metric, marginal approximation or search, so {} would have no effect (issue \
+                 #304)",
+                ignored.join(", ")
+            )
         } else if importance_em {
             format!(
                 "the ImportanceSamplingEm stage samples each subject's conditional distribution \

@@ -58,6 +58,15 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--importance-em-request",
             "crates/mantra-cli/tests/fixtures/probe_importance_em.json",
         ],
+        // And the posterior samplers (issue #304), for two short chains under a proper prior.
+        Ok(OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs) => vec![
+            "--population-objective",
+            "bayesian-joint-continuous",
+            "--population-prior",
+            "crates/mantra-cli/tests/fixtures/probe_population_prior.json",
+            "--sampling-request",
+            "crates/mantra-cli/tests/fixtures/probe_sampling.json",
+        ],
         Ok(OptimizerKind::Saem) => vec![
             "--population-objective",
             "stochastic-approximation-em",

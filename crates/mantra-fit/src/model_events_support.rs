@@ -108,6 +108,14 @@ pub fn check_model_events_fit(
                     .into(),
             ))
         }
+        OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs => {
+            return Err(MantraError::Unsupported(format!(
+                "the `{}` posterior sampler is not defined with model-triggered events (issue \
+                 #304): every state would decide the model's events again, and the posterior \
+                 jumps where a decision changes (docs/model-events.md)",
+                optimizer.name()
+            )))
+        }
         OptimizerKind::Saem => {
             return Err(MantraError::Unsupported(
                 "the `saem` reference stage is not verified with model-triggered events (issue \
@@ -130,7 +138,8 @@ pub fn check_model_events_fit(
         | PopulationObjective::IterativeTwoStageGaussian
         | PopulationObjective::StochasticApproximationEm
         | PopulationObjective::ImportanceSamplingContinuous
-        | PopulationObjective::ImportanceSamplingEm => {}
+        | PopulationObjective::ImportanceSamplingEm
+        | PopulationObjective::BayesianJointContinuous => {}
     }
     // A population search, a population prior and the saddle audit read the objective and its
     // derivatives as any fit does.

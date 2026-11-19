@@ -121,6 +121,9 @@ pub enum StagePayload {
     ImportanceEvaluation(Box<crate::ImportanceEvaluationResult>),
     /// An importance-sampling EM stage (issue #304).
     ImportanceEm(Box<crate::ImportanceEmFitResult>),
+    /// A posterior sample (issue #304): `nuts` or `metropolis-gibbs` draws of the
+    /// `BayesianJointContinuous` posterior, never an estimate.
+    PosteriorSample(Box<crate::PosteriorSampleResult>),
     /// A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level
     /// plan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as
     /// `mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.
@@ -245,6 +248,7 @@ impl StageResult {
             | StagePayload::Saem(_)
             | StagePayload::ImportanceEvaluation(_)
             | StagePayload::ImportanceEm(_)
+            | StagePayload::PosteriorSample(_)
             | StagePayload::StructuredFit(_) => None,
         }
     }
@@ -287,6 +291,23 @@ impl StageResult {
     pub fn importance_evaluation(&self) -> Option<&crate::ImportanceEvaluationResult> {
         match &self.payload {
             StagePayload::ImportanceEvaluation(result) => Some(result),
+            _ => None,
+        }
+    }
+
+    /// The posterior sample this stage is, if it is one.
+    pub fn posterior_sample(&self) -> Option<&crate::PosteriorSampleResult> {
+        match &self.payload {
+            StagePayload::PosteriorSample(sample) => Some(sample),
+            _ => None,
+        }
+    }
+
+    /// The posterior sample this stage is, mutably: a writer takes its draws out to record them
+    /// as an artifact (`PosteriorSampleResult::take_draws_ndjson`).
+    pub fn posterior_sample_mut(&mut self) -> Option<&mut crate::PosteriorSampleResult> {
+        match &mut self.payload {
+            StagePayload::PosteriorSample(sample) => Some(sample),
             _ => None,
         }
     }
@@ -578,6 +599,56 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 }),
             }
         }
+        StagePayload::PosteriorSample(sample) => {
+            let (active, held) = identities(&sample.model, sample.held.as_ref());
+            // In whole-population evaluations: NUTS's leapfrog steps (each a value and gradient
+            // over every subject); Metropolis-within-Gibbs's subject passes over the subjects.
+            let leapfrog_or_passes = (sample.counts.warmup_subject_passes
+                + sample.counts.sampling_subject_passes)
+                / sample.total_subjects.max(1) as u64;
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: sample.objective_name.clone(),
+                population_objective: PopulationObjective::BayesianJointContinuous,
+                optimizer: sample.optimizer.clone(),
+                metric: "none: Markov chains on the joint posterior".into(),
+                model: sample.model.clone(),
+                active,
+                held,
+                source_chart: "the marginal fitters' joint chart (log/identity fixed effects, log \
+                               residual scales, log-Cholesky covariances), with each subject's \
+                               random effects"
+                    .into(),
+                // A sample is never converged; its qualification is in the payload.
+                converged: false,
+                terminal_reason: if sample.qualification.qualified {
+                    "schedule_completed_qualified"
+                } else {
+                    "schedule_completed_unqualified"
+                }
+                .into(),
+                finite_accepted_point: true,
+                standing: StageStanding {
+                    objective: sample.posterior_mean_observation_term,
+                    total_subjects: sample.total_subjects,
+                    failed_subjects: 0,
+                    groups: None,
+                },
+                boundary_diagnostics: sample.boundary_diagnostics.clone(),
+                execution: sample.execution,
+                cost: StageCost {
+                    iterations: sample.counts.chains * (sample.counts.warmup + sample.counts.draws),
+                    objective_evaluations: leapfrog_or_passes,
+                    gradient_evaluations: if sample.counts.cost_kind == "gradient" {
+                        leapfrog_or_passes
+                    } else {
+                        0
+                    },
+                    wall_seconds,
+                },
+                latent_seed: None,
+            }
+        }
         StagePayload::StructuredFit(fit) => structured_header(stage_id, fit, wall_seconds),
     }
 }
@@ -735,6 +806,9 @@ pub fn fit_stage_with(
         }
         ObjectiveSupport::ImportanceSamplingEm => StagePayload::ImportanceEm(Box::new(
             crate::fit_importance_em(initial, population, policy, config)?,
+        )),
+        ObjectiveSupport::BayesianJointContinuous => StagePayload::PosteriorSample(Box::new(
+            crate::fit_posterior_sampling(optimizer, initial, population, policy, config)?,
         )),
     };
     Ok(StageResult::new(

@@ -211,6 +211,162 @@
         }
       ]
     },
+    "ChainReport": {
+      "description": "What one chain did, by sampler; warm-up and sampling apart.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "heuristic_failures": {
+              "description": "Evaluations the step-size heuristic could not make, by reason.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "inverse_metric": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kernel": {
+              "const": "nuts",
+              "type": "string"
+            },
+            "sampling": {
+              "$ref": "#/$defs/ChainSummary"
+            },
+            "step_size": {
+              "description": "The step size and inverse metric diagonal the warm-up ended with.",
+              "format": "double",
+              "type": "number"
+            },
+            "warmup": {
+              "$ref": "#/$defs/ChainSummary"
+            }
+          },
+          "required": [
+            "kernel",
+            "chain",
+            "warmup",
+            "sampling",
+            "step_size",
+            "inverse_metric",
+            "heuristic_failures"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "failures": {
+              "description": "The first failure of each block and subject, every phase.",
+              "items": {
+                "$ref": "#/$defs/GibbsFailure"
+              },
+              "type": "array"
+            },
+            "kernel": {
+              "const": "metropolis_gibbs",
+              "type": "string"
+            },
+            "sampling": {
+              "$ref": "#/$defs/GibbsCounts"
+            },
+            "walk_scales": {
+              "items": {
+                "$ref": "#/$defs/WalkScale"
+              },
+              "type": "array"
+            },
+            "warmup": {
+              "$ref": "#/$defs/GibbsCounts"
+            }
+          },
+          "required": [
+            "kernel",
+            "chain",
+            "warmup",
+            "sampling",
+            "walk_scales",
+            "failures"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ChainSummary": {
+      "description": "What a phase of one chain did, counted over its transitions.",
+      "properties": {
+        "divergences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "e_bfmi": {
+          "description": "The energy Bayesian fraction of missing information, where there are two transitions or\nmore and the energies vary.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failures": {
+          "description": "Transitions whose trajectory ended on a failed evaluation, by reason (sorted by reason).",
+          "items": {
+            "$ref": "#/$defs/FailureCount"
+          },
+          "type": "array"
+        },
+        "leapfrog_steps": {
+          "description": "Every leapfrog step taken, each one gradient evaluation.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean_accept_stat": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean_depth": {
+          "format": "double",
+          "type": "number"
+        },
+        "saturations": {
+          "description": "Transitions that reached the largest depth without a U-turn.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transitions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "transitions",
+        "divergences",
+        "failures",
+        "saturations",
+        "mean_accept_stat",
+        "mean_depth",
+        "leapfrog_steps"
+      ],
+      "type": "object"
+    },
     "ConditionalCurvature": {
       "description": "Which conditional curvature the E-step's covariance is the inverse of.",
       "oneOf": [
@@ -404,6 +560,77 @@
       "required": [
         "coordinate",
         "value"
+      ],
+      "type": "object"
+    },
+    "DrawsArtifactRecord": {
+      "additionalProperties": false,
+      "description": "Where the draws are, and their digest: the SHA-256 of the artifact's bytes.",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "header": {
+          "$ref": "#/$defs/DrawsHeader"
+        },
+        "rows": {
+          "description": "Draw lines after the header.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "header",
+        "rows",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "DrawsHeader": {
+      "additionalProperties": false,
+      "description": "The draws artifact's first line.",
+      "properties": {
+        "effects": {
+          "description": "The random effects each subject's `eta` lists, where they are retained.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The population chart coordinates each draw's `population` lists.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "subjects": {
+          "description": "The subjects each draw's `eta` lists, in order, where they are retained.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "objective",
+        "optimizer",
+        "parameters"
       ],
       "type": "object"
     },
@@ -672,6 +899,23 @@
           "type": "string"
         }
       ]
+    },
+    "FailureCount": {
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "transitions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "transitions"
+      ],
+      "type": "object"
     },
     "FirstOrderBlock": {
       "description": "A coordinate block of the objective's layout.",
@@ -1890,6 +2134,94 @@
         "smallest_prior_whitened_eigenvalue",
         "widest_direction"
       ],
+      "type": "object"
+    },
+    "GibbsCounts": {
+      "additionalProperties": false,
+      "description": "What the population blocks proposed, and the inverse-Wishart draws.",
+      "properties": {
+        "mean": {
+          "$ref": "#/$defs/KernelCounts",
+          "description": "The mu-referenced coefficients' move."
+        },
+        "omega_exact_draws": {
+          "description": "Exact conjugate draws of an inverse-Wishart unit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "omega_walk": {
+          "$ref": "#/$defs/KernelCounts",
+          "description": "The random walk on Omega coordinates no exact draw covers."
+        },
+        "subjects": {
+          "description": "Each subject kernel, summed over subjects, in `conditional_sampler::KERNELS`' order.",
+          "items": {
+            "$ref": "#/$defs/KernelCounts"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "walk": {
+          "$ref": "#/$defs/KernelCounts",
+          "description": "The random walk on every other population coordinate."
+        }
+      },
+      "required": [
+        "subjects",
+        "omega_exact_draws",
+        "omega_walk",
+        "mean",
+        "walk"
+      ],
+      "type": "object"
+    },
+    "GibbsFailure": {
+      "additionalProperties": false,
+      "description": "The first failure of each block, by block.",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "message"
+      ],
+      "type": "object"
+    },
+    "GibbsSettings": {
+      "additionalProperties": false,
+      "description": "How a Metropolis-within-Gibbs run sweeps.",
+      "properties": {
+        "initial_walk_scale": {
+          "default": 0.1,
+          "description": "A population random walk's starting scale, in chart units.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject_sweep": {
+          "$ref": "#/$defs/SweepSettings",
+          "default": {
+            "acceptance_target": 0.4,
+            "adapt": false,
+            "coordinate_walk": 2,
+            "prior_independence": 2,
+            "random_walk": 2
+          },
+          "description": "Each subject's sweep of its conditional chain. It adapts during the warm-up only, whatever\nits own `adapt` says."
+        },
+        "walk_acceptance_target": {
+          "default": 0.44,
+          "description": "The acceptance rate a population random walk's scale adapts toward (0.44, the\none-dimensional Gaussian optimum).",
+          "format": "double",
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "GridFactor": {
@@ -4475,6 +4807,27 @@
         }
       ]
     },
+    "NaturalSummary": {
+      "additionalProperties": false,
+      "description": "A natural-scale parameter's draws summarized: computed from the draws mapped one by one, so a\nmean is the mean of the natural values, never the chart mean mapped.",
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/NaturalParameterKind"
+        },
+        "summary": {
+          "$ref": "#/$defs/PosteriorSummary"
+        }
+      },
+      "required": [
+        "kind",
+        "chart",
+        "summary"
+      ],
+      "type": "object"
+    },
     "NormalDispersion": {
       "description": "Exactly one dispersion of a normal factor.",
       "oneOf": [
@@ -4770,6 +5123,73 @@
         }
       ]
     },
+    "NutsSettings": {
+      "additionalProperties": false,
+      "description": "NUTS's declared settings (Stan's defaults).",
+      "properties": {
+        "base_window": {
+          "default": 25,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gamma": {
+          "default": 0.05,
+          "description": "Dual averaging's `gamma`, `t0` and `kappa`.",
+          "format": "double",
+          "type": "number"
+        },
+        "init_buffer": {
+          "default": 75,
+          "description": "Windowed adaptation: the warm-up's fast initial buffer, first slow window and fast\nterminal buffer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "initial_step_size": {
+          "default": 1.0,
+          "description": "The step size the heuristic starts from.",
+          "format": "double",
+          "type": "number"
+        },
+        "kappa": {
+          "default": 0.75,
+          "format": "double",
+          "type": "number"
+        },
+        "max_depth": {
+          "default": 10,
+          "description": "The largest tree depth: at most `2^max_depth - 1` leapfrog steps per transition.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_energy_error": {
+          "default": 1000.0,
+          "description": "An energy error above this ends the trajectory as a divergence.",
+          "format": "double",
+          "type": "number"
+        },
+        "t0": {
+          "default": 10.0,
+          "format": "double",
+          "type": "number"
+        },
+        "target_acceptance": {
+          "default": 0.8,
+          "description": "The dual-averaging target of the mean acceptance statistic.",
+          "format": "double",
+          "type": "number"
+        },
+        "term_buffer": {
+          "default": 50,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ObjectiveScale": {
       "additionalProperties": false,
       "description": "The canonical scale names of a decomposition.",
@@ -4788,6 +5208,26 @@
         "ofv"
       ],
       "type": "object"
+    },
+    "OutputModel": {
+      "description": "What the stage reports as its model, the point a following pipeline stage starts from. A\nposterior sample has no point estimate: a summary enters a later stage only where it is\ndeclared here, and the result names it as one.",
+      "oneOf": [
+        {
+          "const": "start",
+          "description": "The stage's own starting point.",
+          "type": "string"
+        },
+        {
+          "const": "posterior_mean",
+          "description": "Each chart coordinate's posterior mean over the retained draws of every chain.",
+          "type": "string"
+        },
+        {
+          "const": "posterior_median",
+          "description": "Each chart coordinate's posterior median over the retained draws of every chain.",
+          "type": "string"
+        }
+      ]
     },
     "ParameterDerivation": {
       "description": "Whether a natural parameter is independently estimated, or derived from another declared\nparameter via covariance replication (issues #98/#186's \"same\" convenience). Always\nserialized — never omitted, so a tied parameter's value/uncertainty is reported as an honest,\nexact copy of its source's rather than silently hidden or fabricated as independent.",
@@ -5340,6 +5780,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The joint posterior of the population parameters and every subject's random effects under\na declared population prior (issue #304, `docs/posterior-sampling.md`), sampled by\n[`OptimizerKind::Nuts`] or [`OptimizerKind::MetropolisGibbs`]: draws, never an estimate.\nNot another tool's BAYES.",
+          "properties": {
+            "kind": {
+              "const": "bayesian_joint_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5785,6 +6239,53 @@
       ],
       "type": "object"
     },
+    "PosteriorDraw": {
+      "additionalProperties": false,
+      "description": "One retained draw: its population chart coordinates (in `parameters`' order), the parts of the\npotential there, and, where retained, every subject's random effects `eta`.",
+      "properties": {
+        "chain": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "draw": {
+          "description": "The draw's index among its chain's retained draws.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eta": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "log_density": {
+          "$ref": "#/$defs/PotentialParts"
+        },
+        "population": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chain",
+        "draw",
+        "population",
+        "log_density"
+      ],
+      "type": "object"
+    },
     "PosteriorLocalReport": {
       "additionalProperties": false,
       "properties": {
@@ -5822,6 +6323,362 @@
         "effective_relative_ridge",
         "coordinate_matrix_summary",
         "natural_matrix_summary"
+      ],
+      "type": "object"
+    },
+    "PosteriorSampleResult": {
+      "additionalProperties": false,
+      "description": "A posterior-sampling stage's result. A sample is never `converged`: its `qualification` says\nwhether it met the declared rule.",
+      "properties": {
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "chains": {
+          "items": {
+            "$ref": "#/$defs/ChainReport"
+          },
+          "type": "array"
+        },
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/PosteriorSummary"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/SampleCounts"
+        },
+        "draws": {
+          "description": "The retained draws, as the artifact lists them. A writer that records the artifact takes\nthem out (`take_draws_ndjson`); a result read back from one has none.",
+          "items": {
+            "$ref": "#/$defs/PosteriorDraw"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "draws_artifact": {
+          "$ref": "#/$defs/DrawsArtifactRecord"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "log_density": {
+          "description": "The potential's parts over the retained draws (`likelihood`, `latent`, `prior`,\n`jacobian`, `total`).",
+          "items": {
+            "$ref": "#/$defs/PosteriorSummary"
+          },
+          "type": "array"
+        },
+        "model": {
+          "description": "The model `output_model` names: the start, or a declared posterior summary."
+        },
+        "natural": {
+          "items": {
+            "$ref": "#/$defs/NaturalSummary"
+          },
+          "type": "array"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "output_model": {
+          "$ref": "#/$defs/OutputModel"
+        },
+        "parameters": {
+          "description": "The population chart coordinates, in the closures' theta order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "population_prior": {
+          "$ref": "#/$defs/SamplingPriorRecord"
+        },
+        "posterior_mean_observation_term": {
+          "description": "The posterior mean of the observation term, `E[sum_i obs_i]` (half the posterior mean\ndeviance up to a constant): what a stage header reports as this stage's objective. It\ncompares with no other stage's.",
+          "format": "double",
+          "type": "number"
+        },
+        "qualification": {
+          "$ref": "#/$defs/Qualification"
+        },
+        "rules": {
+          "$ref": "#/$defs/PosteriorSamplingPolicy",
+          "description": "The rules the run read, every kernel setting filled in."
+        },
+        "start": {
+          "$ref": "#/$defs/StartRecord"
+        },
+        "state": {
+          "description": "The state the sampler steps in.",
+          "type": "string"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "objective_name",
+        "optimizer",
+        "state",
+        "rules",
+        "model",
+        "output_model",
+        "parameters",
+        "coordinates",
+        "natural",
+        "log_density",
+        "chains",
+        "counts",
+        "qualification",
+        "start",
+        "total_subjects",
+        "posterior_mean_observation_term",
+        "boundary_diagnostics",
+        "draws_artifact",
+        "population_prior"
+      ],
+      "type": "object"
+    },
+    "PosteriorSamplingPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of a posterior-sampling stage. Every field has a default, so a request may\nname only what it changes.",
+      "properties": {
+        "chains": {
+          "default": 4,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "draws": {
+          "default": 1000,
+          "description": "Retained transitions per chain.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metropolis_gibbs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GibbsSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`metropolis-gibbs`'s settings; refused for `nuts`."
+        },
+        "nuts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NutsSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`nuts`'s settings; refused for `metropolis-gibbs`. Absent, Stan's defaults."
+        },
+        "output_model": {
+          "$ref": "#/$defs/OutputModel",
+          "default": "start"
+        },
+        "qualification": {
+          "$ref": "#/$defs/QualificationRule",
+          "default": {
+            "maximum_divergences": 0,
+            "maximum_r_hat": 1.01,
+            "minimum_ess_per_chain": 100.0
+          }
+        },
+        "retain_latent": {
+          "default": false,
+          "description": "Whether every retained draw keeps each subject's random effects (in the draws artifact).",
+          "type": "boolean"
+        },
+        "seed": {
+          "default": 20261304,
+          "description": "The master seed of every chain's streams.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "$ref": "#/$defs/StartPolicy",
+          "default": {
+            "jitter": 0.2,
+            "kind": "package"
+          }
+        },
+        "warmup": {
+          "default": 1000,
+          "description": "Warm-up transitions per chain: adapted, identified, and kept out of every summary.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "PosteriorSummary": {
+      "additionalProperties": false,
+      "description": "One quantity's retained draws, chain by chain, summarized (Vehtari et al. 2021). Every\ndiagnostic is `None` where it is undefined (a constant chain, too few draws).",
+      "properties": {
+        "draws": {
+          "description": "Retained draws over every chain.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ess_bulk": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ess_tail": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mcse_mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mcse_q05": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mcse_q50": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mcse_q95": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mcse_sd": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "q05": {
+          "format": "double",
+          "type": "number"
+        },
+        "q50": {
+          "format": "double",
+          "type": "number"
+        },
+        "q95": {
+          "format": "double",
+          "type": "number"
+        },
+        "r_hat": {
+          "description": "Rank-normalized split R-hat, the larger of the bulk's and the folded draws'.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "mean",
+        "sd",
+        "q05",
+        "q50",
+        "q95",
+        "draws"
+      ],
+      "type": "object"
+    },
+    "PotentialParts": {
+      "additionalProperties": false,
+      "description": "The posterior's negative log density at a state, by part (each up to its own constant).",
+      "properties": {
+        "jacobian": {
+          "description": "`-sum ln|det dv/dc|` over the natural-measure factors.",
+          "format": "double",
+          "type": "number"
+        },
+        "latent": {
+          "description": "`sum_i 1/2 w_i'w_i`: the latent vectors' standard normal density. On the centred state\n(Metropolis-within-Gibbs), the effects' Gaussian density\n`sum_i 1/2 eta_i' Omega^-1 eta_i + (N/2) ln|Omega|` instead.",
+          "format": "double",
+          "type": "number"
+        },
+        "likelihood": {
+          "description": "`sum_i obs_i`: the observation terms at `eta_i = B(c) w_i`.",
+          "format": "double",
+          "type": "number"
+        },
+        "prior": {
+          "description": "Each prior factor's own `-ln pi_f` at its values: the MAP fit's prior term.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "likelihood",
+        "latent",
+        "prior",
+        "jacobian"
       ],
       "type": "object"
     },
@@ -6156,6 +7013,51 @@
           "type": "object"
         }
       ]
+    },
+    "Qualification": {
+      "additionalProperties": false,
+      "description": "Whether the run met its declared rule, and every reason it did not.",
+      "properties": {
+        "qualified": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "qualified"
+      ],
+      "type": "object"
+    },
+    "QualificationRule": {
+      "additionalProperties": false,
+      "description": "When a run is qualified (Vehtari et al. 2021; `docs/extended-inference.md` section 5,\n\"Diagnostics and qualification\"). A failed gradient or proposal always unqualifies it.",
+      "properties": {
+        "maximum_divergences": {
+          "default": 0,
+          "description": "The most divergent transitions after warm-up (NUTS).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_r_hat": {
+          "default": 1.01,
+          "description": "The largest rank-normalized R-hat of a population coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "minimum_ess_per_chain": {
+          "default": 100.0,
+          "description": "The smallest bulk and tail effective sample size of a population coordinate, per chain.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "QuantileValue": {
       "additionalProperties": false,
@@ -6832,6 +7734,108 @@
           "type": "string"
         }
       ]
+    },
+    "SampleCounts": {
+      "additionalProperties": false,
+      "description": "The run's totals over every chain.",
+      "properties": {
+        "chains": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost_kind": {
+          "description": "`gradient` (NUTS: every subject's term and gradient per leapfrog step) or `value`\n(Metropolis-within-Gibbs: one subject per subject proposal, every subject per population\nproposal).",
+          "type": "string"
+        },
+        "divergences": {
+          "description": "Divergent transitions after warm-up (NUTS).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "draws": {
+          "description": "Per chain.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_proposals": {
+          "description": "Proposals a numerically failed evaluation rejected (Metropolis-within-Gibbs), every phase.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_transitions": {
+          "description": "Transitions a numerically failed gradient ended (NUTS), every phase.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sampling_subject_passes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "saturations": {
+          "description": "Transitions that reached the largest tree depth after warm-up (NUTS).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warmup": {
+          "description": "Per chain.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warmup_divergences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warmup_subject_passes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chains",
+        "warmup",
+        "draws",
+        "divergences",
+        "warmup_divergences",
+        "failed_transitions",
+        "failed_proposals",
+        "saturations",
+        "cost_kind",
+        "warmup_subject_passes",
+        "sampling_subject_passes"
+      ],
+      "type": "object"
+    },
+    "SamplingPriorRecord": {
+      "additionalProperties": false,
+      "description": "The declared population prior the posterior is under: its declaration and digest. Unlike a MAP\nfit's record, it names no minimized objective.",
+      "properties": {
+        "declaration": {
+          "$ref": "#/$defs/PopulationPriorDocument"
+        },
+        "digest": {
+          "description": "The canonical SHA-256 of `declaration`.",
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "digest",
+        "declaration"
+      ],
+      "type": "object"
     },
     "ScalarFamily": {
       "description": "A scalar factor's family, with Stan's parameter names (`docs/likelihood-library.md`).",
@@ -7531,6 +8535,23 @@
           "type": "object"
         },
         {
+          "description": "A posterior sample (issue #304): `nuts` or `metropolis-gibbs` draws of the\n`BayesianJointContinuous` posterior, never an estimate.",
+          "properties": {
+            "kind": {
+              "const": "posterior_sample",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/PosteriorSampleResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
           "description": "A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level\nplan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as\n`mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.",
           "properties": {
             "kind": {
@@ -7612,6 +8633,70 @@
         "objective",
         "total_subjects",
         "failed_subjects"
+      ],
+      "type": "object"
+    },
+    "StartPolicy": {
+      "description": "Where each chain starts.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The package's point, every subject's random effects at its conditional mode there (one\nproduction Laplace evaluation), each chain's population coordinates moved by a uniform\ndraw in `[-jitter, jitter]` chart units on a stream keyed by the chain. A subject with no\nmode starts at its prior mean and is named.",
+          "properties": {
+            "jitter": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "package",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "jitter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A draw of the population prior per chain (the prior-predictive draws, keyed by the chain),\nevery subject's random effects at the prior mean. The prior must be proper.",
+          "properties": {
+            "kind": {
+              "const": "prior",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StartRecord": {
+      "additionalProperties": false,
+      "description": "Where the chains started.",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/StartPolicy"
+        },
+        "prior_rejections": {
+          "description": "Prior draws rejected by a truncation or a domain (`prior` starts).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects_at_prior_mean": {
+          "description": "Subjects the package evaluation had no conditional mode for, started at the prior mean.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "policy"
       ],
       "type": "object"
     },
@@ -7729,6 +8814,47 @@
         "subject",
         "stage",
         "message"
+      ],
+      "type": "object"
+    },
+    "SweepSettings": {
+      "additionalProperties": false,
+      "description": "How one sweep runs.",
+      "properties": {
+        "acceptance_target": {
+          "description": "The acceptance rate a random-walk scale is adapted toward.",
+          "format": "double",
+          "type": "number"
+        },
+        "adapt": {
+          "description": "Whether this sweep adapts the random-walk scales.",
+          "type": "boolean"
+        },
+        "coordinate_walk": {
+          "description": "Passes of the coordinate-wise random walk per sweep (one proposal per coordinate each).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prior_independence": {
+          "description": "Proposals of the prior-independence kernel per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_walk": {
+          "description": "Proposals of the full-vector random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prior_independence",
+        "random_walk",
+        "coordinate_walk",
+        "acceptance_target",
+        "adapt"
       ],
       "type": "object"
     },
@@ -8066,6 +9192,24 @@
       "required": [
         "unit",
         "decomposition"
+      ],
+      "type": "object"
+    },
+    "WalkScale": {
+      "additionalProperties": false,
+      "description": "A walked coordinate's adapted scale.",
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "scale"
       ],
       "type": "object"
     },

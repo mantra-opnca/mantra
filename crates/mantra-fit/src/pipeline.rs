@@ -232,6 +232,9 @@ pub fn validate_stage_for(
                  conditional distribution and updates Omega alone"
                     .to_string()
             }
+            crate::ObjectiveSupport::BayesianJointContinuous => {
+                "the posterior samplers' target is the single-level joint posterior".to_string()
+            }
         };
         return Err(MantraError::Unsupported(format!(
             "stage `{stage_id}`: {} is not defined for {} plans: {why} (issue #315)",

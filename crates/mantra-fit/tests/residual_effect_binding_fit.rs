@@ -99,6 +99,14 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 OptimizerKind::ImportanceEm,
                 "an EM stage whose shared M-step refuses residual-effect bindings (issue #304)",
             ),
+            (
+                OptimizerKind::Nuts,
+                "a posterior sampler whose target refuses residual-effect bindings (issue #304)",
+            ),
+            (
+                OptimizerKind::MetropolisGibbs,
+                "a posterior sampler whose target refuses residual-effect bindings (issue #304)",
+            ),
         ],
     )
     .expect("every optimizer is covered");

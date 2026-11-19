@@ -1,0 +1,590 @@
+//! The posterior-sampling stage (issue #304, `docs/posterior-sampling.md`): `nuts` and
+//! `metropolis-gibbs` on the joint posterior under a declared population prior, each chain on its
+//! own keyed streams on the chain axis, summarized on the chart and the natural scale, with every
+//! retained draw in an NDJSON artifact.
+
+use std::sync::Arc;
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::rng::KeyedRng;
+use mantra_exec::Axis;
+use mantra_information::MovingBasis;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+
+use super::gibbs::{run_gibbs_chains, GibbsChainRun, GibbsStart};
+use super::nuts::{run_chains, ChainRun, ChainSchedule};
+use super::policy::{
+    OutputModel, PosteriorSamplingPolicy, StartPolicy, POSTERIOR_SAMPLING_OBJECTIVE,
+};
+use super::result::{
+    draws_ndjson, sha256_hex, ChainReport, DrawsArtifactRecord, DrawsHeader, NaturalSummary,
+    PosteriorDraw, PosteriorSampleResult, PosteriorSummary, Qualification, SampleCounts,
+    SamplingPriorRecord, StartRecord, WalkScale, POSTERIOR_DRAWS_SCHEMA,
+};
+use super::target::{PosteriorTarget, PotentialParts};
+use crate::geometric_uncertainty::{
+    apply_coordinates_of, natural_parameter_descriptors_of, parameter_point_at_of,
+};
+use crate::population_prior::ResolvedPopulationPrior;
+use crate::{FitConfig, OptimizerKind};
+
+const ENTRY_POINT: &str = "fit_posterior_sampling";
+
+/// The artifact's file name in a run bundle.
+pub const POSTERIOR_DRAWS_FILENAME: &str = "posterior-draws.ndjson";
+
+/// E-BFMI below this is flagged (Betancourt 2016).
+const E_BFMI_FLAG: f64 = 0.3;
+
+/// Samples the joint posterior of `initial` on `population` under `config`'s population prior with
+/// `kernel` (`nuts` or `metropolis-gibbs`), by `config.posterior_sampling`'s rules.
+pub fn fit_posterior_sampling(
+    kernel: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<PosteriorSampleResult> {
+    if !matches!(kernel, OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs) {
+        return Err(MantraError::Validation(format!(
+            "{} is not a posterior sampler (nuts, metropolis-gibbs)",
+            kernel.name()
+        )));
+    }
+    crate::population_prior::require_read_by(config, ENTRY_POINT)?;
+    crate::model_events_support::check_model_events_fit_on(kernel, initial, config, ENTRY_POINT)?;
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+        fit_in_region(kernel, initial, population, policy, config)
+    })?
+}
+
+fn fit_in_region(
+    kernel: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<PosteriorSampleResult> {
+    let name = kernel.name();
+    crate::first_order::validate_population_objective(kernel, config)?;
+    policy.generic_ode_solver.tolerances.validate()?;
+    let Some(document) = &config.population_prior else {
+        return Err(MantraError::Unsupported(format!(
+            "{name} samples the posterior under a declared population prior, and none was given \
+             (`mantra fit --population-prior`, FitConfig::population_prior; \
+             docs/posterior-sampling.md)"
+        )));
+    };
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    let plan = bound.as_ref();
+    crate::catalog::validate_plan_structure(plan, ENTRY_POINT)?;
+    let mut rules = config.posterior_sampling.clone().unwrap_or_default();
+    rules.validate_for(name)?;
+    let target = PosteriorTarget::new(plan, population, policy, document, name)?;
+    let resolved = Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
+    let (starts, start) = starts(&target, plan, population, policy, &rules, &resolved)?;
+    let schedule = ChainSchedule {
+        seed: rules.seed,
+        run: format!("{name}/v1"),
+        warmup: rules.warmup,
+        draws: rules.draws,
+    };
+    let threads = policy.num_threads;
+    let n = population.subjects.len() as u64;
+    let p = target.population_dimension();
+    let (rows, chains, counts, mut reasons, mut diagnostics) = match kernel {
+        OptimizerKind::Nuts => {
+            let settings = rules.nuts_settings();
+            rules.nuts = Some(settings.clone());
+            let runs = run_chains(&target, &settings, &schedule, &starts, threads)?;
+            let rows = nuts_rows(&target, &runs, rules.retain_latent, threads)?;
+            let (chains, counts, reasons, diagnostics) = nuts_report(&runs, &rules, n);
+            (rows, chains, counts, reasons, diagnostics)
+        }
+        _ => {
+            let settings = rules.gibbs_settings();
+            rules.metropolis_gibbs = Some(settings.clone());
+            let gibbs_starts = starts
+                .iter()
+                .map(|state| GibbsStart::of_state(&target, state))
+                .collect::<Result<Vec<_>>>()?;
+            let runs = run_gibbs_chains(
+                &target,
+                &settings,
+                &schedule,
+                &gibbs_starts,
+                rules.retain_latent,
+                threads,
+            )?;
+            let rows = gibbs_rows(&target, &runs, threads)?;
+            let (chains, counts, reasons, diagnostics) = gibbs_report(&runs, &rules, n);
+            (rows, chains, counts, reasons, diagnostics)
+        }
+    };
+
+    // Summaries: each chain's retained draws, chain by chain.
+    let by_chain = |value: &dyn Fn(&Row) -> f64| -> Vec<Vec<f64>> {
+        rows.iter()
+            .map(|chain| chain.iter().map(value).collect())
+            .collect()
+    };
+    let labels = target.labels();
+    let coordinates = (0..p)
+        .map(|j| PosteriorSummary::of(labels[j].clone(), &by_chain(&|row| row.draw.population[j])))
+        .collect::<Result<Vec<_>>>()?;
+    let descriptors = natural_parameter_descriptors_of(plan)?;
+    let natural = descriptors
+        .iter()
+        .enumerate()
+        .map(|(k, descriptor)| {
+            Ok(NaturalSummary {
+                kind: descriptor.kind,
+                chart: descriptor.chart.clone(),
+                summary: PosteriorSummary::of(
+                    descriptor.parameter.clone(),
+                    &by_chain(&|row| row.natural[k]),
+                )?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    type Part = fn(&PotentialParts) -> f64;
+    let parts: [(&str, Part); 5] = [
+        ("likelihood", |parts| parts.likelihood),
+        ("latent", |parts| parts.latent),
+        ("prior", |parts| parts.prior),
+        ("jacobian", |parts| parts.jacobian),
+        ("total", PotentialParts::total),
+    ];
+    let log_density = parts
+        .iter()
+        .map(|(part, read)| {
+            PosteriorSummary::of(*part, &by_chain(&|row| read(&row.draw.log_density)))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let posterior_mean_observation_term = log_density[0].mean;
+
+    let rule = rules.qualification;
+    let minimum_ess = rule.minimum_ess_per_chain * rules.chains as f64;
+    for summary in &coordinates {
+        match summary.r_hat {
+            Some(r) if r <= rule.maximum_r_hat => {}
+            Some(r) => reasons.push(format!(
+                "R-hat of {} is {r:.4}, above {}",
+                summary.name, rule.maximum_r_hat
+            )),
+            None => reasons.push(format!("R-hat of {} is undefined", summary.name)),
+        }
+        for (what, ess) in [("bulk", summary.ess_bulk), ("tail", summary.ess_tail)] {
+            match ess {
+                Some(e) if e >= minimum_ess => {}
+                Some(e) => reasons.push(format!(
+                    "{what} ESS of {} is {e:.1}, below {minimum_ess} ({} per chain)",
+                    summary.name, rule.minimum_ess_per_chain
+                )),
+                None => reasons.push(format!("{what} ESS of {} is undefined", summary.name)),
+            }
+        }
+    }
+
+    let output_model = rules.output_model;
+    let model = match output_model {
+        OutputModel::Start => plan.model.clone(),
+        OutputModel::PosteriorMean | OutputModel::PosteriorMedian => {
+            let point: Vec<f64> = coordinates
+                .iter()
+                .map(|s| {
+                    if output_model == OutputModel::PosteriorMean {
+                        s.mean
+                    } else {
+                        s.q50
+                    }
+                })
+                .collect();
+            diagnostics.push(format!(
+                "the output model is the {} of each chart coordinate over the retained draws, \
+                 declared as a summary: not an estimate, and not a point of highest density",
+                output_model.name().replace('_', " ")
+            ));
+            apply_coordinates_of(plan, &point)?.model.clone()
+        }
+    };
+    if !start.subjects_at_prior_mean.is_empty() {
+        diagnostics.push(format!(
+            "{} subjects had no conditional mode at the package point and started at their \
+             prior mean",
+            start.subjects_at_prior_mean.len()
+        ));
+    }
+
+    let retained = rules.retain_latent;
+    let header = DrawsHeader {
+        schema_version: POSTERIOR_DRAWS_SCHEMA.into(),
+        objective: POSTERIOR_SAMPLING_OBJECTIVE.into(),
+        optimizer: name.into(),
+        parameters: labels.to_vec(),
+        effects: if retained {
+            plan.eta_ids.iter().map(|id| id.0.clone()).collect()
+        } else {
+            Vec::new()
+        },
+        subjects: if retained {
+            population
+                .subjects
+                .iter()
+                .map(|s| s.subject.clone())
+                .collect()
+        } else {
+            Vec::new()
+        },
+    };
+    let draws: Vec<PosteriorDraw> = rows.into_iter().flatten().map(|row| row.draw).collect();
+    let text = draws_ndjson(&header, &draws)?;
+    let draws_artifact = DrawsArtifactRecord {
+        filename: POSTERIOR_DRAWS_FILENAME.into(),
+        header,
+        rows: draws.len(),
+        sha256: sha256_hex(text.as_bytes()),
+    };
+
+    Ok(PosteriorSampleResult {
+        objective_name: POSTERIOR_SAMPLING_OBJECTIVE.into(),
+        optimizer: name.into(),
+        state: match kernel {
+            OptimizerKind::Nuts => {
+                "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), \
+                 eta_i = B(c) w_i"
+            }
+            _ => "centred: population chart coordinates c and each subject's eta_i",
+        }
+        .into(),
+        output_model,
+        model,
+        parameters: labels.to_vec(),
+        coordinates,
+        natural,
+        log_density,
+        chains,
+        counts,
+        qualification: Qualification {
+            qualified: reasons.is_empty(),
+            reasons,
+        },
+        start,
+        total_subjects: population.subjects.len(),
+        posterior_mean_observation_term,
+        boundary_diagnostics: diagnostics,
+        draws_artifact,
+        draws: Some(draws),
+        population_prior: SamplingPriorRecord {
+            schema_version: crate::population_prior::document::POPULATION_PRIOR_SCHEMA.into(),
+            digest: resolved.digest.clone(),
+            declaration: document.as_ref().clone(),
+        },
+        held: plan.held_parameter_request(),
+        execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
+        rules,
+    })
+}
+
+/// A retained draw and its natural values, as the summaries read it.
+struct Row {
+    draw: PosteriorDraw,
+    natural: Vec<f64>,
+}
+
+/// Where each chain starts: full non-centred states.
+fn starts(
+    target: &PosteriorTarget,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    rules: &PosteriorSamplingPolicy,
+    resolved: &Arc<ResolvedPopulationPrior>,
+) -> Result<(Vec<Vec<f64>>, StartRecord)> {
+    let p = target.population_dimension();
+    let k = target.latent_dimension();
+    match rules.start {
+        StartPolicy::Package { jitter } => {
+            let mut evaluation_policy = policy.clone();
+            evaluation_policy.capture_subject_failures = true;
+            evaluation_policy.retry_captured_subjects = true;
+            let evaluation =
+                mantra_engine::evaluate_population(plan, population, &evaluation_policy)?;
+            let basis = MovingBasis::for_omega(plan)?;
+            let mut base = target.start()?;
+            let mut subjects_at_prior_mean = Vec::new();
+            for (i, subject) in population.subjects.iter().enumerate() {
+                let mode = evaluation
+                    .subjects
+                    .iter()
+                    .find(|s| s.subject == subject.subject)
+                    .and_then(|s| s.eta_whitened.as_ref());
+                match mode {
+                    Some(z) => {
+                        let w = basis.latent_mode(z)?;
+                        base[p + i * k..p + (i + 1) * k].copy_from_slice(&w);
+                    }
+                    None => subjects_at_prior_mean.push(subject.subject.clone()),
+                }
+            }
+            let starts = (0..rules.chains)
+                .map(|chain| {
+                    let mut state = base.clone();
+                    if jitter > 0.0 {
+                        let mut rng = KeyedRng::new(
+                            rules.seed,
+                            Some("posterior-start/v1"),
+                            chain,
+                            "__population__",
+                            "jitter",
+                        );
+                        for value in state.iter_mut().take(p) {
+                            *value += jitter * (2.0 * rng.sample_uniform() - 1.0);
+                        }
+                    }
+                    state
+                })
+                .collect();
+            Ok((
+                starts,
+                StartRecord {
+                    policy: rules.start,
+                    subjects_at_prior_mean,
+                    prior_rejections: 0,
+                },
+            ))
+        }
+        StartPolicy::Prior => {
+            let (draws, _, prior_rejections) =
+                crate::population_prior::predictive::draw_population_prior(
+                    resolved,
+                    plan,
+                    rules.seed,
+                    rules.chains,
+                )?;
+            let layout = crate::read_coordinates(plan)?.layout().clone();
+            let starts = draws
+                .iter()
+                .map(|chart| {
+                    let mut state = layout.to_theta_order(chart);
+                    state.resize(target.dimension(), 0.0);
+                    state
+                })
+                .collect();
+            Ok((
+                starts,
+                StartRecord {
+                    policy: rules.start,
+                    subjects_at_prior_mean: Vec::new(),
+                    prior_rejections,
+                },
+            ))
+        }
+    }
+}
+
+/// Each NUTS chain's retained draws with the potential's parts, the natural values and (where
+/// retained) the effects, every draw evaluated on the draw axis.
+fn nuts_rows(
+    target: &PosteriorTarget,
+    runs: &[ChainRun],
+    retain_latent: bool,
+    threads: Option<usize>,
+) -> Result<Vec<Vec<Row>>> {
+    let p = target.population_dimension();
+    let plan = target.plan();
+    runs.iter()
+        .map(|run| {
+            let rows = mantra_exec::map_outer(Axis::Draw, threads, run.draws.len(), |d| {
+                let q = &run.draws[d].q;
+                let failed = |error: MantraError| {
+                    MantraError::Numerical(format!(
+                        "nuts: chain {} draw {d} could not be evaluated again: {error}",
+                        run.chain
+                    ))
+                };
+                let log_density = target.potential(q).map_err(failed)?;
+                let eta = retain_latent
+                    .then(|| target.effects_at(q))
+                    .transpose()
+                    .map_err(failed)?;
+                Ok(Row {
+                    natural: parameter_point_at_of(plan, &q[..p])?.natural_values,
+                    draw: PosteriorDraw {
+                        chain: run.chain,
+                        draw: d,
+                        population: q[..p].to_vec(),
+                        log_density,
+                        eta,
+                    },
+                })
+            })?;
+            rows.into_iter().collect()
+        })
+        .collect()
+}
+
+/// Each Metropolis-within-Gibbs chain's retained draws, which carry their parts and effects, with
+/// the natural values, every draw mapped on the draw axis.
+fn gibbs_rows(
+    target: &PosteriorTarget,
+    runs: &[GibbsChainRun],
+    threads: Option<usize>,
+) -> Result<Vec<Vec<Row>>> {
+    let plan = target.plan();
+    runs.iter()
+        .map(|run| {
+            let rows = mantra_exec::map_outer(Axis::Draw, threads, run.draws.len(), |d| {
+                let draw = &run.draws[d];
+                Ok(Row {
+                    natural: parameter_point_at_of(plan, &draw.population)?.natural_values,
+                    draw: PosteriorDraw {
+                        chain: run.chain,
+                        draw: d,
+                        population: draw.population.clone(),
+                        log_density: draw.parts.clone(),
+                        eta: draw.latent.clone(),
+                    },
+                })
+            })?;
+            rows.into_iter().collect()
+        })
+        .collect()
+}
+
+type Report = (Vec<ChainReport>, SampleCounts, Vec<String>, Vec<String>);
+
+fn nuts_report(runs: &[ChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Report {
+    let mut reasons = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut counts = SampleCounts {
+        chains: runs.len(),
+        warmup: rules.warmup,
+        draws: rules.draws,
+        divergences: 0,
+        warmup_divergences: 0,
+        failed_transitions: 0,
+        failed_proposals: 0,
+        saturations: 0,
+        cost_kind: "gradient".into(),
+        warmup_subject_passes: 0,
+        sampling_subject_passes: 0,
+    };
+    for run in runs {
+        counts.divergences += run.sampling.divergences;
+        counts.warmup_divergences += run.warmup.divergences;
+        counts.failed_transitions +=
+            run.warmup.failed_transitions() + run.sampling.failed_transitions();
+        counts.saturations += run.sampling.saturations;
+        counts.warmup_subject_passes += run.warmup.leapfrog_steps * n;
+        counts.sampling_subject_passes += run.sampling.leapfrog_steps * n;
+        if let Some(e) = run.sampling.e_bfmi.filter(|&e| e < E_BFMI_FLAG) {
+            diagnostics.push(format!(
+                "chain {}: E-BFMI is {e:.3}, below {E_BFMI_FLAG}: the momentum resampling explores \
+                 the energy distribution poorly",
+                run.chain
+            ));
+        }
+        if !run.heuristic_failures.is_empty() {
+            reasons.push(format!(
+                "chain {}: the step-size heuristic could not evaluate the posterior {} times ({})",
+                run.chain,
+                run.heuristic_failures.len(),
+                run.heuristic_failures[0]
+            ));
+        }
+    }
+    if counts.failed_transitions > 0 {
+        reasons.push(format!(
+            "{} transitions were ended by a numerically failed gradient",
+            counts.failed_transitions
+        ));
+    }
+    if counts.divergences > rules.qualification.maximum_divergences {
+        reasons.push(format!(
+            "{} divergent transitions after warm-up, above {}",
+            counts.divergences, rules.qualification.maximum_divergences
+        ));
+    }
+    if counts.saturations > 0 {
+        diagnostics.push(format!(
+            "{} transitions after warm-up reached the largest tree depth",
+            counts.saturations
+        ));
+    }
+    let chains = runs
+        .iter()
+        .map(|run| ChainReport::Nuts {
+            chain: run.chain,
+            warmup: run.warmup.clone(),
+            sampling: run.sampling.clone(),
+            step_size: run.step_size,
+            inverse_metric: run.inverse_metric.clone(),
+            heuristic_failures: run.heuristic_failures.clone(),
+        })
+        .collect();
+    (chains, counts, reasons, diagnostics)
+}
+
+fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Report {
+    let mut reasons = Vec::new();
+    let mut counts = SampleCounts {
+        chains: runs.len(),
+        warmup: rules.warmup,
+        draws: rules.draws,
+        divergences: 0,
+        warmup_divergences: 0,
+        failed_transitions: 0,
+        failed_proposals: 0,
+        saturations: 0,
+        cost_kind: "value".into(),
+        warmup_subject_passes: 0,
+        sampling_subject_passes: 0,
+    };
+    // One subject's term per subject proposal; every subject's per population proposal that reads
+    // the data (the mean shear and the walks; Omega's draw and walk read none).
+    let passes = |counts: &super::gibbs::GibbsCounts| -> u64 {
+        counts
+            .subjects
+            .iter()
+            .map(|k| k.proposed as u64)
+            .sum::<u64>()
+            + n * (counts.mean.proposed + counts.walk.proposed) as u64
+    };
+    for run in runs {
+        counts.failed_proposals += run.warmup.failed() + run.sampling.failed();
+        counts.warmup_subject_passes += passes(&run.warmup);
+        counts.sampling_subject_passes += passes(&run.sampling);
+    }
+    if counts.failed_proposals > 0 {
+        let first = runs
+            .iter()
+            .flat_map(|run| run.failures.iter().map(move |f| (run.chain, f)))
+            .next()
+            .map(|(chain, f)| format!(" (first: chain {chain}, {}: {})", f.block, f.message))
+            .unwrap_or_default();
+        reasons.push(format!(
+            "{} proposals were rejected because the posterior could not be evaluated{first}",
+            counts.failed_proposals
+        ));
+    }
+    let chains = runs
+        .iter()
+        .map(|run| ChainReport::MetropolisGibbs {
+            chain: run.chain,
+            warmup: run.warmup.clone(),
+            sampling: run.sampling.clone(),
+            walk_scales: run
+                .walk_scales
+                .iter()
+                .map(|(coordinate, scale)| WalkScale {
+                    coordinate: coordinate.clone(),
+                    scale: *scale,
+                })
+                .collect(),
+            failures: run.failures.clone(),
+        })
+        .collect();
+    (chains, counts, reasons, Vec::new())
+}

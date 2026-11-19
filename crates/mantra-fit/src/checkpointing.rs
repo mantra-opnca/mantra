@@ -17,7 +17,10 @@ use crate::OptimizerKind;
 /// long enough to be worth resuming. Every other optimizer reads none, and a caller refuses a
 /// checkpoint directory for it rather than ignore one.
 pub fn writes_checkpoints(optimizer: OptimizerKind) -> bool {
-    matches!(optimizer, OptimizerKind::ImportanceEm)
+    matches!(
+        optimizer,
+        OptimizerKind::ImportanceEm | OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs
+    )
 }
 
 #[derive(Debug, Clone)]

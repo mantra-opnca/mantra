@@ -149,6 +149,14 @@ the `ImportanceSamplingContinuous` objective at the point given, through
 `StageResult`. It takes no step, so every list of optimizers that times or compares steps
 excludes it with the recovery stages.
 
+`nuts` and `metropolis-gibbs` (issue #304, `docs/posterior-sampling.md`) are the catalog's
+posterior samplers (`OptimizerFamily::PosteriorSampling`): both sample the
+`BayesianJointContinuous` posterior through `fit_posterior_sampling` or `stage::fit_stage`, a
+`PosteriorSampleResult` inside a `StageResult`. They return draws, not a point: a benchmark that
+times per-iteration steps excludes them, and `validation/large_scale` runs them as rows whose
+objective is the posterior mean of the observation term, compared bit for bit across thread
+counts.
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

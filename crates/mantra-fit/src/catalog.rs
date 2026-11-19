@@ -65,6 +65,14 @@ pub enum OptimizerKind {
     /// runs only the `ImportanceSamplingEm` stage, through `fit_importance_em` /
     /// `stage::fit_stage`, never `fit_with_optimizer`.
     ImportanceEm,
+    /// The no-U-turn sampler on the joint posterior under a declared population prior (issue
+    /// #304), on the non-centred state. Opt-in only; runs only the `BayesianJointContinuous`
+    /// stage, through `fit_posterior_sampling` / `stage::fit_stage`, never `fit_with_optimizer`.
+    Nuts,
+    /// Metropolis-within-Gibbs on the same posterior (issue #304), on the centred state: exact
+    /// inverse-Wishart and mean-shear draws where they exist, walks elsewhere. Opt-in only; runs
+    /// only the `BayesianJointContinuous` stage, through `fit_posterior_sampling`.
+    MetropolisGibbs,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -101,6 +109,9 @@ pub enum OptimizerFamily {
     ExpectationMaximization,
     /// No step: the declared objective evaluated at the point given (issue #54).
     Evaluation,
+    /// Markov chains on the joint posterior under a declared population prior: draws, never a
+    /// point estimate, and never converged (issue #304).
+    PosteriorSampling,
 }
 
 /// The population objective an optimizer optimizes (issue #305).
@@ -121,6 +132,8 @@ pub enum ObjectiveSupport {
     /// The `ImportanceSamplingEm` stage (issue #304), whose final iterate the evaluation-only
     /// importance estimate scores.
     ImportanceSamplingEm,
+    /// The `BayesianJointContinuous` posterior (issue #304), sampled, never optimized.
+    BayesianJointContinuous,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -205,7 +218,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 16] = [
+static CATALOG: [OptimizerSpec; 18] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -469,11 +482,43 @@ static CATALOG: [OptimizerSpec; 16] = [
         objective: ObjectiveSupport::ImportanceSamplingEm,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::Nuts,
+        name: "nuts",
+        aliases: &[],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::PosteriorSampling,
+        entry_point: "fit_posterior_sampling",
+        display_name: "No-U-turn sampler on the joint posterior (non-centred)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::BayesianJointContinuous,
+        latent_structures: SINGLE_LEVEL,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::MetropolisGibbs,
+        name: "metropolis-gibbs",
+        aliases: &[alias("metropolis_gibbs")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::PosteriorSampling,
+        entry_point: "fit_posterior_sampling",
+        display_name: "Metropolis-within-Gibbs on the joint posterior (centred)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::BayesianJointContinuous,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -490,6 +535,8 @@ impl OptimizerKind {
         Self::Saem,
         Self::ImportanceSampling,
         Self::ImportanceEm,
+        Self::Nuts,
+        Self::MetropolisGibbs,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -750,6 +797,9 @@ mod tests {
                 "importance_sampling",
                 "importance-em",
                 "importance_em",
+                "nuts",
+                "metropolis-gibbs",
+                "metropolis_gibbs",
             ]
         );
         assert_eq!(
@@ -759,7 +809,7 @@ mod tests {
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
                  'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
-                 'importance-sampling', 'importance-em'"
+                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs'"
                     .into()
             )
             .to_string()

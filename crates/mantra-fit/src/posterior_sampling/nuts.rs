@@ -35,7 +35,7 @@ pub trait Potential: Sync {
 
 /// NUTS's declared settings (Stan's defaults).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct NutsSettings {
     /// The dual-averaging target of the mean acceptance statistic.
     pub target_acceptance: f64,

@@ -464,14 +464,20 @@ unqualified chain stays in the run's counts. Chains are never selected.
 
 ### The result
 
+[`posterior-sampling.md`](posterior-sampling.md) is the user's page for the stage as built.
+
 - **Its type.** `StagePayload::PosteriorSample`.
-- **What it reports.** Per-coordinate summaries on the chart and on the natural scale (natural
-  quantiles are the chart quantiles mapped; natural means are computed from the draws, never
-  mapped), per-chain statistics, the counts, and the prior, likelihood and Jacobian parts of the
-  log density at each retained draw.
-- **The draws.** An NDJSON artifact, recorded with its digest in the run bundle.
-- **The output model.** The stage's starting point. A point summary enters a following stage only
-  by explicit declaration, and is then named as a summary.
+- **What it reports.** Per-coordinate summaries on the chart and on the natural scale, per-chain
+  statistics, the counts, and the prior, likelihood and Jacobian parts of the log density at each
+  retained draw. Natural summaries are computed from the draws mapped one by one: a mean is never
+  the chart mean mapped. A quantile of a one-to-one coordinate agrees with the mapped chart
+  quantile up to the interpolation between neighbouring draws.
+- **The draws.** An NDJSON artifact (`mantra.posterior-draws/v1alpha1`), its digest in the result.
+  A bundle writer moves them out of the result into the artifact; a checkpointed pipeline stage
+  keeps them in its stored result, so a resumed pipeline still writes them.
+- **The output model.** The stage's starting point. A point summary (each chart coordinate's
+  posterior mean or median) enters a following stage only by explicit declaration
+  (`output_model`), and is then named as a summary.
 - **What refuses it.** The frequentist readers (dOFV, SIR, parameter draws, the score screen,
   `project transfer`) refuse a posterior sample by name.
 - **How it relates to other covariances.** `posterior_local` (issue #202) is a local Gaussian at a
@@ -667,14 +673,17 @@ id and the RNG algorithm.
     a divergence and a failed gradient, for Metropolis-within-Gibbs failed proposals, for NPAG a
     failed support point;
   - a resumed run.
-- **Status of the samplers (at d268450c).** Held bit for bit at 1, 2 and 8 threads by ordinary
-  tests in `just check`: the posterior potential and gradient and two NUTS chains
-  (`tests/posterior_target.rs`), two Metropolis-within-Gibbs chains with latent draws
-  (`tests/posterior_gibbs.rs`), and a resume of each. Still owed, with the B5 stage, which they
-  call: the sampler cases in `stochastic_parallel_invariance.rs` (so the smoke runs them), each
-  asserting that its event happened (a divergence from a declared large step, a failed gradient,
-  failed proposals on a subject whose prediction goes negative, a resume), and a stage-level check
-  through `mantra fit` with the thread count set in the runtime policy.
+- **The samplers.** Beside the kernel tests (`tests/posterior_target.rs`,
+  `tests/posterior_gibbs.rs`), the smoke holds both samplers' stages at 1, 2 and 8 threads. Each
+  case asserts that its event happened:
+  - a clean run of each, with retained effects, and its seed sensitivity;
+  - NUTS divergences and failed gradients, from an intercept near zero under a declared step of
+    0.5 with no warm-up;
+  - failed Metropolis-within-Gibbs proposals from the same intercept;
+  - each stage interrupted inside its chains and resumed at another thread count.
+
+  The binary's stage is held at 1 and 8 threads through `--threads`
+  (`tests/posterior_sampling_cli.rs`).
 - **Benchmarks.** `validation/parallel/` and `validation/large_scale/` are re-run with the four
   optimizers: the bitwise 1-against-N objective, the Amdahl consistency check and the scaling
   plots. Every benchmark that enumerates the catalog accounts for them.

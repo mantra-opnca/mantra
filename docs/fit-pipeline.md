@@ -26,6 +26,7 @@ before any stage runs (`PipelineRequest::validate_for`):
 | `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | refused | refused |
 | `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | refused | refused |
 | `ImportanceSamplingEm` / `importance-em` (issue #304, `docs/importance-em.md`: Monte Carlo EM scored by an importance estimate, never authoritative) | yes | refused | refused |
+| `BayesianJointContinuous` / `nuts`, `metropolis-gibbs` (issue #304, `docs/posterior-sampling.md`: a posterior sample, never converged or authoritative; hands on its start or a declared posterior summary) | yes | refused | refused |
 
 The decisions, taken under issue #315:
 
@@ -156,16 +157,18 @@ mantra fit-pipeline MODEL EVENTS REQUEST.json [--held-request H.json] [--no-unce
 With `--resume DIR` (issue #304, `docs/extended-inference.md` "Checkpoints"):
 - each stage runs under its own scope of the checkpoints, and a finished stage's result is read
   back whole rather than run again;
-- a stage that checkpoints (`importance-em`) resumes inside itself;
+- a stage that checkpoints (`importance-em`, `nuts`, `metropolis-gibbs`) resumes inside itself;
 - the rerun gives the same result, timings aside;
 - a pipeline with no such stage refuses the flag.
 
 The default uncertainty is computed for the authoritative stage alone, by its structure's own
 provider. Where it ends in a named error, the stage's fit is kept with `uncertainty_unavailable`
 naming it and the bundle is `partial` with the failure counted (issue #323). The bundle holds the request, the result and each stage's result (`stage-<id>.json`, kind
-`fit_stage_result`). A reader of a marginal fit reads a marginal stage result as its fit (a
-structured one through `mantra uncertainty`, which reads any structure), and refuses a first-order
-one by name.
+`fit_stage_result`), and each posterior stage's draws (`stage-<id>-posterior-draws.ndjson`, kind
+`posterior_draws`, moved out of the stage's result and checked against the digest it records). A
+reader of a marginal fit reads a marginal stage result as its fit (a structured one through
+`mantra uncertainty`, which reads any structure), and refuses a first-order one and a posterior
+sample by name.
 
 Each stage's payload carries its own objective decomposition along its own path (issue #225,
 `docs/objective-decomposition.md`); `mantra objective-decomposition` reads a pipeline result at its

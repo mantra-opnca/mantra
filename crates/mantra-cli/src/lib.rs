@@ -1682,6 +1682,12 @@ enum Command {
         /// evaluation's rules); omitted, the defaults (issue #304).
         #[arg(long)]
         importance_em_request: Option<PathBuf>,
+        /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
+        /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
+        /// retention, the output model, the qualification rule, the kernel's settings); omitted,
+        /// the defaults. Needs `--population-prior` (issue #304).
+        #[arg(long)]
+        sampling_request: Option<PathBuf>,
         /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
         /// factor they are whitened by, by effect id) to start each subject's first mode search
         /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
@@ -1698,7 +1704,9 @@ enum Command {
         /// the fit minimizes the objective's negative log-likelihood plus the prior's negative log
         /// density, a maximum a posteriori estimate, recorded with both parts. Every catalog
         /// optimizer reads it. Its uncertainty report adds `posterior_local`; draws, dOFV and SIR
-        /// are refused. Check a prior first with `mantra prior check`.
+        /// are refused. The posterior samplers (`nuts`, `metropolis-gibbs`; issue #304) require one
+        /// and sample the posterior it defines instead. Check a prior first with `mantra prior
+        /// check`.
         #[arg(long)]
         population_prior: Option<PathBuf>,
         /// Issue #185: how the occasion-level fit (a plan with an occasion-level block, fitted by
@@ -2392,6 +2400,13 @@ pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
                  (issue #304)",
                 path.display()
             ),
+            fit::stage::StagePayload::PosteriorSample(_) => anyhow::bail!(
+                "{} is a BayesianJointContinuous posterior sample: draws of a posterior, never a \
+                 fit, so a reader of a marginal fit's estimates and uncertainty (dOFV, SIR, \
+                 parameter draws, the score screen, a transfer) has nothing it is built for; \
+                 its summaries and draws are in the stage result and its artifact (issue #304)",
+                path.display()
+            ),
         };
     }
     fit::AnyFitResult::from_json(&bytes)
@@ -2468,7 +2483,7 @@ fn gaussian_law_of(
 }
 /// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
 /// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 8] = [
+const FIT_POPULATION_OBJECTIVES: [&str; 9] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
     FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
@@ -2477,7 +2492,9 @@ const FIT_POPULATION_OBJECTIVES: [&str; 8] = [
     SAEM_OBJECTIVE_FLAG,
     IMPORTANCE_SAMPLING_OBJECTIVE_FLAG,
     IMPORTANCE_EM_OBJECTIVE_FLAG,
+    POSTERIOR_SAMPLING_OBJECTIVE_FLAG,
 ];
+const POSTERIOR_SAMPLING_OBJECTIVE_FLAG: &str = "bayesian-joint-continuous";
 const IMPORTANCE_SAMPLING_OBJECTIVE_FLAG: &str = "importance-sampling-continuous";
 const IMPORTANCE_EM_OBJECTIVE_FLAG: &str = "importance-sampling-em";
 const SAEM_OBJECTIVE_FLAG: &str = "stochastic-approximation-em";
@@ -2499,6 +2516,7 @@ fn population_objective_of(
         || objective == SAEM_OBJECTIVE_FLAG
         || objective == IMPORTANCE_SAMPLING_OBJECTIVE_FLAG
         || objective == IMPORTANCE_EM_OBJECTIVE_FLAG
+        || objective == POSTERIOR_SAMPLING_OBJECTIVE_FLAG
     {
         anyhow::ensure!(
             information.is_none(),
@@ -2512,6 +2530,8 @@ fn population_objective_of(
             fit::PopulationObjective::ImportanceSamplingContinuous
         } else if objective == IMPORTANCE_EM_OBJECTIVE_FLAG {
             fit::PopulationObjective::ImportanceSamplingEm
+        } else if objective == POSTERIOR_SAMPLING_OBJECTIVE_FLAG {
+            fit::PopulationObjective::BayesianJointContinuous
         } else {
             fit::PopulationObjective::IterativeTwoStageGaussian
         });
@@ -7541,6 +7561,7 @@ fn run(
             saem_request,
             importance_request,
             importance_em_request,
+            sampling_request,
             latent_seed,
             stage_request,
             population_prior,
@@ -7578,6 +7599,7 @@ fn run(
                 && saem_request.is_none()
                 && importance_request.is_none()
                 && importance_em_request.is_none()
+                && sampling_request.is_none()
                 && search_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -7603,6 +7625,8 @@ fn run(
                 .as_deref()
                 .map(read_json)
                 .transpose()?;
+            let posterior_sampling: Option<fit::PosteriorSamplingPolicy> =
+                sampling_request.as_deref().map(read_json).transpose()?;
             let latent_seed: Option<fit::stage::LatentSeed> =
                 latent_seed.as_deref().map(read_json).transpose()?;
             let population_prior =
@@ -7667,6 +7691,7 @@ fn run(
                 saem,
                 importance_sampling,
                 importance_em,
+                posterior_sampling,
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),
@@ -7693,8 +7718,8 @@ fn run(
             let threads = runtime.threads;
             anyhow::ensure!(
                 checkpoint.resume.is_none() || fit::checkpointing::writes_checkpoints(opt_kind),
-                "--resume keeps the checkpoints of a stage that writes them (importance-em; issue \
-                 #304); --optimizer {} writes none",
+                "--resume keeps the checkpoints of a stage that writes them (importance-em, nuts, \
+                 metropolis-gibbs; issue #304); --optimizer {} writes none",
                 opt_kind.name()
             );
             if structure != engine::LatentStructure::SingleLevel
@@ -7798,11 +7823,15 @@ fn run(
                 let saem_stage = config.population_objective.is_saem();
                 let importance_stage = config.population_objective.is_importance_sampling();
                 let importance_em_stage = config.population_objective.is_importance_em();
+                let posterior_stage = config.population_objective.is_posterior_sampling();
                 let iterative = config.population_objective.is_iterative_two_stage()
                     || saem_stage
                     || importance_stage
-                    || importance_em_stage;
-                let (objective, issue) = if importance_em_stage {
+                    || importance_em_stage
+                    || posterior_stage;
+                let (objective, issue) = if posterior_stage {
+                    ("a BayesianJointContinuous".to_string(), "#304")
+                } else if importance_em_stage {
                     ("an ImportanceSamplingEm".to_string(), "#304")
                 } else if importance_stage {
                     ("an ImportanceSamplingContinuous".to_string(), "#54")
@@ -7868,7 +7897,7 @@ fn run(
                     &policy,
                 )?;
                 let _phase = ctx.progress.phase("fit");
-                let stage = with_checkpointing(checkpointing, || {
+                let mut stage = with_checkpointing(checkpointing, || {
                     fit::stage::fit_stage(
                         stage_request
                             .as_ref()
@@ -7888,7 +7917,20 @@ fn run(
                         .with_context(|| format!("read model package from {}", source.display()))?;
                     let events_bytes = fs::read(&events)
                         .with_context(|| format!("read events from {}", events.display()))?;
-                    let status = if stage.header.converged {
+                    // A posterior sample's draws go to their own artifact, checked against the
+                    // digest its result records; without a bundle they stay in the result.
+                    let posterior_draws = match stage.posterior_sample_mut() {
+                        Some(sample) => sample
+                            .take_draws_ndjson()
+                            .map_err(anyhow::Error::msg)?
+                            .map(|text| (sample.draws_artifact.filename.clone(), text)),
+                        None => None,
+                    };
+                    let complete = stage.header.converged
+                        || stage
+                            .posterior_sample()
+                            .is_some_and(fit::PosteriorSampleResult::qualified);
+                    let status = if complete {
                         bundle::RunBundleStatus::Success
                     } else {
                         bundle::RunBundleStatus::Partial
@@ -7963,6 +8005,14 @@ fn run(
                                 serde_json::to_vec_pretty(&its.failures)?,
                             );
                         }
+                    }
+                    if let Some((filename, text)) = posterior_draws {
+                        builder = builder.with_artifact(
+                            "posterior-draws",
+                            filename,
+                            "posterior_draws",
+                            text.into_bytes(),
+                        );
                     }
                     if let Some(ref held_document) = held_request_document {
                         builder = builder.with_artifact(
@@ -8414,6 +8464,23 @@ fn run(
                 } else {
                     bundle::RunBundleStatus::Failed
                 };
+                // Each posterior sample's draws go to an artifact of their own, named by its stage
+                // and checked against the digest its result records.
+                let mut posterior_draws = Vec::new();
+                for stage in &mut result.stages {
+                    if let fit::pipeline::StageOutcome::Ran {
+                        result: stage_result,
+                    } = &mut stage.outcome
+                    {
+                        if let Some(sample) = stage_result.posterior_sample_mut() {
+                            if let Some(text) =
+                                sample.take_draws_ndjson().map_err(anyhow::Error::msg)?
+                            {
+                                posterior_draws.push((stage.stage_id.clone(), text));
+                            }
+                        }
+                    }
+                }
                 let bundle_id = bundle::new_bundle_id();
                 let failures = result.failed + result.not_run + usize::from(unavailable.is_some());
                 let mut builder = bundle::RunBundleBuilder::new(
@@ -8450,6 +8517,17 @@ fn run(
                             serde_json::to_vec_pretty(stage_result)?,
                         );
                     }
+                }
+                for (stage_id, text) in posterior_draws {
+                    builder = builder.with_artifact(
+                        format!("stage-{stage_id}-posterior-draws"),
+                        format!(
+                            "stage-{stage_id}-{}",
+                            fit::posterior_sampling::POSTERIOR_DRAWS_FILENAME
+                        ),
+                        "posterior_draws",
+                        text.into_bytes(),
+                    );
                 }
                 if let Some(ref held_document) = held_request_document {
                     builder = builder.with_artifact(

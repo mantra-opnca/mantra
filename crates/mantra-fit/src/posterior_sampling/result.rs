@@ -1,0 +1,322 @@
+//! What a posterior-sampling stage reports (issue #304, `docs/posterior-sampling.md`).
+
+use mantra_engine::chain_diagnostics::{
+    ess_bulk, ess_tail, mcse_mean, mcse_quantile, mcse_sd, rank_normalized_r_hat,
+};
+use mantra_model::ScientificModel;
+use mantra_types::quantile::{quantile_sorted, QuantileType};
+use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::gibbs::{GibbsCounts, GibbsFailure};
+use super::nuts::ChainSummary;
+use super::policy::{OutputModel, PosteriorSamplingPolicy, StartPolicy};
+use super::target::PotentialParts;
+use crate::population_prior::PopulationPriorDocument;
+
+/// The draws artifact's schema.
+pub const POSTERIOR_DRAWS_SCHEMA: &str = "mantra.posterior-draws/v1alpha1";
+
+/// One quantity's retained draws, chain by chain, summarized (Vehtari et al. 2021). Every
+/// diagnostic is `None` where it is undefined (a constant chain, too few draws).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PosteriorSummary {
+    pub name: String,
+    pub mean: f64,
+    pub sd: f64,
+    pub mcse_mean: Option<f64>,
+    pub mcse_sd: Option<f64>,
+    pub q05: f64,
+    pub q50: f64,
+    pub q95: f64,
+    pub mcse_q05: Option<f64>,
+    pub mcse_q50: Option<f64>,
+    pub mcse_q95: Option<f64>,
+    /// Rank-normalized split R-hat, the larger of the bulk's and the folded draws'.
+    pub r_hat: Option<f64>,
+    pub ess_bulk: Option<f64>,
+    pub ess_tail: Option<f64>,
+    /// Retained draws over every chain.
+    pub draws: usize,
+}
+
+impl PosteriorSummary {
+    /// `chains`' draws summarized; quantiles are Hyndman and Fan's type 7 over the pooled draws.
+    pub fn of(name: impl Into<String>, chains: &[Vec<f64>]) -> Result<Self> {
+        let mut all: Vec<f64> = chains.iter().flatten().copied().collect();
+        if all.len() < 2 {
+            return Err(MantraError::Validation(
+                "a posterior summary needs at least two draws".into(),
+            ));
+        }
+        all.sort_by(f64::total_cmp);
+        let n = all.len() as f64;
+        let mean = all.iter().sum::<f64>() / n;
+        let sd = (all.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
+        let quantile = |p: f64| {
+            quantile_sorted(&all, p, QuantileType::Type7)
+                .ok_or_else(|| MantraError::Validation(format!("no {p} quantile of the draws")))
+        };
+        Ok(Self {
+            name: name.into(),
+            mean,
+            sd,
+            mcse_mean: mcse_mean(chains),
+            mcse_sd: mcse_sd(chains),
+            q05: quantile(0.05)?,
+            q50: quantile(0.5)?,
+            q95: quantile(0.95)?,
+            mcse_q05: mcse_quantile(chains, 0.05),
+            mcse_q50: mcse_quantile(chains, 0.5),
+            mcse_q95: mcse_quantile(chains, 0.95),
+            r_hat: rank_normalized_r_hat(chains),
+            ess_bulk: ess_bulk(chains),
+            ess_tail: ess_tail(chains),
+            draws: all.len(),
+        })
+    }
+}
+
+/// A natural-scale parameter's draws summarized: computed from the draws mapped one by one, so a
+/// mean is the mean of the natural values, never the chart mean mapped.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NaturalSummary {
+    pub kind: crate::geometric_uncertainty::NaturalParameterKind,
+    pub chart: String,
+    pub summary: PosteriorSummary,
+}
+
+/// A walked coordinate's adapted scale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WalkScale {
+    pub coordinate: String,
+    pub scale: f64,
+}
+
+/// What one chain did, by sampler; warm-up and sampling apart.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kernel", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ChainReport {
+    Nuts {
+        chain: usize,
+        warmup: ChainSummary,
+        sampling: ChainSummary,
+        /// The step size and inverse metric diagonal the warm-up ended with.
+        step_size: f64,
+        inverse_metric: Vec<f64>,
+        /// Evaluations the step-size heuristic could not make, by reason.
+        heuristic_failures: Vec<String>,
+    },
+    MetropolisGibbs {
+        chain: usize,
+        warmup: GibbsCounts,
+        sampling: GibbsCounts,
+        walk_scales: Vec<WalkScale>,
+        /// The first failure of each block and subject, every phase.
+        failures: Vec<GibbsFailure>,
+    },
+}
+
+/// The run's totals over every chain.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SampleCounts {
+    pub chains: usize,
+    /// Per chain.
+    pub warmup: usize,
+    /// Per chain.
+    pub draws: usize,
+    /// Divergent transitions after warm-up (NUTS).
+    pub divergences: usize,
+    pub warmup_divergences: usize,
+    /// Transitions a numerically failed gradient ended (NUTS), every phase.
+    pub failed_transitions: usize,
+    /// Proposals a numerically failed evaluation rejected (Metropolis-within-Gibbs), every phase.
+    pub failed_proposals: usize,
+    /// Transitions that reached the largest tree depth after warm-up (NUTS).
+    pub saturations: usize,
+    /// `gradient` (NUTS: every subject's term and gradient per leapfrog step) or `value`
+    /// (Metropolis-within-Gibbs: one subject per subject proposal, every subject per population
+    /// proposal).
+    pub cost_kind: String,
+    pub warmup_subject_passes: u64,
+    pub sampling_subject_passes: u64,
+}
+
+/// Whether the run met its declared rule, and every reason it did not.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Qualification {
+    pub qualified: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<String>,
+}
+
+/// Where the chains started.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartRecord {
+    pub policy: StartPolicy,
+    /// Subjects the package evaluation had no conditional mode for, started at the prior mean.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subjects_at_prior_mean: Vec<SubjectId>,
+    /// Prior draws rejected by a truncation or a domain (`prior` starts).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub prior_rejections: usize,
+}
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
+/// The declared population prior the posterior is under: its declaration and digest. Unlike a MAP
+/// fit's record, it names no minimized objective.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SamplingPriorRecord {
+    pub schema_version: String,
+    /// The canonical SHA-256 of `declaration`.
+    pub digest: String,
+    pub declaration: PopulationPriorDocument,
+}
+
+/// One retained draw: its population chart coordinates (in `parameters`' order), the parts of the
+/// potential there, and, where retained, every subject's random effects `eta`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PosteriorDraw {
+    pub chain: usize,
+    /// The draw's index among its chain's retained draws.
+    pub draw: usize,
+    pub population: Vec<f64>,
+    pub log_density: PotentialParts,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eta: Option<Vec<Vec<f64>>>,
+}
+
+/// The draws artifact's first line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawsHeader {
+    pub schema_version: String,
+    pub objective: String,
+    pub optimizer: String,
+    /// The population chart coordinates each draw's `population` lists.
+    pub parameters: Vec<String>,
+    /// The random effects each subject's `eta` lists, where they are retained.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<String>,
+    /// The subjects each draw's `eta` lists, in order, where they are retained.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subjects: Vec<SubjectId>,
+}
+
+#[derive(Serialize)]
+struct DrawsHeaderLine<'a> {
+    stream_header: &'a DrawsHeader,
+}
+
+/// Where the draws are, and their digest: the SHA-256 of the artifact's bytes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawsArtifactRecord {
+    pub filename: String,
+    pub header: DrawsHeader,
+    /// Draw lines after the header.
+    pub rows: usize,
+    pub sha256: String,
+}
+
+/// The draws as NDJSON: the header line, then one draw per line.
+pub fn draws_ndjson(header: &DrawsHeader, draws: &[PosteriorDraw]) -> Result<String> {
+    let encode = |value: serde_json::Result<String>| {
+        value.map_err(|error| MantraError::Validation(error.to_string()))
+    };
+    let mut text = encode(serde_json::to_string(&DrawsHeaderLine {
+        stream_header: header,
+    }))?;
+    text.push('\n');
+    for draw in draws {
+        text.push_str(&encode(serde_json::to_string(draw))?);
+        text.push('\n');
+    }
+    Ok(text)
+}
+
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A posterior-sampling stage's result. A sample is never `converged`: its `qualification` says
+/// whether it met the declared rule.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PosteriorSampleResult {
+    pub objective_name: String,
+    pub optimizer: String,
+    /// The state the sampler steps in.
+    pub state: String,
+    /// The rules the run read, every kernel setting filled in.
+    pub rules: PosteriorSamplingPolicy,
+    /// The model `output_model` names: the start, or a declared posterior summary.
+    #[schemars(with = "serde_json::Value")]
+    pub model: ScientificModel,
+    pub output_model: OutputModel,
+    /// The population chart coordinates, in the closures' theta order.
+    pub parameters: Vec<String>,
+    pub coordinates: Vec<PosteriorSummary>,
+    pub natural: Vec<NaturalSummary>,
+    /// The potential's parts over the retained draws (`likelihood`, `latent`, `prior`,
+    /// `jacobian`, `total`).
+    pub log_density: Vec<PosteriorSummary>,
+    pub chains: Vec<ChainReport>,
+    pub counts: SampleCounts,
+    pub qualification: Qualification,
+    pub start: StartRecord,
+    pub total_subjects: usize,
+    /// The posterior mean of the observation term, `E[sum_i obs_i]` (half the posterior mean
+    /// deviance up to a constant): what a stage header reports as this stage's objective. It
+    /// compares with no other stage's.
+    pub posterior_mean_observation_term: f64,
+    pub boundary_diagnostics: Vec<String>,
+    pub draws_artifact: DrawsArtifactRecord,
+    /// The retained draws, as the artifact lists them. A writer that records the artifact takes
+    /// them out (`take_draws_ndjson`); a result read back from one has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draws: Option<Vec<PosteriorDraw>>,
+    pub population_prior: SamplingPriorRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution: Option<mantra_types::ExecutionProvenance>,
+}
+
+impl PosteriorSampleResult {
+    /// Takes the draws out and returns the artifact's bytes, checked against the recorded digest;
+    /// `None` where the draws were already taken.
+    pub fn take_draws_ndjson(&mut self) -> Result<Option<String>> {
+        let Some(draws) = self.draws.take() else {
+            return Ok(None);
+        };
+        let text = draws_ndjson(&self.draws_artifact.header, &draws)?;
+        if sha256_hex(text.as_bytes()) != self.draws_artifact.sha256 {
+            return Err(MantraError::Validation(
+                "the posterior draws no longer match their recorded digest".into(),
+            ));
+        }
+        Ok(Some(text))
+    }
+
+    /// Whether the run met its declared qualification rule.
+    pub fn qualified(&self) -> bool {
+        self.qualification.qualified
+    }
+}

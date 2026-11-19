@@ -1087,13 +1087,15 @@ saem:
     python3 validation/scripts/render_saem.py .
 
 # Issue #54's parallel-invariance smoke: the SAEM stage, the Louis information, the importance-sampling
-# evaluation and a pipeline of them give the same bytes at 1, 2 and 8 threads, with a failed subject,
-# failed proposals and failed draws in the fixtures, and the stage through the binary at 1 and 4 threads.
-# A few seconds once built: it is in `just check` through `cargo test`, and it is the target a CI job
-# would run on its own.
+# evaluation, importance-sampling EM, the two posterior samplers (issue #304) and a pipeline give the
+# same bytes at 1, 2 and 8 threads, with a failed subject, failed proposals, failed and appended draws,
+# NUTS divergences and failed gradients, and a resumed sampler in the fixtures; and the SAEM and sampler
+# stages through the binary at two thread counts. Under half a minute once built: it is in `just check`
+# through `cargo test`, and it is the target a CI job would run on its own.
 stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
     cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
+    cargo test -p mantra-cli --test posterior_sampling_cli the_same_at_every_thread_count
 
 # Issue #304: importance-sampling EM against the exact EM path of a linear-Gaussian model (its distance
 # shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and

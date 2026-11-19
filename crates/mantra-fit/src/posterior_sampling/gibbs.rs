@@ -61,7 +61,7 @@ use crate::ParameterBlockKind;
 
 /// How a Metropolis-within-Gibbs run sweeps.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct GibbsSettings {
     /// Each subject's sweep of its conditional chain. It adapts during the warm-up only, whatever
     /// its own `adapt` says.
