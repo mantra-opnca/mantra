@@ -1482,12 +1482,12 @@
    "seconds": 4233.7
   },
   "posterior-sampling": {
-   "head": "b41f103796fc1aaa953af8a0a9e8adf64bf6d2f4",
+   "head": "f41af2aed43c3622b2046b28924e8e9318b6324e",
    "reports": [
     "validation/posterior_sampling/reports/evidence.json",
     "validation/posterior_sampling/reports/numpy_gibbs.json"
    ],
-   "seconds": 2006.4
+   "seconds": 842.1
   },
   "posterior-sbc": {
    "head": "278a58cd9a70e780e0d3a4caac26f254ad116a8d",

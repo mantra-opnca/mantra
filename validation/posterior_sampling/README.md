@@ -14,7 +14,7 @@ population chart coordinates and every subject's random effects, under a proper 
   the rest.
 
 <!-- provenance:start -->
-Run at `b41f1037`.
+Run at `f41af2ae`.
 <!-- provenance:end -->
 
 The every-commit slice of this study is [`README.smoke.md`](README.smoke.md): the first section
@@ -133,10 +133,10 @@ data regime.
 <!-- efficiency:start -->
 | case | sampler | kept draws | subject passes after warm-up | smallest bulk ESS | median bulk ESS | smallest ESS per 1000 passes | wall seconds (warm-up included) | smallest ESS per second |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| linear-Gaussian | NUTS | 64000 | 145,888,320 (gradient) | 11382 | 17564 | 0.078 | 863 | 13.2 |
-| linear-Gaussian | Metropolis-within-Gibbs | 64000 | 19,200,000 (value) | 7059 | 50837 | 0.368 | 92 | 76.9 |
-| one-compartment oral | NUTS | 32000 | 10,647,592 (gradient) | 6013 | 13448 | 0.565 | 859 | 7.0 |
-| one-compartment oral | Metropolis-within-Gibbs | 64000 | 1,664,000 (value) | 3099 | 40080 | 1.862 | 68 | 45.7 |
+| linear-Gaussian | NUTS | 64000 | 145,888,320 (gradient) | 11382 | 17564 | 0.078 | 408 | 27.9 |
+| linear-Gaussian | Metropolis-within-Gibbs | 64000 | 19,200,000 (value) | 7059 | 50837 | 0.368 | 47 | 151.3 |
+| one-compartment oral | NUTS | 32000 | 10,647,592 (gradient) | 6013 | 13448 | 0.565 | 87 | 69.5 |
+| one-compartment oral | Metropolis-within-Gibbs | 64000 | 1,664,000 (value) | 3099 | 40080 | 1.862 | 6 | 553.5 |
 
 ![Effective draws per subject pass](assets/efficiency.png)
 <!-- efficiency:end -->

@@ -1825,8 +1825,8 @@
    "working_tree_dirty": false
   },
   "validation/posterior_sampling/reports/numpy_gibbs.json": {
-   "finished": "2026-11-19T02:20:17Z",
-   "head": "b41f103796fc1aaa953af8a0a9e8adf64bf6d2f4",
+   "finished": "2026-11-19T20:37:44Z",
+   "head": "f41af2aed43c3622b2046b28924e8e9318b6324e",
    "recipe": "posterior-sampling",
    "working_tree_dirty": false
   },
