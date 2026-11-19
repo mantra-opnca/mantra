@@ -1,0 +1,14 @@
+{
+ "what": "NUTS on the linear-Gaussian posterior of this layer before the fix in 74fdad37, transcribed from the diagnosis run's log; not rerun",
+ "head": "68371ab4",
+ "defect": "the extra U-turn checks between a trajectory's two parts read the inner end of the last subtree instead of the old trajectory's outer edge on the side being extended",
+ "run": {"seed": 11, "run": "long", "chains": 4, "warmup": 1000, "draws": 16000, "settings": "NutsSettings::default()", "divergences": [0, 0, 0, 0]},
+ "coordinates": [
+  {"coordinate": "A", "mean": 9.72554, "mcse_mean": 0.00291, "ess_bulk": 5778, "r_hat": 1.0007, "chain_means": [9.71573, 9.73329, 9.72141, 9.73175]},
+  {"coordinate": "B", "mean": 0.46669, "mcse_mean": 0.00041, "ess_bulk": 9127, "r_hat": 1.0006, "chain_means": [0.46558, 0.46718, 0.46735, 0.46667]},
+  {"coordinate": "log_SIGMA_ADD", "mean": -1.27442, "mcse_mean": 0.00042, "ess_bulk": 32424, "r_hat": 1.0000, "chain_means": [-1.27536, -1.27353, -1.27489, -1.27391]},
+  {"coordinate": "omega_log_cholesky_0_0", "mean": 0.12015, "mcse_mean": 0.00115, "ess_bulk": 12867, "r_hat": 1.0006, "chain_means": [0.11847, 0.12318, 0.11782, 0.12113]},
+  {"coordinate": "omega_log_cholesky_1_0", "mean": -0.00357, "mcse_mean": 0.00036, "ess_bulk": 11172, "r_hat": 1.0004, "chain_means": [-0.00364, -0.00367, -0.00445, -0.00253]},
+  {"coordinate": "omega_log_cholesky_1_1", "mean": -1.63734, "mcse_mean": 0.00096, "ess_bulk": 18330, "r_hat": 1.0003, "chain_means": [-1.63834, -1.63996, -1.63418, -1.63687]}
+ ]
+}

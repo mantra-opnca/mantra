@@ -1104,6 +1104,22 @@ importance-em:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/importance_em_evidence.py .
     python3 validation/scripts/render_importance_em.py .
 
+# Issue #304, every commit: NUTS and Metropolis-within-Gibbs on a linear-Gaussian posterior against a
+# random walk on its exact marginal and an independent NumPy conjugate Gibbs sampler (means, sds, R-hat,
+# ESS, divergences), the NUTS defect fixed in 74fdad37 against its record, and effective draws per
+# subject pass; writes the smoke-marked files of validation/posterior_sampling/. About 80 s.
+posterior-sampling-smoke:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sampling_evidence.py . --mode smoke
+    python3 validation/scripts/render_posterior_sampling.py . --mode smoke
+
+# Issue #304, on demand: the same at the schedule the NUTS defect was measured under (4 chains of 1000 +
+# 16000), and the two samplers on the one-compartment oral fixture's posterior; writes
+# validation/posterior_sampling/README.md and its reports. About 35 minutes.
+posterior-sampling:
+    cargo build --release -p mantra-fit --example posterior_sampling_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sampling_evidence.py . --mode full
+    python3 validation/scripts/render_posterior_sampling.py . --mode full
+
 # Issue #304, on demand: every proposal policy over ten seeds on both nonlinear fixtures, every seed in the
 # denominators; writes validation/importance_em/reports/recovery.json and assets/recovery.png. The evidence
 # gate GA chooses the default proposal policy from. Estimated half an hour.
@@ -1773,6 +1789,7 @@ validation-serial:
     just first-order-gaussian
     just iterative-two-stage
     just importance-em
+    just posterior-sampling-smoke
     just saem
     just population-prior
     just population-prior-study-smoke

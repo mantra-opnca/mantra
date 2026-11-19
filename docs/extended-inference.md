@@ -686,8 +686,8 @@ runs every commit; full studies run on demand and are stamped with their revisio
 | Importance EM recovery | estimates against the quadrature MLE by policy and seed, with intervals | bias, spread and failures per policy, every seed counted |
 | Ascent and budget | $\widehat{\Delta Q}$ with its bounds and the draw count by iterate | accepted, repeated and stopped iterates, stop reasons |
 | Weight diagnostics and qualification | per-subject $\hat k$ and effective sample size, failing fixtures marked | qualification outcome per fixture, coverage of the reported standard error |
-| Posterior against analytic and conjugate references | marginal densities and quantile-quantile plots against the oracle | posterior means, SDs and quantiles with their MCSE and the oracle's |
-| NUTS against Metropolis-within-Gibbs | overlaid marginals; ESS per gradient by fixture | R-hat, bulk and tail ESS, divergences, cost per kernel |
+| Posterior against exact references | marginal densities against the references; each mean and SD in combined Monte Carlo errors | posterior means and SDs with their MCSE and the references', each difference in errors |
+| NUTS against Metropolis-within-Gibbs | overlaid marginals; bulk ESS per subject pass by fixture | R-hat, bulk and tail ESS, divergences, subject passes and wall time per sampler |
 | Simulation-based calibration | rank histograms and ECDF-difference bands per parameter | uniformity statistics, unqualified replicates counted |
 | Posterior predictive check | predictive intervals over the observed data | coverage by time bin |
 | Chain diagnostics against the oracle | R-hat and ESS, MANTRA against NumPy (and `posterior` on demand) | largest difference per statistic |
@@ -707,7 +707,11 @@ runs every commit; full studies run on demand and are stamped with their revisio
 
 **Bayesian sampling**
 - An analytic Gaussian posterior (`reference_gaussian_update`).
-- An independent NumPy Gibbs sampler for the fully conjugate linear-Gaussian hierarchy.
+- A random walk on the exact population marginal of a linear-Gaussian posterior (test support),
+  and an independent NumPy Gibbs sampler of the same posterior, every block exact (the Student's t
+  prior as a gamma scale mixture, a conjugate inverse-Wishart, a slice step on `ln s`). Both are in
+  `validation/posterior_sampling/` with NUTS's defect record (fixed in 74fdad37), built ahead of
+  B5 as its first slice.
 - `nuts` against `metropolis-gibbs` on the same target.
 - A funnel target for divergence detection.
 - Preregistered simulation-based calibration (Talts et al. 2018; Modrák et al. 2023), with proper

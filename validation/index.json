@@ -834,6 +834,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-model --lib cholesky`, `damping`, `covariance_symmetry`; `cargo test -p mantra-fit --test unit_scaling`); `just positive-definiteness` (about 10 s, run by `just validation`)"
   },
   {
+    "dir": "posterior_sampling",
+    "evidence": "The posterior samplers (issue #304): NUTS on the non-centred joint state and Metropolis-within-Gibbs on the centred one, on a linear-Gaussian posterior under a proper prior, against a random walk on its exact population marginal and an independent NumPy conjugate Gibbs sampler (means and sds within four combined Monte Carlo errors, R-hat, ESS, no divergence); the NUTS defect fixed in 74fdad37 against its record; effective draws per subject pass. On demand: the same at the defect's schedule, and both samplers on the one-compartment oral fixture's posterior.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test posterior_target`, `--test posterior_gibbs`, `--test nuts_kernel`; their exact-marginal tests under `just check-heavy`); `just posterior-sampling-smoke` (about 80 s, run by `just validation`); `just on-demand posterior-sampling` (about 35 minutes)"
+  },
+  {
     "dir": "prior_moment_gaussian",
     "evidence": "Research pilot (issue #222): the PriorMomentGaussianContinuous law (the records' prior moments under a fixed Gauss-Hermite rule) in a preregistered comparison with the FO, conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference: marginal log-density error, recovery, held-out log score, calibration, failures and cost, the declared accuracy and cost gates, and the G3 trigger.",
     "tier": "on demand",

@@ -826,6 +826,12 @@
   "positive-definiteness": {
    "class": "core"
   },
+  "posterior-sampling": {
+   "class": "heavy"
+  },
+  "posterior-sampling-smoke": {
+   "class": "core"
+  },
   "prior-moment-pilot": {
    "class": "record"
   },

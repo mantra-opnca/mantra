@@ -2368,6 +2368,11 @@
    "command": "just saem",
    "seconds": 25.0,
    "after": []
+  },
+  {
+   "command": "just posterior-sampling-smoke",
+   "seconds": 80.0,
+   "after": []
   }
  ],
  "epilogue": [

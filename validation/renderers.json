@@ -988,5 +988,13 @@
   "needs": [
    "validation/causal_er/reports/summary.json"
   ]
+ },
+ {
+  "script": "render_posterior_sampling.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]
