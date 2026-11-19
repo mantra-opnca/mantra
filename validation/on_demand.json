@@ -838,6 +838,10 @@
   "posterior-sbc-smoke": {
    "class": "core"
   },
+  "posterior-stan": {
+   "class": "record",
+   "external": "cmdstanpy and CmdStan in MANTRA_STAN_ENV (default ~/.mantra-envs/stan)"
+  },
   "posterior-sampling-smoke": {
    "class": "core"
   },

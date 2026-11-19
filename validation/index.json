@@ -852,6 +852,12 @@
     "runs": "`just posterior-sbc-smoke` (the pipeline at twelve replicates, run by `just validation`); the preregistered study on demand (`just on-demand posterior-sbc`, revision-stamped)"
   },
   {
+    "dir": "posterior_stan",
+    "evidence": "MANTRA's posterior samplers against Stan (issue #304): a hand-written Stan model of the same posterior on twenty of the calibration study's datasets; Stan's log density at MANTRA's draws against MANTRA's potential (one density, both the non-centred and the centred target), each posterior mean and standard deviation of `nuts` and `metropolis-gibbs` against Stan's NUTS in combined Monte Carlo standard errors from one independent NumPy estimator (preregistered bound), and the samplers' divergences, step sizes and ESS per gradient at target acceptance 0.8 and 0.95.",
+    "tier": "on demand",
+    "runs": "`just on-demand posterior-stan` (about 25 minutes; needs cmdstanpy and CmdStan in `MANTRA_STAN_ENV`, default `~/.mantra-envs/stan`)"
+  },
+  {
     "dir": "prior_moment_gaussian",
     "evidence": "Research pilot (issue #222): the PriorMomentGaussianContinuous law (the records' prior moments under a fixed Gauss-Hermite rule) in a preregistered comparison with the FO, conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference: marginal log-density error, recovery, held-out log score, calibration, failures and cost, the declared accuracy and cost gates, and the G3 trigger.",
     "tier": "on demand",

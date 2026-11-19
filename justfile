@@ -1150,6 +1150,16 @@ posterior-sampling:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sampling_evidence.py . --mode full
     python3 validation/scripts/render_posterior_sampling.py . --mode full
 
+# Issue #304, on demand: MANTRA's nuts and metropolis-gibbs against Stan's NUTS on twenty of the calibration
+# study's datasets: one density (Stan's log_prob at MANTRA's draws), one posterior (means and SDs in combined
+# MCSEs) and the samplers' behaviour (divergences, step size, ESS per gradient) at target acceptance 0.8 and
+# 0.95. Writes validation/posterior_stan/. Needs cmdstanpy and CmdStan in MANTRA_STAN_ENV (default
+# ~/.mantra-envs/stan). About 25 minutes.
+posterior-stan:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_stan.py .
+    python3 validation/scripts/render_posterior_stan.py .
+
 # Issue #304, on demand: every proposal policy over ten seeds on both nonlinear fixtures, every seed in the
 # denominators; writes validation/importance_em/reports/recovery.json and assets/recovery.png. The evidence
 # gate GA chooses the default proposal policy from. Estimated half an hour.

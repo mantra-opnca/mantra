@@ -752,7 +752,10 @@ runs every commit; full studies run on demand and are stamped with their revisio
 - The diagnostics against an independent NumPy implementation every commit, and against R
   `posterior` 1.7.0 on demand.
 - Stan through cmdstanpy on demand, with a hand-written Stan model of the same density, in its
-  own environment.
+  own environment (`validation/posterior_stan/`, `just on-demand posterior-stan`): Stan's log
+  density at MANTRA's draws against the potential, both samplers' posterior means and standard
+  deviations against Stan's in combined Monte Carlo errors on twenty of the calibration study's
+  datasets, and the samplers' divergences, step sizes and ESS per gradient side by side.
 
 **NPAG**
 - `mantra-reference/src/nonparametric.rs` solves the fixed-grid problem by multiplicative EM

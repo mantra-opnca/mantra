@@ -143,7 +143,7 @@ every reader of a marginal fit refuses it by name. `mantra simulate --posterior-
 replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
 their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;
-`validation/posterior_predictive` is the evidence). Every stochastic path here is bitwise
+`validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). Every stochastic path here is bitwise
 thread-invariant and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`,
 `just stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
 failed and appended draws, NUTS divergences and failed gradients, failed Gibbs proposals and resumed

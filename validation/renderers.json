@@ -1031,5 +1031,13 @@
   "needs": [
    "validation/posterior_sbc/reports/sbc.json"
   ]
+ },
+ {
+  "script": "render_posterior_stan.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/posterior_stan/reports/stan.json"
+  ]
  }
 ]
