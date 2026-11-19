@@ -996,5 +996,17 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_posterior_sampling.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/posterior_sampling/reports/evidence.json",
+   "validation/posterior_sampling/reports/numpy_gibbs.json"
+  ]
  }
 ]

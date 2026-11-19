@@ -1824,6 +1824,12 @@
    "recipe": "population-screening-screen",
    "working_tree_dirty": false
   },
+  "validation/posterior_sampling/reports/numpy_gibbs.json": {
+   "finished": "2026-11-19T02:20:17Z",
+   "head": "b41f103796fc1aaa953af8a0a9e8adf64bf6d2f4",
+   "recipe": "posterior-sampling",
+   "working_tree_dirty": false
+  },
   "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json": {
    "finished": "2026-10-29T18:03:30Z",
    "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
