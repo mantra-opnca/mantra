@@ -79,7 +79,7 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
   cell), computed from the draws mapped one by one. A natural mean is the mean of the natural
   values, never the chart mean mapped; for a one-to-one coordinate a natural quantile agrees with
   the mapped chart quantile up to the interpolation between neighbouring draws.
-- **`log_density`.** The potential's parts over the draws: `likelihood` (the observation terms),
+- **`potential`.** The potential's parts (negative log densities) over the draws: `likelihood` (the observation terms),
   `latent` (the effects' density on the sampler's state), `prior`, `jacobian` (each natural-measure
   factor's) and `total`.
 - **`chains`.** Per chain, by sampler, with warm-up and sampling apart:

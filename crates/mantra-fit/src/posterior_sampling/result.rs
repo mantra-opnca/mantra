@@ -200,7 +200,8 @@ pub struct PosteriorDraw {
     /// The draw's index among its chain's retained draws.
     pub draw: usize,
     pub population: Vec<f64>,
-    pub log_density: PotentialParts,
+    /// The posterior's negative log density at the draw, by part: the potential, never a log density.
+    pub potential: PotentialParts,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub eta: Option<Vec<Vec<f64>>>,
 }
@@ -289,7 +290,7 @@ pub struct PosteriorSampleResult {
     pub natural: Vec<NaturalSummary>,
     /// The potential's parts over the retained draws (`likelihood`, `latent`, `prior`,
     /// `jacobian`, `total`).
-    pub log_density: Vec<PosteriorSummary>,
+    pub potential: Vec<PosteriorSummary>,
     pub chains: Vec<ChainReport>,
     pub counts: SampleCounts,
     pub qualification: Qualification,

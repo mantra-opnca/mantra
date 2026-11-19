@@ -6175,22 +6175,23 @@
             "null"
           ]
         },
-        "log_density": {
-          "$ref": "#/$defs/PotentialParts"
-        },
         "population": {
           "items": {
             "format": "double",
             "type": "number"
           },
           "type": "array"
+        },
+        "potential": {
+          "$ref": "#/$defs/PotentialParts",
+          "description": "The posterior's negative log density at the draw, by part: the potential, never a log density."
         }
       },
       "required": [
         "chain",
         "draw",
         "population",
-        "log_density"
+        "potential"
       ],
       "type": "object"
     },
@@ -6292,13 +6293,6 @@
             }
           ]
         },
-        "log_density": {
-          "description": "The potential's parts over the retained draws (`likelihood`, `latent`, `prior`,\n`jacobian`, `total`).",
-          "items": {
-            "$ref": "#/$defs/PosteriorSummary"
-          },
-          "type": "array"
-        },
         "model": {
           "description": "The model `output_model` names: the start, or a declared posterior summary."
         },
@@ -6332,6 +6326,13 @@
           "format": "double",
           "type": "number"
         },
+        "potential": {
+          "description": "The potential's parts over the retained draws (`likelihood`, `latent`, `prior`,\n`jacobian`, `total`).",
+          "items": {
+            "$ref": "#/$defs/PosteriorSummary"
+          },
+          "type": "array"
+        },
         "qualification": {
           "$ref": "#/$defs/Qualification"
         },
@@ -6362,7 +6363,7 @@
         "parameters",
         "coordinates",
         "natural",
-        "log_density",
+        "potential",
         "chains",
         "counts",
         "qualification",

@@ -156,13 +156,13 @@ fn fit_in_region(
         ("jacobian", |parts| parts.jacobian),
         ("total", PotentialParts::total),
     ];
-    let log_density = parts
+    let potential = parts
         .iter()
         .map(|(part, read)| {
-            PosteriorSummary::of(*part, &by_chain(&|row| read(&row.draw.log_density)))
+            PosteriorSummary::of(*part, &by_chain(&|row| read(&row.draw.potential)))
         })
         .collect::<Result<Vec<_>>>()?;
-    let posterior_mean_observation_term = log_density[0].mean;
+    let posterior_mean_observation_term = potential[0].mean;
 
     let rule = rules.qualification;
     let minimum_ess = rule.minimum_ess_per_chain * rules.chains as f64;
@@ -263,7 +263,7 @@ fn fit_in_region(
         parameters: labels.to_vec(),
         coordinates,
         natural,
-        log_density,
+        potential,
         chains,
         counts,
         qualification: Qualification {
@@ -404,7 +404,7 @@ fn nuts_rows(
                         run.chain
                     ))
                 };
-                let log_density = target.potential(q).map_err(failed)?;
+                let potential = target.potential(q).map_err(failed)?;
                 let eta = retain_latent
                     .then(|| target.effects_at(q))
                     .transpose()
@@ -415,7 +415,7 @@ fn nuts_rows(
                         chain: run.chain,
                         draw: d,
                         population: q[..p].to_vec(),
-                        log_density,
+                        potential,
                         eta,
                     },
                 })
@@ -443,7 +443,7 @@ fn gibbs_rows(
                         chain: run.chain,
                         draw: d,
                         population: draw.population.clone(),
-                        log_density: draw.parts.clone(),
+                        potential: draw.parts.clone(),
                         eta: draw.latent.clone(),
                     },
                 })

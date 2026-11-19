@@ -101,7 +101,7 @@ fn both_samplers_run_as_stages_and_record_their_draws_under_a_digest() {
         // Quantiles of a monotone map agree with the mapped quantiles up to the interpolation
         // between the two middle draws (40 draws: an even count).
         assert!((sigma.q50 / math::exp(sigma_chart.q50) - 1.0).abs() < 0.05);
-        let names: Vec<&str> = sample.log_density.iter().map(|s| s.name.as_str()).collect();
+        let names: Vec<&str> = sample.potential.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(
             names,
             ["likelihood", "latent", "prior", "jacobian", "total"]
