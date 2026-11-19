@@ -104,6 +104,15 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # over subjects, the shared M-step) and the final 100-draw importance evaluation. The rtr row's
     # `a` in the same run was 0.1311.
     "importance-em": 0.5768,
+    # Issue #304, measured on the tree of b51c217d plus these rows (14 threads), after the plan
+    # moves to a new population point without recompiling: each sampler's two chains of ten
+    # warm-up and ten retained transitions of the cohort's posterior, the chains on the chain axis
+    # and every potential's subjects inside each chain's worker. NUTS takes a gradient of every
+    # subject at each leapfrog step (trees up to depth 10 while the warm-up's step size settles);
+    # Metropolis-within-Gibbs a value of one subject per subject proposal and of every subject per
+    # population proposal. The rtr row's `a` in the same run was 0.1106.
+    "nuts": 4.1635,
+    "metropolis-gibbs": 0.0821,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 

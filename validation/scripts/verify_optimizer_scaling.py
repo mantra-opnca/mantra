@@ -77,6 +77,7 @@ def main():
                 "comparable per iteration (validation/joint_simultaneous_step)",
                 **optimizer_catalog.search_exclusions(),
                 **optimizer_catalog.objective_exclusions(),
+                **optimizer_catalog.sampler_exclusions(),
             },
             what=f"optimizer scaling tier {tier['tier']}",
         )

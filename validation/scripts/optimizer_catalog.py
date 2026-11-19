@@ -40,12 +40,14 @@ def default_first(local_only=False):
     """Canonical names with the default optimizer first, the rest in catalog order.
 
     `local_only` leaves out the population searches (issue #306), which need a search request
-    declared for the model they search and take no per-iteration step, and the recovery stages
-    (issues #305, #307), which optimize another objective.
+    declared for the model they search and take no per-iteration step, the recovery stages
+    (issues #305, #307), which optimize another objective, and the posterior samplers (issue #304),
+    which need a population prior and return draws.
     """
     specs = [s for s in catalog()
              if not (local_only and s["family"] in ("population-search", "first-order-trust-region",
-                                                    "expectation-maximization", "evaluation"))]
+                                                    "expectation-maximization", "evaluation",
+                                                    "posterior-sampling"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
 
@@ -74,6 +76,18 @@ def objective_exclusions(reason="a recovery stage of another objective (FirstOrd
                          "result; its own costs are measured in validation/first_order_recovery"):
     """`require_accounted_for`'s exclusions for every optimizer of another objective."""
     return {name: reason for name in first_order_optimizers()}
+
+
+def posterior_samplers():
+    """The posterior samplers (issue #304), catalog order."""
+    return [spec["name"] for spec in catalog() if spec["family"] == "posterior-sampling"]
+
+
+def sampler_exclusions(reason="a posterior sampler (issue #304) returns draws of a declared posterior, "
+                       "not an iterate; its cost per effective draw is measured in "
+                       "validation/posterior_sampling"):
+    """`require_accounted_for`'s exclusions for every posterior sampler, with one reason."""
+    return {name: reason for name in posterior_samplers()}
 
 
 def display_names():
