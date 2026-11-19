@@ -135,7 +135,8 @@ the centred one (exact inverse-Wishart and mu-shear draws where they exist, walk
 `StagePayload::PosteriorSample`, never converged or authoritative, with chart and natural summaries
 (natural ones from the mapped draws), rank-normalized R-hat, bulk and tail ESS and MCSEs
 (`mantra_engine::chain_diagnostics`), per-chain statistics, a declared qualification rule (a failed
-gradient or proposal always unqualifies it), and its draws as a `mantra.posterior-draws/v1alpha1`
+gradient or proposal after warm-up unqualifies it; one in warm-up or the step-size heuristic is reported,
+not unqualifying), and its draws as a `mantra.posterior-draws/v1alpha1`
 NDJSON artifact under the digest the result records (moved out of the result by a bundle writer). Its
 `model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
 every reader of a marginal fit refuses it by name. `mantra simulate --posterior-sample` simulates one

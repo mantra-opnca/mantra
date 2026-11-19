@@ -116,8 +116,11 @@ pub enum ChainReport {
         warmup: GibbsCounts,
         sampling: GibbsCounts,
         walk_scales: Vec<WalkScale>,
-        /// The first failure of each block and subject, every phase.
+        /// The first failure of each block and subject after warm-up.
         failures: Vec<GibbsFailure>,
+        /// The same in warm-up.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        warmup_failures: Vec<GibbsFailure>,
     },
 }
 
@@ -133,10 +136,14 @@ pub struct SampleCounts {
     /// Divergent transitions after warm-up (NUTS).
     pub divergences: usize,
     pub warmup_divergences: usize,
-    /// Transitions a numerically failed gradient ended (NUTS), every phase.
+    /// Transitions a numerically failed gradient ended after warm-up (NUTS).
     pub failed_transitions: usize,
-    /// Proposals a numerically failed evaluation rejected (Metropolis-within-Gibbs), every phase.
+    /// The same in warm-up, the step-size heuristic not included: reported, never unqualifying.
+    pub warmup_failed_transitions: usize,
+    /// Proposals a numerically failed evaluation rejected after warm-up (Metropolis-within-Gibbs).
     pub failed_proposals: usize,
+    /// The same in warm-up: reported, never unqualifying.
+    pub warmup_failed_proposals: usize,
     /// Transitions that reached the largest tree depth after warm-up (NUTS).
     pub saturations: usize,
     /// `gradient` (NUTS: every subject's term and gradient per leapfrog step) or `value`

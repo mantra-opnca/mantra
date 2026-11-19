@@ -130,6 +130,70 @@ fn both_samplers_run_as_stages_and_record_their_draws_under_a_digest() {
     }
 }
 
+/// Warm-up only chooses a step size, a metric and walk scales, and either kernel keeps the target
+/// at any choice, so a failure there cannot reach a retained draw (owner decision at gate GB).
+/// From an intercept of 0.4, where a step or proposal below zero has no prediction, both samplers
+/// fail in warm-up and move away from zero before sampling.
+///
+/// Fails under: a warm-up failure (or the step-size heuristic's) that unqualifies the sample, a
+/// warm-up failure left unreported, or one counted as a sampling failure.
+#[test]
+fn failures_in_warm_up_are_reported_and_do_not_unqualify() {
+    let base = plan(LMM_MODEL);
+    let mut coordinates = base.free_fixed_coordinates();
+    coordinates[0] = 0.4;
+    let near_zero = base.with_free_fixed_coordinates(&coordinates).unwrap();
+    let (_, population) = lmm_data(10);
+    for kernel in SAMPLERS {
+        let result = fit_stage(
+            "posterior",
+            kernel,
+            &near_zero,
+            &population,
+            &RuntimePolicy::default(),
+            &config(PosteriorSamplingPolicy {
+                warmup: 50,
+                ..rules()
+            }),
+        )
+        .unwrap();
+        let sample = result.posterior_sample().unwrap();
+        let counts = &sample.counts;
+        let in_warmup = counts.warmup_failed_transitions + counts.warmup_failed_proposals;
+        let heuristic = sample.chains.iter().any(|c| {
+            matches!(c, ChainReport::Nuts { heuristic_failures, .. } if !heuristic_failures.is_empty())
+        });
+        assert!(
+            in_warmup > 0 || heuristic,
+            "{kernel:?}: nothing failed in warm-up"
+        );
+        assert_eq!(
+            counts.failed_transitions + counts.failed_proposals,
+            0,
+            "{kernel:?}"
+        );
+        assert!(
+            sample
+                .qualification
+                .reasons
+                .iter()
+                .all(|why| !why.contains("failed")
+                    && !why.contains("heuristic")
+                    && !why.contains("could not be evaluated")),
+            "{kernel:?}: {:?}",
+            sample.qualification.reasons
+        );
+        assert!(
+            sample
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("warm-up only")),
+            "{kernel:?}: {:?}",
+            sample.boundary_diagnostics
+        );
+    }
+}
+
 /// Fails under: qualifying a run whose chains have too few effective draws, or reporting the
 /// reasons without naming the coordinate.
 #[test]

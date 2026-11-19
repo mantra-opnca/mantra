@@ -12,7 +12,7 @@ use mantra_information::MovingBasis;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
-use super::gibbs::{run_gibbs_chains, GibbsChainRun, GibbsStart};
+use super::gibbs::{run_gibbs_chains, GibbsChainRun, GibbsFailure, GibbsStart};
 use super::nuts::{run_chains, ChainRun, ChainSchedule};
 use super::policy::{
     OutputModel, PosteriorSamplingPolicy, StartPolicy, POSTERIOR_SAMPLING_OBJECTIVE,
@@ -465,7 +465,9 @@ fn nuts_report(runs: &[ChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Re
         divergences: 0,
         warmup_divergences: 0,
         failed_transitions: 0,
+        warmup_failed_transitions: 0,
         failed_proposals: 0,
+        warmup_failed_proposals: 0,
         saturations: 0,
         cost_kind: "gradient".into(),
         warmup_subject_passes: 0,
@@ -474,8 +476,8 @@ fn nuts_report(runs: &[ChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Re
     for run in runs {
         counts.divergences += run.sampling.divergences;
         counts.warmup_divergences += run.warmup.divergences;
-        counts.failed_transitions +=
-            run.warmup.failed_transitions() + run.sampling.failed_transitions();
+        counts.failed_transitions += run.sampling.failed_transitions();
+        counts.warmup_failed_transitions += run.warmup.failed_transitions();
         counts.saturations += run.sampling.saturations;
         counts.warmup_subject_passes += run.warmup.leapfrog_steps * n;
         counts.sampling_subject_passes += run.sampling.leapfrog_steps * n;
@@ -486,18 +488,28 @@ fn nuts_report(runs: &[ChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Re
                 run.chain
             ));
         }
+        // Warm-up only chooses the step size and metric, and the kernel keeps the target at any
+        // choice, so what failed there cannot reach a retained draw: reported, not unqualifying.
         if !run.heuristic_failures.is_empty() {
-            reasons.push(format!(
-                "chain {}: the step-size heuristic could not evaluate the posterior {} times ({})",
+            diagnostics.push(format!(
+                "chain {}: the step-size heuristic could not evaluate the posterior {} times ({}); \
+                 warm-up only, so the sample is not unqualified by it",
                 run.chain,
                 run.heuristic_failures.len(),
                 run.heuristic_failures[0]
             ));
         }
     }
+    if counts.warmup_failed_transitions > 0 {
+        diagnostics.push(format!(
+            "{} warm-up transitions were ended by a numerically failed gradient; warm-up only, so \
+             the sample is not unqualified by them",
+            counts.warmup_failed_transitions
+        ));
+    }
     if counts.failed_transitions > 0 {
         reasons.push(format!(
-            "{} transitions were ended by a numerically failed gradient",
+            "{} transitions after warm-up were ended by a numerically failed gradient",
             counts.failed_transitions
         ));
     }
@@ -536,7 +548,9 @@ fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64)
         divergences: 0,
         warmup_divergences: 0,
         failed_transitions: 0,
+        warmup_failed_transitions: 0,
         failed_proposals: 0,
+        warmup_failed_proposals: 0,
         saturations: 0,
         cost_kind: "value".into(),
         warmup_subject_passes: 0,
@@ -552,21 +566,34 @@ fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64)
             .sum::<u64>()
             + n * (counts.mean.proposed + counts.walk.proposed) as u64
     };
+    let mut diagnostics = Vec::new();
     for run in runs {
-        counts.failed_proposals += run.warmup.failed() + run.sampling.failed();
+        counts.failed_proposals += run.sampling.failed();
+        counts.warmup_failed_proposals += run.warmup.failed();
         counts.warmup_subject_passes += passes(&run.warmup);
         counts.sampling_subject_passes += passes(&run.sampling);
     }
-    if counts.failed_proposals > 0 {
-        let first = runs
-            .iter()
-            .flat_map(|run| run.failures.iter().map(move |f| (run.chain, f)))
+    let first = |failures: fn(&GibbsChainRun) -> &[GibbsFailure]| {
+        runs.iter()
+            .flat_map(|run| failures(run).iter().map(move |f| (run.chain, f)))
             .next()
             .map(|(chain, f)| format!(" (first: chain {chain}, {}: {})", f.block, f.message))
-            .unwrap_or_default();
+            .unwrap_or_default()
+    };
+    if counts.warmup_failed_proposals > 0 {
+        diagnostics.push(format!(
+            "{} warm-up proposals were rejected because the posterior could not be evaluated{}; \
+             warm-up only, so the sample is not unqualified by them",
+            counts.warmup_failed_proposals,
+            first(|run| &run.warmup_failures)
+        ));
+    }
+    if counts.failed_proposals > 0 {
         reasons.push(format!(
-            "{} proposals were rejected because the posterior could not be evaluated{first}",
-            counts.failed_proposals
+            "{} proposals after warm-up were rejected because the posterior could not be \
+             evaluated{}",
+            counts.failed_proposals,
+            first(|run| &run.failures)
         ));
     }
     let chains = runs
@@ -584,7 +611,8 @@ fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64)
                 })
                 .collect(),
             failures: run.failures.clone(),
+            warmup_failures: run.warmup_failures.clone(),
         })
         .collect();
-    (chains, counts, reasons, Vec::new())
+    (chains, counts, reasons, diagnostics)
 }

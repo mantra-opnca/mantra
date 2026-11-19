@@ -359,8 +359,10 @@ warm-up). Stan's defaults are the reference for MANTRA's:
 - adaptation windows 75 / 25 / 50;
 - a divergence where the energy error exceeds 1000.
 
-A numerically failed gradient ends the trajectory. It is counted apart from divergences and
-unqualifies the run. Reported per chain, for the warm-up and the sampling phase apart
+A numerically failed gradient ends the trajectory. It is counted apart from divergences, and after
+warm-up it unqualifies the run; in warm-up or in the step-size heuristic it is reported and does not
+(decided at gate GB: warm-up only chooses the step size and metric, and the kernel keeps the target
+at any choice, so a failure there cannot reach a retained draw). Reported per chain, for the warm-up and the sampling phase apart
 (`nuts::ChainSummary`): divergences, failed transitions by reason, depth saturations, the mean
 acceptance statistic and depth, the leapfrog steps (each one gradient evaluation, the cost an
 effective sample size is read against), and E-BFMI, Betancourt's (2016) estimator
@@ -422,9 +424,9 @@ coordinates it is exact for, the same bits at 1, 2 and 8 threads, a resumed run,
 linear-Gaussian posterior against an independent random-walk sampler of its exact population
 marginal, under a Student's t prior, every coordinate within four combined Monte Carlo errors.
 
-A numerically failed proposal is a rejection that is counted and named, and it unqualifies the
-run. Without that, the chain would sample the posterior restricted to where the model evaluates,
-silently.
+A numerically failed proposal is a rejection that is counted and named, and after warm-up it
+unqualifies the run. Without that, the chain would sample the posterior restricted to where the model
+evaluates, silently. In warm-up it is reported and does not unqualify (gate GB, as for NUTS).
 
 ### Chains, warm-up and retention
 
@@ -456,7 +458,8 @@ A run is qualified when:
 
 - every population coordinate has R-hat at most 1.01 and bulk and tail ESS of at least 100 per
   chain;
-- no gradient or proposal failed;
+- no gradient or proposal failed after warm-up (failures in warm-up and in NUTS's step-size
+  heuristic are reported in the boundary diagnostics; decided at GB);
 - divergences are within a declared count.
 
 These are Vehtari's recommendations, proposed as the defaults and decided at GB. A failed or

@@ -86,16 +86,21 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
   - `nuts`: divergences, failed transitions by reason, depth saturations, the mean acceptance and
     depth, leapfrog steps, E-BFMI, and the step size and metric the warm-up ended with;
   - `metropolis-gibbs`: proposals and acceptances per block, exact inverse-Wishart draws, the walks'
-    adapted scales, and the first failure of each block and subject.
+    adapted scales, and the first failure of each block and subject, warm-up and sampling apart.
 - **`counts`.** The totals, and the cost in subject passes (`gradient` for NUTS, `value` for
   Metropolis-within-Gibbs). It is the unit `validation/posterior_sampling` reads effective sample
   sizes against.
 - **`qualification`.** `qualified` and every reason it is not:
   - a coordinate whose R-hat is above the rule or undefined;
   - a coordinate whose bulk or tail ESS is below the rule's per-chain figure times the chains;
-  - any numerically failed gradient (including in the step-size heuristic) or proposal, in any
-    phase;
+  - any numerically failed gradient or proposal after warm-up;
   - divergences after warm-up above the rule.
+
+  A failure in warm-up or in the step-size heuristic is counted (`warmup_failed_transitions`,
+  `warmup_failed_proposals`, `heuristic_failures`) and named in the boundary diagnostics, and does
+  not unqualify the run. Warm-up only chooses the step size, metric and walk scales, and the kernel
+  keeps the target at any of them, so a failure there cannot reach a retained draw (decided at gate
+  GB).
 
   A failed or unqualified chain stays in every count, and chains are never selected. E-BFMI below
   0.3 and depth saturations are flagged in the boundary diagnostics.

@@ -598,8 +598,8 @@ fn failed_gibbs_proposals_are_counted_the_same_at_every_thread_count() {
             posterior_rules(),
         );
         let sample = result.posterior_sample().unwrap();
-        assert!(sample.counts.failed_proposals > 0);
-        assert!(!sample.qualified());
+        // Counted in the phase they fell in (here warm-up, which does not unqualify), and named.
+        assert!(sample.counts.failed_proposals + sample.counts.warmup_failed_proposals > 0);
         bytes(&result)
     });
     assert!(one.contains("initial amount"));

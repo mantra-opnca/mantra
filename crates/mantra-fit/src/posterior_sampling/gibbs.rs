@@ -194,7 +194,10 @@ pub struct GibbsChainRun {
     pub sampling: GibbsCounts,
     /// Each population random walk's scale at the end, labelled by its coordinate.
     pub walk_scales: Vec<(String, f64)>,
+    /// The first failure of each block and subject after warm-up.
     pub failures: Vec<GibbsFailure>,
+    /// The same in warm-up.
+    pub warmup_failures: Vec<GibbsFailure>,
 }
 
 /// An inverse-Wishart unit drawn exactly.
@@ -398,6 +401,9 @@ struct GibbsState {
     /// The counts at the end of the warm-up, once it ended.
     warmup_counts: Option<GibbsCounts>,
     failures: BTreeMap<String, String>,
+    /// Each block's and subject's first failure in warm-up, set aside when the warm-up ended.
+    #[serde(default)]
+    warmup_failures: Vec<GibbsFailure>,
 }
 
 /// One Metropolis-within-Gibbs chain.
@@ -485,6 +491,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
                 counts: GibbsCounts::default(),
                 warmup_counts: None,
                 failures: BTreeMap::new(),
+                warmup_failures: Vec::new(),
             },
         })
     }
@@ -501,6 +508,27 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
 
     fn fail(&mut self, block: &str, message: String) {
         self.state.failures.entry(block.into()).or_insert(message);
+    }
+
+    /// Each population block's and subject's first failure since the last call, in that order,
+    /// and the record cleared.
+    fn take_failures(&mut self) -> Vec<GibbsFailure> {
+        let population = std::mem::take(&mut self.state.failures)
+            .into_iter()
+            .map(|(block, message)| GibbsFailure { block, message });
+        let subjects = self
+            .state
+            .chains
+            .iter_mut()
+            .zip(&self.target.population().subjects)
+            .filter_map(|(c, s)| {
+                c.first_failure.take().map(|message| GibbsFailure {
+                    block: format!("subject {}", s.subject.0),
+                    message,
+                })
+            })
+            .collect::<Vec<_>>();
+        population.chain(subjects).collect()
     }
 
     fn order(&self) -> mantra_types::ReductionOrder {
@@ -1027,6 +1055,7 @@ fn run_chain(
     for iteration in draws.len()..total {
         if iteration == schedule.warmup && sampler.state.warmup_counts.is_none() {
             sampler.state.warmup_counts = Some(sampler.counts());
+            sampler.state.warmup_failures = sampler.take_failures();
         }
         draws.push(sampler.sweep(iteration, iteration < schedule.warmup, retain_latent)?);
         segments.after(
@@ -1055,27 +1084,7 @@ fn run_chain(
             .zip(&sampler.state.walk_scales)
             .map(|(&index, &scale)| (labels[index].clone(), scale))
             .collect(),
-        failures: sampler
-            .state
-            .failures
-            .iter()
-            .map(|(block, message)| GibbsFailure {
-                block: block.clone(),
-                message: message.clone(),
-            })
-            .chain(
-                sampler
-                    .state
-                    .chains
-                    .iter()
-                    .zip(&target.population().subjects)
-                    .filter_map(|(c, s)| {
-                        c.first_failure.as_ref().map(|message| GibbsFailure {
-                            block: format!("subject {}", s.subject.0),
-                            message: message.clone(),
-                        })
-                    }),
-            )
-            .collect(),
+        failures: sampler.take_failures(),
+        warmup_failures: sampler.state.warmup_failures.clone(),
     })
 }

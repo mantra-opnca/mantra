@@ -272,7 +272,7 @@
               "type": "integer"
             },
             "failures": {
-              "description": "The first failure of each block and subject, every phase.",
+              "description": "The first failure of each block and subject after warm-up.",
               "items": {
                 "$ref": "#/$defs/GibbsFailure"
               },
@@ -293,6 +293,13 @@
             },
             "warmup": {
               "$ref": "#/$defs/GibbsCounts"
+            },
+            "warmup_failures": {
+              "description": "The same in warm-up.",
+              "items": {
+                "$ref": "#/$defs/GibbsFailure"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -7761,13 +7768,13 @@
           "type": "integer"
         },
         "failed_proposals": {
-          "description": "Proposals a numerically failed evaluation rejected (Metropolis-within-Gibbs), every phase.",
+          "description": "Proposals a numerically failed evaluation rejected after warm-up (Metropolis-within-Gibbs).",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "failed_transitions": {
-          "description": "Transitions a numerically failed gradient ended (NUTS), every phase.",
+          "description": "Transitions a numerically failed gradient ended after warm-up (NUTS).",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -7794,6 +7801,18 @@
           "minimum": 0,
           "type": "integer"
         },
+        "warmup_failed_proposals": {
+          "description": "The same in warm-up: reported, never unqualifying.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warmup_failed_transitions": {
+          "description": "The same in warm-up, the step-size heuristic not included: reported, never unqualifying.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "warmup_subject_passes": {
           "format": "uint64",
           "minimum": 0,
@@ -7807,7 +7826,9 @@
         "divergences",
         "warmup_divergences",
         "failed_transitions",
+        "warmup_failed_transitions",
         "failed_proposals",
+        "warmup_failed_proposals",
         "saturations",
         "cost_kind",
         "warmup_subject_passes",
