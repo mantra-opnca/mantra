@@ -220,6 +220,12 @@ struct DrawsHeaderLine<'a> {
     stream_header: &'a DrawsHeader,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawsHeaderRead {
+    stream_header: DrawsHeader,
+}
+
 /// Where the draws are, and their digest: the SHA-256 of the artifact's bytes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -313,6 +319,61 @@ impl PosteriorSampleResult {
             ));
         }
         Ok(Some(text))
+    }
+
+    /// The retained draws, checked against the recorded digest: the result's own, or else those
+    /// of `artifact`, the draws artifact's text. Draws in neither are refused by name.
+    pub fn verified_draws(&self, artifact: Option<&str>) -> Result<Vec<PosteriorDraw>> {
+        let record = &self.draws_artifact;
+        if let Some(draws) = &self.draws {
+            let text = draws_ndjson(&record.header, draws)?;
+            if sha256_hex(text.as_bytes()) != record.sha256 {
+                return Err(MantraError::Validation(
+                    "the posterior draws in the result do not match their recorded digest".into(),
+                ));
+            }
+            return Ok(draws.clone());
+        }
+        let Some(text) = artifact else {
+            return Err(MantraError::Validation(format!(
+                "the posterior sample's draws were moved to their artifact ({}); read it beside \
+                 the result",
+                record.filename
+            )));
+        };
+        let digest = sha256_hex(text.as_bytes());
+        if digest != record.sha256 {
+            return Err(MantraError::Validation(format!(
+                "the posterior draws artifact has SHA-256 {digest}, and the sample records {}: \
+                 these are not its draws",
+                record.sha256
+            )));
+        }
+        let parse = |line: &str, what: &str| {
+            MantraError::Validation(format!("the posterior draws artifact's {what}: {line}"))
+        };
+        let mut lines = text.lines();
+        let header: DrawsHeaderRead = serde_json::from_str(lines.next().unwrap_or_default())
+            .map_err(|e| parse(&e.to_string(), "header line"))?;
+        if header.stream_header != record.header {
+            return Err(MantraError::Validation(
+                "the posterior draws artifact's header is not the one the sample records".into(),
+            ));
+        }
+        let draws = lines
+            .map(|line| {
+                serde_json::from_str::<PosteriorDraw>(line)
+                    .map_err(|e| parse(&e.to_string(), "draw line"))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if draws.len() != record.rows {
+            return Err(MantraError::Validation(format!(
+                "the posterior draws artifact lists {} draws, and the sample records {}",
+                draws.len(),
+                record.rows
+            )));
+        }
+        Ok(draws)
     }
 
     /// Whether the run met its declared qualification rule.

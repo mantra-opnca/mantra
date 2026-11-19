@@ -1440,7 +1440,7 @@ pub fn simulate_population_stochastic_replicates(
         policy,
         model_hash,
         replicates,
-        None,
+        ReplicateDraws::None,
     )
 }
 
@@ -1473,8 +1473,73 @@ pub fn simulate_population_stochastic_drawn(
         policy,
         model_hash,
         0..config.replicates.max(1),
-        Some(draws),
+        ReplicateDraws::Shared(draws),
     )
+}
+
+/// [`simulate_population_stochastic_with_replicate_models`] with each replicate's own supplied
+/// draws (issue #304: a posterior predictive simulation of the sampled subjects, each replicate at
+/// one posterior draw's effects). `replicate_draws` has one entry per replicate, each checked
+/// against its replicate's model; a subject an entry does not name draws its effects as usual.
+/// Every residual draw stays on its keyed stream, `(seed, run_id, replicate, subject, purpose)`.
+pub fn simulate_population_stochastic_with_replicate_draws(
+    replicate_models: &[ExecutableModelPlan],
+    replicate_draws: &[crate::simulation_draws::DrawsRequest],
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<SimulationReport> {
+    let num_replicates = config.replicates.max(1);
+    if replicate_draws.len() != num_replicates {
+        return Err(MantraError::Validation(format!(
+            "expected supplied draws for each of the {num_replicates} replicates, got {}",
+            replicate_draws.len()
+        )));
+    }
+    for (replicate, draws) in replicate_draws.iter().enumerate() {
+        if let Some(supplied) = &draws.supplied {
+            let model = if replicate_models.len() == 1 {
+                &replicate_models[0]
+            } else {
+                replicate_models.get(replicate).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "expected 1 (broadcast) or {num_replicates} (one per replicate) replicate \
+                         models, got {}",
+                        replicate_models.len()
+                    ))
+                })?
+            };
+            supplied.validate(model)?;
+        }
+    }
+    simulate_population_stochastic_replicates_drawn(
+        replicate_models,
+        population,
+        config,
+        policy,
+        model_hash,
+        0..num_replicates,
+        ReplicateDraws::PerReplicate(replicate_draws),
+    )
+}
+
+/// The draws a simulation's replicates read: none, one request for every replicate, or one each.
+#[derive(Clone, Copy)]
+enum ReplicateDraws<'a> {
+    None,
+    Shared(&'a crate::simulation_draws::DrawsRequest),
+    PerReplicate(&'a [crate::simulation_draws::DrawsRequest]),
+}
+
+impl<'a> ReplicateDraws<'a> {
+    fn of(self, replicate: usize) -> Option<&'a crate::simulation_draws::DrawsRequest> {
+        match self {
+            Self::None => None,
+            Self::Shared(draws) => Some(draws),
+            Self::PerReplicate(draws) => draws.get(replicate),
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1485,7 +1550,7 @@ fn simulate_population_stochastic_replicates_drawn(
     policy: &RuntimePolicy,
     model_hash: &str,
     replicates: std::ops::Range<usize>,
-    draws: Option<&crate::simulation_draws::DrawsRequest>,
+    replicate_draws: ReplicateDraws<'_>,
 ) -> Result<SimulationReport> {
     // Issue #81 axis 1, phase 4b-i: a group-bearing replicate model is not rejected here — it is
     // resolved and drawn below instead, then dispatched through `simulate_subject_with_group`
@@ -1550,6 +1615,7 @@ fn simulate_population_stochastic_replicates_drawn(
     let simulate_one =
         |replicate: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
             let model = model_for(replicate);
+            let draws = replicate_draws.of(replicate);
             if model.group_chain.is_empty() && draws.is_some() && !model.model_events.is_empty() {
                 // Record what the subject's rules generated and decided (issue #326).
                 let (records, captured) = crate::model_events::capturing(|| {
@@ -2628,6 +2694,127 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(error, MantraError::Validation(_)));
+    }
+
+    /// Each replicate reads its own supplied effects (issue #304); a subject or replicate given
+    /// none draws exactly what it draws without them, and the residual streams do not move.
+    #[test]
+    fn each_replicate_reads_its_own_supplied_effects() {
+        use crate::simulation_draws::{DrawsRequest, SimulationDraws, SubjectDraws};
+        let plan = test_model();
+        let pop = test_population();
+        let config = SimulationConfig {
+            grid_rows: Default::default(),
+            seed: 304,
+            replicates: 2,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
+        };
+        let supplied_eta: Vec<f64> = (0..plan.eta_dimension())
+            .map(|k| 0.1 * (k as f64 + 1.0))
+            .collect();
+        let named = plan
+            .eta_ids
+            .iter()
+            .zip(&supplied_eta)
+            .map(|(id, &value)| (id.0.clone(), value))
+            .collect();
+        let draws = vec![
+            DrawsRequest {
+                guard_reads: Default::default(),
+                supplied: Some(SimulationDraws {
+                    schema: crate::simulation_draws::SIMULATION_DRAWS_SCHEMA.into(),
+                    subjects: vec![SubjectDraws {
+                        subject: "ID001".into(),
+                        random_effects: named,
+                        residuals: Vec::new(),
+                    }],
+                }),
+            },
+            DrawsRequest::default(),
+        ];
+        let plain =
+            simulate_population_stochastic(&plan, &pop, &config, &RuntimePolicy::default(), "hash")
+                .unwrap();
+        let run = |threads| {
+            simulate_population_stochastic_with_replicate_draws(
+                std::slice::from_ref(&plan),
+                &draws,
+                &pop,
+                &config,
+                &RuntimePolicy {
+                    num_threads: Some(threads),
+                    ..RuntimePolicy::default()
+                },
+                "hash",
+            )
+            .unwrap()
+        };
+        let supplied = run(1);
+        assert_eq!(supplied.records, run(4).records);
+        let (moved, kept): (Vec<_>, Vec<_>) = supplied
+            .records
+            .iter()
+            .zip(&plain.records)
+            .partition(|(record, _)| record.replicate == 0 && record.subject.0 == "ID001");
+        assert!(!moved.is_empty() && !kept.is_empty());
+        for (record, _) in &moved {
+            assert_eq!(record.eta, supplied_eta);
+        }
+        for (record, reference) in kept {
+            assert_eq!(record, reference);
+        }
+        // The supplied subject's residual draws are the ones it draws without them.
+        let without_noise = SimulationConfig {
+            with_residual_noise: false,
+            ..config.clone()
+        };
+        let predictions = simulate_population_stochastic_with_replicate_draws(
+            std::slice::from_ref(&plan),
+            &draws,
+            &pop,
+            &without_noise,
+            &RuntimePolicy::default(),
+            "hash",
+        )
+        .unwrap();
+        let plain_noise: Vec<f64> = plain
+            .records
+            .iter()
+            .filter(|r| r.replicate == 0 && r.subject.0 == "ID001")
+            .map(|r| r.simulated_observation.unwrap() - r.prediction)
+            .collect();
+        let supplied_noise: Vec<f64> = moved
+            .iter()
+            .zip(
+                predictions
+                    .records
+                    .iter()
+                    .filter(|r| r.replicate == 0 && r.subject.0 == "ID001"),
+            )
+            .map(|((record, _), bare)| {
+                assert_eq!(record.prediction, bare.prediction);
+                record.simulated_observation.unwrap() - record.prediction
+            })
+            .collect();
+        // An additive error: the same standard normal times the same sigma.
+        assert_eq!(plain_noise.len(), supplied_noise.len());
+        for (a, b) in plain_noise.iter().zip(&supplied_noise) {
+            assert!((a - b).abs() <= 1e-9 * (1.0 + a.abs()), "{a} vs {b}");
+        }
+        let wrong = simulate_population_stochastic_with_replicate_draws(
+            std::slice::from_ref(&plan),
+            &draws[..1],
+            &pop,
+            &config,
+            &RuntimePolicy::default(),
+            "hash",
+        )
+        .unwrap_err();
+        assert!(wrong.to_string().contains("each of the 2 replicates"));
     }
 
     fn test_oral_lognormal_model() -> ExecutableModelPlan {

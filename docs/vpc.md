@@ -47,8 +47,10 @@ a run of its own; `mantra vpc` reads it and runs nothing.
   per record on the fitted plan. On a plan whose population prediction is not that (occasion, group,
   mixture or FREM structure) the check is refused by name.
 - **With or without parameter uncertainty.** A simulation made with `--parameter-uncertainty-report`
-  makes a check "with parameter uncertainty" (qualified or not, as the uncertainty report was);
-  otherwise the summary calls it a fixed-estimate check.
+  makes a check "with parameter uncertainty" (qualified or not, as the uncertainty report was); one
+  made with `--posterior-sample` (issue #304) makes a posterior predictive check, naming the sampler,
+  its qualification, the thinning and whether the subjects are new or the sampled ones; otherwise
+  the summary calls it a fixed-estimate check.
 
 ## The request: `mantra.vpc-request/v1alpha1`
 

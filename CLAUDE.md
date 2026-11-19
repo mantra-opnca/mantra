@@ -138,7 +138,10 @@ the centred one (exact inverse-Wishart and mu-shear draws where they exist, walk
 gradient or proposal always unqualifies it), and its draws as a `mantra.posterior-draws/v1alpha1`
 NDJSON artifact under the digest the result records (moved out of the result by a bundle writer). Its
 `model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
-every reader of a marginal fit refuses it by name. Every stochastic path here is bitwise
+every reader of a marginal fit refuses it by name. `mantra simulate --posterior-sample` simulates one
+replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
+their retained effects (`posterior_sampling::posterior_predictive`,
+`mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check). Every stochastic path here is bitwise
 thread-invariant and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`,
 `just stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
 failed and appended draws, NUTS divergences and failed gradients, failed Gibbs proposals and resumed

@@ -69,7 +69,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: NcaArgs) -> Result<()> {
         summary.sources.insert("simulation_bundle".into(), id);
     }
     summary.notes.push(vpc_cli::uncertainty_label(
-        simulation.parameter_uncertainty,
+        &simulation.parameters,
         if args.fit.is_some() {
             "the fitted estimates"
         } else {

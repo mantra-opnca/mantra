@@ -1089,11 +1089,13 @@ saem:
 # Issue #54's parallel-invariance smoke: the SAEM stage, the Louis information, the importance-sampling
 # evaluation, importance-sampling EM, the two posterior samplers (issue #304) and a pipeline give the
 # same bytes at 1, 2 and 8 threads, with a failed subject, failed proposals, failed and appended draws,
-# NUTS divergences and failed gradients, and a resumed sampler in the fixtures; and the SAEM and sampler
-# stages through the binary at two thread counts. Under half a minute once built: it is in `just check`
+# NUTS divergences and failed gradients, and a resumed sampler in the fixtures; a posterior predictive
+# simulation of new and of sampled subjects; and the SAEM and sampler stages through the binary at two
+# thread counts. Under half a minute once built: it is in `just check`
 # through `cargo test`, and it is the target a CI job would run on its own.
 stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
+    cargo test -p mantra-fit --test posterior_predictive the_same_at_every_thread_count
     cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
     cargo test -p mantra-cli --test posterior_sampling_cli the_same_at_every_thread_count
 

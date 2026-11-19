@@ -34,21 +34,32 @@ pub(crate) struct VpcArgs {
     pub output: Option<PathBuf>,
 }
 
-/// A simulation read for a check, and what it says of parameter uncertainty.
+/// A simulation read for a check, and what it says of its replicates' parameters.
 pub(crate) struct ReadSimulation {
     pub report: SimulationReport,
-    /// `Some(qualified)` where the replicates draw the parameters from an uncertainty report.
-    pub parameter_uncertainty: Option<bool>,
+    pub parameters: SimulatedParameters,
     pub bundle_id: Option<String>,
 }
 
-const SIMULATION_KINDS: [&str; 3] = [
+/// Where a simulation's replicates take their parameters.
+pub(crate) enum SimulatedParameters {
+    /// Every replicate simulates one set of values.
+    Fixed,
+    /// Each replicate draws them from an uncertainty report, qualified or not.
+    Uncertainty { qualified: bool },
+    /// Each replicate simulates one draw of a posterior sample (issue #304).
+    Posterior(fit::posterior_sampling::PosteriorPredictiveSource),
+}
+
+const SIMULATION_KINDS: [&str; 4] = [
     "simulation_report",
     "parameter_uncertainty_simulation_report",
     "occasion_parameter_uncertainty_simulation_report",
+    "posterior_predictive_simulation_report",
 ];
 
-/// A simulation report, a simulation with parameter uncertainty, or a run bundle of either.
+/// A simulation report, a simulation with parameter uncertainty, a posterior predictive
+/// simulation, or a run bundle of any of them.
 pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
     let (bytes, bundle_id) = if path.is_dir() {
         let report = bundle::verify_run_bundle(path).map_err(anyhow::Error::msg)?;
@@ -91,6 +102,22 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
     };
     let value: Value =
         serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))?;
+    if value.get("schema_version").and_then(Value::as_str)
+        == Some(fit::posterior_sampling::POSTERIOR_PREDICTIVE_REPORT_SCHEMA)
+    {
+        let report: fit::posterior_sampling::PosteriorPredictiveReport =
+            serde_json::from_value(value).with_context(|| {
+                format!(
+                    "parse {} as a posterior predictive simulation",
+                    path.display()
+                )
+            })?;
+        return Ok(ReadSimulation {
+            parameters: SimulatedParameters::Posterior(report.source),
+            report: report.simulation,
+            bundle_id,
+        });
+    }
     // A simulation with parameter uncertainty wraps the simulation report with its source.
     if value.get("simulation").is_some() && value.get("source").is_some() {
         let wrapped: fit::UncertaintySimulationReport = serde_json::from_value(value)
@@ -101,7 +128,9 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
                 )
             })?;
         return Ok(ReadSimulation {
-            parameter_uncertainty: Some(wrapped.source.qualified),
+            parameters: SimulatedParameters::Uncertainty {
+                qualified: wrapped.source.qualified,
+            },
             report: wrapped.simulation,
             bundle_id,
         });
@@ -115,7 +144,7 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
     Ok(ReadSimulation {
         report: serde_json::from_value(value)
             .with_context(|| format!("parse {} as a simulation report", path.display()))?,
-        parameter_uncertainty: None,
+        parameters: SimulatedParameters::Fixed,
         bundle_id,
     })
 }
@@ -177,7 +206,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
     };
     let _phase = ctx.progress.phase("predictive check");
     let label = uncertainty_label(
-        simulation.parameter_uncertainty,
+        &simulation.parameters,
         if args.fit.is_some() {
             "the fitted estimates"
         } else {
@@ -256,17 +285,43 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
     ctx.write_json(&summary, args.output.as_deref())
 }
 
-/// What a check's simulation says of parameter uncertainty, as the check is labelled.
-pub(crate) fn uncertainty_label(parameter_uncertainty: Option<bool>, estimates: &str) -> String {
-    match parameter_uncertainty {
-        None => format!("fixed-estimate check: every replicate simulates {estimates}"),
-        Some(true) => {
+/// What a check's simulation says of its replicates' parameters, as the check is labelled.
+pub(crate) fn uncertainty_label(parameters: &SimulatedParameters, estimates: &str) -> String {
+    match parameters {
+        SimulatedParameters::Fixed => {
+            format!("fixed-estimate check: every replicate simulates {estimates}")
+        }
+        SimulatedParameters::Uncertainty { qualified: true } => {
             "with parameter uncertainty: each replicate draws the parameters from a qualified uncertainty report"
                 .into()
         }
-        Some(false) => {
+        SimulatedParameters::Uncertainty { qualified: false } => {
             "with parameter uncertainty from an unqualified uncertainty report, accepted by the simulation"
                 .into()
+        }
+        SimulatedParameters::Posterior(source) => {
+            let which = match source.request.thin {
+                1 => "every retained draw".to_string(),
+                k => format!("one in {k} retained draws"),
+            };
+            format!(
+                "posterior predictive check: each replicate simulates one draw of {} {} sample \
+                 ({which} of each chain), {}",
+                if source.qualified {
+                    "a qualified"
+                } else {
+                    "an unqualified"
+                },
+                source.optimizer,
+                match source.request.subjects {
+                    fit::posterior_sampling::PredictiveSubjects::New => {
+                        "of new subjects with the design's records"
+                    }
+                    fit::posterior_sampling::PredictiveSubjects::Sampled => {
+                        "of the sampled subjects at their drawn effects"
+                    }
+                }
+            )
         }
     }
 }

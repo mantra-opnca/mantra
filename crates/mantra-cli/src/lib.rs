@@ -21,6 +21,7 @@ pub mod jobs_cli;
 pub mod model_cli;
 mod nca_cli;
 pub mod plot_cli;
+mod posterior_cli;
 pub mod preview;
 pub mod prior_cli;
 pub mod progress;
@@ -1021,6 +1022,22 @@ enum Command {
         /// One replicate. Recorded in a bundle as its own artifact.
         #[arg(long, value_name = "FILE")]
         supplied_draws: Option<PathBuf>,
+        /// Simulate at the retained draws of a posterior sample (issue #304): a `mantra fit` run
+        /// bundle of `nuts` or `metropolis-gibbs`, or a stage result, its draws inline or in the
+        /// artifact beside it, read under the digest the result records. One replicate per draw
+        /// the thinning rule selects (`--replicates` is not read); every chart coordinate is the
+        /// draw's, under the sample's held request. The report names the sample, its
+        /// qualification and each replicate's draw.
+        #[arg(long, value_name = "SAMPLE")]
+        posterior_sample: Option<PathBuf>,
+        /// Whose records a posterior predictive simulation draws: `new` subjects (the default;
+        /// each replicate draws every subject's effects from the draw's Omega) or the `sampled`
+        /// subjects, each at its effects in the draw (the sample must retain them).
+        #[arg(long, value_name = "new|sampled")]
+        posterior_subjects: Option<String>,
+        /// Every K-th retained draw of each chain, from its first (default 1).
+        #[arg(long, value_name = "K")]
+        posterior_thin: Option<usize>,
         /// Issue #199: see `Command::Fit`'s own doc comment. `simulate`/`evaluate-population`/
         /// `diagnostics` are the entry points a held-*zero* (deterministic) Omega group actually
         /// reaches — unlike `fit`, which rejects it — so this is where that boundary case is
@@ -2404,7 +2421,8 @@ pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
                 "{} is a BayesianJointContinuous posterior sample: draws of a posterior, never a \
                  fit, so a reader of a marginal fit's estimates and uncertainty (dOFV, SIR, \
                  parameter draws, the score screen, a transfer) has nothing it is built for; \
-                 its summaries and draws are in the stage result and its artifact (issue #304)",
+                 its summaries and draws are in the stage result and its artifact, and \
+                 `mantra simulate --posterior-sample` simulates at them (issue #304)",
                 path.display()
             ),
         };
@@ -3001,6 +3019,14 @@ read by every fitter as a maximum a posteriori objective (issue #202)",
             contract_schema::<fit::population_prior::PriorPredictiveReport>(
                 fit::population_prior::PRIOR_PREDICTIVE_REPORT_SCHEMA,
                 "MANTRA prior-predictive simulation of a population prior (issue #202)",
+            )?,
+        ),
+        (
+            "posterior-predictive.schema.json",
+            contract_schema::<fit::posterior_sampling::PosteriorPredictiveReport>(
+                fit::posterior_sampling::POSTERIOR_PREDICTIVE_REPORT_SCHEMA,
+                "MANTRA posterior predictive simulation: one replicate per selected draw of a \
+posterior sample (issue #304)",
             )?,
         ),
         (
@@ -5359,11 +5385,158 @@ fn run(
             sample_grid_endpoint,
             guard_reads,
             supplied_draws,
+            posterior_sample,
+            posterior_subjects,
+            posterior_thin,
             held_request,
             output,
             bundle,
             overwrite,
         } => {
+            if let Some(sample_path) = posterior_sample {
+                anyhow::ensure!(
+                    parameter_uncertainty_report.is_none()
+                        && fit_path.is_none()
+                        && held_request.is_none()
+                        && guard_reads.is_none()
+                        && supplied_draws.is_none(),
+                    "--posterior-sample sets every chart coordinate from a posterior draw, under \
+                     the sample's own held request: it is not read with \
+                     --parameter-uncertainty-report, --fit, --held-request, --guard-reads or \
+                     --supplied-draws"
+                );
+                anyhow::ensure!(
+                    replicates == 1,
+                    "--posterior-sample simulates one replicate per draw its thinning rule \
+                     selects (--posterior-thin); --replicates is not read with it"
+                );
+                let request = fit::posterior_sampling::PosteriorPredictiveRequest {
+                    subjects: match posterior_subjects.as_deref() {
+                        None | Some("new") => fit::posterior_sampling::PredictiveSubjects::New,
+                        Some("sampled") => fit::posterior_sampling::PredictiveSubjects::Sampled,
+                        Some(other) => anyhow::bail!(
+                            "--posterior-subjects is `new` or `sampled`, not `{other}`"
+                        ),
+                    },
+                    thin: posterior_thin.unwrap_or(1),
+                };
+                let (package, population) = ctx.load(&source, &events)?;
+                let read = posterior_cli::read_posterior_sample(&package, &sample_path)?;
+                let plan = ctx.compile_checked(&package, &population)?;
+                anyhow::ensure!(
+                    plan.occasion_block.is_none(),
+                    "a posterior sample is of a single-level plan"
+                );
+                let plan = match &read.sample.held {
+                    Some(request) => {
+                        let held = model::held::resolve_held_parameters(
+                            &package.scientific_model,
+                            request,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        plan.with_held_parameters(&held)
+                            .map_err(anyhow::Error::msg)?
+                    }
+                    None => plan,
+                };
+                let _phase = ctx.progress.phase("simulation");
+                let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+                let (population, sample_grid, grid_rows) = match &sample_grid {
+                    Some(text) => {
+                        let mut grid =
+                            engine::time_grid::TimeGrid::parse(text).map_err(anyhow::Error::msg)?;
+                        grid.endpoint = sample_grid_endpoint.clone();
+                        let endpoints: Vec<String> =
+                            plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+                        let (gridded, recorded, rows) =
+                            engine::time_grid::add_time_grid(&population, &grid, &endpoints)
+                                .map_err(anyhow::Error::msg)?;
+                        (gridded, Some(recorded), rows)
+                    }
+                    None => {
+                        anyhow::ensure!(
+                            sample_grid_endpoint.is_none(),
+                            "--sample-grid-endpoint names the endpoint of a --sample-grid"
+                        );
+                        (population, None, Default::default())
+                    }
+                };
+                let config = engine::SimulationConfig {
+                    grid_rows,
+                    seed: seed.unwrap_or(20260901),
+                    replicates: 1,
+                    with_random_effects: !no_random_effects,
+                    with_residual_noise: !no_residual_noise,
+                    run_id: None,
+                    capture_failures,
+                    generic_ode_solver,
+                };
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    capture_subject_failures: capture_failures,
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                let mut report = fit::posterior_sampling::posterior_predictive(
+                    &read.sample,
+                    &read.draws,
+                    &plan,
+                    &population,
+                    &policy,
+                    &config,
+                    &request,
+                    &model_hash,
+                )
+                .map_err(anyhow::Error::msg)?;
+                report.source.stage_result_digest = Some(read.digest.clone());
+                report.source.bundle_id = read.bundle_id.clone();
+                report.simulation.provenance.sample_grid = sample_grid;
+                let failures = report.simulation.failures.len();
+                ctx.progress.failures("failed_simulation_tasks", failures);
+                if output.is_some() || bundle.is_none() {
+                    ctx.write_json(&report, output.as_deref())?;
+                }
+                if let Some(ref bundle_dir) = bundle {
+                    // Complete only for a qualified sample simulated without a failed task.
+                    let complete = report.source.qualified && failures == 0;
+                    let builder = bundle::RunBundleBuilder::new(
+                        bundle::new_bundle_id(),
+                        "simulate-posterior-predictive",
+                        if complete {
+                            bundle::RunBundleStatus::Success
+                        } else {
+                            bundle::RunBundleStatus::Partial
+                        },
+                        ctx.frontend.environment(),
+                        fs::read(&source)?,
+                        fs::read(&events)?,
+                        serde_json::to_vec_pretty(&policy)?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "simulation_configuration",
+                        serde_json::to_vec_pretty(&config)?,
+                    )
+                    .with_artifact(
+                        "simulation",
+                        "simulation.json",
+                        "posterior_predictive_simulation_report",
+                        serde_json::to_vec_pretty(&report)?,
+                    )
+                    .with_counts(usize::from(!report.source.qualified), failures);
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                    if output.is_none() {
+                        ctx.frontend
+                            .stdout(&serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+                return Ok(Exit::Success);
+            }
+            anyhow::ensure!(
+                posterior_subjects.is_none() && posterior_thin.is_none(),
+                "--posterior-subjects and --posterior-thin read a --posterior-sample"
+            );
             let draws = match (&guard_reads, &supplied_draws) {
                 (None, None) => None,
                 _ => Some(engine::simulation_draws::DrawsRequest {

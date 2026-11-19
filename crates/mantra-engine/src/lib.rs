@@ -128,6 +128,7 @@ pub use simulate::{
     sample_eta, sample_observation_noise, simulate_population_occasion_aware_stochastic,
     simulate_population_occasion_aware_stochastic_with_replicate_models,
     simulate_population_stochastic, simulate_population_stochastic_drawn,
+    simulate_population_stochastic_with_replicate_draws,
     simulate_population_stochastic_with_replicate_models,
     simulate_subject_occasion_aware_stochastic, simulate_subject_stochastic,
     simulate_subject_stochastic_drawn, OccasionAwareSimulatedSubject, SimulatedRecord,

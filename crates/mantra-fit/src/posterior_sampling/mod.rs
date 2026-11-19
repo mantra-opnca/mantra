@@ -7,12 +7,13 @@
 //! [`nuts`] is the no-U-turn kernel over any [`nuts::Potential`], on the non-centred state;
 //! [`gibbs`] is Metropolis-within-Gibbs on the centred one. [`fit_posterior_sampling`] is the
 //! stage both optimizers run (`nuts`, `metropolis-gibbs`), with its rules in [`policy`] and its
-//! result in [`result`].
+//! result in [`result`]. [`predictive`] simulates the model at the retained draws.
 
 mod fit;
 pub mod gibbs;
 pub mod nuts;
 pub mod policy;
+pub mod predictive;
 pub mod result;
 pub mod target;
 
@@ -20,6 +21,11 @@ pub use fit::{fit_posterior_sampling, POSTERIOR_DRAWS_FILENAME};
 pub use policy::{
     OutputModel, PosteriorSamplingPolicy, QualificationRule, StartPolicy,
     POSTERIOR_SAMPLING_OBJECTIVE,
+};
+pub use predictive::{
+    posterior_predictive, PosteriorPredictiveReport, PosteriorPredictiveRequest,
+    PosteriorPredictiveSource, PredictiveSubjects, ReplicateDraw,
+    POSTERIOR_PREDICTIVE_REPORT_SCHEMA,
 };
 pub use result::{
     ChainReport, DrawsArtifactRecord, DrawsHeader, NaturalSummary, PosteriorDraw,

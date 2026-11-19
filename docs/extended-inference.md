@@ -483,11 +483,15 @@ unqualified chain stays in the run's counts. Chains are never selected.
 - **How it relates to other covariances.** `posterior_local` (issue #202) is a local Gaussian at a
   mode and is not a posterior sample. A posterior sample is not a covariance and is not SIR.
 
-**Posterior predictive simulation.** `mantra simulate` reads the draws artifact, thinned by a
-declared rule:
+**Posterior predictive simulation** (built in B6; `posterior-sampling.md`). `mantra simulate
+--posterior-sample` reads a sample's draws under their digest, thinned by a declared rule (every
+`K`-th retained draw of each chain), one replicate per draw:
 
-- new subjects: one plan per draw, through the existing replicate-model path;
-- in sample: the retained latent draws, as per-replicate supplied effects.
+- new subjects: one plan per draw, through the existing replicate-model path
+  (`simulate_population_stochastic_with_replicate_models`);
+- the sampled subjects: the retained latent draws, as per-replicate supplied effects
+  (`simulate_population_stochastic_with_replicate_draws`, the supplied-draws path of issue #326
+  with one request per replicate).
 
 ## 6. NPAG
 
@@ -683,7 +687,10 @@ id and the RNG algorithm.
   - each stage interrupted inside its chains and resumed at another thread count.
 
   The binary's stage is held at 1 and 8 threads through `--threads`
-  (`tests/posterior_sampling_cli.rs`).
+  (`tests/posterior_sampling_cli.rs`). A posterior predictive simulation of new and of sampled
+  subjects is held at 1, 2 and 8 threads (`tests/posterior_predictive.rs`, in the smoke) and
+  through `mantra simulate --threads`: its draws are the simulator's keyed streams by replicate,
+  and the draw behind each replicate is chosen by the thinning rule alone.
 - **Benchmarks.** `validation/parallel/` and `validation/large_scale/` are re-run with the four
   optimizers: the bitwise 1-against-N objective, the Amdahl consistency check and the scaling
   plots. Every benchmark that enumerates the catalog accounts for them.

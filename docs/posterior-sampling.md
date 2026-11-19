@@ -116,6 +116,40 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
 The header says `converged: false` and `terminal_reason` `schedule_completed_qualified` or
 `schedule_completed_unqualified`. A bundle is `success` only for a qualified sample.
 
+## Posterior predictive simulation
+
+`mantra simulate MODEL EVENTS --posterior-sample SAMPLE [--posterior-subjects new|sampled]
+[--posterior-thin K]` (`posterior_sampling::posterior_predictive`) simulates the model at the
+retained draws of a sample, one replicate per draw:
+
+- **Which draws.** Every `K`-th retained draw of each chain, from its first (default every draw),
+  in chain order. `--replicates` is not read.
+- **Whose records.**
+  - `new` (the default): each replicate draws every subject's effects from the draw's Omega, as a
+    simulation of new subjects with the design's records does.
+  - `sampled`: each replicate simulates every sampled subject at its own effects in the draw. The
+    sample must retain them (`retain_latent`), and the events must be the ones sampled.
+- **What the draw sets.** Every chart coordinate, under the sample's held request; everything else
+  is the given package's.
+- **The streams.** Residual draws (and, for new subjects, effects) are the simulator's keyed
+  streams `(seed, run, replicate, subject, purpose)`, so a replicate's records are the same bits at
+  every thread count (`tests/posterior_predictive.rs`, in `just stochastic-invariance-smoke`).
+
+`SAMPLE` is a `mantra fit` run bundle (verified; a bundle recorded for another package is refused
+by name) or a stage result file. A pipeline's stage is its `stage-<id>.json`, whose draws are read
+from `stage-<id>-posterior-draws.ndjson` beside it. The draws are read only under the digest the
+result records.
+
+The report is `mantra.posterior-predictive/v1alpha1`:
+- `source`: the sampler, its qualification and reasons, the prior's digest, the draws' digest, the
+  rule, and the stage result's digest and bundle;
+- `replicate_draws`: each replicate's chain, draw and natural values;
+- `simulation`: an ordinary simulation report.
+
+A bundle (`--bundle`, command `simulate-posterior-predictive`) is `success` only for a qualified
+sample simulated without a failed task. `mantra vpc` and `mantra nca-check` read the report or its
+bundle and label the check a posterior predictive check, naming the sampler and its qualification.
+
 ## Checkpoints
 
 `--resume DIR` (with `--checkpoint-every N`, default 100 transitions) checkpoints each chain in
@@ -138,7 +172,8 @@ By name:
 
 Every command that reads a marginal fit refuses a posterior sample by name: `mantra uncertainty`
 (with its dOFV, SIR and parameter draws), a fit read by `--fit` (simulation, predictive checks,
-causal exposure-response), the covariate score screen, and `project transfer`. `mantra
+causal exposure-response), the covariate score screen, and `project transfer`. A sample is simulated
+by `--posterior-sample` instead (above). `mantra
 objective-decomposition` reports none for one: a sample has no point whose objective it could
 regroup. `posterior_local` (issue #202) is a local Gaussian at a mode, and is not a posterior
 sample.

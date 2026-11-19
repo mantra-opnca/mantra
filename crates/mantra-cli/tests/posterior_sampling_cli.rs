@@ -207,6 +207,241 @@ fn a_resumed_sample_is_the_sample_never_interrupted() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A bundle of a sample that retains its effects, and the directory it is in.
+fn retained_bundle(name: &str) -> (PathBuf, PathBuf) {
+    let dir = temp(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    let rules = dir.join("rules.json");
+    std::fs::write(
+        &rules,
+        r#"{"seed":304,"chains":2,"warmup":8,"draws":8,"retain_latent":true}"#,
+    )
+    .unwrap();
+    let bundle = dir.join("bundle");
+    json_of(&mantra(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--optimizer",
+        "nuts",
+        "--population-objective",
+        "bayesian-joint-continuous",
+        "--population-prior",
+        PRIOR,
+        "--sampling-request",
+        rules.to_str().unwrap(),
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]));
+    (dir, bundle)
+}
+
+fn predictive(sample: &Path, extra: &[&str]) -> Output {
+    let mut args = vec![
+        "simulate",
+        MODEL,
+        EVENTS,
+        "--posterior-sample",
+        sample.to_str().unwrap(),
+        "--seed",
+        "7",
+    ];
+    args.extend_from_slice(extra);
+    mantra(&args)
+}
+
+/// Fails under: a replicate per draw other than the thinning rule's, draws read past their
+/// digest, sampled subjects at fresh effects, or records that move with the thread count.
+#[test]
+fn simulate_reads_a_posterior_sample_one_replicate_per_selected_draw() {
+    let (dir, bundle) = retained_bundle("predictive");
+    let draws: Vec<Value> = std::fs::read_to_string(bundle.join("posterior-draws.ndjson"))
+        .unwrap()
+        .lines()
+        .skip(1)
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    for subjects in ["new", "sampled"] {
+        let one = json_of(&predictive(
+            &bundle,
+            &[
+                "--posterior-thin",
+                "4",
+                "--posterior-subjects",
+                subjects,
+                "--threads",
+                "1",
+            ],
+        ));
+        assert_eq!(
+            one["schema_version"],
+            "mantra.posterior-predictive/v1alpha1"
+        );
+        assert_eq!(one["source"]["optimizer"], "nuts");
+        assert_eq!(one["source"]["request"]["subjects"], subjects);
+        assert!(one["source"]["bundle_id"].is_string());
+        // Draws 0 and 4 of each of the two chains.
+        let picked: Vec<(u64, u64)> = one["replicate_draws"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| (r["chain"].as_u64().unwrap(), r["draw"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(picked, [(0, 0), (0, 4), (1, 0), (1, 4)]);
+        assert_eq!(one["simulation"]["provenance"]["replicates"], 4);
+        if subjects == "sampled" {
+            let record = &one["simulation"]["records"][0];
+            let replicate = record["replicate"].as_u64().unwrap() as usize;
+            let (chain, draw) = picked[replicate];
+            let row = draws
+                .iter()
+                .find(|d| d["chain"] == chain && d["draw"] == draw)
+                .unwrap();
+            let subjects: Vec<Value> =
+                std::fs::read_to_string(bundle.join("posterior-draws.ndjson"))
+                    .unwrap()
+                    .lines()
+                    .next()
+                    .map(|line| serde_json::from_str::<Value>(line).unwrap())
+                    .unwrap()["stream_header"]["subjects"]
+                    .as_array()
+                    .unwrap()
+                    .clone();
+            let index = subjects
+                .iter()
+                .position(|s| *s == record["subject"])
+                .unwrap();
+            assert_eq!(record["eta"], row["eta"][index]);
+        }
+        let eight = json_of(&predictive(
+            &bundle,
+            &[
+                "--posterior-thin",
+                "4",
+                "--posterior-subjects",
+                subjects,
+                "--threads",
+                "8",
+            ],
+        ));
+        // The provenance records the thread count; the records do not move with it.
+        assert_eq!(
+            one["simulation"]["records"], eight["simulation"]["records"],
+            "{subjects}"
+        );
+        assert_eq!(one["replicate_draws"], eight["replicate_draws"]);
+    }
+    // The stage result file, its draws read from the artifact beside it, gives the same records.
+    let from_file = json_of(&predictive(
+        &bundle.join("stage-result.json"),
+        &["--posterior-thin", "4"],
+    ));
+    let from_bundle = json_of(&predictive(&bundle, &["--posterior-thin", "4"]));
+    assert_eq!(
+        from_file["simulation"]["records"],
+        from_bundle["simulation"]["records"]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A posterior predictive simulation in a bundle is what `mantra vpc` reads, labelled as one.
+#[test]
+fn a_posterior_predictive_bundle_is_read_by_a_vpc() {
+    let (dir, bundle) = retained_bundle("predictive-vpc");
+    let simulated = dir.join("simulated");
+    let manifest = json_of(&predictive(
+        &bundle,
+        &["--bundle", simulated.to_str().unwrap()],
+    ));
+    assert_eq!(manifest["command"], "simulate-posterior-predictive");
+    // An unqualified sample (8 draws per chain) gives a partial bundle.
+    assert_eq!(manifest["status"], "partial");
+    let request = dir.join("vpc.json");
+    std::fs::write(
+        &request,
+        serde_json::to_vec(&json!({
+            "schema_version": "mantra.vpc-request/v1alpha1", "x": {"kind": "time"},
+            "binning": {"kind": "distinct_x", "maximum": 20}, "quantiles": [0.05, 0.5, 0.95],
+            "quantile_type": "type7", "interval": 0.9, "correction": {"kind": "none"},
+            "minimum_records": 5, "design_assumptions": "as recorded",
+            "failure_policy": "keep_in_denominator"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let summary = json_of(&mantra(&[
+        "vpc",
+        MODEL,
+        EVENTS,
+        "--simulation",
+        simulated.to_str().unwrap(),
+        "--request",
+        request.to_str().unwrap(),
+    ]));
+    let notes = summary["notes"].to_string();
+    assert!(
+        notes.contains("posterior predictive check")
+            && notes.contains("an unqualified nuts sample"),
+        "{notes}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn what_a_posterior_predictive_simulation_does_not_read_is_refused_by_name() {
+    let (dir, bundle) = retained_bundle("predictive-refusals");
+    let refused = |output: Output, words: &str| {
+        assert!(!output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        assert!(stderr.contains(words), "{stderr}");
+    };
+    refused(
+        predictive(&bundle, &["--replicates", "5"]),
+        "--replicates is not read",
+    );
+    refused(
+        predictive(&bundle, &["--posterior-subjects", "everyone"]),
+        "`new` or `sampled`",
+    );
+    refused(
+        mantra(&["simulate", MODEL, EVENTS, "--posterior-thin", "2"]),
+        "read a --posterior-sample",
+    );
+    // A stage result that is not a posterior sample.
+    let fit_bundle = dir.join("rtr");
+    json_of(&mantra(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--max-iterations",
+        "2",
+        "--no-uncertainty",
+        "--bundle",
+        fit_bundle.to_str().unwrap(),
+    ]));
+    let other = predictive(&fit_bundle, &[]);
+    assert!(!other.status.success());
+    // A sample's draws without their recorded digest.
+    let tampered = dir.join("tampered");
+    std::fs::create_dir_all(&tampered).unwrap();
+    std::fs::copy(
+        bundle.join("stage-result.json"),
+        tampered.join("stage-result.json"),
+    )
+    .unwrap();
+    let text = std::fs::read_to_string(bundle.join("posterior-draws.ndjson")).unwrap();
+    std::fs::write(
+        tampered.join("posterior-draws.ndjson"),
+        text.replacen("\"draw\":1", "\"draw\":2", 1),
+    )
+    .unwrap();
+    refused(
+        predictive(&tampered.join("stage-result.json"), &[]),
+        "not its draws",
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn what_a_sampler_does_not_read_is_refused_by_name() {
     let no_prior = mantra(&[
