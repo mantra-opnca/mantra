@@ -282,6 +282,18 @@ impl ExecutableModelPlan {
     /// log-Cholesky chart arrives at, with the factor carried (issue #278). The matrix analogue
     /// is `with_omega(&expand_omega_like(free))`, which has the plan factor the product again.
     pub fn with_free_omega_factor(&self, free_lower: &[Vec<f64>]) -> Result<Self> {
+        let mut model = self.model.clone();
+        self.write_free_omega_factor(&mut model, free_lower)?;
+        self.recompile_carrying(model)
+    }
+
+    /// Writes Omega from its free factor into `model`: the write [`Self::with_free_omega_factor`]
+    /// recompiles after.
+    pub(crate) fn write_free_omega_factor(
+        &self,
+        model: &mut crate::ScientificModel,
+        free_lower: &[Vec<f64>],
+    ) -> Result<()> {
         if let Some(groups) = self.free_omega_structure() {
             let mut group_of = vec![0; free_lower.len()];
             for (group, members) in groups.iter().enumerate() {
@@ -325,7 +337,14 @@ impl ExecutableModelPlan {
             free_covariance[cell.j][cell.i] = cell.value;
         }
         let covariance = self.expand_omega_like(&free_covariance);
-        self.with_omega_factor_beside(&lower, Some(covariance))
+        self.write_block_factor(
+            model,
+            self.eta_dimension(),
+            "omega",
+            |block| block.level.is_subject(),
+            &lower,
+            Some(covariance),
+        )
     }
 
     /// Pi from the lower Cholesky factor of its free sub-block ([`Self::free_pi_matrix`]).

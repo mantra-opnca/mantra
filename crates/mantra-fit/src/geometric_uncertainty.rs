@@ -335,6 +335,17 @@ pub(crate) fn apply_coordinates_of(
             coordinates.len()
         )));
     }
+    // Fixed effects, residual parameters and Omega alone (every single-level plan without FREM or
+    // mixture weights): one write, and no recompilation where values reach nothing else
+    // (`ExecutableModelPlan::with_free_population_values`, issue #304).
+    if frem_end == omega_count && pi_count == 0 && rho_count == 0 && w == 0 {
+        let lower = model.free_omega_lower_at(&coordinates[p + r..p + r + omega_count])?;
+        return model.with_free_population_values(
+            &coordinates[..p],
+            &coordinates[p..p + r],
+            lower.as_deref(),
+        );
+    }
     let with_fixed = model.with_free_fixed_coordinates(&coordinates[..p])?;
     let with_residual = with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
     let with_omega =

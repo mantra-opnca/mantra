@@ -192,6 +192,7 @@ struct EngineCounters {
     /// `mantra_model`'s plan work, reported through its plan-count sink.
     plan_body_copies: AtomicU64,
     plan_compiles: AtomicU64,
+    plan_value_updates: AtomicU64,
     plan_data_read_scans: AtomicU64,
     mixture_class_plan_binds: AtomicU64,
     event_stream_lowerings: AtomicU64,
@@ -247,6 +248,7 @@ impl EngineCounters {
             covariate_plan_binds: AtomicU64::new(0),
             plan_body_copies: AtomicU64::new(0),
             plan_compiles: AtomicU64::new(0),
+            plan_value_updates: AtomicU64::new(0),
             plan_data_read_scans: AtomicU64::new(0),
             mixture_class_plan_binds: AtomicU64::new(0),
             event_stream_lowerings: AtomicU64::new(0),
@@ -279,6 +281,7 @@ fn count_plan_work(count: mantra_model::PlanCount) {
         match count {
             mantra_model::PlanCount::BodyCopy => &c.plan_body_copies,
             mantra_model::PlanCount::Compile => &c.plan_compiles,
+            mantra_model::PlanCount::ValueUpdate => &c.plan_value_updates,
             mantra_model::PlanCount::DataReadScan => &c.plan_data_read_scans,
         }
         .fetch_add(1, Ordering::Relaxed);
@@ -491,6 +494,10 @@ pub struct ExecutionTelemetry {
     /// Model compilations (`mantra_model::PlanCount::Compile`): the first one and every
     /// recompiling setter. Counted like `plan_body_copies`.
     pub plan_compiles: u64,
+    /// Population values written into a plan without compiling
+    /// (`mantra_model::PlanCount::ValueUpdate`, issue #304): what a fitter's or sampler's move of
+    /// the population point costs where values reach nothing a compilation would change.
+    pub plan_value_updates: u64,
     /// Scans of a plan body's expressions for the covariate leaves they read
     /// (`mantra_model::PlanCount::DataReadScan`). A bind used to make several; a body is now
     /// scanned once. Counted like `plan_body_copies`.
@@ -543,6 +550,7 @@ fn execution_of(
         covariate_plan_binds: load(&c.covariate_plan_binds),
         plan_body_copies: load(&c.plan_body_copies),
         plan_compiles: load(&c.plan_compiles),
+        plan_value_updates: load(&c.plan_value_updates),
         plan_data_read_scans: load(&c.plan_data_read_scans),
         mixture_class_plan_binds: load(&c.mixture_class_plan_binds),
         event_stream_lowerings: load(&c.event_stream_lowerings),

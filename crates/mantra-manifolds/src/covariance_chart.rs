@@ -132,6 +132,10 @@ pub trait CovarianceChart {
     /// `free_omega_chart_point().coordinates()`. The factor the coordinates name is handed to the
     /// plan (`ExecutableModelPlan::with_free_omega_factor`), never recovered from its product.
     fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
+    /// The factor log-Cholesky `coordinates` of Omega's free sub-block name, as
+    /// [`Self::with_free_omega_coordinates`] hands it to the plan; `None` where every effect is
+    /// held and there is no chart.
+    fn free_omega_lower_at(&self, coordinates: &[f64]) -> Result<Option<Vec<Vec<f64>>>>;
     /// The same for Pi's free sub-block.
     fn with_free_pi_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
     /// The same for Rho's free sub-block.
@@ -235,14 +239,21 @@ impl CovarianceChart for ExecutableModelPlan {
 
     fn with_free_omega_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
         // Every effect held (issue #325): there is no chart to move on, and the plan stays.
+        match self.free_omega_lower_at(coordinates)? {
+            Some(lower) => self.with_free_omega_factor(&lower),
+            None => Ok(self.clone()),
+        }
+    }
+
+    fn free_omega_lower_at(&self, coordinates: &[f64]) -> Result<Option<Vec<Vec<f64>>>> {
         if coordinates.is_empty() && self.omega_free_dimension() == 0 {
-            return Ok(self.clone());
+            return Ok(None);
         }
         let point = match free_omega_pattern(self)? {
             Some(pattern) => SpdPoint::from_pattern_coordinates(&pattern, coordinates)?,
             None => SpdPoint::from_coordinates(self.omega_free_dimension(), coordinates)?,
         };
-        self.with_free_omega_factor(point.lower())
+        Ok(Some(point.lower().to_vec()))
     }
 
     fn with_free_pi_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {

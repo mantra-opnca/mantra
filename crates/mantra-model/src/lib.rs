@@ -34,6 +34,7 @@ pub mod metric_contract;
 pub mod model_events;
 pub mod mu_reference;
 pub mod parameter_relations;
+mod population_values;
 #[cfg(test)]
 mod positive_zero;
 mod prior_factors;
@@ -5962,6 +5963,9 @@ pub enum PlanCount {
     BodyCopy,
     /// A model compiled into a plan body.
     Compile,
+    /// A plan's population values written without compiling
+    /// (`ExecutableModelPlan::with_free_population_values`, issue #304).
+    ValueUpdate,
     /// A plan body's expressions scanned for the data they read.
     DataReadScan,
 }
@@ -5975,7 +5979,7 @@ pub fn set_plan_count_sink(sink: fn(PlanCount)) -> bool {
     PLAN_COUNT_SINK.set(sink).is_ok()
 }
 
-fn count_plan(count: PlanCount, process_total: &std::sync::atomic::AtomicU64) {
+pub(crate) fn count_plan(count: PlanCount, process_total: &std::sync::atomic::AtomicU64) {
     process_total.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if let Some(sink) = PLAN_COUNT_SINK.get() {
         sink(count);
@@ -5998,6 +6002,15 @@ static PLAN_COMPILES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU6
 /// Model compilations since the process started.
 pub fn plan_compiles() -> u64 {
     PLAN_COMPILES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// How many times a plan's population values were written without compiling (issue #304).
+pub(crate) static PLAN_VALUE_UPDATES: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// Value-only plan updates since the process started.
+pub fn plan_value_updates() -> u64 {
+    PLAN_VALUE_UPDATES.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// How many times the data a plan body reads was worked out from its expressions (issue #17).
@@ -6106,6 +6119,243 @@ impl PartialEq for ExecutableModelPlan {
 }
 
 impl ExecutableModelPlan {
+    /// The self-check compilation ends with: each kernel's individual values at `eta = 0`, and for a
+    /// `generic_ode` its tape against the tree walk, to fail fast on domain errors baked into the
+    /// model's values. Shared with [`Self::with_free_population_values`], which writes values
+    /// without compiling.
+    pub(crate) fn self_check_at_eta_zero(&self) -> Result<()> {
+        let plan = self;
+        // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
+        // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
+        // `individual_values` self-check below.
+        //
+        // `individual_values` and its five analytical-kernel siblings below only know how to seed
+        // `eta_ids`; they have no kappa plumbing yet (issue #52 Stage 2 lands occasion-aware
+        // kernel execution in a later phase). A model with an occasion block is therefore skipped
+        // here for the kernels that don't yet support one at all (`compile()` already rejected
+        // those above) — `OneCompartmentLinear` reaches this arm only when occasion-aware
+        // execution is genuinely coming, but its own self-check is still eta-only until then, so
+        // it's skipped too, deliberately: `validate_expression_references` above already ran this
+        // exact domain-error check at eta=0 *and* kappa=0 (via `random_set`), so no coverage is
+        // lost by skipping the kernel-specific duplicate of it here.
+        //
+        // A group-level effect (issue #81 axis 1 phase 2) is subject-constant, exactly like eta —
+        // but unlike occasion/period it is not restricted to specific kernels (nothing about it
+        // needs kernel-level plumbing at all, only a resolved value in the `random` map), so a
+        // group-bearing model can reach *any* of the five analytical kernels here, not just
+        // `OneCompartmentLinear`. None of the five know how to seed a group effect id any more
+        // than they know kappa, so every one of them is skipped the same way, deliberately:
+        // `validate_expression_references` already ran the same domain-error check at
+        // eta=0/kappa=0/group=0 via `random_set` (which includes every group tier's effect ids).
+        if (plan.occasion_block.is_some() || !plan.group_chain.is_empty())
+            && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
+        {
+            return Ok(());
+        }
+        // A model reading a declared covariate has no resolved value yet — that's a per-subject,
+        // post-compile concern via `with_covariates` — and no single synthetic constant is safe to
+        // seed here (0.0 breaks a multiplicative formula; no constant is right for every formula
+        // shape), so these five analytical-kernel self-checks are skipped entirely for such a model
+        // (issue #60, Stage 1), the same treatment `validate_expression_references` already gives a
+        // covariate-reading individual parameter earlier in `compile()`. A real domain error still
+        // surfaces once a real covariate value is supplied. `GenericOde` below is unaffected: its
+        // tape-vs-tree-walk cross-check is a different, narrower claim (the two evaluators agree
+        // with each other, not that the formula is in-domain at some synthetic point), so it keeps
+        // running with covariate ids seeded at 0.0 — safe there because it only compares two
+        // evaluators against each other, never asserts positivity of the result.
+        // Issue #187, Stage 3: same reasoning as the covariate case immediately above — a
+        // `categorical_select`/`categorical_covariate_equals` node has no resolved value (and, for
+        // `categorical_select`, no evaluator support at all) until a per-subject bind runs, which
+        // happens only after this self-check would run.
+        // Issue #187 Stage 3's marker item: `has_covariate_occurred` shares `covariate`'s exact
+        // "no safe synthetic value" reasoning (0.0 is a legitimate real value here — "not yet
+        // occurred" — so it isn't even a domain-error risk in the way an allometric ratio's
+        // covariate is, but it's still not necessarily the *real* per-subject value, and skipping
+        // is simplest and matches every other covariate-shaped leaf's treatment here).
+        // Issue #175: a `mixture_class_equals` leaf shares the same "no resolved value yet"
+        // reasoning as a covariate — which class is active is an engine-driven per-evaluation-pass
+        // sweep variable, seeded only once real population evaluation runs, long after this
+        // compile-time self-check.
+        if (plan.uses_covariates()
+            || plan.uses_categorical_covariates()
+            || plan.uses_has_covariate_occurred()
+            || plan.population_mixture.is_some())
+            && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
+        {
+            return Ok(());
+        }
+        match &plan.kernel {
+            CompiledComponent::OneCompartmentLinear(_) => {
+                plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::MammillaryLinear(_) => {
+                plan.mammillary_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+                plan.michaelis_menten_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                plan.zero_order_elimination_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::TransitAbsorptionLinear(_) => {
+                plan.transit_absorption_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::MatrixExponential(_) => {
+                plan.matrix_exponential_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::GenericOde(ode) => {
+                // Covariate ids share `Fixed`'s runtime map (issue #60, Stage 1), so a
+                // covariate-reading individual parameter needs an entry here too — the actual
+                // value is a data-binding concern `compile()` can't know. Unlike the occasion
+                // block's kappa ids below (which are safe to seed at 0.0 — they only ever enter
+                // additively), no synthetic covariate value is safe to seed here: 0.0 breaks a
+                // multiplicative formula and is an outright domain error for `pow`/`log`/`sqrt`
+                // of a ratio like the standard allometric `(WT/70)^theta` form — exactly the
+                // reasoning `validate_expression_references` already applies to skip its own
+                // eager self-check for a covariate-scoped individual parameter. So this
+                // tape-vs-tree-walk cross-check is skipped entirely, not seeded, whenever the
+                // component reads a covariate — a real domain error still surfaces once a real
+                // covariate value is supplied at bind/simulate time, exactly like the
+                // individual-parameters case; only the tape-lowering self-check coverage is
+                // deferred for a covariate-reading component (issue #60, Stage 2). A
+                // `has_covariate_occurred` id shares the same "no seed value yet" gap even though
+                // 0.0 ("not yet occurred") would actually be a safe seed for it specifically — kept
+                // consistent with the covariate case rather than special-cased. A
+                // `categorical_covariate_equals` id (issue #187, Stage 3's remaining item) shares
+                // it too, whether hand-authored or desugared from a `categorical_select` this
+                // derivatives tape now legally contains.
+                // Issue #175: same "no safe seed" treatment — which class is active is an
+                // engine-driven sweep variable, not something this compile-time cross-check can
+                // know.
+                // Issue #303, Stage 5: with a moving switch as well as a spread dose, the tape
+                // decides the switch by a side slot this check has no value for.
+                if plan.covariate_ids().is_empty()
+                    && plan.has_covariate_occurred_ids().is_empty()
+                    && plan.categorical_covariate_ids().is_empty()
+                    && plan.population_mixture.is_none()
+                    && !(plan.model.has_dose_inputs() && plan.has_moving_switches())
+                {
+                    // The `omega` cells the model reads are fixed-map entries too (issue #97), as
+                    // every runtime seeding writes them; without them an RHS that reads one
+                    // failed to compile here as an unresolved fixed parameter (issue #34).
+                    let fixed: BTreeMap<_, _> = plan
+                        .model
+                        .parameters
+                        .iter()
+                        .map(|parameter| (parameter.id.clone(), parameter.value))
+                        .chain(
+                            plan.omega_leaf_values
+                                .iter()
+                                .map(|(id, v)| (id.clone(), *v)),
+                        )
+                        // A spread dose's input slots at zero, at time zero: the tape is then
+                        // the derivatives exactly (issue #303, Stage 5).
+                        .chain(
+                            plan.model
+                                .has_dose_input_levels()
+                                .then(|| {
+                                    (0..ode.compartments.len())
+                                        .flat_map(|index| {
+                                            [input_level_id(index), input_slope_id(index)]
+                                        })
+                                        .chain([time_leaf_synthetic_id()])
+                                        .map(|id| (id, 0.0))
+                                        .collect::<Vec<_>>()
+                                })
+                                .into_iter()
+                                .flatten(),
+                        )
+                        .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
+                        .collect();
+                    // Includes the occasion block's kappa ids, (issue #81 Stage 2a) the period
+                    // block's own kappa ids, and (issue #81 axis 1 phase 2) every group-level
+                    // tier's own effect ids, at 0.0 too, so a generic_ode component whose
+                    // derivatives reference kappa, period or a group-level effect still gets the
+                    // tape-vs-tree-walk cross-check below — that check is orthogonal to the real
+                    // derivative-width occasion/period/group plumbing, since it only evaluates
+                    // values (width 0). This is exactly the latent gap Stage 2a phase 3b-iv found
+                    // and fixed for period kappa (a synthetic seed that omitted a real tier made
+                    // every such model fail to compile at all, with "unresolved random effect" —
+                    // the same failure a missing group entry here would reproduce).
+                    let random: BTreeMap<_, _> =
+                        plan.eta_ids
+                            .iter()
+                            .cloned()
+                            .chain(plan.occasion_block.iter().flat_map(|occasion_block| {
+                                occasion_block.kappa_ids.iter().cloned()
+                            }))
+                            .chain(
+                                plan.period_block.iter().flat_map(|period_block| {
+                                    period_block.kappa_ids.iter().cloned()
+                                }),
+                            )
+                            .chain(
+                                plan.group_chain
+                                    .iter()
+                                    .flat_map(|tier| tier.group_effect_ids.iter().cloned()),
+                            )
+                            .map(|id| (id, ForwardValue::constant(0.0, 0)))
+                            .collect();
+                    // The two evaluators must agree where the right-hand side is defined, and both
+                    // refuse where it is not. Empty compartments come first; a right-hand side
+                    // undefined there (`pow` or `log` of an amount, issue #14: every such model
+                    // failed to compile) is checked at a unit amount instead, and a model defined
+                    // at neither compiles unchecked, the two evaluators having agreed it is not.
+                    let disagreement = |index: usize| {
+                        MantraError::Validation(format!(
+                            "generic_ode tape evaluator disagrees with the reference tree-walk \
+                             evaluator at compartment {index} of component {} — this indicates \
+                             a tape lowering/execution bug, not a model authoring error",
+                            ode.id.0
+                        ))
+                    };
+                    for amount in [0.0, 1.0] {
+                        let state: BTreeMap<_, _> = ode
+                            .compartments
+                            .iter()
+                            .cloned()
+                            .map(|id| (id, ForwardValue::constant(amount, 0)))
+                            .collect();
+                        let mut scratch = Vec::new();
+                        let tape_ok = plan
+                            .ode_tape_forward(&fixed, &random, &state, &mut scratch)
+                            .is_ok();
+                        let mut defined = true;
+                        for index in 0..ode.compartments.len() {
+                            let tree_walk =
+                                plan.ode_derivative_forward(index, &fixed, &random, &state);
+                            match (tree_walk, tape_ok) {
+                                (Ok(tree_walk), true) => {
+                                    let tape = plan.ode_tape_compartment(&scratch, index)?;
+                                    if tree_walk.value != tape.value
+                                        || tree_walk.derivatives != tape.derivatives
+                                    {
+                                        return Err(disagreement(index));
+                                    }
+                                }
+                                (Err(_), true) => return Err(disagreement(index)),
+                                (_, false) => defined = false,
+                            }
+                        }
+                        // The tape refused: the tree walk must refuse at least one compartment.
+                        if !tape_ok
+                            && (0..ode.compartments.len()).all(|index| {
+                                plan.ode_derivative_forward(index, &fixed, &random, &state)
+                                    .is_ok()
+                            })
+                        {
+                            return Err(disagreement(0));
+                        }
+                        if defined {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn from_body(body: PlanBody) -> Self {
         Self {
             shared: std::sync::Arc::new(SharedBody {
@@ -7419,12 +7669,27 @@ block"
         lower: &[Vec<f64>],
         covariance: Option<Vec<Vec<f64>>>,
     ) -> Result<Self> {
+        let mut model = self.model.clone();
+        self.write_block_factor(&mut model, dimension, name, select, lower, covariance)?;
+        self.recompile_carrying(model)
+    }
+
+    /// Writes a block's factor (and the matrix beside it) into `model`: the write
+    /// [`Self::with_block_factor`] recompiles after.
+    pub(crate) fn write_block_factor(
+        &self,
+        model: &mut ScientificModel,
+        dimension: usize,
+        name: &str,
+        select: impl Fn(&RandomEffectBlock) -> bool,
+        lower: &[Vec<f64>],
+        covariance: Option<Vec<Vec<f64>>>,
+    ) -> Result<()> {
         if lower.len() != dimension {
             return Err(MantraError::Validation(format!(
                 "{name} factor dimension does not match the compiled random-effect block"
             )));
         }
-        let mut model = self.model.clone();
         let block = model
             .random_effects
             .iter_mut()
@@ -7433,12 +7698,11 @@ block"
         validate_covariance_factor(lower, dimension, block.level.is_subject())?;
         if block.level.is_subject() && self.frem.is_some() {
             // The plan's Omega is the response block of the joint one (issue #212).
-            frem::replace_response_factor(block, lower, covariance.as_deref())?;
-            return self.recompile_carrying(model);
+            return frem::replace_response_factor(block, lower, covariance.as_deref());
         }
         block.covariance = covariance.unwrap_or_else(|| covariance_from_lower(lower));
         block.covariance_cholesky = Some(lower.iter().map(|row| row.to_vec()).collect());
-        self.recompile_carrying(model)
+        Ok(())
     }
 
     /// [`Self::with_omega`] from the lower Cholesky factor of Omega, which the plan then carries
@@ -19819,234 +20083,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             frem: None,
             frem_trajectories: Vec::new(),
         });
-        // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
-        // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
-        // `individual_values` self-check below.
-        //
-        // `individual_values` and its five analytical-kernel siblings below only know how to seed
-        // `eta_ids`; they have no kappa plumbing yet (issue #52 Stage 2 lands occasion-aware
-        // kernel execution in a later phase). A model with an occasion block is therefore skipped
-        // here for the kernels that don't yet support one at all (`compile()` already rejected
-        // those above) — `OneCompartmentLinear` reaches this arm only when occasion-aware
-        // execution is genuinely coming, but its own self-check is still eta-only until then, so
-        // it's skipped too, deliberately: `validate_expression_references` above already ran this
-        // exact domain-error check at eta=0 *and* kappa=0 (via `random_set`), so no coverage is
-        // lost by skipping the kernel-specific duplicate of it here.
-        //
-        // A group-level effect (issue #81 axis 1 phase 2) is subject-constant, exactly like eta —
-        // but unlike occasion/period it is not restricted to specific kernels (nothing about it
-        // needs kernel-level plumbing at all, only a resolved value in the `random` map), so a
-        // group-bearing model can reach *any* of the five analytical kernels here, not just
-        // `OneCompartmentLinear`. None of the five know how to seed a group effect id any more
-        // than they know kappa, so every one of them is skipped the same way, deliberately:
-        // `validate_expression_references` already ran the same domain-error check at
-        // eta=0/kappa=0/group=0 via `random_set` (which includes every group tier's effect ids).
-        if (plan.occasion_block.is_some() || !plan.group_chain.is_empty())
-            && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
-        {
-            return Ok(plan);
-        }
-        // A model reading a declared covariate has no resolved value yet — that's a per-subject,
-        // post-compile concern via `with_covariates` — and no single synthetic constant is safe to
-        // seed here (0.0 breaks a multiplicative formula; no constant is right for every formula
-        // shape), so these five analytical-kernel self-checks are skipped entirely for such a model
-        // (issue #60, Stage 1), the same treatment `validate_expression_references` already gives a
-        // covariate-reading individual parameter earlier in `compile()`. A real domain error still
-        // surfaces once a real covariate value is supplied. `GenericOde` below is unaffected: its
-        // tape-vs-tree-walk cross-check is a different, narrower claim (the two evaluators agree
-        // with each other, not that the formula is in-domain at some synthetic point), so it keeps
-        // running with covariate ids seeded at 0.0 — safe there because it only compares two
-        // evaluators against each other, never asserts positivity of the result.
-        // Issue #187, Stage 3: same reasoning as the covariate case immediately above — a
-        // `categorical_select`/`categorical_covariate_equals` node has no resolved value (and, for
-        // `categorical_select`, no evaluator support at all) until a per-subject bind runs, which
-        // happens only after this self-check would run.
-        // Issue #187 Stage 3's marker item: `has_covariate_occurred` shares `covariate`'s exact
-        // "no safe synthetic value" reasoning (0.0 is a legitimate real value here — "not yet
-        // occurred" — so it isn't even a domain-error risk in the way an allometric ratio's
-        // covariate is, but it's still not necessarily the *real* per-subject value, and skipping
-        // is simplest and matches every other covariate-shaped leaf's treatment here).
-        // Issue #175: a `mixture_class_equals` leaf shares the same "no resolved value yet"
-        // reasoning as a covariate — which class is active is an engine-driven per-evaluation-pass
-        // sweep variable, seeded only once real population evaluation runs, long after this
-        // compile-time self-check.
-        if (plan.uses_covariates()
-            || plan.uses_categorical_covariates()
-            || plan.uses_has_covariate_occurred()
-            || plan.population_mixture.is_some())
-            && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
-        {
-            return Ok(plan);
-        }
-        match &plan.kernel {
-            CompiledComponent::OneCompartmentLinear(_) => {
-                plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
-            }
-            CompiledComponent::MammillaryLinear(_) => {
-                plan.mammillary_values(&vec![0.0; plan.eta_dimension()])?;
-            }
-            CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-                plan.michaelis_menten_values(&vec![0.0; plan.eta_dimension()])?;
-            }
-            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-                plan.zero_order_elimination_values(&vec![0.0; plan.eta_dimension()])?;
-            }
-            CompiledComponent::TransitAbsorptionLinear(_) => {
-                plan.transit_absorption_values(&vec![0.0; plan.eta_dimension()])?;
-            }
-            CompiledComponent::MatrixExponential(_) => {
-                plan.matrix_exponential_values(&vec![0.0; plan.eta_dimension()])?;
-            }
-            CompiledComponent::GenericOde(ode) => {
-                // Covariate ids share `Fixed`'s runtime map (issue #60, Stage 1), so a
-                // covariate-reading individual parameter needs an entry here too — the actual
-                // value is a data-binding concern `compile()` can't know. Unlike the occasion
-                // block's kappa ids below (which are safe to seed at 0.0 — they only ever enter
-                // additively), no synthetic covariate value is safe to seed here: 0.0 breaks a
-                // multiplicative formula and is an outright domain error for `pow`/`log`/`sqrt`
-                // of a ratio like the standard allometric `(WT/70)^theta` form — exactly the
-                // reasoning `validate_expression_references` already applies to skip its own
-                // eager self-check for a covariate-scoped individual parameter. So this
-                // tape-vs-tree-walk cross-check is skipped entirely, not seeded, whenever the
-                // component reads a covariate — a real domain error still surfaces once a real
-                // covariate value is supplied at bind/simulate time, exactly like the
-                // individual-parameters case; only the tape-lowering self-check coverage is
-                // deferred for a covariate-reading component (issue #60, Stage 2). A
-                // `has_covariate_occurred` id shares the same "no seed value yet" gap even though
-                // 0.0 ("not yet occurred") would actually be a safe seed for it specifically — kept
-                // consistent with the covariate case rather than special-cased. A
-                // `categorical_covariate_equals` id (issue #187, Stage 3's remaining item) shares
-                // it too, whether hand-authored or desugared from a `categorical_select` this
-                // derivatives tape now legally contains.
-                // Issue #175: same "no safe seed" treatment — which class is active is an
-                // engine-driven sweep variable, not something this compile-time cross-check can
-                // know.
-                // Issue #303, Stage 5: with a moving switch as well as a spread dose, the tape
-                // decides the switch by a side slot this check has no value for.
-                if plan.covariate_ids().is_empty()
-                    && plan.has_covariate_occurred_ids().is_empty()
-                    && plan.categorical_covariate_ids().is_empty()
-                    && plan.population_mixture.is_none()
-                    && !(plan.model.has_dose_inputs() && plan.has_moving_switches())
-                {
-                    // The `omega` cells the model reads are fixed-map entries too (issue #97), as
-                    // every runtime seeding writes them; without them an RHS that reads one
-                    // failed to compile here as an unresolved fixed parameter (issue #34).
-                    let fixed: BTreeMap<_, _> = plan
-                        .model
-                        .parameters
-                        .iter()
-                        .map(|parameter| (parameter.id.clone(), parameter.value))
-                        .chain(
-                            plan.omega_leaf_values
-                                .iter()
-                                .map(|(id, v)| (id.clone(), *v)),
-                        )
-                        // A spread dose's input slots at zero, at time zero: the tape is then
-                        // the derivatives exactly (issue #303, Stage 5).
-                        .chain(
-                            plan.model
-                                .has_dose_input_levels()
-                                .then(|| {
-                                    (0..ode.compartments.len())
-                                        .flat_map(|index| {
-                                            [input_level_id(index), input_slope_id(index)]
-                                        })
-                                        .chain([time_leaf_synthetic_id()])
-                                        .map(|id| (id, 0.0))
-                                        .collect::<Vec<_>>()
-                                })
-                                .into_iter()
-                                .flatten(),
-                        )
-                        .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
-                        .collect();
-                    // Includes the occasion block's kappa ids, (issue #81 Stage 2a) the period
-                    // block's own kappa ids, and (issue #81 axis 1 phase 2) every group-level
-                    // tier's own effect ids, at 0.0 too, so a generic_ode component whose
-                    // derivatives reference kappa, period or a group-level effect still gets the
-                    // tape-vs-tree-walk cross-check below — that check is orthogonal to the real
-                    // derivative-width occasion/period/group plumbing, since it only evaluates
-                    // values (width 0). This is exactly the latent gap Stage 2a phase 3b-iv found
-                    // and fixed for period kappa (a synthetic seed that omitted a real tier made
-                    // every such model fail to compile at all, with "unresolved random effect" —
-                    // the same failure a missing group entry here would reproduce).
-                    let random: BTreeMap<_, _> =
-                        plan.eta_ids
-                            .iter()
-                            .cloned()
-                            .chain(plan.occasion_block.iter().flat_map(|occasion_block| {
-                                occasion_block.kappa_ids.iter().cloned()
-                            }))
-                            .chain(
-                                plan.period_block.iter().flat_map(|period_block| {
-                                    period_block.kappa_ids.iter().cloned()
-                                }),
-                            )
-                            .chain(
-                                plan.group_chain
-                                    .iter()
-                                    .flat_map(|tier| tier.group_effect_ids.iter().cloned()),
-                            )
-                            .map(|id| (id, ForwardValue::constant(0.0, 0)))
-                            .collect();
-                    // The two evaluators must agree where the right-hand side is defined, and both
-                    // refuse where it is not. Empty compartments come first; a right-hand side
-                    // undefined there (`pow` or `log` of an amount, issue #14: every such model
-                    // failed to compile) is checked at a unit amount instead, and a model defined
-                    // at neither compiles unchecked, the two evaluators having agreed it is not.
-                    let disagreement = |index: usize| {
-                        MantraError::Validation(format!(
-                            "generic_ode tape evaluator disagrees with the reference tree-walk \
-                             evaluator at compartment {index} of component {} — this indicates \
-                             a tape lowering/execution bug, not a model authoring error",
-                            ode.id.0
-                        ))
-                    };
-                    for amount in [0.0, 1.0] {
-                        let state: BTreeMap<_, _> = ode
-                            .compartments
-                            .iter()
-                            .cloned()
-                            .map(|id| (id, ForwardValue::constant(amount, 0)))
-                            .collect();
-                        let mut scratch = Vec::new();
-                        let tape_ok = plan
-                            .ode_tape_forward(&fixed, &random, &state, &mut scratch)
-                            .is_ok();
-                        let mut defined = true;
-                        for index in 0..ode.compartments.len() {
-                            let tree_walk =
-                                plan.ode_derivative_forward(index, &fixed, &random, &state);
-                            match (tree_walk, tape_ok) {
-                                (Ok(tree_walk), true) => {
-                                    let tape = plan.ode_tape_compartment(&scratch, index)?;
-                                    if tree_walk.value != tape.value
-                                        || tree_walk.derivatives != tape.derivatives
-                                    {
-                                        return Err(disagreement(index));
-                                    }
-                                }
-                                (Err(_), true) => return Err(disagreement(index)),
-                                (_, false) => defined = false,
-                            }
-                        }
-                        // The tape refused: the tree walk must refuse at least one compartment.
-                        if !tape_ok
-                            && (0..ode.compartments.len()).all(|index| {
-                                plan.ode_derivative_forward(index, &fixed, &random, &state)
-                                    .is_ok()
-                            })
-                        {
-                            return Err(disagreement(0));
-                        }
-                        if defined {
-                            break;
-                        }
-                    }
-                }
-            }
-        }
+        plan.self_check_at_eta_zero()?;
         Ok(plan)
     }
 

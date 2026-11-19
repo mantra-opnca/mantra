@@ -1451,13 +1451,24 @@ impl ExecutableModelPlan {
     /// completely untouched. Carries held annotations forward across the recompile
     /// (`carry_held_into`) — see that method's doc comment for why this is required, not optional.
     pub fn with_free_fixed_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        let mut model = self.model.clone();
+        self.write_free_fixed_coordinates(&mut model, coordinates)?;
+        self.recompile_carrying(model)
+    }
+
+    /// Writes `coordinates` (one per free fixed parameter) into `model`'s declared values: the
+    /// write [`Self::with_free_fixed_coordinates`] recompiles after.
+    pub(crate) fn write_free_fixed_coordinates(
+        &self,
+        model: &mut ScientificModel,
+        coordinates: &[f64],
+    ) -> Result<()> {
         let free_ids = self.free_fixed_parameter_ids();
         if coordinates.len() != free_ids.len() {
             return Err(MantraError::Validation(
                 "free fixed-effect coordinate dimension mismatch".into(),
             ));
         }
-        let mut model = self.model.clone();
         for (id, &coordinate) in free_ids.iter().zip(coordinates) {
             let parameter = model
                 .parameters
@@ -1466,7 +1477,7 @@ impl ExecutableModelPlan {
                 .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
             parameter.value = parameter.domain.from_coordinate(coordinate)?;
         }
-        self.recompile_carrying(model)
+        Ok(())
     }
 
     /// `residual_log_coordinates()`, restricted to `free_residual_parameter_ids()` (issue #199).
@@ -1493,13 +1504,24 @@ impl ExecutableModelPlan {
     /// `with_residual_log_coordinates`, restricted to `free_residual_parameter_ids()` (issue
     /// #199); see `with_free_fixed_coordinates`'s doc comment for the same discipline.
     pub fn with_free_residual_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        let mut model = self.model.clone();
+        self.write_free_residual_log_coordinates(&mut model, coordinates)?;
+        self.recompile_carrying(model)
+    }
+
+    /// Writes `coordinates` (one per free residual parameter) into `model`'s declared values: the
+    /// write [`Self::with_free_residual_log_coordinates`] recompiles after.
+    pub(crate) fn write_free_residual_log_coordinates(
+        &self,
+        model: &mut ScientificModel,
+        coordinates: &[f64],
+    ) -> Result<()> {
         let free_ids = self.free_residual_parameter_ids();
         if coordinates.len() != free_ids.len() {
             return Err(MantraError::Validation(
                 "free residual-error coordinate dimension mismatch".into(),
             ));
         }
-        let mut model = self.model.clone();
         for (id, coordinate) in free_ids.iter().zip(coordinates) {
             let parameter = model
                 .parameters
@@ -1519,7 +1541,7 @@ impl ExecutableModelPlan {
                 }
             };
         }
-        self.recompile_carrying(model)
+        Ok(())
     }
 
     /// Eta indices whose held population variance is exactly zero (issue #199) — the
