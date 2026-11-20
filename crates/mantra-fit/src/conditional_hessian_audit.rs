@@ -41,9 +41,7 @@ use serde::{Deserialize, Serialize};
 /// of which converged, and none of the 810 that did; the nearest converged fit is at 0.553.
 pub const PRIOR_WHITENED_EIGENVALUE_FLAG_BELOW: f64 = 0.3;
 
-/// A recomputed log-determinant further than this from the one the evaluation reported
-/// (relative, with an absolute floor of the same size) is a different matrix.
-const LOG_DETERMINANT_TOLERANCE: f64 = 1e-9;
+pub use mantra_engine::prior_whitened_curvature::{BlockAuditVerdict, NotAuditedReason};
 
 pub const STATISTIC: &str = "smallest eigenvalue of L^T H L, where H is the block's conditional \
 Hessian at its reported mode (prior term included, undamped) and L L^T is the block-diagonal \
@@ -98,16 +96,6 @@ pub struct FlaggedBlock {
     /// `ln|H|` as the fit's evaluation reported it for this block.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reported_hessian_log_determinant: Option<f64>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum NotAuditedReason {
-    /// The block's Hessian could not be recomputed at its reported mode.
-    HessianRecomputeFailed,
-    /// The recomputed Hessian is positive definite but its log-determinant is not the one the
-    /// evaluation reported, so it is not the matrix behind the block's term.
-    LogDeterminantMismatch,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -272,51 +260,29 @@ pub(crate) fn audit_blocks(
     let mut audited_blocks = 0;
     for block in blocks {
         let class = block.class.as_ref().map(|class| class.class.clone());
-        let curvature = match &block.outcome {
-            Ok(curvature) => curvature,
-            Err(error) => {
+        let (finding, curvature) = match block.verdict(flag_below) {
+            BlockAuditVerdict::NotAudited { reason, detail } => {
                 not_audited.push(UnauditedBlock {
                     block: block.block.clone(),
                     class,
-                    reason: NotAuditedReason::HessianRecomputeFailed,
-                    detail: error.clone(),
+                    reason,
+                    detail,
                 });
                 continue;
             }
-        };
-        let smallest = curvature.curvature.smallest();
-        // Whether the Hessian is positive definite is its own Cholesky factor's to say, not the
-        // sign of an eigenvalue computed through the prior.
-        let positive_definite = curvature.hessian_log_determinant.is_some();
-        if positive_definite {
-            if let (Some(recomputed), Some(reported)) = (
-                curvature.hessian_log_determinant,
-                block.reported_log_determinant,
-            ) {
-                if (recomputed - reported).abs()
-                    > LOG_DETERMINANT_TOLERANCE * reported.abs().max(1.0)
-                {
-                    not_audited.push(UnauditedBlock {
-                        block: block.block.clone(),
-                        class,
-                        reason: NotAuditedReason::LogDeterminantMismatch,
-                        detail: format!(
-                            "the Hessian recomputed at the reported mode has log-determinant \
-                             {recomputed}; the evaluation reported {reported}"
-                        ),
-                    });
-                    continue;
-                }
+            BlockAuditVerdict::Clear(_) => {
+                audited_blocks += 1;
+                continue;
             }
-        }
-        audited_blocks += 1;
-        let finding = if !positive_definite {
-            BlockFinding::NotPositiveDefinite
-        } else if smallest < flag_below {
-            BlockFinding::NearlySingular
-        } else {
-            continue;
+            BlockAuditVerdict::NotPositiveDefinite(curvature) => {
+                (BlockFinding::NotPositiveDefinite, curvature)
+            }
+            BlockAuditVerdict::NearlySingular(curvature) => {
+                (BlockFinding::NearlySingular, curvature)
+            }
         };
+        audited_blocks += 1;
+        let smallest = curvature.curvature.smallest();
         flagged.push(FlaggedBlock {
             block: block.block.clone(),
             class,

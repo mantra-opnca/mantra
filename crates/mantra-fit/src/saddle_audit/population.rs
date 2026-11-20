@@ -367,27 +367,24 @@ impl<'a, D: EpisodeDriver<'a>> SaddleProblem for PopulationSaddleProblem<'_, 'a,
         }
         let flag_below = run.config.conditional_hessian_flag_below()?;
         for block in run.block_curvatures() {
-            match &block.outcome {
-                Err(error) => unreliable.push(format!(
-                    "the conditional Hessian of {} could not be audited ({error})",
+            use crate::conditional_hessian_audit::BlockAuditVerdict;
+            match block.verdict(flag_below) {
+                BlockAuditVerdict::NotAudited { detail, .. } => unreliable.push(format!(
+                    "the conditional Hessian of {} could not be audited ({detail})",
                     block.block
                 )),
-                Ok(curvature) if curvature.hessian_log_determinant.is_none() => {
-                    unreliable.push(format!(
-                        "the conditional Hessian of {} is not positive definite: no Laplace term",
-                        block.block
-                    ))
-                }
-                Ok(curvature) if curvature.curvature.smallest() < flag_below => {
-                    unreliable.push(format!(
-                        "the conditional Hessian of {} is nearly singular against its prior \
-                         (smallest prior-whitened eigenvalue {:.3e} < {flag_below}): the \
-                         observed Hessian there is not the objective's curvature",
-                        block.block,
-                        curvature.curvature.smallest()
-                    ))
-                }
-                Ok(_) => {}
+                BlockAuditVerdict::NotPositiveDefinite(_) => unreliable.push(format!(
+                    "the conditional Hessian of {} is not positive definite: no Laplace term",
+                    block.block
+                )),
+                BlockAuditVerdict::NearlySingular(curvature) => unreliable.push(format!(
+                    "the conditional Hessian of {} is nearly singular against its prior \
+                     (smallest prior-whitened eigenvalue {:.3e} < {flag_below}): the \
+                     observed Hessian there is not the objective's curvature",
+                    block.block,
+                    curvature.curvature.smallest()
+                )),
+                BlockAuditVerdict::Clear(_) => {}
             }
         }
         Ok(AnchorCurvature {

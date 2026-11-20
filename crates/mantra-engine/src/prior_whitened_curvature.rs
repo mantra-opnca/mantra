@@ -555,6 +555,82 @@ pub struct BlockCurvature {
     pub outcome: std::result::Result<ModeCurvature, String>,
 }
 
+/// A recomputed log-determinant further than this from the one the evaluation reported
+/// (relative, with an absolute floor of the same size) is a different matrix.
+pub const LOG_DETERMINANT_TOLERANCE: f64 = 1e-9;
+
+// Why a block's conditional Hessian could not be audited (moved from `mantra-fit` under issue
+// #346; no doc comment, so the schema stays the one it was).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum NotAuditedReason {
+    /// The block's Hessian could not be recomputed at its reported mode.
+    HessianRecomputeFailed,
+    /// The recomputed Hessian is positive definite but its log-determinant is not the one the
+    /// evaluation reported, so it is not the matrix behind the block's term.
+    LogDeterminantMismatch,
+}
+
+/// What one Laplace block's recomputed curvature says (issue #346): the one rule every reader of
+/// a block's conditional Hessian applies, the fit's audit (issue #271), the saddle audit and the
+/// design's draws alike.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BlockAuditVerdict<'a> {
+    /// The curvature is not the block's: it could not be recomputed, or its log-determinant is
+    /// not the one the evaluation reported.
+    NotAudited {
+        reason: NotAuditedReason,
+        detail: String,
+    },
+    /// The Hessian has no undamped Cholesky factor: the strongest finding, at any threshold. A
+    /// reported log-determinant is not held against it.
+    NotPositiveDefinite(&'a ModeCurvature),
+    /// Positive definite, with a prior-whitened eigenvalue strictly below the threshold.
+    NearlySingular(&'a ModeCurvature),
+    /// Positive definite with nothing below the threshold, including a block with no latent
+    /// coordinate left to curve.
+    Clear(&'a ModeCurvature),
+}
+
+impl BlockCurvature {
+    /// This block's [`BlockAuditVerdict`] against `flag_below`. Whether the Hessian is positive
+    /// definite is its own Cholesky factor's to say, never the sign of an eigenvalue computed
+    /// through the prior.
+    pub fn verdict(&self, flag_below: f64) -> BlockAuditVerdict<'_> {
+        let curvature = match &self.outcome {
+            Ok(curvature) => curvature,
+            Err(error) => {
+                return BlockAuditVerdict::NotAudited {
+                    reason: NotAuditedReason::HessianRecomputeFailed,
+                    detail: error.clone(),
+                }
+            }
+        };
+        let Some(recomputed) = curvature.hessian_log_determinant else {
+            return BlockAuditVerdict::NotPositiveDefinite(curvature);
+        };
+        if let Some(reported) = self.reported_log_determinant {
+            if (recomputed - reported).abs() > LOG_DETERMINANT_TOLERANCE * reported.abs().max(1.0) {
+                return BlockAuditVerdict::NotAudited {
+                    reason: NotAuditedReason::LogDeterminantMismatch,
+                    detail: format!(
+                        "the Hessian recomputed at the reported mode has log-determinant \
+                         {recomputed}; the evaluation reported {reported}"
+                    ),
+                };
+            }
+        }
+        match curvature.curvature.eigenvalues.first() {
+            Some(smallest) if *smallest < flag_below => {
+                BlockAuditVerdict::NearlySingular(curvature)
+            }
+            _ => BlockAuditVerdict::Clear(curvature),
+        }
+    }
+}
+
 fn effect_labels(model: &ExecutableModelPlan, coordinates: &[usize]) -> Vec<String> {
     coordinates
         .iter()
@@ -837,6 +913,75 @@ pub fn occasion_block_curvatures(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn audited(
+        eigenvalues: &[f64],
+        recomputed: Option<f64>,
+        reported: Option<f64>,
+    ) -> BlockCurvature {
+        BlockCurvature {
+            block: "s1".into(),
+            class: None,
+            reported_log_determinant: reported,
+            coordinate_labels: (0..eigenvalues.len()).map(|i| format!("ETA{i}")).collect(),
+            outcome: Ok(ModeCurvature {
+                curvature: PriorWhitenedCurvature {
+                    eigenvalues: eigenvalues.to_vec(),
+                    widest_direction: vec![1.0; eigenvalues.len()],
+                },
+                hessian_log_determinant: recomputed,
+                coordinates: (0..eigenvalues.len()).collect(),
+            }),
+        }
+    }
+
+    /// One rule for every reader of a block's conditional Hessian (issue #346): its own factor
+    /// decides positive definiteness before any eigenvalue or reported log-determinant is read, a
+    /// different matrix is not audited, and the flag is strictly below the threshold.
+    #[test]
+    fn a_block_verdict_reads_the_factor_then_the_matrix_then_the_threshold() {
+        let failed = BlockCurvature {
+            outcome: Err("mode search failed".into()),
+            ..audited(&[1.0], Some(0.0), None)
+        };
+        assert_eq!(
+            failed.verdict(0.3),
+            BlockAuditVerdict::NotAudited {
+                reason: NotAuditedReason::HessianRecomputeFailed,
+                detail: "mode search failed".into(),
+            }
+        );
+        // No factor: not positive definite whatever its eigenvalue and reported log-determinant.
+        assert!(matches!(
+            audited(&[1e-17, 2.0], None, Some(5.0)).verdict(0.3),
+            BlockAuditVerdict::NotPositiveDefinite(_)
+        ));
+        assert!(matches!(
+            audited(&[0.9], Some(1.0), Some(1.0 + 2e-9)).verdict(0.3),
+            BlockAuditVerdict::NotAudited {
+                reason: NotAuditedReason::LogDeterminantMismatch,
+                ..
+            }
+        ));
+        // Within the relative tolerance, and with nothing reported, the matrix is the block's.
+        assert!(matches!(
+            audited(&[0.9], Some(1e3), Some(1e3 + 1e-7)).verdict(0.3),
+            BlockAuditVerdict::Clear(_)
+        ));
+        assert!(matches!(
+            audited(&[0.29], Some(1.0), None).verdict(0.3),
+            BlockAuditVerdict::NearlySingular(_)
+        ));
+        assert!(matches!(
+            audited(&[0.3], Some(1.0), None).verdict(0.3),
+            BlockAuditVerdict::Clear(_)
+        ));
+        // A block with no latent coordinate left has nothing to curve.
+        assert!(matches!(
+            audited(&[], Some(0.0), None).verdict(0.3),
+            BlockAuditVerdict::Clear(_)
+        ));
+    }
 
     fn block(offset: usize, covariance: &[Vec<f64>]) -> PriorBlock {
         PriorBlock {

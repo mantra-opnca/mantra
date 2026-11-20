@@ -387,30 +387,40 @@ fn expected_information(
             &evaluation,
         ) {
             let subject = SubjectId(block.block.clone());
-            match &block.outcome {
-                Ok(curvature) => {
-                    let smallest = curvature
-                        .curvature
-                        .eigenvalues
-                        .first()
-                        .copied()
-                        .unwrap_or(f64::NAN);
+            // The one verdict every reader of a block's conditional Hessian applies (issue #346).
+            use mantra_engine::prior_whitened_curvature::BlockAuditVerdict;
+            let verdict = block.verdict(conditional_hessian_flag_below);
+            if let BlockAuditVerdict::NotPositiveDefinite(curvature)
+            | BlockAuditVerdict::NearlySingular(curvature)
+            | BlockAuditVerdict::Clear(curvature) = &verdict
+            {
+                if let Some(smallest) = curvature.curvature.eigenvalues.first().copied() {
                     smallest_prior_whitened_eigenvalue = Some(
                         smallest_prior_whitened_eigenvalue
                             .map_or(smallest, |m: f64| m.min(smallest)),
                     );
-                    if smallest.is_nan() || smallest < conditional_hessian_flag_below {
-                        nearly_singular.insert(
-                            subject,
-                            format!(
-                                "smallest prior-whitened eigenvalue {smallest:.3e} below {conditional_hessian_flag_below}"
-                            ),
-                        );
-                    }
                 }
-                Err(reason) => {
-                    nearly_singular.insert(subject, format!("not audited: {reason}"));
+            }
+            match verdict {
+                BlockAuditVerdict::NotAudited { detail, .. } => {
+                    nearly_singular.insert(subject, format!("not audited: {detail}"));
                 }
+                BlockAuditVerdict::NotPositiveDefinite(_) => {
+                    nearly_singular.insert(
+                        subject,
+                        "conditional Hessian not positive definite: no Laplace term".into(),
+                    );
+                }
+                BlockAuditVerdict::NearlySingular(curvature) => {
+                    let smallest = curvature.curvature.smallest();
+                    nearly_singular.insert(
+                        subject,
+                        format!(
+                            "smallest prior-whitened eigenvalue {smallest:.3e} below {conditional_hessian_flag_below}"
+                        ),
+                    );
+                }
+                BlockAuditVerdict::Clear(_) => {}
             }
         }
     }
