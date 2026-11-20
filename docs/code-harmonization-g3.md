@@ -305,6 +305,32 @@ Every move comes from one of two causes: #343's AGQ label (`e3917599`) or #348's
 | `bounded_variability`, `multi_endpoint`, `multi_endpoint_likelihood_contributions` | SHASH variability diagnostics | #348 N3: `variability.rs` takes the Gauss-Hermite rule from its owner and its damped step and covariance from `mantra_model::cholesky` | `3e-4` relative in an SD of order `1e-6`; one convergence order in the third digit |
 | `plotting`, `vpc`, `run-bundle`, `derived_events`, `global_start` | digests of fits and diagnostics that carry those variability diagnostics; the fitted-density layer of `random_effects` | the same | digests; densities to `1e-8` relative. No VPC statistic, EBE or estimate moved. `global_start` is still identical across 1 and 4 threads |
 
+The routing matrix after the children, from the census rerun on demand
+(`just on-demand code-harmonization-census`; the survey's table above is
+`inventory_9f979c4d.json`):
+
+<!-- routing-resolved:start -->
+Read at `9f979c4d77` from 658 production files (555,439 lines).
+
+| Catalog enum | Matches | Exhaustive | Accessors | Allowlisted wildcards | Unlisted wildcards | `matches!` predicates | Crates |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `ApproximationKind` | 11 | 11 | 0 | 0 | 0 | 1 | engine, explore, fit, geometry, identifiability, model |
+| `MarginalApproximation` | 8 | 6 | 0 | 2 | 0 | 1 | information, model, screening, tuning |
+| `PopulationObjective` | 3 | 3 | 0 | 0 | 0 | 1 | fit |
+| `PopulationObjectiveChoice` | 0 | 0 | 0 | 0 | 0 | 0 | none |
+| `ObjectiveSupport` | 1 | 1 | 0 | 0 | 0 | 0 | fit |
+| `GaussianLaw` | 9 | 6 | 1 | 2 | 0 | 0 | fit, information |
+| `StagePayload` | 14 | 4 | 9 | 1 | 0 | 1 | cli, fit, project |
+| `StageKind` | 0 | 0 | 0 | 0 | 0 | 0 | none |
+| `AnyFitResult` | 24 | 12 | 3 | 9 | 0 | 0 | benchmark, fit, project, screening |
+| `OptimizerKind` | 10 | 4 | 0 | 6 | 0 | 9 | fit |
+| `LatentStructure` | 14 | 10 | 0 | 4 | 0 | 1 | benchmark, engine, fit |
+| `PredictionRecordState` | 23 | 15 | 1 | 7 | 0 | 20 | engine, information, plot, predictive-check, screening, tui |
+| `InformationKind` | 3 | 2 | 0 | 1 | 0 | 7 | geometry, information |
+| `MetricOperator` | 1 | 1 | 0 | 0 | 0 | 1 | fit |
+| `NumericalMode` | 2 | 2 | 0 | 0 | 0 | 0 | benchmark, types |
+<!-- routing-resolved:end -->
+
 Explanations of the moves:
 - **Design searches.**
   - **What moved:** optimizer traces, evaluation counts, start stop reasons and the selected start.

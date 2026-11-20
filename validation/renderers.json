@@ -48,6 +48,7 @@
   "args": [],
   "write": true,
   "needs": [
+   "validation/code_harmonization/reports/inventory_9f979c4d.json",
    "validation/code_harmonization/reports/inventory.json"
   ]
  },

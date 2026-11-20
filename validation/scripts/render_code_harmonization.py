@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Render the tables of `docs/code-harmonization-g3.md` (issue #339) from the hand-written
-`validation/code_harmonization/classification.json` and the census's
-`validation/code_harmonization/reports/inventory.json`. `--check` writes nothing and fails when
-the page is out of date.
+`validation/code_harmonization/classification.json` and the census's inventories: the survey's,
+kept under its revision as `inventory_9f979c4d.json` (issue #279: a superseded run the page still
+reads keeps its own name), and the latest `inventory.json`, whose routing matrix shows the state the
+children left. `--check` writes nothing and fails when the page is out of date.
 
     python3 validation/scripts/render_code_harmonization.py [ROOT] [--check]
 """
@@ -17,6 +18,9 @@ import evidence_provenance  # noqa: E402
 from readme_blocks import render, table  # noqa: E402
 
 PAGE = "docs/code-harmonization-g3.md"
+REPORTS = "validation/code_harmonization/reports"
+SURVEY = f"{REPORTS}/inventory_9f979c4d.json"
+LATEST = f"{REPORTS}/inventory.json"
 
 
 def issue(number):
@@ -102,13 +106,15 @@ def main():
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     classification = json.loads((root / "validation/code_harmonization/classification.json").read_text())
-    inventory = json.loads((root / "validation/code_harmonization/reports/inventory.json").read_text())
+    inventory = json.loads((root / SURVEY).read_text())
+    latest = json.loads((root / LATEST).read_text())
     render(
         root / PAGE,
         {
             "ownership": ownership(classification, inventory),
             "findings": findings(classification),
             "routing": routing(inventory),
+            "routing-resolved": routing(latest),
             "lineage": lineage(classification),
             "intentional": intentional(classification),
             "plan": plan(classification),
