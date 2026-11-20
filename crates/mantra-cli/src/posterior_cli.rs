@@ -68,7 +68,7 @@ fn read_stage(source: &ModelPackage, path: &Path, what: &str) -> Result<ReadStag
             );
         }
         let find = |kind: &str| manifest.artifacts.iter().find(|a| a.kind == kind);
-        let Some(stage) = find("fit_stage_result") else {
+        let Some(stage) = find(bundle::FIT_STAGE_RESULT_KIND) else {
             bail!(
                 "the bundle {} holds no stage result (a `mantra fit` bundle does); for a \
                  pipeline's stage give its file, `stage-<id>.json`, which its draws artifact sits \

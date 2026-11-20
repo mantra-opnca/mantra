@@ -972,7 +972,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Trace { source, output } => {
-            let read = read_source(&source, &["fit_estimates"], "fit result")?;
+            let read = read_source(&source, &[bundle::FIT_ESTIMATES_KIND], "fit result")?;
             let value: serde_json::Value = serde_json::from_slice(&read.bytes)
                 .with_context(|| format!("{} is not JSON", source.display()))?;
             let iterations = plot::fit::trace_of_result(&value).ok_or_else(|| {

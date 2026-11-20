@@ -7,7 +7,9 @@
 
 use std::collections::BTreeMap;
 
-use mantra_interop::bundle::{BundleEnvironment, RunBundleBuilder, RunBundleStatus};
+use mantra_interop::bundle::{
+    BundleEnvironment, RunBundleBuilder, RunBundleStatus, FIT_ESTIMATES_KIND,
+};
 use mantra_jobs::{JobId, JobState};
 use mantra_project::decision::{DecisionInput, Exclusion, Outcome};
 use mantra_project::register::runtime_of_flags;
@@ -232,7 +234,7 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
         .with_artifact(
             "estimates",
             "estimates.json",
-            "fit_estimates",
+            FIT_ESTIMATES_KIND,
             fit_bytes.clone(),
         )
         .with_artifact(

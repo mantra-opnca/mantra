@@ -2140,7 +2140,7 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
         .with_artifact(
             "estimates",
             "estimates.json",
-            "fit_estimates",
+            bundle::FIT_ESTIMATES_KIND,
             serde_json::to_vec_pretty(&result).context("serialize estimates")?,
         )
         .with_artifact(
@@ -7686,7 +7686,7 @@ fn run(
                 .with_artifact(
                     "estimates",
                     "estimates.json",
-                    "fit_estimates",
+                    bundle::FIT_ESTIMATES_KIND,
                     serde_json::to_vec_pretty(&fitted)?,
                 )
                 .with_artifact(
@@ -8148,7 +8148,7 @@ fn run(
                     .with_artifact(
                         "stage-result",
                         "stage-result.json",
-                        "fit_stage_result",
+                        bundle::FIT_STAGE_RESULT_KIND,
                         serde_json::to_vec_pretty(&stage).context("serialize the stage result")?,
                     )
                     .with_artifact(
@@ -8394,7 +8394,7 @@ fn run(
                 .with_artifact(
                     "estimates",
                     "estimates.json",
-                    "fit_estimates",
+                    bundle::FIT_ESTIMATES_KIND,
                     estimates_bytes,
                 )
                 .with_artifact(
@@ -8713,7 +8713,7 @@ fn run(
                         builder = builder.with_artifact(
                             format!("stage-{}", stage.stage_id),
                             format!("stage-{}.json", stage.stage_id),
-                            "fit_stage_result",
+                            bundle::FIT_STAGE_RESULT_KIND,
                             serde_json::to_vec_pretty(stage_result)?,
                         );
                     }
@@ -8814,7 +8814,7 @@ fn run(
                 .with_artifact(
                     "null-fit",
                     "null-fit.json",
-                    "fit_estimates",
+                    bundle::FIT_ESTIMATES_KIND,
                     fs::read(&fit_result)?,
                 )
                 .with_counts(report.diagnostics.len(), report.counts.evaluation_failed);

@@ -391,6 +391,27 @@ fn a_pipeline_bundle_names_no_single_fit_and_a_reader_says_so() {
         ),
         "{error}"
     );
+    // The decomposition reads the pipeline's result, never one stage picked from the bundle, and
+    // a SAEM stage's own bundle by its one stage result.
+    let decomposed = stdout_json(&mantra(&[
+        "objective-decomposition",
+        bundle.to_str().unwrap(),
+        "--format",
+        "json",
+    ]));
+    assert_eq!(decomposed["input"]["stage"], "laplace", "{decomposed}");
+    let saem_bundle = dir.join("saem-bundle");
+    stdout_json(&saem_fit(&["--bundle", saem_bundle.to_str().unwrap()]));
+    let decomposed = stdout_json(&mantra(&[
+        "objective-decomposition",
+        saem_bundle.to_str().unwrap(),
+        "--format",
+        "json",
+    ]));
+    assert_eq!(
+        decomposed["input"]["objective_name"], "StochasticApproximationEm",
+        "{decomposed}"
+    );
     // Each stage's own result is read through the one reader: the marginal stage as a fit, the
     // SAEM stage refused under its objective's name.
     let laplace = bundle.join("stage-laplace.json");

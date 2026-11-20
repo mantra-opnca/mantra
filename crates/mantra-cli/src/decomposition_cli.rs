@@ -291,14 +291,30 @@ fn load_bundle(dir: &Path) -> Result<Loaded> {
             .find(|a| a["kind"] == kind)
             .and_then(|a| a["path"].as_str().map(str::to_string))
     };
-    let file = pick("fit_estimates")
-        .or_else(|| pick("population_evaluation"))
-        .ok_or_else(|| {
-            anyhow!(
-                "the bundle {} holds neither fit estimates nor a population evaluation",
-                dir.display()
-            )
-        })?;
+    // A pipeline's result (its authoritative or last stage), else a fit bundle's one fit
+    // artifact, of either kind (#344), else a population evaluation.
+    let is_fit = |a: &Value| {
+        a["kind"] == bundle::FIT_ESTIMATES_KIND || a["kind"] == bundle::FIT_STAGE_RESULT_KIND
+    };
+    let file = if let Some(pipeline) = pick("fit_pipeline_result") {
+        Some(pipeline)
+    } else if artifacts.iter().any(is_fit) {
+        let artifact = bundle::the_fit_artifact(
+            &artifacts,
+            |a| a["kind"].as_str().unwrap_or_default(),
+            |a| a["path"].as_str().unwrap_or_default(),
+        )
+        .map_err(|why| anyhow!("the bundle {} holds {why}", dir.display()))?;
+        artifact["path"].as_str().map(str::to_string)
+    } else {
+        pick("population_evaluation")
+    }
+    .ok_or_else(|| {
+        anyhow!(
+            "the bundle {} holds neither fit estimates nor a population evaluation",
+            dir.display()
+        )
+    })?;
     let path = dir.join(file);
     let mut loaded = load_document(&path, &std::fs::read(&path)?)?;
     loaded.summary.bundle_id = Some(report.bundle_id);
