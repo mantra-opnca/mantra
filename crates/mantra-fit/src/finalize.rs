@@ -296,9 +296,11 @@ pub(crate) fn boundary_diagnostics_under(
     } else {
         unconverged
     };
+    // Against every subject the evaluation was asked for, failed ones included (issue #349): a
+    // population whose every subject failed is "N of N", never "N of 0".
     diagnostics.extend(non_converged_modes_line(
         total_unconverged,
-        population_evaluation.subjects.len(),
+        population_evaluation.total_subjects,
         "subjects",
         "conditional",
         true,
@@ -322,7 +324,7 @@ pub(crate) fn boundary_diagnostics_under(
         diagnostics.push(format!(
             "{} of {} subjects' conditional mode stopped at the objective's numerical resolution {}",
             noise_floor,
-            population_evaluation.subjects.len(),
+            population_evaluation.total_subjects,
             resolution
         ));
     }

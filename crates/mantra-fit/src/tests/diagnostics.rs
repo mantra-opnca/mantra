@@ -139,7 +139,7 @@ fn evaluated_truth_population(model: &ExecutableModelPlan) -> mantra_engine::Pop
 }
 
 /// The count in "n of m subjects" comes from the subjects that did not converge, and the total is
-/// the subjects the evaluation holds, not the ones that failed outright.
+/// every subject the evaluation was asked for (issue #349).
 #[test]
 fn boundary_diagnostics_count_the_unconverged_subjects_among_all_subjects() {
     let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
@@ -159,6 +159,57 @@ fn boundary_diagnostics_count_the_unconverged_subjects_among_all_subjects() {
         "{}",
         lines[0]
     );
+}
+
+/// A failed subject stays in the line's denominator (issue #349): with two of eight failed the
+/// unconverged are counted against eight, and with every subject failed the line reads "8 of 8",
+/// never "8 of 0".
+#[test]
+fn boundary_diagnostics_keep_failed_subjects_in_the_denominator() {
+    use mantra_engine::{EvaluationStage, SubjectErrorKind, SubjectFailure};
+    let failure = |name: &str| SubjectFailure {
+        subject: mantra_types::SubjectId(name.into()),
+        stage: EvaluationStage::ConditionalModeSearch,
+        error_kind: SubjectErrorKind::NumericalDivergence,
+        message: "diverged".into(),
+        partial_state: None,
+    };
+    let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let mut partly = evaluated_truth_population(&model);
+    partly.subjects[2].converged = false;
+    partly.subjects[5].stopped_at_noise_floor = true;
+    partly.total_subjects = 8;
+    partly.failed_subjects = 2;
+    partly.failures = vec![failure("subject-06"), failure("subject-07")];
+    let lines = boundary_diagnostics(&model, &partly).unwrap();
+    assert!(
+        lines[0].starts_with("1 of 8 subjects' conditional mode did not converge"),
+        "{lines:?}"
+    );
+    assert!(
+        lines[1].starts_with("1 of 8 subjects' conditional mode stopped at"),
+        "{lines:?}"
+    );
+    assert!(lines[2].starts_with("2 of 8 subjects failed numerical evaluation"));
+
+    let mut all_failed = evaluated_truth_population(&model);
+    all_failed.subjects.clear();
+    all_failed.total_subjects = 8;
+    all_failed.evaluated_subjects = 0;
+    all_failed.failed_subjects = 8;
+    all_failed.failures = (0..8)
+        .map(|i| failure(&format!("subject-{i:02}")))
+        .collect();
+    let lines = boundary_diagnostics(&model, &all_failed).unwrap();
+    assert!(
+        lines[0].starts_with("8 of 8 subjects' conditional mode did not converge"),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().all(|line| !line.contains(" of 0 ")),
+        "{lines:?}"
+    );
+    assert!(lines[1].starts_with("8 of 8 subjects failed numerical evaluation"));
 }
 
 /// A mode that stopped at the objective's resolution is reported as converged, and the line says
