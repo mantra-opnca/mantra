@@ -30,7 +30,10 @@
 //!    evaluations of every subject.
 //!
 //! Every random walk's scale adapts during the warm-up only. A numerically failed proposal is a
-//! rejection that is counted and named, never a draw. Every draw comes from a stream keyed by
+//! rejection that is counted and named, never a draw. A proposal of zero density is an ordinary
+//! rejection, counted as `zero_density`; that includes one refused for zero residual variance far
+//! in the tail, where the density is zero to every digit
+//! (`mantra_engine::zero_variance::is_zero_density`, gate GB). Every draw comes from a stream keyed by
 //! `(seed, run, iteration)` and the subject or `__population__`, the chain and the block, and
 //! every population sum goes through `mantra_exec::reduce::Accumulator` in subject order, so a
 //! chain is the same bits at any thread count.
@@ -149,6 +152,7 @@ impl GibbsCounts {
             proposed: a.proposed - b.proposed,
             accepted: a.accepted - b.accepted,
             failed: a.failed - b.failed,
+            zero_density: a.zero_density - b.zero_density,
         };
         Self {
             subjects: [0, 1, 2].map(|k| less(&self.subjects[k], &earlier.subjects[k])),
@@ -564,7 +568,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         let indices: Vec<usize> = (0..eta.len()).collect();
         mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let plan_i = bound(plan, self.target, i)?;
-            let value = mantra_engine::observation_nll_at_eta(
+            let value = mantra_engine::zero_variance::observation_nll_at_eta_or_zero_density(
                 &plan_i,
                 &self.target.population().subjects[i],
                 &eta[i],
@@ -627,6 +631,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         let whitening = subject_whitening(plan)?;
         let mut settings = self.settings.subject_sweep;
         settings.adapt = adapting;
+        settings.zero_variance_is_zero_density = true;
         let solver = self.target.policy().generic_ode_solver;
         let key = SweepKey {
             seed: self.seed,
@@ -949,7 +954,12 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
                     self.state.counts.walk.accepted += 1;
                     true
                 }
-                Ok(_) => false,
+                Ok((_, value)) => {
+                    if value == f64::INFINITY {
+                        self.state.counts.walk.zero_density += 1;
+                    }
+                    false
+                }
                 Err(error) => {
                     self.state.counts.walk.failed += 1;
                     self.fail("walk", error.to_string());

@@ -4103,6 +4103,12 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "zero_density": {
+          "description": "Proposals whose density is zero (an infinite negative log density): counted in `proposed`,\nnever accepted, and not failures. Omitted where none was.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [

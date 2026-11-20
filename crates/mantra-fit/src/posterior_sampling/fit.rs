@@ -514,8 +514,11 @@ fn nuts_report(runs: &[ChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Re
         ));
     }
     if counts.divergences > rules.qualification.maximum_divergences {
+        let target = rules.nuts.clone().unwrap_or_default().target_acceptance;
         reasons.push(format!(
-            "{} divergent transitions after warm-up, above {}",
+            "{} divergent transitions after warm-up, above {}; a higher `nuts.target_acceptance` \
+             (here {target}) takes a smaller step and often removes them, at more gradients per \
+             draw, and `metropolis-gibbs` samples the centred state where its exact blocks apply",
             counts.divergences, rules.qualification.maximum_divergences
         ));
     }
@@ -600,8 +603,8 @@ fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64)
         .iter()
         .map(|run| ChainReport::MetropolisGibbs {
             chain: run.chain,
-            warmup: run.warmup.clone(),
-            sampling: run.sampling.clone(),
+            warmup: Box::new(run.warmup.clone()),
+            sampling: Box::new(run.sampling.clone()),
             walk_scales: run
                 .walk_scales
                 .iter()

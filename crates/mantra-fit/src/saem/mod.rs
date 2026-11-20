@@ -103,6 +103,7 @@ impl SaemPolicy {
             coordinate_walk: self.coordinate_walk_passes,
             acceptance_target: self.acceptance_target,
             adapt,
+            zero_variance_is_zero_density: false,
         }
     }
 

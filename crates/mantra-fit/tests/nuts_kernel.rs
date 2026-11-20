@@ -1,7 +1,7 @@
 //! The NUTS kernel on analytic targets (issue #304): a standard normal's mean and standard
 //! deviation within four Monte Carlo standard errors, a badly scaled Gaussian whose metric the
 //! warm-up must find, Neal's funnel whose divergences must be counted, a potential that fails in
-//! a region (counted and named, never a draw), the same draws from the same key at every thread
+//! a region (counted and named, never a draw), one of zero density in a region (a divergence), the same draws from the same key at every thread
 //! count, each chain's summary, and a chain resumed from a checkpoint to the same bits.
 
 use mantra_engine::chain_diagnostics::{ess_bulk, mcse_mean, mcse_sd, rank_normalized_r_hat};
@@ -243,6 +243,33 @@ fn a_failed_evaluation_ends_the_trajectory_and_is_named() {
             .contains("cannot be evaluated")));
     // Never a draw where the model fails.
     assert!(transitions.iter().flatten().all(|t| t.q[0] <= 1.5));
+}
+
+/// A standard normal of zero density beyond `q_0 > 1.5`: an infinite potential there, as the
+/// posterior target gives where a record's density is zero (gate GB).
+struct ZeroBeyond;
+
+impl Potential for ZeroBeyond {
+    fn dimension(&self) -> usize {
+        2
+    }
+    fn potential_with_gradient(&self, q: &[f64]) -> Result<(f64, Vec<f64>)> {
+        if q[0] > 1.5 {
+            return Ok((f64::INFINITY, vec![0.0; 2]));
+        }
+        Ok((0.5 * (q[0] * q[0] + q[1] * q[1]), q.to_vec()))
+    }
+}
+
+/// A zero density ends the trajectory as a divergence, as Stan ends one at a log density of minus
+/// infinity: never a failure, and never a draw.
+#[test]
+fn a_zero_density_ends_the_trajectory_as_a_divergence() {
+    let transitions = run(&ZeroBeyond, 2, 200, 300, &[0.0, 0.0]);
+    let all: Vec<&Transition> = transitions.iter().flatten().collect();
+    assert!(all.iter().any(|t| t.divergent));
+    assert!(all.iter().all(|t| t.failure.is_none()));
+    assert!(all.iter().all(|t| t.q[0] <= 1.5));
 }
 
 #[test]

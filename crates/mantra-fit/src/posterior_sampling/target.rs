@@ -14,6 +14,10 @@
 //! fixed. `-ln pi_c` is the population prior written on the chart as a distribution
 //! (`population_prior::sampling`): each natural-measure factor with its Jacobian.
 //!
+//! A subject refused for zero residual variance where its density is zero (a proportional or power
+//! error far in the tail; `mantra_engine::zero_variance::is_zero_density`, gate GB) gives an
+//! infinite potential, not a failure. Every other evaluation failure stays one.
+//!
 //! Every population sum goes through `mantra_exec::reduce::Accumulator` in subject order, and the
 //! subjects run through `mantra_exec::try_map`, so the potential and its gradient are the same
 //! bits at any thread count.
@@ -24,6 +28,7 @@ use crate::population_prior::{
     BoundPopulationPrior, PopulationPriorDocument, ResolvedPopulationPrior, VectorOrder,
 };
 use mantra_data::SegmentedPopulation;
+use mantra_engine::zero_variance::{is_zero_density, observation_nll_at_eta_or_zero_density};
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_information::{subject_moving_joint_gradient_at, MovingBasis};
@@ -276,8 +281,13 @@ impl<'a> PosteriorTarget<'a> {
         let solver = self.policy.generic_ode_solver;
         let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let eta = basis.eta(self.latent(state, i));
-            mantra_engine::observation_nll_at_eta(&plan, &self.population.subjects[i], &eta, solver)
-                .map_err(|error| self.failed(i, error))
+            observation_nll_at_eta_or_zero_density(
+                &plan,
+                &self.population.subjects[i],
+                &eta,
+                solver,
+            )
+            .map_err(|error| self.failed(i, error))
         })?;
         let order = self.policy.execution.reduction();
         let mut likelihood = Accumulator::scalar(order);
@@ -303,18 +313,34 @@ impl<'a> PosteriorTarget<'a> {
         let indices: Vec<usize> = (0..self.subjects()).collect();
         let solver = self.policy.generic_ode_solver;
         let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
-            subject_moving_joint_gradient_at(
-                &plan,
-                &self.population.subjects[i],
-                self.latent(state, i),
-                &basis,
-                solver,
-            )
-            .map_err(|error| self.failed(i, error))
+            let subject = &self.population.subjects[i];
+            let w = self.latent(state, i);
+            match subject_moving_joint_gradient_at(&plan, subject, w, &basis, solver) {
+                Ok(term) => Ok(Some(term)),
+                Err(error) if is_zero_density(&plan, subject, &basis.eta(w), solver, &error) => {
+                    Ok(None)
+                }
+                Err(error) => Err(self.failed(i, error)),
+            }
         })?;
         let order = self.policy.execution.reduction();
         let p = self.population_dimension;
         let k = self.latent_dimension;
+        // A subject of zero density makes the state's: an infinite potential, which NUTS ends
+        // as a divergence, as Stan ends one at a log density of minus infinity. Its gradient is
+        // never read.
+        let Some(terms) = terms.into_iter().collect::<Option<Vec<_>>>() else {
+            let prior = self.prior.chart_density(&state[..p])?;
+            return Ok(PotentialWithGradient {
+                parts: PotentialParts {
+                    likelihood: f64::INFINITY,
+                    latent: self.latent_part(state),
+                    prior: prior.prior,
+                    jacobian: prior.jacobian,
+                },
+                gradient: vec![0.0; self.dimension()],
+            });
+        };
         let mut joint = Accumulator::scalar(order);
         let mut population_gradient = Accumulator::vector(order, p);
         let mut gradient = vec![0.0; self.dimension()];

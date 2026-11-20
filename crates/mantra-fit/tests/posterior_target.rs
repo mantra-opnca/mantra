@@ -9,6 +9,8 @@ mod linear_gaussian;
 mod linear_gaussian_posterior;
 #[path = "support/oral_posterior.rs"]
 mod oral_posterior;
+#[path = "support/tail_posterior.rs"]
+mod tail_posterior;
 use oral_posterior::{full_prior, plan_with, population, prior, state, ORAL_EVENTS};
 
 use mantra_data::{compile_event_document, load_event_document};
@@ -244,4 +246,31 @@ fn nuts_samples_the_exact_marginal_posterior_of_a_linear_gaussian_model() {
             "{label}: {difference} against {error}"
         );
     }
+}
+
+/// Gate GB: where a subject's sample is so far in the tail that its proportional variance
+/// underflows, the potential is infinite (a density of zero, which NUTS ends as a divergence), not
+/// a failed evaluation; and where every density exists it is the number it was.
+#[test]
+fn a_subject_of_zero_density_gives_an_infinite_potential() {
+    let plan = tail_posterior::plan();
+    let population = tail_posterior::population();
+    let policy = RuntimePolicy::default();
+    let target = PosteriorTarget::new(
+        &plan,
+        &population,
+        &policy,
+        &tail_posterior::prior(),
+        "nuts",
+    )
+    .unwrap();
+    let mut state = target.start().unwrap();
+    let finite = target.potential_with_gradient(&state).unwrap();
+    assert!(finite.parts.total().is_finite());
+    // Omega is the identity, so subject 0's ETA_CL is its first latent coordinate.
+    state[target.population_dimension()] = 3.0;
+    let tail = target.potential_with_gradient(&state).unwrap();
+    assert_eq!(tail.parts.likelihood, f64::INFINITY);
+    assert!(tail.gradient.iter().all(|g| g.is_finite()));
+    assert_eq!(target.potential(&state).unwrap().likelihood, f64::INFINITY);
 }

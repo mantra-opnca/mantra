@@ -255,3 +255,108 @@ fn a_tiny_positive_variance_is_scored_and_zero_is_refused() {
     let additive = mantra_model::ResidualError::Additive { sigma_add: 0.0 };
     assert_eq!(additive.scorable_variance(5.0, None), None);
 }
+
+const IV_BOLUS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../validation/posterior_sbc/fixtures/iv_bolus.model.json"
+);
+
+/// One subject of the calibration study's IV bolus (proportional error, CL 4, V 20), 100 mg at
+/// time zero and samples at 1 h and 12 h valued `values`.
+fn iv_bolus(values: [f64; 2]) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let plan = load_model_package(&std::fs::read(IV_BOLUS).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let mut records = vec![serde_json::json!({"subject": "s1", "time": 0.0, "order": 0,
+        "source_row": 0, "kind": "dose", "administration": "iv", "amount": 100.0})];
+    for (row, (time, value)) in [1.0, 12.0].into_iter().zip(values).enumerate() {
+        records.push(
+            serde_json::json!({"subject": "s1", "time": time, "order": null,
+            "source_row": row + 1, "kind": "observation", "value": value}),
+        );
+    }
+    let document = serde_json::json!({"schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records});
+    let loaded = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
+    (plan, compile_event_document(&loaded.document).unwrap())
+}
+
+/// Issue #304, gate GB: the posterior samplers read a zero-variance refusal as a density of zero
+/// where every refused record is an observation many of its own standard deviations from its
+/// prediction: far in the tail, where a prediction near `1e-208` squares the proportional standard
+/// deviation to zero, further out where the prediction itself rounds to zero, and at a zero
+/// prediction inside a lag. With the observation at its prediction it stays the refusal; and the
+/// refusal itself is unchanged.
+#[test]
+fn a_zero_variance_refusal_is_a_density_of_zero_only_where_the_observation_is_outside_it() {
+    use mantra_engine::zero_variance::{is_zero_density, observation_nll_at_eta_or_zero_density};
+    use mantra_engine::{observation_nll_at_eta, simulate_subject_predictions};
+    let solver = RuntimePolicy::default().generic_ode_solver;
+    // CL_i = 4 e^5.3, so k t = 480 at 12 h: a prediction near 1e-208, its variance zero.
+    let tail = [5.3, 0.0];
+    let (bolus, population) = iv_bolus([4.0, 0.5]);
+    let subject = &population.subjects[0];
+    let error = observation_nll_at_eta(&bolus, subject, &tail, solver).unwrap_err();
+    assert!(
+        error.to_string().contains(ZERO_RESIDUAL_VARIANCE),
+        "{error}"
+    );
+    assert!(is_zero_density(&bolus, subject, &tail, solver, &error));
+    assert_eq!(
+        observation_nll_at_eta_or_zero_density(&bolus, subject, &tail, solver).unwrap(),
+        f64::INFINITY
+    );
+    // Further out, k t = 4800 and the prediction itself rounds to zero.
+    let further = [8.0, 0.0];
+    let predictions = simulate_subject_predictions(&bolus, subject, &further, solver).unwrap();
+    assert_eq!(
+        predictions
+            .iter()
+            .find(|p| p.time == 12.0)
+            .unwrap()
+            .prediction,
+        0.0
+    );
+    let error = observation_nll_at_eta(&bolus, subject, &further, solver).unwrap_err();
+    assert!(is_zero_density(&bolus, subject, &further, solver, &error));
+    // Where the term exists, the two are the same number.
+    let centre = [0.0, 0.0];
+    assert_eq!(
+        observation_nll_at_eta_or_zero_density(&bolus, subject, &centre, solver).unwrap(),
+        observation_nll_at_eta(&bolus, subject, &centre, solver).unwrap()
+    );
+    // The observation at its own prediction: the density there is not zero.
+    let predictions = simulate_subject_predictions(&bolus, subject, &tail, solver).unwrap();
+    let at_12 = predictions
+        .iter()
+        .find(|p| p.time == 12.0)
+        .unwrap()
+        .prediction;
+    assert!(at_12 > 0.0 && at_12 < 1e-200, "{at_12}");
+    let (bolus, population) = iv_bolus([4.0, at_12]);
+    let subject = &population.subjects[0];
+    let error = observation_nll_at_eta(&bolus, subject, &tail, solver).unwrap_err();
+    assert!(!is_zero_density(&bolus, subject, &tail, solver, &error));
+    assert!(observation_nll_at_eta_or_zero_density(&bolus, subject, &tail, solver).is_err());
+    // An observation of 0 at a prediction that rounds to 0: a point mass it lies on, a failure.
+    let (bolus, population) = iv_bolus([4.0, 0.0]);
+    let subject = &population.subjects[0];
+    let error = observation_nll_at_eta(&bolus, subject, &further, solver).unwrap_err();
+    assert!(!is_zero_density(&bolus, subject, &further, solver, &error));
+    // Samples of 0.001 inside a lag, at a zero prediction: zero density.
+    let lagged = plan(0.5);
+    let population = self::population();
+    let subject = &population.subjects[0];
+    let eta = vec![0.0; lagged.eta_dimension()];
+    let error = observation_nll_at_eta(&lagged, subject, &eta, solver).unwrap_err();
+    assert!(
+        error.to_string().contains(ZERO_RESIDUAL_VARIANCE),
+        "{error}"
+    );
+    assert!(is_zero_density(&lagged, subject, &eta, solver, &error));
+    // Any other failure is never a zero density.
+    let other = mantra_types::MantraError::Numerical("an ODE failed".into());
+    assert!(!is_zero_density(&lagged, subject, &eta, solver, &other));
+}

@@ -397,6 +397,101 @@ these data do not have"
     Ok(population)
 }
 
+/// How far from its prediction, in the record's own standard deviations, an observation must lie
+/// for a zero-variance refusal to be read as a density of zero (issue #304, gate GB). There the
+/// record's log density is below `-(5e15 - 400)`, whatever the standard deviation.
+pub const ZERO_DENSITY_RESIDUAL: f64 = 1e8;
+
+/// The record's residual standard deviation, formed without squaring, so that it is positive
+/// where only the square underflowed to zero. Only the Gaussian kinds have one.
+fn standard_deviation(residual: &ResidualError, prediction: f64) -> Option<f64> {
+    let sd = match residual {
+        ResidualError::Additive { sigma_add } => sigma_add.abs(),
+        ResidualError::Proportional { sigma_prop } => (sigma_prop * prediction).abs(),
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => mantra_types::math::hypot(*sigma_add, sigma_prop * prediction),
+        ResidualError::Power { sigma_prop, power } => {
+            (sigma_prop * mantra_types::math::powf(prediction.abs(), *power)).abs()
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => (sigma_add + sigma_prop * prediction.abs()).abs(),
+        _ => return None,
+    };
+    sd.is_finite().then_some(sd)
+}
+
+/// Whether `error`, met evaluating `subject`'s observation term at `eta`, is a density of zero
+/// rather than a failure (issue #304, gate GB; the posterior samplers' rule, never the refusal's
+/// elsewhere). It is where the error is a zero-variance refusal and every record refused is an
+/// observed value at a finite prediction, at least [`ZERO_DENSITY_RESIDUAL`] of its own standard
+/// deviations from it (any distance where the standard deviation is zero). Such a record's model is
+/// a point mass at its prediction, or a Gaussian narrower than it, that the observation lies
+/// outside: its density at `eta` is zero to every digit. That covers a proportional or power error
+/// far in the tail, where a prediction near `1e-200` squares the standard deviation to zero or the
+/// prediction itself rounds to zero, and a sample at a zero prediction (before the first dose,
+/// inside a lag) at the parameters where it falls there. A sampler's chain still cannot start where
+/// a density is zero. A refusal of a censored or aggregate record, or of an observation within that
+/// distance of its prediction (an observation of 0 at a zero prediction), stays a failure. Run only
+/// on the failure path.
+pub fn is_zero_density(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+    error: &MantraError,
+) -> bool {
+    if !error.to_string().contains(ZERO_RESIDUAL_VARIANCE) {
+        return false;
+    }
+    let Ok(predictions) = crate::simulate_subject_predictions(plan, subject, eta, solver) else {
+        return false;
+    };
+    let mut found = false;
+    for prediction in predictions.iter().filter(|p| is_scored(p)) {
+        let Ok(residual) = plan.resolved_endpoint_residual(prediction.endpoint, eta, &[]) else {
+            return false;
+        };
+        if !has_gaussian_variance(&residual)
+            || residual
+                .scorable_variance(prediction.prediction, prediction.lag)
+                .is_some()
+        {
+            continue;
+        }
+        found = true;
+        let mu = prediction.prediction;
+        let zero_density = prediction.record_state == PredictionRecordState::Observed
+            && mu.is_finite()
+            && match (prediction.observation, standard_deviation(&residual, mu)) {
+                (Some(y), Some(sd)) => y.is_finite() && (y - mu).abs() > ZERO_DENSITY_RESIDUAL * sd,
+                _ => false,
+            };
+        if !zero_density {
+            return false;
+        }
+    }
+    found
+}
+
+/// [`crate::observation_nll_at_eta`], with a density of zero ([`is_zero_density`]) returned as an
+/// infinite negative log density instead of the refusal. The posterior samplers' evaluation
+/// (issue #304, gate GB).
+pub fn observation_nll_at_eta_or_zero_density(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<f64> {
+    match crate::observation_nll_at_eta(plan, subject, eta, solver) {
+        Err(error) if is_zero_density(plan, subject, eta, solver, &error) => Ok(f64::INFINITY),
+        other => other,
+    }
+}
+
 /// A subject's zero-variance failure, restated to name every record of the subject whose
 /// variance is zero where the search stopped (its partial state, else its seed, else the prior
 /// mean), not only the first record a scoring loop met. Any other failure is returned as it is.

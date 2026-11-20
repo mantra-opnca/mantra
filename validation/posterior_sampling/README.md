@@ -127,8 +127,8 @@ takes a value and gradient pass of every subject at every leapfrog step; Metropo
 takes a value pass of one subject per subject proposal and of every subject per population
 proposal (the mean step re-reads every subject to check that the observation terms did not move).
 A gradient pass costs more than a value pass, so the full tier also records wall time, with the
-chains run in parallel. This is the first evidence for gate GB's choice of a default sampler by
-data regime.
+chains run in parallel. Gate GB read it: neither sampler is a default, and Metropolis-within-Gibbs
+is documented first where its exact blocks apply (`docs/posterior-sampling.md`, "Choosing one").
 
 <!-- efficiency:start -->
 | case | sampler | kept draws | subject passes after warm-up | smallest bulk ESS | median bulk ESS | smallest ESS per 1000 passes | wall seconds (warm-up included) | smallest ESS per second |

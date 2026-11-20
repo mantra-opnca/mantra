@@ -362,7 +362,11 @@ warm-up). Stan's defaults are the reference for MANTRA's:
 A numerically failed gradient ends the trajectory. It is counted apart from divergences, and after
 warm-up it unqualifies the run; in warm-up or in the step-size heuristic it is reported and does not
 (decided at gate GB: warm-up only chooses the step size and metric, and the kernel keeps the target
-at any choice, so a failure there cannot reach a retained draw). Reported per chain, for the warm-up and the sampling phase apart
+at any choice, so a failure there cannot reach a retained draw). A point of zero density is not a
+failure: the potential there is infinite and the trajectory ends as a divergence, as in Stan. That
+includes a record refused for zero residual variance whose observation lies outside its model there
+(decided at GB; `mantra_engine::zero_variance::is_zero_density`, and
+[`posterior-sampling.md`](posterior-sampling.md) "The result"). Reported per chain, for the warm-up and the sampling phase apart
 (`nuts::ChainSummary`): divergences, failed transitions by reason, depth saturations, the mean
 acceptance statistic and depth, the leapfrog steps (each one gradient evaluation, the cost an
 effective sample size is read against), and E-BFMI, Betancourt's (2016) estimator
@@ -426,7 +430,9 @@ marginal, under a Student's t prior, every coordinate within four combined Monte
 
 A numerically failed proposal is a rejection that is counted and named, and after warm-up it
 unqualifies the run. Without that, the chain would sample the posterior restricted to where the model
-evaluates, silently. In warm-up it is reported and does not unqualify (gate GB, as for NUTS).
+evaluates, silently. In warm-up it is reported and does not unqualify (gate GB, as for NUTS). A
+proposal of zero density, including one refused for zero residual variance where the observation lies
+outside its model (gate GB), is an ordinary rejection, counted as `zero_density`.
 
 ### Chains, warm-up and retention
 
@@ -436,7 +442,8 @@ evaluates, silently. In warm-up it is reported and does not unqualify (gate GB, 
   reported as counts. Adaptation happens only in warm-up, so the retained chain is a fixed Markov
   kernel. A rejected proposal repeats the state, and the retained chain keeps every repeat.
 - **What is retained.** Population draws are always retained. Latent draws are retained by
-  declaration (default decided at GB).
+  declaration, off by default (decided at GB: a sampled-subject predictive refuses by name without
+  them, and they cost `N q` numbers per draw).
 
 ### Diagnostics and qualification
 
@@ -459,10 +466,11 @@ A run is qualified when:
 - every population coordinate has R-hat at most 1.01 and bulk and tail ESS of at least 100 per
   chain;
 - no gradient or proposal failed after warm-up (failures in warm-up and in NUTS's step-size
-  heuristic are reported in the boundary diagnostics; decided at GB);
+  heuristic are reported in the boundary diagnostics; a point of zero density is not a failure;
+  both decided at GB);
 - divergences are within a declared count.
 
-These are Vehtari's recommendations, proposed as the defaults and decided at GB. A failed or
+These are Vehtari's recommendations, kept as the defaults at GB. A failed or
 unqualified chain stays in the run's counts. Chains are never selected.
 
 ### The result
@@ -793,9 +801,19 @@ Open, decided from evidence at:
   The tolerance is $10^{-3}$ nats. $\alpha = \beta = 0.25$ and $\gamma = 0.05$ are kept. Surrogate
   resampling does not ship. The checkpoint layer moves to workstream B, where the samplers' long
   chains need it, and importance EM takes it from there.
-- **GB.** The default kernel by data regime (effective samples per gradient on a rich and a sparse
-  fixture). Whether a centred NUTS state is needed where the data dominate the prior.
-  Qualification thresholds. The latent-draw retention default.
+- **GB (decided 2026-11-19).**
+  - Vehtari's qualification thresholds are kept.
+  - A point of zero density is not a failure, including a record refused for zero residual variance
+    whose observation lies outside its model there. `metropolis-gibbs` counts it as a rejection
+    (`zero_density`), and `nuts` ends the trajectory there as a divergence. #312's refusal outside
+    the samplers is unchanged. In the calibration study 92 of the 120 unqualified
+    `metropolis-gibbs` samples were unqualified by these alone. The rule first covered positive
+    predictions only; a rerun of 80 replicates showed predictions that round to zero further out
+    (24 of 80 in warm-up), and the owner widened it.
+  - Neither kernel is a default. `metropolis-gibbs` is documented first where its exact blocks
+    apply, `nuts` otherwise.
+  - No centred NUTS is built. The divergence reason names `nuts.target_acceptance`.
+  - Latent retention stays off by default.
 - **GC.** The paper's thresholds as defaults. The initial grid size. QR condensation. The subject
   limit. The bootstrap defaults.
 

@@ -141,8 +141,11 @@ def reading_block(report):
     out.append("- A proposal whose posterior could not be evaluated is, in every reason recorded, one where a "
                "subject's predicted concentration far in the tail is so small that its proportional residual "
                "variance underflows to zero, which the zero-variance rule (issue #312) refuses. The "
-               "proposal is rejected, as a Metropolis step must reject a density of zero; whether such a "
-               "rejection should unqualify a sample is an open decision at gate GB.")
+               "proposal is rejected, as a Metropolis step must reject a density of zero. Gate GB decided "
+               "that such a point is a density of zero, not a failure (`docs/posterior-sampling.md`, \"The "
+               "result\"). This run predates that decision, so these samples are unqualified here. The "
+               "rejection was already the step the chain took, so after the decision the "
+               "Metropolis-within-Gibbs draws and ranks are the same, and only the qualification changes.")
     return "\n".join(out)
 
 

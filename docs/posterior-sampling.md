@@ -30,6 +30,20 @@ Both samplers sample one target, written on the state each one steps in
   It evaluates one subject's term per subject proposal and every subject's per population
   proposal.
 
+**Choosing one (decided at gate GB).** Neither is a default: the request names one.
+- **`metropolis-gibbs` first, where its exact blocks apply.** That is where the random effects are
+  mu-referenced and Omega has an inverse-Wishart prior. On both fixtures of
+  `validation/posterior_sampling` it gives 5 to 8 times NUTS's effective draws per second. It samples
+  the centred state, where NUTS's non-centred state diverges on informative data.
+- **`nuts` otherwise.** It needs neither structure, and its cost per effective draw depends less on
+  how the model is parameterized.
+- **Both are calibrated** (`validation/posterior_sbc`) **and agree with Stan**
+  (`validation/posterior_stan`).
+- **Divergences after warm-up.** On the same non-centred posterior, Stan diverges on the same
+  datasets. A higher `nuts.target_acceptance` (0.95 rather than 0.8) removed nearly all of them in
+  both programs, for about 25% more gradients per draw; the unqualification reason names it. No
+  centred NUTS is built.
+
 Each chain runs on the execution layer's chain axis (`mantra_exec::Axis::Chain`). Each adapts on
 its own streams during warm-up only, and shares nothing with another chain. The result is the same
 bits at every thread count, interrupted and resumed or not.
@@ -85,8 +99,9 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
 - **`chains`.** Per chain, by sampler, with warm-up and sampling apart:
   - `nuts`: divergences, failed transitions by reason, depth saturations, the mean acceptance and
     depth, leapfrog steps, E-BFMI, and the step size and metric the warm-up ended with;
-  - `metropolis-gibbs`: proposals and acceptances per block, exact inverse-Wishart draws, the walks'
-    adapted scales, and the first failure of each block and subject, warm-up and sampling apart.
+  - `metropolis-gibbs`: proposals, acceptances, failures and rejections of zero density
+    (`zero_density`, omitted where none) per block, exact inverse-Wishart draws, the walks' adapted
+    scales, and the first failure of each block and subject, warm-up and sampling apart.
 - **`counts`.** The totals, and the cost in subject passes (`gradient` for NUTS, `value` for
   Metropolis-within-Gibbs). It is the unit `validation/posterior_sampling` reads effective sample
   sizes against.
@@ -101,6 +116,18 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
   not unqualify the run. Warm-up only chooses the step size, metric and walk scales, and the kernel
   keeps the target at any of them, so a failure there cannot reach a retained draw (decided at gate
   GB).
+
+  A point of zero density is not a failure (decided at gate GB). That includes a record refused for
+  zero residual variance (issue #312) whose observation lies outside its model there, the point
+  mass at a zero prediction or a Gaussian narrower than `1e-8` of the observation's distance from
+  it (`mantra_engine::zero_variance::is_zero_density`). A proportional or power error far in the
+  tail reaches it: a prediction near `1e-200` squares its standard deviation to zero, and further
+  out the prediction itself rounds to zero. So does a sample that falls inside an estimated lag.
+  `metropolis-gibbs` rejects such a proposal and counts it as `zero_density`. `nuts` gives the
+  state an infinite potential, which ends the trajectory as a divergence, as Stan ends one at a log
+  density of minus infinity. An observation at its own prediction (0 at a zero prediction), a
+  censored or aggregate record, and every other evaluation failure stay failures. A chain cannot
+  start at a point of zero density. Outside the samplers, #312's refusal is unchanged.
 
   A failed or unqualified chain stays in every count, and chains are never selected. E-BFMI below
   0.3 and depth saturations are flagged in the boundary diagnostics.

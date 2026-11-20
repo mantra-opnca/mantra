@@ -15,6 +15,8 @@ mod linear_gaussian;
 use linear_gaussian::{lmm_data, plan, root, Normals, LMM_MODEL, TIMES};
 #[path = "support/linear_gaussian_posterior.rs"]
 mod linear_gaussian_posterior;
+#[path = "support/tail_posterior.rs"]
+mod tail_posterior;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::expectation_maximization::{latent_centering, MuDesign};
@@ -603,6 +605,61 @@ fn failed_gibbs_proposals_are_counted_the_same_at_every_thread_count() {
         bytes(&result)
     });
     assert!(one.contains("initial amount"));
+}
+
+/// Metropolis-within-Gibbs where a third of the subject proposals put a sample's prediction so
+/// far in the tail that its proportional variance underflows to zero (gate GB): each is a
+/// rejection of zero density, counted as such and never a failure, and the run is the same at
+/// every thread count.
+#[test]
+fn zero_density_proposals_are_rejections_counted_the_same_at_every_thread_count() {
+    let plan = tail_posterior::plan();
+    let population = tail_posterior::population();
+    let config = FitConfig {
+        population_prior: Some(Box::new(tail_posterior::prior())),
+        ..posterior_config(mantra_fit::PosteriorSamplingPolicy {
+            start: mantra_fit::posterior_sampling::StartPolicy::Package { jitter: 0.0 },
+            ..posterior_rules()
+        })
+    };
+    let one = invariant(|policy| {
+        let result = mantra_fit::stage::fit_stage(
+            "posterior",
+            OptimizerKind::MetropolisGibbs,
+            &plan,
+            &population,
+            policy,
+            &config,
+        )
+        .unwrap();
+        let sample = result.posterior_sample().unwrap();
+        let zero: usize = sample
+            .chains
+            .iter()
+            .map(|chain| match chain {
+                mantra_fit::posterior_sampling::ChainReport::MetropolisGibbs {
+                    warmup,
+                    sampling,
+                    ..
+                } => (0..3)
+                    .map(|k| warmup.subjects[k].zero_density + sampling.subjects[k].zero_density)
+                    .sum(),
+                _ => 0,
+            })
+            .sum();
+        assert!(zero > 0);
+        assert_eq!(
+            sample.counts.failed_proposals + sample.counts.warmup_failed_proposals,
+            0
+        );
+        assert!(!sample
+            .qualification
+            .reasons
+            .iter()
+            .any(|why| why.contains("could not be evaluated")));
+        bytes(&result)
+    });
+    assert!(one.contains("zero_density"));
 }
 
 /// Each sampler's stage interrupted inside its chains (every segment after the second removed)

@@ -113,8 +113,8 @@ pub enum ChainReport {
     },
     MetropolisGibbs {
         chain: usize,
-        warmup: GibbsCounts,
-        sampling: GibbsCounts,
+        warmup: Box<GibbsCounts>,
+        sampling: Box<GibbsCounts>,
         walk_scales: Vec<WalkScale>,
         /// The first failure of each block and subject after warm-up.
         failures: Vec<GibbsFailure>,

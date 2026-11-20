@@ -20,7 +20,8 @@
 //!
 //! A proposal whose evaluation fails numerically is not a draw of zero density: it is counted in
 //! [`KernelCounts::failed`], its first message kept, and the chain stays where it is. A proposal
-//! whose density is zero (an infinite negative log density) is an ordinary rejection.
+//! whose density is zero (an infinite negative log density) is an ordinary rejection, counted in
+//! [`KernelCounts::zero_density`].
 
 use crate::prior_whitening::PriorWhitening;
 use crate::rng::KeyedRng;
@@ -40,6 +41,14 @@ pub struct KernelCounts {
     pub accepted: usize,
     /// Proposals whose evaluation failed numerically: counted in `proposed`, never accepted.
     pub failed: usize,
+    /// Proposals whose density is zero (an infinite negative log density): counted in `proposed`,
+    /// never accepted, and not failures. Omitted where none was.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub zero_density: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 impl KernelCounts {
@@ -47,6 +56,7 @@ impl KernelCounts {
         self.proposed += other.proposed;
         self.accepted += other.accepted;
         self.failed += other.failed;
+        self.zero_density += other.zero_density;
     }
 
     /// Accepted over proposed, or none where nothing was proposed.
@@ -69,6 +79,12 @@ pub struct SweepSettings {
     pub acceptance_target: f64,
     /// Whether this sweep adapts the random-walk scales.
     pub adapt: bool,
+    /// Whether a proposal refused for zero residual variance where its density is zero
+    /// ([`crate::zero_variance::is_zero_density`]) is a rejection of zero density rather than a
+    /// failure. Set by the posterior samplers (issue #304, gate GB), never by a request.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub zero_variance_is_zero_density: bool,
 }
 
 impl Default for SweepSettings {
@@ -79,6 +95,7 @@ impl Default for SweepSettings {
             coordinate_walk: 2,
             acceptance_target: 0.4,
             adapt: false,
+            zero_variance_is_zero_density: false,
         }
     }
 }
@@ -230,6 +247,10 @@ impl ConditionalChain {
                 return false;
             }
         };
+        if value == f64::INFINITY {
+            self.counts[kernel].zero_density += 1;
+            return false;
+        }
         let log_ratio = self.observation_nll - value + prior_log_ratio;
         // `ln u < log_ratio`, with a zero-density candidate (`value = inf`) never accepted.
         if value.is_finite() && math::ln(uniform) < log_ratio {
@@ -266,8 +287,24 @@ impl ConditionalChain {
                 ),
             )
         };
-        let evaluate =
-            |z: &[f64]| -> Result<f64> { observation(model, subject, whitening, z, solver) };
+        let evaluate = |z: &[f64]| -> Result<f64> {
+            let value = observation(model, subject, whitening, z, solver);
+            match value {
+                Err(error)
+                    if settings.zero_variance_is_zero_density
+                        && crate::zero_variance::is_zero_density(
+                            model,
+                            subject,
+                            &whitening.latent(z),
+                            solver,
+                            &error,
+                        ) =>
+                {
+                    Ok(f64::INFINITY)
+                }
+                other => other,
+            }
+        };
         let norm2 = |z: &[f64]| z.iter().map(|v| v * v).sum::<f64>();
 
         let mut rng = stream(0);
