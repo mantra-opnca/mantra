@@ -310,23 +310,23 @@ The routing matrix after the children, from the census rerun on demand
 `inventory_9f979c4d.json`):
 
 <!-- routing-resolved:start -->
-Read at `9f979c4d77` from 658 production files (555,439 lines).
+Read at `ab990bd81c` from 659 production files (556,398 lines).
 
 | Catalog enum | Matches | Exhaustive | Accessors | Allowlisted wildcards | Unlisted wildcards | `matches!` predicates | Crates |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `ApproximationKind` | 11 | 11 | 0 | 0 | 0 | 1 | engine, explore, fit, geometry, identifiability, model |
-| `MarginalApproximation` | 8 | 6 | 0 | 2 | 0 | 1 | information, model, screening, tuning |
-| `PopulationObjective` | 3 | 3 | 0 | 0 | 0 | 1 | fit |
-| `PopulationObjectiveChoice` | 0 | 0 | 0 | 0 | 0 | 0 | none |
+| `ApproximationKind` | 11 | 11 | 0 | 0 | 0 | 1 | engine, explore, fit, identifiability, model |
+| `MarginalApproximation` | 7 | 5 | 0 | 2 | 0 | 1 | information, model, tuning |
+| `PopulationObjective` | 4 | 4 | 0 | 0 | 0 | 1 | fit |
+| `PopulationObjectiveChoice` | 4 | 4 | 0 | 0 | 0 | 0 | fit |
 | `ObjectiveSupport` | 1 | 1 | 0 | 0 | 0 | 0 | fit |
-| `GaussianLaw` | 9 | 6 | 1 | 2 | 0 | 0 | fit, information |
-| `StagePayload` | 14 | 4 | 9 | 1 | 0 | 1 | cli, fit, project |
-| `StageKind` | 0 | 0 | 0 | 0 | 0 | 0 | none |
-| `AnyFitResult` | 24 | 12 | 3 | 9 | 0 | 0 | benchmark, fit, project, screening |
-| `OptimizerKind` | 10 | 4 | 0 | 6 | 0 | 9 | fit |
-| `LatentStructure` | 14 | 10 | 0 | 4 | 0 | 1 | benchmark, engine, fit |
-| `PredictionRecordState` | 23 | 15 | 1 | 7 | 0 | 20 | engine, information, plot, predictive-check, screening, tui |
-| `InformationKind` | 3 | 2 | 0 | 1 | 0 | 7 | geometry, information |
+| `GaussianLaw` | 9 | 7 | 1 | 1 | 0 | 0 | fit, information |
+| `StagePayload` | 15 | 7 | 8 | 0 | 0 | 0 | cli, fit |
+| `StageKind` | 2 | 2 | 0 | 0 | 0 | 0 | fit |
+| `AnyFitResult` | 26 | 22 | 3 | 1 | 0 | 0 | benchmark, fit, project, screening |
+| `OptimizerKind` | 7 | 4 | 0 | 3 | 0 | 9 | fit |
+| `LatentStructure` | 14 | 14 | 0 | 0 | 0 | 1 | benchmark, engine, fit |
+| `PredictionRecordState` | 23 | 18 | 1 | 4 | 0 | 20 | engine, information, plot, predictive-check, screening, tui |
+| `InformationKind` | 3 | 3 | 0 | 0 | 0 | 7 | geometry, information |
 | `MetricOperator` | 1 | 1 | 0 | 0 | 0 | 1 | fit |
 | `NumericalMode` | 2 | 2 | 0 | 0 | 0 | 0 | benchmark, types |
 <!-- routing-resolved:end -->

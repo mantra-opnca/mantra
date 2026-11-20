@@ -235,11 +235,11 @@
    "seconds": 1.6
   },
   "code-harmonization-census": {
-   "head": "9f979c4d77cf4ddad930fd3f979f6c9f269d4513",
+   "head": "ab990bd81c759bc386d6a754905988a2c77b9da8",
    "reports": [
     "validation/code_harmonization/reports/inventory.json"
    ],
-   "seconds": 18.3
+   "seconds": 17.1
   },
   "conditional-mode-directional-spike": {
    "head": "481abee47e03ce715093116454c278642b030291",
