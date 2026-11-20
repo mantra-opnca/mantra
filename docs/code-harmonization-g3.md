@@ -276,3 +276,48 @@ are cross-cutting by nature. The fan-out the children remove is the part that re
   - any allowlist entry whose site count the code no longer matches.
 - **The artifact lineage test.**
 - **The children's own tests.** Each child's acceptance list names them.
+
+## Resolution and evidence moves
+
+All six children and the G1 defect were resolved in this issue's work (the Status column of the
+sequenced plan names the commits). These gates were run locally; there is no CI (#13):
+- `just check` on every commit;
+- `just check-heavy` and `just schemas-check`;
+- `just check-r`: 616 passed, none failed;
+- `just stochastic-invariance-smoke`;
+- `just execution-invariance 3484a9e1` over the byte-identical batch (the lineage test, #343 to #347
+  and #348 part a): 371 of 371 cases identical;
+- one `just validation` at `cad39398`, which ran 365 commands. Its drift gate named 121 files moved in
+  substance.
+
+Every move comes from one of two causes: #343's AGQ label (`e3917599`) or #348's part b
+(`298a84c3`). Nothing else moved:
+- #349's line appears in no committed evidence;
+- #346 part b changed no design evidence beyond what #348 moved;
+- N1 (group and occasion percentiles), N2 (the other Type 7 copies), N5, N6 and N7 moved no
+  committed number.
+
+| Study | What moved | Cause | Size |
+|---|---|---|---|
+| `tuning` | the incompatible-objective rationale's AGQ name | #343: `AdaptiveGaussHermiteContinuous (3 nodes per dimension)`, the declared name, replaces the comparison's own format | wording |
+| `design_*` | see the design row in the explanations below | #348 N3/N4: the design criteria's eigenvalues, factors, inverses and log-determinants through `mantra_engine::dense`; the worlds' Gauss-Hermite rule through `mantra_model::gauss_hermite` | criterion values to about `1e-14` relative; selected times to about `2e-7` h |
+| `identifiability_design` | the probe's LM iteration and evaluation counts | #348 N3: `mantra_explore::minimize`'s damped step through `dense::Factor` | counts; the README's last column moves from `8.7e-15` to `7.5e-15` |
+| `bounded_variability`, `multi_endpoint`, `multi_endpoint_likelihood_contributions` | SHASH variability diagnostics | #348 N3: `variability.rs` takes the Gauss-Hermite rule from its owner and its damped step and covariance from `mantra_model::cholesky` | `3e-4` relative in an SD of order `1e-6`; one convergence order in the third digit |
+| `plotting`, `vpc`, `run-bundle`, `derived_events`, `global_start` | digests of fits and diagnostics that carry those variability diagnostics; the fitted-density layer of `random_effects` | the same | digests; densities to `1e-8` relative. No VPC statistic, EBE or estimate moved. `global_start` is still identical across 1 and 4 threads |
+
+Explanations of the moves:
+- **Design searches.**
+  - **What moved:** optimizer traces, evaluation counts, start stop reasons and the selected start.
+  - **The `c_auc` start.** The flag in `design_criteria`'s `c_auc` case went from converged to not
+    converged. Starts 1, 3, 4 and 7 agree on the criterion to one ulp. The selected value is
+    `-2.3241739677901596`, bit for bit the old selected value. The search keeps the first start of
+    greatest value. That is now a start whose trust region collapsed at the plateau, not the start
+    that stopped on it, so the flag records which start won a one-ulp tie.
+  - **The `local`/`d_full`/`base` start.** It now stops on the objective plateau rather than on a
+    collapsed radius.
+  - **The `misspecified` smoke.** In its `reference:bayesian_narrow` design, `boundary_or_runaway` went
+    from 4 to 3 of 6. Replicate 5's `omega_log_cholesky_2_2` is a collapsing variance (standard error
+    about 1000). Its objective agrees to `1.7e-8`. The replicate stops on either side of the 10-nat
+    runaway threshold along that flat direction.
+  - **The `two_samples_non_evaluable` refusal.** It is unchanged; its eigenvalue ratio moved from
+    `-9.6e-17` to `-5.7e-18`, both below the `1e-12` floor.
