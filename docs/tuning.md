@@ -188,7 +188,7 @@ The full-data fit is read through the project comparison's own reader
 
 | metric | name | unit |
 |---|---|---|
-| `objective` | the objective declaration: `LaplaceContinuous`, `AdaptiveGaussHermiteContinuous (n = 3, grid factor ...)`, ... | nats |
+| `objective` | the objective declaration: `LaplaceContinuous`, `AdaptiveGaussHermiteContinuous (3 nodes per dimension)` (the grid factor named when it is not the default), ... | nats |
 | `aic` | `aic(<objective>)` = `2 NLL + 2k` | 2 nats |
 | `bic` | `bic(<objective>)` = `2 NLL + k ln n` | 2 nats |
 | `held_out_objective` | `held_out(<scoring law>, K folds)`: the folds' scored objectives summed | nats |

@@ -179,14 +179,21 @@ impl FitSummary {
     /// The declared objective: `AdaptiveGaussHermiteContinuous` with its node count where the
     /// fit declares one, else what the population evaluation names.
     pub fn objective_name(&self) -> String {
-        if let Some(approximation) = &self.marginal_approximation {
-            if let Some(nodes) = approximation
-                .get("nodes_per_dimension")
-                .and_then(|n| n.as_u64())
-            {
-                if nodes > 1 {
-                    return format!("AdaptiveGaussHermiteContinuous (n = {nodes})");
-                }
+        // The declared name every surface states (issue #339).
+        if let Some(declaration) = self.marginal_approximation.as_ref().and_then(|value| {
+            serde_json::from_value::<mantra_api::model::MarginalApproximationDeclaration>(
+                value.clone(),
+            )
+            .ok()
+        }) {
+            if declaration.nodes_per_dimension > 1 {
+                return mantra_api::model::ApproximationKind::AdaptiveGaussHermite(
+                    mantra_api::model::AgqSpec::new(
+                        declaration.nodes_per_dimension,
+                        declaration.grid_factor,
+                    ),
+                )
+                .declared_objective_name();
             }
         }
         self.population_evaluation

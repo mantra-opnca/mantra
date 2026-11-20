@@ -360,7 +360,7 @@ fn an_incompatible_pair_shows_the_box_and_no_differences_and_the_records_are_the
         "objective declaration differs for import-20261018-150000-0002",
         "x objective declaration differs",
         "A: LaplaceContinuous",
-        "B: AdaptiveGaussHermiteContinuous (n = 3, grid factor lower_cholesky_of_inverse)",
+        "B: AdaptiveGaussHermiteContinuous (3 nodes per dimension)",
         "no common ranking, so no per-subject differences",
     ] {
         assert!(text.contains(expected), "missing `{expected}` in\n{text}");

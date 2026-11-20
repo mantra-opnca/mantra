@@ -642,12 +642,15 @@ fn a_fit_by_adaptive_quadrature_is_named_by_its_nodes_in_the_fit_trace() {
     let entry = app.selected_entry().unwrap();
     assert_eq!(
         entry.fit().unwrap().objective_name(),
-        "AdaptiveGaussHermiteContinuous (n = 3)"
+        "AdaptiveGaussHermiteContinuous (3 nodes per dimension)"
     );
     run(&mut app, "plot", "fit");
     let screen = draw(&mut app);
+    // The panel title draws the declared name in capitals.
     assert!(
-        screen.contains("AdaptiveGaussHermiteContinuous (n = 3)"),
+        screen
+            .to_uppercase()
+            .contains("ADAPTIVEGAUSSHERMITECONTINUOUS (3 NODES PER DIMENSION)"),
         "{screen}"
     );
     let _ = fs::remove_dir_all(&dir);

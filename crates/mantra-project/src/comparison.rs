@@ -965,13 +965,13 @@ pub fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
                 nodes_per_dimension: d.nodes_per_dimension as u64,
                 grid_factor: d.grid_factor.name().to_string(),
             };
-            (
-                format!(
-                    "{} (n = {}, grid factor {})",
-                    d.objective_name, quadrature.nodes_per_dimension, quadrature.grid_factor
-                ),
-                Some(quadrature),
+            // The one declared name every surface states (issue #339); the grid factor is the
+            // quadrature's own field.
+            let declared = mantra_model::ApproximationKind::AdaptiveGaussHermite(
+                mantra_model::AgqSpec::new(d.nodes_per_dimension, d.grid_factor),
             )
+            .declared_objective_name();
+            (declared, Some(quadrature))
         }
         _ => (name, None),
     }

@@ -119,11 +119,10 @@ fn a_bundle_opened_in_the_tui_names_its_objective_failures_and_stage() {
 
     let opened = bundle(&agq);
     let fit = opened.fit.expect("the AGQ fit's estimates");
-    // Today the TUI writes the AGQ declaration in its own format; #343 gives it the one
-    // `declared_objective_name` every surface uses.
+    // The declared name every surface states (#343), the comparison's and the CLI's included.
     assert_eq!(
         fit.objective_name(),
-        "AdaptiveGaussHermiteContinuous (n = 3)"
+        "AdaptiveGaussHermiteContinuous (3 nodes per dimension)"
     );
 
     let opened = bundle(&failing);

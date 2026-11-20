@@ -377,7 +377,7 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
     let objective = check(&comparison, CheckRule::ObjectiveDeclaration);
     assert_eq!(
         objective.candidates[&ids[1]],
-        "AdaptiveGaussHermiteContinuous (n = 3, grid factor lower_cholesky_of_inverse)"
+        "AdaptiveGaussHermiteContinuous (3 nodes per dimension)"
     );
     assert_eq!(
         comparison.result(&ids[1]).unwrap().quadrature,

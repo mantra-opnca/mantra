@@ -183,6 +183,18 @@ fn objective_record_states_failures_and_policy_survive_from_csv_to_project() {
         estimates["marginal_approximation"]["nodes_per_dimension"],
         3
     );
+    // The one declared name (#343): the uncertainty report's metric states it, with its nodes per
+    // subject, and the comparison below states it as is.
+    let declared = "AdaptiveGaussHermiteContinuous (3 nodes per dimension";
+    let uncertainty = read(&agq.join("parameter-uncertainty.json"));
+    assert!(
+        uncertainty["provenance"]["metric"]["objective"]
+            .as_str()
+            .unwrap()
+            .starts_with(declared),
+        "{}",
+        uncertainty["provenance"]["metric"]["objective"]
+    );
     // Each observation record keeps its own state; a dose is never a prediction.
     let mut predicted = expected_bound.clone();
     predicted.remove("dose");
@@ -316,7 +328,7 @@ fn objective_record_states_failures_and_policy_survive_from_csv_to_project() {
     );
     assert_eq!(
         check("objective_declaration")["reference"],
-        "AdaptiveGaussHermiteContinuous (n = 3, grid factor lower_cholesky_of_inverse)"
+        "AdaptiveGaussHermiteContinuous (3 nodes per dimension)"
     );
     assert_eq!(check("objective_declaration")["holds"], false);
     // The stage stays in the denominator, as indeterminate.

@@ -211,7 +211,7 @@ comment):
 - An empty workspace lists what works from there.
 
 Scientific names stay scientific: the objective by its name (`LaplaceContinuous`,
-`AdaptiveGaussHermiteContinuous (n = 3)`), convergence as `converged`, `converged at the noise
+`AdaptiveGaussHermiteContinuous (3 nodes per dimension)`), convergence as `converged`, `converged at the noise
 floor` or `not converged` (never `yes`), an uncertainty report as `qualified` or `not qualified`
 with its metric outcome, warnings as the CLI's own (boundary diagnostics, the conditional-Hessian
 audit, compilation notices), failed subjects in their denominator (`8 evaluated, 0 failed of 8`).
