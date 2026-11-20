@@ -1324,6 +1324,13 @@
    ],
    "seconds": 193.1
   },
+  "nonparametric-nlmixr2": {
+   "head": "cb2688675bd52ca3f62dcbf14b7c4fcc0b91b123",
+   "reports": [
+    "validation/nonparametric/reports/nlmixr2.json"
+   ],
+   "seconds": 14.0
+  },
   "objective-decomposition-overhead": {
    "head": "b3dc07eb1ed218447971cddc51d5176259896257",
    "reports": [

@@ -85,7 +85,7 @@
     "cycles": 26,
     "own_log_likelihood": 274.422423290855,
     "tcl": 1.51525242275794,
-    "seconds": 6.32466197013855,
+    "seconds": 6.1750819683075,
     "settings_in_force": {
       "points": "NA",
       "cycles": 100,
@@ -104,6 +104,6 @@
     "nlmixr2est": "7.0.2",
     "rxode2": "5.1.6"
   },
-  "head": "d5ff3822f341f34a96042ff2f1d69894ec1ddcb8",
-  "working_tree_dirty": true
+  "head": "cb2688675bd52ca3f62dcbf14b7c4fcc0b91b123",
+  "working_tree_dirty": false
 }
