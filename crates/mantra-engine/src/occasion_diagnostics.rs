@@ -1078,25 +1078,19 @@ group-aware Fisher-information override supplied for subject {:?}",
     })
 }
 
-/// `p`-th percentile (`0.0..=100.0`) of `values`, linear-interpolated between the two nearest ranks
-/// after sorting ascending. Only ever called on a non-empty slice
+/// `p`-th percentile (`0.0..=100.0`) of `values` by R's default (Hyndman-Fan Type 7), the one rule
+/// every report's percentiles use. Only ever called on a non-empty slice
 /// ([`compute_occasion_population_diagnostics`] checks emptiness first), but total rather than
 /// panicking on one, for the same reason [`pooled_mean_and_sd`] is total on an empty slice.
 fn percentile(values: &[f64], p: f64) -> f64 {
-    if values.is_empty() {
-        return 0.0;
-    }
     let mut sorted = values.to_vec();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let rank = (p / 100.0) * (sorted.len() - 1) as f64;
-    let lower = rank.floor() as usize;
-    let upper = rank.ceil() as usize;
-    if lower == upper {
-        sorted[lower]
-    } else {
-        let frac = rank - lower as f64;
-        sorted[lower] * (1.0 - frac) + sorted[upper] * frac
-    }
+    sorted.sort_by(f64::total_cmp);
+    mantra_types::quantile::quantile_sorted(
+        &sorted,
+        p / 100.0,
+        mantra_types::quantile::QuantileType::Type7,
+    )
+    .unwrap_or(0.0)
 }
 
 /// Sample mean and SD (ddof = 1) of one kappa dimension's pooled `Estimated` values. `(0.0, 0.0)`

@@ -300,26 +300,12 @@ fn sample_sd(values: &[f64], sample_mean: f64) -> f64 {
     variance.sqrt()
 }
 
-fn median(mut values: Vec<f64>) -> Option<f64> {
-    if values.is_empty() {
-        return None;
-    }
-    values.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = values.len();
-    Some(if n % 2 == 1 {
-        values[n / 2]
-    } else {
-        0.5 * (values[n / 2 - 1] + values[n / 2])
-    })
-}
-
-fn percentile(mut values: Vec<f64>, p: f64) -> Option<f64> {
-    if values.is_empty() {
-        return None;
-    }
-    values.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let rank = (p * (values.len() as f64 - 1.0)).round() as usize;
-    Some(values[rank.min(values.len() - 1)])
+/// The `p` quantile of `values` by R's default (Hyndman-Fan Type 7), the one rule every report's
+/// percentiles use; `None` for an empty sample.
+fn percentile(values: &[f64], p: f64) -> Option<f64> {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    mantra_types::quantile::quantile_sorted(&sorted, p, mantra_types::quantile::QuantileType::Type7)
 }
 
 /// Computes the group-level shrinkage/EBE report for `candidates` over `groups` (issue #81 axis 1
@@ -523,8 +509,8 @@ kappa_g by (issue #81 axis 1 item C, phase C-xv)"
         kappa_group_shrinkage.push(GroupKappaShrinkage::GeometryFirst(
             GeometryFirstGroupKappaShrinkage {
                 group_count: geometry_distances.len(),
-                median_information_distance: median(geometry_distances.clone()),
-                p90_information_distance: percentile(geometry_distances, 0.9),
+                median_information_distance: percentile(&geometry_distances, 0.5),
+                p90_information_distance: percentile(&geometry_distances, 0.9),
             },
         ));
     }
