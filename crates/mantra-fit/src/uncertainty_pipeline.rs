@@ -577,7 +577,7 @@ pub(crate) fn sampling_stream(draw_request: Option<&UncertaintyDrawRequest>) -> 
 }
 
 pub(crate) fn d_ofv_assessment(enabled: bool) -> String {
-    d_ofv_assessment_for(enabled, "LaplaceContinuous")
+    d_ofv_assessment_for(enabled, mantra_model::LAPLACE_CONTINUOUS_NAME)
 }
 
 /// [`d_ofv_assessment`] for a fit whose declared objective is `objective` (issue #252): the draws

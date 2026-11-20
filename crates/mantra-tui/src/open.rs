@@ -192,7 +192,7 @@ impl FitSummary {
         self.population_evaluation
             .as_ref()
             .and_then(|p| p.objective_name.clone())
-            .unwrap_or_else(|| "LaplaceContinuous".to_string())
+            .unwrap_or_else(|| mantra_api::model::LAPLACE_CONTINUOUS_NAME.to_string())
     }
 
     pub fn audit_message(&self) -> Option<String> {

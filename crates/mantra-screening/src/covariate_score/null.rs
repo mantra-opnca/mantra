@@ -99,19 +99,6 @@ impl NullFit {
 
     /// The objective's name as every report carries it.
     pub fn objective_name(&self) -> String {
-        match self.approximation.resolve() {
-            MarginalApproximation::LaplaceContinuous
-            | MarginalApproximation::LaplaceExpectedCurvatureContinuous => {
-                self.approximation.objective_name().to_string()
-            }
-            MarginalApproximation::AdaptiveGaussHermiteContinuous {
-                nodes_per_dimension,
-                grid_factor,
-            } => format!(
-                "{} ({})",
-                self.approximation.objective_name(),
-                AgqSpec::new(nodes_per_dimension.get(), grid_factor).label()
-            ),
-        }
+        self.approximation.declared_objective_name()
     }
 }

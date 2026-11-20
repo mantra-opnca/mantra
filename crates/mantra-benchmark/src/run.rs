@@ -476,10 +476,5 @@ pub fn run(request: &FitBenchmarkRequest, prepared: &Prepared<'_>) -> FitBenchma
 
 /// The objective's own name: the approximation's, under `map(..)` when a prior is declared.
 pub fn objective_name(config: &mantra_fit::FitConfig) -> String {
-    let base = config.population_objective.name(config).to_string();
-    if config.population_prior.is_some() {
-        format!("map({base})")
-    } else {
-        base
-    }
+    config.population_objective.declared_name(config)
 }

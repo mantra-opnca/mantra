@@ -409,10 +409,7 @@ impl ExplorationRequest {
                 return Err(EXPECTED_CURVATURE_REFUSAL.into());
             }
         };
-        let declared = match nodes {
-            Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
-            None => "LaplaceContinuous".to_string(),
-        };
+        let declared = approximation.kind().declared_objective_name();
         let design_metric = match &self.design {
             DesignSpec::FisherRadial { metric, .. } => Some(*metric),
             _ => None,

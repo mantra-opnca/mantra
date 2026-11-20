@@ -548,7 +548,7 @@ pub fn simulate_population_with_parameter_uncertainty(
         schema_version: PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA.into(),
         base_model_hash: model_hash.into(),
         provenance: ParameterUncertaintyProvenance {
-            objective: "LaplaceContinuous".into(),
+            objective: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
             information_source: "dense population observed Hessian (fixed effects); diagonal \
                  population observed curvature (Omega log-Cholesky, residual log-positive \
                  coordinates)"

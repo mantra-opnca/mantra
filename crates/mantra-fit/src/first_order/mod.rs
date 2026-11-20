@@ -9,7 +9,10 @@ mod uncertainty;
 
 pub use fit::fit_first_order_gaussian;
 pub(crate) use objective::{validate_population_objective, validate_population_objective_for};
-pub use objective::{FisherRaoStepControl, FisherRaoTrustRegionPolicy, PopulationObjective};
+pub use objective::{
+    FisherRaoStepControl, FisherRaoTrustRegionPolicy, PopulationObjective,
+    PopulationObjectiveChoice,
+};
 pub use result::{
     FirstOrderBudget, FirstOrderConditionalMode, FirstOrderFitResult, FirstOrderStop,
     FisherRaoIteration, FisherRaoMetricRecord, FisherRaoRefusal,

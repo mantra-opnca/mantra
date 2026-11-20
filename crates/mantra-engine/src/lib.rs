@@ -10315,7 +10315,7 @@ fn evaluate_population_terms(
             return Ok(PopulationEvaluation {
                 frem: None,
                 marginal_approximation: None,
-                objective_name: "LaplaceContinuous".into(),
+                objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
                 status: PopulationStatus::Failed,
                 objective: None,
                 total_subjects: 0,
@@ -10385,7 +10385,7 @@ fn evaluate_population_terms(
         return Ok(PopulationEvaluation {
             frem: None,
             marginal_approximation: None,
-            objective_name: "LaplaceContinuous".into(),
+            objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
             status,
             objective: Some(objective.finish()),
             total_subjects,
@@ -10451,7 +10451,7 @@ fn evaluate_population_terms(
         return Ok(PopulationEvaluation {
             frem: None,
             marginal_approximation: None,
-            objective_name: "LaplaceContinuous".into(),
+            objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
             status: PopulationStatus::Failed,
             objective: None,
             total_subjects,
@@ -10479,7 +10479,7 @@ fn evaluate_population_terms(
     Ok(PopulationEvaluation {
         frem: None,
         marginal_approximation: None,
-        objective_name: "LaplaceContinuous".into(),
+        objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
         status,
         objective: Some(objective.finish()),
         total_subjects,

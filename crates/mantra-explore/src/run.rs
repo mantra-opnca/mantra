@@ -202,10 +202,7 @@ pub(crate) fn with_surface_context<R>(
             return Err(crate::request::EXPECTED_CURVATURE_REFUSAL.into());
         }
     };
-    let objective_name = match agq_nodes {
-        Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
-        None => "LaplaceContinuous".to_string(),
-    };
+    let objective_name = approximation.kind().declared_objective_name();
     let field = SurfaceField::new(plan, population, policy, approximation, metric_kind)
         .map_err(|e| e.to_string())?;
     let structured = !field.is_plain();

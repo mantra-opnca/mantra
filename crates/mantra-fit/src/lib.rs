@@ -95,7 +95,7 @@ pub use catalog::{
 pub(crate) use coordinates::{CoordinateLayout, JointCoordinates, ParameterBlockKind};
 pub use first_order::{
     fit_first_order_gaussian, FirstOrderFitResult, FirstOrderStop, FisherRaoStepControl,
-    FisherRaoTrustRegionPolicy, PopulationObjective,
+    FisherRaoTrustRegionPolicy, PopulationObjective, PopulationObjectiveChoice,
 };
 pub use group_occasion_uncertainty::{
     estimate_group_occasion_parameter_uncertainty, GroupOccasionFitQualification,

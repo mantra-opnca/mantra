@@ -1207,7 +1207,7 @@ fn fit_occasion_in_region(
         ..
     } = problem;
     let objective_decomposition = Some(Box::new(decompositions.finish(
-        "LaplaceContinuous",
+        mantra_model::LAPLACE_CONTINUOUS_NAME,
         crate::objective_trace::TraceKind::OptimizerIterations,
         final_point,
     )));
@@ -1219,7 +1219,7 @@ fn fit_occasion_in_region(
                 MantraError::Numerical("the fitted point has no likelihood value".into())
             })?;
             Some(Box::new(prior.resolved.record(
-                "LaplaceContinuous",
+                mantra_model::LAPLACE_CONTINUOUS_NAME,
                 likelihood,
                 &values,
             )))

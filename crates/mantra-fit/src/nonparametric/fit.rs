@@ -38,7 +38,7 @@ use crate::expectation_maximization::{refuse_unsupported_for, Consumer};
 use crate::FitConfig;
 
 const ENTRY_POINT: &str = "fit_support_distribution";
-const NAME: &str = "npag";
+const NAME: &str = crate::OptimizerKind::Npag.name();
 
 /// Estimates the mixing distribution of `initial`'s random effects on `population` by
 /// `config.support_distribution`'s rules.

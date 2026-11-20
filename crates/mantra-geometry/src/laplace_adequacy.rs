@@ -415,7 +415,7 @@ pub fn analyze_laplace_adequacy(
     };
     Ok(LaplaceAdequacyReport {
         schema_version: LAPLACE_ADEQUACY_REPORT_SCHEMA.into(),
-        objective_name: "LaplaceContinuous".into(),
+        objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
         corrected_objective_name: CORRECTED_LAPLACE_NAME.into(),
         expansion: "first-order (Tierney-Kass-Kadane / Shun-McCullagh) correction to the Laplace \
                     approximation of each subject's marginal integral: -1/8 Q_ijkl S^ij S^kl + \

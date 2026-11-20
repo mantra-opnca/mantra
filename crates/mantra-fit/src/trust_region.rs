@@ -605,7 +605,7 @@ impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
         let subjects = units.iter().map(|(_, _, members)| members).sum();
         let population = mantra_engine::objective_decomposition::population_decomposition(
             &self.model,
-            "LaplaceContinuous",
+            mantra_model::LAPLACE_CONTINUOUS_NAME,
             units.iter().map(|(_, d, _)| *d),
             &[],
             Some(S::objective(&self.closure)),
@@ -677,7 +677,7 @@ impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
         };
         Ok(Some(Box::new(prior.record(
             &self.point,
-            "LaplaceContinuous",
+            mantra_model::LAPLACE_CONTINUOUS_NAME,
             S::objective(&self.closure),
         )?)))
     }

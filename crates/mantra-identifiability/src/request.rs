@@ -353,10 +353,9 @@ impl IdentifiabilityRequest {
     fn validate_objective_pairing(&self) -> Result<()> {
         let kind = self.marginal_approximation.kind();
         let declared = match kind {
-            ApproximationKind::AdaptiveGaussHermite(n) => {
-                format!("AdaptiveGaussHermiteContinuous ({})", n.label())
+            ApproximationKind::AdaptiveGaussHermite(_) | ApproximationKind::Laplace => {
+                kind.declared_objective_name()
             }
-            ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
             ApproximationKind::ExpectedCurvature => {
                 return Err(MantraError::Validation(
                     "identifiability does not read LaplaceExpectedCurvatureContinuous: its \

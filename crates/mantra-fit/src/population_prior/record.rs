@@ -64,7 +64,7 @@ impl ResolvedPopulationPrior {
             schema_version: POPULATION_PRIOR_SCHEMA.to_string(),
             digest: self.digest.clone(),
             declaration: self.document.clone(),
-            objective: format!("map({objective_name})"),
+            objective: super::map_objective_name(objective_name),
             components: PopulationPriorComponents {
                 likelihood,
                 population_prior,

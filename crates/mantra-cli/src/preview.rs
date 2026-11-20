@@ -39,12 +39,7 @@ pub(crate) struct ResolvedFit<'a, H: serde::Serialize> {
 impl Sink {
     pub(crate) fn fit<H: serde::Serialize>(&self, resolved: ResolvedFit<'_, H>) -> Result<()> {
         let config = resolved.config;
-        let objective = config.population_objective.name(config);
-        let objective = if config.population_prior.is_some() {
-            format!("map({objective})")
-        } else {
-            objective
-        };
+        let objective = config.population_objective.declared_name(config);
         *self.fit.borrow_mut() = Some(FitPreview {
             latent_structure: resolved.structure.name().to_string(),
             objective,

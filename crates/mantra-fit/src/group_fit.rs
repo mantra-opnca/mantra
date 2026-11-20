@@ -373,7 +373,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
     let final_point = problem.point_decomposition(true);
     let objective_decomposition = Some(Box::new(
         std::mem::take(&mut problem.decompositions).finish(
-            "LaplaceContinuous",
+            mantra_model::LAPLACE_CONTINUOUS_NAME,
             crate::objective_trace::TraceKind::OptimizerIterations,
             final_point,
         ),
@@ -460,7 +460,9 @@ fitted point",
 
     Ok(GroupFitResult {
         objective_decomposition,
-        optimizer: format!("{}[group]", driver.optimizer().name()),
+        optimizer: driver
+            .optimizer()
+            .label_for(mantra_engine::LatentStructure::Group),
         metric: driver
             .method("dense group-level expected-information metric (fixed; omega; sigma_group; \
                      residual, cross blocks among the variance components kept)")

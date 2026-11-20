@@ -361,7 +361,11 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
     if value.get("groups").is_some() && value.get("objective_name").is_none() {
         let evaluation: engine::group_occasion_population::GroupModesEvaluation =
             serde_json::from_value(value)?;
-        let mut summary = summary(path, InputKind::GroupModesEvaluation, "LaplaceContinuous");
+        let mut summary = summary(
+            path,
+            InputKind::GroupModesEvaluation,
+            mantra_api::model::LAPLACE_CONTINUOUS_NAME,
+        );
         summary.source = evaluation.source.clone();
         let population = evaluation.objective_decomposition.as_deref().cloned();
         return Ok(Loaded {
@@ -387,7 +391,7 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
         let mut summary = summary(
             path,
             InputKind::OccasionPopulationEvaluation,
-            "LaplaceContinuous",
+            mantra_api::model::LAPLACE_CONTINUOUS_NAME,
         );
         summary.source = evaluation.source.clone();
         let population = evaluation.objective_decomposition.as_deref().cloned();
@@ -431,7 +435,7 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
         let result = fit::AnyFitResult::from_json(bytes).map_err(anyhow::Error::msg)?;
         let name = match &result {
             fit::AnyFitResult::SingleLevel(r) => r.population_evaluation.objective_name.clone(),
-            _ => "LaplaceContinuous".to_string(),
+            _ => mantra_api::model::LAPLACE_CONTINUOUS_NAME.to_string(),
         };
         return Ok(from_fit_path(
             summary(path, InputKind::FitResult, &name),

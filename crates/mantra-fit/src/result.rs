@@ -282,7 +282,7 @@ pub(crate) fn observed_uncertainty_provenance(
 ) -> LegacyUncertaintyProvenance {
     LegacyUncertaintyProvenance {
         information_kind: "population observed Hessian".into(),
-        objective: "LaplaceContinuous".into(),
+        objective: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
         source_chart: source_chart.into(),
         random_effect_treatment:
             "conditional eta modes profiled per subject; Laplace log-determinant included".into(),

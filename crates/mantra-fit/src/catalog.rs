@@ -580,13 +580,26 @@ impl OptimizerKind {
     }
 
     /// This optimizer's catalog entry.
-    pub fn spec(self) -> &'static OptimizerSpec {
+    pub const fn spec(self) -> &'static OptimizerSpec {
         &CATALOG[self as usize]
     }
 
     /// Canonical public name.
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         self.spec().name
+    }
+
+    /// The optimizer as a fit of `structure` names it (issue #339): its name, tagged with the
+    /// group-level structures whose fitters drive it (`rtr[group]`); single-level and
+    /// occasion-level fits carry the bare name.
+    pub fn label_for(self, structure: mantra_engine::LatentStructure) -> String {
+        use mantra_engine::LatentStructure as L;
+        match structure {
+            L::SingleLevel | L::Occasion => self.name().to_string(),
+            L::Group => format!("{}[group]", self.name()),
+            L::GroupChain => format!("{}[group_chain]", self.name()),
+            L::GroupOccasion => format!("{}[group_occasion]", self.name()),
+        }
     }
 
     /// The optimizer a fit runs when none is named.

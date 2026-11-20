@@ -478,7 +478,7 @@ diagnostics has no group-aware occasion evaluation path yet"
         .collect();
     let objective_decomposition = crate::objective_decomposition::population_decomposition(
         model,
-        "LaplaceContinuous",
+        mantra_model::LAPLACE_CONTINUOUS_NAME,
         subjects.iter().filter_map(|outcome| match outcome {
             OccasionSubjectOutcome::Evaluated(e) => Some(e.objective_decomposition.as_deref()),
             OccasionSubjectOutcome::Failed(_) => None,

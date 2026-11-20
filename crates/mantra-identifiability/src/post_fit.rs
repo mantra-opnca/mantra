@@ -325,9 +325,7 @@ fn attribute_endpoints(
              operator's null and weak subspaces. It says which endpoints carry information on those \
              directions at the expected-design level, not what the observed Hessian itself attributes.",
             match request.marginal_approximation.kind() {
-                ApproximationKind::AdaptiveGaussHermite(nodes) => {
-                    format!("AdaptiveGaussHermiteContinuous ({})", nodes.label())
-                }
+                kind @ ApproximationKind::AdaptiveGaussHermite(_) => kind.declared_objective_name(),
                 ApproximationKind::Laplace => "Laplace".to_string(),
                 // Refused by the request's validation (issue #222).
                 ApproximationKind::ExpectedCurvature => {

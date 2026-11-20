@@ -1313,7 +1313,8 @@ pub fn population_mixture_agq_nll_closure_with_sensitivities_cached(
 fn relabel_as_adaptive(closure: &mut PopulationMixtureClosure, spec: AgqSpec) -> Result<()> {
     let nodes = std::num::NonZeroUsize::new(spec.nodes_per_dimension)
         .ok_or_else(|| MantraError::Validation("nodes_per_dimension must be at least 1".into()))?;
-    let name = format!("AdaptiveGaussHermiteContinuous ({})", spec.label());
+    let name =
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec).declared_objective_name();
     closure.gradient.gradient.kind = PopulationGradientKind::PopulationMixtureAgqNllGradient;
     closure.gradient.gradient.expectation = format!(
         "none - exact total derivative of the class-marginalized (population_mixture) {name} NLL \
@@ -1780,7 +1781,8 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
         ..
     } = aggregate_gradient_only(mixture, theta_dim, policy.execution.reduction(), &parts)?;
 
-    let name = format!("AdaptiveGaussHermiteContinuous ({})", spec.label());
+    let name =
+        mantra_model::ApproximationKind::AdaptiveGaussHermite(spec).declared_objective_name();
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationMixtureAgqNllGradient,

@@ -276,13 +276,11 @@ fn require_matching_fit_objective(
         return Ok(());
     }
     let describe = |approximation: model::MarginalApproximation| match approximation.kind() {
-        model::ApproximationKind::Laplace => "LaplaceContinuous (not declared)".to_string(),
-        model::ApproximationKind::AdaptiveGaussHermite(spec) => {
-            format!("AdaptiveGaussHermiteContinuous ({})", spec.label())
+        model::ApproximationKind::Laplace => {
+            format!("{} (not declared)", model::LAPLACE_CONTINUOUS_NAME)
         }
-        model::ApproximationKind::ExpectedCurvature => {
-            model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
-        }
+        kind @ (model::ApproximationKind::AdaptiveGaussHermite(_)
+        | model::ApproximationKind::ExpectedCurvature) => kind.declared_objective_name(),
     };
     let declare = serde_json::to_string(&fitted_approximation)?;
     anyhow::bail!(
@@ -2473,17 +2471,15 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
     data::load_event_document(&bytes).map_err(anyhow::Error::msg)
 }
 
-/// The `--population-objective` values (issue #305).
-const POPULATION_OBJECTIVES: [&str; 4] = [
-    "marginal-integral",
-    FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
-    FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
-    PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG,
-];
-const PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG: &str = "prior-moment-gaussian-continuous";
-const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str = "first-order-gaussian-continuous";
+/// The `--population-objective` values a population evaluation takes (issue #305): the
+/// evaluable objectives of the one catalog (issue #339).
+const POPULATION_OBJECTIVES: [&str; 4] = fit::PopulationObjectiveChoice::EVALUABLE_FLAGS;
+const PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG: &str =
+    fit::PopulationObjectiveChoice::PriorMomentGaussianContinuous.flag();
+const FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG: &str =
+    fit::PopulationObjectiveChoice::FirstOrderGaussianContinuous.flag();
 const FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG: &str =
-    "first-order-conditional-gaussian-continuous";
+    fit::PopulationObjectiveChoice::FirstOrderConditionalGaussianContinuous.flag();
 /// The Gaussian law of the records a `--population-objective` value names (issue #222), `None`
 /// for any other; `nodes` is `--prior-moment-nodes`, which only the prior-moment law takes.
 fn gaussian_law_of(
@@ -2519,26 +2515,9 @@ fn gaussian_law_of(
     );
     Ok(Some(law))
 }
-/// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
-/// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 10] = [
-    "marginal-integral",
-    FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
-    FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
-    PRIOR_MOMENT_GAUSSIAN_OBJECTIVE_FLAG,
-    ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG,
-    SAEM_OBJECTIVE_FLAG,
-    IMPORTANCE_SAMPLING_OBJECTIVE_FLAG,
-    IMPORTANCE_EM_OBJECTIVE_FLAG,
-    POSTERIOR_SAMPLING_OBJECTIVE_FLAG,
-    DISCRETE_MIXING_OBJECTIVE_FLAG,
-];
-const POSTERIOR_SAMPLING_OBJECTIVE_FLAG: &str = "bayesian-joint-continuous";
-const DISCRETE_MIXING_OBJECTIVE_FLAG: &str = "discrete-mixing-continuous";
-const IMPORTANCE_SAMPLING_OBJECTIVE_FLAG: &str = "importance-sampling-continuous";
-const IMPORTANCE_EM_OBJECTIVE_FLAG: &str = "importance-sampling-em";
-const SAEM_OBJECTIVE_FLAG: &str = "stochastic-approximation-em";
-const ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG: &str = "iterative-two-stage-gaussian";
+/// The `fit --population-objective` values: every objective of the one catalog (issue #339),
+/// the stages included.
+const FIT_POPULATION_OBJECTIVES: [&str; 10] = fit::PopulationObjectiveChoice::FLAGS;
 
 /// The population objective `--population-objective` and `--first-order-information` declare.
 fn population_objective_of(
@@ -2546,46 +2525,23 @@ fn population_objective_of(
     information: Option<&str>,
     nodes: Option<u8>,
 ) -> Result<fit::PopulationObjective> {
+    let choice = fit::PopulationObjectiveChoice::from_flag(objective)
+        .ok_or_else(|| anyhow::anyhow!("unknown --population-objective {objective}"))?;
     if let Some(law) = gaussian_law_of(objective, nodes)? {
         return Ok(fit::PopulationObjective::of_law(
             law,
             first_order_information_variant(information),
         ));
     }
-    if objective == ITERATIVE_TWO_STAGE_OBJECTIVE_FLAG
-        || objective == SAEM_OBJECTIVE_FLAG
-        || objective == IMPORTANCE_SAMPLING_OBJECTIVE_FLAG
-        || objective == IMPORTANCE_EM_OBJECTIVE_FLAG
-        || objective == POSTERIOR_SAMPLING_OBJECTIVE_FLAG
-        || objective == DISCRETE_MIXING_OBJECTIVE_FLAG
-    {
-        anyhow::ensure!(
-            information.is_none(),
-            "--first-order-information applies only to --population-objective \
-             {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG} or \
-             {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
-        );
-        return Ok(if objective == SAEM_OBJECTIVE_FLAG {
-            fit::PopulationObjective::StochasticApproximationEm
-        } else if objective == IMPORTANCE_SAMPLING_OBJECTIVE_FLAG {
-            fit::PopulationObjective::ImportanceSamplingContinuous
-        } else if objective == IMPORTANCE_EM_OBJECTIVE_FLAG {
-            fit::PopulationObjective::ImportanceSamplingEm
-        } else if objective == POSTERIOR_SAMPLING_OBJECTIVE_FLAG {
-            fit::PopulationObjective::BayesianJointContinuous
-        } else if objective == DISCRETE_MIXING_OBJECTIVE_FLAG {
-            fit::PopulationObjective::DiscreteMixingContinuous
-        } else {
-            fit::PopulationObjective::IterativeTwoStageGaussian
-        });
-    }
     anyhow::ensure!(
         information.is_none(),
         "--first-order-information applies only to --population-objective \
          {FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG} or \
-             {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
+         {FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG}"
     );
-    Ok(fit::PopulationObjective::MarginalIntegral)
+    choice.settingless().ok_or_else(|| {
+        anyhow::anyhow!("--population-objective {objective} declares a Gaussian law of the records")
+    })
 }
 
 /// The flags of `mantra fit` that set its optimizer and fit configuration, every request

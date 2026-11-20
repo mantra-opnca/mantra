@@ -281,6 +281,11 @@ impl MarginalApproximation {
         }
     }
 
+    /// [`ApproximationKind::declared_objective_name`] of the resolved approximation.
+    pub fn declared_objective_name(&self) -> String {
+        self.kind().declared_objective_name()
+    }
+
     /// The resolved approximation as one exhaustive kind (issue #222). Every caller that routes a
     /// value, gradient, curvature or report by the approximation matches on this, so a new
     /// approximation is a compile error at each such site and never silently takes the Laplace
@@ -313,6 +318,20 @@ pub enum ApproximationKind {
 }
 
 impl ApproximationKind {
+    /// The objective's name with its declaration, as every report and gate states it (issue #339):
+    /// `LaplaceContinuous`, `LaplaceExpectedCurvatureContinuous`, or
+    /// `AdaptiveGaussHermiteContinuous (5 nodes per dimension)` with the grid factor named when it
+    /// is not the default. The one place the declared name is spelled.
+    pub fn declared_objective_name(self) -> String {
+        match self {
+            Self::Laplace => LAPLACE_CONTINUOUS_NAME.to_string(),
+            Self::AdaptiveGaussHermite(spec) => {
+                format!("{ADAPTIVE_GAUSS_HERMITE_NAME} ({})", spec.label())
+            }
+            Self::ExpectedCurvature => LAPLACE_EXPECTED_CURVATURE_NAME.to_string(),
+        }
+    }
+
     /// The grid of an adaptive Gauss-Hermite request, for a caller that *requires* one and refuses
     /// everything else. `None` means "not an adaptive grid", never "Laplace": a caller that routes
     /// by the approximation matches on the kind instead.

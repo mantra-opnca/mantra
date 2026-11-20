@@ -355,7 +355,7 @@ fn modes_document(
     let total_subjects = groups.iter().map(|g| g.subjects.len()).sum();
     let decomposition = crate::objective_decomposition::population_decomposition(
         model,
-        "LaplaceContinuous",
+        mantra_model::LAPLACE_CONTINUOUS_NAME,
         groups.iter().map(|g| g.objective_decomposition.as_deref()),
         &[],
         Some(objective),

@@ -1483,7 +1483,7 @@ impl<'a> PopulationMetricField<'a> {
             },
             ExperimentalMetricKind::ObservedLaplaceHessian => ExperimentalMetricProvenance {
                 kind: self.kind,
-                objective: "LaplaceContinuous".into(),
+                objective: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
                 expectation: "none: realized-data observed Hessian".into(),
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
                 random_effect_treatment: "conditional eta modes profiled per subject; Laplace log-determinant included exactly".into(),
@@ -1870,7 +1870,8 @@ impl<'a> PopulationMetricField<'a> {
     fn approximation_label(&self) -> String {
         match self.approximation.kind() {
             mantra_model::ApproximationKind::AdaptiveGaussHermite(nodes) => format!(
-                "AdaptiveGaussHermiteContinuous ({}, {} nodes per subject)",
+                "{} ({}, {} nodes per subject)",
+                mantra_model::ADAPTIVE_GAUSS_HERMITE_NAME,
                 nodes.label(),
                 nodes
                     .nodes_per_dimension
@@ -1879,7 +1880,9 @@ impl<'a> PopulationMetricField<'a> {
             mantra_model::ApproximationKind::ExpectedCurvature => {
                 mantra_model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
             }
-            mantra_model::ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
+            mantra_model::ApproximationKind::Laplace => {
+                mantra_model::LAPLACE_CONTINUOUS_NAME.to_string()
+            }
         }
     }
 

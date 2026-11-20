@@ -87,6 +87,142 @@ pub enum PopulationObjective {
     DiscreteMixingContinuous,
 }
 
+/// Which population objective a fit is asked for, without the settings a Gaussian law carries:
+/// one per [`PopulationObjective`] variant, in its order (issue #339). The CLI's
+/// `--population-objective` values, their parse and the optimizer support each one needs are read
+/// from here, so a new objective is a compile error at each, never a fall-through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PopulationObjectiveChoice {
+    MarginalIntegral,
+    FirstOrderGaussianContinuous,
+    FirstOrderConditionalGaussianContinuous,
+    PriorMomentGaussianContinuous,
+    IterativeTwoStageGaussian,
+    StochasticApproximationEm,
+    ImportanceSamplingContinuous,
+    ImportanceSamplingEm,
+    BayesianJointContinuous,
+    DiscreteMixingContinuous,
+}
+
+impl PopulationObjectiveChoice {
+    pub const ALL: [Self; 10] = [
+        Self::MarginalIntegral,
+        Self::FirstOrderGaussianContinuous,
+        Self::FirstOrderConditionalGaussianContinuous,
+        Self::PriorMomentGaussianContinuous,
+        Self::IterativeTwoStageGaussian,
+        Self::StochasticApproximationEm,
+        Self::ImportanceSamplingContinuous,
+        Self::ImportanceSamplingEm,
+        Self::BayesianJointContinuous,
+        Self::DiscreteMixingContinuous,
+    ];
+
+    /// Every `--population-objective` spelling, in [`Self::ALL`]'s order.
+    pub const FLAGS: [&'static str; 10] = {
+        let mut flags = [""; 10];
+        let mut i = 0;
+        while i < 10 {
+            flags[i] = Self::ALL[i].flag();
+            i += 1;
+        }
+        flags
+    };
+
+    /// The spellings of the objectives a population evaluation can evaluate (`evaluable`), in
+    /// [`Self::ALL`]'s order.
+    pub const EVALUABLE_FLAGS: [&'static str; 4] = {
+        let mut flags = [""; 4];
+        let (mut i, mut k) = (0, 0);
+        while i < 10 {
+            if Self::ALL[i].evaluable() {
+                flags[k] = Self::ALL[i].flag();
+                k += 1;
+            }
+            i += 1;
+        }
+        assert!(k == 4, "EVALUABLE_FLAGS holds every evaluable objective");
+        flags
+    };
+
+    /// The `--population-objective` spelling.
+    pub const fn flag(self) -> &'static str {
+        match self {
+            Self::MarginalIntegral => "marginal-integral",
+            Self::FirstOrderGaussianContinuous => "first-order-gaussian-continuous",
+            Self::FirstOrderConditionalGaussianContinuous => {
+                "first-order-conditional-gaussian-continuous"
+            }
+            Self::PriorMomentGaussianContinuous => "prior-moment-gaussian-continuous",
+            Self::IterativeTwoStageGaussian => "iterative-two-stage-gaussian",
+            Self::StochasticApproximationEm => "stochastic-approximation-em",
+            Self::ImportanceSamplingContinuous => "importance-sampling-continuous",
+            Self::ImportanceSamplingEm => "importance-sampling-em",
+            Self::BayesianJointContinuous => "bayesian-joint-continuous",
+            Self::DiscreteMixingContinuous => "discrete-mixing-continuous",
+        }
+    }
+
+    pub fn from_flag(flag: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|choice| choice.flag() == flag)
+    }
+
+    /// Whether `evaluate-population` evaluates it: the marginal integral and the three Gaussian
+    /// laws of the records. A stage's objective is its own run's, never a standalone evaluation.
+    pub const fn evaluable(self) -> bool {
+        match self {
+            Self::MarginalIntegral
+            | Self::FirstOrderGaussianContinuous
+            | Self::FirstOrderConditionalGaussianContinuous
+            | Self::PriorMomentGaussianContinuous => true,
+            Self::IterativeTwoStageGaussian
+            | Self::StochasticApproximationEm
+            | Self::ImportanceSamplingContinuous
+            | Self::ImportanceSamplingEm
+            | Self::BayesianJointContinuous
+            | Self::DiscreteMixingContinuous => false,
+        }
+    }
+
+    /// The objective an optimizer must support to run it. The three Gaussian laws of the records
+    /// are one class on the optimizer side (`full-fisher-rao-trust-region` optimizes each).
+    pub const fn support(self) -> crate::ObjectiveSupport {
+        use crate::ObjectiveSupport as S;
+        match self {
+            Self::MarginalIntegral => S::MarginalIntegral,
+            Self::FirstOrderGaussianContinuous
+            | Self::FirstOrderConditionalGaussianContinuous
+            | Self::PriorMomentGaussianContinuous => S::FirstOrderGaussian,
+            Self::IterativeTwoStageGaussian => S::IterativeTwoStageGaussian,
+            Self::StochasticApproximationEm => S::StochasticApproximationEm,
+            Self::ImportanceSamplingContinuous => S::ImportanceSamplingContinuous,
+            Self::ImportanceSamplingEm => S::ImportanceSamplingEm,
+            Self::BayesianJointContinuous => S::BayesianJointContinuous,
+            Self::DiscreteMixingContinuous => S::DiscreteMixingContinuous,
+        }
+    }
+
+    /// The objective itself where the choice carries no settings; `None` for the three Gaussian
+    /// laws, whose information variant (and rule) the caller declares.
+    pub const fn settingless(self) -> Option<PopulationObjective> {
+        match self {
+            Self::MarginalIntegral => Some(PopulationObjective::MarginalIntegral),
+            Self::FirstOrderGaussianContinuous
+            | Self::FirstOrderConditionalGaussianContinuous
+            | Self::PriorMomentGaussianContinuous => None,
+            Self::IterativeTwoStageGaussian => Some(PopulationObjective::IterativeTwoStageGaussian),
+            Self::StochasticApproximationEm => Some(PopulationObjective::StochasticApproximationEm),
+            Self::ImportanceSamplingContinuous => {
+                Some(PopulationObjective::ImportanceSamplingContinuous)
+            }
+            Self::ImportanceSamplingEm => Some(PopulationObjective::ImportanceSamplingEm),
+            Self::BayesianJointContinuous => Some(PopulationObjective::BayesianJointContinuous),
+            Self::DiscreteMixingContinuous => Some(PopulationObjective::DiscreteMixingContinuous),
+        }
+    }
+}
+
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
     *variant == FirstOrderInformationVariant::Full
 }
@@ -94,6 +230,30 @@ fn is_full(variant: &FirstOrderInformationVariant) -> bool {
 impl PopulationObjective {
     pub fn is_default(&self) -> bool {
         *self == Self::MarginalIntegral
+    }
+
+    /// The objective without its settings (issue #339).
+    pub fn choice(&self) -> PopulationObjectiveChoice {
+        use PopulationObjectiveChoice as C;
+        match self {
+            Self::MarginalIntegral => C::MarginalIntegral,
+            Self::FirstOrderGaussianContinuous { .. } => C::FirstOrderGaussianContinuous,
+            Self::FirstOrderConditionalGaussianContinuous { .. } => {
+                C::FirstOrderConditionalGaussianContinuous
+            }
+            Self::PriorMomentGaussianContinuous { .. } => C::PriorMomentGaussianContinuous,
+            Self::IterativeTwoStageGaussian => C::IterativeTwoStageGaussian,
+            Self::StochasticApproximationEm => C::StochasticApproximationEm,
+            Self::ImportanceSamplingContinuous => C::ImportanceSamplingContinuous,
+            Self::ImportanceSamplingEm => C::ImportanceSamplingEm,
+            Self::BayesianJointContinuous => C::BayesianJointContinuous,
+            Self::DiscreteMixingContinuous => C::DiscreteMixingContinuous,
+        }
+    }
+
+    /// The objective an optimizer must support to run this one.
+    pub fn support(&self) -> crate::ObjectiveSupport {
+        self.choice().support()
     }
 
     /// A first-order law's information variant, `None` for every other objective.
@@ -177,6 +337,17 @@ impl PopulationObjective {
     /// Whether the objective is NPAG's (issue #304).
     pub fn is_discrete_mixing(&self) -> bool {
         *self == Self::DiscreteMixingContinuous
+    }
+
+    /// [`Self::name`] under `map(..)` when a population prior is declared: the name a fit under
+    /// `config` reports for the objective it minimizes (issue #202).
+    pub fn declared_name(&self, config: &FitConfig) -> String {
+        let name = self.name(config);
+        if config.population_prior.is_some() {
+            crate::population_prior::map_objective_name(&name)
+        } else {
+            name
+        }
     }
 
     /// The objective's name as a result reports it; the marginal integral's is its
@@ -365,21 +536,25 @@ pub(crate) fn validate_population_objective(
     optimizer: OptimizerKind,
     config: &FitConfig,
 ) -> Result<()> {
-    let first_order = config.population_objective.first_order().is_some();
-    let iterative = config.population_objective.is_iterative_two_stage();
-    let saem = config.population_objective.is_saem();
+    // What the objective needs and what the optimizer supports, both from the one catalog of
+    // supports (issue #339).
+    use crate::ObjectiveSupport as S;
+    let declared = config.population_objective.support();
     let support = optimizer.spec().objective;
-    let fits_saem = support == crate::ObjectiveSupport::StochasticApproximationEm;
-    let importance = config.population_objective.is_importance_sampling();
-    let fits_importance = support == crate::ObjectiveSupport::ImportanceSamplingContinuous;
-    let importance_em = config.population_objective.is_importance_em();
-    let fits_importance_em = support == crate::ObjectiveSupport::ImportanceSamplingEm;
-    let posterior = config.population_objective.is_posterior_sampling();
-    let fits_posterior = support == crate::ObjectiveSupport::BayesianJointContinuous;
-    let discrete = config.population_objective.is_discrete_mixing();
-    let fits_discrete = support == crate::ObjectiveSupport::DiscreteMixingContinuous;
-    let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
-    let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
+    let first_order = declared == S::FirstOrderGaussian;
+    let iterative = declared == S::IterativeTwoStageGaussian;
+    let saem = declared == S::StochasticApproximationEm;
+    let importance = declared == S::ImportanceSamplingContinuous;
+    let importance_em = declared == S::ImportanceSamplingEm;
+    let posterior = declared == S::BayesianJointContinuous;
+    let discrete = declared == S::DiscreteMixingContinuous;
+    let fits_first_order = support == S::FirstOrderGaussian;
+    let fits_iterative = support == S::IterativeTwoStageGaussian;
+    let fits_saem = support == S::StochasticApproximationEm;
+    let fits_importance = support == S::ImportanceSamplingContinuous;
+    let fits_importance_em = support == S::ImportanceSamplingEm;
+    let fits_posterior = support == S::BayesianJointContinuous;
+    let fits_discrete = support == S::DiscreteMixingContinuous;
     if first_order && !fits_first_order {
         return Err(MantraError::Validation(format!(
             "{} optimizes {}; the {} objective is optimized only by \
@@ -685,4 +860,138 @@ pub(crate) fn validate_population_objective(
         rules.validate()?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod verdict_matrix {
+    use super::*;
+
+    /// Every optimizer against every objective, each verdict as `validate_population_objective`
+    /// gives it (issue #339): frozen before its predicates were read from the one catalog of
+    /// supports, so the move cannot change which pairs run or what a refusal says.
+    /// `MANTRA_UPDATE_GOLDEN=1` rewrites the file.
+    #[test]
+    fn every_optimizer_and_objective_pair_keeps_its_frozen_verdict() {
+        let information = FirstOrderInformationVariant::Full;
+        let objectives = [
+            ("marginal-integral", PopulationObjective::MarginalIntegral),
+            (
+                "first-order-gaussian-continuous",
+                PopulationObjective::FirstOrderGaussianContinuous { information },
+            ),
+            (
+                "first-order-conditional-gaussian-continuous",
+                PopulationObjective::FirstOrderConditionalGaussianContinuous { information },
+            ),
+            (
+                "prior-moment-gaussian-continuous",
+                PopulationObjective::PriorMomentGaussianContinuous {
+                    rule: PriorMomentRule::default(),
+                    information,
+                },
+            ),
+            (
+                "iterative-two-stage-gaussian",
+                PopulationObjective::IterativeTwoStageGaussian,
+            ),
+            (
+                "stochastic-approximation-em",
+                PopulationObjective::StochasticApproximationEm,
+            ),
+            (
+                "importance-sampling-continuous",
+                PopulationObjective::ImportanceSamplingContinuous,
+            ),
+            (
+                "importance-sampling-em",
+                PopulationObjective::ImportanceSamplingEm,
+            ),
+            (
+                "bayesian-joint-continuous",
+                PopulationObjective::BayesianJointContinuous,
+            ),
+            (
+                "discrete-mixing-continuous",
+                PopulationObjective::DiscreteMixingContinuous,
+            ),
+        ];
+        let mut matrix = serde_json::Map::new();
+        for optimizer in OptimizerKind::ALL {
+            let mut row = serde_json::Map::new();
+            for (flag, objective) in objectives {
+                let config = FitConfig {
+                    population_objective: objective,
+                    ..FitConfig::default()
+                };
+                let verdict = match validate_population_objective(optimizer, &config) {
+                    Ok(()) => "accepted".to_string(),
+                    Err(error) => error.to_string(),
+                };
+                row.insert(flag.to_string(), serde_json::Value::String(verdict));
+            }
+            matrix.insert(optimizer.name().to_string(), serde_json::Value::Object(row));
+        }
+        let text = serde_json::to_string_pretty(&matrix).unwrap() + "\n";
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/golden/population_objective_verdicts.json"
+        );
+        if std::env::var_os("MANTRA_UPDATE_GOLDEN").is_some() {
+            std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
+            std::fs::write(path, &text).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(path).unwrap(), text);
+    }
+
+    /// Each objective's choice, flag and support come from one exhaustive table (issue #339):
+    /// the choice round-trips through its flag, the flag is the serde tag in kebab case, and a
+    /// settingless choice is the objective itself.
+    #[test]
+    fn a_choice_round_trips_through_its_flag_and_names_its_objective() {
+        assert_eq!(
+            PopulationObjectiveChoice::FLAGS.len(),
+            PopulationObjectiveChoice::ALL.len()
+        );
+        let information = FirstOrderInformationVariant::Full;
+        for choice in PopulationObjectiveChoice::ALL {
+            assert_eq!(
+                PopulationObjectiveChoice::from_flag(choice.flag()),
+                Some(choice)
+            );
+            let objective = choice.settingless().unwrap_or(match choice {
+                PopulationObjectiveChoice::FirstOrderGaussianContinuous => {
+                    PopulationObjective::FirstOrderGaussianContinuous { information }
+                }
+                PopulationObjectiveChoice::FirstOrderConditionalGaussianContinuous => {
+                    PopulationObjective::FirstOrderConditionalGaussianContinuous { information }
+                }
+                _ => PopulationObjective::PriorMomentGaussianContinuous {
+                    rule: PriorMomentRule::default(),
+                    information,
+                },
+            });
+            assert_eq!(objective.choice(), choice);
+            assert_eq!(objective.support(), choice.support());
+            let tag = serde_json::to_value(objective).unwrap()["kind"]
+                .as_str()
+                .map(|kind| kind.replace('_', "-"));
+            let expected = if choice == PopulationObjectiveChoice::MarginalIntegral {
+                // The default serializes to its tag like every other.
+                Some("marginal-integral".to_string())
+            } else {
+                Some(choice.flag().to_string())
+            };
+            assert_eq!(tag, expected, "{choice:?}");
+        }
+        assert_eq!(PopulationObjectiveChoice::from_flag("laplace"), None);
+        assert_eq!(
+            PopulationObjectiveChoice::EVALUABLE_FLAGS,
+            [
+                "marginal-integral",
+                "first-order-gaussian-continuous",
+                "first-order-conditional-gaussian-continuous",
+                "prior-moment-gaussian-continuous",
+            ]
+        );
+    }
 }

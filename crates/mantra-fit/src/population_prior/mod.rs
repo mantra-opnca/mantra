@@ -102,6 +102,12 @@ pub(crate) const READERS: &[&str] = &[
     "fit_posterior_sampling",
 ];
 
+/// The name of the objective a fit minimizes under a population prior: `map(<objective>)`, the
+/// likelihood's own name inside (issue #202). The one place it is spelled (issue #339).
+pub fn map_objective_name(objective: &str) -> String {
+    format!("map({objective})")
+}
+
 /// Refuses a population prior on an entry point that does not read one.
 pub(crate) fn require_read_by(config: &crate::FitConfig, entry_point: &str) -> Result<()> {
     if config.population_prior.is_some() && !READERS.contains(&entry_point) {

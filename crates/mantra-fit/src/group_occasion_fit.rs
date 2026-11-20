@@ -359,7 +359,7 @@ block; a group-only plan is fitted by fit_trust_region_group"
     let final_point = problem.point_decomposition(true);
     let objective_decomposition = Some(Box::new(
         std::mem::take(&mut problem.decompositions).finish(
-            "LaplaceContinuous",
+            mantra_model::LAPLACE_CONTINUOUS_NAME,
             crate::objective_trace::TraceKind::OptimizerIterations,
             final_point,
         ),
@@ -451,7 +451,9 @@ converge at the fitted point",
 
     Ok(GroupOccasionFitResult {
         objective_decomposition,
-        optimizer: format!("{}[group_occasion]", driver.optimizer().name()),
+        optimizer: driver
+            .optimizer()
+            .label_for(mantra_engine::LatentStructure::GroupOccasion),
         metric: driver
             .method("dense group- and occasion-level expected-information metric (fixed; omega; pi; rho; sigma_group; residual, cross blocks among the variance components kept)")
             .unwrap_or_else(|| {

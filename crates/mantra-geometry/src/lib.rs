@@ -2061,15 +2061,7 @@ pub fn analyze_geometry(
             engine: "mantra".into(),
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: package.semantic_hash()?,
-            objective: Some(match approximation.kind() {
-                ApproximationKind::AdaptiveGaussHermite(spec) => {
-                    format!("AdaptiveGaussHermiteContinuous ({})", spec.label())
-                }
-                ApproximationKind::ExpectedCurvature => {
-                    mantra_model::LAPLACE_EXPECTED_CURVATURE_NAME.to_string()
-                }
-                ApproximationKind::Laplace => "LaplaceContinuous".to_string(),
-            }),
+            objective: Some(approximation.kind().declared_objective_name()),
             information_kind: Some(information_kind_label(information.kind)),
             coordinate_chart: information.chart.clone(),
             execution: policy.execution.provenance(),

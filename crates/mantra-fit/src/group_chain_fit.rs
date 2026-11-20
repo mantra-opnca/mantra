@@ -333,7 +333,7 @@ fn fit_group_chain_in_region(
     let final_point = problem.point_decomposition(true);
     let objective_decomposition = Some(Box::new(
         std::mem::take(&mut problem.decompositions).finish(
-            "LaplaceContinuous",
+            mantra_model::LAPLACE_CONTINUOUS_NAME,
             crate::objective_trace::TraceKind::OptimizerIterations,
             final_point,
         ),
@@ -442,7 +442,9 @@ point",
 
     Ok(GroupChainFitResult {
         objective_decomposition,
-        optimizer: format!("{}[group_chain]", driver.optimizer().name()),
+        optimizer: driver
+            .optimizer()
+            .label_for(mantra_engine::LatentStructure::GroupChain),
         metric: driver
             .method("dense group-chain expected-information metric (fixed; residual; omega; sigma tiers, cross blocks among the variance components kept)")
             .unwrap_or_else(|| {
