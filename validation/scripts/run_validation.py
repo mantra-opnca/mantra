@@ -45,7 +45,7 @@ import evidence_provenance  # noqa: E402
 PLAN = "validation/dag.json"
 # Lines that bracket the run and run alone, in order: before the lanes, after them.
 PROLOGUE = ("--begin-validation", "compare_validation_reports.py . --begin", "build_validation_examples.py", "cargo build ")
-EPILOGUE = ("render_all.py", "check_evidence_tiers.py", "--record-validation", "compare_validation_reports.py . --gate")
+EPILOGUE = ("render_all.py", "check_evidence_tiers.py", "check_denominator_conservation.py", "--record-validation", "compare_validation_reports.py . --gate")
 LAYER = re.compile(r"(?:\$PWD/|\./)?(validation/[A-Za-z0-9_-]+|fixtures/[A-Za-z0-9_.-]+)")
 
 

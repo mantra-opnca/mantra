@@ -209,6 +209,51 @@ pub(crate) fn residual_uncertainty(
     Ok(result)
 }
 
+/// The one line every fitter writes for latent modes that did not converge at the point it
+/// reports (issue #345): `count` of `total` `units`, each named by its latent vector. The
+/// single-level fitters add what it may mean for the variance components; a structured fitter
+/// states the count alone.
+pub(crate) fn non_converged_modes_line(
+    count: usize,
+    total: usize,
+    units: &str,
+    latent: &str,
+    consequence: bool,
+) -> Option<String> {
+    (count > 0).then(|| {
+        format!(
+            "{count} of {total} {units}' {latent} mode did not converge at the fitted point{}",
+            if consequence {
+                "; Omega, residual, and their uncertainty may reflect an unstable region rather \
+                 than a stable optimum"
+            } else {
+                ""
+            }
+        )
+    })
+}
+
+/// A structured fitter's diagnostics at the point it reports (issue #345), in the one order
+/// every structured fitter writes them: the optimizer's resolution stop, the latent modes that
+/// did not converge, the covariance boundary, the uninformed variance blocks (read only when
+/// the boundary is readable) and the covariance pivot floor's refusals.
+pub(crate) fn structured_fitted_point_diagnostics(
+    model: &ExecutableModelPlan,
+    resolution_stop: Option<String>,
+    non_converged_modes: Option<String>,
+    uninformed: impl FnOnce() -> Vec<String>,
+    covariance_pivot_floor: f64,
+) -> Result<Vec<String>> {
+    let mut diagnostics: Vec<String> = resolution_stop.into_iter().collect();
+    diagnostics.extend(non_converged_modes);
+    diagnostics.extend(covariance_boundary_diagnostics(model)?);
+    diagnostics.extend(uninformed());
+    diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+        covariance_pivot_floor,
+    ));
+    Ok(diagnostics)
+}
+
 /// Boundary diagnostics for the fitted product-manifold point. The log-Cholesky and
 /// log-positive charts make Omega SPD and the residual scales positive by construction — they
 /// cannot land exactly on the boundary — so what is checked here is *practical* proximity to a
@@ -251,14 +296,13 @@ pub(crate) fn boundary_diagnostics_under(
     } else {
         unconverged
     };
-    if total_unconverged > 0 {
-        diagnostics.push(format!(
-            "{} of {} subjects' conditional mode did not converge at the fitted point; Omega, \
-             residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
-            total_unconverged,
-            population_evaluation.subjects.len()
-        ));
-    }
+    diagnostics.extend(non_converged_modes_line(
+        total_unconverged,
+        population_evaluation.subjects.len(),
+        "subjects",
+        "conditional",
+        true,
+    ));
     let noise_floor = population_evaluation.noise_floor_subjects();
     if noise_floor > 0 {
         // Off `generic_ode` the only resolution a mode search can stop at is the rounding error
@@ -939,4 +983,49 @@ pub(crate) fn finalize_result(
         population_prior,
         objective_decomposition: None,
     })
+}
+
+#[cfg(test)]
+mod non_converged_modes_tests {
+    use super::non_converged_modes_line;
+
+    /// Every fitter's line, word for word as each wrote its own before issue #345.
+    #[test]
+    fn every_fitter_states_its_unconverged_modes_in_its_own_words() {
+        let cases = [
+            (
+                ("subjects", "conditional", true),
+                "2 of 7 subjects' conditional mode did not converge at the fitted point; Omega, \
+                 residual, and their uncertainty may reflect an unstable region rather than a \
+                 stable optimum",
+            ),
+            (
+                ("groups", "[kappa_g; eta]", false),
+                "2 of 7 groups' [kappa_g; eta] mode did not converge at the fitted point",
+            ),
+            (
+                ("groups", "[kappa_g; latent_1..latent_m]", false),
+                "2 of 7 groups' [kappa_g; latent_1..latent_m] mode did not converge at the \
+                 fitted point",
+            ),
+            (
+                ("units", "[hub; eta]", false),
+                "2 of 7 units' [hub; eta] mode did not converge at the fitted point",
+            ),
+            (
+                ("subjects", "[eta; kappa]", false),
+                "2 of 7 subjects' [eta; kappa] mode did not converge at the fitted point",
+            ),
+        ];
+        for ((units, latent, consequence), expected) in cases {
+            assert_eq!(
+                non_converged_modes_line(2, 7, units, latent, consequence).as_deref(),
+                Some(expected)
+            );
+            assert_eq!(
+                non_converged_modes_line(0, 7, units, latent, consequence),
+                None
+            );
+        }
+    }
 }

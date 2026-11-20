@@ -59,6 +59,7 @@ check:
     python3 validation/scripts/check_on_demand_classes.py .
     python3 validation/scripts/test_on_demand_classes.py
     python3 validation/scripts/test_compare_validation_reports.py
+    python3 validation/scripts/test_check_denominator_conservation.py
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/test_coverage_ratchet.py
@@ -2095,6 +2096,7 @@ validation-serial:
     python3 validation/scripts/plotsets_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
+    python3 validation/scripts/check_denominator_conservation.py .
     python3 validation/scripts/evidence_age.py . --record-validation
     python3 validation/scripts/compare_validation_reports.py . --gate
 

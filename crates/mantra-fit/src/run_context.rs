@@ -22,6 +22,12 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+/// An expectation-maximization stage's prior record and objective decomposition at its close.
+pub(crate) type ExpectationMaximizationClose = (
+    Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
+);
+
 /// A candidate point that evaluated to a finite-or-not objective.
 pub(crate) struct Trial {
     pub(crate) model: ExecutableModelPlan,
@@ -253,6 +259,34 @@ impl<'a> FitRunContext<'a> {
     /// The likelihood part of the current objective.
     pub(crate) fn likelihood_objective(&self) -> f64 {
         self.objective - self.population_prior
+    }
+
+    /// An expectation-maximization stage's close at its last iterate (issue #345): the MAP
+    /// record of its declared population prior (issue #202), and its path of accepted points
+    /// closed by the iterate's own evaluation, which is the stage's final point.
+    pub(crate) fn expectation_maximization_close(
+        &mut self,
+    ) -> Result<ExpectationMaximizationClose> {
+        let population_prior = match &self.prior {
+            Some(prior) => Some(Box::new(prior.resolved.record(
+                &self.evaluation.objective_name,
+                self.likelihood_objective(),
+                &prior.resolved.factor_values_at_plan(&self.model)?,
+            ))),
+            None => None,
+        };
+        let decomposition = std::mem::take(&mut self.decompositions).finish(
+            &self.evaluation.objective_name,
+            crate::objective_trace::TraceKind::ExpectationMaximization,
+            crate::objective_trace::single_level_point(
+                &self.evaluation,
+                population_prior
+                    .as_ref()
+                    .map(|record| record.components.population_prior),
+                true,
+            ),
+        );
+        Ok((population_prior, Some(Box::new(decomposition))))
     }
 
     /// Makes a trial the current point without the bookkeeping of [`Self::adopt`]: its model,

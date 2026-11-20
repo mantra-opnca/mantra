@@ -53,7 +53,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::structured_line_search::{drive, StructuredDriver};
 use crate::trust_region::{ClosureDerivatives, LatentClosure, LatentClosureProblem};
-use crate::{covariance_boundary_diagnostics, FitConfig, FitIteration, OptimizerKind};
+use crate::{FitConfig, FitIteration, OptimizerKind};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GroupChainFitConfig {
@@ -348,73 +348,70 @@ fn fit_group_chain_in_region(
     );
     let current_obj = current_closure.objective;
 
-    let mut boundary_diagnostics = Vec::new();
-    if outcome.stopped_at_noise_floor {
-        boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
-            driver.resolution_stop(),
-        ));
-    }
-    let non_converged_units = current_closure
-        .unit_closures
-        .iter()
-        .filter(|u| !u.converged)
-        .count();
-    if non_converged_units > 0 {
-        boundary_diagnostics.push(format!(
-            "{non_converged_units} of {} units' [hub; eta] mode did not converge at the fitted \
-point",
-            current_closure.unit_closures.len()
-        ));
-    }
-    boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
-    if !model.uses_monte_carlo_information() {
-        use crate::chart_units::{chart_units_in, ChartBlock};
-        // The variance components come as one dense matrix over `[omega; one block per tier;
-        // residual]`: read each diagonal block by its place in the chart.
-        let blocks = (|| {
-            let dense = mantra_information::group_chain_expected_information_blocks_cached(
-                &model,
-                population,
-                policy,
-                config.fit.finite_difference_step,
-            )?
-            .variance_component_information;
-            let mut chart = vec![("Omega", ChartBlock::Omega)];
-            chart.extend(
-                (0..model.group_chain.len())
-                    .map(|tier| ("Sigma_group", ChartBlock::GroupSigma { tier })),
-            );
-            chart.push(("residual-error", ChartBlock::Residual));
-            let mut offset = 0;
-            let mut read = Vec::with_capacity(chart.len());
-            for (label, block) in chart {
-                let length = chart_units_in(&model, &[block])?.len();
-                let end = (offset + length).min(dense.len());
-                read.push((
-                    label,
-                    block,
-                    dense[offset.min(end)..end]
-                        .iter()
-                        .map(|row| row[offset.min(end)..end].to_vec())
-                        .collect::<Vec<_>>(),
-                ));
-                offset += length;
+    let mut boundary_diagnostics = crate::finalize::structured_fitted_point_diagnostics(
+        &model,
+        outcome
+            .stopped_at_noise_floor
+            .then(|| crate::acceptance::resolution_stop_diagnostic(driver.resolution_stop())),
+        crate::finalize::non_converged_modes_line(
+            current_closure
+                .unit_closures
+                .iter()
+                .filter(|u| !u.converged)
+                .count(),
+            current_closure.unit_closures.len(),
+            "units",
+            "[hub; eta]",
+            false,
+        ),
+        || {
+            if model.uses_monte_carlo_information() {
+                return Vec::new();
             }
-            if offset != dense.len() {
-                return Err(mantra_types::MantraError::Numerical(format!(
-                    "the variance-component information has {} coordinates and the chart {offset}",
-                    dense.len()
-                )));
-            }
-            Ok(read)
-        })();
-        boundary_diagnostics.extend(crate::finalize::uninformed_blocks_at_the_fitted_point(
-            &model, blocks,
-        ));
-    }
-    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+            use crate::chart_units::{chart_units_in, ChartBlock};
+            // The variance components come as one dense matrix over `[omega; one block per tier;
+            // residual]`: read each diagonal block by its place in the chart.
+            let blocks = (|| {
+                let dense = mantra_information::group_chain_expected_information_blocks_cached(
+                    &model,
+                    population,
+                    policy,
+                    config.fit.finite_difference_step,
+                )?
+                .variance_component_information;
+                let mut chart = vec![("Omega", ChartBlock::Omega)];
+                chart.extend(
+                    (0..model.group_chain.len())
+                        .map(|tier| ("Sigma_group", ChartBlock::GroupSigma { tier })),
+                );
+                chart.push(("residual-error", ChartBlock::Residual));
+                let mut offset = 0;
+                let mut read = Vec::with_capacity(chart.len());
+                for (label, block) in chart {
+                    let length = chart_units_in(&model, &[block])?.len();
+                    let end = (offset + length).min(dense.len());
+                    read.push((
+                        label,
+                        block,
+                        dense[offset.min(end)..end]
+                            .iter()
+                            .map(|row| row[offset.min(end)..end].to_vec())
+                            .collect::<Vec<_>>(),
+                    ));
+                    offset += length;
+                }
+                if offset != dense.len() {
+                    return Err(mantra_types::MantraError::Numerical(format!(
+                        "the variance-component information has {} coordinates and the chart {offset}",
+                        dense.len()
+                    )));
+                }
+                Ok(read)
+            })();
+            crate::finalize::uninformed_blocks_at_the_fitted_point(&model, blocks)
+        },
         config.fit.covariance_pivot_floor()?,
-    ));
+    )?;
     let block_evaluations = crate::block_evaluations::report(
         &evaluations,
         crate::BlockKind::GroupChainUnit,

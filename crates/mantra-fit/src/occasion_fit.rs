@@ -60,8 +60,8 @@ use crate::trust_region::{
 #[cfg(test)]
 use crate::trust_region::{refresh_fault, CommitProbe};
 use crate::{
-    apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
-    FixedEffectMetric, JointCoordinates,
+    apply_coordinates, read_coordinates, FitConfig, FitIteration, FixedEffectMetric,
+    JointCoordinates,
 };
 use mantra_information::block_evaluations::of_occasion_evaluation;
 
@@ -1227,23 +1227,21 @@ fn fit_occasion_in_region(
         None => None,
     };
 
-    let mut boundary_diagnostics = Vec::new();
-    if outcome.stopped_at_noise_floor {
-        boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
-            driver.resolution_stop(),
-        ));
-    }
-    if current_eval.non_converged_subjects > 0 {
-        boundary_diagnostics.push(format!(
-            "{} of {} subjects' [eta; kappa] mode did not converge at the fitted point",
-            current_eval.non_converged_subjects, current_eval.total_subjects
-        ));
-    }
-    boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
-    boundary_diagnostics.extend(crate::finalize::uninformed_occasion_block_diagnostics());
-    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+    let mut boundary_diagnostics = crate::finalize::structured_fitted_point_diagnostics(
+        &model,
+        outcome
+            .stopped_at_noise_floor
+            .then(|| crate::acceptance::resolution_stop_diagnostic(driver.resolution_stop())),
+        crate::finalize::non_converged_modes_line(
+            current_eval.non_converged_subjects,
+            current_eval.total_subjects,
+            "subjects",
+            "[eta; kappa]",
+            false,
+        ),
+        crate::finalize::uninformed_occasion_block_diagnostics,
         fit.covariance_pivot_floor()?,
-    ));
+    )?;
     let (eta_zero_assemblies, conditional_assemblies) = crate::auto_fixed_metric_assemblies();
     if fit.fixed_effect_metric == FixedEffectMetric::Auto && conditional_assemblies > 0 {
         boundary_diagnostics.push(format!(

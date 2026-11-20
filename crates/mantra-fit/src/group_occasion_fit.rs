@@ -49,8 +49,7 @@ use serde::{Deserialize, Serialize};
 use crate::structured_line_search::{drive, StructuredDriver};
 use crate::trust_region::{ClosureDerivatives, LatentClosure, LatentClosureProblem};
 use crate::{
-    apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
-    JointCoordinates, OptimizerKind,
+    apply_coordinates, read_coordinates, FitConfig, FitIteration, JointCoordinates, OptimizerKind,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -374,56 +373,55 @@ block; a group-only plan is fitted by fit_trust_region_group"
     );
     let current_obj = current_closure.objective;
 
-    let mut boundary_diagnostics = Vec::new();
-    if outcome.stopped_at_noise_floor {
-        boundary_diagnostics.push(crate::acceptance::resolution_stop_diagnostic(
-            driver.resolution_stop(),
-        ));
-    }
-    let non_converged_groups = current_closure
-        .group_closures
-        .iter()
-        .filter(|g| !g.converged)
-        .count();
-    if non_converged_groups > 0 {
-        boundary_diagnostics.push(format!(
-            "{non_converged_groups} of {} groups' [kappa_g; latent_1..latent_m] mode did not \
-converge at the fitted point",
-            current_closure.group_closures.len()
-        ));
-    }
-    boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
-    if !model.uses_monte_carlo_information() {
-        use crate::chart_units::ChartBlock;
-        boundary_diagnostics.extend(crate::finalize::uninformed_blocks_at_the_fitted_point(
-            &model,
-            mantra_information::group_occasion_expected_information_blocks_cached(
+    let mut boundary_diagnostics = crate::finalize::structured_fitted_point_diagnostics(
+        &model,
+        outcome
+            .stopped_at_noise_floor
+            .then(|| crate::acceptance::resolution_stop_diagnostic(driver.resolution_stop())),
+        crate::finalize::non_converged_modes_line(
+            current_closure
+                .group_closures
+                .iter()
+                .filter(|g| !g.converged)
+                .count(),
+            current_closure.group_closures.len(),
+            "groups",
+            "[kappa_g; latent_1..latent_m]",
+            false,
+        ),
+        || {
+            if model.uses_monte_carlo_information() {
+                return Vec::new();
+            }
+            use crate::chart_units::ChartBlock;
+            crate::finalize::uninformed_blocks_at_the_fitted_point(
                 &model,
-                population,
-                policy,
-                config.fit.finite_difference_step,
+                mantra_information::group_occasion_expected_information_blocks_cached(
+                    &model,
+                    population,
+                    policy,
+                    config.fit.finite_difference_step,
+                )
+                .map(|blocks| {
+                    let mut read = vec![
+                        ("Omega", ChartBlock::Omega, blocks.omega),
+                        ("Pi", ChartBlock::Pi, blocks.pi),
+                    ];
+                    if model.period_block.is_some() {
+                        read.push(("Rho", ChartBlock::Rho, blocks.rho));
+                    }
+                    read.push((
+                        "Sigma_group",
+                        ChartBlock::GroupSigma { tier: 0 },
+                        blocks.sigma_group,
+                    ));
+                    read.push(("residual-error", ChartBlock::Residual, blocks.residual));
+                    read
+                }),
             )
-            .map(|blocks| {
-                let mut read = vec![
-                    ("Omega", ChartBlock::Omega, blocks.omega),
-                    ("Pi", ChartBlock::Pi, blocks.pi),
-                ];
-                if model.period_block.is_some() {
-                    read.push(("Rho", ChartBlock::Rho, blocks.rho));
-                }
-                read.push((
-                    "Sigma_group",
-                    ChartBlock::GroupSigma { tier: 0 },
-                    blocks.sigma_group,
-                ));
-                read.push(("residual-error", ChartBlock::Residual, blocks.residual));
-                read
-            }),
-        ));
-    }
-    boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
+        },
         config.fit.covariance_pivot_floor()?,
-    ));
+    )?;
     let block_evaluations = crate::block_evaluations::report(
         &evaluations,
         crate::BlockKind::GroupWithOccasions,

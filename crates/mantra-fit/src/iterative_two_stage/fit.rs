@@ -490,15 +490,8 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
     }
     let objective = driver.run.objective;
     let finite_accepted_point = objective.is_finite() && failures.is_empty();
-    // The stage's MAP target (issue #202): LaplaceContinuous plus the prior, with its parts.
-    let population_prior = match &driver.run.prior {
-        Some(prior) => Some(Box::new(prior.resolved.record(
-            &evaluation.objective_name,
-            driver.run.likelihood_objective(),
-            &prior.resolved.factor_values_at_plan(&model)?,
-        ))),
-        None => None,
-    };
+    let (population_prior, objective_decomposition) =
+        driver.run.expectation_maximization_close()?;
     let mut boundary_diagnostics = Vec::new();
     if driver.stop == IterativeTwoStageStop::LaplaceIncrease {
         boundary_diagnostics.push(
@@ -543,21 +536,6 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
         subjects: seed_subjects,
     });
     let _ = end;
-    // The stage reports its last iterate's own evaluation: that is its final point.
-    let decompositions = std::mem::take(&mut driver.run.decompositions);
-    let objective_decomposition = Some(Box::new(
-        decompositions.finish(
-            &evaluation.objective_name,
-            crate::objective_trace::TraceKind::ExpectationMaximization,
-            crate::objective_trace::single_level_point(
-                &evaluation,
-                population_prior
-                    .as_ref()
-                    .map(|record| record.components.population_prior),
-                true,
-            ),
-        ),
-    ));
     Ok(IterativeTwoStageFitResult {
         objective_decomposition,
         objective_name: ITERATIVE_TWO_STAGE_OBJECTIVE.into(),

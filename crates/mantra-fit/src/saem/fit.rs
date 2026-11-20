@@ -796,14 +796,7 @@ fn fit_in_region(
     }
     let objective = run.objective;
     let finite_accepted_point = objective.is_finite() && failures.is_empty();
-    let population_prior = match &run.prior {
-        Some(prior) => Some(Box::new(prior.resolved.record(
-            &evaluation.objective_name,
-            run.likelihood_objective(),
-            &prior.resolved.factor_values_at_plan(&model)?,
-        ))),
-        None => None,
-    };
+    let (population_prior, objective_decomposition) = run.expectation_maximization_close()?;
     let mut boundary_diagnostics = vec![format!(
         "the SAEM reference stage applied no stationarity test to {}: its value here is one \
          evaluation at the stage's last iterate, and the stage's own test reads a stochastic \
@@ -872,20 +865,6 @@ fn fit_in_region(
                 .map(|message| (subject.subject.clone(), message))
         })
         .collect();
-    let decompositions = std::mem::take(&mut run.decompositions);
-    let objective_decomposition = Some(Box::new(
-        decompositions.finish(
-            &evaluation.objective_name,
-            crate::objective_trace::TraceKind::ExpectationMaximization,
-            crate::objective_trace::single_level_point(
-                &evaluation,
-                population_prior
-                    .as_ref()
-                    .map(|record| record.components.population_prior),
-                true,
-            ),
-        ),
-    ));
     Ok(SaemFitResult {
         objective_decomposition,
         objective_name: SAEM_OBJECTIVE.into(),
