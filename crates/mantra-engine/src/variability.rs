@@ -42,8 +42,8 @@ pub struct GaussHermiteRule {
 }
 
 impl GaussHermiteRule {
-    /// Constructs an order-$m$ Gauss-Hermite rule using the Golub-Welsch algorithm.
-    #[allow(clippy::needless_range_loop)]
+    /// The order-$m$ Gauss-Hermite rule, `mantra_model::gauss_hermite`'s (Golub-Welsch); order 0 is
+    /// the one-point rule at the mean.
     pub fn new(order: usize) -> Self {
         if order == 0 {
             return Self {
@@ -51,39 +51,8 @@ impl GaussHermiteRule {
                 weights: vec![1.0],
             };
         }
-
-        // Hermite polynomial Jacobi matrix:
-        // alpha_k = 0 for all k, beta_k = sqrt(k / 2) for k = 1..m-1.
-        let mut d = vec![0.0; order];
-        let mut e = vec![0.0; order];
-        for k in 1..order {
-            e[k] = ((k as f64) / 2.0).sqrt();
-        }
-
-        // Eigenvector matrix initialized to identity
-        let mut z = vec![vec![0.0; order]; order];
-        for i in 0..order {
-            z[i][i] = 1.0;
-        }
-
-        // Symmetric tridiagonal QL algorithm with implicit shifts
-        tql2(&mut d, &mut e, &mut z);
-
-        // Sort eigenvalues and corresponding eigenvectors
-        let mut order_indices: Vec<usize> = (0..order).collect();
-        order_indices.sort_by(|&a, &b| d[a].partial_cmp(&d[b]).unwrap());
-
-        let mut nodes = Vec::with_capacity(order);
-        let mut weights = Vec::with_capacity(order);
-
-        // Standard normal transformation: z_k = sqrt(2) * x_k, w_k = v_{k,0}^2
-        let sqrt2 = std::f64::consts::SQRT_2;
-        for &idx in &order_indices {
-            nodes.push(sqrt2 * d[idx]);
-            let w = z[0][idx] * z[0][idx];
-            weights.push(w);
-        }
-
+        let (nodes, weights) = mantra_model::gauss_hermite::standard_normal_rule(order)
+            .expect("a Gauss-Hermite rule of positive order");
         Self { nodes, weights }
     }
 
@@ -105,80 +74,6 @@ impl GaussHermiteRule {
             }
         }
         sum
-    }
-}
-
-/// Symmetric tridiagonal QL algorithm for computing eigenvalues and eigenvectors (Golub-Welsch).
-#[allow(clippy::needless_range_loop)]
-fn tql2(d: &mut [f64], e: &mut [f64], z: &mut [Vec<f64>]) {
-    let n = d.len();
-    if n <= 1 {
-        return;
-    }
-
-    for i in 1..n {
-        e[i - 1] = e[i];
-    }
-    e[n - 1] = 0.0;
-
-    for l in 0..n {
-        let mut iter = 0;
-        loop {
-            let mut m = l;
-            while m < n - 1 {
-                let dd = d[m].abs() + d[m + 1].abs();
-                if e[m].abs() + dd == dd {
-                    break;
-                }
-                m += 1;
-            }
-            if m == l {
-                break;
-            }
-            if iter >= 60 {
-                break;
-            }
-            iter += 1;
-
-            let mut g = (d[l + 1] - d[l]) / (2.0 * e[l]);
-            let mut r = (g * g + 1.0).sqrt();
-            g = d[m] - d[l] + e[l] / (g + if g >= 0.0 { r.abs() } else { -r.abs() });
-
-            let mut s = 1.0;
-            let mut c = 1.0;
-            let mut p = 0.0;
-
-            for i in (l..m).rev() {
-                let mut f = s * e[i];
-                let b = c * e[i];
-                r = (f * f + g * g).sqrt();
-                e[i + 1] = r;
-                if r == 0.0 {
-                    d[i + 1] -= p;
-                    e[m] = 0.0;
-                    break;
-                }
-                s = f / r;
-                c = g / r;
-                g = d[i + 1] - p;
-                r = (d[i] - g) * s + 2.0 * c * b;
-                p = s * r;
-                d[i + 1] = g + p;
-                g = c * r - b;
-
-                for k in 0..n {
-                    f = z[k][i + 1];
-                    z[k][i + 1] = s * z[k][i] + c * f;
-                    z[k][i] = c * z[k][i] - s * f;
-                }
-            }
-            if r == 0.0 && l < n - 1 {
-                continue;
-            }
-            d[l] -= p;
-            e[l] = g;
-            e[m] = 0.0;
-        }
     }
 }
 
@@ -646,9 +541,21 @@ fn optimize_shash_trust_region(x0: [f64; 4], etas: &[f64]) -> Result<ShashNewton
         let mut damping = 0.0_f64;
         let mut accepted = None;
         for _ in 0..24 {
-            let regularized = hessian_scaled + SMatrix::<f64, 4, 4>::identity() * damping;
-            if let Some(cholesky) = regularized.cholesky() {
-                let mut step_scaled = cholesky.solve(&(-gradient_scaled));
+            let regularized: Vec<Vec<f64>> = (0..4)
+                .map(|i| {
+                    (0..4)
+                        .map(|j| hessian_scaled[(i, j)] + if i == j { damping } else { 0.0 })
+                        .collect()
+                })
+                .collect();
+            let solved = mantra_model::cholesky(&regularized).and_then(|lower| {
+                crate::solve_cholesky(
+                    &lower,
+                    &(-gradient_scaled).iter().copied().collect::<Vec<_>>(),
+                )
+            });
+            if let Ok(solved) = solved {
+                let mut step_scaled = SVector::<f64, 4>::from_column_slice(&solved);
                 let norm = step_scaled.norm();
                 if norm > radius {
                     step_scaled *= radius / norm;
@@ -746,17 +653,22 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
     let (best_eps, best_del, shash_nll, iterations, evaluations, gradient_norms, eps_se, del_se) =
         if score_rejects_gaussian {
             let fitted = optimize_shash_trust_region([mean, math::ln(mle_sd), 0.0, 0.0], etas)?;
-            let hessian = SMatrix::<f64, 4, 4>::from_fn(|i, j| fitted.hessian[i][j]);
-            let covariance = hessian
-                .cholesky()
-                .map(|factor| factor.inverse())
-                .ok_or_else(|| {
+            let hessian: Vec<Vec<f64>> = (0..4)
+                .map(|i| {
+                    (0..4)
+                        .map(|j| 0.5 * (fitted.hessian[i][j] + fitted.hessian[j][i]))
+                        .collect()
+                })
+                .collect();
+            let covariance = mantra_model::cholesky(&hessian)
+                .and_then(|lower| crate::prior_whitening::inverse_from_cholesky(&lower))
+                .map_err(|_| {
                     MantraError::Numerical(
                         "converged SHASH observed chart Hessian is not positive definite; standard errors unavailable"
                             .into(),
                     )
                 })?;
-            if covariance[(2, 2)] <= 0.0 || covariance[(3, 3)] <= 0.0 {
+            if covariance[2][2] <= 0.0 || covariance[3][3] <= 0.0 {
                 return Err(MantraError::Numerical(
                     "converged SHASH observed chart Hessian gives non-positive deformation variance"
                         .into(),
@@ -771,8 +683,8 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
                 fitted.iterations,
                 fitted.evaluations,
                 fitted.accepted_gradient_norms,
-                Some(covariance[(2, 2)].sqrt()),
-                Some(delta * covariance[(3, 3)].sqrt()),
+                Some(covariance[2][2].sqrt()),
+                Some(delta * covariance[3][3].sqrt()),
             )
         } else {
             (0.0, 1.0, gaussian_nll, 0, 0, Vec::new(), None, None)

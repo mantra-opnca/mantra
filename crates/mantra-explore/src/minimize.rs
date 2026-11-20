@@ -291,7 +291,8 @@ pub fn least_squares(
             for j in 0..n {
                 damped[(j, j)] += lambda * jtj[(j, j)].max(1e-12);
             }
-            let step = damped.cholesky().map(|c| c.solve(&(-&g)));
+            let step = mantra_engine::dense::Factor::of(&damped)
+                .map(|c| c.solve(&DMatrix::from_column_slice(n, 1, (-&g).as_slice())));
             let Some(step) = step else {
                 lambda *= 4.0;
                 continue;

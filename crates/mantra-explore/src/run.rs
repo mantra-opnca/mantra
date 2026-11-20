@@ -410,7 +410,7 @@ fn symmetric_spectrum(values: &[Vec<f64>]) -> Result<Vec<f64>, String> {
     if m.iter().any(|v| !v.is_finite()) {
         return Err("metric matrix has a non-finite entry".into());
     }
-    Ok(m.symmetric_eigen().eigenvalues.iter().cloned().collect())
+    mantra_engine::dense::eigenvalues(&m).map_err(|e| e.to_string())
 }
 
 fn chart_of_label(label: &str) -> String {
@@ -1538,9 +1538,9 @@ fn gradient_activity(
             }
         }
     }
-    let eig = nalgebra::SymmetricEigen::new(c.clone());
-    let mut order: Vec<usize> = (0..d).collect();
-    order.sort_by(|&x, &y| eig.eigenvalues[y].total_cmp(&eig.eigenvalues[x]));
+    // Descending values, `vectors[k]` the unit eigenvector of `values[k]`.
+    let eig = mantra_engine::dense::eigen(&c).map_err(|e| e.to_string())?;
+    let order: Vec<usize> = (0..d).collect();
     let values: Vec<f64> = used.iter().filter_map(|(p, _)| p.value).collect();
     let mean = values.iter().sum::<f64>() / n;
     let value_variance = (used.len() > 1)
@@ -1584,10 +1584,10 @@ fn gradient_activity(
         matrix: (0..d)
             .map(|i| (0..d).map(|j| c[(i, j)]).collect())
             .collect(),
-        eigenvalues: order.iter().map(|&k| eig.eigenvalues[k]).collect(),
+        eigenvalues: order.iter().map(|&k| eig.values[k]).collect(),
         eigenvectors: order
             .iter()
-            .map(|&k| (0..d).map(|i| eig.eigenvectors[(i, k)]).collect())
+            .map(|&k| eig.vectors[k].clone())
             .collect(),
         dgsm: axes
             .iter()

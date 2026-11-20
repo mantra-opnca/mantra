@@ -10,7 +10,6 @@
 
 use mantra_model::{ExecutableModelPlan, ModelPackage};
 use mantra_types::{math, MantraError, Result};
-use nalgebra::DMatrix;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -123,25 +122,14 @@ pub(crate) fn apply_scenario(
     Ok(out)
 }
 
-/// Probabilists' Gauss-Hermite nodes and weights (Golub-Welsch), weights summing to one.
+/// Probabilists' Gauss-Hermite nodes and weights (Golub-Welsch), weights summing to one:
+/// `mantra_model::gauss_hermite`'s rule; none for order 0.
 pub(crate) fn gauss_hermite(n: usize) -> (Vec<f64>, Vec<f64>) {
-    let jacobi = DMatrix::from_fn(n, n, |i, j| {
-        if i + 1 == j || j + 1 == i {
-            (i.max(j) as f64).sqrt()
-        } else {
-            0.0
-        }
-    });
-    let eigen = jacobi.symmetric_eigen();
-    let mut pairs: Vec<(f64, f64)> = (0..n)
-        .map(|i| (eigen.eigenvalues[i], eigen.eigenvectors[(0, i)].powi(2)))
-        .collect();
-    pairs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-    let total: f64 = pairs.iter().map(|p| p.1).sum();
-    (
-        pairs.iter().map(|p| p.0).collect(),
-        pairs.iter().map(|p| p.1 / total).collect(),
-    )
+    if n == 0 {
+        return (Vec::new(), Vec::new());
+    }
+    mantra_model::gauss_hermite::standard_normal_rule(n)
+        .expect("a Gauss-Hermite rule of positive order")
 }
 
 fn scenarios_of(source: &WorldSource, package: &ModelPackage) -> Result<Vec<WorldScenario>> {

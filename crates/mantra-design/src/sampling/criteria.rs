@@ -343,7 +343,7 @@ fn reorder_matrix(spec: &LabelledMatrix, labels: &[String]) -> Result<DMatrix<f6
             "the weight matrix must be finite and symmetric".into(),
         ));
     }
-    let eigen = out.clone().symmetric_eigen().eigenvalues;
+    let eigen = mantra_engine::dense::eigenvalues(&out)?;
     let scale = eigen.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
     if eigen.iter().any(|&v| v < -1e-12 * scale.max(1e-300)) {
         return Err(MantraError::Validation(
@@ -461,8 +461,8 @@ pub(crate) fn evaluate(
         .iter()
         .map(|&i| charted.labels[i].clone())
         .collect();
-    let eigen = r.clone().symmetric_eigen();
-    let (lo, hi) = (eigen.eigenvalues.min(), eigen.eigenvalues.max());
+    let eigen = mantra_engine::dense::eigen(&r).map_err(|e| e.to_string())?;
+    let (lo, hi) = (eigen.values[eigen.values.len() - 1], eigen.values[0]);
     // The (generalized) inverse and log-determinant.
     let (inverse, log_det, rank) = match policy {
         SingularityPolicy::PseudoInverse { rank_tolerance } => {
@@ -472,10 +472,10 @@ pub(crate) fn evaluate(
             let mut inverse = DMatrix::zeros(k, k);
             let mut log_det = 0.0;
             let mut rank = 0;
-            for (i, &lambda) in eigen.eigenvalues.iter().enumerate() {
+            for (i, &lambda) in eigen.values.iter().enumerate() {
                 if lambda > rank_tolerance * hi {
-                    let v = eigen.eigenvectors.column(i);
-                    inverse += (1.0 / lambda) * v * v.transpose();
+                    let v = DVector::from_column_slice(&eigen.vectors[i]);
+                    inverse += (1.0 / lambda) * &v * v.transpose();
                     log_det += math::ln(lambda);
                     rank += 1;
                 }
@@ -496,32 +496,14 @@ pub(crate) fn evaluate(
                     lo / hi
                 ));
             }
-            let chol = r
-                .clone()
-                .cholesky()
+            let chol = mantra_engine::dense::Factor::of(&r)
                 .ok_or("the reduced information is not positive definite")?;
-            let log_det = 2.0
-                * chol
-                    .l()
-                    .diagonal()
-                    .iter()
-                    .map(|v| math::ln(*v))
-                    .sum::<f64>();
-            (chol.inverse(), log_det, k)
+            (chol.inverse(), chol.log_determinant(), k)
         }
         SingularityPolicy::Ridge { .. } => {
-            let chol = r
-                .clone()
-                .cholesky()
+            let chol = mantra_engine::dense::Factor::of(&r)
                 .ok_or("the reduced information is not positive definite even with its ridge")?;
-            let log_det = 2.0
-                * chol
-                    .l()
-                    .diagonal()
-                    .iter()
-                    .map(|v| math::ln(*v))
-                    .sum::<f64>();
-            (chol.inverse(), log_det, k)
+            (chol.inverse(), chol.log_determinant(), k)
         }
     };
     let (value, psi) = match base {
@@ -566,9 +548,7 @@ pub(crate) fn sandwich_information(
 ) -> std::result::Result<(Matrix, SandwichBack), String> {
     let s = dm(score);
     let h = dm(hessian);
-    let s_inverse = s
-        .clone()
-        .cholesky()
+    let s_inverse = mantra_engine::dense::Factor::of(&s)
         .ok_or("the score outer product is not positive definite, so the sandwich is not defined")?
         .inverse();
     let info = &h * &s_inverse * &h;

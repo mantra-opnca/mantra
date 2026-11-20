@@ -127,7 +127,7 @@ enum Readout {
 fn sym_inverse(m: &[Vec<f64>]) -> Option<Matrix> {
     let n = m.len();
     let d = nalgebra::DMatrix::from_fn(n, n, |i, j| m[i][j]);
-    let inv = d.cholesky()?.inverse();
+    let inv = mantra_engine::dense::Factor::of(&d)?.inverse();
     Some(
         (0..n)
             .map(|i| (0..n).map(|j| inv[(i, j)]).collect())

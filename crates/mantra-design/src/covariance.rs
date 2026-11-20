@@ -244,7 +244,7 @@ gradient that is not differentiable nearby)"
         let free = at_optimum.free.clone();
         let n = free.len();
         let h = DMatrix::from_fn(n, n, |i, j| hessian[i][j]);
-        let eigenvalues = h.clone().symmetric_eigen().eigenvalues;
+        let eigenvalues = mantra_engine::dense::eigenvalues(&h).map_err(|e| vec![e.to_string()])?;
         let (lowest, highest) = eigenvalues
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| {
@@ -263,9 +263,7 @@ the stationary point is not an isolated strict minimum"
 {MAXIMUM_CONDITION:.0e}): the optimum is not isolated at working precision"
             )]);
         }
-        let cholesky = h
-            .clone()
-            .cholesky()
+        let cholesky = mantra_engine::dense::Factor::of(&h)
             .ok_or_else(|| vec!["the decision Hessian is not positive definite".to_string()])?;
 
         // dg/dtheta by central differences of the natural gradient under perturbed fixed effects.

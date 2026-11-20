@@ -6,7 +6,11 @@ pub mod cholesky_pattern;
 pub mod connection;
 pub mod covariance_chart;
 pub mod curvature;
-pub mod eigen;
+/// The one production symmetric eigensolver, owned by `mantra-model` beside `cholesky` (issue #348)
+/// so that every crate above it reads the same one.
+pub mod eigen {
+    pub use mantra_model::eigen::*;
+}
 pub mod factor_jets;
 pub mod operator;
 pub mod ordered_simplex;

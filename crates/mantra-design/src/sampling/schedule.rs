@@ -273,8 +273,8 @@ impl Evaluator<'_> {
         if let Some(floor) = floor {
             let n = matrix.len();
             let dense = DMatrix::from_fn(n, n, |i, j| 0.5 * (matrix[i][j] + matrix[j][i]));
-            let eigenvalues = dense.symmetric_eigen().eigenvalues;
-            let (lo, hi) = (eigenvalues.min(), eigenvalues.max());
+            let eigenvalues = mantra_engine::dense::eigenvalues(&dense)?;
+            let (lo, hi) = (eigenvalues[eigenvalues.len() - 1], eigenvalues[0]);
             if !(lo > 0.0 && lo / hi >= floor) {
                 return ScheduleEvaluation {
                     times: times.to_vec(),

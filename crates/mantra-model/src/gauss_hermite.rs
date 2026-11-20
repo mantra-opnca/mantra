@@ -78,6 +78,21 @@ pub fn nodes_and_weights(order: usize) -> Result<Vec<GaussHermiteNode>> {
     Ok(nodes)
 }
 
+/// The same rule for a standard normal, `E[f(Z)] ~ sum_i w_i f(z_i)`: nodes `z_i = sqrt(2) xi_i`
+/// in ascending order and the probability weights `w_i` (summing to one). The one Gauss-Hermite rule
+/// every standard-normal integral reads (issue #348: the variability report and the design worlds
+/// built their own).
+pub fn standard_normal_rule(order: usize) -> Result<(Vec<f64>, Vec<f64>)> {
+    let nodes = nodes_and_weights(order)?;
+    Ok((
+        nodes
+            .iter()
+            .map(|n| std::f64::consts::SQRT_2 * n.node)
+            .collect(),
+        nodes.iter().map(|n| n.weight).collect(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

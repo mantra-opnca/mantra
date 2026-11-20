@@ -1549,7 +1549,7 @@ fn prediction(
     let information = evaluation.worlds.first()?.information.as_ref()?;
     let n = information.len();
     let g = nalgebra::DMatrix::from_fn(n, n, |i, j| information[i][j]);
-    let inverse = g.cholesky()?.inverse();
+    let inverse = mantra_engine::dense::Factor::of(&g)?.inverse();
     let count = match which {
         RecoveryParameters::FixedEffects => plan.free_fixed_coordinates().len(),
         RecoveryParameters::All => n,
@@ -1558,11 +1558,7 @@ fn prediction(
         return None;
     }
     let block = inverse.view((0, 0), (count, count)).into_owned();
-    let log_det_covariance = block.cholesky().map(|l| {
-        2.0 * (0..count)
-            .map(|i| mantra_types::math::ln(l.l()[(i, i)]))
-            .sum::<f64>()
-    })?;
+    let log_det_covariance = mantra_engine::dense::Factor::of(&block)?.log_determinant();
     Some(simest::Prediction {
         operator,
         se: (0..count)

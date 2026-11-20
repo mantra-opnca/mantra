@@ -1,4 +1,5 @@
-//! The one production symmetric eigensolver (issue #275).
+//! The one production symmetric eigensolver (issue #275), owned here beside `cholesky` so that
+//! every crate reads the same one (issue #348; `mantra-manifolds` re-exports it).
 //!
 //! `symmetric_eigen` (values and vectors, used by `mantra-geometry` and `mantra-identifiability`)
 //! and `symmetric_eigenvalues` (values only, used by the boundary diagnostics and the geodesic

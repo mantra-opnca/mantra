@@ -8,7 +8,7 @@
 use crate::report::*;
 use crate::request::*;
 use mantra_types::math;
-use nalgebra::{DMatrix, DVector, SymmetricEigen};
+use nalgebra::{DMatrix, DVector};
 
 pub(crate) type MetricFn<'a> = dyn Fn(&[f64]) -> Result<Vec<Vec<f64>>, String> + Sync + 'a;
 
@@ -94,15 +94,14 @@ fn directions(
             }
         }
         RadialDirections::MetricEigenvectors => {
-            let eig = SymmetricEigen::new(g.clone());
-            let mut order: Vec<usize> = (0..d).collect();
-            order.sort_by(|&a, &b| eig.eigenvalues[b].total_cmp(&eig.eigenvalues[a]));
-            for (rank, &k) in order.iter().enumerate() {
-                let lambda = eig.eigenvalues[k];
+            // Descending values, `vectors[k]` the unit eigenvector of `values[k]`.
+            let eig = mantra_engine::dense::eigen(g).map_err(|e| e.to_string())?;
+            for (rank, k) in (0..d).enumerate() {
+                let lambda = eig.values[k];
                 if lambda <= 0.0 {
                     return Err("the restricted metric is not positive definite".into());
                 }
-                let u = eig.eigenvectors.column(k);
+                let u = &eig.vectors[k];
                 // Fix the sign so the largest component is positive: a label, not a choice.
                 let big = (0..d)
                     .max_by(|&a, &b| u[a].abs().total_cmp(&u[b].abs()))
@@ -152,10 +151,14 @@ impl Geodesic<'_> {
             }
             *a_l = value - 0.5 * (wv.transpose() * &dg[l] * &wv)[(0, 0)];
         }
-        let chol = g
-            .cholesky()
+        let chol = mantra_engine::dense::Factor::of(&g)
             .ok_or("metric is not positive definite along the geodesic")?;
-        Ok((-chol.solve(&a)).iter().copied().collect())
+        Ok(
+            (-chol.solve(&DMatrix::from_column_slice(a.len(), 1, a.as_slice())))
+                .iter()
+                .copied()
+                .collect(),
+        )
     }
 
     fn rk4(&self, x: &[f64], w: &[f64], h: f64) -> Result<(Vec<f64>, Vec<f64>), String> {

@@ -202,12 +202,7 @@ fn log_det_sample_covariance(rows: &[Vec<f64>]) -> Option<f64> {
             .sum::<f64>()
             / (n - 1) as f64
     });
-    let l = c.cholesky()?;
-    Some(
-        2.0 * (0..p)
-            .map(|i| mantra_types::math::ln(l.l()[(i, i)]))
-            .sum::<f64>(),
-    )
+    Some(mantra_engine::dense::Factor::of(&c)?.log_determinant())
 }
 
 /// A runaway or a collapse: a converged estimate of a log-scale coordinate more than this many nats

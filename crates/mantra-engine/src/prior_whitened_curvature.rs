@@ -137,7 +137,7 @@ pub fn prior_whitened_curvature(
     }
     let (eigenvalues, vector) = match cholesky(hessian) {
         Ok(factor) => whitened_spectrum_from_factors(&factor, &lower)?,
-        Err(_) => whitened_spectrum_direct(hessian, &lower),
+        Err(_) => whitened_spectrum_direct(hessian, &lower)?,
     };
     curvature_from_spectrum(eigenvalues, &(&lower * vector))
 }
@@ -171,7 +171,7 @@ pub fn whitened_curvature(
     let identity = DMatrix::<f64>::identity(n, n);
     let (eigenvalues, vector) = match whitened_lower {
         Some(factor) => whitened_spectrum_from_factors(factor, &identity)?,
-        None => whitened_spectrum_direct(whitened_hessian, &identity),
+        None => whitened_spectrum_direct(whitened_hessian, &identity)?,
     };
     let direction = whitening.latent(vector.as_slice());
     curvature_from_spectrum(eigenvalues, &nalgebra::DVector::<f64>::from_vec(direction))
@@ -253,22 +253,28 @@ fn whitened_spectrum_from_factors(
 }
 
 /// The same from `L^T H L` itself, for a Hessian with no Cholesky factor: its eigenvalues are
-/// reported as measured, the non-positive ones included.
+/// reported as measured, the non-positive ones included, by the one production eigensolver
+/// (`mantra_model::eigen`, issue #348).
 fn whitened_spectrum_direct(
     hessian: &[Vec<f64>],
     prior_lower: &DMatrix<f64>,
-) -> (Vec<f64>, nalgebra::DVector<f64>) {
+) -> Result<(Vec<f64>, nalgebra::DVector<f64>)> {
     let n = hessian.len();
     let h = DMatrix::<f64>::from_fn(n, n, |i, j| 0.5 * (hessian[i][j] + hessian[j][i]));
     let whitened = prior_lower.transpose() * h * prior_lower;
-    let whitened = 0.5 * (&whitened + whitened.transpose());
-    let eigen = nalgebra::SymmetricEigen::new(whitened);
-    let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|a, b| eigen.eigenvalues[*a].total_cmp(&eigen.eigenvalues[*b]));
-    (
-        order.iter().map(|i| eigen.eigenvalues[*i]).collect(),
-        eigen.eigenvectors.column(order[0]).into_owned(),
-    )
+    let rows: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| 0.5 * (whitened[(i, j)] + whitened[(j, i)]))
+                .collect()
+        })
+        .collect();
+    // Descending values, `vectors[k]` the unit eigenvector of `values[k]`.
+    let eigen = mantra_model::eigen::symmetric_eigen(&rows)?;
+    Ok((
+        eigen.values.iter().rev().copied().collect(),
+        nalgebra::DVector::from_vec(eigen.vectors[n - 1].clone()),
+    ))
 }
 
 /// A Laplace block's curvature at a given point, with what identifies the matrix it was taken

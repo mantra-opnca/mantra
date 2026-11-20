@@ -10,6 +10,7 @@ pub use affine_state::{
 pub mod aggregate;
 pub mod chi_square;
 pub mod distributions;
+pub mod eigen;
 pub mod estimate_transfer;
 mod fixed_jet;
 mod flat_square;

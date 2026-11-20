@@ -30,6 +30,7 @@ mod step_test_support;
 mod switch_jumps;
 pub use dose_events::EventScopedValues;
 mod bolus_only_lanes;
+pub mod dense;
 mod generic_ode_exponential;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
