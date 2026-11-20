@@ -129,6 +129,40 @@ Run at `cb268867`; R 4.6.1, rxode2 5.1.6.
 nlmixr2's support less MANTRA's: +2.00e-04 nats. MANTRA's own bound on what any point mass could add, the largest `D` of its solution over the fine grid, is 6.74e-04; the renderer fails above it.
 <!-- external:end -->
 
+## Pmetrics (on demand)
+
+Pmetrics's NPAG fits the first layer's data in the same box of `ETA_CL`, the proportional error
+held at 0.1, on its own defaults. Its likelihood is not MANTRA's. Pmetrics's assay error is a
+polynomial in the observation, and its Rust backend (pharmsol) computes it so for every
+nonparametric algorithm: here `sd = 0.1 y`, where MANTRA's is `sd = 0.1 f(eta)`. Each tool
+therefore maximizes a different law. The NumPy oracle scores the three supports under both laws
+and solves each law's NPML on the fine grid. It also computes the largest `D` of each law's
+maximizer over that grid. The renderer fails where:
+- Pmetrics did not converge;
+- Pmetrics's own objective differs from the oracle's observation-scale log-likelihood at its support
+  by more than `N x 1e-8` (pmcore computes it at its interior point's weights before normalizing
+  them, and their sum is one only to its tolerance, 1e-8);
+- under either law, the other tool's support, or the fine grid, exceeds the law's maximizer by more
+  than that maximizer's own `D`.
+
+Pmetrics's model is its analytical one-compartment structure with CL and V derived from `ETA_CL`.
+Its output reads the literal V: in pharmsol 0.29.0 a derived value read in an analytical model's
+outputs is not the derived value. Only the model, the data and the box are matched; no
+compatibility with Pmetrics is claimed.
+
+<!-- pmetrics:start -->
+Run at `407a595f` on a modified tree; R 4.6.1, pharmsol 0.29.0, pmcore 0.28.0. Pmetrics: 8 support points, converged after 30 cycles (5.9 s), on its defaults (100 cycles at most, a Sobol' start of 100 points).
+
+| support | log-likelihood, sd = 0.1 f(eta) (MANTRA's law) | log-likelihood, sd = 0.1 y (Pmetrics's law) |
+|---|---:|---:|
+| MANTRA `npag` | 53.87697572 | 38.61213397 |
+| nlmixr2est `npag` | 53.87717529 | 38.59960172 |
+| Pmetrics 3.2.6 NPAG | 51.5697422 | 40.58790167 |
+| the fine grid's NPML (NumPy, multiplicative EM) | 53.87691425 | 40.58829127 |
+
+Pmetrics's own objective gives 40.58790171; the oracle's observation-scale value at its support is 40.58790167, within the 40 x 1e-08 its unnormalized weights allow. On its law Pmetrics's support is +1.98 nats above MANTRA's, and on MANTRA's law MANTRA's is +2.31 above Pmetrics's: each maximizes its own law. The largest `D` over the fine grid of each law's maximizer bounds what any support could add under that law: 6.74e-04 (MANTRA's law) and 1.15e-03 (Pmetrics's law); the renderer fails where the other tool's support, or the fine grid, exceeds the maximizer by more.
+<!-- pmetrics:end -->
+
 ## Figures
 
 <!-- figures:start -->
@@ -137,6 +171,8 @@ nlmixr2's support less MANTRA's: +2.00e-04 nats. MANTRA's own bound on what any 
 ![Recovery in two effects](assets/recovery.png)
 
 ![The bootstrap](assets/bootstrap.png)
+
+![nlmixr2 and Pmetrics on the first layer's data](assets/external.png)
 <!-- figures:end -->
 
 ## Reproducing
@@ -144,6 +180,7 @@ nlmixr2's support less MANTRA's: +2.00e-04 nats. MANTRA's own bound on what any 
 ```sh
 just nonparametric     # about half a minute; part of `just validation`
 just on-demand nonparametric-nlmixr2     # about ten seconds; needs R with nlmixr2
+just on-demand nonparametric-pmetrics    # about two minutes; needs R with Pmetrics (MANTRA_PMETRICS_LIB)
 ```
 
 <!-- evidence-tier: full -->

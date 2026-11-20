@@ -1141,7 +1141,17 @@ nonparametric:
 # the model, the data and the start are matched. Writes validation/nonparametric/reports/nlmixr2.json.
 # Needs R with the nlmixr2 package.
 nonparametric-nlmixr2:
-    python3 validation/scripts/nonparametric_nlmixr2.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/nonparametric_nlmixr2.py .
+    python3 validation/scripts/render_nonparametric.py .
+
+# Issue #304, on demand: Pmetrics's NPAG on the data of NPAG's first evidence layer, in the same box with
+# the proportional error held. Pmetrics's assay error reads the observation, MANTRA's the prediction,
+# so the NumPy oracle scores every support under both laws and holds each tool to its own certificate
+# on its own law. Writes validation/nonparametric/reports/pmetrics.json and assets/external.png. Needs R
+# with Pmetrics in MANTRA_PMETRICS_LIB (default ~/.mantra-envs/pmetrics/R-lib; install with
+# `install.packages("Pmetrics", lib = LIB, repos = c("https://lapkb.r-universe.dev", getOption("repos")))`).
+nonparametric-pmetrics:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/nonparametric_pmetrics.py .
     python3 validation/scripts/render_nonparametric.py .
 
 # Issue #304, every commit: simulation-based calibration's pipeline at twelve replicates of

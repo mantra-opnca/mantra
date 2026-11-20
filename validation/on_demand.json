@@ -708,6 +708,10 @@
    "class": "record",
    "external": "R with the nlmixr2 package"
   },
+  "nonparametric-pmetrics": {
+   "class": "record",
+   "external": "R with Pmetrics (MANTRA_PMETRICS_LIB)"
+  },
   "objective-decomposition-overhead": {
    "class": "record"
   },

@@ -26,6 +26,10 @@ CERTIFICATE = 1e-3         # D of MANTRA's solution at every fine-grid point at 
 MASS = 0.15                # the mass near an atom against the atom's weight
 LOCATION = 0.15            # the mass's centre against the atom, each coordinate
 SIGMA = 0.03               # the residual scale against the truth's
+# Pmetrics's objective is computed at its interior point's weights before they are normalized
+# (pmcore 0.28.0, `ipm::burke`), and their sum is one only to its tolerance, 1e-8; at the normalized
+# weights it writes, the log-likelihood can differ by up to N times that.
+PMETRICS_SIMPLEX = 1e-8
 
 
 def fail(message):
@@ -185,10 +189,53 @@ def external_block(layer):
             f"{m['largest_directional_derivative_fine']:.2e}; the renderer fails above it.\n")
 
 
+def pmetrics_block(layer):
+    """Pmetrics's NPAG on the first layer's data, on demand (`just on-demand nonparametric-pmetrics`):
+    every support scored under both laws, each tool held to its own certificate on the law it
+    maximized."""
+    report = json.loads((layer / "reports/pmetrics.json").read_text())
+    p, s, fine, bound = report["pmetrics"], report["scores"], report["fine_grid"], report["largest_directional_derivative"]
+    if not p["converged"]:
+        fail(f"Pmetrics stopped by {p['status']} after {p['cycles']} cycles")
+    if abs(p["own_log_likelihood"] - s["observation"]["pmetrics"]) > report["subjects"] * PMETRICS_SIMPLEX:
+        fail(f"Pmetrics's own log-likelihood {p['own_log_likelihood']:.10g} is not the oracle's observation-scale "
+             f"value {s['observation']['pmetrics']:.10g} at its support")
+    if s["observation"]["mantra"] - s["observation"]["pmetrics"] > bound["observation"]:
+        fail("MANTRA's support beats Pmetrics's on Pmetrics's law by more than Pmetrics's own bound")
+    if s["prediction"]["pmetrics"] - s["prediction"]["mantra"] > bound["prediction"]:
+        fail("Pmetrics's support beats MANTRA's on MANTRA's law by more than MANTRA's own bound")
+    if fine["observation"]["log_likelihood"] - s["observation"]["pmetrics"] > bound["observation"]:
+        fail("Pmetrics's shortfall from the fine grid on its law exceeds its own bound")
+    revision = (report.get("head") or "unknown")[:8]
+    dirty = " on a modified tree" if report.get("working_tree_dirty") else ""
+    v = report["versions"]
+    labels = [("mantra", "MANTRA `npag`"), ("nlmixr2", "nlmixr2est `npag`"), ("pmetrics", f"Pmetrics {v['Pmetrics']} NPAG")]
+    rows = [[label] + [g(s[law][tool], 10) for law in ("prediction", "observation")] for tool, label in labels]
+    rows.append(["the fine grid's NPML (NumPy, multiplicative EM)"]
+                + [g(fine[law]["log_likelihood"], 10) for law in ("prediction", "observation")])
+    return (f"Run at `{revision}`{dirty}; R {v['R']}, pharmsol {v.get('pharmsol', '?')}, pmcore "
+            f"{v.get('pmcore', '?')}. Pmetrics: {p['points']} support points, converged after {p['cycles']} cycles "
+            f"({p['seconds']:.1f} s), on its defaults "
+            f"({p['settings_in_force']['config']['cycles']} cycles at most, a Sobol' start of "
+            f"{p['settings_in_force']['prior']['Sobol'][0]} points).\n\n"
+            + table(["support", "log-likelihood, sd = 0.1 f(eta) (MANTRA's law)",
+                     "log-likelihood, sd = 0.1 y (Pmetrics's law)"], ["---", "---:", "---:"], rows)
+            + f"\n\nPmetrics's own objective gives {p['own_log_likelihood']:.8f}; the oracle's observation-scale "
+            f"value at its support is {s['observation']['pmetrics']:.8f}, within the {report['subjects']} x "
+            f"{PMETRICS_SIMPLEX:g} its unnormalized weights allow. On its law Pmetrics's support is "
+            f"{s['observation']['pmetrics'] - s['observation']['mantra']:+.2f} nats above MANTRA's, and on MANTRA's "
+            f"law MANTRA's is {s['prediction']['mantra'] - s['prediction']['pmetrics']:+.2f} above Pmetrics's: each "
+            f"maximizes its own law. The largest `D` over the fine grid of each law's maximizer bounds what any "
+            f"support could add under that law: {bound['prediction']:.2e} (MANTRA's law) and "
+            f"{bound['observation']:.2e} (Pmetrics's law); the renderer fails where the other tool's support, or the "
+            f"fine grid, exceeds the maximizer by more.\n")
+
+
 def figures_block():
     return ("![The fixed grid and its certificate](assets/fixed_grid.png)\n\n"
             "![Recovery in two effects](assets/recovery.png)\n\n"
-            "![The bootstrap](assets/bootstrap.png)")
+            "![The bootstrap](assets/bootstrap.png)\n\n"
+            "![nlmixr2 and Pmetrics on the first layer's data](assets/external.png)")
 
 
 def main():
@@ -205,6 +252,7 @@ def main():
         "recovery": recovery_block(report),
         "bootstrap": bootstrap_block(report),
         "external": external_block(layer),
+        "pmetrics": pmetrics_block(layer),
         "figures": figures_block(),
     }
     if args.check:

@@ -1017,7 +1017,8 @@
   "script": "render_nonparametric.py",
   "write": true,
   "needs": [
-   "validation/nonparametric/reports/nlmixr2.json"
+   "validation/nonparametric/reports/nlmixr2.json",
+   "validation/nonparametric/reports/pmetrics.json"
   ]
  },
  {

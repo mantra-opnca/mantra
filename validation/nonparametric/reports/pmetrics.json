@@ -1,0 +1,135 @@
+{
+  "schema": "mantra.npag-pmetrics/v1alpha1",
+  "issue": 304,
+  "data": "validation/nonparametric/fixtures/fixed_grid.events.json",
+  "subjects": 40,
+  "box": [
+    -2.0,
+    2.0
+  ],
+  "laws": {
+    "prediction": "sd = 0.1 f(eta), MANTRA's and nlmixr2's",
+    "observation": "sd = 0.1 y, Pmetrics's (pharmsol's assay error for NPAG)"
+  },
+  "pmetrics": {
+    "support": [
+      [
+        -0.5819072723388672,
+        0.22499999987161765
+      ],
+      [
+        -0.023725509643554688,
+        0.057089940749036706
+      ],
+      [
+        0.01594686508178711,
+        0.0027280390924659375
+      ],
+      [
+        0.016728115081787107,
+        0.19018202040406243
+      ],
+      [
+        0.508339786529541,
+        0.19085938981898132
+      ],
+      [
+        0.5093158721923828,
+        0.27676348593439865
+      ],
+      [
+        0.538027286529541,
+        0.029771359430647404
+      ],
+      [
+        0.538808536529541,
+        0.02760576469878991
+      ]
+    ],
+    "points": 8,
+    "converged": true,
+    "status": "Stopped (converged)",
+    "cycles": 30,
+    "own_log_likelihood": 40.587901712597315,
+    "seconds": 5.928401792421937,
+    "settings_in_force": {
+      "config": {
+        "cycles": 100,
+        "algorithm": "NPAG",
+        "progress": true
+      },
+      "parameters": {
+        "parameters": [
+          {
+            "name": "eta",
+            "lower": -2,
+            "upper": 2
+          }
+        ]
+      },
+      "errormodels": {
+        "models": [
+          "None",
+          {
+            "Proportional": {
+              "gamma": {
+                "Fixed": 1
+              },
+              "poly": {
+                "c0": 0,
+                "c1": 0.1,
+                "c2": 0,
+                "c3": 0
+              }
+            }
+          }
+        ]
+      },
+      "predictions": {
+        "idelta": 0.1,
+        "tad": 0
+      },
+      "prior": {
+        "Sobol": [
+          100,
+          23
+        ]
+      }
+    }
+  },
+  "scores": {
+    "prediction": {
+      "mantra": 53.87697572463783,
+      "nlmixr2": 53.87717529074675,
+      "pmetrics": 51.56974220283642
+    },
+    "observation": {
+      "mantra": 38.612133967427,
+      "nlmixr2": 38.599601722202706,
+      "pmetrics": 40.587901670320754
+    }
+  },
+  "fine_grid": {
+    "prediction": {
+      "log_likelihood": 53.876914253215396,
+      "largest_directional_derivative": 1.360580554887747e-07
+    },
+    "observation": {
+      "log_likelihood": 40.588291266270275,
+      "em_iterations": 199999,
+      "largest_directional_derivative": 5.96260155134587e-05
+    }
+  },
+  "largest_directional_derivative": {
+    "prediction": 0.0006741034697839154,
+    "observation": 0.0011507541644206754
+  },
+  "versions": {
+    "R": "4.6.1",
+    "Pmetrics": "3.2.6",
+    "pharmsol": "0.29.0",
+    "pmcore": "0.28.0"
+  },
+  "head": "407a595f9590dc471d840f3e54b46022dd0510dc",
+  "working_tree_dirty": true
+}

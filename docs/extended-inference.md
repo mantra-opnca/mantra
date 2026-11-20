@@ -789,9 +789,11 @@ Built (`validation/nonparametric/`, every commit, and `tests/nonparametric_*.rs`
 - recovery of two atoms in two effects with the residual scale shared, five datasets;
 - a fixed-support bootstrap;
 - nlmixr2est `npag` on demand (`just on-demand nonparametric-nlmixr2`), both supports scored by the
-  NumPy oracle.
-
-Pmetrics is not installed; its comparison is a gate GC question.
+  NumPy oracle;
+- Pmetrics's NPAG on demand (`just on-demand nonparametric-pmetrics`, its own R library at
+  `MANTRA_PMETRICS_LIB`). Its assay error reads the observation (pharmsol computes `sd` from `y` for
+  every nonparametric algorithm), so it maximizes another law. Every support is scored under both
+  laws, and each tool is held to its own certificate on the law it maximized.
 
 **Runs over an hour** are asked about first, after a timed smoke: the importance-EM seed-by-policy
 recovery study, the full simulation-based calibration and the adaptive NPAG bootstrap.

@@ -148,4 +148,7 @@ unique where columns are dependent (`tests/nonparametric_fixed_grid.rs`). The ad
 reaches a 6001-point fine grid's maximum with no more points than subjects
 (`tests/nonparametric_grid.rs`). On the calibration study's IV bolus with clearances from two
 atoms, the stage recovers the atoms' locations and shares and moves the residual scale to the truth
-(`tests/nonparametric_stage.rs`). `validation/nonparametric/` is the study.
+(`tests/nonparametric_stage.rs`). `validation/nonparametric/` is the study, with nlmixr2's and
+Pmetrics's NPAG on the same data on demand. Pmetrics's assay error is computed from the observation,
+not the prediction, so its NPAG maximizes another likelihood; the study scores every support under
+both.

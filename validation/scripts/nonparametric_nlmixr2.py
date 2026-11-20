@@ -123,6 +123,8 @@ def main():
     evidence_provenance.stamp(report, root)
     out = root / layer.LAYER / "reports/nlmixr2.json"
     out.write_bytes((json.dumps(report, indent=2) + "\n").encode())
+    import nonparametric_pmetrics
+    nonparametric_pmetrics.external_figure(root / layer.LAYER)
     print(f"wrote {out.relative_to(root)}: MANTRA {mantra_score:.6f}, nlmixr2 {nlmixr2_score:.6f}")
 
 
