@@ -1,0 +1,111 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "npag_iv_bolus_cl",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.1
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.iv_bolus",
+    "iiv.lognormal"
+  ],
+  "extensions": {
+    "validation_role": "simple-population-initial"
+  }
+}

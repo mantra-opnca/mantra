@@ -113,6 +113,11 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # population proposal. The rtr row's `a` in the same run was 0.1106.
     "nuts": 4.1635,
     "metropolis-gibbs": 0.0821,
+    # Issue #304, measured on the tree of d5ff3822 plus this row (14 threads), the machine partly
+    # loaded by NPAG's evidence runs: two NPAG cycles of the cohort from 32 Sobol' points with the
+    # shared parameters held (every support point's subjects on the subject axis, the interior
+    # point's rows likewise) and 8 off-grid probes. The rtr row's `a` in the same run was 0.1200.
+    "npag": 0.0940,
 }
 OPTIMIZER_SERIAL_TIME_MARGIN = 1.25
 

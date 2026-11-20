@@ -1126,6 +1126,24 @@ posterior-predictive:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_predictive_evidence.py .
     python3 validation/scripts/render_posterior_predictive.py .
 
+# Issue #304, every commit: NPAG through the CLI on data NumPy generates from discrete mixing laws.
+# The fixed grid and its certificate in one effect (an independent NumPy likelihood at the support, a
+# multiplicative-EM fine grid, D at every fine-grid point), recovery of two atoms in two effects with
+# the residual scale shared, and a fixed-support bootstrap. Writes validation/nonparametric/. About
+# half a minute.
+nonparametric:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/nonparametric_evidence.py .
+    python3 validation/scripts/render_nonparametric.py .
+
+# Issue #304, on demand: nlmixr2est's npag on the data of NPAG's first evidence layer, from the same
+# model and start with its residual update off; both supports scored by the layer's NumPy oracle. Only
+# the model, the data and the start are matched. Writes validation/nonparametric/reports/nlmixr2.json.
+# Needs R with the nlmixr2 package.
+nonparametric-nlmixr2:
+    python3 validation/scripts/nonparametric_nlmixr2.py .
+    python3 validation/scripts/render_nonparametric.py .
+
 # Issue #304, every commit: simulation-based calibration's pipeline at twelve replicates of
 # Metropolis-within-Gibbs and of its control (a mis-stated inverse-Wishart convention), datasets drawn
 # from the prior in NumPy and SciPy, every fit through `mantra fit`; writes the smoke-marked files of
@@ -1831,6 +1849,7 @@ validation-serial:
     just importance-em
     just posterior-sampling-smoke
     just posterior-predictive
+    just nonparametric
     just posterior-sbc-smoke
     just saem
     just population-prior

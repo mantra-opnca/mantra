@@ -782,6 +782,17 @@ runs every commit; full studies run on demand and are stamped with their revisio
 - nlmixr2est `npag` and Pmetrics on demand, with their semantic differences (section 2) recorded
   and support labels not compared.
 
+Built (`validation/nonparametric/`, every commit, and `tests/nonparametric_*.rs`):
+- the fixed grid against multiplicative EM in `mantra-reference` (objective and densities);
+- in one effect, an independent NumPy likelihood at MANTRA's support, a 4001-point fine-grid NPML by
+  multiplicative EM, and `D` of MANTRA's solution at every fine-grid point;
+- recovery of two atoms in two effects with the residual scale shared, five datasets;
+- a fixed-support bootstrap;
+- nlmixr2est `npag` on demand (`just on-demand nonparametric-nlmixr2`), both supports scored by the
+  NumPy oracle.
+
+Pmetrics is not installed; its comparison is a gate GC question.
+
 **Runs over an hour** are asked about first, after a timed smoke: the importance-EM seed-by-policy
 recovery study, the full simulation-based calibration and the adaptive NPAG bootstrap.
 

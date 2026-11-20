@@ -701,6 +701,13 @@
   "newton-block-triangular-spike": {
    "class": "record"
   },
+  "nonparametric": {
+   "class": "core"
+  },
+  "nonparametric-nlmixr2": {
+   "class": "record",
+   "external": "R with the nlmixr2 package"
+  },
   "objective-decomposition-overhead": {
    "class": "record"
   },

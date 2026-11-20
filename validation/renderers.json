@@ -1014,6 +1014,13 @@
   "write": true
  },
  {
+  "script": "render_nonparametric.py",
+  "write": true,
+  "needs": [
+   "validation/nonparametric/reports/nlmixr2.json"
+  ]
+ },
+ {
   "script": "render_posterior_sbc.py",
   "args": [
    "--mode",
