@@ -56,9 +56,7 @@ use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, RuntimePolicy};
 use mantra_types::{MantraError, ReductionOrder, Result, SubjectId};
 
-use crate::mixture_information::{
-    logsumexp, mask_theta_vector, mixture_class_omega_override_segment,
-};
+use crate::mixture_information::{mask_theta_vector, mixture_class_omega_override_segment};
 use crate::population_conditional_nll_closure::{
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached, theta_parameter_names,
     OmegaPrecomputedDerivatives,
@@ -178,7 +176,7 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
         .zip(&nll)
         .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
-    let log_marginal = logsumexp(&ln_terms);
+    let log_marginal = mantra_types::math::log_sum_exp(&ln_terms);
     let posterior: Vec<f64> = ln_terms
         .iter()
         .map(|term| math::exp(term - log_marginal))

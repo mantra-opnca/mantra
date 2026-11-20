@@ -361,6 +361,21 @@ fn default_true() -> bool {
     true
 }
 
+/// The standard normal quantile to full double precision: Acklam's approximation
+/// ([`standard_normal_quantile`]) and one Halley step on `Phi`, in the lower tail where
+/// `Phi(x) - p` keeps its digits. The one full-precision normal quantile (issue #348: the chain
+/// diagnostics' normal scores and a population prior's elicited interval).
+pub fn refined_standard_normal_quantile(p: f64) -> f64 {
+    if p > 0.5 {
+        return -refined_standard_normal_quantile(1.0 - p);
+    }
+    let x = standard_normal_quantile(p);
+    let phi = mantra_types::math::exp(mantra_model::special::ln_ndtr(x));
+    let e = phi - p;
+    let u = e * (2.0 * std::f64::consts::PI).sqrt() * mantra_types::math::exp(0.5 * x * x);
+    x - u / (1.0 + 0.5 * x * u)
+}
+
 /// Computes inverse standard normal cumulative distribution function (Acklam's algorithm).
 pub fn standard_normal_quantile(p: f64) -> f64 {
     let p_clamped = p.clamp(1e-15, 1.0 - 1e-15);

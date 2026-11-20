@@ -9839,7 +9839,7 @@ pub(crate) fn combine_mixture_classes(
         .iter()
         .map(|(_, weight, evaluation)| math::ln(*weight) - evaluation.laplace_nll)
         .collect();
-    let log_marginal = logsumexp_f64(&ln_terms);
+    let log_marginal = mantra_types::math::log_sum_exp(&ln_terms);
     let marginal_laplace_nll = -log_marginal;
     let mut map_index = 0;
     let mut map_posterior = f64::NEG_INFINITY;
@@ -9892,7 +9892,7 @@ pub(crate) fn combine_mixture_classes(
                 .map(|density| math::ln(class.weight) - density)
         })
         .collect::<Option<Vec<f64>>>()
-        .map(|terms| -logsumexp_f64(&terms));
+        .map(|terms| -mantra_types::math::log_sum_exp(&terms));
     outer.converged = mixture_classes.iter().all(|c| c.evaluation.converged);
     // The MAP class's grid byproducts describe that class's marginal, not the mixture's: they stay
     // on the class evaluations and the subject-level field is left empty.
@@ -9905,18 +9905,6 @@ pub(crate) fn combine_mixture_classes(
         classes: mixture_classes,
     });
     outer
-}
-
-/// Plain-`f64` `logsumexp`, stable against overflow via the max-subtraction trick — the reporting
-/// path's sibling of `hidden_markov.rs`'s `DualNumber`-generic `logsumexp` (issue #175): no
-/// derivative propagation needed here, since this function backs only point evaluation/reporting,
-/// never the fitter's gradient/Hessian path (see `evaluate_subject_seeded_mixture`'s doc comment).
-fn logsumexp_f64(terms: &[f64]) -> f64 {
-    let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    if !max.is_finite() {
-        return max;
-    }
-    max + math::ln(terms.iter().map(|term| math::exp(term - max)).sum::<f64>())
 }
 
 /// Per-subject conditional-mode ("EBE") warm-start store shared across a fit's outer
@@ -17224,7 +17212,7 @@ mod tests {
             math::ln(0.5_f64) - slow_eval.laplace_nll,
             math::ln(0.5_f64) - fast_eval.laplace_nll,
         ];
-        let expected_marginal = -logsumexp_f64(&ln_terms);
+        let expected_marginal = -mantra_types::math::log_sum_exp(&ln_terms);
         let log_marginal = -expected_marginal;
         let expected_posterior_slow = math::exp(ln_terms[0] - log_marginal);
         let expected_posterior_fast = math::exp(ln_terms[1] - log_marginal);

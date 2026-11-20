@@ -50,9 +50,9 @@ mod skew_normal;
 mod special_functions;
 /// The special functions a population prior's scalar families need (issue #202): `ln Gamma`, the
 /// regularized incomplete beta function (the Student-t CDF) and `ln Phi`, the same routines the
-/// expression registry's leaves use.
+/// expression registry's leaves use; and the error function every other reader takes (issue #348).
 pub mod special {
-    pub use crate::special_functions::{ln_gamma, ln_ndtr, regularized_incomplete_beta};
+    pub use crate::special_functions::{erf, ln_gamma, ln_ndtr, regularized_incomplete_beta};
 }
 mod tensor;
 mod unit_check;

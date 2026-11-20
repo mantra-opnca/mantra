@@ -359,7 +359,7 @@ pub(crate) fn erfcx_continued_fraction(u: f64) -> f64 {
 }
 
 /// The error function, accurate to about `1e-15` relative on the whole real line.
-pub(crate) fn erf(x: f64) -> f64 {
+pub fn erf(x: f64) -> f64 {
     let a = x.abs();
     if a < 1.0 {
         erf_series(x)

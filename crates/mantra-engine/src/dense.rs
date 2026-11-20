@@ -82,7 +82,7 @@ mod tests {
     fn a_factor_gives_the_log_determinant_inverse_and_solves_and_refuses_a_singular_matrix() {
         let a = DMatrix::from_row_slice(2, 2, &[4.0, 2.0, 2.0, 3.0]);
         let factor = Factor::of(&a).expect("positive definite");
-        assert!((factor.log_determinant() - 8.0_f64.ln()).abs() < 1e-14);
+        assert!((factor.log_determinant() - math::ln(8.0)).abs() < 1e-14);
         let inverse = factor.inverse();
         let identity = &a * &inverse;
         for i in 0..2 {

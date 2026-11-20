@@ -102,14 +102,6 @@ pub struct StateDecodingReport {
     pub endpoints: Vec<EndpointDecoding>,
 }
 
-fn log_sum_exp(values: &[f64]) -> f64 {
-    let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    if max == f64::NEG_INFINITY {
-        return f64::NEG_INFINITY;
-    }
-    max + math::ln(values.iter().map(|v| math::exp(v - max)).sum::<f64>())
-}
-
 fn transition_log_probabilities(
     chain: &CompiledCustomLikelihood,
     dt: Option<f64>,
@@ -130,7 +122,7 @@ fn log_softmax(logits: &[CompiledHmmLogit], chain: &CompiledCustomLikelihood) ->
             CompiledHmmLogit::Residual(i) => chain.parameter_values[*i],
         })
         .collect();
-    let norm = log_sum_exp(&values);
+    let norm = mantra_types::math::log_sum_exp(&values);
     values.iter().map(|v| v - norm).collect()
 }
 
@@ -310,7 +302,7 @@ fn decode_endpoint(
         } else {
             (0..k)
                 .map(|s| {
-                    log_sum_exp(
+                    mantra_types::math::log_sum_exp(
                         &(0..k)
                             .map(|j| previous[j] + transitions_into[i][j][s])
                             .collect::<Vec<_>>(),
@@ -318,10 +310,10 @@ fn decode_endpoint(
                 })
                 .collect()
         };
-        let norm_prior = log_sum_exp(&prior);
+        let norm_prior = mantra_types::math::log_sum_exp(&prior);
         predicted[i] = prior.iter().map(|v| math::exp(v - norm_prior)).collect();
         let joint: Vec<f64> = (0..k).map(|s| prior[s] + log_emission[i][s]).collect();
-        let step = log_sum_exp(&joint);
+        let step = mantra_types::math::log_sum_exp(&joint);
         log_likelihood += step;
         filtered[i] = joint.iter().map(|v| math::exp(v - step)).collect();
         log_alpha[i] = joint.clone();
@@ -336,13 +328,13 @@ fn decode_endpoint(
                     transitions_into[i + 1][j][s] + log_emission[i + 1][s] + log_beta[i + 1][s]
                 })
                 .collect();
-            log_beta[i][j] = log_sum_exp(&terms);
+            log_beta[i][j] = mantra_types::math::log_sum_exp(&terms);
         }
     }
     let mut smoothed = vec![vec![0.0; k]; t];
     for i in 0..t {
         let joint: Vec<f64> = (0..k).map(|s| log_alpha[i][s] + log_beta[i][s]).collect();
-        let norm = log_sum_exp(&joint);
+        let norm = mantra_types::math::log_sum_exp(&joint);
         smoothed[i] = joint.iter().map(|v| math::exp(v - norm)).collect();
     }
     // Viterbi.
@@ -498,7 +490,7 @@ fn summarise(states: usize, subjects: &[SubjectDecoding]) -> DecodingSummary {
             (residuals.iter().map(|z| (z - mean).powi(2)).sum::<f64>() / (n as f64 - 1.0)).sqrt();
         let mut sorted = residuals.clone();
         sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let cdf = |z: f64| 0.5 * (1.0 + erf(z / std::f64::consts::SQRT_2));
+        let cdf = |z: f64| 0.5 * (1.0 + mantra_model::special::erf(z / std::f64::consts::SQRT_2));
         let ks = sorted
             .iter()
             .enumerate()
@@ -525,38 +517,6 @@ fn summarise(states: usize, subjects: &[SubjectDecoding]) -> DecodingSummary {
             f64::NAN
         },
         expected_occupancy: occupancy,
-    }
-}
-
-/// The error function (Abramowitz and Stegun 7.1.26 is too coarse for a KS statistic; this is the
-/// series/continued-fraction form accurate to about 1e-15).
-fn erf(x: f64) -> f64 {
-    let ax = x.abs();
-    let value = if ax < 2.5 {
-        let mut sum = ax;
-        let mut term = ax;
-        let mut n = 0.0;
-        while term.abs() > 1e-17 * sum.abs() {
-            n += 1.0;
-            term *= -ax * ax / n;
-            sum += term / (2.0 * n + 1.0);
-            if n > 200.0 {
-                break;
-            }
-        }
-        2.0 / std::f64::consts::PI.sqrt() * sum
-    } else {
-        // Continued fraction for erfc.
-        let mut f = 0.0;
-        for k in (1..60).rev() {
-            f = k as f64 / 2.0 / (ax + f);
-        }
-        1.0 - math::exp(-ax * ax) / (std::f64::consts::PI.sqrt() * (ax + f))
-    };
-    if x < 0.0 {
-        -value
-    } else {
-        value
     }
 }
 

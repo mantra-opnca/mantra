@@ -157,20 +157,6 @@ fn split(columns: &[Vec<f64>]) -> Columns {
     out
 }
 
-/// The standard normal quantile to full double precision: Acklam's approximation (the engine's
-/// `diagnostics::standard_normal_quantile`) and one Halley step on `Phi`, in the lower tail where
-/// `Phi(x) - p` keeps its digits.
-fn normal_quantile(p: f64) -> f64 {
-    if p > 0.5 {
-        return -normal_quantile(1.0 - p);
-    }
-    let x = crate::diagnostics::standard_normal_quantile(p);
-    let phi = mantra_types::math::exp(mantra_model::special::ln_ndtr(x));
-    let e = phi - p;
-    let u = e * (2.0 * std::f64::consts::PI).sqrt() * mantra_types::math::exp(0.5 * x * x);
-    x - u / (1.0 + 0.5 * x * u)
-}
-
 /// Pooled average ranks of every draw, normal scores of them, in the same shape.
 fn rank_normalize(columns: &[Vec<f64>]) -> Columns {
     let values = pooled(columns);
@@ -199,7 +185,11 @@ fn rank_normalize(columns: &[Vec<f64>]) -> Columns {
         .enumerate()
         .map(|(j, column)| {
             (0..column.len())
-                .map(|i| normal_quantile((ranks[j * n + i] - c) / denominator))
+                .map(|i| {
+                    crate::diagnostics::refined_standard_normal_quantile(
+                        (ranks[j * n + i] - c) / denominator,
+                    )
+                })
                 .collect()
         })
         .collect()
@@ -621,13 +611,16 @@ mod tests {
     #[test]
     fn the_normal_quantile_is_refined_to_full_precision() {
         // Phi^-1 at points where the value is known in closed form or to many digits.
-        assert_eq!(normal_quantile(0.5), 0.0);
+        assert_eq!(
+            crate::diagnostics::refined_standard_normal_quantile(0.5),
+            0.0
+        );
         for (p, x) in [
             (0.975, 1.959_963_984_540_054),
             (0.841_344_746_068_542_9, 1.0),
             (1e-10, -6.361_340_902_404_056),
         ] {
-            let got = normal_quantile(p);
+            let got = crate::diagnostics::refined_standard_normal_quantile(p);
             assert!(
                 (got - x).abs() <= 4e-15 * x.abs().max(1.0),
                 "{p}: {got} against {x}"

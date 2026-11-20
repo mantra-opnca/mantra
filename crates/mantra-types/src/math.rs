@@ -149,9 +149,38 @@ pub fn mul_add(x: f64, y: f64, z: f64) -> f64 {
     libm::fma(x, y, z)
 }
 
+/// `ln sum_i exp(t_i)`, by the largest term (issue #348: the one plain-`f64` reduction every
+/// reporting path reads). The rule for a term that is not finite is declared: a NaN term gives NaN;
+/// a `+inf` term gives `+inf`; no terms, or every term `-inf`, give `-inf` (a probability of zero).
+pub fn log_sum_exp(terms: &[f64]) -> f64 {
+    if terms.iter().any(|term| term.is_nan()) {
+        return f64::NAN;
+    }
+    let max = terms.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    if !max.is_finite() {
+        return max;
+    }
+    max + ln(terms.iter().map(|term| exp(term - max)).sum::<f64>())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn log_sum_exp_reduces_by_the_largest_term_and_declares_the_non_finite_cases() {
+        assert_eq!(log_sum_exp(&[0.0, 0.0]), ln(2.0));
+        assert_eq!(log_sum_exp(&[1000.0, 1000.0]), 1000.0 + ln(2.0));
+        assert_eq!(log_sum_exp(&[]), f64::NEG_INFINITY);
+        assert_eq!(
+            log_sum_exp(&[f64::NEG_INFINITY, f64::NEG_INFINITY]),
+            f64::NEG_INFINITY
+        );
+        assert_eq!(log_sum_exp(&[f64::NEG_INFINITY, 0.0]), 0.0);
+        assert_eq!(log_sum_exp(&[f64::INFINITY, 0.0]), f64::INFINITY);
+        assert!(log_sum_exp(&[f64::NAN, f64::NEG_INFINITY]).is_nan());
+        assert!(log_sum_exp(&[f64::NAN, 1.0]).is_nan());
+    }
 
     /// The values a platform's own functions agree on to the last place are what these give.
     #[test]

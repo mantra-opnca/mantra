@@ -271,22 +271,6 @@ fn positive_finite(name: &str, value: f64) -> Result<()> {
     }
 }
 
-/// The standard-normal quantile `z` with `Phi(z) = p`, by bisection on `ln Phi` (only used to
-/// read an elicited interval, so speed does not matter and the routine is the one the CDF uses).
-pub(crate) fn standard_normal_quantile(p: f64) -> f64 {
-    let target = math::ln(p);
-    let (mut low, mut high) = (-40.0_f64, 40.0_f64);
-    for _ in 0..200 {
-        let middle = 0.5 * (low + high);
-        if mantra_model::special::ln_ndtr(middle) < target {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    0.5 * (low + high)
-}
-
 impl NormalDispersion {
     /// The standard deviation this dispersion declares, about `mean`.
     pub fn sd(&self, mean: f64) -> Result<f64> {
@@ -345,7 +329,10 @@ impl PriorInterval {
                  {upper}] is centred at {midpoint}"
             )));
         }
-        Ok(half / standard_normal_quantile(0.5 * (1.0 + probability)))
+        Ok(half
+            / mantra_engine::diagnostics::refined_standard_normal_quantile(
+                0.5 * (1.0 + probability),
+            ))
     }
 }
 

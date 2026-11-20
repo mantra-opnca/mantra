@@ -76,14 +76,6 @@ use crate::{
 /// on one (issue #252); `None` is the one-node Laplace class term.
 type Marginal<'a> = Option<(&'a QuadratureGrid, &'a AgqRule, GridFactor)>;
 
-pub(crate) fn logsumexp(terms: &[f64]) -> f64 {
-    let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    if !max.is_finite() {
-        return max;
-    }
-    max + math::ln(terms.iter().map(|term| math::exp(term - max)).sum::<f64>())
-}
-
 /// The closure-order `theta` range (`[fixed; residual; omega_log_cholesky; ...]`) of the plan's
 /// base Omega coordinates when `class` declares a covariance override for the plan's subject-level
 /// random-effect block, else `None` (issue #260).
@@ -438,7 +430,7 @@ fn subject_mixture_closure(
         .zip(&nll)
         .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
-    let log_marginal = logsumexp(&ln_terms);
+    let log_marginal = mantra_types::math::log_sum_exp(&ln_terms);
     let posterior: Vec<f64> = ln_terms
         .iter()
         .map(|term| math::exp(term - log_marginal))
@@ -1466,7 +1458,7 @@ fn subject_mixture_adjoint_closure(
         .zip(&nll)
         .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
-    let log_marginal = logsumexp(&ln_terms);
+    let log_marginal = mantra_types::math::log_sum_exp(&ln_terms);
     let posterior: Vec<f64> = ln_terms
         .iter()
         .map(|term| math::exp(term - log_marginal))
