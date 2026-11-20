@@ -85,14 +85,6 @@ fn pick_freeze_rows(
     })
 }
 
-fn splitmix(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    let mut z = *state;
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
-
 /// One replicate's `A`, `B` and `AB_i` outputs (`None` for a point with no output).
 pub type ReplicateOutputs = (Vec<Option<f64>>, Vec<Option<f64>>, Vec<Vec<Option<f64>>>);
 
@@ -129,11 +121,14 @@ pub fn bootstrap_intervals(
             if rows.len() < 2 {
                 continue;
             }
-            let mut state =
-                seed ^ ((t as u64) << 20) ^ (r as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
-            let draw: Vec<usize> = (0..rows.len())
-                .map(|_| rows[(splitmix(&mut state) % rows.len() as u64) as usize])
-                .collect();
+            // The resample's rows by the one subject-bootstrap stream (`mantra_data::replication`,
+            // issue #348), keyed by the resample and the replicate.
+            let stream = seed ^ ((t as u64) << 20) ^ (r as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
+            let draw: Vec<usize> =
+                mantra_data::replication::bootstrap_indices(rows.len(), stream, rows.len())
+                    .into_iter()
+                    .map(|index| rows[index])
+                    .collect();
             if let Some(est) = pick_freeze_rows(a, b, ab, &draw) {
                 for i in 0..d {
                     sum_first[i] += est.first_order[i];
@@ -155,9 +150,12 @@ pub fn bootstrap_intervals(
         }
         v.sort_by(|x, y| x.total_cmp(y));
         let q = |p: f64| {
-            let pos = p * (v.len() - 1) as f64;
-            let (lo, hi) = (pos.floor() as usize, pos.ceil() as usize);
-            v[lo] + (pos - lo as f64) * (v[hi] - v[lo])
+            mantra_types::quantile::quantile_sorted(
+                &v,
+                p,
+                mantra_types::quantile::QuantileType::Type7,
+            )
+            .expect("a non-empty sample and a probability in [0, 1]")
         };
         Some([q(0.5 * (1.0 - level)), q(0.5 * (1.0 + level))])
     };
