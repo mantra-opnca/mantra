@@ -1325,11 +1325,18 @@
    "seconds": 193.1
   },
   "nonparametric-nlmixr2": {
-   "head": "cb2688675bd52ca3f62dcbf14b7c4fcc0b91b123",
+   "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
    "reports": [
     "validation/nonparametric/reports/nlmixr2.json"
    ],
-   "seconds": 14.0
+   "seconds": 22.7
+  },
+  "nonparametric-pmetrics": {
+   "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
+   "reports": [
+    "validation/nonparametric/reports/pmetrics.json"
+   ],
+   "seconds": 48.7
   },
   "objective-decomposition-overhead": {
    "head": "b3dc07eb1ed218447971cddc51d5176259896257",

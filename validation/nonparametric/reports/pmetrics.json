@@ -51,7 +51,7 @@
     "status": "Stopped (converged)",
     "cycles": 30,
     "own_log_likelihood": 40.587901712597315,
-    "seconds": 5.928401792421937,
+    "seconds": 4.991811415646225,
     "settings_in_force": {
       "config": {
         "cycles": 100,
@@ -130,6 +130,6 @@
     "pharmsol": "0.29.0",
     "pmcore": "0.28.0"
   },
-  "head": "407a595f9590dc471d840f3e54b46022dd0510dc",
-  "working_tree_dirty": true
+  "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
+  "working_tree_dirty": false
 }

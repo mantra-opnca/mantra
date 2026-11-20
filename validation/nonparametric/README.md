@@ -119,12 +119,12 @@ compare on one scale whatever each tool's constants. Only the model, the data an
 matched; no compatibility with nlmixr2 or Pmetrics is claimed.
 
 <!-- external:start -->
-Run at `cb268867`; R 4.6.1, rxode2 5.1.6.
+Run at `542f5013`; R 4.6.1, rxode2 5.1.6.
 
 | fit | support points | log-likelihood (the NumPy oracle) | stop | cost |
 |---|---:|---:|---|---|
 | MANTRA `npag` | 9 | 53.87697572 | `converged_grid` | 31 cycles in the last search |
-| nlmixr2est 7.0.2 `npag` | 7 | 53.87717529 | converged | 26 cycles, 6.2 s |
+| nlmixr2est 7.0.2 `npag` | 7 | 53.87717529 | converged | 26 cycles, 9.9 s |
 
 nlmixr2's support less MANTRA's: +2.00e-04 nats. MANTRA's own bound on what any point mass could add, the largest `D` of its solution over the fine grid, is 6.74e-04; the renderer fails above it.
 <!-- external:end -->
@@ -151,7 +151,7 @@ outputs is not the derived value. Only the model, the data and the box are match
 compatibility with Pmetrics is claimed.
 
 <!-- pmetrics:start -->
-Run at `407a595f` on a modified tree; R 4.6.1, pharmsol 0.29.0, pmcore 0.28.0. Pmetrics: 8 support points, converged after 30 cycles (5.9 s), on its defaults (100 cycles at most, a Sobol' start of 100 points).
+Run at `542f5013`; R 4.6.1, pharmsol 0.29.0, pmcore 0.28.0. Pmetrics: 8 support points, converged after 30 cycles (5.0 s), on its defaults (100 cycles at most, a Sobol' start of 100 points).
 
 | support | log-likelihood, sd = 0.1 f(eta) (MANTRA's law) | log-likelihood, sd = 0.1 y (Pmetrics's law) |
 |---|---:|---:|
