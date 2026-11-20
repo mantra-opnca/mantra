@@ -14,7 +14,7 @@
 //! result is bitwise identical across thread counts (subjects are reduced serially in canonical
 //! order by the caller).
 
-use crate::prior_whitening::PriorWhitening;
+use crate::prior_whitening::{inverse_from_cholesky, PriorWhitening};
 use crate::{
     classify_subject_error, covariates, eval_counts, evaluate_subject_detailed_seeded,
     logdet_from_cholesky, observation_nll_at_eta, observation_nll_gradient_hessian_internal,
@@ -106,25 +106,6 @@ fn subject_failure(
             gradient_norm: None,
         }),
     }
-}
-
-/// `H^-1` from the lower Cholesky factor of `H`, symmetrized against rounding.
-fn inverse_from_cholesky(lower: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
-    let q = lower.len();
-    let mut columns = Vec::with_capacity(q);
-    for j in 0..q {
-        let mut unit = vec![0.0; q];
-        unit[j] = 1.0;
-        columns.push(solve_cholesky(lower, &unit)?);
-    }
-    // `columns[j][i]` is `(H^-1)[i][j]`; average it with its mirror entry.
-    Ok((0..q)
-        .map(|i| {
-            (0..q)
-                .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
-                .collect()
-        })
-        .collect())
 }
 
 /// One subject's adaptive Gauss-Hermite marginal. The returned evaluation has the Laplace mode,

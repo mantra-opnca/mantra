@@ -152,12 +152,11 @@ impl From<usize> for AgqSpec {
     }
 }
 
-/// `L_H^-T` for the lower triangular `L_H` (so `L_H^-T` is upper triangular), by back substitution
-/// on the columns of `L_H^-1`.
+/// `L^-1` for the lower triangular `L` (lower triangular itself), by forward substitution on its
+/// columns.
 #[allow(clippy::needless_range_loop)]
-pub fn inverse_transpose_of_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub fn inverse_of_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let q = lower.len();
-    // `inverse[row][col]` is `L_H^-1`, lower triangular.
     let mut inverse = vec![vec![0.0; q]; q];
     for col in 0..q {
         for row in col..q {
@@ -166,6 +165,14 @@ pub fn inverse_transpose_of_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
             inverse[row][col] = (rhs - s) / lower[row][row];
         }
     }
+    inverse
+}
+
+/// `L_H^-T` for the lower triangular `L_H` (so `L_H^-T` is upper triangular): the transpose of
+/// [`inverse_of_lower`].
+pub fn inverse_transpose_of_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let q = lower.len();
+    let inverse = inverse_of_lower(lower);
     (0..q)
         .map(|i| (0..q).map(|j| inverse[j][i]).collect())
         .collect()

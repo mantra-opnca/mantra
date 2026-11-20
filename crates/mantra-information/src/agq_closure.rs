@@ -37,12 +37,13 @@ use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::{reject_adaptive_quadrature_scope, solve_cholesky, SubjectModeCache};
+use mantra_engine::prior_whitening::inverse_from_cholesky;
+use mantra_engine::{reject_adaptive_quadrature_scope, SubjectModeCache};
 use mantra_exec::reduce::Accumulator;
 use mantra_model::{
-    cholesky, upper_triangular_factor, AgqRule, AgqSpec, ExecutableModelPlan, GradingPolicy,
-    GridFactor, HigherOrderDual, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid,
-    RuntimePolicy,
+    cholesky, inverse_of_lower, upper_triangular_factor, AgqRule, AgqSpec, ExecutableModelPlan,
+    GradingPolicy, GridFactor, HigherOrderDual, MarginalApproximationDeclaration, OnlineLogSumExp,
+    QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 
@@ -102,38 +103,6 @@ fn mat_mul(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
 fn transpose(a: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let (n, m) = (a.len(), a.first().map_or(0, Vec::len));
     (0..m).map(|j| (0..n).map(|i| a[i][j]).collect()).collect()
-}
-
-/// Inverse of a lower-triangular matrix by forward substitution.
-fn lower_inverse(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
-    let q = lower.len();
-    let mut inverse = vec![vec![0.0; q]; q];
-    for col in 0..q {
-        for row in col..q {
-            let rhs = if row == col { 1.0 } else { 0.0 };
-            let s: f64 = (col..row).map(|k| lower[row][k] * inverse[k][col]).sum();
-            inverse[row][col] = (rhs - s) / lower[row][row];
-        }
-    }
-    inverse
-}
-
-/// `Sigma = H^-1` from `H`'s lower Cholesky factor, symmetrized against rounding.
-fn inverse_spd(h_lower: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
-    let q = h_lower.len();
-    let mut columns = Vec::with_capacity(q);
-    for a in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        columns.push(solve_cholesky(h_lower, &basis)?);
-    }
-    Ok((0..q)
-        .map(|i| {
-            (0..q)
-                .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
-                .collect()
-        })
-        .collect())
 }
 
 /// One subject's adaptive Gauss-Hermite marginal term, its exact `theta`-gradient and, on request,
@@ -238,7 +207,7 @@ impl NodeMap {
                         subject.0
                     ))
                 })?;
-                let a_inv = lower_inverse(&a);
+                let a_inv = inverse_of_lower(&a);
                 Ok(Self {
                     a,
                     a_inv,
@@ -268,7 +237,7 @@ impl NodeMap {
                             })
                             .collect();
                         let upper = upper_triangular_factor(&symmetric).map_err(failed)?;
-                        mat_mul(&lower_inverse(lower), &upper)
+                        mat_mul(&inverse_of_lower(lower), &upper)
                     }
                 };
                 // `A A^T = H^-1`, so `A^-1 = A^T H`.
@@ -589,7 +558,7 @@ fn agq_closure_without_omega_reads(
         None
     };
 
-    let sigma = inverse_spd(h_lower)?;
+    let sigma = inverse_from_cholesky(h_lower)?;
     let node_map = NodeMap::new(
         factor,
         h_lower,
@@ -1162,14 +1131,14 @@ mod tests {
             let l_h = cholesky(h).unwrap();
             return match factor {
                 GridFactor::LowerCholeskyOfInverse => {
-                    cholesky(&inverse_spd(&l_h).unwrap()).unwrap()
+                    cholesky(&inverse_from_cholesky(&l_h).unwrap()).unwrap()
                 }
                 GridFactor::InverseTransposeCholesky => {
                     mantra_model::inverse_transpose_of_lower(&l_h)
                 }
             };
         };
-        let lower_inv = lower_inverse(lower);
+        let lower_inv = inverse_of_lower(lower);
         let latent = mat_mul(&mat_mul(&transpose(&lower_inv), h), &lower_inv);
         let q = latent.len();
         let symmetric: Vec<Vec<f64>> = (0..q)
@@ -1225,7 +1194,7 @@ mod tests {
                         .collect()
                 };
                 let l_h = cholesky(&h0).unwrap();
-                let sigma = inverse_spd(&l_h).unwrap();
+                let sigma = inverse_from_cholesky(&l_h).unwrap();
                 let map = NodeMap::new(factor, &l_h, &sigma, basis, &subject).unwrap();
                 let reference = factor_of(factor, &h0, basis);
                 for i in 0..q {
@@ -1283,7 +1252,7 @@ mod tests {
         for q in [1usize, 2, 4] {
             let h = spd(0.41, q);
             let direction = sym(2.3, q);
-            let sigma = inverse_spd(&cholesky(&h).unwrap()).unwrap();
+            let sigma = inverse_from_cholesky(&cholesky(&h).unwrap()).unwrap();
             let analytic: Vec<Vec<f64>> = mat_mul(&mat_mul(&sigma, &direction), &sigma)
                 .into_iter()
                 .map(|row| row.into_iter().map(|v| -v).collect())
@@ -1292,7 +1261,7 @@ mod tests {
                 let m: Vec<Vec<f64>> = (0..q)
                     .map(|i| (0..q).map(|j| h[i][j] + step * direction[i][j]).collect())
                     .collect();
-                inverse_spd(&cholesky(&m).unwrap()).unwrap()
+                inverse_from_cholesky(&cholesky(&m).unwrap()).unwrap()
             };
             let step = 1e-6;
             let (plus, minus) = (inverse_at(step), inverse_at(-step));

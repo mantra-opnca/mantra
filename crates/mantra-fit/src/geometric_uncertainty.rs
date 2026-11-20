@@ -23,6 +23,7 @@ use mantra_types::{MantraError, ReductionOrder, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::metric_assembly::{add_relative_ridge, place_blocks};
+use crate::uncertainty::empirical_quantile;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2296,15 +2297,6 @@ fn empirical_standard_deviation(values: &[f64]) -> f64 {
         .sum::<f64>()
         / (values.len() - 1) as f64)
         .sqrt()
-}
-
-fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
-    let mut ordered = values.to_vec();
-    ordered.sort_by(f64::total_cmp);
-    let position = probability * (ordered.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
-    ordered[lower] + (position - lower as f64) * (ordered[upper] - ordered[lower])
 }
 
 pub fn summarize_parameter_draws(

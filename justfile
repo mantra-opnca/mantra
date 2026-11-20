@@ -130,6 +130,9 @@ check-heavy:
 # a result one ulp apart (they pass in `check` and in release). The first run measured 46 minutes.
 coverage:
     cargo llvm-cov clean --workspace
+    # mantra-tui's tests run `target/debug/mantra`; build it first, or they fail and their files are
+    # measured short (issue #339).
+    cargo build -p mantra-cli --bin mantra
     RAYON_NUM_THREADS=1 cargo llvm-cov --no-report --workspace --lib --bins --tests -- --skip fixed_first_order_matches_forward_value_bit_for_bit --skip forward_value_owned_operations_are_bit_identical_to_the_allocating_ones
     RAYON_NUM_THREADS=1 cargo llvm-cov --no-report -p mantra-fit --example generic_ode_admissibility
     mkdir -p target/llvm-cov
