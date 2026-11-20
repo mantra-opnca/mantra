@@ -254,10 +254,11 @@ fn objective_record_states_failures_and_policy_survive_from_csv_to_project() {
     assert_eq!(failed_manifest["status"], "partial");
     assert_eq!(failed_manifest["failures_count"], 1);
 
-    // A stage result is never read as a fit. Today `simulate --fit` says only that the bundle has
-    // no `estimates` artifact; #344 refuses it by its objective's name.
+    // A stage result is never read as a fit: every reader refuses it under its objective's name,
+    // in one wording (#344).
+    let refusal = "is a StochasticApproximationEm stage result: a reference stage's point";
     let refused = failure(&["simulate", SAEM_MODEL, SAEM_EVENTS, "--fit", &s(&saem)]);
-    assert!(refused.contains("holds no fit estimates"), "{refused}");
+    assert!(refused.contains(refusal), "{refused}");
 
     // The project: every bundle recorded as an attempt.
     let project = dir.join("project");
@@ -298,10 +299,21 @@ fn objective_record_states_failures_and_policy_survive_from_csv_to_project() {
         "LaplaceContinuous"
     );
     assert_eq!(row("failing")["failures_count"], 1);
-    // Today the run table reads only a single-level `fit_estimates`: the occasion fit and the stage
-    // have no result. #344 reads both through the one fit-or-stage reader.
-    assert!(row("occasion")["result"].is_null(), "{}", row("occasion"));
+    // The run table reads every fit through the one fit-or-stage reader (#344): the occasion fit
+    // by its objective, the stage with no result and the reason in the shared wording.
+    assert_eq!(
+        row("occasion")["result"]["objective_name"],
+        "LaplaceContinuous"
+    );
     assert!(row("saem")["result"].is_null(), "{}", row("saem"));
+    assert!(
+        row("saem")["result_note"]
+            .as_str()
+            .unwrap()
+            .contains(refusal),
+        "{}",
+        row("saem")
+    );
 
     // The comparison carries the record states and the objective's declaration.
     let comparison = json(&[
@@ -342,6 +354,36 @@ fn objective_record_states_failures_and_policy_survive_from_csv_to_project() {
         .unwrap()["standing"]
         .clone();
     assert_eq!(saem_standing["kind"], "indeterminate");
+    assert!(
+        saem_standing["reason"].as_str().unwrap().contains(refusal),
+        "{saem_standing}"
+    );
+    // A project's estimate reader refuses it in the same words, and a prior is never read from a
+    // structured fit's bundle (#344).
+    let prior = |source: &[&str]| -> String {
+        let mut args = vec![
+            "prior",
+            "from-fit",
+            "--model",
+            SAEM_MODEL,
+            "--transport",
+            "chart",
+            "--data-overlap",
+            "none",
+        ];
+        args.extend_from_slice(source);
+        failure(&args)
+    };
+    let refused = prior(&["--project", &s(&project), "--attempt", &attempts["saem"]]);
+    assert!(
+        refused.contains(&format!("attempt {} {refusal}", attempts["saem"])),
+        "{refused}"
+    );
+    let refused = prior(&[&s(&occasion)]);
+    assert!(
+        refused.contains("is the fit of occasion-level plans; a prior is read from the fit of a single-level plan"),
+        "{refused}"
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }

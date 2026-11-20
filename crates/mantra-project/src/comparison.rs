@@ -786,17 +786,22 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
                 reason: format!("{what} ({digest}) is {}", other.word()),
             }),
         };
-        let estimates = run
-            .artifacts
-            .iter()
-            .find(|a| a.kind == "fit_estimates")
-            .ok_or_else(|| Standing::Indeterminate {
-                reason: "the run has no fit_estimates artifact".into(),
-            })?;
+        // The run's one fit result (issue #339): a fit's estimates, or a stage result that is a
+        // marginal fit; any other stage is indeterminate here, under its own objective's name.
+        let estimates =
+            mantra_interop::bundle::the_fit_artifact(&run.artifacts, |a| &a.kind, |a| &a.path)
+                .map_err(|why| Standing::Indeterminate {
+                    reason: format!("the run holds {why}"),
+                })?;
         let estimates_bytes = read(&estimates.digest, &estimates.path)?;
-        let result = AnyFitResult::from_json(&estimates_bytes).map_err(|e| Standing::Failed {
-            reason: format!("{} does not parse as a fit result: {e}", estimates.path),
-        })?;
+        let result = mantra_fit::stage::FitDocument::from_json(&estimates_bytes)
+            .map_err(|e| Standing::Failed {
+                reason: format!("{} does not parse as a fit result: {e}", estimates.path),
+            })?
+            .into_marginal_fit()
+            .map_err(|refused| Standing::Indeterminate {
+                reason: refused.describe("the run's result"),
+            })?;
         // A fitted block states its covariance, as the matrix or its factor; a result whose
         // block states neither (or a ragged one) has no estimate to report for its cells, and
         // nothing is made up for them.

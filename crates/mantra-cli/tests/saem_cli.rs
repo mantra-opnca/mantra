@@ -300,12 +300,12 @@ fn a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name() {
         (
             "saem",
             saem_fit,
-            "StochasticApproximationEm stage, which has no marginal fit estimates",
+            "StochasticApproximationEm stage result: a reference stage's point",
         ),
         (
             "importance",
             importance_fit,
-            "ImportanceSamplingContinuous evaluation, which has no fit estimates",
+            "ImportanceSamplingContinuous evaluation: a Monte Carlo estimate of the marginal likelihood",
         ),
     ];
     for (label, fit, expected) in cases {
@@ -361,4 +361,53 @@ fn a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name() {
         );
     }
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A pipeline's bundle holds one stage result per stage, so it names no single fit: a reader of a
+/// fit refuses it rather than picking a stage (issue #339).
+#[test]
+fn a_pipeline_bundle_names_no_single_fit_and_a_reader_says_so() {
+    let dir = std::env::temp_dir().join(format!(
+        "mantra-saem-pipeline-bundle-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bundle = dir.join("bundle");
+    stdout_json(&mantra(&[
+        "fit-pipeline",
+        MODEL,
+        EVENTS,
+        PIPELINE,
+        "--no-uncertainty",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]));
+    let output = mantra(&["simulate", MODEL, EVENTS, "--fit", bundle.to_str().unwrap()]);
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        error.contains(
+            "holds 2 fit results (stage-saem.json, stage-laplace.json), so no single fit"
+        ),
+        "{error}"
+    );
+    // Each stage's own result is read through the one reader: the marginal stage as a fit, the
+    // SAEM stage refused under its objective's name.
+    let laplace = bundle.join("stage-laplace.json");
+    stdout_json(&mantra(&[
+        "simulate",
+        MODEL,
+        EVENTS,
+        "--fit",
+        laplace.to_str().unwrap(),
+    ]));
+    let saem = bundle.join("stage-saem.json");
+    let output = mantra(&["simulate", MODEL, EVENTS, "--fit", saem.to_str().unwrap()]);
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        error.contains("is a StochasticApproximationEm stage result"),
+        "{error}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

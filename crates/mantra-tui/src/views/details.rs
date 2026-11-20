@@ -153,6 +153,28 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             if let Some(fit) = &b.fit {
                 fit_lines(&mut out, fit, b.uncertainty.as_ref(), app);
             }
+            // A stage result that is not a marginal fit (issue #339): what it estimates and why a
+            // fit's views have nothing to read in it.
+            if let Some(stage) = &b.stage {
+                out.push(heading("Stage result", theme));
+                out.push(kv("objective", stage.objective_name.clone(), KEY, theme));
+                let kind = serde_json::to_value(stage.kind)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                out.push(kv("stage", kind, KEY, theme));
+                out.push(kv(
+                    "converged",
+                    if stage.converged { "yes" } else { "no" }.to_string(),
+                    KEY,
+                    theme,
+                ));
+                out.push(kv("stopped", stage.terminal_reason.clone(), KEY, theme));
+                out.push(Line::from(Span::styled(
+                    format!("  {}", stage.reading),
+                    theme.dim(),
+                )));
+            }
             if let Some(report) = &b.simulation {
                 simulation_lines(&mut out, report, app);
             }

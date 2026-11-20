@@ -477,7 +477,7 @@ pub struct Ingested {
 }
 
 /// The adapter name an ingested bundle's revision is `imported_from`.
-pub const BUNDLE_ADAPTER: &str = "mantra.run-bundle/v1alpha1";
+pub const BUNDLE_ADAPTER: &str = mantra_interop::bundle::RUN_BUNDLE_SCHEMA;
 
 /// Verifies a standalone bundle with the standalone verifier and splits it into objects, a
 /// revision (`imported_from` the bundle, history unknown), a data artifact and view, an

@@ -289,36 +289,31 @@ pub(crate) fn run(ctx: &Ctx, action: PriorCommand) -> Result<Exit> {
             let (plan, _) = apply_held_request(plan, &package, held_request.as_deref())?;
             let document = match (bundle_dir, project, attempt) {
                 (Some(dir), None, None) => {
-                    let verification =
-                        bundle::verify_run_bundle(&dir).map_err(anyhow::Error::msg)?;
-                    if !verification.valid {
-                        bail!(
-                            "the bundle at {} does not verify: {}",
+                    // The one reader of a fit's bundle (issue #339): verified, a failed run
+                    // refused, its one fit artifact read; a stage that is no marginal fit, and the
+                    // fit of a structured plan, refused by name.
+                    let crate::fitted::FitBundle {
+                        manifest,
+                        manifest_bytes,
+                        artifact: estimates,
+                    } = crate::fitted::read_fit_bundle(&dir)?;
+                    let fit = match super::read_any_fit_result(&dir.join(&estimates.path))? {
+                        mantra_api::fit::AnyFitResult::SingleLevel(fit) => *fit,
+                        other => bail!(
+                            "{} is the fit of {} plans; a prior is read from the fit of a \
+                             single-level plan",
                             dir.display(),
-                            verification.errors.join("; ")
-                        );
-                    }
-                    let manifest_bytes = fs::read(dir.join("manifest.json"))?;
-                    let manifest: bundle::RunBundleManifest =
-                        serde_json::from_slice(&manifest_bytes).context("parse the manifest")?;
-                    if manifest.status == bundle::RunBundleStatus::Failed {
-                        bail!("the bundle's run failed; a failed fit is not a prior's source");
-                    }
-                    let artifact = |kind: &str| {
-                        manifest
-                            .artifacts
-                            .iter()
-                            .find(|a| a.kind == kind)
-                            .with_context(|| {
-                                format!(
-                                    "the bundle has no `{kind}` artifact (a point estimate alone \
-                                     is not a prior)"
-                                )
-                            })
+                            other.latent_structure().name()
+                        ),
                     };
-                    let estimates = artifact("fit_estimates")?;
-                    let uncertainty = artifact("parameter_uncertainty_report")?;
-                    let fit: mantra_api::fit::FitResult = read_json(&dir.join(&estimates.path))?;
+                    let uncertainty = manifest
+                        .artifacts
+                        .iter()
+                        .find(|a| a.kind == "parameter_uncertainty_report")
+                        .context(
+                            "the bundle has no `parameter_uncertainty_report` artifact (a point \
+                             estimate alone is not a prior)",
+                        )?;
                     let report: mantra_api::fit::ParameterUncertaintyReport =
                         read_json(&dir.join(&uncertainty.path))?;
                     let source = ConversionSource {

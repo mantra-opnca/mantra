@@ -520,9 +520,7 @@
   }
  },
  "objective_literal_allowlist": {},
- "schema_constant_allowlist": {
-  "mantra.run-bundle/v1alpha1": "baseline at 3484a9e1; project's BUNDLE_ADAPTER reads interop's constant under #344"
- },
+ "schema_constant_allowlist": {},
  "not_in_repo_map": {
   "mantra-explore": "baseline at 3484a9e1; added to CLAUDE.md's repo map under #347"
  },

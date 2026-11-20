@@ -279,7 +279,10 @@ fn a_transfer_refuses_a_source_that_is_not_a_fits_readable_result() {
         .unwrap();
     let error = transfer_error(&store, no_estimates, &base);
     assert!(
-        error.contains(&format!("run {EXPLORE_RUN} has no fit_estimates artifact")),
+        error.contains(&format!(
+            "run {EXPLORE_RUN} holds no fit result (an artifact of kind `fit_estimates` or \
+             `fit_stage_result`)"
+        )),
         "{error}"
     );
     // Estimates that do not parse as a fit result.
@@ -951,7 +954,7 @@ fn the_run_table_says_why_a_fits_result_is_absent() {
     assert!(row(STORE_IMPORT_ATTEMPT).result.is_some());
     for (id, note) in [
         (garbage, "estimates.json does not parse"),
-        (no_estimates, "the run has no fit_estimates artifact"),
+        (no_estimates, "the run holds no fit result"),
         (missing_run, "run-run-20261019130000"),
     ] {
         let row = row(id);

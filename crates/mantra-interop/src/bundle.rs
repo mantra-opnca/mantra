@@ -22,6 +22,38 @@ use std::path::Path;
 
 pub const RUN_BUNDLE_SCHEMA: &str = "mantra.run-bundle/v1alpha1";
 
+/// The artifact kind a fit's estimates are written under (any latent structure).
+pub const FIT_ESTIMATES_KIND: &str = "fit_estimates";
+/// The artifact kind a stage result is written under (issue #305).
+pub const FIT_STAGE_RESULT_KIND: &str = "fit_stage_result";
+
+/// The one artifact of `artifacts` that holds a fit's result, by its kind (issue #339): a
+/// `fit_estimates` or a `fit_stage_result`. A run with none has no fit to read, and a run with
+/// more than one (a pipeline's stages) names no single fit: each is refused by name, so a reader
+/// never picks one. `kind` and `path` read an entry (a bundle manifest's or a project run's).
+pub fn the_fit_artifact<A>(
+    artifacts: &[A],
+    kind: impl Fn(&A) -> &str,
+    path: impl Fn(&A) -> &str,
+) -> std::result::Result<&A, String> {
+    let found: Vec<&A> = artifacts
+        .iter()
+        .filter(|a| matches!(kind(a), FIT_ESTIMATES_KIND | FIT_STAGE_RESULT_KIND))
+        .collect();
+    match found.as_slice() {
+        [one] => Ok(one),
+        [] => Err(format!(
+            "no fit result (an artifact of kind `{FIT_ESTIMATES_KIND}` or \
+             `{FIT_STAGE_RESULT_KIND}`)"
+        )),
+        many => Err(format!(
+            "{} fit results ({}), so no single fit; read one stage's result instead",
+            many.len(),
+            many.iter().map(|a| path(a)).collect::<Vec<_>>().join(", ")
+        )),
+    }
+}
+
 /// Overall execution and convergence status of a run bundle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -779,6 +811,33 @@ mod tests {
 
     fn sample_policy_bytes() -> Vec<u8> {
         b"{\"threads\":null,\"capture_subject_failures\":false}".to_vec()
+    }
+
+    #[test]
+    fn a_run_names_its_one_fit_artifact_and_refuses_none_or_several() {
+        let entry = |kind: &str, path: &str| (kind.to_string(), path.to_string());
+        let kind = |a: &(String, String)| a.0.clone();
+        let read = |artifacts: &[(String, String)]| {
+            the_fit_artifact(artifacts, |a| a.0.as_str(), |a| a.1.as_str()).map(kind)
+        };
+        let estimates = entry(FIT_ESTIMATES_KIND, "estimates.json");
+        let stage = entry(FIT_STAGE_RESULT_KIND, "stage-result.json");
+        let other = entry("population_evaluation", "subject-results.json");
+        assert_eq!(
+            read(&[other.clone(), estimates.clone()]).unwrap(),
+            FIT_ESTIMATES_KIND
+        );
+        assert_eq!(
+            read(&[stage.clone(), other.clone()]).unwrap(),
+            FIT_STAGE_RESULT_KIND
+        );
+        let none = read(std::slice::from_ref(&other)).unwrap_err();
+        assert!(none.contains("no fit result"), "{none}");
+        let several = read(&[stage, entry(FIT_STAGE_RESULT_KIND, "stage-2.json")]).unwrap_err();
+        assert!(
+            several.contains("2 fit results (stage-result.json, stage-2.json)"),
+            "{several}"
+        );
     }
 
     #[test]

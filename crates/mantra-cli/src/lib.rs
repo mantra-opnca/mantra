@@ -2380,74 +2380,16 @@ pub(crate) fn read_fit_result(path: &Path) -> Result<fit::FitResult> {
 }
 
 /// A fit result from `path` of any latent structure (issue #185), read by its `latent_structure`
-/// tag: a `fit_estimates` document, or a stage result whose payload is a marginal fit.
+/// tag: a `fit_estimates` document, or a stage result whose payload is a marginal fit. Any other
+/// stage is refused under its own objective's name, in the words every reader of a marginal fit
+/// uses (`fit::stage::NotAMarginalFit`, issue #339).
 pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
-    let value: Value =
-        serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))?;
-    if value.get("schema_version").and_then(Value::as_str) == Some(fit::stage::STAGE_RESULT_SCHEMA)
-    {
-        let stage: fit::stage::StageResult =
-            serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))?;
-        let stage = stage.verified().map_err(anyhow::Error::msg)?;
-        return match stage.payload {
-            fit::stage::StagePayload::MarginalFit(fit) => Ok(fit::AnyFitResult::SingleLevel(fit)),
-            fit::stage::StagePayload::StructuredFit(fit) => Ok(*fit),
-            fit::stage::StagePayload::FirstOrderGaussian(fit) => anyhow::bail!(
-                "{} is a {} stage result: an estimate of that first-order law, not of a marginal \
-                 objective, so a reader of a marginal fit has no marginal objective, Laplace \
-                 diagnostics or marginal uncertainty to read in it; fit a marginal objective from \
-                 it first (`mantra fit-pipeline`, issues #305, #222)",
-                path.display(),
-                fit.evaluation.declaration.objective_name
-            ),
-            fit::stage::StagePayload::IterativeTwoStage(_) => anyhow::bail!(
-                "{} is an IterativeTwoStageGaussian stage result: a recovery stage's point, \
-                 never a final estimate, with no uncertainty; fit a marginal objective from it \
-                 first (`mantra fit-pipeline`, issue #307)",
-                path.display()
-            ),
-            fit::stage::StagePayload::ImportanceEvaluation(_) => anyhow::bail!(
-                "{} is an ImportanceSamplingContinuous evaluation: a Monte Carlo estimate of the \
-                 marginal likelihood at a point, not a fit, so it has no estimates, Laplace \
-                 diagnostics or uncertainty of its own to read (issue #54)",
-                path.display()
-            ),
-            fit::stage::StagePayload::Saem(_) => anyhow::bail!(
-                "{} is a StochasticApproximationEm stage result: a reference stage's point, \
-                 scored once by its evaluator and never a marginal fit, with no uncertainty of \
-                 its own; fit a marginal objective from it first (`mantra fit-pipeline`), or \
-                 read its information with `mantra information --louis-request` (issue #54)",
-                path.display()
-            ),
-            fit::stage::StagePayload::ImportanceEm(_) => anyhow::bail!(
-                "{} is an ImportanceSamplingEm stage result: a Monte Carlo EM stage's point, \
-                 scored by an importance estimate and never a marginal fit, with no uncertainty \
-                 of its own; fit a marginal objective from it first (`mantra fit-pipeline`) \
-                 (issue #304)",
-                path.display()
-            ),
-            fit::stage::StagePayload::PosteriorSample(_) => anyhow::bail!(
-                "{} is a BayesianJointContinuous posterior sample: draws of a posterior, never a \
-                 fit, so a reader of a marginal fit's estimates and uncertainty (dOFV, SIR, \
-                 parameter draws, the score screen, a transfer) has nothing it is built for; \
-                 its summaries and draws are in the stage result and its artifact, and \
-                 `mantra simulate --posterior-sample` simulates at them (issue #304)",
-                path.display()
-            ),
-            fit::stage::StagePayload::SupportDistribution(_) => anyhow::bail!(
-                "{} is a DiscreteMixingContinuous support distribution: NPAG's support points and \
-                 weights for the random effects, with no Omega, no Laplace blocks and no \
-                 uncertainty of a marginal fit, so a reader of a marginal fit (diagnostics, \
-                 dOFV, SIR, parameter draws, the score screen, derived metrics, a transfer) has \
-                 nothing it is built for; the support is in the stage result (issue #304)",
-                path.display()
-            ),
-        };
-    }
-    fit::AnyFitResult::from_json(&bytes)
+    fit::stage::FitDocument::from_json(&bytes)
         .map_err(anyhow::Error::msg)
-        .with_context(|| format!("parse {}", path.display()))
+        .with_context(|| format!("parse {}", path.display()))?
+        .into_marginal_fit()
+        .map_err(|refused| anyhow::anyhow!(refused.describe(&path.display().to_string())))
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {

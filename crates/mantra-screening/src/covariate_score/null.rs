@@ -92,9 +92,15 @@ impl From<&mantra_fit::AnyFitResult> for NullFit {
 
 impl NullFit {
     /// A fit result written by any of the five fitters, read by its `latent_structure` tag
-    /// (issue #185).
+    /// (issue #185), or a stage result that is a marginal fit (`docs/fit-pipeline.md`); any other
+    /// stage is refused under its own objective's name (issue #339).
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        Ok(Self::from(&mantra_fit::AnyFitResult::from_json(bytes)?))
+        let fit = mantra_fit::stage::FitDocument::from_json(bytes)?
+            .into_marginal_fit()
+            .map_err(|refused| {
+                mantra_types::MantraError::Validation(refused.describe("the null fit"))
+            })?;
+        Ok(Self::from(&fit))
     }
 
     /// The objective's name as every report carries it.

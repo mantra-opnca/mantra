@@ -133,6 +133,180 @@ pub enum StagePayload {
     StructuredFit(#[schemars(with = "serde_json::Value")] Box<AnyFitResult>),
 }
 
+/// What a stage result's payload is, without the result (issue #339): the one list every reader
+/// that routes a stage result matches on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StageKind {
+    MarginalFit,
+    FirstOrderGaussian,
+    IterativeTwoStage,
+    Saem,
+    ImportanceEvaluation,
+    ImportanceEm,
+    PosteriorSample,
+    SupportDistribution,
+    StructuredFit,
+}
+
+impl StageKind {
+    pub const ALL: [Self; 9] = [
+        Self::MarginalFit,
+        Self::FirstOrderGaussian,
+        Self::IterativeTwoStage,
+        Self::Saem,
+        Self::ImportanceEvaluation,
+        Self::ImportanceEm,
+        Self::PosteriorSample,
+        Self::SupportDistribution,
+        Self::StructuredFit,
+    ];
+
+    /// Whether a stage of this kind is a fit of the marginal integral, single-level or
+    /// structured: the only kind a reader of a marginal fit reads.
+    pub fn is_marginal_integral(self) -> bool {
+        match self {
+            Self::MarginalFit | Self::StructuredFit => true,
+            Self::FirstOrderGaussian
+            | Self::IterativeTwoStage
+            | Self::Saem
+            | Self::ImportanceEvaluation
+            | Self::ImportanceEm
+            | Self::PosteriorSample
+            | Self::SupportDistribution => false,
+        }
+    }
+}
+
+impl StagePayload {
+    pub fn kind(&self) -> StageKind {
+        match self {
+            Self::MarginalFit(_) => StageKind::MarginalFit,
+            Self::FirstOrderGaussian(_) => StageKind::FirstOrderGaussian,
+            Self::IterativeTwoStage(_) => StageKind::IterativeTwoStage,
+            Self::Saem(_) => StageKind::Saem,
+            Self::ImportanceEvaluation(_) => StageKind::ImportanceEvaluation,
+            Self::ImportanceEm(_) => StageKind::ImportanceEm,
+            Self::PosteriorSample(_) => StageKind::PosteriorSample,
+            Self::SupportDistribution(_) => StageKind::SupportDistribution,
+            Self::StructuredFit(_) => StageKind::StructuredFit,
+        }
+    }
+}
+
+/// Why a stage result is not a marginal fit (issue #339): the stage's kind and the objective it
+/// estimates under its own name. Every reader of a marginal fit (the CLI's, a project transfer's,
+/// the score screen's, the run table's, a comparison's, the TUI's) refuses it in these words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotAMarginalFit {
+    pub kind: StageKind,
+    pub objective_name: String,
+}
+
+impl NotAMarginalFit {
+    /// The refusal, for the document `subject` names (a path, `attempt <id>`).
+    pub fn describe(&self, subject: &str) -> String {
+        let objective = &self.objective_name;
+        match self.kind {
+            StageKind::MarginalFit | StageKind::StructuredFit => {
+                format!("{subject} is a {objective} fit of the marginal integral")
+            }
+            StageKind::FirstOrderGaussian => format!(
+                "{subject} is a {objective} stage result: an estimate of that first-order law, \
+                 not of a marginal objective, so a reader of a marginal fit has no marginal \
+                 objective, Laplace diagnostics or marginal uncertainty to read in it; fit a \
+                 marginal objective from it first (`mantra fit-pipeline`, issues #305, #222)"
+            ),
+            StageKind::IterativeTwoStage => format!(
+                "{subject} is an {objective} stage result: a recovery stage's point, never a \
+                 final estimate, with no uncertainty; fit a marginal objective from it first \
+                 (`mantra fit-pipeline`, issue #307)"
+            ),
+            StageKind::ImportanceEvaluation => format!(
+                "{subject} is an {objective} evaluation: a Monte Carlo estimate of the marginal \
+                 likelihood at a point, not a fit, so it has no estimates, Laplace diagnostics or \
+                 uncertainty of its own to read (issue #54)"
+            ),
+            StageKind::Saem => format!(
+                "{subject} is a {objective} stage result: a reference stage's point, scored once \
+                 by its evaluator and never a marginal fit, with no uncertainty of its own; fit a \
+                 marginal objective from it first (`mantra fit-pipeline`), or read its \
+                 information with `mantra information --louis-request` (issue #54)"
+            ),
+            StageKind::ImportanceEm => format!(
+                "{subject} is an {objective} stage result: a Monte Carlo EM stage's point, scored \
+                 by an importance estimate and never a marginal fit, with no uncertainty of its \
+                 own; fit a marginal objective from it first (`mantra fit-pipeline`) (issue #304)"
+            ),
+            StageKind::PosteriorSample => format!(
+                "{subject} is a {objective} posterior sample: draws of a posterior, never a fit, \
+                 so a reader of a marginal fit's estimates and uncertainty (dOFV, SIR, parameter \
+                 draws, the score screen, a transfer) has nothing it is built for; its summaries \
+                 and draws are in the stage result and its artifact, and `mantra simulate \
+                 --posterior-sample` simulates at them (issue #304)"
+            ),
+            StageKind::SupportDistribution => format!(
+                "{subject} is a {objective} support distribution: NPAG's support points and \
+                 weights for the random effects, with no Omega, no Laplace blocks and no \
+                 uncertainty of a marginal fit, so a reader of a marginal fit (diagnostics, dOFV, \
+                 SIR, parameter draws, the score screen, derived metrics, a transfer) has nothing \
+                 it is built for; the support is in the stage result (issue #304)"
+            ),
+        }
+    }
+}
+
+/// A document a reader of a fit is given (issue #339): a fit's estimates (`fit_estimates`, any
+/// latent structure) or a stage result (`fit_stage_result`). The one place the two are told apart.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FitDocument {
+    Fit(Box<AnyFitResult>),
+    Stage(Box<StageResult>),
+}
+
+impl FitDocument {
+    /// Reads a stage result by its `schema_version` (verified against its payload), and anything
+    /// else as a fit's estimates by their `latent_structure` tag.
+    pub fn from_json(bytes: &[u8]) -> Result<Self> {
+        let value: serde_json::Value = serde_json::from_slice(bytes)
+            .map_err(|e| MantraError::Validation(format!("not JSON: {e}")))?;
+        if value
+            .get("schema_version")
+            .and_then(serde_json::Value::as_str)
+            == Some(STAGE_RESULT_SCHEMA)
+        {
+            let stage: StageResult = serde_json::from_value(value).map_err(|e| {
+                MantraError::Validation(format!("not a {STAGE_RESULT_SCHEMA}: {e}"))
+            })?;
+            return Ok(Self::Stage(Box::new(stage.verified()?)));
+        }
+        Ok(Self::Fit(Box::new(AnyFitResult::from_json(bytes)?)))
+    }
+
+    /// The objective the document estimates, by its name: a fit's, or a stage's header's.
+    pub fn objective_name(&self) -> String {
+        match self {
+            Self::Fit(fit) => fit.objective_name(),
+            Self::Stage(stage) => stage.header.objective_name.clone(),
+        }
+    }
+
+    pub fn stage(&self) -> Option<&StageResult> {
+        match self {
+            Self::Fit(_) => None,
+            Self::Stage(stage) => Some(stage),
+        }
+    }
+
+    /// The marginal fit the document is: a fit's estimates, or a stage whose payload is one.
+    pub fn into_marginal_fit(self) -> std::result::Result<AnyFitResult, NotAMarginalFit> {
+        match self {
+            Self::Fit(fit) => Ok(*fit),
+            Self::Stage(stage) => stage.into_marginal_fit(),
+        }
+    }
+}
+
 /// One stage's result: its header and its payload.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -242,6 +416,44 @@ impl StageResult {
         Ok(self)
     }
 
+    /// The marginal fit this stage is, whatever its structure; otherwise why it is not one, under
+    /// the objective its payload estimates (issue #339).
+    pub fn into_marginal_fit(self) -> std::result::Result<AnyFitResult, NotAMarginalFit> {
+        let refused = |kind: StageKind, objective_name: &str| NotAMarginalFit {
+            kind,
+            objective_name: objective_name.to_string(),
+        };
+        match self.payload {
+            StagePayload::MarginalFit(fit) => Ok(AnyFitResult::SingleLevel(fit)),
+            StagePayload::StructuredFit(fit) => Ok(*fit),
+            StagePayload::FirstOrderGaussian(fit) => Err(refused(
+                StageKind::FirstOrderGaussian,
+                &fit.evaluation.declaration.objective_name,
+            )),
+            StagePayload::IterativeTwoStage(_) => Err(refused(
+                StageKind::IterativeTwoStage,
+                crate::iterative_two_stage::ITERATIVE_TWO_STAGE_OBJECTIVE,
+            )),
+            StagePayload::Saem(_) => Err(refused(StageKind::Saem, crate::saem::SAEM_OBJECTIVE)),
+            StagePayload::ImportanceEvaluation(_) => Err(refused(
+                StageKind::ImportanceEvaluation,
+                crate::importance::IMPORTANCE_SAMPLING_OBJECTIVE,
+            )),
+            StagePayload::ImportanceEm(_) => Err(refused(
+                StageKind::ImportanceEm,
+                crate::importance_em::IMPORTANCE_EM_OBJECTIVE,
+            )),
+            StagePayload::PosteriorSample(_) => Err(refused(
+                StageKind::PosteriorSample,
+                crate::posterior_sampling::POSTERIOR_SAMPLING_OBJECTIVE,
+            )),
+            StagePayload::SupportDistribution(_) => Err(refused(
+                StageKind::SupportDistribution,
+                crate::nonparametric::DISCRETE_MIXING_OBJECTIVE,
+            )),
+        }
+    }
+
     /// The single-level marginal fit this stage is, if it is one.
     pub fn marginal_fit(&self) -> Option<&FitResult> {
         match &self.payload {
@@ -261,17 +473,21 @@ impl StageResult {
     pub fn structured_fit(&self) -> Option<&AnyFitResult> {
         match &self.payload {
             StagePayload::StructuredFit(fit) => Some(fit),
-            _ => None,
+            StagePayload::MarginalFit(_)
+            | StagePayload::FirstOrderGaussian(_)
+            | StagePayload::IterativeTwoStage(_)
+            | StagePayload::Saem(_)
+            | StagePayload::ImportanceEvaluation(_)
+            | StagePayload::ImportanceEm(_)
+            | StagePayload::PosteriorSample(_)
+            | StagePayload::SupportDistribution(_) => None,
         }
     }
 
     /// Whether this stage is a fit of the marginal integral, single-level or structured: the only
     /// kind of stage that can be authoritative.
     pub fn is_marginal_integral(&self) -> bool {
-        matches!(
-            self.payload,
-            StagePayload::MarginalFit(_) | StagePayload::StructuredFit(_)
-        )
+        self.payload.kind().is_marginal_integral()
     }
 
     /// The marginal fit this stage is, whatever its structure, as `mantra fit` writes it.
@@ -877,4 +1093,54 @@ pub fn fit_stage_with(
         payload,
         started.elapsed().as_secs_f64(),
     ))
+}
+
+#[cfg(test)]
+mod stage_kind_tests {
+    use super::*;
+
+    /// Every stage kind is either a marginal fit or refused (issue #339): the refusal names the
+    /// document and the objective under its own name, and differs from kind to kind.
+    #[test]
+    fn every_stage_kind_is_read_as_a_fit_or_refused_under_its_objective() {
+        let mut texts = std::collections::BTreeSet::new();
+        for kind in StageKind::ALL {
+            let refused = NotAMarginalFit {
+                kind,
+                objective_name: "SomeObjective".into(),
+            };
+            let text = refused.describe("attempt A");
+            assert!(text.starts_with("attempt A is "), "{text}");
+            assert!(text.contains("SomeObjective"), "{text}");
+            if !kind.is_marginal_integral() {
+                assert!(
+                    texts.insert(text.clone()),
+                    "{kind:?} shares its wording: {text}"
+                );
+                assert!(text.contains(" #"), "{kind:?} cites no issue: {text}");
+            }
+        }
+        assert_eq!(
+            StageKind::ALL
+                .iter()
+                .filter(|kind| kind.is_marginal_integral())
+                .count(),
+            2
+        );
+    }
+
+    /// A document that is not a stage result is read as a fit's estimates, and one whose schema is
+    /// a stage result's but whose bytes are not one is refused, never read as a fit.
+    #[test]
+    fn a_document_is_told_apart_by_its_schema() {
+        let not_json = FitDocument::from_json(b"{").unwrap_err().to_string();
+        assert!(not_json.contains("not JSON"), "{not_json}");
+        let bad_stage = format!("{{\"schema_version\": \"{STAGE_RESULT_SCHEMA}\"}}");
+        let error = FitDocument::from_json(bad_stage.as_bytes())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(STAGE_RESULT_SCHEMA), "{error}");
+        let not_a_fit = FitDocument::from_json(b"{\"latent_structure\": \"unknown\"}");
+        assert!(not_a_fit.is_err());
+    }
 }

@@ -6,6 +6,7 @@ use mantra_api::bundle::{self, RunBundleManifest, RunBundleVerificationReport};
 use mantra_api::data::CanonicalEventDocument;
 use mantra_api::engine::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_SCHEMA};
 use mantra_api::engine::{SimulationReport, SIMULATION_REPORT_SCHEMA};
+use mantra_api::fit::stage::FitDocument;
 use mantra_api::jobs::{job_state, JobFiles, JobState, ProgressTail};
 use mantra_api::model::ModelPackage;
 use mantra_api::project::{self as project, PayloadState, Store};
@@ -361,6 +362,16 @@ fn data_cut(store: &Store, attempt_id: &str) -> Option<DataCut> {
 }
 
 #[derive(Debug)]
+pub struct StageNote {
+    pub objective_name: String,
+    pub kind: mantra_api::fit::stage::StageKind,
+    pub converged: bool,
+    pub terminal_reason: String,
+    /// Why a reader of a marginal fit refuses it, in the words every such reader uses.
+    pub reading: String,
+}
+
+#[derive(Debug)]
 pub struct BundleEntry {
     pub path: PathBuf,
     pub origin: BundleOrigin,
@@ -371,6 +382,8 @@ pub struct BundleEntry {
     pub model: Option<ModelPackage>,
     pub events: Option<CanonicalEventDocument>,
     pub fit: Option<FitSummary>,
+    /// A stage result that is not a marginal fit (issue #339): what it is, never a fit.
+    pub stage: Option<StageNote>,
     pub uncertainty: Option<UncertaintySummary>,
     /// A `simulate` bundle's report.
     pub simulation: Option<SimulationReport>,
@@ -1094,17 +1107,65 @@ fn open_bundle_from(
         let bytes = read(relative)?;
         serde_json::from_slice(&bytes).map_err(|e| format!("parse {relative}: {e}"))
     };
-    let fit = artifact("fit_estimates").and_then(|p| {
-        match read_value(&p)
-            .and_then(|v| serde_json::from_value::<FitSummary>(v).map_err(|e| e.to_string()))
-        {
-            Ok(fit) => Some(fit),
-            Err(e) => {
-                problems.push(e);
-                None
+    // The run's one fit result (issue #339): a fit's estimates read leniently as before, or a
+    // stage result read through the typed reader every fit reader shares. A stage that is a
+    // marginal fit shows as one; any other is a stage note under its own objective's name, never
+    // a fit with an objective it does not have.
+    let mut stage = None;
+    let fit_artifacts = manifest
+        .artifacts
+        .iter()
+        .filter(|a| a.kind == bundle::FIT_ESTIMATES_KIND || a.kind == bundle::FIT_STAGE_RESULT_KIND)
+        .count();
+    let fit = match bundle::the_fit_artifact(&manifest.artifacts, |a| &a.kind, |a| &a.path) {
+        Ok(entry) if entry.kind == bundle::FIT_ESTIMATES_KIND => {
+            match read_value(&entry.path)
+                .and_then(|v| serde_json::from_value::<FitSummary>(v).map_err(|e| e.to_string()))
+            {
+                Ok(fit) => Some(fit),
+                Err(e) => {
+                    problems.push(e);
+                    None
+                }
             }
         }
-    });
+        Ok(entry) => {
+            match read(&entry.path)
+                .and_then(|bytes| FitDocument::from_json(&bytes).map_err(|e| e.to_string()))
+            {
+                Ok(document) => {
+                    let header = document.stage().map(|s| s.header.clone());
+                    match document.into_marginal_fit() {
+                        Ok(fit) => serde_json::to_value(&fit)
+                            .and_then(serde_json::from_value::<FitSummary>)
+                            .map_err(|e| problems.push(format!("{}: {e}", entry.path)))
+                            .ok(),
+                        Err(refused) => {
+                            if let Some(header) = header {
+                                stage = Some(StageNote {
+                                    objective_name: header.objective_name,
+                                    kind: refused.kind,
+                                    converged: header.converged,
+                                    terminal_reason: header.terminal_reason,
+                                    reading: refused.describe(&entry.path),
+                                });
+                            }
+                            None
+                        }
+                    }
+                }
+                Err(e) => {
+                    problems.push(format!("{}: {e}", entry.path));
+                    None
+                }
+            }
+        }
+        Err(why) if fit_artifacts > 1 => {
+            problems.push(format!("the bundle holds {why}"));
+            None
+        }
+        Err(_) => None,
+    };
     let uncertainty = artifact("parameter_uncertainty_report").and_then(|p| match read_value(&p) {
         Ok(value) => Some(UncertaintySummary::from_value(&value)),
         Err(e) => {
@@ -1153,6 +1214,7 @@ fn open_bundle_from(
         model,
         events,
         fit,
+        stage,
         uncertainty,
         simulation,
         diagnostics,

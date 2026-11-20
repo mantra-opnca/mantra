@@ -133,10 +133,20 @@ fn a_bundle_opened_in_the_tui_names_its_objective_failures_and_stage() {
     assert_eq!(evaluation.total_subjects, 3);
     assert_eq!(opened.manifest.failures_count, 1);
 
-    // A stage result is not a fit's estimates: today the TUI shows no fit at all; #344 reads
-    // it through the one fit-or-stage reader and names its objective.
+    // A stage result that is no marginal fit is read through the one fit-or-stage reader (#344):
+    // a stage note under its own objective's name, never a fit with an objective it lacks.
     let opened = bundle(&saem);
     assert!(opened.fit.is_none());
+    let stage = opened.stage.expect("the SAEM stage's note");
+    assert_eq!(stage.objective_name, "StochasticApproximationEm");
+    assert_eq!(stage.kind, mantra_api::fit::stage::StageKind::Saem);
+    assert!(
+        stage
+            .reading
+            .contains("is a StochasticApproximationEm stage result: a reference stage's point"),
+        "{}",
+        stage.reading
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }

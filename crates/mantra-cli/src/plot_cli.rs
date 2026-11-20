@@ -672,7 +672,10 @@ fn diagnostics_of(path: &Path) -> Result<(PopulationDiagnostics, Source)> {
         Ok(source) => source,
         Err(error) => {
             // A fit's bundle without a diagnostics report: its estimates say why (issue #87).
-            if let Some(reason) = unavailable_in_estimates(path, "diagnostics_unavailable") {
+            if let Some(reason) = fit_in_estimates(path).and_then(|fit| {
+                fit.single_level()
+                    .and_then(|r| r.diagnostics_unavailable.clone())
+            }) {
                 bail!("{} has no diagnostics report: {reason}", path.display());
             }
             return Err(error);
@@ -696,11 +699,16 @@ fn residual_kind(kind: &str) -> Result<ResidualKind> {
     })
 }
 
-/// Why a fit's bundle lacks a report, where its estimates record it in `field`.
-fn unavailable_in_estimates(path: &Path, field: &str) -> Option<String> {
-    let fit = read_source(path, &["fit_estimates"], "fit result").ok()?;
-    let value: serde_json::Value = serde_json::from_slice(&fit.bytes).unwrap_or_default();
-    value.get(field)?.as_str().map(str::to_string)
+/// A fit's bundle's estimates, read as the typed fit result (issue #339), for why a report is
+/// missing (issue #323).
+fn fit_in_estimates(path: &Path) -> Option<mantra_api::fit::AnyFitResult> {
+    let fit = read_source(
+        path,
+        &[mantra_api::interop::bundle::FIT_ESTIMATES_KIND],
+        "fit result",
+    )
+    .ok()?;
+    mantra_api::fit::AnyFitResult::from_json(&fit.bytes).ok()
 }
 
 fn uncertainty_of(path: &Path) -> Result<(UncertaintyReport, Source)> {
@@ -712,7 +720,9 @@ fn uncertainty_of(path: &Path) -> Result<(UncertaintyReport, Source)> {
         Ok(source) => source,
         Err(error) => {
             // A fit's bundle whose uncertainty step ended in a named error (issue #323).
-            if let Some(reason) = unavailable_in_estimates(path, "uncertainty_unavailable") {
+            if let Some(reason) = fit_in_estimates(path)
+                .and_then(|fit| fit.uncertainty_unavailable().map(str::to_string))
+            {
                 bail!(
                     "{} has no parameter uncertainty report: {reason}",
                     path.display()

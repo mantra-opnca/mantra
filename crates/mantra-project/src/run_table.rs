@@ -84,34 +84,44 @@ pub fn run_table(store: &Store) -> Result<RunTable, StoreError> {
         let analysis = store.analysis(&attempt.analysis_id)?;
         let (result, result_note) = match &attempt.run_id {
             Some(run_id) if analysis.command == "fit" => match store.run(run_id) {
-                Ok(run) => match run.artifacts.iter().find(|a| a.kind == "fit_estimates") {
-                    Some(entry) => match store.payload_state(&entry.digest) {
+                // The run's one fit result, read as every reader of a fit reads it (issue
+                // #339): a fit of any latent structure, or a stage that is a marginal fit; any
+                // other stage has no row result and says why under its own objective's name.
+                Ok(run) => match mantra_interop::bundle::the_fit_artifact(
+                    &run.artifacts,
+                    |a| &a.kind,
+                    |a| &a.path,
+                ) {
+                    Ok(entry) => match store.payload_state(&entry.digest) {
                         PayloadState::Present => {
                             match store.read_object(&entry.digest).and_then(|bytes| {
-                                serde_json::from_slice::<mantra_fit::FitResult>(&bytes).map_err(
-                                    |e| {
-                                        StoreError::Invalid(format!(
-                                            "{} does not parse: {e}",
-                                            entry.path
-                                        ))
-                                    },
-                                )
+                                mantra_fit::stage::FitDocument::from_json(&bytes).map_err(|e| {
+                                    StoreError::Invalid(format!(
+                                        "{} does not parse: {e}",
+                                        entry.path
+                                    ))
+                                })
                             }) {
-                                Ok(fit) => (
-                                    Some(RunObjective {
-                                        objective_name: fit.population_evaluation.objective_name,
-                                        objective: fit.objective,
-                                        converged: fit.converged,
-                                        stopped_at_noise_floor: fit.stopped_at_noise_floor,
-                                    }),
-                                    None,
-                                ),
+                                Ok(document) => match document.into_marginal_fit() {
+                                    Ok(fit) => (
+                                        Some(RunObjective {
+                                            objective_name: fit.objective_name(),
+                                            objective: fit.objective(),
+                                            converged: fit.converged(),
+                                            stopped_at_noise_floor: fit.stopped_at_noise_floor(),
+                                        }),
+                                        None,
+                                    ),
+                                    Err(refused) => {
+                                        (None, Some(refused.describe("the run's result")))
+                                    }
+                                },
                                 Err(e) => (None, Some(e.to_string())),
                             }
                         }
                         other => (None, Some(format!("{} is {}", entry.path, other.word()))),
                     },
-                    None => (None, Some("the run has no fit_estimates artifact".into())),
+                    Err(why) => (None, Some(format!("the run holds {why}"))),
                 },
                 Err(e) => (None, Some(e.to_string())),
             },

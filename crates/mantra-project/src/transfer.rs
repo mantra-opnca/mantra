@@ -10,7 +10,7 @@ use crate::manifests::ModelRevision;
 use crate::provenance::{Capture, Derivation, TransferSourceStatus};
 use crate::register::{register_model, Recorder};
 use crate::store::{PayloadState, Store, StoreError};
-use mantra_fit::stage::{StagePayload, StageResult};
+use mantra_fit::stage::StageResult;
 use mantra_fit::{AnyFitResult, FitResult};
 use mantra_interop::bundle::RunBundleStatus;
 use mantra_jobs::JobState;
@@ -61,44 +61,12 @@ pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, S
             AnyFitResult::SingleLevel(result) => Ok((*result, digest)),
             other => Err(structured(&other)),
         },
-        SourceFit::Stage(stage) => match stage.payload {
-            StagePayload::MarginalFit(result) => Ok((*result, digest)),
-            StagePayload::StructuredFit(fit) => Err(structured(&fit)),
-            StagePayload::FirstOrderGaussian(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
-                 (issue #305)",
-                stage.header.objective_name
-            ))),
-            StagePayload::IterativeTwoStage(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
-                 (issue #307)",
-                stage.header.objective_name
-            ))),
-            StagePayload::ImportanceEvaluation(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} evaluation, which has no fit estimates (issue #54)",
-                stage.header.objective_name
-            ))),
-            StagePayload::Saem(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
-                 (issue #54)",
-                stage.header.objective_name
-            ))),
-            StagePayload::ImportanceEm(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} stage, which has no marginal fit estimates \
-                 (issue #304)",
-                stage.header.objective_name
-            ))),
-            StagePayload::PosteriorSample(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} posterior sample: draws, never estimates, so it \
-                 has no marginal fit estimates to transfer (issue #304)",
-                stage.header.objective_name
-            ))),
-            StagePayload::SupportDistribution(_) => Err(invalid(format!(
-                "attempt {attempt_id} is a {} support distribution: a discrete distribution of \
-                 the random effects with no Omega, so it has no marginal fit estimates to \
-                 transfer (issue #304)",
-                stage.header.objective_name
-            ))),
+        // Every stage that is not a marginal fit is refused in the words every reader of one
+        // uses (issue #339).
+        SourceFit::Stage(stage) => match stage.into_marginal_fit() {
+            Ok(AnyFitResult::SingleLevel(result)) => Ok((*result, digest)),
+            Ok(other) => Err(structured(&other)),
+            Err(refused) => Err(invalid(refused.describe(&format!("attempt {attempt_id}")))),
         },
     }
 }
@@ -184,11 +152,9 @@ fn source_fit(
         .clone()
         .ok_or_else(|| invalid(format!("attempt {attempt_id} recorded no result")))?;
     let run = store.run(&run_id)?;
-    let estimates = run
-        .artifacts
-        .iter()
-        .find(|a| a.kind == "fit_estimates" || a.kind == "fit_stage_result")
-        .ok_or_else(|| invalid(format!("run {run_id} has no fit_estimates artifact")))?;
+    let estimates =
+        mantra_interop::bundle::the_fit_artifact(&run.artifacts, |a| &a.kind, |a| &a.path)
+            .map_err(|why| invalid(format!("run {run_id} holds {why}")))?;
     if store.payload_state(&estimates.digest) != PayloadState::Present {
         return Err(invalid(format!(
             "{} of run {run_id} is {}",
@@ -202,7 +168,7 @@ fn source_fit(
         .scientific_status
         .and_then(|s| serde_json::to_value(s).ok())
         .and_then(|v| v.as_str().map(String::from));
-    if estimates.kind == "fit_stage_result" {
+    if estimates.kind == mantra_interop::bundle::FIT_STAGE_RESULT_KIND {
         let stage: StageResult = serde_json::from_slice(&bytes)
             .map_err(|e| {
                 invalid(format!(
