@@ -132,10 +132,11 @@ nlmixr2's support less MANTRA's: +2.00e-04 nats. MANTRA's own bound on what any 
 ## Pmetrics (on demand)
 
 Pmetrics's NPAG fits the first layer's data in the same box of `ETA_CL`, the proportional error
-held at 0.1, on its own defaults. Its likelihood is not MANTRA's. Pmetrics's assay error is a
-polynomial in the observation, and its Rust backend (pharmsol) computes it so for every
-nonparametric algorithm: here `sd = 0.1 y`, where MANTRA's is `sd = 0.1 f(eta)`. Each tool
-therefore maximizes a different law. The NumPy oracle scores the three supports under both laws
+held at 0.1, on its own defaults. Pmetrics originated NPAG, and its likelihood is the method's
+definition; MANTRA's departs from it (`docs/nonparametric.md`, "Not Pmetrics's likelihood").
+Pmetrics's assay error is a polynomial in the observation, and its Rust backend (pharmsol) computes
+it so for every nonparametric algorithm: here `sd = 0.1 y`, where MANTRA's is `sd = 0.1 f(eta)`.
+Each tool therefore maximizes a different law. The NumPy oracle scores the three supports under both laws
 and solves each law's NPML on the fine grid. It also computes the largest `D` of each law's
 maximizer over that grid. The renderer fails where:
 - Pmetrics did not converge;

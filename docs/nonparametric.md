@@ -13,6 +13,27 @@ estimated by nonparametric maximum likelihood (Yamada et al. 2021). It is opt-in
 `converged` in the fit sense, and never authoritative in a pipeline. Pmetrics's and nlmixr2's NPAG
 are references for the method; no compatibility with either is claimed.
 
+## Not Pmetrics's likelihood
+
+Pmetrics (LAPKB) originated NPAG, and its implementation defines the method. In it, the residual
+standard deviation is the assay-error polynomial evaluated at the **observation**,
+`sd = gamma (c0 + c1 y + c2 y^2 + c3 y^3)` (pharmsol, Pmetrics's backend, computes it so for every
+nonparametric algorithm). MANTRA's `npag` departs from that definition. It scores every record with
+the package's own residual error, whose variance is a function of the **prediction**, as every other
+MANTRA likelihood is; nlmixr2est's `npag` does the same.
+
+The two are different likelihoods whenever the error depends on the level: proportional, power or
+combined error, or any Pmetrics polynomial with a non-constant term. They coincide only where the
+standard deviation is a constant: an additive error in MANTRA, a constant polynomial in Pmetrics. Under a proportional error:
+- Pmetrics's `sd` is a constant per record;
+- MANTRA's `sd` moves with the support point.
+
+Each tool then maximizes its own law. On the first evidence layer's data
+(`validation/nonparametric`, "Pmetrics"), each support is about two nats better than the other's on
+its own law. The three tools' supports put the same mass at nearly the same locations. A MANTRA
+`npag` result is therefore an NPML of the package's likelihood, not a Pmetrics NPAG estimate, and is
+not to be reported as one.
+
 ## What it computes
 
 - **The fixed grid.** On given points, the weights that maximize `sum_i ln (Psi p)_i` over the
@@ -57,8 +78,10 @@ The initial grid is a prefix of an Owen-scrambled Sobol' sequence (`mantra_engin
 | `probes` | 256 | Sobol' points off the support at which the directional derivative is probed |
 | `bootstrap` | none | `{replicates, seed, mode}`, the mode `fixed_support` or `adaptive` |
 
-The defaults that are not the paper's (initial grid size, subject limit, bootstrap) are decided at
-gate GC.
+The defaults that are not the paper's were decided at gate GC (2026-11-20): 2048 initial points,
+2000 subjects, no bootstrap unless declared. No column-pivoted QR condensation follows the weight
+threshold. In every evidence run, condensation by weight alone kept no more points than subjects
+and the certificate held; QR would only drop nearly dependent columns, whose weights are not unique.
 
 ## The result
 

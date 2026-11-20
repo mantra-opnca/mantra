@@ -114,7 +114,7 @@ difference.
 | NONMEM `EONLY=1` after SAEM | importance evaluation at a fixed point | `importance-sampling` (issue #54) | as above |
 | NONMEM `METHOD=BAYES` | MCMC, Gibbs/Metropolis blocks | `metropolis-gibbs` | NONMEM's block order, priors (`NWPRI`, see #202) and output |
 | NONMEM `METHOD=NUTS` | Hamiltonian Monte Carlo, no-U-turn | `nuts` | its implementation; the algorithm reference is Hoffman and Gelman (2014) and Betancourt (2017), as in Stan |
-| Pmetrics / LAPKB `NPAG` | NPML by primal-dual interior point and adaptive grid (Yamada et al. 2021) | `npag` | support in individual-parameter space, Faure initial grid, assay-error polynomial and its $\gamma$ |
+| Pmetrics / LAPKB `NPAG` | NPML by primal-dual interior point and adaptive grid (Yamada et al. 2021) | `npag` | the likelihood itself: Pmetrics, NPAG's originator, evaluates its assay-error polynomial (and $\gamma$) at the observation, and `npag` evaluates the package's residual error at the prediction, a departure from the method's definition (section 6, `docs/nonparametric.md`); support in individual-parameter space; Faure initial grid |
 | nlmixr2est 7.0.2 `imp`, `impmap` | MCEM, `mapIter = 0` or `1`, mirroring NONMEM's names | `importance-em` | its defaults (`isample = 300`, `df = 0`, automatic scale between `iscaleMin` and `iscaleMax`) |
 | nlmixr2est 7.0.2 `npag` | NPML on a Sobol' grid | `npag` | residual parameters by extended least squares at posterior-mean random effects, not by the marginal likelihood (its `residOptimize` documentation) |
 
@@ -510,7 +510,11 @@ unqualified chain stays in the run's counts. Chains are never selected.
 
 The support points are random-effect vectors $\eta_k$ in a declared box. A subject's likelihood at
 a support point is its observation term with its own covariates applied:
-$\Psi_{ik} = e^{-\mathrm{obs}_i(\eta_k;\,\lambda)}$. For a fixed grid the weights maximize the
+$\Psi_{ik} = e^{-\mathrm{obs}_i(\eta_k;\,\lambda)}$, the package's residual error evaluated at the
+prediction. **This departs from NPAG as its originator defines it.** Pmetrics evaluates the
+assay-error standard deviation at the observation, so for any level-dependent error its $\Psi$ is
+another likelihood. Each tool maximizes its own: `validation/nonparametric` scores the supports under
+both, and `docs/nonparametric.md` states the difference. For a fixed grid the weights maximize the
 concave $\sum_i \log (\Psi p)_i$ over the simplex. NPAG solves the unnormalized form (Yamada et
 al. 2021, Appendix A):
 
@@ -603,8 +607,8 @@ every point in the normalized $L^1$ distance $\sum_d |\Delta_d| / (b_d - a_d)$.
 
 **Initial grid.** A prefix of an Owen-scrambled Sobol' sequence (`mantra_engine::sobol`, at most 20
 effects) in the declared box, where the paper uses Faure points. Both are low-discrepancy and
-nested; the difference is declared. The default size is decided at GC (the paper's Faure sizes
-start at 2129; nlmixr2est's default is $\max(2028, 512q)$).
+nested; the difference is declared. The default size is 2048, decided at GC (the paper's Faure
+sizes start at 2129; nlmixr2est's default is $\max(2028, 512q)$; Pmetrics 3.2.6 starts from 100).
 
 **Failures.** A support point whose evaluation fails numerically for any subject is recorded with
 its reason and is never weighted or expanded: the global search's failed-candidate rule. A subject
@@ -832,8 +836,15 @@ Open, decided from evidence at:
     apply, `nuts` otherwise.
   - No centred NUTS is built. The divergence reason names `nuts.target_acceptance`.
   - Latent retention stays off by default.
-- **GC.** The paper's thresholds as defaults. The initial grid size. QR condensation. The subject
-  limit. The bootstrap defaults.
+- **GC (decided 2026-11-20).**
+  - The paper's thresholds are the defaults.
+  - 2048 initial Sobol' points; a limit of 2000 subjects.
+  - No QR condensation: the weight threshold alone kept no more points than subjects in every run,
+    and the certificate held.
+  - No bootstrap unless declared.
+  - Pmetrics runs on demand from its own R library.
+  - The likelihood difference from Pmetrics is documented as a departure from NPAG's originating
+    definition (section 6), not as an equivalent.
 
 Superseded: the issue's first acceptance item asked for separately bounded implementation issues;
 the owner's decision to build here replaces it. A residual found during the work that is not the
