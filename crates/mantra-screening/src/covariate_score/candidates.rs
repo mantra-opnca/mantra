@@ -191,11 +191,8 @@ pub fn declared_chart(value: &DeclaredValueType) -> CovariateChart {
 
 /// The `p`-quantile of sorted `values`, interpolating linearly between order statistics.
 fn quantile(sorted: &[f64], p: f64) -> f64 {
-    let position = p * (sorted.len() - 1) as f64;
-    let below = position.floor() as usize;
-    let above = position.ceil() as usize;
-    let fraction = position - below as f64;
-    sorted[below] + fraction * (sorted[above] - sorted[below])
+    mantra_types::quantile::quantile_sorted(sorted, p, mantra_types::quantile::QuantileType::Type7)
+        .expect("a non-empty sample and a probability in [0, 1]")
 }
 
 fn median(values: &[f64]) -> f64 {

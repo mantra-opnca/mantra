@@ -787,10 +787,12 @@ pub(crate) fn regularized_field_and_metric_shaped_for<'a>(
 pub(crate) fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
     let mut ordered = values.to_vec();
     ordered.sort_by(f64::total_cmp);
-    let position = probability * (ordered.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
-    ordered[lower] + (position - lower as f64) * (ordered[upper] - ordered[lower])
+    mantra_types::quantile::quantile_sorted(
+        &ordered,
+        probability,
+        mantra_types::quantile::QuantileType::Type7,
+    )
+    .expect("a non-empty sample and a probability in [0, 1]")
 }
 
 pub(crate) fn scale_summary(

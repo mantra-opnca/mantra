@@ -20,9 +20,8 @@ use mantra_types::{MantraError, Result};
 use std::collections::BTreeMap;
 
 fn quantile(sorted: &[f64], p: f64) -> f64 {
-    let position = p * (sorted.len() - 1) as f64;
-    let (lo, hi) = (position.floor() as usize, position.ceil() as usize);
-    sorted[lo] + (position - lo as f64) * (sorted[hi] - sorted[lo])
+    mantra_types::quantile::quantile_sorted(sorted, p, mantra_types::quantile::QuantileType::Type7)
+        .expect("a non-empty sample and a probability in [0, 1]")
 }
 
 impl<'a> Context<'a> {

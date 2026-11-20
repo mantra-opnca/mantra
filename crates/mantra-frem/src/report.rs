@@ -393,9 +393,8 @@ fn link_of(plan: &ExecutableModelPlan, effect: &str) -> FremParameterLink {
 
 /// The quantile of `values` at `p` (linear interpolation between order statistics).
 fn quantile(sorted: &[f64], p: f64) -> f64 {
-    let h = p * (sorted.len() - 1) as f64;
-    let (lo, hi) = (h.floor() as usize, h.ceil() as usize);
-    sorted[lo] + (h - lo as f64) * (sorted[hi] - sorted[lo])
+    mantra_types::quantile::quantile_sorted(sorted, p, mantra_types::quantile::QuantileType::Type7)
+        .expect("a non-empty sample and a probability in [0, 1]")
 }
 
 /// The quantities of a report, in a fixed order, at a coordinate point (see [`evaluate`]).

@@ -14,10 +14,12 @@ use crate::derived_metrics::request::{IntervalMethod, IntervalSpec};
 
 /// Type-7 (linear interpolation) quantile of an already sorted sample.
 pub(crate) fn quantile(sorted: &[f64], probability: f64) -> f64 {
-    let position = probability * (sorted.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
-    sorted[lower] + (position - lower as f64) * (sorted[upper] - sorted[lower])
+    mantra_types::quantile::quantile_sorted(
+        sorted,
+        probability,
+        mantra_types::quantile::QuantileType::Type7,
+    )
+    .expect("a non-empty sample and a probability in [0, 1]")
 }
 
 /// `(mean, sample standard deviation)` of a sample, `None` when it is empty.

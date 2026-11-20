@@ -317,11 +317,8 @@ fn conditioned(
 }
 
 fn quantile(sorted: &[f64], p: f64) -> f64 {
-    let position = p * (sorted.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
-    let weight = position - lower as f64;
-    sorted[lower] * (1.0 - weight) + sorted[upper] * weight
+    mantra_types::quantile::quantile_sorted(sorted, p, mantra_types::quantile::QuantileType::Type7)
+        .expect("a non-empty sample and a probability in [0, 1]")
 }
 
 /// One subject's mode and posterior covariance under one parameter set.
