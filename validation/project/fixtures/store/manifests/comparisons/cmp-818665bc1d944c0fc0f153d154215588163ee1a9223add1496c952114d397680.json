@@ -1,14 +1,14 @@
 {
   "schema_version": "mantra.comparison/v1alpha1",
-  "comparison_id": "cmp:6a4c911b2379279f8fb976e73ba82bf4e36e4f458f03749f5cd608329eeb4fb1",
+  "comparison_id": "cmp:818665bc1d944c0fc0f153d154215588163ee1a9223add1496c952114d397680",
   "reference": "import-20261017-120000-0001",
   "candidates": [
     {
       "attempt_id": "import-20261017-120000-0001",
-      "analysis_id": "an:e6575266a09eed4f6d75db97d79292478bf35acf7374b22d46675c8741fc8d9c",
-      "revision_id": "rev:e70e816e40d070aeec2b896094496a4cbfaad43f741405b1202fa28e26766017",
+      "analysis_id": "an:19dac87a75e034d170dd74bf9d84cc2fde230a85c2ef161a4007bb9e8808ccc5",
+      "revision_id": "rev:3063063a54090bf3f61cccbc21492c5b8490eb0c23278e00e51f16c2297f0070",
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
-      "run_id": "run-run-20261101170310",
+      "run_id": "run-run-20261120220829-39ef",
       "execution_state": "completed",
       "scientific_status": "success",
       "standing": {
@@ -17,10 +17,10 @@
     },
     {
       "attempt_id": "import-20261017-120000-0002",
-      "analysis_id": "an:1f0a9913cb187fa37b4348d4eae056ffa0e1354d6577c1ed5689a570274a127e",
-      "revision_id": "rev:620cf2228c57364eb7ac3a48952346fb2bede24941abfdfde91b4c75564c5f9c",
+      "analysis_id": "an:1aef09f55cc7440bfda2efec7c1e562544d8d345c6f034a6939134df24f914bc",
+      "revision_id": "rev:9648e686305af0e9d4857e8c7789e0d7888773c7169045c5517fdcdaed6c5199",
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
-      "run_id": "run-run-20261101171852",
+      "run_id": "run-run-20261120220831-0444",
       "execution_state": "partial",
       "scientific_status": "partial",
       "standing": {
@@ -42,10 +42,10 @@
     },
     {
       "attempt_id": "import-20261017-120000-0004",
-      "analysis_id": "an:7c872fb26d69adecee64a94d288682544c75f502913f9fa707d128ad3d37c2c5",
-      "revision_id": "rev:87d369e66f74f7e8e46800d674282a71a3c7ec2990ea3e585958b1eafa57df8c",
+      "analysis_id": "an:ec47188a1a8b3249adf621273f1fd17c75cb4c60c6b162fee821d7fe5bc1f3cc",
+      "revision_id": "rev:ec300c62192cd868298b7ef6cc2c85caf0f0569f6bc940e516e93a9abe1593e7",
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
-      "run_id": "run-run-20261101170311",
+      "run_id": "run-run-20261120220832-09eb",
       "execution_state": "completed",
       "scientific_status": "success",
       "standing": {

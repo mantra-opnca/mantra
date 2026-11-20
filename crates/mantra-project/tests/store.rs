@@ -15,6 +15,16 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The golden bundle's own id, read from its manifest: `just validation` rewrites the bundle, and its
+/// id with it, whenever its study moves.
+fn golden_bundle_id() -> String {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/run-bundle/golden_bundle/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    manifest["bundle_id"].as_str().unwrap().to_string()
+}
+
 fn scratch(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mantra-store-{label}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -275,12 +285,12 @@ fn one_byte_tampering_fails_integrity_and_a_materialized_bundle_verifies_before_
     assert_eq!(ingested.attempt.execution.state, JobState::Completed);
     // An ingested bundle keeps its own bundle id, so it materializes byte for byte; the
     // attempt is the import.
-    assert_eq!(ingested.run.bundle_id, "run-20261101170310");
-    assert_eq!(ingested.run.run_id, "run-run-20261101170310");
+    assert_eq!(ingested.run.bundle_id, golden_bundle_id());
+    assert_eq!(ingested.run.run_id, format!("run-{}", golden_bundle_id()));
     assert_eq!(ingested.run.attempt_id, attempt.as_str());
     assert_eq!(
         ingested.attempt.run_id.as_deref(),
-        Some("run-run-20261101170310")
+        Some(format!("run-{}", golden_bundle_id()).as_str())
     );
     let out = dir.join("materialized");
     let manifest = materialize_run(&store, &ingested.run.run_id, &out).unwrap();

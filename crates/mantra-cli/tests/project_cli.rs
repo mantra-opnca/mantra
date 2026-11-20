@@ -19,6 +19,16 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The golden bundle's own id, read from its manifest: `just validation` rewrites the bundle, and its
+/// id with it, whenever its study moves.
+fn golden_bundle_id() -> String {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/run-bundle/golden_bundle/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    manifest["bundle_id"].as_str().unwrap().to_string()
+}
+
 fn scratch(label: &str) -> PathBuf {
     let dir =
         std::env::temp_dir().join(format!("mantra-project-cli-{label}-{}", std::process::id()));
@@ -465,7 +475,7 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
         .unwrap()
         .starts_with("import-"));
     assert_eq!(attempt["execution"]["state"], "completed");
-    assert_eq!(attempt["run_id"], "run-run-20261101170310");
+    assert_eq!(attempt["run_id"], format!("run-{}", golden_bundle_id()));
     assert!(attempt.get("job").is_none());
     let analysis = json(&[
         "project",

@@ -22,6 +22,16 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The golden bundle's own id, read from its manifest: `just validation` rewrites the bundle, and its
+/// id with it, whenever its study moves.
+fn golden_bundle_id() -> String {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/run-bundle/golden_bundle/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    manifest["bundle_id"].as_str().unwrap().to_string()
+}
+
 fn scratch(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "mantra-tui-coverage-views-{label}-{}",
@@ -336,10 +346,11 @@ fn the_qualification_says_why_a_converged_fit_with_a_full_rank_metric_is_not_qua
         "{text}"
     );
     // A run that is not a project run is said to be one, beside the pair it does not change.
-    select(&mut app, "run-20261101170310");
+    let golden_id = golden_bundle_id();
+    select(&mut app, &golden_id);
     let text = inspector_text(&app);
     assert!(
-        text.contains("selected run   run-20261101170310: not a project run"),
+        text.contains(&format!("selected run   {golden_id}: not a project run")),
         "{text}"
     );
     assert!(

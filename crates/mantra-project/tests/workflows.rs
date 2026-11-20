@@ -24,12 +24,26 @@ use std::path::{Path, PathBuf};
 
 const RECORDED_AT: &str = "2026-10-19T13:00:00Z";
 /// The golden fit's run record in the committed store.
-const GOLDEN_RUN: &str = "run-run-20261101170310";
 /// The surface exploration's run record in the committed store: no `fit_estimates`.
 const EXPLORE_RUN: &str = "run-run-20261001035609";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The golden bundle's own id, read from its manifest: `just validation` rewrites the bundle, and its
+/// id with it, whenever its study moves.
+fn golden_bundle_id() -> String {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/run-bundle/golden_bundle/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    manifest["bundle_id"].as_str().unwrap().to_string()
+}
+
+/// The project run the golden bundle becomes.
+fn golden_run_id() -> String {
+    format!("run-{}", golden_bundle_id())
 }
 
 fn scratch(label: &str) -> PathBuf {
@@ -220,6 +234,7 @@ fn an_unmatched_policy_is_named_and_an_unknown_word_is_refused() {
 #[test]
 fn a_transfer_refuses_a_source_that_is_not_a_fits_readable_result() {
     let (dir, store) = committed_copy("transfer-refusals");
+    let golden_run = golden_run_id();
     let base = store.resolve("base").unwrap();
     // A surface exploration is not a fit.
     let error = transfer_error(&store, STORE_IMPORT_ATTEMPT_EXPLORE, &base);
@@ -245,7 +260,7 @@ fn a_transfer_refuses_a_source_that_is_not_a_fits_readable_result() {
             failed_result,
             JobState::Completed,
             Some(RunBundleStatus::Failed),
-            Some(GOLDEN_RUN),
+            Some(golden_run.as_str()),
         ))
         .unwrap();
     let error = transfer_error(&store, failed_result, &base);
@@ -296,7 +311,7 @@ fn a_transfer_refuses_a_source_that_is_not_a_fits_readable_result() {
         "{error}"
     );
     // The golden fit's estimates withheld: the payload is named by its state.
-    let run = store.run(GOLDEN_RUN).unwrap();
+    let run = store.run(&golden_run).unwrap();
     let estimates = run
         .artifacts
         .iter()
@@ -307,7 +322,7 @@ fn a_transfer_refuses_a_source_that_is_not_a_fits_readable_result() {
         .unwrap();
     let error = transfer_error(&store, STORE_IMPORT_ATTEMPT, &base);
     assert!(
-        error.contains(&format!("estimates.json of run {GOLDEN_RUN} is withheld")),
+        error.contains(&format!("estimates.json of run {golden_run} is withheld")),
         "{error}"
     );
     cleanup(&dir);

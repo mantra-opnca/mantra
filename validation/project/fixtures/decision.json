@@ -8,7 +8,7 @@
     "import-20261017-120000-0003",
     "import-20261017-120000-0004"
   ],
-  "comparison": "cmp:6a4c911b2379279f8fb976e73ba82bf4e36e4f458f03749f5cd608329eeb4fb1",
+  "comparison": "cmp:818665bc1d944c0fc0f153d154215588163ee1a9223add1496c952114d397680",
   "counts": {
     "candidates": 4,
     "eligible": 3,
@@ -20,7 +20,7 @@
     "converged under the declared stopping rule",
     "uncertainty report qualified"
   ],
-  "decision_id": "dec:a6519007fd9349fe4f9db543af804ff02e5794647caa7e6c361c0298ea876419",
+  "decision_id": "dec:2a14aee442dc6339824c99deaa6bbe738473e72768a23dbd8fa8977b9979ea12",
   "exclusions": [
     {
       "attempt_id": "import-20261017-120000-0003",

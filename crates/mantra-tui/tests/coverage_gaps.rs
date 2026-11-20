@@ -20,6 +20,16 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The project run that `validation/run-bundle/golden_bundle_b` became in the committed store: `just
+/// validation` rewrites the bundle, and its id with it, whenever its study moves.
+fn golden_bundle_b_run_id() -> String {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/run-bundle/golden_bundle_b/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    format!("run-{}", manifest["bundle_id"].as_str().unwrap())
+}
+
 /// The committed project store (`validation/project/fixtures/store`): only read by the
 /// validation scripts, never rewritten.
 fn committed_store() -> PathBuf {
@@ -584,7 +594,7 @@ fn a_damaged_store_lists_each_run_with_what_did_not_read() {
             .join(report_hex),
     )
     .unwrap();
-    let broken = project_dir.join("manifests/runs/run-run-20261101171852.json");
+    let broken = project_dir.join(format!("manifests/runs/{}.json", golden_bundle_b_run_id()));
     fs::write(&broken, "{ not a run record").unwrap();
 
     let app = App::open(vec![project_dir.clone()], plain());

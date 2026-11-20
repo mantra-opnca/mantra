@@ -29,6 +29,16 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The project run that `validation/run-bundle/golden_bundle_c` became in the committed store: `just
+/// validation` rewrites the bundle, and its id with it, whenever its study moves.
+fn golden_bundle_c_run_id() -> String {
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join("validation/run-bundle/golden_bundle_c/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    format!("run-{}", manifest["bundle_id"].as_str().unwrap())
+}
+
 fn golden() -> PathBuf {
     root().join("validation/run-bundle/golden_bundle")
 }
@@ -530,7 +540,7 @@ fn a_jobs_result_is_named_as_the_jobs_until_it_exists_and_a_run_record_opens_its
         &dir,
         "fit-20261116-120000-0003",
         &fit,
-        json!({"kind": "run_record", "project": store.display().to_string(), "run_id": "run-run-20261101170311"}),
+        json!({"kind": "run_record", "project": store.display().to_string(), "run_id": golden_bundle_c_run_id()}),
         true,
     );
     let show = job(
