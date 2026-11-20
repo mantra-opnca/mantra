@@ -337,6 +337,15 @@
    "risk": "a reader takes it for the analysis-request contract",
    "boundary": "removed",
    "child": 347
+  },
+  {
+   "id": "F20",
+   "title": "Occasion schedule report reads the source graph",
+   "classification": "proven specialized path (retained with reason)",
+   "evidence": "mantra-engine occasions::build_occasion_schedule_report(&ScientificModel), called by `mantra occasions`; every other production read of ScientificModel outside mantra-model and mantra-authoring is a fitted model carried in a result",
+   "risk": "a compile-time rewrite of the occasion rule would not reach the report",
+   "boundary": "retained: it reads only the occasion rule (keys, triggers, sharing), which compilation does not rewrite",
+   "child": null
   }
  ],
  "intentional_duplication": [
@@ -615,5 +624,116 @@
   325,
   326,
   330
+ ],
+ "plan": [
+  {
+   "order": 1,
+   "item": "Artifact lineage test",
+   "issue": 339,
+   "tier": "G3-critical",
+   "byte_identical": "adds tests only",
+   "validation": "cargo test (mantra-cli, mantra-tui)",
+   "depends_on": [],
+   "status": "open"
+  },
+  {
+   "order": 2,
+   "item": "Objective identity and generated objective lists",
+   "issue": 343,
+   "tier": "G3-critical",
+   "byte_identical": "yes, except the comparison/TUI AGQ label (stated evidence move)",
+   "validation": "golden validate_population_objective matrix; schema_cli; just validation",
+   "depends_on": [],
+   "status": "open"
+  },
+  {
+   "order": 3,
+   "item": "One fit and stage-result document reader",
+   "issue": 344,
+   "tier": "G3-critical",
+   "byte_identical": "wire and evidence yes; refusal wording unified",
+   "validation": "StageKind refusal tests; lineage test; just validation",
+   "depends_on": [
+    343
+   ],
+   "status": "open"
+  },
+  {
+   "order": 4,
+   "item": "Structured result tail, non-convergence line, denominator conservation",
+   "issue": 345,
+   "tier": "G3-critical",
+   "byte_identical": "yes",
+   "validation": "just check-heavy; just validation",
+   "depends_on": [
+    344
+   ],
+   "status": "open"
+  },
+  {
+   "order": 5,
+   "item": "'N of 0 subjects' denominator",
+   "issue": 349,
+   "tier": "G1 defect",
+   "byte_identical": "no: the diagnostic line moves where it applies",
+   "validation": "all-failed and partly failed tests; drift gate",
+   "depends_on": [
+    345
+   ],
+   "status": "open"
+  },
+  {
+   "order": 6,
+   "item": "One conditional-Hessian audit verdict",
+   "issue": 346,
+   "tier": "G3-critical",
+   "byte_identical": "part a yes; part b where every block is positive definite",
+   "validation": "verdict unit tests; design evidence through the drift gate",
+   "depends_on": [],
+   "status": "open"
+  },
+  {
+   "order": 7,
+   "item": "Exhaustive routing and mirror gates; AnalysisRequest removed",
+   "issue": 347,
+   "tier": "later hardening",
+   "byte_identical": "yes",
+   "validation": "census --check allowlist; subcommand and catalog tests",
+   "depends_on": [
+    343,
+    344
+   ],
+   "status": "open"
+  },
+  {
+   "order": 8,
+   "item": "Numerical primitives held by their owners",
+   "issue": 348,
+   "tier": "later hardening",
+   "byte_identical": "part a yes; part b measured per item",
+   "validation": "just validation per item; execution-invariance",
+   "depends_on": [],
+   "status": "open"
+  },
+  {
+   "order": 9,
+   "item": "Package-level data_bindings retained",
+   "issue": null,
+   "tier": "no change",
+   "byte_identical": "n/a",
+   "validation": "recorded for the next grammar version (F18)",
+   "depends_on": [],
+   "status": "decided"
+  },
+  {
+   "order": 10,
+   "item": "Failure-denominator wire names kept",
+   "issue": 345,
+   "tier": "no change",
+   "byte_identical": "n/a",
+   "validation": "conservation tests instead of renames (F11)",
+   "depends_on": [],
+   "status": "decided"
+  }
  ]
 }

@@ -44,6 +44,14 @@
   "write": true
  },
  {
+  "script": "render_code_harmonization.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/code_harmonization/reports/inventory.json"
+  ]
+ },
+ {
   "script": "render_commutability.py",
   "args": [],
   "write": true
