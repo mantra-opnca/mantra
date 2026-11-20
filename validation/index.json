@@ -72,6 +72,12 @@
     "runs": "`just check` (`crates/mantra-engine/tests/clocks_literal_time.rs` and the Rosenbrock tests in `ode.rs`)"
   },
   {
+    "dir": "code_harmonization",
+    "evidence": "The code-harmonization census (issue #339): the owner of each cross-cutting contract, every match over a catalog enum with its wildcard arms, objective names written as literals, schema identifiers held twice, the repo map and change fan-out per issue, with the hand-written classification (findings, intentional duplication, artifact lineage, allowlists with reasons) the census is held to. `docs/code-harmonization-g3.md` is the report.",
+    "tier": "on demand",
+    "runs": "`just check` runs the census's `--check` (catalog wildcards, objective literals, schema constants, repo map); the revision-stamped inventory on demand (`just code-harmonization-census`)"
+  },
+  {
     "dir": "commutability",
     "evidence": "MANTRA-PharmPy bidirectional model-object adapter (issue #7, G0 commutability exit criterion 6): the G0 model catalog (analytical PK library, `generic_ode`, residual registry, Omega structures) translated to PharmPy model objects and back, with the commutability report.",
     "tier": "every commit",

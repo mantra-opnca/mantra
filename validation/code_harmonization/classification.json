@@ -1,0 +1,619 @@
+{
+ "schema_version": "mantra.code-harmonization-classification/v1alpha1",
+ "issue": 339,
+ "contract_families": [
+  {
+   "id": "wire-identity",
+   "family": "Core types and wire identity",
+   "defining": "mantra-types (ids, units, status, execution policy, errors); mantra-model (canonical hashing: ModelPackage::semantic_hash, scientific_model_semantic_hash; migrations v1alpha1-4 -> v1alpha5)",
+   "defining_types": [
+    "SemanticId",
+    "ExecutionPolicy",
+    "MantraError",
+    "ModelPackage"
+   ],
+   "serialization_owner": "each type's crate through serde + schemars; `mantra schema` writes schemas/*.json",
+   "validation_owner": "schema_cli.rs (committed schemas byte for byte), just schemas-check, semantic_hash_golden",
+   "mirrors": "schema identifiers as string constants: one per identifier except mantra.run-bundle/v1alpha1 (F17)",
+   "drift_gate": "schema_cli.rs byte test; semantic_hash_golden; census --check on duplicate schema constants",
+   "duplication": "none intentional"
+  },
+  {
+   "id": "data-records",
+   "family": "Typed data and record states",
+   "defining": "mantra-data (EventDocument, DataBindingProfile, binding, replication); mantra-engine::PredictionRecordState (Observed, Censored, Aggregate, Missing, Excluded)",
+   "defining_types": [
+    "DataBindingProfile",
+    "PredictionRecordState",
+    "CensoringLimits"
+   ],
+   "serialization_owner": "mantra-data (events/binding documents); mantra-engine (prediction records)",
+   "validation_owner": "mantra-data tests; information dispatch_and_refusals; validation/error-handling, validation/events",
+   "mirrors": "PredictionRecordState wildcard arms in engine and predictive-check (F09); mantra-model's vestigial package-level DataBindingProfile, never populated in 450 committed model files (F18)",
+   "drift_gate": "census --check (no unreasoned wildcard over PredictionRecordState); artifact lineage test",
+   "duplication": "mantra-model's DataBindingProfile is a grammar field of v1alpha5, kept until the next grammar version (F18)"
+  },
+  {
+   "id": "model-plan",
+   "family": "Model grammar and compiled plan",
+   "defining": "mantra-model (v1alpha5 grammar, compiler, ExecutableModelPlan, held parameters, parameter relations, prior factors); mantra-authoring (operation vocabulary)",
+   "defining_types": [
+    "ExecutableModelPlan",
+    "HeldParameters",
+    "TransformOperation"
+   ],
+   "serialization_owner": "mantra-model",
+   "validation_owner": "mantra-model tests, semantic_hash_golden, validation/model_ir and the per-feature layers",
+   "mirrors": "the PharmPy adapter's capability list (inspected through its certificate gate only); mantra_model::AnalysisRequest, an unused bootstrap placeholder (F19)",
+   "drift_gate": "semantic_hash_golden; adapter-check on demand",
+   "duplication": "none intentional"
+  },
+  {
+   "id": "execution-policy",
+   "family": "Execution and numerical policy",
+   "defining": "mantra-exec (scope/map/map_outer, reduce::Accumulator, backend); mantra-types::NumericalMode/ExecutionPolicy; mantra-model::RuntimePolicy; mantra-engine::rng::KeyedRng",
+   "defining_types": [
+    "RuntimePolicy",
+    "NumericalMode",
+    "Accumulator",
+    "KeyedRng"
+   ],
+   "serialization_owner": "mantra-model (RuntimePolicy), mantra-types (ExecutionPolicy)",
+   "validation_owner": "check_execution_layer.py; just execution-invariance; stochastic_parallel_invariance.rs",
+   "mirrors": "a bootstrap index computed with `% n` in mantra-explore (F16)",
+   "drift_gate": "check_execution_layer.py (rayon only in mantra-exec); invariance smokes",
+   "duplication": "none intentional"
+  },
+  {
+   "id": "objective-information",
+   "family": "Objective and information contracts",
+   "defining": "mantra-model::quadrature (MarginalApproximation, ApproximationKind, objective-name constants); mantra-information (InformationKind, closures, block_evaluations); mantra-fit::first_order::PopulationObjective",
+   "defining_types": [
+    "MarginalApproximation",
+    "ApproximationKind",
+    "InformationKind",
+    "PopulationObjective",
+    "BlockEvaluation"
+   ],
+   "serialization_owner": "mantra-model (approximation), mantra-fit (objective), mantra-information (information reports)",
+   "validation_owner": "validation/agq, validation/lower_laplace, validation/first_order_recovery, block_evaluation_census.py",
+   "mirrors": "objective names built in six places (F02) and 27 literals (F01); the conditional-Hessian audit rule in design information (F07)",
+   "drift_gate": "census --check (objective literals, catalog wildcards); validate_population_objective golden matrix (#343)",
+   "duplication": "each objective's algorithm is distinct by design (never relabelled LaplaceContinuous)"
+  },
+  {
+   "id": "geometry-linalg",
+   "family": "Geometry and linear algebra",
+   "defining": "mantra-manifolds (charts, Jacobi eigen, transports); mantra-model::cholesky and factor_with_damping_floor; mantra-engine::prior_whitening; mantra-information::moving_basis; mantra-fit::chart_units, metric_spectrum",
+   "defining_types": [
+    "CovarianceChart",
+    "PriorWhitening",
+    "MovingBasis",
+    "MetricSpectrum"
+   ],
+   "serialization_owner": "mantra-fit (metric spectrum record), mantra-geometry (reports)",
+   "validation_owner": "validation/positive_definiteness, validation/omega_conditioning, manifolds tests",
+   "mirrors": "inverse-from-Cholesky copies, nalgebra Cholesky and eigen beside the owners (F14, F15)",
+   "drift_gate": "#348 moves each to its owner; the drift gate shows any numerical move",
+   "duplication": "mantra-reference keeps independent copies by rule"
+  },
+  {
+   "id": "estimation-stage",
+   "family": "Estimation and stage protocol",
+   "defining": "mantra-fit (catalog, FitRunContext, any_fit, stage.rs StageResult/StagePayload, pipeline, expectation_maximization, finalize); mantra_model::estimate_transfer",
+   "defining_types": [
+    "OptimizerKind",
+    "FitConfig",
+    "AnyFitResult",
+    "StageResult",
+    "StagePayload",
+    "FitResult"
+   ],
+   "serialization_owner": "mantra-fit",
+   "validation_owner": "catalog tests, require_accounted_for, structured_optimizers.rs, validation/fit_pipeline",
+   "mirrors": "three StagePayload refusal tables and bypassing readers (F04); structured result tails (F05); EM decomposition block (F05)",
+   "drift_gate": "census --check; FitDocument/NotAMarginalFit tests (#344); artifact lineage test",
+   "duplication": "per-structure fitters are specialized paths with a common entry (any_fit) and tail (#345)"
+  },
+  {
+   "id": "analyses",
+   "family": "Higher-level analyses",
+   "defining": "mantra-design, mantra-explore, mantra-identifiability, mantra-screening, mantra-frem, mantra-causal-er, mantra-predictive-check",
+   "defining_types": [
+    "ExplorationReport"
+   ],
+   "serialization_owner": "each crate's report type",
+   "validation_owner": "validation/design_*, surface_exploration, identifiability, model_screening, frem, causal_er, vpc",
+   "mirrors": "Type-7 quantile copies (F13); failure-denominator types under different names (F11); screening's own record_uncertainty_for (F10)",
+   "drift_gate": "conservation tests (#345); census --check on AnyFitResult routing",
+   "duplication": "each analysis's estimand is its own"
+  },
+  {
+   "id": "surfaces",
+   "family": "User and orchestration surfaces",
+   "defining": "mantra-cli (command_spec, Frontend, bundle writing), bindings/r (generated), mantra-project, mantra-jobs, mantra-tui, mantra-sites",
+   "defining_types": [
+    "RunBundleManifest"
+   ],
+   "serialization_owner": "mantra-cli (command_spec), mantra-interop (bundle manifest), mantra-project (manifests)",
+   "validation_owner": "check-r (generate-commands.R --check), r-cli-parity, tui tests",
+   "mirrors": "hand-kept CLI objective lists (F03); FREM_COMMANDS/MODEL_EVENT_COMMANDS (F12); the TUI's FitResult mirror (F04) and command table (F12)",
+   "drift_gate": "generated objective lists (#343); subcommand tests (#347)",
+   "duplication": "none intentional"
+  },
+  {
+   "id": "presentation-interop",
+   "family": "Presentation and interoperability",
+   "defining": "mantra-plot-spec (spec and themes), mantra-plot (builders), mantra-plot-render, mantra-interop (bundles, rebinding)",
+   "defining_types": [
+    "PlotSpec"
+   ],
+   "serialization_owner": "mantra-plot-spec, mantra-interop",
+   "validation_owner": "validation/plotting, validation/plotsets, interop tests",
+   "mirrors": "uncertainty_unavailable read untyped in plot_cli (F04)",
+   "drift_gate": "typed reader (#344)",
+   "duplication": "none intentional"
+  },
+  {
+   "id": "evidence",
+   "family": "Independent evidence",
+   "defining": "mantra-reference (oracles), crates/*/tests, validation/ generators and verifiers",
+   "defining_types": [],
+   "serialization_owner": "each study's report",
+   "validation_owner": "just validation drift gate, check-renders, evidence tiers, provenance",
+   "mirrors": "optimizer lists in four validation scripts (study selections; F12)",
+   "drift_gate": "subset-of-catalog assertions (#347)",
+   "duplication": "mantra-reference never calls the production algorithm it checks"
+  }
+ ],
+ "findings": [
+  {
+   "id": "F01",
+   "title": "Objective names written as literals",
+   "classification": "semantic mirror",
+   "evidence": "27 production literals equal to an objective name outside the owning constant (census)",
+   "risk": "a renamed objective is spelled two ways across fit, engine, explore, identifiability, geometry and the TUI",
+   "boundary": "the constants in mantra-model::quadrature and each objective's module",
+   "child": 343
+  },
+  {
+   "id": "F02",
+   "title": "Objective identity derived in six places, three AGQ label formats",
+   "classification": "semantic mirror",
+   "evidence": "any_fit::objective_name, comparison.rs, covariate_score/null.rs, tui open.rs, benchmark run.rs, cli preview.rs, population_prior record.rs",
+   "risk": "comparison eligibility, screening and the TUI disagree on which objective a fit optimized",
+   "boundary": "ApproximationKind::declared_objective_name; PopulationObjective::declared_name",
+   "child": 343
+  },
+  {
+   "id": "F03",
+   "title": "CLI objective lists kept by hand, else-chain fallback",
+   "classification": "semantic mirror",
+   "evidence": "FIT_POPULATION_OBJECTIVES, POPULATION_OBJECTIVES, *_OBJECTIVE_FLAG, population_objective_of's final else is IterativeTwoStageGaussian",
+   "risk": "a new objective flag falls into the ITS branch",
+   "boundary": "PopulationObjectiveChoice::ALL/flag/from_flag",
+   "child": 343
+  },
+  {
+   "id": "F04",
+   "title": "Fit and stage-result documents classified by several readers",
+   "classification": "semantic mirror / mechanical protocol",
+   "evidence": "cli read_any_fit_result, project fit_estimates_of, decomposition_cli; score screen NullFit::from_json bypasses; bundle lookup by name vs kind; prior from-fit bundle branch; TUI lenient FitResult mirror; untyped uncertainty_unavailable",
+   "risk": "a new stage kind is refused in different words, or not refused by name; the TUI shows structured and stage fits as empty",
+   "boundary": "mantra-fit FitDocument/StageKind/NotAMarginalFit; mantra-interop fit_artifact; mantra-cli read_fit_bundle",
+   "child": 344
+  },
+  {
+   "id": "F05",
+   "title": "Structured result tails and EM decomposition repeated",
+   "classification": "mechanical protocol",
+   "evidence": "occasion_fit, group_fit, group_occasion_fit, group_chain_fit tails; saem/fit.rs and iterative_two_stage/fit.rs decomposition",
+   "risk": "a new diagnostic reaches one structure and not the others",
+   "boundary": "mantra-fit finalize.rs helpers",
+   "child": 345
+  },
+  {
+   "id": "F06",
+   "title": "Non-convergence sentence written five times",
+   "classification": "diagnostic wording",
+   "evidence": "finalize.rs and the four structured fitters",
+   "risk": "wording or counting changes reach one fitter",
+   "boundary": "finalize::non_converged_modes_line",
+   "child": 345
+  },
+  {
+   "id": "F07",
+   "title": "Conditional-Hessian audit rule reimplemented",
+   "classification": "diagnostic rule mirror",
+   "evidence": "fit conditional_hessian_audit::audit_blocks (canonical); information laplace_expected.rs (no PD or log-determinant test); saddle_audit/population.rs",
+   "risk": "the same block gets different verdicts by reader",
+   "boundary": "mantra-engine prior_whitened_curvature::BlockAuditVerdict",
+   "child": 346
+  },
+  {
+   "id": "F08",
+   "title": "Non-convergence line reads 'N of 0 subjects'",
+   "classification": "defect",
+   "evidence": "finalize.rs boundary_diagnostics_under: failed subjects never in the denominator",
+   "risk": "a failed population is reported against an empty denominator",
+   "boundary": "the evaluated-plus-failed total",
+   "child": 349
+  },
+  {
+   "id": "F09",
+   "title": "Routing through wildcard arms over catalog enums",
+   "classification": "semantic mirror",
+   "evidence": "32 sites (census): AnyFitResult, OptimizerKind, LatentStructure, PredictionRecordState, InformationKind, GaussianLaw, MarginalApproximation, StagePayload",
+   "risk": "a new variant silently takes an existing branch",
+   "boundary": "exhaustive matches; census --check allowlist with reasons",
+   "child": 347
+  },
+  {
+   "id": "F10",
+   "title": "Screening reimplements record_uncertainty_for",
+   "classification": "specialized path that should share the helper",
+   "evidence": "screening stages/objective.rs ends in unreachable!; any_fit::record_uncertainty_for is the shared one",
+   "risk": "a new structure or clearing rule does not reach screening",
+   "boundary": "any_fit::record_uncertainty_for",
+   "child": 347
+  },
+  {
+   "id": "F11",
+   "title": "Failure-denominator types share a shape under different names",
+   "classification": "mechanical protocol (no-change decision on the wire)",
+   "evidence": "DrawCounts, SirCandidateCounts, causal-er StageCount, design Denominators",
+   "risk": "a conservation rule (requested = succeeded + failed) breaks in one tool",
+   "boundary": "conservation tests per type; wire names kept",
+   "child": 345
+  },
+  {
+   "id": "F12",
+   "title": "Hand-maintained mirrors without a gate",
+   "classification": "semantic mirror",
+   "evidence": "FREM_COMMANDS, MODEL_EVENT_COMMANDS, docs catalog tables, validation-script optimizer lists, TUI command table, CLAUDE.md repo map (mantra-explore missing)",
+   "risk": "a renamed command or new optimizer leaves a stale list",
+   "boundary": "tests and census checks per mirror",
+   "child": 347
+  },
+  {
+   "id": "F13",
+   "title": "Type-7 quantile and shrinkage percentiles reimplemented",
+   "classification": "shared primitive",
+   "evidence": "about eight copies beside mantra_types::quantile; group shrinkage nearest-rank vs occasion linear",
+   "risk": "the same percentile differs by report",
+   "boundary": "mantra_types::quantile (owner decision: Type 7 for both shrinkage reports)",
+   "child": 348
+  },
+  {
+   "id": "F14",
+   "title": "Inverse-from-Cholesky copies",
+   "classification": "shared primitive",
+   "evidence": "engine agq.rs and prior_whitening.rs identical; information agq_closure inverse_spd identical; others differ in rounding",
+   "risk": "a fix to one copy misses the others",
+   "boundary": "mantra_engine::prior_whitening::inverse_from_cholesky",
+   "child": 348
+  },
+  {
+   "id": "F15",
+   "title": "nalgebra Cholesky and eigen beside the owners",
+   "classification": "shared primitive",
+   "evidence": "design, explore, engine variability.rs and prior_whitened_curvature.rs",
+   "risk": "positive definiteness decided by two rules",
+   "boundary": "mantra_model::cholesky (relative pivot); mantra-manifolds Jacobi",
+   "child": 348
+  },
+  {
+   "id": "F16",
+   "title": "erf, normal quantile, logsumexp and bootstrap index copies",
+   "classification": "shared primitive",
+   "evidence": "engine hidden_markov_decoding erf; population_prior bisection quantile; four logsumexp copies; explore sensitivity `% n`",
+   "risk": "edge cases (inf/NaN, tails, modulo bias) differ by site",
+   "boundary": "mantra-model special_functions; engine refined quantile; one logsumexp; mantra_data::replication",
+   "child": 348
+  },
+  {
+   "id": "F17",
+   "title": "Run-bundle schema held by two constants",
+   "classification": "semantic mirror",
+   "evidence": "mantra-interop RUN_BUNDLE_SCHEMA and mantra-project BUNDLE_ADAPTER",
+   "risk": "a bundle version bump leaves the project registrar on the old name",
+   "boundary": "mantra-interop RUN_BUNDLE_SCHEMA",
+   "child": 344
+  },
+  {
+   "id": "F18",
+   "title": "Package-level data_bindings is a vestige",
+   "classification": "proven specialized path (retained with reason)",
+   "evidence": "ModelPackage.data_bindings: Vec<mantra_model::DataBindingProfile>, empty in all 450 committed model files; bindings are mantra-data's separate artifact",
+   "risk": "a reader mistakes the empty grammar field for the binding",
+   "boundary": "retained: removing a v1alpha5 field changes the grammar; recorded for the next grammar version",
+   "child": null
+  },
+  {
+   "id": "F19",
+   "title": "mantra_model::AnalysisRequest is unused",
+   "classification": "dead/superseded path",
+   "evidence": "no reference in crates, schemas, adapters or bindings since 10c8743b (bootstrap)",
+   "risk": "a reader takes it for the analysis-request contract",
+   "boundary": "removed",
+   "child": 347
+  }
+ ],
+ "intentional_duplication": [
+  {
+   "path": "mantra-reference oracles (analytical, ODE, Laplace, EM, SAEM, NPAG, causal-er, model events)",
+   "rule": "never calls the production algorithm it checks; shares types, fixtures and wire contracts only",
+   "test": "mantra-reference depends only on mantra-model and mantra-types; each oracle's comparison test in its validation layer"
+  },
+  {
+   "path": "ObjectiveSupport groups the three Gaussian laws",
+   "rule": "optimizer-side support is one class for the first-order, conditional and prior-moment laws",
+   "test": "PopulationObjective::support() is exhaustive (#343)"
+  },
+  {
+   "path": "per-structure fitters (occasion, group, group-occasion, group-chain)",
+   "rule": "each structure's latent elimination and metric blocks are its own mathematics",
+   "test": "one entry (any_fit) and one result tail (#345); structured_optimizers.rs"
+  },
+  {
+   "path": "dual-number Cholesky and logsumexp (information first_order_marginal, frem report, hidden_markov, distributions mixed)",
+   "rule": "generic over the AD algebra; an f64 owner cannot serve them",
+   "test": "their derivative tests"
+  },
+  {
+   "path": "engine A&S normal CDF in the PDE path",
+   "rule": "documented PDE-only approximation",
+   "test": "its PDE tests"
+  }
+ ],
+ "lineage": [
+  {
+   "source": "model package (v1alpha5)",
+   "representations": "authoring diff -> ExecutableModelPlan -> fitted model in FitResult -> bundle model.json + semantic hash -> project revision -> TUI model view",
+   "at_risk": "compilation notices; held/relation tags",
+   "guard": "semantic_hash_golden; artifact lineage test"
+  },
+  {
+   "source": "events / bound CSV",
+   "representations": "binding report -> canonical events -> PredictionRecordState per record -> diagnostics/VPC records -> bundle",
+   "at_risk": "missing/censored/excluded/aggregate kept apart from observed; doses not predictions",
+   "guard": "artifact lineage test (state counts)"
+  },
+  {
+   "source": "analysis request (FitConfig, approximation, objective, prior)",
+   "representations": "FitResult objective/approximation -> FittedEstimates.objective -> project run table and comparison -> TUI",
+   "at_risk": "objective name and AGQ declaration",
+   "guard": "artifact lineage test (one name at every surface); #343"
+  },
+  {
+   "source": "stage result (non-marginal objectives)",
+   "representations": "StageResult -> bundle fit_stage_result -> project attempt -> readers",
+   "at_risk": "read as a marginal fit",
+   "guard": "FitDocument/NotAMarginalFit (#344); artifact lineage test"
+  },
+  {
+   "source": "failures (subjects, draws, blocks)",
+   "representations": "PopulationEvaluation failed_subjects/failures -> FitResult -> bundle partial state -> project -> TUI",
+   "at_risk": "denominators",
+   "guard": "artifact lineage test; conservation tests (#345)"
+  },
+  {
+   "source": "runtime policy",
+   "representations": "RuntimePolicy -> manifest runtime digest -> project fingerprint",
+   "at_risk": "thread count must not change a result",
+   "guard": "artifact lineage test (1 vs 4 threads); execution-invariance"
+  }
+ ],
+ "wildcard_allowlist": {
+  "crates/mantra-benchmark/src/synthetic.rs::generate::LatentStructure": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-engine/src/hidden_markov_decoding.rs::decode_endpoint::PredictionRecordState": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-engine/src/lib.rs::require_scorable_record::PredictionRecordState": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/any_fit.rs::objective_name::AnyFitResult": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/first_order/objective.rs::validate_population_objective::GaussianLaw": {
+   "sites": 2,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/global_search/mod.rs::probe_config::OptimizerKind": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/global_search/structured.rs::apply_coordinates::LatentStructure": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/global_search/structured.rs::coordinates::LatentStructure": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/global_search/structured.rs::parameter_names::LatentStructure": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/posterior_sampling/fit.rs::fit_in_region::OptimizerKind": {
+   "sites": 2,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/stage.rs::any_fit::StagePayload": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/stage.rs::fit_stage_with::AnyFitResult": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/structured_line_search.rs::of::OptimizerKind": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/structured_line_search.rs::run_structured_line_search::OptimizerKind": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-fit/src/structured_line_search.rs::structure_refusal::OptimizerKind": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-geometry/src/lib.rs::objective_approximation::InformationKind": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-model/src/quadrature.rs::resolve::MarginalApproximation": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-predictive-check/src/binless.rs::stratum::PredictionRecordState": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-predictive-check/src/derived.rs::observed_visit::PredictionRecordState": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-predictive-check/src/records.rs::observed_event_time::PredictionRecordState": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-predictive-check/src/vpc.rs::summarize::PredictionRecordState": {
+   "sites": 2,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-project/src/transfer.rs::fit_estimates_of::AnyFitResult": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-screening/src/stages/objective.rs::compile_fitted::AnyFitResult": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-screening/src/stages/objective.rs::held_out_folds::AnyFitResult": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-screening/src/stages/objective.rs::run::AnyFitResult": {
+   "sites": 4,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  },
+  "crates/mantra-tuning/src/targets.rs::parse::MarginalApproximation": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; decided under #347"
+  }
+ },
+ "objective_literal_allowlist": {
+  "crates/mantra-cli/src/decomposition_cli.rs::load_document::LaplaceContinuous": {
+   "sites": 3,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-engine/src/group_occasion_population.rs::modes_document::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-engine/src/lib.rs::evaluate_population_terms::LaplaceContinuous": {
+   "sites": 4,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-engine/src/occasion_population.rs::evaluate_population_occasion_aware_with_cache::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-explore/src/request.rs::validate_objective_pairing::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-explore/src/run.rs::with_surface_context::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/geometric_uncertainty.rs::approximation_label::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/geometric_uncertainty.rs::provenance::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/group_chain_fit.rs::fit_group_chain_in_region::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/group_fit.rs::fit_group_in_region::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/group_occasion_fit.rs::fit_group_occasion_in_region::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/occasion_fit.rs::fit_occasion_in_region::LaplaceContinuous": {
+   "sites": 2,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/result.rs::observed_uncertainty_provenance::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/simulate_uncertainty.rs::simulate_population_with_parameter_uncertainty::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/trust_region.rs::point_decomposition::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/trust_region.rs::population_prior_record::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-fit/src/uncertainty_pipeline.rs::d_ofv_assessment::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-geometry/src/laplace_adequacy.rs::analyze_laplace_adequacy::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-geometry/src/lib.rs::analyze_geometry::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-identifiability/src/request.rs::validate_objective_pairing::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  },
+  "crates/mantra-tui/src/open.rs::objective_name::LaplaceContinuous": {
+   "sites": 1,
+   "reason": "baseline at 3484a9e1; read the owning constant under #343"
+  }
+ },
+ "schema_constant_allowlist": {
+  "mantra.run-bundle/v1alpha1": "baseline at 3484a9e1; project's BUNDLE_ADAPTER reads interop's constant under #344"
+ },
+ "not_in_repo_map": {
+  "mantra-explore": "baseline at 3484a9e1; added to CLAUDE.md's repo map under #347"
+ },
+ "fan_out_issues": [
+  87,
+  98,
+  202,
+  225,
+  303,
+  312,
+  314,
+  315,
+  323,
+  325,
+  326,
+  330
+ ]
+}

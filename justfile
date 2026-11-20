@@ -63,6 +63,8 @@ check:
     python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/test_coverage_ratchet.py
     python3 validation/scripts/coverage_ratchet.py . --check-crates
+    python3 validation/scripts/test_code_harmonization_census.py
+    python3 validation/scripts/code_harmonization_census.py . --check
     python3 validation/scripts/run_validation.py . --check-plan
     just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
@@ -136,6 +138,13 @@ coverage:
     python3 validation/scripts/coverage_summary.py . target/llvm-cov/merged.json
     python3 validation/scripts/coverage_ratchet.py .
     python3 validation/scripts/render_coverage.py .
+
+# On demand (issue #339): the code-harmonization census, written to
+# validation/code_harmonization/reports/inventory.json and stamped with the revision it read; the
+# tables of docs/code-harmonization-g3.md render from it. A few seconds. `just check` runs its
+# `--check`, which needs no inventory.
+code-harmonization-census:
+    python3 validation/scripts/code_harmonization_census.py .
 
 # On demand: the hidden-Markov spike's cost table (wall-clock seconds) and its information audit,
 # `validation/hidden_markov_spike/README.md`. Rewrites both reports; about a minute in release.

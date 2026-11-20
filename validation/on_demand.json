@@ -99,6 +99,9 @@
   "categorical-covariates": {
    "class": "core"
   },
+  "code-harmonization-census": {
+   "class": "record"
+  },
   "checkpointed-adjoint-spike": {
    "class": "record"
   },
