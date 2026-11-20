@@ -525,3 +525,25 @@ plan its structure's trust-region fitter, which `rtr` names; the result carries 
 `latent_structure` tag. [`extending-optimizers.md`](extending-optimizers.md) and
 [`extending-parameter-blocks.md`](extending-parameter-blocks.md) say what a new optimizer,
 capability, parameter block or latent structure has to touch.
+
+## Owners of shared contracts (issue #339)
+
+[`code-harmonization-g3.md`](code-harmonization-g3.md) records the owner of each cross-cutting
+contract, the duplicates found against them and what was done with each. The census
+(`validation/scripts/code_harmonization_census.py --check`, in `just check`) keeps the routing and
+mirror rules. The main owners are:
+
+- **Objective identity:** `ApproximationKind::declared_objective_name` and
+  `PopulationObjective::declared_name`, with the flag lists from `PopulationObjectiveChoice`.
+- **Fit documents:** `mantra_fit::stage::FitDocument`, with bundles read by artifact kind.
+- **Structured result tails:** `mantra_fit::finalize`.
+- **Conditional-Hessian verdict:** `mantra_engine::prior_whitened_curvature::BlockAuditVerdict`.
+- **Numerical primitives:**
+  - `mantra_model::cholesky` and `mantra_model::eigen`;
+  - `mantra_engine::prior_whitening::inverse_from_cholesky`;
+  - `mantra_engine::dense`, for nalgebra callers;
+  - `mantra_model::gauss_hermite`;
+  - `mantra_types::quantile` and `mantra_types::math::log_sum_exp`;
+  - `mantra_model::special::erf`;
+  - `mantra_engine::diagnostics::refined_standard_normal_quantile`;
+  - `mantra_data::replication`.

@@ -1168,6 +1168,26 @@ package tests, which compare every R function's report and bundle with the binar
 spec marks `interactive` (`ui`) gets no R function and no parity case; a `project` command that writes a
 store (#288) has an R function but no parity case, since it records an occurrence id and a time, and the
 package's `test-project.R` is where R and the CLI are held to the same project.
+`just check` also runs the code-harmonization census (`validation/scripts/code_harmonization_census.py
+--check`, issue #339, `docs/code-harmonization-g3.md`). It fails on a wildcard arm over a catalog enum
+(`AnyFitResult`, `StagePayload`, `OptimizerKind`, `LatentStructure`, `PredictionRecordState`,
+`InformationKind`, ...) that `validation/code_harmonization/classification.json` does not allowlist with
+a reason; on an objective name written as a literal outside its owning constant; on a schema identifier
+held by two constants; on a crate missing from the repo map above; and on a validation script's
+optimizer list that names something the catalog does not. Its tests hold the hand-kept lists (the TUI
+command list in `docs/tui.md`, the docs' marginal-approximation optimizer rows, `FREM_COMMANDS`) to their
+sources. Each numerical primitive has one owner; reuse it rather than writing another:
+- `mantra_model::cholesky`, with its relative pivot, decides positive definiteness, and
+  `mantra_engine::prior_whitening::inverse_from_cholesky` inverts.
+- `mantra_model::eigen` is the Jacobi eigensolver; `mantra-manifolds` re-exports it.
+- `mantra_engine::dense` serves nalgebra callers.
+- `mantra_model::gauss_hermite` builds every Gauss-Hermite rule.
+- `mantra_types::quantile` gives quantiles (Type 7 by default).
+- `mantra_types::math::log_sum_exp`, `mantra_model::special::erf` and
+  `mantra_engine::diagnostics::refined_standard_normal_quantile` cover their functions.
+- `mantra_data::replication` provides bootstrap indices.
+
+The deliberate copies are listed in the report's intentional-duplication table (issue #348).
 If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
 (`find target/debug -type f | wc -l`; healthy is ~10k files, not millions) and `cargo clean --profile dev`.
 

@@ -125,6 +125,17 @@ objective and every request the first-order fitter would ignore. A loop over
 benchmark excludes the first-order step with its reason (`optimizer_catalog.py`'s
 `objective_exclusions`).
 
+A population objective has one identity (issue #343). Its name comes from its owner:
+`ApproximationKind::declared_objective_name()` for a marginal approximation (the AGQ objective
+names its node count) and `PopulationObjective::declared_name` for the Gaussian laws and the stages,
+wrapped as `map(...)` by `population_prior::map_objective_name` under a prior. Write no literal; the
+census refuses one outside its owning constant. The CLI's `--population-objective` values
+(`FIT_POPULATION_OBJECTIVES`, `POPULATION_OBJECTIVES`) and `population_objective_of` are generated from
+`PopulationObjectiveChoice` (`ALL`, `flag()`, `from_flag()`, `evaluable()`), which matches
+exhaustively. A new objective is therefore one variant there plus its arm in
+`PopulationObjective::support()`. `validate_population_objective` reads its predicates from
+`support()`.
+
 `iterative-two-stage` (issue #307, `docs/iterative-two-stage.md`) runs the
 `IterativeTwoStageGaussian` stage through `fit_iterative_two_stage` or `stage::fit_stage` and
 returns an `IterativeTwoStageFitResult` inside a `StageResult`. It is an episode over the shared

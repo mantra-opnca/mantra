@@ -290,7 +290,7 @@
    "classification": "shared primitive",
    "evidence": "engine agq.rs and prior_whitening.rs identical; information agq_closure inverse_spd identical; others differ in rounding",
    "risk": "a fix to one copy misses the others",
-   "boundary": "mantra_engine::prior_whitening::inverse_from_cholesky",
+   "boundary": "mantra_engine::prior_whitening::inverse_from_cholesky; mantra_model::quadrature::inverse_of_lower",
    "child": 348
   },
   {
@@ -299,7 +299,7 @@
    "classification": "shared primitive",
    "evidence": "design, explore, engine variability.rs and prior_whitened_curvature.rs",
    "risk": "positive definiteness decided by two rules",
-   "boundary": "mantra_model::cholesky (relative pivot); mantra-manifolds Jacobi",
+   "boundary": "mantra_model::cholesky (relative pivot); mantra_model::eigen (Jacobi, moved down from mantra-manifolds, which re-exports it); mantra_engine::dense for nalgebra callers; mantra_model::gauss_hermite for every Gauss-Hermite rule",
    "child": 348
   },
   {
@@ -308,7 +308,7 @@
    "classification": "shared primitive",
    "evidence": "engine hidden_markov_decoding erf; population_prior bisection quantile; four logsumexp copies; explore sensitivity `% n`",
    "risk": "edge cases (inf/NaN, tails, modulo bias) differ by site",
-   "boundary": "mantra-model special_functions; engine refined quantile; one logsumexp; mantra_data::replication",
+   "boundary": "mantra_model::special::erf; mantra_engine::diagnostics::refined_standard_normal_quantile; mantra_types::math::log_sum_exp (NaN in gives NaN, +inf gives +inf, none or all -inf give -inf); mantra_data::replication::bootstrap_indices",
    "child": 348
   },
   {
@@ -373,6 +373,21 @@
    "path": "engine A&S normal CDF in the PDE path",
    "rule": "documented PDE-only approximation",
    "test": "its PDE tests"
+  },
+  {
+   "path": "mantra_model::gauss_hermite's Golub-Welsch eigenproblem on nalgebra's tridiagonal solver",
+   "rule": "the rule has one owner (the variability report's QL routine and the design worlds' copy now read it); moving the owner's own eigensolver to Jacobi would move the last bits of every AGQ and cohort result for no gain in accuracy",
+   "test": "gauss_hermite tests: known nodes, weights summing to one"
+  },
+  {
+   "path": "global_search gage.rs quantile_type7",
+   "rule": "the global-start oracle replays every GAGE update in NumPy's linear quantile, whose arithmetic (p(n-1), its fractional part) this copy matches bit for bit; mantra_types' Type 7 adds one before taking the fraction and could flip a crossover comparison",
+   "test": "the_type_seven_quantile_is_rs; verify_global_start_oracle.py"
+  },
+  {
+   "path": "posterior_sampling nuts.rs two-argument log_sum_exp",
+   "rule": "Stan's ln(e^a + e^b) through ln_1p, the tree-building form NUTS replays; the slice reduction mantra_types::math::log_sum_exp is a different expression",
+   "test": "the NUTS sampler tests and validation/posterior_stan on demand"
   }
  ],
  "lineage": [
@@ -481,7 +496,7 @@
    "byte_identical": "adds tests only",
    "validation": "cargo test (mantra-cli, mantra-tui)",
    "depends_on": [],
-   "status": "open"
+   "status": "done (127d1c66)"
   },
   {
    "order": 2,
@@ -491,7 +506,7 @@
    "byte_identical": "yes, except the comparison/TUI AGQ label (stated evidence move)",
    "validation": "golden validate_population_objective matrix; schema_cli; just validation",
    "depends_on": [],
-   "status": "open"
+   "status": "done (0ccc9afb, 5c829363)"
   },
   {
    "order": 3,
@@ -503,7 +518,7 @@
    "depends_on": [
     343
    ],
-   "status": "open"
+   "status": "done (5469663d, cc064b95)"
   },
   {
    "order": 4,
@@ -515,7 +530,7 @@
    "depends_on": [
     344
    ],
-   "status": "open"
+   "status": "done (78830cc3)"
   },
   {
    "order": 5,
@@ -527,7 +542,7 @@
    "depends_on": [
     345
    ],
-   "status": "open"
+   "status": "done (0ca8a2cc)"
   },
   {
    "order": 6,
@@ -537,7 +552,7 @@
    "byte_identical": "part a yes; part b where every block is positive definite",
    "validation": "verdict unit tests; design evidence through the drift gate",
    "depends_on": [],
-   "status": "open"
+   "status": "done (6d9c166f)"
   },
   {
    "order": 7,
@@ -550,7 +565,7 @@
     343,
     344
    ],
-   "status": "open"
+   "status": "done (cadce512)"
   },
   {
    "order": 8,
@@ -560,7 +575,7 @@
    "byte_identical": "part a yes; part b measured per item",
    "validation": "just validation per item; execution-invariance",
    "depends_on": [],
-   "status": "open"
+   "status": "done (7fe96d33 to cab994b4)"
   },
   {
    "order": 9,

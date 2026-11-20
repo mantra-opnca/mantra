@@ -169,7 +169,12 @@ naming it and the bundle is `partial` with the failure counted (issue #323). The
 `posterior_draws`, moved out of the stage's result and checked against the digest it records). A
 reader of a marginal fit reads a marginal stage result as its fit (a structured one through
 `mantra uncertainty`, which reads any structure), and refuses a first-order one and a posterior
-sample by name.
+sample by name. There is one such reader (issue #344): `mantra_fit::stage::FitDocument`. It is
+behind the CLI's `read_any_fit_result` and `fitted::read_fit_bundle`, the project's transfer, the
+objective decomposition, the score screen's null fit and the TUI. It refuses every non-marginal
+`StageKind` in one set of words (`NotAMarginalFit::describe`). A bundle's fit is found by artifact
+kind (`FIT_ESTIMATES_KIND`, `FIT_STAGE_RESULT_KIND`; exactly one of them,
+`mantra_interop::bundle::the_fit_artifact`), never by file name.
 
 Each stage's payload carries its own objective decomposition along its own path (issue #225,
 `docs/objective-decomposition.md`); `mantra objective-decomposition` reads a pipeline result at its
