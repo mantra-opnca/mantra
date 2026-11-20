@@ -742,7 +742,7 @@
               "considered": 2,
               "decision": true,
               "kind": "indeterminate",
-              "rationale": "gates [converged]; constraints []; order [bic (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: the rule ranks the fit objective, and these eligible candidates' objectives may not be ranked together: c1 and c2: objective declaration (LaplaceContinuous / AdaptiveGaussHermiteContinuous (n = 3, grid factor lower_cholesky_of_inverse))",
+              "rationale": "gates [converged]; constraints []; order [bic (minimize)]; ties to the first in canonical order. 2 candidates considered, 2 eligible after the gates: the rule ranks the fit objective, and these eligible candidates' objectives may not be ranked together: c1 and c2: objective declaration (LaplaceContinuous / AdaptiveGaussHermiteContinuous (3 nodes per dimension))",
               "reason": "incompatible_objectives",
               "selected": null,
               "stop": "completed",
