@@ -82,7 +82,7 @@
         "eigenvalues": [
           3519.461231426451,
           3.757833511024449,
-          -1.2974359136701875e-14
+          -1.2974359136701872e-14
         ],
         "thresholds": {
           "lambda_max": 3519.461231426451,
@@ -105,7 +105,7 @@
         "weak_dimension": 0,
         "informed_dimension": 2,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": -1.2974359136701875e-14,
+        "smallest_eigenvalue": -1.2974359136701872e-14,
         "symmetry_error": 0.0,
         "psd_tolerance": 3.519461231426451e-7,
         "regularization": 0.0,
@@ -147,7 +147,7 @@
           },
           {
             "index": 2,
-            "eigenvalue": -1.2974359136701875e-14,
+            "eigenvalue": -1.2974359136701872e-14,
             "class": "null",
             "loadings": [
               {

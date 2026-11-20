@@ -626,7 +626,7 @@
         "empirical_sd": 3.8619687897840394e-13,
         "population_sd": 6.343587534575808e-7,
         "mean_individual_shrinkage_percent": 4.730438263322867e-10,
-        "shash_failure": "numerical failure: SHASH trust-region Newton stalled after 29 iterations (chart gradient infinity norm 1.704e-1)"
+        "shash_failure": "numerical failure: SHASH trust-region Newton stalled after 29 iterations (chart gradient infinity norm 5.107e-1)"
       }
     ],
     "epsilon_shrinkage": {
@@ -6235,11 +6235,11 @@
         "typical_value": 0.04704053700666322,
         "omega": 6.343587534575808e-7,
         "intrinsic_riemannian_dispersion": 6.343587534575808e-7,
-        "conventional_integration_cv_percent": 0.00006338548122380945,
+        "conventional_integration_cv_percent": 0.00006340093921238798,
         "conventional_delta_cv_percent": 0.00006343587534575807,
-        "natural_mean": 0.04704053700667271,
-        "natural_variance": 8.890457814381136e-16,
-        "natural_standard_deviation": 2.9816870751943665e-8,
+        "natural_mean": 0.04704053700667269,
+        "natural_variance": 8.894794623071078e-16,
+        "natural_standard_deviation": 2.9824142272781424e-8,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",

@@ -27,22 +27,22 @@
       "bias": 0.004703434018341054,
       "converged": 200,
       "independent_sd": 0.04732888473356919,
-      "mantra_simulated_sd": 0.04895843682595946,
-      "ratio": 0.9667156020895213
+      "mantra_simulated_sd": 0.04895843682298788,
+      "ratio": 0.9667156021481971
     },
     "Ka": {
       "bias": -0.007991121246779795,
       "converged": 200,
       "independent_sd": 0.05651551002501316,
-      "mantra_simulated_sd": 0.05605901587439547,
-      "ratio": 1.0081430996155998
+      "mantra_simulated_sd": 0.05605901584675586,
+      "ratio": 1.0081431001126597
     },
     "V": {
       "bias": -0.005233004498497522,
       "converged": 200,
       "independent_sd": 0.03003872632874519,
-      "mantra_simulated_sd": 0.03264500861701139,
-      "ratio": 0.9201629162104721
+      "mantra_simulated_sd": 0.03264500861974374,
+      "ratio": 0.9201629161334555
     }
   }
 }

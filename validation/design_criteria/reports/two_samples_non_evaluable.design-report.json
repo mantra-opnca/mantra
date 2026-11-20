@@ -210,14 +210,14 @@
       ]
     },
     "status": "not_evaluable",
-    "message": "world local: criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -9.615288417449692e-17 < floor 1e-12",
+    "message": "world local: criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -5.691133610785063e-18 < floor 1e-12",
     "cost": 0.0,
     "fingerprint": "e848349e0be0b95c19033cf502c2e0a60d1bcd3dbb6f489818371f7b3e7bacb8",
     "worlds": [
       {
         "world": "local",
         "value": null,
-        "message": "criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -9.615288417449692e-17 < floor 1e-12",
+        "message": "criterion: the reduced information is numerically rank deficient: lambda_min/lambda_max = -5.691133610785063e-18 < floor 1e-12",
         "terms": []
       }
     ]
@@ -275,10 +275,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 2.08e-7,
+    "search_wall_seconds": 2.5e-7,
     "comparator_wall_seconds": 0.0,
-    "simulation_estimation_wall_seconds": 4.1e-8,
-    "total_wall_seconds": 0.002260417
+    "simulation_estimation_wall_seconds": 0.0,
+    "total_wall_seconds": 0.004082458
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

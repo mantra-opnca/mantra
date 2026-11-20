@@ -82,7 +82,7 @@
       "relative_tolerance": 1e-6,
       "maximum_refinements": 20
     },
-    "threads": 14,
+    "threads": 2,
     "metrics": [
       {
         "resolved": {

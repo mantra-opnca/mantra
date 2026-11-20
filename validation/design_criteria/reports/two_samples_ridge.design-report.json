@@ -210,19 +210,19 @@
       ]
     },
     "status": "evaluable",
-    "value": -58.830289496015396,
+    "value": -58.83028948921948,
     "cost": 0.0,
     "fingerprint": "e848349e0be0b95c19033cf502c2e0a60d1bcd3dbb6f489818371f7b3e7bacb8",
     "worlds": [
       {
         "world": "local",
-        "value": -58.830289496015396,
+        "value": -58.83028948921948,
         "terms": [
           {
             "id": "criterion",
             "criterion": "d_optimality",
             "at": {
-              "value": -58.830289496015396,
+              "value": -58.83028948921948,
               "rank": 11,
               "reduced_labels": [
                 "log_CL",
@@ -383,17 +383,17 @@
                 ]
               ],
               "predicted_se": [
-                54.118180949463984,
-                215.50369162170688,
-                823.8280672738832,
-                999.1389315654967,
-                910.330794441433,
-                242.8613446187399,
-                255.63111357470666,
-                927.5202383654181,
-                946.777167360335,
-                791.4036513554197,
-                968.3111927995534
+                54.11818088480737,
+                215.5036913642378,
+                823.8280662896296,
+                999.1389315616029,
+                910.3307936791281,
+                242.8613443525832,
+                255.63111331014153,
+                927.5202383961474,
+                946.7771662895738,
+                791.4036505443526,
+                968.3111927263739
               ],
               "regularization": "ridge 1e-6 added to every diagonal entry"
             }
@@ -553,7 +553,7 @@
       ],
       [
         "g:s2",
-        0.20407496075495146
+        0.20407495708786882
       ]
     ],
     "boundary": {
@@ -579,21 +579,21 @@
           "gap": 8.0,
           "gap_fraction_of_horizon": 0.3333333333333333,
           "active": false,
-          "closing_derivative": -0.20407496075495146
+          "closing_derivative": -0.20407495708786882
         },
         {
           "label": "horizon_end:s2",
           "gap": 16.0,
           "gap_fraction_of_horizon": 0.6666666666666666,
           "active": false,
-          "closing_derivative": 0.20407496075495146
+          "closing_derivative": 0.20407495708786882
         },
         {
           "label": "spacing:s1..s2",
           "gap": 6.0,
           "gap_fraction_of_horizon": 0.25,
           "active": false,
-          "closing_derivative": -0.2681813501258148
+          "closing_derivative": -0.26818134829227347
         }
       ],
       "active": [],
@@ -608,42 +608,42 @@
       "central_differences": [
         [
           0.01,
-          -0.32130465339372805
+          -0.3213046589221058
         ],
         [
           0.001,
-          -0.33217692867859583
+          -0.3321765182852469
         ],
         [
           0.0001,
-          -0.3322886508957031
+          -0.3322876429745491
         ],
         [
           0.00001,
-          -0.33225365689837355
+          -0.3322563361625915
         ]
       ]
     },
     {
       "at": "baseline",
       "coordinate": "g:s2",
-      "declared": 0.20407496075495146,
+      "declared": 0.20407495708786882,
       "central_differences": [
         [
           0.01,
-          0.20428783483297983
+          0.20428781872318486
         ],
         [
           0.001,
-          0.2040764888778431
+          0.20407648574760628
         ],
         [
           0.0001,
-          0.20407452671437434
+          0.20407427458124514
         ],
         [
           0.00001,
-          0.2040773177706493
+          0.2041007098737187
         ]
       ]
     }
@@ -655,10 +655,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 2.5e-7,
+    "search_wall_seconds": 1.67e-7,
     "comparator_wall_seconds": 0.0,
     "simulation_estimation_wall_seconds": 0.0,
-    "total_wall_seconds": 0.002431667
+    "total_wall_seconds": 0.004178583
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

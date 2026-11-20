@@ -1,12 +1,12 @@
 {
  "windows": {
   "selected_times": {
-   "s1": 0.4000000006375027,
-   "s2": 2.837076018014254,
-   "s3": 6.9999999898074785,
-   "s4": 13.999999996670432
+   "s1": 0.40000000146161335,
+   "s2": 2.8370760237305177,
+   "s3": 6.999999987621569,
+   "s4": 13.99999999708499
   },
-  "selected_value": 44.136919936136714,
+  "selected_value": 44.136919935194,
   "oracle_times": {
    "s1": 0.4,
    "s2": 2.837076138289268,
@@ -14,7 +14,7 @@
    "s4": 14.0
   },
   "oracle_value": 44.13691993853086,
-  "value_gap": 2.394145326434227e-09,
+  "value_gap": 3.33685790110394e-09,
   "feasibility_problems": [],
   "pressing": [
    "window_start:s1",
@@ -25,21 +25,21 @@
   "branches": [
    {
     "id": "all",
-    "best_value": 44.136919936136714,
+    "best_value": 44.136919935194,
     "failure": null
    }
   ],
   "branch_enumeration": "exhaustive: 1 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 1.2027501439249022e-07
+  "max_abs_time_difference": 1.1455875048582698e-07
  },
  "spacing": {
   "selected_times": {
-   "s1": 0.2037286349169788,
-   "s2": 4.203728641774489,
-   "s3": 8.652939403774626,
-   "s4": 17.03707505813281
+   "s1": 0.20372863491947388,
+   "s2": 4.2037286417769835,
+   "s3": 8.652939403717708,
+   "s4": 17.037075058060125
   },
   "selected_value": 44.24500680944236,
   "oracle_times": {
@@ -65,16 +65,16 @@
   "branch_enumeration": "exhaustive: 1 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 1.6345266651285328e-07
+  "max_abs_time_difference": 1.6339574848700522e-07
  },
  "fixed": {
   "selected_times": {
-   "s1": 0.21426154239362213,
+   "s1": 0.21426154239394013,
    "s2": 2.0,
-   "s3": 6.761928195333104,
-   "s4": 17.101078852921315
+   "s3": 6.761928195334708,
+   "s4": 17.101078852923457
   },
-  "selected_value": 44.48911635322001,
+  "selected_value": 44.48911635322002,
   "oracle_times": {
    "s1": 0.214261542840868,
    "s2": 2.0,
@@ -82,30 +82,30 @@
    "s4": 17.101078837098648
   },
   "oracle_value": 44.48911635322,
-  "value_gap": -1.4210854715202004e-14,
+  "value_gap": -2.1316282072803006e-14,
   "feasibility_problems": [],
   "pressing": [],
   "selected_branch": "all",
   "branches": [
    {
     "id": "all",
-    "best_value": 44.48911635322001,
+    "best_value": 44.48911635322002,
     "failure": null
    }
   ],
   "branch_enumeration": "exhaustive: 1 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 1.582266762056861e-08
+  "max_abs_time_difference": 1.5824809906916926e-08
  },
  "optional_over_budget": {
   "selected_times": {
-   "s1": 0.22404578436969375,
-   "s2": 2.7562563573781502,
-   "s3": 7.390734592728336,
-   "s4": 17.093641579210384
+   "s1": 0.2240457843696937,
+   "s2": 2.756256357378147,
+   "s3": 7.390734592728333,
+   "s4": 17.093641579210388
   },
-  "selected_value": 44.74594160684901,
+  "selected_value": 44.745941606849,
   "oracle_times": {
    "s1": 0.22404578397061914,
    "s2": 2.7562563573650736,
@@ -113,7 +113,7 @@
    "s4": 17.093641609773147
   },
   "oracle_value": 44.745941606849,
-  "value_gap": -7.105427357601002e-15,
+  "value_gap": 0.0,
   "feasibility_problems": [],
   "pressing": [],
   "selected_branch": "-s5",
@@ -125,7 +125,7 @@
    },
    {
     "id": "-s5",
-    "best_value": 44.74594160684901,
+    "best_value": 44.745941606849,
     "failure": null
    }
   ],
@@ -139,15 +139,15 @@
    }
   ],
   "cost": 96.0,
-  "max_abs_time_difference": 1.1300270497116571e-07
+  "max_abs_time_difference": 1.1300270763570097e-07
  },
  "optional_within_budget": {
   "selected_times": {
-   "s1": 0.22205370246917655,
-   "s2": 2.374361336399869,
-   "s3": 4.26323419519456,
-   "s4": 14.383402142578497,
-   "s5": 17.572998256794996
+   "s1": 0.22205370247626344,
+   "s2": 2.374361336435573,
+   "s3": 4.263234195522434,
+   "s4": 14.38340214616711,
+   "s5": 17.572998251584213
   },
   "selected_value": 47.992410987705085,
   "oracle_times": {
@@ -170,23 +170,23 @@
    },
    {
     "id": "-s5",
-    "best_value": 44.74594160684901,
+    "best_value": 44.745941606849,
     "failure": null
    }
   ],
   "branch_enumeration": "exhaustive: 2 admissible branches",
   "removed_records": [],
   "cost": 120.0,
-  "max_abs_time_difference": 1.1320464210484715e-07
+  "max_abs_time_difference": 1.0799385918858206e-07
  },
  "disjoint_windows": {
   "selected_times": {
-   "s1": 0.2222127553444463,
-   "s2": 2.8183184343802212,
-   "s3": 7.811666176078779,
+   "s1": 0.22221275534422075,
+   "s2": 2.818318434383467,
+   "s3": 7.811666176091213,
    "s4": 20.000000017879355
   },
-  "selected_value": 44.40350131351964,
+  "selected_value": 44.403501313519655,
   "oracle_times": {
    "s1": 0.2222127528810543,
    "s2": 2.8183184261220835,
@@ -194,7 +194,7 @@
    "s4": 20.0
   },
   "oracle_value": 44.40350131735609,
-  "value_gap": 3.836447604044224e-09,
+  "value_gap": 3.836433393189509e-09,
   "feasibility_problems": [],
   "pressing": [
    "window_start:s4"
@@ -203,19 +203,19 @@
   "branches": [
    {
     "id": "s4@w1",
-    "best_value": 43.884521836394256,
+    "best_value": 43.88452183639426,
     "failure": null
    },
    {
     "id": "s4@w2",
-    "best_value": 44.40350131351964,
+    "best_value": 44.403501313519655,
     "failure": null
    }
   ],
   "branch_enumeration": "exhaustive: 2 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 1.0822767215756812e-07
+  "max_abs_time_difference": 1.0824010665544392e-07
  },
  "grid": {
   "selected_times": {

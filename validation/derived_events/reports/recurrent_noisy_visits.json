@@ -180,7 +180,7 @@
       "observation_noise_purpose": "derived_metric_observation_noise:<variability_draw>:<noise_draw>"
     },
     "quantile_method": "linear_interpolation_type_7",
-    "threads": 14,
+    "threads": 2,
     "metrics": [
       {
         "resolved": {

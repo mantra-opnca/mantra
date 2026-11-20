@@ -24,8 +24,8 @@ joint scipy optimum of two groups' three times each and their weights.
 <!-- allocation:start -->
 | case | floors | relaxed weights (mantra) | relaxed weights (oracle) | max abs. difference | efficient rounding | exchange moves | exact allocation | oracle exact (exhaustive) | integer allocations | relaxation gap |
 |---|---|---|---|---:|---|---:|---|---|---:|---:|
-| `relaxed` | none | early 0.303974, middle 0.488985, late 0.207041 | early 0.303974, middle 0.488985, late 0.207041 | 1.6e-9 | early 9, middle 15, late 6 | 0 | early 9, middle 15, late 6 | early 9, middle 15, late 6 | 496 | 1.14e-03 |
-| `floored` | late >= 8 | early 0.295049, middle 0.438285, late 0.266667 | early 0.295049, middle 0.438285, late 0.266667 | 2.7e-11 | early 9, middle 13, late 8 | 0 | early 9, middle 13, late 8 | early 9, middle 13, late 8 | 276 | 3.66e-04 |
+| `relaxed` | none | early 0.303974, middle 0.488985, late 0.207041 | early 0.303974, middle 0.488985, late 0.207041 | 6.6e-10 | early 9, middle 15, late 6 | 0 | early 9, middle 15, late 6 | early 9, middle 15, late 6 | 496 | 1.14e-03 |
+| `floored` | late >= 8 | early 0.295049, middle 0.438285, late 0.266667 | early 0.295049, middle 0.438285, late 0.266667 | 2.9e-11 | early 9, middle 13, late 8 | 0 | early 9, middle 13, late 8 | early 9, middle 13, late 8 | 276 | 3.66e-04 |
 <!-- allocation:end -->
 
 ![allocation](assets/allocation.png)
@@ -37,9 +37,9 @@ group held at its floor (its KKT sign):
 <!-- equivalence:start -->
 | case | group | at its floor | dPhi/dw_g (mantra) | tr(M(w)^-1 M_g) (oracle) |
 |---|---|---|---:|---:|
-| `relaxed` | early | no | 11.00000003 | 11.00000000 |
+| `relaxed` | early | no | 11.00000001 | 11.00000000 |
 | `relaxed` | middle | no | 10.99999999 | 11.00000000 |
-| `relaxed` | late | no | 10.99999996 | 11.00000000 |
+| `relaxed` | late | no | 11.00000000 | 11.00000000 |
 | `floored` | early | no | 11.43684181 | 11.43684181 |
 | `floored` | middle | no | 11.43684181 | 11.43684181 |
 | `floored` | late | yes | 9.79868503 | 9.79868504 |

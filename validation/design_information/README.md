@@ -40,14 +40,14 @@ The information matrix (every cell) and the D-criterion's derivative in every sa
 <!-- first-order:start -->
 | fixture | variant | coordinates | information: max rel. difference | samples | d ln det F / dt: max rel. difference |
 |---|---|---:|---:|---:|---:|
-| `oral_combined` | `full` | 11 | 2.9e-16 | 11 | 1.5e-14 |
-| `oral_combined` | `block_diagonal` | 11 | 3.9e-16 | 11 | 2.1e-14 |
-| `oral_proportional` | `full` | 10 | 9.4e-16 | 11 | 6.5e-14 |
-| `oral_proportional` | `block_diagonal` | 10 | 3.3e-16 | 11 | 3.5e-14 |
-| `oral_lognormal` | `full` | 10 | 4.5e-16 | 11 | 3.0e-14 |
-| `oral_lognormal` | `block_diagonal` | 10 | 3.3e-16 | 11 | 1.3e-14 |
-| `lmm` | `full` | 6 | 1.2e-15 | 6 | 4.5e-13 |
-| `lmm` | `block_diagonal` | 6 | 1.2e-15 | 6 | 4.5e-13 |
+| `oral_combined` | `full` | 11 | 5.7e-16 | 11 | 2.1e-14 |
+| `oral_combined` | `block_diagonal` | 11 | 5.9e-16 | 11 | 1.9e-14 |
+| `oral_proportional` | `full` | 10 | 9.4e-16 | 11 | 5.8e-14 |
+| `oral_proportional` | `block_diagonal` | 10 | 3.3e-16 | 11 | 1.1e-14 |
+| `oral_lognormal` | `full` | 10 | 4.5e-16 | 11 | 3.3e-14 |
+| `oral_lognormal` | `block_diagonal` | 10 | 3.3e-16 | 11 | 1.4e-14 |
+| `lmm` | `full` | 6 | 1.2e-15 | 6 | 3.1e-13 |
+| `lmm` | `block_diagonal` | 6 | 1.2e-15 | 6 | 3.1e-13 |
 <!-- first-order:end -->
 
 On the linear mixed model the FO law is the exact marginal law: the FO information (both variants)

@@ -52,7 +52,7 @@ times (40 starts; all reach `Φ` within 8.2e-14 of each other).
 | | t₁ | t₂ | t₃ | Φ_D | check |
 |---|---|---|---|---|---|
 | analytical optimum (scipy) | 0.69098 | 2.75855 | 8.48588 | 21.30309393 | |
-| mantra selected | 0.69098 | 2.75855 | 8.48588 | 21.30309393 | max Δt 4.1e-08 pass; ΔΦ 0.0e+00 pass |
+| mantra selected | 0.69098 | 2.75855 | 8.48588 | 21.30309393 | max Δt 4.5e-08 pass; ΔΦ 0.0e+00 pass |
 | best of the 4060-schedule grid comparator (30 points) | 0.774 | 3.097 | 8.516 | 21.263412 | selected − best = 0.0397 pass |
 | baseline | 2.0 | 6.0 | 12.0 | 18.548012 | D-efficiency 0.399 |
 
@@ -70,7 +70,7 @@ pass: max relative difference 2.9e-15.
 
 ### Every start is kept
 
-pass. Selected start 0; 8 of 8 starts agree with it.
+pass. Selected start 2; 8 of 8 starts agree with it.
 The run used 5334 information evaluations
 (0 trials not evaluable).
 
@@ -104,10 +104,10 @@ numbers, contracted with the D-criterion's `G⁻¹`.
 **Independent analytic gradient.** The oracle differentiates the sensitivities symbolically
 (`∂Φ/∂t_j = tr(G⁻¹ ∂G/∂t_j)`, sympy, no differencing). At the non-stationary baseline it is
 (-1.49582, -0.612845, -0.055529); mantra's exact gradient differs by at most
-8.3e-15 (band 1.5e-08): pass. Negative controls: a sign-flipped gradient misses by 3 and a
+1.1e-14 (band 1.5e-08): pass. Negative controls: a sign-flipped gradient misses by 3 and a
 1%-scaled one by 0.015, both outside the band: pass. Central differences of the criterion itself, over moved
 event documents, converge to it (pass: at 1e-5 of the horizon within 4.3e-09). At the selected schedule the gradient is
-3.3e-10, 2.8e-10, 2.0e-12; the oracle's analytic gradient there is
+4.4e-09, -1.8e-09, -4.6e-10; the oracle's analytic gradient there is
 8.3e-09, 2.6e-08, -2.3e-09.
 
 ![gradient step](assets/gradient_step.png)
@@ -136,14 +136,14 @@ supremum rather than an interior optimum (pass; pass).
 
 | case | constraint | gap | gap / horizon | status | closing derivative |
 |---|---|---|---|---|---|
-| oral (K=3) | `horizon_start:slot_1` | 0.691 | 2.88e-02 | interior | -3.3e-10 |
-| oral (K=3) | `horizon_end:slot_1` | 23.31 | 9.71e-01 | interior | +3.3e-10 |
-| oral (K=3) | `horizon_start:slot_2` | 2.759 | 1.15e-01 | interior | -2.757e-10 |
-| oral (K=3) | `horizon_end:slot_2` | 21.24 | 8.85e-01 | interior | +2.757e-10 |
-| oral (K=3) | `horizon_start:slot_3` | 8.486 | 3.54e-01 | interior | -2e-12 |
-| oral (K=3) | `horizon_end:slot_3` | 15.51 | 6.46e-01 | interior | +2e-12 |
-| oral (K=3) | `spacing:slot_1..slot_2` | 2.068 | 8.61e-02 | interior | +2.715e-11 |
-| oral (K=3) | `spacing:slot_2..slot_3` | 5.727 | 2.39e-01 | interior | +1.369e-10 |
+| oral (K=3) | `horizon_start:slot_1` | 0.691 | 2.88e-02 | interior | -4.403e-09 |
+| oral (K=3) | `horizon_end:slot_1` | 23.31 | 9.71e-01 | interior | +4.403e-09 |
+| oral (K=3) | `horizon_start:slot_2` | 2.759 | 1.15e-01 | interior | +1.76e-09 |
+| oral (K=3) | `horizon_end:slot_2` | 21.24 | 8.85e-01 | interior | -1.76e-09 |
+| oral (K=3) | `horizon_start:slot_3` | 8.486 | 3.54e-01 | interior | +4.592e-10 |
+| oral (K=3) | `horizon_end:slot_3` | 15.51 | 6.46e-01 | interior | -4.592e-10 |
+| oral (K=3) | `spacing:slot_1..slot_2` | 2.068 | 8.61e-02 | interior | +3.082e-09 |
+| oral (K=3) | `spacing:slot_2..slot_3` | 5.727 | 2.39e-01 | interior | -6.504e-10 |
 | IV bolus (K=2) | `horizon_start:slot_1` | 6.317e-07 | 2.63e-08 | active | +0.8 |
 | IV bolus (K=2) | `horizon_end:slot_1` | 24 | 1.00e+00 | interior | -0.8 |
 | IV bolus (K=2) | `horizon_start:slot_2` | 5 | 2.08e-01 | interior | -1.053e-08 |
@@ -155,8 +155,8 @@ supremum rather than an interior optimum (pass; pass).
 Every report records `engine_version` 0.1.0, `os` macos, `arch` aarch64, `rustc`
 rustc 1.98.0 (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
 stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
-search 1.15 s, comparator 0.93 s, simulation-estimation
-21.33 s.
+search 1.02 s, comparator 0.82 s, simulation-estimation
+22.41 s.
 
 ## Simulation-estimation
 
@@ -208,9 +208,9 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 
 | schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
 |---|---|---|---|---|
-| baseline | 400 | 0 | 8.1 | 5216 |
-| selected | 400 | 0 | 6.6 | 3651 |
-| reference:analytical_optimum | 400 | 0 | 6.6 | 3651 |
+| baseline | 400 | 0 | 8.5 | 5216 |
+| selected | 400 | 0 | 7.0 | 3651 |
+| reference:analytical_optimum | 400 | 0 | 7.0 | 3651 |
 
 Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
 

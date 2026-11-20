@@ -514,10 +514,10 @@
                 0.33750852813261323,
                 0.42879571704857045,
                 0.5406501599971221,
-                0.2198207013400541,
-                1.1327063963843722,
+                0.21982070134005408,
+                1.1327063963843726,
                 0.4460904598968033,
-                0.678121367851368,
+                0.6781213678513681,
                 0.7957863299049082
               ]
             }
@@ -654,15 +654,15 @@
       ],
       [
         "subject-1:subject-1/2",
-        0.006178944079288123
+        0.006178944079288151
       ],
       [
         "subject-1:subject-1/3",
-        0.3008028261090589
+        0.300802826109059
       ],
       [
         "subject-1:subject-1/4",
-        -0.03580504105989009
+        -0.03580504105989011
       ],
       [
         "subject-1:subject-1/5",
@@ -670,15 +670,15 @@
       ],
       [
         "subject-1:subject-1/6",
-        0.19458743486232968
+        0.19458743486232974
       ],
       [
         "subject-2:subject-2/1",
-        -0.213427943797259
+        -0.21342794379725896
       ],
       [
         "subject-2:subject-2/2",
-        -0.002724762375050078
+        -0.0027247623750500834
       ],
       [
         "subject-3:subject-3/1",
@@ -686,7 +686,7 @@
       ],
       [
         "subject-3:subject-3/2",
-        0.32829004292976666
+        0.32829004292976677
       ],
       [
         "subject-3:subject-3/3",
@@ -716,42 +716,42 @@
           "gap": 1.0,
           "gap_fraction_of_horizon": 0.03333333333333333,
           "active": false,
-          "closing_derivative": -0.006178944079288123
+          "closing_derivative": -0.006178944079288151
         },
         {
           "label": "horizon_end:subject-1/2",
           "gap": 29.0,
           "gap_fraction_of_horizon": 0.9666666666666667,
           "active": false,
-          "closing_derivative": 0.006178944079288123
+          "closing_derivative": 0.006178944079288151
         },
         {
           "label": "horizon_start:subject-1/3",
           "gap": 2.0,
           "gap_fraction_of_horizon": 0.06666666666666667,
           "active": false,
-          "closing_derivative": -0.3008028261090589
+          "closing_derivative": -0.300802826109059
         },
         {
           "label": "horizon_end:subject-1/3",
           "gap": 28.0,
           "gap_fraction_of_horizon": 0.9333333333333333,
           "active": false,
-          "closing_derivative": 0.3008028261090589
+          "closing_derivative": 0.300802826109059
         },
         {
           "label": "horizon_start:subject-1/4",
           "gap": 4.0,
           "gap_fraction_of_horizon": 0.13333333333333333,
           "active": false,
-          "closing_derivative": 0.03580504105989009
+          "closing_derivative": 0.03580504105989011
         },
         {
           "label": "horizon_end:subject-1/4",
           "gap": 26.0,
           "gap_fraction_of_horizon": 0.8666666666666667,
           "active": false,
-          "closing_derivative": -0.03580504105989009
+          "closing_derivative": -0.03580504105989011
         },
         {
           "label": "horizon_start:subject-1/5",
@@ -772,14 +772,14 @@
           "gap": 12.0,
           "gap_fraction_of_horizon": 0.4,
           "active": false,
-          "closing_derivative": -0.19458743486232968
+          "closing_derivative": -0.19458743486232974
         },
         {
           "label": "horizon_end:subject-1/6",
           "gap": 18.0,
           "gap_fraction_of_horizon": 0.6,
           "active": false,
-          "closing_derivative": 0.19458743486232968
+          "closing_derivative": 0.19458743486232974
         },
         {
           "label": "spacing:subject-1/1..subject-1/2",
@@ -793,21 +793,21 @@
           "gap": 1.0,
           "gap_fraction_of_horizon": 0.03333333333333333,
           "active": false,
-          "closing_derivative": -0.14731194101488537
+          "closing_derivative": -0.14731194101488543
         },
         {
           "label": "spacing:subject-1/3..subject-1/4",
           "gap": 2.0,
           "gap_fraction_of_horizon": 0.06666666666666667,
           "active": false,
-          "closing_derivative": 0.16830393358447449
+          "closing_derivative": 0.16830393358447457
         },
         {
           "label": "spacing:subject-1/4..subject-1/5",
           "gap": 4.0,
           "gap_fraction_of_horizon": 0.13333333333333333,
           "active": false,
-          "closing_derivative": 0.010547178073400547
+          "closing_derivative": 0.010547178073400536
         },
         {
           "label": "spacing:subject-1/5..subject-1/6",
@@ -821,35 +821,35 @@
           "gap": 1.0,
           "gap_fraction_of_horizon": 0.03333333333333333,
           "active": false,
-          "closing_derivative": 0.213427943797259
+          "closing_derivative": 0.21342794379725896
         },
         {
           "label": "horizon_end:subject-2/1",
           "gap": 29.0,
           "gap_fraction_of_horizon": 0.9666666666666667,
           "active": false,
-          "closing_derivative": -0.213427943797259
+          "closing_derivative": -0.21342794379725896
         },
         {
           "label": "horizon_start:subject-2/2",
           "gap": 6.0,
           "gap_fraction_of_horizon": 0.2,
           "active": false,
-          "closing_derivative": 0.002724762375050078
+          "closing_derivative": 0.0027247623750500834
         },
         {
           "label": "horizon_end:subject-2/2",
           "gap": 24.0,
           "gap_fraction_of_horizon": 0.8,
           "active": false,
-          "closing_derivative": -0.002724762375050078
+          "closing_derivative": -0.0027247623750500834
         },
         {
           "label": "spacing:subject-2/1..subject-2/2",
           "gap": 5.0,
           "gap_fraction_of_horizon": 0.16666666666666666,
           "active": false,
-          "closing_derivative": -0.10535159071110446
+          "closing_derivative": -0.10535159071110443
         },
         {
           "label": "horizon_start:subject-3/1",
@@ -870,14 +870,14 @@
           "gap": 3.0,
           "gap_fraction_of_horizon": 0.1,
           "active": false,
-          "closing_derivative": -0.32829004292976666
+          "closing_derivative": -0.32829004292976677
         },
         {
           "label": "horizon_end:subject-3/2",
           "gap": 27.0,
           "gap_fraction_of_horizon": 0.9,
           "active": false,
-          "closing_derivative": 0.32829004292976666
+          "closing_derivative": 0.32829004292976677
         },
         {
           "label": "horizon_start:subject-3/3",
@@ -898,14 +898,14 @@
           "gap": 2.75,
           "gap_fraction_of_horizon": 0.09166666666666666,
           "active": false,
-          "closing_derivative": -0.606045547516688
+          "closing_derivative": -0.6060455475166882
         },
         {
           "label": "spacing:subject-3/2..subject-3/3",
           "gap": 21.0,
           "gap_fraction_of_horizon": 0.7,
           "active": false,
-          "closing_derivative": 0.1380372081577506
+          "closing_derivative": 0.13803720815775067
         }
       ],
       "active": [
@@ -924,15 +924,15 @@
       "central_differences": [
         [
           0.01,
-          -0.9760414194655098
+          -0.9760414194655039
         ],
         [
           0.001,
-          -0.9989361927416951
+          -0.9989361927417544
         ],
         [
           0.0001,
-          -0.9991739829645259
+          -0.9991739829651181
         ],
         [
           0.00001,
@@ -943,7 +943,7 @@
     {
       "at": "baseline",
       "coordinate": "subject-1:subject-1/2",
-      "declared": 0.006178944079288123,
+      "declared": 0.006178944079288151,
       "central_differences": [
         [
           0.01,
@@ -959,18 +959,18 @@
         ],
         [
           0.00001,
-          0.006178923648292311
+          0.0061789236542135004
         ]
       ]
     },
     {
       "at": "baseline",
       "coordinate": "subject-1:subject-1/3",
-      "declared": 0.3008028261090589,
+      "declared": 0.300802826109059,
       "central_differences": [
         [
           0.01,
-          0.2982830909594666
+          0.29828309095946065
         ],
         [
           0.001,
@@ -989,7 +989,7 @@
     {
       "at": "baseline",
       "coordinate": "subject-1:subject-1/4",
-      "declared": -0.03580504105989009,
+      "declared": -0.03580504105989011,
       "central_differences": [
         [
           0.01,
@@ -1020,7 +1020,7 @@
         ],
         [
           0.001,
-          -0.0568984278052298
+          -0.05689842780517059
         ],
         [
           0.0001,
@@ -1028,14 +1028,14 @@
         ],
         [
           0.00001,
-          -0.05689939711099138
+          -0.056899397105070186
         ]
       ]
     },
     {
       "at": "baseline",
       "coordinate": "subject-1:subject-1/6",
-      "declared": 0.19458743486232968,
+      "declared": 0.19458743486232974,
       "central_differences": [
         [
           0.01,
@@ -1043,7 +1043,7 @@
         ],
         [
           0.001,
-          0.19458663252744185
+          0.19458663252738262
         ],
         [
           0.0001,
@@ -1051,18 +1051,18 @@
         ],
         [
           0.00001,
-          0.1945874347875076
+          0.1945874347815864
         ]
       ]
     },
     {
       "at": "baseline",
       "coordinate": "subject-2:subject-2/1",
-      "declared": -0.213427943797259,
+      "declared": -0.21342794379725896,
       "central_differences": [
         [
           0.01,
-          -0.2146371402258988
+          -0.21463714022590472
         ],
         [
           0.001,
@@ -1081,15 +1081,15 @@
     {
       "at": "baseline",
       "coordinate": "subject-2:subject-2/2",
-      "declared": -0.002724762375050078,
+      "declared": -0.0027247623750500834,
       "central_differences": [
         [
           0.01,
-          -0.0024571703158630482
+          -0.0024571703158571268
         ],
         [
           0.001,
-          -0.0027220975310863578
+          -0.0027220975311455695
         ],
         [
           0.0001,
@@ -1097,7 +1097,7 @@
         ],
         [
           0.00001,
-          -0.002724762104833189
+          -0.0027247621107543787
         ]
       ]
     },
@@ -1127,11 +1127,11 @@
     {
       "at": "baseline",
       "coordinate": "subject-3:subject-3/2",
-      "declared": 0.32829004292976666,
+      "declared": 0.32829004292976677,
       "central_differences": [
         [
           0.01,
-          0.3315576814148121
+          0.331557681414818
         ],
         [
           0.001,
@@ -1139,7 +1139,7 @@
         ],
         [
           0.0001,
-          0.3282903718435648
+          0.32829037184415694
         ],
         [
           0.00001,
@@ -1162,11 +1162,11 @@
         ],
         [
           0.0001,
-          0.052215627252512796
+          0.05221562725192067
         ],
         [
           0.00001,
-          0.052215626637301206
+          0.05221562663138001
         ]
       ]
     }
@@ -1178,10 +1178,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 2.92e-7,
+    "search_wall_seconds": 2.5e-7,
     "comparator_wall_seconds": 0.0,
-    "simulation_estimation_wall_seconds": 4.2e-8,
-    "total_wall_seconds": 0.005182917
+    "simulation_estimation_wall_seconds": 4.1e-8,
+    "total_wall_seconds": 0.008844334
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

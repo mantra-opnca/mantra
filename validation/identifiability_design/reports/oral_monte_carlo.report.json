@@ -85,14 +85,14 @@
       "state": "locally_identified_at_tested_points",
       "spectrum": {
         "eigenvalues": [
-          2201.9364326853315,
-          346.28044173186703,
-          15.306642572372134
+          2201.936432685333,
+          346.2804417318674,
+          15.30664257237217
         ],
         "thresholds": {
-          "lambda_max": 2201.9364326853315,
-          "null_cutoff": 2.2019364326853316e-7,
-          "weak_cutoff": 0.22019364326853316,
+          "lambda_max": 2201.936432685333,
+          "null_cutoff": 2.201936432685333e-7,
+          "weak_cutoff": 0.2201936432685333,
           "requested": {
             "null": {
               "absolute": 0.0,
@@ -105,58 +105,58 @@
           }
         },
         "numerical_rank": 3,
-        "entropy_effective_rank": 1.5397046012154563,
+        "entropy_effective_rank": 1.5397046012154565,
         "null_dimension": 0,
         "weak_dimension": 0,
         "informed_dimension": 3,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 15.306642572372134,
+        "smallest_eigenvalue": 15.30664257237217,
         "symmetry_error": 0.0,
-        "psd_tolerance": 2.2019364326853316e-7,
+        "psd_tolerance": 2.201936432685333e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 143.85495854327564,
+        "resolved_condition_number": 143.85495854327542,
         "directions": [
           {
             "index": 0,
-            "eigenvalue": 2201.9364326853315,
-            "uncertainty": 800.1505813386984,
+            "eigenvalue": 2201.936432685333,
+            "uncertainty": 800.1505813386992,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_V",
-                "loading": 0.9656954334231428
+                "loading": 0.9656954334231429
               },
               {
                 "parameter": "log_Ka",
-                "loading": -0.25960064686650414
+                "loading": -0.2596006468665042
               }
             ]
           },
           {
             "index": 1,
-            "eigenvalue": 346.28044173186703,
-            "uncertainty": 123.61284811457104,
+            "eigenvalue": 346.2804417318674,
+            "uncertainty": 123.61284811457135,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.9815845055637135
+                "loading": 0.9815845055637137
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 15.306642572372134,
-            "uncertainty": 6.302389882651124,
+            "eigenvalue": 15.30664257237217,
+            "uncertainty": 6.302389882651126,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_V",
-                "loading": 0.25366641199437595
+                "loading": 0.253666411994376
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.9482622669920175
+                "loading": 0.9482622669920177
               }
             ]
           }
@@ -168,19 +168,19 @@
           "dimension": 3,
           "basis": [
             [
-              -0.006311419189124909,
-              0.9656954334231428,
-              -0.25960064686650414
+              -0.006311419189124651,
+              0.9656954334231429,
+              -0.2596006468665042
             ],
             [
-              0.9815845055637135,
-              0.05554890900447822,
-              0.18277356796225283
+              0.9815845055637137,
+              0.05554890900447791,
+              0.18277356796225272
             ],
             [
-              -0.19092413264189317,
-              0.25366641199437595,
-              0.9482622669920175
+              -0.19092413264189295,
+              0.253666411994376,
+              0.9482622669920177
             ]
           ]
         }
@@ -190,7 +190,7 @@
           "parameter": "log_CL",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 0.9999999999999999,
+          "informed": 1.0000000000000002,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -198,7 +198,7 @@
           "parameter": "log_V",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 0.9999999999999999,
+          "informed": 1.0000000000000002,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -206,7 +206,7 @@
           "parameter": "log_Ka",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 1.0,
+          "informed": 1.0000000000000002,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         }

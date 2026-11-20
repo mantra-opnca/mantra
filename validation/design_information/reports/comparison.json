@@ -14,7 +14,7 @@
     "omega_log_cholesky_2_1",
     "omega_log_cholesky_2_2"
    ],
-   "max_relative_difference": 2.858696594176295e-16,
+   "max_relative_difference": 5.71739318835259e-16,
    "dimension": 11
   },
   "oral_combined/block_diagonal": {
@@ -31,7 +31,7 @@
     "omega_log_cholesky_2_1",
     "omega_log_cholesky_2_2"
    ],
-   "max_relative_difference": 3.908495355282462e-16,
+   "max_relative_difference": 5.862743032923693e-16,
    "dimension": 11
   },
   "oral_proportional/full": {
@@ -125,70 +125,70 @@
  },
  "time_derivatives": {
   "oral_combined/full": {
-   "max_relative_difference": 1.541523446488667e-14,
+   "max_relative_difference": 2.149354302069987e-14,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -1.1709108814097209,
+     "mantra_exact": -1.1709108814097222,
      "oracle": -1.1709108814097218,
      "mantra_central_difference_1e-4": -1.1708983239474928,
-     "relative_difference": 7.585363103217557e-16
+     "relative_difference": 3.7926815516087786e-16
     },
     {
      "coordinate": "subject-1:subject-1/2",
-     "mantra_exact": 0.1218319114787152,
+     "mantra_exact": 0.1218319114787151,
      "oracle": 0.12183191147871492,
-     "mantra_central_difference_1e-4": 0.12182915168009363,
-     "relative_difference": 2.2781860088009906e-15
+     "mantra_central_difference_1e-4": 0.12182915167950151,
+     "relative_difference": 1.4808209057206439e-15
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": 0.4385336668567701,
+     "mantra_exact": 0.43853366685677064,
      "oracle": 0.43853366685676903,
-     "mantra_central_difference_1e-4": 0.4385335946075486,
-     "relative_difference": 2.4050875750398925e-15
+     "mantra_central_difference_1e-4": 0.43853359460814073,
+     "relative_difference": 3.6709231408503624e-15
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": -0.138528063391288,
+     "mantra_exact": -0.13852806339128768,
      "oracle": -0.1385280633912877,
-     "mantra_central_difference_1e-4": -0.1385278510663094,
-     "relative_difference": 2.203967371647525e-15
+     "mantra_central_difference_1e-4": -0.13852785106690155,
+     "relative_difference": 2.0036067014977497e-16
     },
     {
      "coordinate": "subject-1:subject-1/5",
-     "mantra_exact": 0.03623531167366796,
+     "mantra_exact": 0.03623531167366812,
      "oracle": 0.03623531167366806,
-     "mantra_central_difference_1e-4": 0.03623528412255439,
-     "relative_difference": 2.680934982140513e-15
+     "mantra_central_difference_1e-4": 0.03623528412196227,
+     "relative_difference": 1.7234582028046154e-15
     },
     {
      "coordinate": "subject-1:subject-1/6",
-     "mantra_exact": 0.17864298738424914,
+     "mantra_exact": 0.17864298738424955,
      "oracle": 0.17864298738424753,
-     "mantra_central_difference_1e-4": 0.1786429993918167,
-     "relative_difference": 9.011399827544694e-15
+     "mantra_central_difference_1e-4": 0.1786429993924088,
+     "relative_difference": 1.1341934265702804e-14
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.10627348448000817,
+     "mantra_exact": -0.10627348448000806,
      "oracle": -0.10627348448000773,
      "mantra_central_difference_1e-4": -0.10627380807726183,
-     "relative_difference": 4.178739523061419e-15
+     "relative_difference": 3.134054642296064e-15
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": 0.06873369967485336,
+     "mantra_exact": 0.0687336996748533,
      "oracle": 0.06873369967485313,
      "mantra_central_difference_1e-4": 0.06873370278626112,
-     "relative_difference": 3.4324122497244273e-15
+     "relative_difference": 2.422879235099596e-15
     },
     {
      "coordinate": "subject-3:subject-3/1",
-     "mantra_exact": -0.28088251306853385,
-     "oracle": -0.2808825130685382,
+     "mantra_exact": -0.2808825130685343,
+     "oracle": -0.28088251306853823,
      "mantra_central_difference_1e-4": -0.2808197761995738,
-     "relative_difference": 1.541523446488667e-14
+     "relative_difference": 1.4031815987268633e-14
     },
     {
      "coordinate": "subject-3:subject-3/2",
@@ -199,385 +199,385 @@
     },
     {
      "coordinate": "subject-3:subject-3/3",
-     "mantra_exact": -0.0066584967694835765,
+     "mantra_exact": -0.006658496769483445,
      "oracle": -0.006658496769483588,
-     "mantra_central_difference_1e-4": -0.006658489898706914,
-     "relative_difference": 1.6934306622369593e-15
+     "mantra_central_difference_1e-4": -0.006658489897522675,
+     "relative_difference": 2.149354302069987e-14
     }
    ]
   },
   "oral_combined/block_diagonal": {
-   "max_relative_difference": 2.1160939324946782e-14,
+   "max_relative_difference": 1.9185918321285087e-14,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.9191999307786884,
-     "oracle": -0.9191999307786887,
+     "mantra_exact": -0.9191999307786879,
+     "oracle": -0.9191999307786884,
      "mantra_central_difference_1e-4": -0.9191893210059494,
-     "relative_difference": 2.415629043149829e-16
+     "relative_difference": 6.039072607874575e-16
     },
     {
      "coordinate": "subject-1:subject-1/2",
-     "mantra_exact": 0.04376541509346882,
-     "oracle": 0.043765415093468665,
+     "mantra_exact": 0.04376541509346861,
+     "oracle": 0.04376541509346864,
      "mantra_central_difference_1e-4": 0.04376443152350381,
-     "relative_difference": 3.4880433684893944e-15
+     "relative_difference": 6.341897033617085e-16
     },
     {
      "coordinate": "subject-1:subject-1/3",
      "mantra_exact": 0.5056371582587189,
-     "oracle": 0.5056371582587175,
+     "oracle": 0.5056371582587174,
      "mantra_central_difference_1e-4": 0.5056365416429287,
-     "relative_difference": 2.854398472183132e-15
+     "relative_difference": 3.0739675854279888e-15
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": -0.19560270050511475,
-     "oracle": -0.19560270050511422,
-     "mantra_central_difference_1e-4": -0.19560241901987277,
-     "relative_difference": 2.6960565234280145e-15
+     "mantra_exact": -0.1956027005051143,
+     "oracle": -0.1956027005051142,
+     "mantra_central_difference_1e-4": -0.1956024190204649,
+     "relative_difference": 5.675908470374768e-16
     },
     {
      "coordinate": "subject-1:subject-1/5",
-     "mantra_exact": 0.06796690254742378,
+     "mantra_exact": 0.06796690254742387,
      "oracle": 0.06796690254742363,
-     "mantra_central_difference_1e-4": 0.06796685175854596,
-     "relative_difference": 2.246029466760592e-15
+     "mantra_central_difference_1e-4": 0.0679668517597302,
+     "relative_difference": 3.471136448630006e-15
     },
     {
      "coordinate": "subject-1:subject-1/6",
-     "mantra_exact": 0.16207738659887486,
-     "oracle": 0.16207738659887352,
+     "mantra_exact": 0.16207738659887533,
+     "oracle": 0.1620773865988735,
      "mantra_central_difference_1e-4": 0.16207739951449676,
-     "relative_difference": 8.219947628150166e-15
+     "relative_difference": 1.130242798870648e-14
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.19723172596072677,
-     "oracle": -0.19723172596072625,
-     "mantra_central_difference_1e-4": -0.19723151061157296,
-     "relative_difference": 2.67378858106205e-15
+     "mantra_exact": -0.19723172596072666,
+     "oracle": -0.1972317259607263,
+     "mantra_central_difference_1e-4": -0.19723151061216507,
+     "relative_difference": 1.8294342923056127e-15
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": 0.0731637500889688,
+     "mantra_exact": 0.07316375008896865,
      "oracle": 0.0731637500889686,
-     "mantra_central_difference_1e-4": 0.07316374263647656,
-     "relative_difference": 2.8452179783578863e-15
+     "mantra_central_difference_1e-4": 0.07316374263706867,
+     "relative_difference": 7.587247942287697e-16
     },
     {
      "coordinate": "subject-3:subject-3/1",
-     "mantra_exact": -0.19674629176012343,
-     "oracle": -0.1967462917601276,
-     "mantra_central_difference_1e-4": -0.19668412500095656,
-     "relative_difference": 2.1160939324946782e-14
+     "mantra_exact": -0.19674629176012376,
+     "oracle": -0.19674629176012753,
+     "mantra_central_difference_1e-4": -0.19668412500036445,
+     "relative_difference": 1.9185918321285087e-14
     },
     {
      "coordinate": "subject-3:subject-3/2",
-     "mantra_exact": 0.08445820373801705,
-     "oracle": 0.08445820373801669,
+     "mantra_exact": 0.08445820373801727,
+     "oracle": 0.08445820373801671,
      "mantra_central_difference_1e-4": 0.08445867371994116,
-     "relative_difference": 4.272201716749996e-15
+     "relative_difference": 6.572618025769223e-15
     },
     {
      "coordinate": "subject-3:subject-3/3",
-     "mantra_exact": -0.016073518489480573,
-     "oracle": -0.01607351848948067,
-     "mantra_central_difference_1e-4": -0.016073511045415028,
-     "relative_difference": 6.043761651705414e-15
+     "mantra_exact": -0.01607351848948043,
+     "oracle": -0.01607351848948065,
+     "mantra_central_difference_1e-4": -0.016073511044822908,
+     "relative_difference": 1.3598463716337198e-14
     }
    ]
   },
   "oral_proportional/full": {
-   "max_relative_difference": 6.513343400786398e-14,
+   "max_relative_difference": 5.839549255877448e-14,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.9991763858168257,
-     "oracle": -0.9991763858168244,
-     "mantra_central_difference_1e-4": -0.9991739829639338,
-     "relative_difference": 1.2222519911630087e-15
+     "mantra_exact": -0.9991763858168263,
+     "oracle": -0.9991763858168243,
+     "mantra_central_difference_1e-4": -0.9991739829651181,
+     "relative_difference": 2.000048712812196e-15
     },
     {
      "coordinate": "subject-1:subject-1/2",
-     "mantra_exact": 0.006178944079288096,
-     "oracle": 0.006178944079288498,
-     "mantra_central_difference_1e-4": 0.006176901007866793,
-     "relative_difference": 6.513343400786398e-14
+     "mantra_exact": 0.006178944079288151,
+     "oracle": 0.006178944079288512,
+     "mantra_central_difference_1e-4": 0.006176901008458913,
+     "relative_difference": 5.839549255877448e-14
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": 0.30080282610905856,
-     "oracle": 0.3008028261090584,
-     "mantra_central_difference_1e-4": 0.3008025887106432,
-     "relative_difference": 5.536299503828314e-16
+     "mantra_exact": 0.300802826109059,
+     "oracle": 0.30080282610905834,
+     "mantra_central_difference_1e-4": 0.3008025887100511,
+     "relative_difference": 2.214519801531326e-15
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": -0.03580504105989009,
-     "oracle": -0.03580504105989029,
-     "mantra_central_difference_1e-4": -0.035804898718202104,
-     "relative_difference": 5.6201003338250665e-15
+     "mantra_exact": -0.03580504105989011,
+     "oracle": -0.03580504105989027,
+     "mantra_central_difference_1e-4": -0.03580489871701786,
+     "relative_difference": 4.457320954412986e-15
     },
     {
      "coordinate": "subject-1:subject-1/5",
-     "mantra_exact": -0.05689939720669103,
-     "oracle": -0.05689939720669057,
-     "mantra_central_difference_1e-4": -0.05689938751333538,
-     "relative_difference": 8.048714400159349e-15
+     "mantra_exact": -0.05689939720669118,
+     "oracle": -0.05689939720669056,
+     "mantra_central_difference_1e-4": -0.05689938751215114,
+     "relative_difference": 1.0975519636580935e-14
     },
     {
      "coordinate": "subject-1:subject-1/6",
-     "mantra_exact": 0.19458743486232968,
+     "mantra_exact": 0.19458743486232974,
      "oracle": 0.1945874348623279,
      "mantra_central_difference_1e-4": 0.19458742683890287,
-     "relative_difference": 9.128836302595984e-15
+     "relative_difference": 9.41411243705211e-15
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.21342794379725882,
+     "mantra_exact": -0.21342794379725896,
      "oracle": -0.21342794379725868,
-     "mantra_central_difference_1e-4": -0.21342807007703377,
-     "relative_difference": 6.502329339309648e-16
+     "mantra_central_difference_1e-4": -0.21342807007821799,
+     "relative_difference": 1.3004658678619295e-15
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": -0.002724762375049995,
-     "oracle": -0.0027247623750500834,
-     "mantra_central_difference_1e-4": -0.0027247357271183623,
-     "relative_difference": 3.246921569562226e-14
+     "mantra_exact": -0.0027247623750500834,
+     "oracle": -0.0027247623750500903,
+     "mantra_central_difference_1e-4": -0.002724735726526243,
+     "relative_difference": 2.5466051525978182e-15
     },
     {
      "coordinate": "subject-3:subject-3/1",
-     "mantra_exact": -0.8838010521036088,
+     "mantra_exact": -0.8838010521036095,
      "oracle": -0.8838010521036128,
-     "mantra_central_difference_1e-4": -0.8838008916397891,
-     "relative_difference": 4.5222879958531625e-15
+     "mantra_central_difference_1e-4": -0.8838008916409734,
+     "relative_difference": 3.768573329877636e-15
     },
     {
      "coordinate": "subject-3:subject-3/2",
-     "mantra_exact": 0.3282900429297663,
-     "oracle": 0.32829004292976555,
+     "mantra_exact": 0.32829004292976677,
+     "oracle": 0.3282900429297655,
      "mantra_central_difference_1e-4": 0.32829037184415694,
-     "relative_difference": 2.3672850699400426e-15
+     "relative_difference": 3.88911118633007e-15
     },
     {
      "coordinate": "subject-3:subject-3/3",
-     "mantra_exact": 0.052215626614265626,
-     "oracle": 0.05221562661426521,
-     "mantra_central_difference_1e-4": 0.052215627252512796,
-     "relative_difference": 7.973353213014822e-15
+     "mantra_exact": 0.052215626614265445,
+     "oracle": 0.0522156266142652,
+     "mantra_central_difference_1e-4": 0.05221562725192067,
+     "relative_difference": 4.651122707591979e-15
     }
    ]
   },
   "oral_proportional/block_diagonal": {
-   "max_relative_difference": 3.4890120576091154e-14,
+   "max_relative_difference": 1.1243162587837601e-14,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.7751224458093215,
-     "oracle": -0.7751224458093204,
+     "mantra_exact": -0.775122445809322,
+     "oracle": -0.7751224458093207,
      "mantra_central_difference_1e-4": -0.7751203598023911,
-     "relative_difference": 1.4323195394837922e-15
+     "relative_difference": 1.7187834473805502e-15
     },
     {
      "coordinate": "subject-1:subject-1/2",
      "mantra_exact": -0.03826427116758396,
-     "oracle": -0.03826427116758349,
-     "mantra_central_difference_1e-4": -0.03826499419782673,
-     "relative_difference": 1.2331210580208995e-14
+     "oracle": -0.03826427116758353,
+     "mantra_central_difference_1e-4": -0.038264994196050374,
+     "relative_difference": 1.1243162587837601e-14
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": 0.345738263001464,
-     "oracle": 0.34573826300146365,
-     "mantra_central_difference_1e-4": 0.3457376461231121,
-     "relative_difference": 9.633498603715058e-16
+     "mantra_exact": 0.3457382630014644,
+     "oracle": 0.3457382630014637,
+     "mantra_central_difference_1e-4": 0.34573764612192787,
+     "relative_difference": 1.9266997207430115e-15
     },
     {
      "coordinate": "subject-1:subject-1/4",
      "mantra_exact": -0.053773277178432374,
-     "oracle": -0.05377327717843247,
+     "oracle": -0.053773277178432465,
      "mantra_central_difference_1e-4": -0.05377309573262323,
-     "relative_difference": 1.8065574529213215e-15
+     "relative_difference": 1.6775176348555131e-15
     },
     {
      "coordinate": "subject-1:subject-1/5",
-     "mantra_exact": -0.07495216081080455,
-     "oracle": -0.07495216081080414,
-     "mantra_central_difference_1e-4": -0.0749521529529081,
-     "relative_difference": 5.5546581943828415e-15
+     "mantra_exact": -0.07495216081080469,
+     "oracle": -0.07495216081080416,
+     "mantra_central_difference_1e-4": -0.07495215295231598,
+     "relative_difference": 7.035900379551597e-15
     },
     {
      "coordinate": "subject-1:subject-1/6",
-     "mantra_exact": 0.19269303283027656,
-     "oracle": 0.1926930328302748,
-     "mantra_central_difference_1e-4": 0.1926930236718268,
-     "relative_difference": 9.07454326760636e-15
+     "mantra_exact": 0.19269303283027667,
+     "oracle": 0.19269303283027484,
+     "mantra_central_difference_1e-4": 0.19269302367241892,
+     "relative_difference": 9.506664375587614e-15
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.30096984277544125,
+     "mantra_exact": -0.30096984277544137,
      "oracle": -0.3009698427754412,
      "mantra_central_difference_1e-4": -0.3009694282146332,
-     "relative_difference": 1.8444090849552543e-16
+     "relative_difference": 5.533227254865763e-16
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": -0.0030328967136644003,
-     "oracle": -0.003032896713664506,
-     "mantra_central_difference_1e-4": -0.003032875431685511,
-     "relative_difference": 3.4890120576091154e-14
+     "mantra_exact": -0.003032896713664546,
+     "oracle": -0.0030328967136645305,
+     "mantra_central_difference_1e-4": -0.003032875432869749,
+     "relative_difference": 5.147722707947834e-15
     },
     {
      "coordinate": "subject-3:subject-3/1",
-     "mantra_exact": -0.8082104015767007,
-     "oracle": -0.808210401576704,
-     "mantra_central_difference_1e-4": -0.808210354924436,
-     "relative_difference": 4.121042079361768e-15
+     "mantra_exact": -0.8082104015767011,
+     "oracle": -0.8082104015767042,
+     "mantra_central_difference_1e-4": -0.808210354923844,
+     "relative_difference": 3.846305940737649e-15
     },
     {
      "coordinate": "subject-3:subject-3/2",
-     "mantra_exact": 0.36075875769531435,
-     "oracle": 0.3607587576953133,
+     "mantra_exact": 0.36075875769531457,
+     "oracle": 0.36075875769531346,
      "mantra_central_difference_1e-4": 0.3607591480356831,
-     "relative_difference": 2.9235932625222053e-15
+     "relative_difference": 3.0774665921286356e-15
     },
     {
      "coordinate": "subject-3:subject-3/3",
-     "mantra_exact": 0.03380135581362526,
+     "mantra_exact": 0.033801355813625054,
      "oracle": 0.0338013558136249,
-     "mantra_central_difference_1e-4": 0.033801356565277274,
-     "relative_difference": 1.0674793194471e-14
+     "mantra_central_difference_1e-4": 0.03380135656586939,
+     "relative_difference": 4.516258659199269e-15
     }
    ]
   },
   "oral_lognormal/full": {
-   "max_relative_difference": 3.010965209400177e-14,
+   "max_relative_difference": 3.290188006526806e-14,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.8286148826095487,
-     "oracle": -0.828614882609549,
-     "mantra_central_difference_1e-4": -0.828612746152165,
-     "relative_difference": 2.6797081440988407e-16
+     "mantra_exact": -0.8286148826095485,
+     "oracle": -0.8286148826095491,
+     "mantra_central_difference_1e-4": -0.8286127461509807,
+     "relative_difference": 6.699270360247101e-16
     },
     {
      "coordinate": "subject-1:subject-1/2",
-     "mantra_exact": -0.018897239275433533,
-     "oracle": -0.018897239275432964,
+     "mantra_exact": -0.018897239275433436,
+     "oracle": -0.018897239275432992,
      "mantra_central_difference_1e-4": -0.018898287370561206,
-     "relative_difference": 3.010965209400177e-14
+     "relative_difference": 2.3500216268489156e-14
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": 0.33754799956201503,
+     "mantra_exact": 0.3375479995620149,
      "oracle": 0.33754799956201403,
-     "mantra_central_difference_1e-4": 0.33754748017441233,
-     "relative_difference": 2.9601737336887064e-15
+     "mantra_central_difference_1e-4": 0.3375474801732281,
+     "relative_difference": 2.6312655410566278e-15
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": -0.045226715315680635,
-     "oracle": -0.04522671531568041,
+     "mantra_exact": -0.04522671531568078,
+     "oracle": -0.045226715315680406,
      "mantra_central_difference_1e-4": -0.04522655512791592,
-     "relative_difference": 4.909589462227581e-15
+     "relative_difference": 8.284932217509045e-15
     },
     {
      "coordinate": "subject-1:subject-1/5",
-     "mantra_exact": -0.08206616790933402,
+     "mantra_exact": -0.08206616790933437,
      "oracle": -0.08206616790933363,
      "mantra_central_difference_1e-4": -0.0820661544012798,
-     "relative_difference": 4.734936070709482e-15
+     "relative_difference": 8.962557562414377e-15
     },
     {
      "coordinate": "subject-1:subject-1/6",
-     "mantra_exact": 0.19781000253448378,
+     "mantra_exact": 0.19781000253448353,
      "oracle": 0.19781000253448186,
      "mantra_central_difference_1e-4": 0.19780999258619167,
-     "relative_difference": 9.681687947729299e-15
+     "relative_difference": 8.418859084981998e-15
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.27525478075654,
-     "oracle": -0.27525478075653964,
+     "mantra_exact": -0.27525478075653986,
+     "oracle": -0.2752547807565397,
      "mantra_central_difference_1e-4": -0.2752545899878574,
-     "relative_difference": 1.210031326148488e-15
+     "relative_difference": 6.050156630742438e-16
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": -0.0020562416320552956,
-     "oracle": -0.002056241632055339,
+     "mantra_exact": -0.002056241632055261,
+     "oracle": -0.0020562416320553285,
      "mantra_central_difference_1e-4": -0.002056217111245928,
-     "relative_difference": 2.1090948759787113e-14
+     "relative_difference": 3.290188006526806e-14
     },
     {
      "coordinate": "subject-3:subject-3/1",
-     "mantra_exact": -0.8294665994443002,
-     "oracle": -0.8294665994443003,
+     "mantra_exact": -0.8294665994442998,
+     "oracle": -0.8294665994443005,
      "mantra_central_difference_1e-4": -0.8294664696304466,
-     "relative_difference": 1.3384782767250043e-16
+     "relative_difference": 8.030869660350025e-16
     },
     {
      "coordinate": "subject-3:subject-3/2",
-     "mantra_exact": 0.35009124659047225,
-     "oracle": 0.35009124659047103,
-     "mantra_central_difference_1e-4": 0.3500916320113845,
-     "relative_difference": 3.4883629310396836e-15
+     "mantra_exact": 0.35009124659047236,
+     "oracle": 0.3500912465904711,
+     "mantra_central_difference_1e-4": 0.35009163201197663,
+     "relative_difference": 3.646924882450578e-15
     },
     {
      "coordinate": "subject-3:subject-3/3",
-     "mantra_exact": 0.03402278654578795,
+     "mantra_exact": 0.034022786545788,
      "oracle": 0.034022786545788115,
      "mantra_central_difference_1e-4": 0.034022787296805745,
-     "relative_difference": 4.894762322587879e-15
+     "relative_difference": 3.4671233118330812e-15
     }
    ]
   },
   "oral_lognormal/block_diagonal": {
-   "max_relative_difference": 1.3419258572580275e-14,
+   "max_relative_difference": 1.4144623900827868e-14,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.7751224458093229,
-     "oracle": -0.7751224458093233,
-     "mantra_central_difference_1e-4": -0.7751203598023911,
-     "relative_difference": 5.729278157935147e-16
+     "mantra_exact": -0.7751224458093227,
+     "oracle": -0.7751224458093234,
+     "mantra_central_difference_1e-4": -0.7751203598029832,
+     "relative_difference": 1.0026236776386506e-15
     },
     {
      "coordinate": "subject-1:subject-1/2",
      "mantra_exact": -0.038264271167584296,
-     "oracle": -0.03826427116758378,
-     "mantra_central_difference_1e-4": -0.038264994196050374,
-     "relative_difference": 1.3419258572580275e-14
+     "oracle": -0.038264271167583755,
+     "mantra_central_difference_1e-4": -0.038264994197234614,
+     "relative_difference": 1.4144623900827868e-14
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": 0.34573826300146443,
-     "oracle": 0.3457382630014635,
+     "mantra_exact": 0.3457382630014643,
+     "oracle": 0.3457382630014636,
      "mantra_central_difference_1e-4": 0.3457376461231121,
-     "relative_difference": 2.729491271052601e-15
+     "relative_difference": 2.0872580308049295e-15
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": -0.053773277178432374,
-     "oracle": -0.053773277178432166,
-     "mantra_central_difference_1e-4": -0.05377309573262323,
-     "relative_difference": 3.871194541974283e-15
+     "mantra_exact": -0.053773277178432534,
+     "oracle": -0.05377327717843217,
+     "mantra_central_difference_1e-4": -0.053773095732031116,
+     "relative_difference": 6.710070539422089e-15
     },
     {
      "coordinate": "subject-1:subject-1/5",
-     "mantra_exact": -0.07495216081080447,
-     "oracle": -0.07495216081080411,
+     "mantra_exact": -0.07495216081080479,
+     "oracle": -0.07495216081080414,
      "mantra_central_difference_1e-4": -0.07495215295231598,
-     "relative_difference": 4.814037101798465e-15
+     "relative_difference": 8.702297837866453e-15
     },
     {
      "coordinate": "subject-1:subject-1/6",
-     "mantra_exact": 0.1926930328302762,
-     "oracle": 0.1926930328302745,
+     "mantra_exact": 0.19269303283027608,
+     "oracle": 0.19269303283027456,
      "mantra_central_difference_1e-4": 0.1926930236718268,
-     "relative_difference": 8.786462528952204e-15
+     "relative_difference": 7.92222031298969e-15
     },
     {
      "coordinate": "subject-2:subject-2/1",
@@ -588,125 +588,125 @@
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": -0.0030328967136645946,
+     "mantra_exact": -0.0030328967136645686,
      "oracle": -0.0030328967136646033,
      "mantra_central_difference_1e-4": -0.003032875431685511,
-     "relative_difference": 2.8598459488598393e-15
+     "relative_difference": 1.1439383795439357e-14
     },
     {
      "coordinate": "subject-3:subject-3/1",
      "mantra_exact": -0.8082104015767024,
-     "oracle": -0.8082104015767029,
-     "mantra_central_difference_1e-4": -0.8082103549232519,
-     "relative_difference": 5.494722772482364e-16
+     "oracle": -0.8082104015767031,
+     "mantra_central_difference_1e-4": -0.8082103549226597,
+     "relative_difference": 8.242084158723545e-16
     },
     {
      "coordinate": "subject-3:subject-3/2",
-     "mantra_exact": 0.36075875769531424,
+     "mantra_exact": 0.3607587576953143,
      "oracle": 0.36075875769531307,
      "mantra_central_difference_1e-4": 0.36075914803627523,
-     "relative_difference": 3.231339921735071e-15
+     "relative_difference": 3.3852132513415028e-15
     },
     {
      "coordinate": "subject-3:subject-3/3",
-     "mantra_exact": 0.0338013558136248,
-     "oracle": 0.033801355813624964,
+     "mantra_exact": 0.03380135581362486,
+     "oracle": 0.03380135581362497,
      "mantra_central_difference_1e-4": 0.033801356565277274,
-     "relative_difference": 4.9268276282173756e-15
+     "relative_difference": 3.2845517521449165e-15
     }
    ]
   },
   "lmm/full": {
-   "max_relative_difference": 4.4666796130734494e-13,
+   "max_relative_difference": 3.067891203588239e-13,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.06341578331174466,
+     "mantra_exact": -0.063415783311745,
      "oracle": -0.06341578331174053,
      "mantra_central_difference_1e-4": -0.06341577864255044,
-     "relative_difference": 6.52137457074202e-14
+     "relative_difference": 7.04658594556688e-14
     },
     {
      "coordinate": "subject-1:subject-1/2",
-     "mantra_exact": -0.0393867147423453,
+     "mantra_exact": -0.03938671474234433,
      "oracle": -0.039386714742347645,
-     "mantra_central_difference_1e-4": -0.03938670550033644,
-     "relative_difference": 5.954663024989448e-14
+     "mantra_central_difference_1e-4": -0.039386705500040385,
+     "relative_difference": 8.421091496878569e-14
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": -0.007347956649812848,
+     "mantra_exact": -0.0073479566498138756,
      "oracle": -0.00734795664981613,
-     "mantra_central_difference_1e-4": -0.007347956691106106,
-     "relative_difference": 4.4666796130734494e-13
+     "mantra_central_difference_1e-4": -0.007347956689921867,
+     "relative_difference": 3.067891203588239e-13
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": 0.056729559535251294,
+     "mantra_exact": 0.056729559535251405,
      "oracle": 0.05672955953525194,
-     "mantra_central_difference_1e-4": 0.056729567595207676,
-     "relative_difference": 1.1375324228674294e-14
+     "mantra_central_difference_1e-4": 0.056729567594911615,
+     "relative_difference": 9.418279200085168e-15
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.08368023071887065,
+     "mantra_exact": -0.0836802307188706,
      "oracle": -0.0836802307188704,
-     "mantra_central_difference_1e-4": -0.0836802420686548,
-     "relative_difference": 2.985175571275388e-15
+     "mantra_central_difference_1e-4": -0.08368024206835874,
+     "relative_difference": 2.3218032221030797e-15
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": 0.03388960219949211,
+     "mantra_exact": 0.03388960219949201,
      "oracle": 0.033889602199492205,
      "mantra_central_difference_1e-4": 0.03388960718098133,
-     "relative_difference": 2.8664991132931264e-15
+     "relative_difference": 5.732998226586253e-15
     }
    ]
   },
   "lmm/block_diagonal": {
-   "max_relative_difference": 4.4666796130734494e-13,
+   "max_relative_difference": 3.067891203588239e-13,
    "checks": [
     {
      "coordinate": "subject-1:subject-1/1",
-     "mantra_exact": -0.06341578331174466,
+     "mantra_exact": -0.063415783311745,
      "oracle": -0.06341578331174053,
      "mantra_central_difference_1e-4": -0.06341577864255044,
-     "relative_difference": 6.52137457074202e-14
+     "relative_difference": 7.04658594556688e-14
     },
     {
      "coordinate": "subject-1:subject-1/2",
-     "mantra_exact": -0.0393867147423453,
+     "mantra_exact": -0.03938671474234433,
      "oracle": -0.039386714742347645,
-     "mantra_central_difference_1e-4": -0.03938670550033644,
-     "relative_difference": 5.954663024989448e-14
+     "mantra_central_difference_1e-4": -0.039386705500040385,
+     "relative_difference": 8.421091496878569e-14
     },
     {
      "coordinate": "subject-1:subject-1/3",
-     "mantra_exact": -0.007347956649812848,
+     "mantra_exact": -0.0073479566498138756,
      "oracle": -0.00734795664981613,
-     "mantra_central_difference_1e-4": -0.007347956691106106,
-     "relative_difference": 4.4666796130734494e-13
+     "mantra_central_difference_1e-4": -0.007347956689921867,
+     "relative_difference": 3.067891203588239e-13
     },
     {
      "coordinate": "subject-1:subject-1/4",
-     "mantra_exact": 0.056729559535251294,
+     "mantra_exact": 0.056729559535251405,
      "oracle": 0.05672955953525194,
-     "mantra_central_difference_1e-4": 0.056729567595207676,
-     "relative_difference": 1.1375324228674294e-14
+     "mantra_central_difference_1e-4": 0.056729567594911615,
+     "relative_difference": 9.418279200085168e-15
     },
     {
      "coordinate": "subject-2:subject-2/1",
-     "mantra_exact": -0.08368023071887065,
+     "mantra_exact": -0.0836802307188706,
      "oracle": -0.0836802307188704,
-     "mantra_central_difference_1e-4": -0.0836802420686548,
-     "relative_difference": 2.985175571275388e-15
+     "mantra_central_difference_1e-4": -0.08368024206835874,
+     "relative_difference": 2.3218032221030797e-15
     },
     {
      "coordinate": "subject-2:subject-2/2",
-     "mantra_exact": 0.03388960219949211,
+     "mantra_exact": 0.03388960219949201,
      "oracle": 0.033889602199492205,
      "mantra_central_difference_1e-4": 0.03388960718098133,
-     "relative_difference": 2.8664991132931264e-15
+     "relative_difference": 5.732998226586253e-15
     }
    ]
   }
@@ -850,12 +850,12 @@
     "deterministic_cells": 0,
     "deterministic_max_relative_difference": null,
     "diagonal_relative_to_first_order": [
-     0.9804494586561678,
+     0.9804494586561677,
      0.9500625853201586,
-     1.0702802560881461,
-     1.0039728275319824,
+     1.0702802560881457,
+     1.003972827531982,
      1.090909647669398,
-     1.0637488971117985
+     1.0637488971117983
     ]
    },
    "expected_observed_hessian": {
@@ -983,12 +983,12 @@
     "deterministic_cells": 3,
     "deterministic_max_relative_difference": 2.290030311349063e-14,
     "diagonal_relative_to_first_order": [
-     1.0000000000000007,
+     1.0000000000000004,
      1.000000000000008,
-     1.052805864931271,
-     0.988888124193018,
+     1.0528058649312704,
+     0.9888881241930175,
      0.9962646135342222,
-     0.9551567898937114
+     0.9551567898937112
     ]
    },
    "target": "exact marginal Fisher information"
@@ -1300,88 +1300,88 @@
      ]
     ],
     "z_scores": [
-     -4.258781195037965,
-     1.3783853361211231,
-     -1.2364277522843072,
-     5.727748712782705,
-     5.540213162139943,
-     2.544166437577123,
-     -3.150126489575816,
-     6.761447274610823,
-     0.6215600642581917,
-     -3.771646519474919,
-     1.4989313218009965,
-     -6.831825990432524,
-     5.84085816116242,
-     -2.9272345707410827,
-     3.2477950195497103,
-     1.3807547625661019,
-     1.3283971668904957,
-     0.6407477960338996,
-     -1.6415311224521094,
-     -1.6074412450683648,
+     -4.25878119503797,
+     1.3783853361211305,
+     -1.2364277522843057,
+     5.727748712782708,
+     5.540213162139945,
+     2.5441664375771245,
+     -3.1501264895758174,
+     6.761447274610828,
+     0.6215600642581907,
+     -3.7716465194749182,
+     1.4989313218009968,
+     -6.831825990432531,
+     5.840858161162422,
+     -2.927234570741084,
+     3.2477950195497094,
+     1.3807547625661014,
+     1.3283971668904968,
+     0.6407477960338989,
+     -1.6415311224521103,
+     -1.607441245068366,
      8.258845574812403,
-     -11.18574956401969,
-     -0.14842650837411042,
-     -6.088547143040227,
+     -11.185749564019675,
+     -0.14842650837411062,
+     -6.088547143040225,
      1.4668064405108276,
-     -5.043187669180532,
-     0.9391828435544436,
-     2.9401671873420927,
+     -5.043187669180535,
+     0.939182843554444,
+     2.9401671873420945,
      -0.4427191741520579,
-     -5.007921885873496,
+     -5.007921885873494,
      1.6995323600740935,
-     0.5663115852355375,
-     -3.199332944677648,
-     1.8781821171939732,
-     -0.8043664781174613,
-     -0.1704095746997538,
-     -0.18392795962101688,
-     0.10085695825036783,
+     0.5663115852355382,
+     -3.199332944677651,
+     1.8781821171939748,
+     -0.8043664781174626,
+     -0.17040957469975232,
+     -0.18392795962101727,
+     0.10085695825036817,
      1.1144507246912552,
-     1.1533621142499204,
-     0.7297349269158351,
-     -1.5935705785684604,
-     0.5547218256749253,
-     1.127247880613919,
-     -1.588144530392936,
-     0.6323739184460854,
-     1.185841283560633,
-     0.5296216014087357,
-     1.0910692868195235,
-     0.5175214572528618,
-     -0.8248748196582264,
-     0.5570015803913312,
-     0.1572103067545458,
+     1.1533621142499197,
+     0.7297349269158361,
+     -1.59357057856846,
+     0.5547218256749267,
+     1.1272478806139208,
+     -1.5881445303929347,
+     0.6323739184460835,
+     1.1858412835606345,
+     0.529621601408737,
+     1.0910692868195249,
+     0.5175214572528615,
+     -0.824874819658226,
+     0.5570015803913302,
+     0.15721030675454783,
      0.5114566221051845,
      0.3882050068296708,
-     0.9997153258516188,
-     -2.4314856334326396,
-     0.4450451451874509,
-     1.66459448847773,
-     -0.1382570597998283,
-     -0.30884561819854534,
-     0.6000646410104128,
-     -1.5662136279779664,
-     -1.1753909398383136,
+     0.999715325851618,
+     -2.431485633432644,
+     0.44504514518744936,
+     1.6645944884777324,
+     -0.13825705979982877,
+     -0.3088456181985439,
+     0.6000646410104151,
+     -1.566213627977965,
+     -1.1753909398383156,
      0.11529730038694885,
-     -0.5734190574476405
+     -0.5734190574476412
     ],
-    "max_abs_z": 11.18574956401969,
+    "max_abs_z": 11.185749564019675,
     "deterministic_cells": 0,
     "deterministic_max_relative_difference": null,
     "diagonal_relative_to_first_order": [
-     0.8014814052138385,
-     0.7212263342006742,
-     0.6105820200468429,
+     0.8014814052138384,
+     0.721226334200674,
+     0.6105820200468433,
      1.4716824518718,
      1.1491554529751573,
-     1.0868830911645584,
-     1.1264234548006486,
-     0.7598003178201458,
-     0.9719618796800792,
-     0.8705840958734969,
-     0.8884747253052206
+     1.0868830911645582,
+     1.1264234548006484,
+     0.7598003178201455,
+     0.9719618796800793,
+     0.8705840958734968,
+     0.8884747253052205
     ]
    },
    "expected_observed_hessian": {
@@ -1676,88 +1676,88 @@
      ]
     ],
     "z_scores": [
-     -25.623101122776514,
-     4.352875545800125,
-     -38.117240156682286,
-     8.18872724828656,
-     22.53519552284935,
-     4.497310981159186,
-     -3.4132822594105177,
-     10.046666543100105,
-     0.5874568005559667,
-     -7.808733848228411,
-     -0.48017824084218197,
-     -24.127206624103678,
-     67.44569041455053,
-     -2.670824767072539,
-     12.258391990539785,
-     7.443269351661447,
-     2.0229280890341053,
-     -0.49704737441598423,
-     -1.0189273374540555,
-     0.052850341960837224,
+     -25.62310112277654,
+     4.352875545800154,
+     -38.11724015668226,
+     8.188727248286563,
+     22.535195522849353,
+     4.497310981159187,
+     -3.4132822594105203,
+     10.04666654310011,
+     0.587456800555965,
+     -7.808733848228409,
+     -0.4801782408421818,
+     -24.127206624103703,
+     67.44569041455055,
+     -2.6708247670725416,
+     12.258391990539781,
+     7.443269351661446,
+     2.0229280890341075,
+     -0.49704737441598507,
+     -1.018927337454057,
+     0.05285034196083572,
      16.22321600778797,
-     -208.39256525845357,
-     1.772764355401391,
-     -21.745807999214048,
+     -208.3925652584533,
+     1.772764355401389,
+     -21.74580799921404,
      5.665796869383157,
-     -7.621666497816698,
-     4.006019395439644,
-     2.1422421899772264,
+     -7.621666497816703,
+     4.006019395439645,
+     2.142242189977229,
      -1.0719671199648684,
-     -8.171617471136447,
+     -8.171617471136441,
      0.6386872642321534,
-     -0.03576161687681128,
-     -0.39308010946960964,
-     0.8903727550396333,
-     -0.9128267169218955,
-     1.2527847653891906,
-     -0.9584697077718378,
-     -0.32011719462156374,
+     -0.03576161687681021,
+     -0.39308010946961125,
+     0.8903727550396344,
+     -0.9128267169218971,
+     1.2527847653891928,
+     -0.9584697077718387,
+     -0.3201171946215621,
      1.329934991443221,
-     1.4082870196624675,
-     -0.13053247962372658,
-     0.7922987877077086,
-     -0.2161219096103426,
-     -1.1118100743009878,
-     -0.28892325399305774,
-     1.8780870788216333,
-     -1.9835586967719219,
-     0.708024101642434,
-     1.6281887543873916,
-     -1.6857724592471148,
-     2.7211569356169636,
-     1.6778076477518258,
-     -0.4310732552393521,
+     1.4082870196624655,
+     -0.13053247962372413,
+     0.7922987877077093,
+     -0.2161219096103393,
+     -1.1118100743009844,
+     -0.2889232539930547,
+     1.8780870788216293,
+     -1.9835586967719174,
+     0.708024101642436,
+     1.6281887543873956,
+     -1.6857724592471157,
+     2.7211569356169654,
+     1.6778076477518231,
+     -0.4310732552393491,
      -0.8582903361857176,
      1.4952055127846386,
-     -0.7634023209685163,
-     1.3122944638103788,
-     0.6261555585465259,
-     0.5389031629589379,
-     -0.05768216301902352,
-     0.7357182491509431,
-     -0.9552314858487055,
-     0.17566738378017321,
-     -0.1776761507498729,
+     -0.7634023209685178,
+     1.3122944638103717,
+     0.6261555585465237,
+     0.5389031629589424,
+     -0.05768216301902434,
+     0.735718249150945,
+     -0.9552314858487028,
+     0.17566738378017488,
+     -0.1776761507498755,
      1.0075071505955135,
-     -3.7562179456312617
+     -3.756217945631265
     ],
-    "max_abs_z": 208.39256525845357,
+    "max_abs_z": 208.3925652584533,
     "deterministic_cells": 0,
     "deterministic_max_relative_difference": null,
     "diagonal_relative_to_first_order": [
-     0.7631953538977972,
-     0.7178113115281534,
-     0.6136428878412339,
+     0.7631953538977971,
+     0.7178113115281531,
+     0.6136428878412342,
      1.0814600894241015,
      1.0674059879373403,
-     1.1146164595326367,
-     1.1455479581686683,
-     1.0858154152125437,
-     1.0496717021116573,
-     0.9851034914707529,
-     0.861752324864155
+     1.1146164595326364,
+     1.145547958168668,
+     1.0858154152125432,
+     1.0496717021116575,
+     0.9851034914707527,
+     0.8617523248641549
     ]
    },
    "target": "first-order Fisher-Rao (full), shown beside it"

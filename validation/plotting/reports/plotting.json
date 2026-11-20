@@ -2165,7 +2165,7 @@
     {
       "analysis": "random_effect_distribution",
       "command": "mantra plot random-effects <scratch>/shash_diagnostics.json",
-      "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+      "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
       "layers": 7,
       "name": "random_effects",
       "notes": [
@@ -2175,9 +2175,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:2478ad5655948cca04beece8c399f12bd2aade4839c53255f31f73e71bfd1dae",
+          "byte_digest": "sha256:ba92aea53f25ddaf7db0b92e7478678c8006ced6a78ce32c89a3ce0c197a14d8",
           "bytes": 32505,
-          "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+          "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2188,7 +2188,7 @@
         {
           "byte_digest": "sha256:7ac23900d6fb08e3b5fcc4bc3994df1ec01f0bee8bd613f02f34fefe8484332a",
           "bytes": 110486,
-          "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+          "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2197,9 +2197,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:3e881094ea5fbc573e6ba2faa170882276b16bccc0179a96a89e7d5a36dd5556",
+          "byte_digest": "sha256:32c453d9a51ef4cc9369795062b39f442e239495b4e842dd465751a0b439cfbb",
           "bytes": 32503,
-          "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+          "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2210,7 +2210,7 @@
         {
           "byte_digest": "sha256:967e649ba9b46d7b04b004da3d777277f380782cb828a044fecc0ea44b2c0f0e",
           "bytes": 121892,
-          "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+          "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2219,9 +2219,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:c7bb8df751a3b5f645ecf8ecb42e235084b4b00eb63beb1340c84b74199d5776",
+          "byte_digest": "sha256:d477e2c655182792a7da2cc66746bd4733bf0166f7921408644cd1760df30134",
           "bytes": 32505,
-          "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+          "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2232,7 +2232,7 @@
         {
           "byte_digest": "sha256:ccbcbaab195ad1b621544d4af54cb04efffc836c4b6c67a5c3ee81abf987710d",
           "bytes": 106757,
-          "figure_digest": "sha256:3749a2823993ede12cd400d79c6cedfc9f8a86c5653a8e1ce4ff28ae64d5a51b",
+          "figure_digest": "sha256:125ef852834f73a9d0f3870f3c7baafc66f65f2aeb91ebd5bdb58627624cdaf5",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2244,7 +2244,7 @@
       "rows": 837,
       "sources": [
         {
-          "digest": "sha256:8389956e367c0704745ef2bf00a042245a442ab6f4baee62ba609fcc9708275a",
+          "digest": "sha256:7aa409cebc111310cdde31538e8470682efa61b6238f5a2f6b9de4f3b691bcdf",
           "kind": "population_diagnostics"
         }
       ],
@@ -2255,7 +2255,7 @@
     {
       "analysis": "random_effect_qq",
       "command": "mantra plot random-effects <scratch>/shash_diagnostics.json --view qq --layout overlay",
-      "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+      "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
       "layers": 4,
       "name": "random_effects_qq",
       "notes": [
@@ -2268,9 +2268,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:ba5b82a0d0b7d384508aad6ac521541a122a84997336b6e161e64e3588b6e84a",
+          "byte_digest": "sha256:0233d2e6a97b8e84458e2596a35c4a5ad65adb2506b8ca0bb7832fe9539a64d3",
           "bytes": 163723,
-          "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+          "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2281,7 +2281,7 @@
         {
           "byte_digest": "sha256:afb659494dd5f95dde08f87bb6879bd5130e06baa5873a63062c23921422aa07",
           "bytes": 149265,
-          "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+          "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2290,9 +2290,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:181841f2d7b54e982caeff888aadb6fc4a3784be8954fe74d86960c0a1d21ac4",
+          "byte_digest": "sha256:20745d939488fd211979dd3d884f421fb1309f191c27760db723b4691e80d5d8",
           "bytes": 163721,
-          "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+          "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2303,7 +2303,7 @@
         {
           "byte_digest": "sha256:536ac3d186685eb110d8ccb0969c62474ccd7af700fe37c4c67e7f4c6c38c4ca",
           "bytes": 156819,
-          "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+          "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2312,9 +2312,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:4d18fec846321393967b0b540ae39936816370fd5bfaabac15284325b494cb3b",
+          "byte_digest": "sha256:54a674df02436e93374fa9e639037e63fbdf7039d9a822765d02fe3a96047b37",
           "bytes": 163723,
-          "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+          "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2325,7 +2325,7 @@
         {
           "byte_digest": "sha256:f03161802e3f65a6225bf846c368fe81e39660daea0a139040243f37da6db8fc",
           "bytes": 129126,
-          "figure_digest": "sha256:f850fc3d927c00a45538f5a327e429f67bb6eceed29cd2b224e4aec1ff694298",
+          "figure_digest": "sha256:ee2c904d6ae36de766b0a988453bbbfa51d8d356fc67dc1c57fed499ce2cbe6e",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2337,7 +2337,7 @@
       "rows": 450,
       "sources": [
         {
-          "digest": "sha256:8389956e367c0704745ef2bf00a042245a442ab6f4baee62ba609fcc9708275a",
+          "digest": "sha256:7aa409cebc111310cdde31538e8470682efa61b6238f5a2f6b9de4f3b691bcdf",
           "kind": "population_diagnostics"
         }
       ],
@@ -2348,7 +2348,7 @@
     {
       "analysis": "random_effect_covariate",
       "command": "mantra plot random-effects <scratch>/weight_diagnostics.json --view covariate --covariate WT --events validation/covariates/fixtures/population.events.json",
-      "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+      "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
       "layers": 2,
       "name": "random_effects_weight",
       "notes": [
@@ -2357,9 +2357,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:9ceac106b4c42049a0bb37e087b76fdeea423a05c7a75d651b8b9b0b35be7ee4",
+          "byte_digest": "sha256:fb615d6cd28931072422d958c611394913f15c08928a5583750e1497626e4f7d",
           "bytes": 17641,
-          "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+          "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2370,7 +2370,7 @@
         {
           "byte_digest": "sha256:a4dc842c41b9c58f45173c135b6034220f02249cd4c9aa18f3ee1e2af5ec679d",
           "bytes": 75853,
-          "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+          "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2379,9 +2379,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:4f3308f223f5d8206851b46d34b1d9a21d54f3289290b6104e341640d630dfbd",
+          "byte_digest": "sha256:4f8ee6aa3438669128290c7b5bd5238a16232ffde708ae19c54772631cd323a6",
           "bytes": 17639,
-          "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+          "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2392,7 +2392,7 @@
         {
           "byte_digest": "sha256:ac63f2d0a441d4bb78444aa14b4fc4ed60d4c7c54c49fc5992b6f1c238ee45d4",
           "bytes": 85836,
-          "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+          "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2401,9 +2401,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:5eb45dfee2a28fa708bc9e1e334a6d39a61eead6d02ea58b66b571d4f043054b",
+          "byte_digest": "sha256:fd68c44adee221dbe9e8f927e08f72e863e60b394a155fd8716e5846960aee32",
           "bytes": 17641,
-          "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+          "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2414,7 +2414,7 @@
         {
           "byte_digest": "sha256:c813bb9671b7f0b382de6da675863496f77e0d0d35edbc209dbd8f8cd42e7cdc",
           "bytes": 76296,
-          "figure_digest": "sha256:e2ac07d9969aa75513487a0759db90ec31a381cba5c58c63c002ef2424c49d12",
+          "figure_digest": "sha256:0e29fbff75c46efc411c51ee70259515a4a837be22967d8af4ec07b930dcfc3d",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2426,7 +2426,7 @@
       "rows": 60,
       "sources": [
         {
-          "digest": "sha256:4b728ba0e7240a967f5acb8c2d5f0485b3ea222180ba475436a23d77dac6fbd8",
+          "digest": "sha256:f9878df698d3a97008f61ada4523d25a31be8d1b4db14f08f659ed7305c474f7",
           "kind": "population_diagnostics"
         },
         {
@@ -2441,7 +2441,7 @@
     {
       "analysis": "random_effect_covariate",
       "command": "mantra plot random-effects <scratch>/sex_diagnostics.json --view covariate --covariate SEX --events validation/categorical_covariates/fixtures/population_sex.events.json",
-      "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+      "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
       "layers": 5,
       "name": "random_effects_sex",
       "notes": [
@@ -2450,9 +2450,9 @@
       ],
       "renders": [
         {
-          "byte_digest": "sha256:d1580e288c7813c19b4e32fd8558a9b7d4d1c50463a62b233b30b49e033305bc",
+          "byte_digest": "sha256:27df989088a5b09fc6fe5e9c45303973a263485056d91c6aa51422c0714bdcb2",
           "bytes": 14554,
-          "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+          "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2463,7 +2463,7 @@
         {
           "byte_digest": "sha256:4fa23b5b3444d152fa1e4569c26bf840dfd3416f00ba47616ea16cfa2f6dc1d3",
           "bytes": 65208,
-          "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+          "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2472,9 +2472,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:b262569e75e7b889e959bd1756c83a9f1390d604d8432062ed3869253d53164b",
+          "byte_digest": "sha256:9f3b68e1194fad9331e0f3fa9a1004fb64ae07dd230699f210fa63d7d1105f38",
           "bytes": 14552,
-          "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+          "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2485,7 +2485,7 @@
         {
           "byte_digest": "sha256:6322b6353cf1f58e672c157f95722e326a70565c483d6b3b8208cd726054c451",
           "bytes": 71070,
-          "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+          "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2494,9 +2494,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:5a79afe068b2553daf04c7fb62f9d0d35f3d251c7defe730cb75ec35ffc129f5",
+          "byte_digest": "sha256:60d27ad93294fbf725d8a44b00e6f625843caa8d524a96f42fa00ee718758cec",
           "bytes": 14554,
-          "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+          "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2507,7 +2507,7 @@
         {
           "byte_digest": "sha256:48d583fe9723728f0ea20d31b157637311e847a6468d660ce6a8109f96874f4a",
           "bytes": 64011,
-          "figure_digest": "sha256:79b5244440cab4b6a47e13a83079b5abe4f5fefb33fe016b7c4cae743a6d32e9",
+          "figure_digest": "sha256:f2a075532e2bbc645c02bbc09b37628925492be98d02b05298103aaa820d17ed",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -2519,7 +2519,7 @@
       "rows": 80,
       "sources": [
         {
-          "digest": "sha256:52f68eda59db34eeada2019f15fb64a2195041086df7ea76355652ee731c0b85",
+          "digest": "sha256:522c0c673bf614013ed0f19182b44f4daf4b48b92f6b4a32f0d929a3e82ea0f8",
           "kind": "population_diagnostics"
         },
         {
@@ -3519,7 +3519,7 @@
       "valid": true
     }
   ],
-  "head": "ba280c17a10efb0b5ba39533cd3aba114e50146c",
+  "head": "cad39398c57f5867f9a7308ef787ff7affb275a8",
   "migration": {
     "layers": 3,
     "migrated": true,

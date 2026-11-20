@@ -607,18 +607,18 @@
         "log_Ka"
       ],
       "coordinates": [
-        1.076011166241752,
+        1.0760111662417517,
         2.612208759408937,
         -1.501926457823015
       ],
       "natural_values": [
         {
           "name": "CL",
-          "value": 2.9329571088444184
+          "value": 2.932957108844418
         },
         {
           "name": "V",
-          "value": 13.629121080077207
+          "value": 13.629121080077208
         },
         {
           "name": "Ka",
@@ -629,14 +629,14 @@
       "state": "weakly_informed_under_design",
       "spectrum": {
         "eigenvalues": [
-          3517.2812074873327,
-          1880.7097875341694,
-          0.027475708968401662
+          3517.2812074873323,
+          1880.7097875341685,
+          0.027475708968283174
         ],
         "thresholds": {
-          "lambda_max": 3517.2812074873327,
-          "null_cutoff": 3.517281207487333e-7,
-          "weak_cutoff": 0.3517281207487333,
+          "lambda_max": 3517.2812074873323,
+          "null_cutoff": 3.5172812074873324e-7,
+          "weak_cutoff": 0.3517281207487332,
           "requested": {
             "null": {
               "absolute": 0.0,
@@ -649,58 +649,58 @@
           }
         },
         "numerical_rank": 3,
-        "entropy_effective_rank": 1.9088866192594154,
+        "entropy_effective_rank": 1.9088866192594147,
         "null_dimension": 0,
         "weak_dimension": 1,
         "informed_dimension": 2,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 0.027475708968401662,
+        "smallest_eigenvalue": 0.027475708968283174,
         "symmetry_error": 0.0,
-        "psd_tolerance": 3.517281207487333e-7,
+        "psd_tolerance": 3.5172812074873324e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 128014.21108122703,
+        "resolved_condition_number": 128014.21108177907,
         "directions": [
           {
             "index": 0,
-            "eigenvalue": 3517.2812074873327,
+            "eigenvalue": 3517.2812074873323,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.6315514984882353
+                "loading": 0.6315514984882346
               },
               {
                 "parameter": "log_V",
-                "loading": 0.5538341210797185
+                "loading": 0.5538341210797192
               },
               {
                 "parameter": "log_Ka",
-                "loading": -0.5425960477971804
+                "loading": -0.542596047797181
               }
             ]
           },
           {
             "index": 1,
-            "eigenvalue": 1880.7097875341694,
+            "eigenvalue": 1880.7097875341685,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.7753031971456597
+                "loading": 0.7753031971456603
               },
               {
                 "parameter": "log_V",
-                "loading": -0.44487893547674195
+                "loading": -0.44487893547674146
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.4483165012185019
+                "loading": 0.4483165012185014
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 0.027475708968401662,
+            "eigenvalue": 0.027475708968283174,
             "class": "weak",
             "loadings": [
               {
@@ -709,7 +709,7 @@
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.7103533231076493
+                "loading": 0.7103533231076494
               }
             ]
           }
@@ -721,9 +721,9 @@
           "dimension": 1,
           "basis": [
             [
-              -0.006903423279986507,
+              -0.006903423279986546,
               0.703811408757301,
-              0.7103533231076493
+              0.7103533231076494
             ]
           ]
         },
@@ -732,14 +732,14 @@
           "dimension": 2,
           "basis": [
             [
-              0.6315514984882353,
-              0.5538341210797185,
-              -0.5425960477971804
+              0.6315514984882346,
+              0.5538341210797192,
+              -0.542596047797181
             ],
             [
-              0.7753031971456597,
-              -0.44487893547674195,
-              0.4483165012185019
+              0.7753031971456603,
+              -0.44487893547674146,
+              0.4483165012185014
             ]
           ]
         }
@@ -748,8 +748,8 @@
         {
           "parameter": "log_CL",
           "null": -0.0,
-          "weak": 0.00004765725298265966,
-          "informed": 0.999952342747017,
+          "weak": 0.0000476572529826602,
+          "informed": 0.9999523427470172,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -757,15 +757,15 @@
           "parameter": "log_V",
           "null": -0.0,
           "weak": 0.49535049909693657,
-          "informed": 0.5046495009030634,
+          "informed": 0.5046495009030637,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_Ka",
           "null": -0.0,
-          "weak": 0.5046018436500804,
-          "informed": 0.4953981563499191,
+          "weak": 0.5046018436500805,
+          "informed": 0.49539815634991924,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         }
@@ -805,7 +805,7 @@
         {
           "class": "weak",
           "dimension": 1,
-          "total_projected_information": 0.0274757089683395,
+          "total_projected_information": 0.027475708968338286,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -815,8 +815,8 @@
             },
             {
               "key": "(the single declared endpoint)",
-              "projected_information": 0.02747570896806223,
-              "fraction": 0.9999999999899085,
+              "projected_information": 0.02747570896789453,
+              "fraction": 0.9999999999838491,
               "records": 72
             }
           ],
@@ -829,154 +829,154 @@
             },
             {
               "key": "observed",
-              "projected_information": 0.02747570896806223,
-              "fraction": 0.9999999999899085,
+              "projected_information": 0.02747570896789453,
+              "fraction": 0.9999999999838491,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 0.0011448212070025929,
-              "fraction": 0.04166666666624619,
+              "projected_information": 0.0011448212069956054,
+              "fraction": 0.04166666666599372,
               "records": 4
             }
           ],
@@ -985,7 +985,7 @@
         {
           "class": "informed",
           "dimension": 2,
-          "total_projected_information": 5397.990995021502,
+          "total_projected_information": 5397.990995021501,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -996,7 +996,7 @@
             {
               "key": "(the single declared endpoint)",
               "projected_information": 5397.990995021501,
-              "fraction": 0.9999999999999997,
+              "fraction": 1.0,
               "records": 72
             }
           ],
@@ -1010,160 +1010,160 @@
             {
               "key": "observed",
               "projected_information": 5397.990995021501,
-              "fraction": 0.9999999999999997,
+              "fraction": 1.0,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 224.91629145922923,
-              "fraction": 0.04166666666666666,
+              "projected_information": 224.91629145922929,
+              "fraction": 0.041666666666666685,
               "records": 4
             }
           ],
           "by_time_window": []
         }
       ],
-      "decomposition_closure_error": 1.3462674386578661e-16,
+      "decomposition_closure_error": 8.975116257719114e-16,
       "diagnostics": []
     },
     {
@@ -1745,7 +1745,7 @@
       "coordinates": [
         1.1488843551229555,
         3.0646793642048995,
-        -1.7955468896187312
+        -1.795546889618731
       ],
       "natural_values": [
         {
@@ -1758,21 +1758,21 @@
         },
         {
           "name": "Ka",
-          "value": 0.16603662380661496
+          "value": 0.166036623806615
         }
       ],
       "status": "warning",
       "state": "weakly_informed_under_design",
       "spectrum": {
         "eigenvalues": [
-          1802.6680641243804,
-          541.1228364857424,
-          0.041984718745390365
+          1802.66806412438,
+          541.1228364857428,
+          0.04198471874547509
         ],
         "thresholds": {
-          "lambda_max": 1802.6680641243804,
-          "null_cutoff": 1.8026680641243804e-7,
-          "weak_cutoff": 0.18026680641243806,
+          "lambda_max": 1802.66806412438,
+          "null_cutoff": 1.80266806412438e-7,
+          "weak_cutoff": 0.180266806412438,
           "requested": {
             "null": {
               "absolute": 0.0,
@@ -1785,20 +1785,20 @@
           }
         },
         "numerical_rank": 3,
-        "entropy_effective_rank": 1.7169260864465905,
+        "entropy_effective_rank": 1.7169260864465916,
         "null_dimension": 0,
         "weak_dimension": 1,
         "informed_dimension": 2,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 0.041984718745390365,
+        "smallest_eigenvalue": 0.04198471874547509,
         "symmetry_error": 0.0,
-        "psd_tolerance": 1.8026680641243804e-7,
+        "psd_tolerance": 1.80266806412438e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 42936.290107273875,
+        "resolved_condition_number": 42936.29010718722,
         "directions": [
           {
             "index": 0,
-            "eigenvalue": 1802.6680641243804,
+            "eigenvalue": 1802.66806412438,
             "class": "informed",
             "loadings": [
               {
@@ -1807,36 +1807,36 @@
               },
               {
                 "parameter": "log_V",
-                "loading": 0.6104604909594435
+                "loading": 0.6104604909594437
               },
               {
                 "parameter": "log_Ka",
-                "loading": -0.5711294147493788
+                "loading": -0.571129414749379
               }
             ]
           },
           {
             "index": 1,
-            "eigenvalue": 541.1228364857424,
+            "eigenvalue": 541.1228364857428,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.8352711871446095
+                "loading": 0.8352711871446097
               },
               {
                 "parameter": "log_V",
-                "loading": -0.3724094420101402
+                "loading": -0.37240944201014065
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.4045160706668285
+                "loading": 0.40451607066682793
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 0.041984718745390365,
+            "eigenvalue": 0.04198471874547509,
             "class": "weak",
             "loadings": [
               {
@@ -1845,7 +1845,7 @@
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.7142674150346643
+                "loading": 0.7142674150346647
               }
             ]
           }
@@ -1857,9 +1857,9 @@
           "dimension": 1,
           "basis": [
             [
-              -0.034247092437863,
+              -0.03424709243786239,
               0.6990344744569119,
-              0.7142674150346643
+              0.7142674150346647
             ]
           ]
         },
@@ -1869,13 +1869,13 @@
           "basis": [
             [
               0.548770608347046,
-              0.6104604909594435,
-              -0.5711294147493788
+              0.6104604909594437,
+              -0.571129414749379
             ],
             [
-              0.8352711871446095,
-              -0.3724094420101402,
-              0.4045160706668285
+              0.8352711871446097,
+              -0.37240944201014065,
+              0.40451607066682793
             ]
           ]
         }
@@ -1884,8 +1884,8 @@
         {
           "parameter": "log_CL",
           "null": -0.0,
-          "weak": 0.0011728633404475333,
-          "informed": 0.9988271366595523,
+          "weak": 0.0011728633404474915,
+          "informed": 0.9988271366595525,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -1893,15 +1893,15 @@
           "parameter": "log_V",
           "null": -0.0,
           "weak": 0.48864919647925104,
-          "informed": 0.5113508035207488,
+          "informed": 0.5113508035207494,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_Ka",
           "null": -0.0,
-          "weak": 0.5101779401803014,
-          "informed": 0.4898220598196986,
+          "weak": 0.510177940180302,
+          "informed": 0.4898220598196983,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         }
@@ -1941,7 +1941,7 @@
         {
           "class": "weak",
           "dimension": 1,
-          "total_projected_information": 0.04198471874532565,
+          "total_projected_information": 0.04198471874548807,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -1951,8 +1951,8 @@
             },
             {
               "key": "(the single declared endpoint)",
-              "projected_information": 0.0419847187453719,
-              "fraction": 1.0000000000011016,
+              "projected_information": 0.04198471874534532,
+              "fraction": 0.9999999999965998,
               "records": 72
             }
           ],
@@ -1965,154 +1965,154 @@
             },
             {
               "key": "observed",
-              "projected_information": 0.0419847187453719,
-              "fraction": 1.0000000000011016,
+              "projected_information": 0.04198471874534532,
+              "fraction": 0.9999999999965998,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 0.0017493632810571627,
-              "fraction": 0.041666666666712565,
+              "projected_information": 0.0017493632810560542,
+              "fraction": 0.04166666666652498,
               "records": 4
             }
           ],
@@ -2121,7 +2121,7 @@
         {
           "class": "informed",
           "dimension": 2,
-          "total_projected_information": 2343.7909006101227,
+          "total_projected_information": 2343.7909006101236,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -2132,7 +2132,7 @@
             {
               "key": "(the single declared endpoint)",
               "projected_information": 2343.7909006101227,
-              "fraction": 1.0,
+              "fraction": 0.9999999999999997,
               "records": 72
             }
           ],
@@ -2146,152 +2146,152 @@
             {
               "key": "observed",
               "projected_information": 2343.7909006101227,
-              "fraction": 1.0,
+              "fraction": 0.9999999999999997,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 97.65795419208843,
+              "projected_information": 97.65795419208847,
               "fraction": 0.04166666666666666,
               "records": 4
             }
@@ -2299,7 +2299,7 @@
           "by_time_window": []
         }
       ],
-      "decomposition_closure_error": 3.7055621976343954e-16,
+      "decomposition_closure_error": 3.705562197634395e-16,
       "diagnostics": []
     },
     {
@@ -2333,14 +2333,14 @@
       "state": "weakly_informed_under_design",
       "spectrum": {
         "eigenvalues": [
-          1648.1221708433218,
-          1054.5041081803654,
-          0.15519816215119714
+          1648.1221708433216,
+          1054.5041081803656,
+          0.15519816215119564
         ],
         "thresholds": {
-          "lambda_max": 1648.1221708433218,
-          "null_cutoff": 1.648122170843322e-7,
-          "weak_cutoff": 0.1648122170843322,
+          "lambda_max": 1648.1221708433216,
+          "null_cutoff": 1.6481221708433216e-7,
+          "weak_cutoff": 0.16481221708433216,
           "requested": {
             "null": {
               "absolute": 0.0,
@@ -2358,15 +2358,15 @@
         "weak_dimension": 1,
         "informed_dimension": 2,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 0.15519816215119714,
+        "smallest_eigenvalue": 0.15519816215119564,
         "symmetry_error": 0.0,
-        "psd_tolerance": 1.648122170843322e-7,
+        "psd_tolerance": 1.6481221708433216e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 10619.469638034041,
+        "resolved_condition_number": 10619.469638034141,
         "directions": [
           {
             "index": 0,
-            "eigenvalue": 1648.1221708433218,
+            "eigenvalue": 1648.1221708433216,
             "class": "informed",
             "loadings": [
               {
@@ -2385,7 +2385,7 @@
           },
           {
             "index": 1,
-            "eigenvalue": 1054.5041081803654,
+            "eigenvalue": 1054.5041081803656,
             "class": "informed",
             "loadings": [
               {
@@ -2404,7 +2404,7 @@
           },
           {
             "index": 2,
-            "eigenvalue": 0.15519816215119714,
+            "eigenvalue": 0.15519816215119564,
             "class": "weak",
             "loadings": [
               {
@@ -2425,7 +2425,7 @@
           "dimension": 1,
           "basis": [
             [
-              0.012962186761520753,
+              0.012962186761520769,
               0.7167309381817466,
               0.6972293338403607
             ]
@@ -2452,7 +2452,7 @@
         {
           "parameter": "log_CL",
           "null": -0.0,
-          "weak": 0.00016801828564054388,
+          "weak": 0.0001680182856405443,
           "informed": 0.9998319817143597,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
@@ -2509,7 +2509,7 @@
         {
           "class": "weak",
           "dimension": 1,
-          "total_projected_information": 0.1551981621511071,
+          "total_projected_information": 0.1551981621511067,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -2519,8 +2519,8 @@
             },
             {
               "key": "(the single declared endpoint)",
-              "projected_information": 0.15519816215104984,
-              "fraction": 0.9999999999996311,
+              "projected_information": 0.1551981621510416,
+              "fraction": 0.9999999999995804,
               "records": 72
             }
           ],
@@ -2533,154 +2533,154 @@
             },
             {
               "key": "observed",
-              "projected_information": 0.15519816215104984,
-              "fraction": 0.9999999999996311,
+              "projected_information": 0.1551981621510416,
+              "fraction": 0.9999999999995804,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 0.006466590089627074,
-              "fraction": 0.04166666666665128,
+              "projected_information": 0.006466590089626734,
+              "fraction": 0.04166666666664919,
               "records": 4
             }
           ],
@@ -2689,7 +2689,7 @@
         {
           "class": "informed",
           "dimension": 2,
-          "total_projected_information": 2702.626279023687,
+          "total_projected_information": 2702.6262790236874,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -2700,7 +2700,7 @@
             {
               "key": "(the single declared endpoint)",
               "projected_information": 2702.6262790236874,
-              "fraction": 1.0000000000000002,
+              "fraction": 1.0,
               "records": 72
             }
           ],
@@ -2714,160 +2714,160 @@
             {
               "key": "observed",
               "projected_information": 2702.6262790236874,
-              "fraction": 1.0000000000000002,
+              "fraction": 1.0,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 112.6094282926536,
-              "fraction": 0.04166666666666666,
+              "projected_information": 112.60942829265363,
+              "fraction": 0.041666666666666664,
               "records": 4
             }
           ],
           "by_time_window": []
         }
       ],
-      "decomposition_closure_error": 6.019840451526902e-16,
+      "decomposition_closure_error": 6.879817658887888e-16,
       "diagnostics": [
         {
           "code": "eigenvalue_near_threshold",
@@ -2886,9 +2886,9 @@
         "log_Ka"
       ],
       "coordinates": [
-        0.9376334434233476,
+        0.9376334434233475,
         3.2963076559794406,
-        -1.2043813840362645
+        -1.2043813840362647
       ],
       "natural_values": [
         {
@@ -2901,21 +2901,21 @@
         },
         {
           "name": "Ka",
-          "value": 0.2998774511240984
+          "value": 0.29987745112409836
         }
       ],
       "status": "ok",
       "state": "locally_identified_at_tested_points",
       "spectrum": {
         "eigenvalues": [
-          2330.7555380726717,
-          619.4339782946954,
-          9.782724606110119
+          2330.7555380726712,
+          619.4339782946952,
+          9.782724606110015
         ],
         "thresholds": {
-          "lambda_max": 2330.7555380726717,
-          "null_cutoff": 2.3307555380726717e-7,
-          "weak_cutoff": 0.2330755538072672,
+          "lambda_max": 2330.7555380726712,
+          "null_cutoff": 2.3307555380726714e-7,
+          "weak_cutoff": 0.23307555380726713,
           "requested": {
             "null": {
               "absolute": 0.0,
@@ -2928,67 +2928,67 @@
           }
         },
         "numerical_rank": 3,
-        "entropy_effective_rank": 1.706406074791855,
+        "entropy_effective_rank": 1.7064060747918544,
         "null_dimension": 0,
         "weak_dimension": 0,
         "informed_dimension": 3,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 9.782724606110119,
+        "smallest_eigenvalue": 9.782724606110015,
         "symmetry_error": 0.0,
-        "psd_tolerance": 2.3307555380726717e-7,
+        "psd_tolerance": 2.3307555380726714e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 238.2521875978112,
+        "resolved_condition_number": 238.25218759781367,
         "directions": [
           {
             "index": 0,
-            "eigenvalue": 2330.7555380726717,
+            "eigenvalue": 2330.7555380726712,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.38794706043233806
+                "loading": 0.3879470604323382
               },
               {
                 "parameter": "log_V",
-                "loading": 0.8085782473761896
+                "loading": 0.8085782473761893
               },
               {
                 "parameter": "log_Ka",
-                "loading": -0.44237800145572004
+                "loading": -0.4423780014557202
               }
             ]
           },
           {
             "index": 1,
-            "eigenvalue": 619.4339782946954,
+            "eigenvalue": 619.4339782946952,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.8593351000381367
+                "loading": 0.8593351000381366
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.4907828322541406
+                "loading": 0.4907828322541407
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 9.782724606110119,
+            "eigenvalue": 9.782724606110015,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": -0.333227045937681
+                "loading": -0.33322704593768093
               },
               {
                 "parameter": "log_V",
-                "loading": 0.5705487012192735
+                "loading": 0.5705487012192737
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.7506223520470511
+                "loading": 0.7506223520470509
               }
             ]
           }
@@ -3000,19 +3000,19 @@
           "dimension": 3,
           "basis": [
             [
-              0.38794706043233806,
-              0.8085782473761896,
-              -0.44237800145572004
+              0.3879470604323382,
+              0.8085782473761893,
+              -0.4423780014557202
             ],
             [
-              0.8593351000381367,
+              0.8593351000381366,
               -0.1437894203585564,
-              0.4907828322541406
+              0.4907828322541407
             ],
             [
-              -0.333227045937681,
-              0.5705487012192735,
-              0.7506223520470511
+              -0.33322704593768093,
+              0.5705487012192737,
+              0.7506223520470509
             ]
           ]
         }
@@ -3022,7 +3022,7 @@
           "parameter": "log_CL",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 1.0,
+          "informed": 0.9999999999999998,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -3030,7 +3030,7 @@
           "parameter": "log_V",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 0.9999999999999998,
+          "informed": 0.9999999999999997,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -3078,7 +3078,7 @@
         {
           "class": "informed",
           "dimension": 3,
-          "total_projected_information": 2959.9722409734763,
+          "total_projected_information": 2959.972240973475,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -3088,8 +3088,8 @@
             },
             {
               "key": "(the single declared endpoint)",
-              "projected_information": 2959.9722409734745,
-              "fraction": 0.9999999999999993,
+              "projected_information": 2959.9722409734763,
+              "fraction": 1.0000000000000004,
               "records": 72
             }
           ],
@@ -3102,8 +3102,8 @@
             },
             {
               "key": "observed",
-              "projected_information": 2959.9722409734745,
-              "fraction": 0.9999999999999993,
+              "projected_information": 2959.9722409734763,
+              "fraction": 1.0000000000000004,
               "records": 72
             }
           ],
@@ -3111,152 +3111,152 @@
             {
               "key": "subject-1",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-10",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-11",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-12",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-13",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-14",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-15",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-16",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-17",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-18",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-19",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-2",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-20",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-21",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-22",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-23",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-24",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-3",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-4",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-5",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-6",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-7",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-8",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             },
             {
               "key": "subject-9",
               "projected_information": 123.33217670722816,
-              "fraction": 0.04166666666666666,
+              "fraction": 0.04166666666666668,
               "records": 4
             }
           ],
           "by_time_window": []
         }
       ],
-      "decomposition_closure_error": 7.383045054459801e-16,
+      "decomposition_closure_error": 1.328948109802765e-15,
       "diagnostics": []
     },
     {
@@ -3291,8 +3291,8 @@
       "spectrum": {
         "eigenvalues": [
           2154.1822364254435,
-          1120.1989357299024,
-          1.5356899571919174
+          1120.1989357299026,
+          1.5356899571919178
         ],
         "thresholds": {
           "lambda_max": 2154.1822364254435,
@@ -3310,16 +3310,16 @@
           }
         },
         "numerical_rank": 3,
-        "entropy_effective_rank": 1.9082490590443661,
+        "entropy_effective_rank": 1.9082490590443664,
         "null_dimension": 0,
         "weak_dimension": 0,
         "informed_dimension": 3,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 1.5356899571919174,
+        "smallest_eigenvalue": 1.5356899571919178,
         "symmetry_error": 0.0,
         "psd_tolerance": 2.1541822364254436e-7,
         "regularization": 0.0,
-        "resolved_condition_number": 1402.7455387964305,
+        "resolved_condition_number": 1402.74553879643,
         "directions": [
           {
             "index": 0,
@@ -3328,7 +3328,7 @@
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.7130389000333375
+                "loading": 0.7130389000333376
               },
               {
                 "parameter": "log_V",
@@ -3342,7 +3342,7 @@
           },
           {
             "index": 1,
-            "eigenvalue": 1120.1989357299024,
+            "eigenvalue": 1120.1989357299026,
             "class": "informed",
             "loadings": [
               {
@@ -3355,18 +3355,18 @@
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.49853600222086836
+                "loading": 0.49853600222086847
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 1.5356899571919174,
+            "eigenvalue": 1.5356899571919178,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_V",
-                "loading": 0.7362443619637135
+                "loading": 0.7362443619637133
               },
               {
                 "parameter": "log_Ka",
@@ -3382,18 +3382,18 @@
           "dimension": 3,
           "basis": [
             [
-              0.7130389000333375,
+              0.7130389000333376,
               0.4409812258139456,
               -0.5450789718186513
             ],
             [
               0.6985571247459722,
               -0.5133028326010628,
-              0.49853600222086836
+              0.49853600222086847
             ],
             [
-              0.05994556285404608,
-              0.7362443619637135,
+              0.059945562854046085,
+              0.7362443619637133,
               0.6740554643134022
             ]
           ]
@@ -3404,7 +3404,7 @@
           "parameter": "log_CL",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 1.0,
+          "informed": 1.0000000000000002,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -3412,7 +3412,7 @@
           "parameter": "log_V",
           "null": -0.0,
           "weak": -0.0,
-          "informed": 1.0000000000000002,
+          "informed": 1.0,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -3460,7 +3460,7 @@
         {
           "class": "informed",
           "dimension": 3,
-          "total_projected_information": 3275.9168621125377,
+          "total_projected_information": 3275.9168621125386,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -3471,7 +3471,7 @@
             {
               "key": "(the single declared endpoint)",
               "projected_information": 3275.9168621125377,
-              "fraction": 1.0,
+              "fraction": 0.9999999999999997,
               "records": 72
             }
           ],
@@ -3485,152 +3485,152 @@
             {
               "key": "observed",
               "projected_information": 3275.9168621125377,
-              "fraction": 1.0,
+              "fraction": 0.9999999999999997,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 136.49653592135576,
+              "projected_information": 136.4965359213558,
               "fraction": 0.04166666666666667,
               "records": 4
             }
@@ -4054,13 +4054,13 @@
       "state": "weakly_informed_under_design",
       "spectrum": {
         "eigenvalues": [
-          992.222904264977,
-          591.4002287120892,
-          0.0062486665208719115
+          992.2229042649769,
+          591.4002287120891,
+          0.006248666520872926
         ],
         "thresholds": {
-          "lambda_max": 992.222904264977,
-          "null_cutoff": 9.92222904264977e-8,
+          "lambda_max": 992.2229042649769,
+          "null_cutoff": 9.922229042649769e-8,
           "weak_cutoff": 0.0992222904264977,
           "requested": {
             "null": {
@@ -4079,53 +4079,53 @@
         "weak_dimension": 1,
         "informed_dimension": 2,
         "indeterminate_dimension": 0,
-        "smallest_eigenvalue": 0.0062486665208719115,
+        "smallest_eigenvalue": 0.006248666520872926,
         "symmetry_error": 0.0,
-        "psd_tolerance": 9.92222904264977e-8,
+        "psd_tolerance": 9.922229042649769e-8,
         "regularization": 0.0,
-        "resolved_condition_number": 158789.54348911656,
+        "resolved_condition_number": 158789.54348909075,
         "directions": [
           {
             "index": 0,
-            "eigenvalue": 992.222904264977,
+            "eigenvalue": 992.2229042649769,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.6554253840188619
+                "loading": 0.6554253840188616
               },
               {
                 "parameter": "log_V",
-                "loading": 0.5299145052472796
+                "loading": 0.5299145052472799
               },
               {
                 "parameter": "log_Ka",
-                "loading": -0.5381525649035396
+                "loading": -0.5381525649035398
               }
             ]
           },
           {
             "index": 1,
-            "eigenvalue": 591.4002287120892,
+            "eigenvalue": 591.4002287120891,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_CL",
-                "loading": 0.7552465188597217
+                "loading": 0.7552465188597219
               },
               {
                 "parameter": "log_V",
-                "loading": -0.4641059204878627
+                "loading": -0.4641059204878626
               },
               {
                 "parameter": "log_Ka",
-                "loading": 0.46282652292018184
+                "loading": 0.46282652292018167
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 0.0062486665208719115,
+            "eigenvalue": 0.006248666520872926,
             "class": "weak",
             "loadings": [
               {
@@ -4146,7 +4146,7 @@
           "dimension": 1,
           "basis": [
             [
-              0.0045013035888947445,
+              0.004501303588894695,
               0.7097861027779035,
               0.7044028865424646
             ]
@@ -4157,14 +4157,14 @@
           "dimension": 2,
           "basis": [
             [
-              0.6554253840188619,
-              0.5299145052472796,
-              -0.5381525649035396
+              0.6554253840188616,
+              0.5299145052472799,
+              -0.5381525649035398
             ],
             [
-              0.7552465188597217,
-              -0.4641059204878627,
-              0.46282652292018184
+              0.7552465188597219,
+              -0.4641059204878626,
+              0.46282652292018167
             ]
           ]
         }
@@ -4173,7 +4173,7 @@
         {
           "parameter": "log_CL",
           "null": -0.0,
-          "weak": 0.00002026173399939671,
+          "weak": 0.00002026173399939626,
           "informed": 0.9999797382660005,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
@@ -4182,7 +4182,7 @@
           "parameter": "log_V",
           "null": -0.0,
           "weak": 0.5037963116966446,
-          "informed": 0.4962036883033554,
+          "informed": 0.4962036883033557,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
@@ -4190,7 +4190,7 @@
           "parameter": "log_Ka",
           "null": -0.0,
           "weak": 0.4961834265693563,
-          "informed": 0.503816573430644,
+          "informed": 0.5038165734306441,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         }
@@ -4230,7 +4230,7 @@
         {
           "class": "weak",
           "dimension": 1,
-          "total_projected_information": 0.006248666520866144,
+          "total_projected_information": 0.006248666520866529,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -4240,8 +4240,8 @@
             },
             {
               "key": "(the single declared endpoint)",
-              "projected_information": 0.006248666520939722,
-              "fraction": 1.0000000000117748,
+              "projected_information": 0.006248666520965909,
+              "fraction": 1.0000000000159044,
               "records": 72
             }
           ],
@@ -4254,154 +4254,154 @@
             },
             {
               "key": "observed",
-              "projected_information": 0.006248666520939722,
-              "fraction": 1.0000000000117748,
+              "projected_information": 0.006248666520965909,
+              "fraction": 1.0000000000159044,
               "records": 72
             }
           ],
           "by_subject": [
             {
               "key": "subject-1",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-10",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-11",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-12",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-13",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-14",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-15",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-16",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-17",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-18",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-19",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-2",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-20",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-21",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-22",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-23",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-24",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-3",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-4",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-5",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-6",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-7",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-8",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             },
             {
               "key": "subject-9",
-              "projected_information": 0.0002603611050391551,
-              "fraction": 0.041666666667157286,
+              "projected_information": 0.0002603611050402462,
+              "fraction": 0.04166666666732934,
               "records": 4
             }
           ],
@@ -4588,7 +4588,7 @@
           "by_time_window": []
         }
       ],
-      "decomposition_closure_error": 1.042213604682752e-15,
+      "decomposition_closure_error": 6.699944601531979e-16,
       "diagnostics": []
     }
   ],

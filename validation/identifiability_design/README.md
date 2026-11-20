@@ -109,7 +109,7 @@ reference, one a feasible partner, and one has a negative rate and is outside th
 | Model | Inner solver | Starts run | To reference | To the partner | Stationary, non-equivalent | Converged, non-equivalent | Stalled (by reason) | Failed | Partner error |
 |---|---|---|---|---|---|---|---|---|---|
 | oral 1-cmt (3 coordinates, 48 starts) | `bfgs` | 48 | 21 | 9 | 17 | 1 | 0 | 0 | 2.2e-11 |
-| oral 1-cmt (3 coordinates, 48 starts) | `levenberg_marquardt` | 48 | 21 | 12 | 6 | 0 | max_iterations 9 | 0 | 8.7e-15 |
+| oral 1-cmt (3 coordinates, 48 starts) | `levenberg_marquardt` | 48 | 21 | 12 | 6 | 0 | max_iterations 9 | 0 | 7.5e-15 |
 | oral 2-cmt (5 coordinates, 96 starts) | `bfgs` | 96 | 52 | 18 | 0 | 0 | line_search_failed 26 | 0 | 2.3e-11 |
 | oral 2-cmt (5 coordinates, 96 starts) | `levenberg_marquardt` | 96 | 50 | 27 | 0 | 0 | max_iterations 19 | 0 | 5.5e-14 |
 
