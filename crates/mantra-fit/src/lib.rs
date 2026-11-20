@@ -57,6 +57,7 @@ mod metric_assembly;
 mod metric_blocks;
 pub mod metric_spectrum;
 pub mod model_events_support;
+pub mod nonparametric;
 pub mod objective_trace;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;

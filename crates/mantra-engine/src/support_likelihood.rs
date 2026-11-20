@@ -1,0 +1,176 @@
+//! Each subject's likelihood at each support point of a discrete mixing distribution (issue #304,
+//! `docs/extended-inference.md` section 6, NPAG).
+//!
+//! A support point is a random-effect vector `eta_k` in the plan's effect order. A subject's
+//! likelihood there is its observation term with its own covariates applied,
+//! `Psi_ik = exp(-obs_i(eta_k))`. This module returns `ln Psi_ik`: every subject's plan is bound to
+//! its covariates once, the subjects run on the subject axis and each subject's points in order, so
+//! the matrix is the same bits at any thread count.
+//!
+//! A point of zero density for a subject is a zero (`ln Psi = -inf`): an observation term that is
+//! infinite, or a record refused for zero residual variance whose observation lies outside its
+//! model there ([`crate::zero_variance::is_zero_density`]). Any other evaluation failure fails the
+//! point: it is recorded with the first failing subject and its reason, and its column is never
+//! read (the global search's failed-candidate rule). The caller refuses a subject with no finite
+//! likelihood at any point that did not fail.
+
+use mantra_data::SegmentedPopulation;
+use mantra_exec::Axis;
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::sobol::ScrambledSobol;
+
+/// A support point whose evaluation failed for some subject: never weighted or expanded.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FailedSupportPoint {
+    /// The first subject, in the population's order, whose evaluation failed there.
+    pub subject: String,
+    pub reason: String,
+}
+
+/// `ln Psi` for a set of support points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SupportLikelihoods {
+    /// `log_psi[i][k] = -obs_i(eta_k)`, `-inf` where the density is zero. A failed point's column
+    /// holds `NaN` and is never read.
+    pub log_psi: Vec<Vec<f64>>,
+    /// Per point, its failure, if it failed.
+    pub failed: Vec<Option<FailedSupportPoint>>,
+}
+
+impl SupportLikelihoods {
+    pub fn subjects(&self) -> usize {
+        self.log_psi.len()
+    }
+
+    pub fn points(&self) -> usize {
+        self.failed.len()
+    }
+}
+
+/// `ln Psi_ik` for every subject of `population` at every point of `points` (random-effect vectors
+/// of `plan.eta_dimension()` entries).
+pub fn support_log_likelihoods(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    points: &[Vec<f64>],
+    solver: GenericOdeSolverPolicy,
+) -> Result<SupportLikelihoods> {
+    let q = plan.eta_dimension();
+    if let Some(point) = points.iter().find(|p| p.len() != q) {
+        return Err(MantraError::Validation(format!(
+            "a support point of {} coordinates for {q} random effects",
+            point.len()
+        )));
+    }
+    let rows: Vec<Result<Vec<std::result::Result<f64, String>>>> =
+        mantra_exec::map(Axis::Subject, &population.subjects, |subject| {
+            let bound = crate::covariates::bind_subject_covariates(plan, subject)?;
+            let plan = bound.as_ref().unwrap_or(plan);
+            Ok(points
+                .iter()
+                .map(|eta| {
+                    match crate::zero_variance::observation_nll_at_eta_or_zero_density(
+                        plan, subject, eta, solver,
+                    ) {
+                        Ok(value) if value.is_nan() => {
+                            Err("the observation term is not a number".to_string())
+                        }
+                        Ok(value) => Ok(-value),
+                        Err(error) => Err(error.to_string()),
+                    }
+                })
+                .collect())
+        });
+    let mut log_psi = Vec::with_capacity(rows.len());
+    let mut failed: Vec<Option<FailedSupportPoint>> = vec![None; points.len()];
+    for (subject, row) in population.subjects.iter().zip(rows) {
+        let row = row?;
+        let mut values = Vec::with_capacity(points.len());
+        for (k, entry) in row.into_iter().enumerate() {
+            match entry {
+                Ok(value) => values.push(value),
+                Err(reason) => {
+                    values.push(f64::NAN);
+                    if failed[k].is_none() {
+                        failed[k] = Some(FailedSupportPoint {
+                            subject: subject.subject.0.clone(),
+                            reason,
+                        });
+                    }
+                }
+            }
+        }
+        log_psi.push(values);
+    }
+    Ok(SupportLikelihoods { log_psi, failed })
+}
+
+/// A box of random-effect coordinates, one interval per effect.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SupportBox {
+    pub lower: Vec<f64>,
+    pub upper: Vec<f64>,
+}
+
+impl SupportBox {
+    pub fn validate(&self, dimension: usize) -> Result<()> {
+        if self.lower.len() != dimension || self.upper.len() != dimension {
+            return Err(MantraError::Validation(format!(
+                "a support box of {} lower and {} upper bounds for {dimension} random effects",
+                self.lower.len(),
+                self.upper.len()
+            )));
+        }
+        for (d, (a, b)) in self.lower.iter().zip(&self.upper).enumerate() {
+            if !(a.is_finite() && b.is_finite() && a < b) {
+                return Err(MantraError::Validation(format!(
+                    "the support box's interval {d} is [{a}, {b}]; it must be finite and non-empty"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn dimension(&self) -> usize {
+        self.lower.len()
+    }
+
+    pub fn widths(&self) -> Vec<f64> {
+        self.lower
+            .iter()
+            .zip(&self.upper)
+            .map(|(a, b)| b - a)
+            .collect()
+    }
+
+    pub fn contains(&self, point: &[f64]) -> bool {
+        point
+            .iter()
+            .zip(self.lower.iter().zip(&self.upper))
+            .all(|(x, (a, b))| a <= x && x <= b)
+    }
+}
+
+/// The first `count` points of an Owen-scrambled Sobol' sequence (`seed`) mapped into `region`.
+/// Nested: a larger count keeps the smaller one's points. At most 20 effects.
+pub fn sobol_grid(region: &SupportBox, count: usize, seed: u64) -> Result<Vec<Vec<f64>>> {
+    let sequence =
+        ScrambledSobol::new(region.dimension(), seed, 0, true).map_err(MantraError::Validation)?;
+    let widths = region.widths();
+    Ok((0..count as u64)
+        .map(|index| {
+            sequence
+                .point(index)
+                .iter()
+                .zip(region.lower.iter().zip(&widths))
+                .map(|(u, (a, w))| a + u * w)
+                .collect()
+        })
+        .collect())
+}

@@ -528,8 +528,13 @@ inverse densities.
 states it:
 
 - relaxed complementarity $\Lambda y = \mu \mathbf 1$;
-- $\mu$ reduced by the paper's factor;
-- damping 0.99995 of the step to the boundary;
+- $\mu = \sigma\,\lambda^\top y / K$, with $\sigma = 1$ where $\mu$ has reached the tolerance
+  and the complementarity residual has not, and otherwise the largest of $(1-\delta_1)^2$,
+  $(1-\delta_2)^2$ and $(\rho-\mu)/(\rho+100\mu)$, capped at 0.3. The paper's typeset formula
+  for $\sigma$ is not legible in its public copy; this is the form of LAPKB's implementation,
+  which the paper describes (`nonparametric::interior_point`);
+- the primal step $\delta_1$ and the dual step $\delta_2$ taken apart, each 0.99995 of the step
+  to the boundary, at most 1;
 - exit when $\mu$, the residual $\|\mathbf 1 - WZ\mathbf 1\|_\infty$ and the scaled duality gap
   $|\Phi(w) + \Phi(\Psi\lambda)| / (1 + |\Phi(\Psi\lambda)|)$ are all at most $10^{-8}$.
 
@@ -677,8 +682,8 @@ id and the RNG algorithm.
   - Every population sum goes through `reduce::Accumulator` in subject order, under the runtime
     policy's numerical mode: potential, gradient, GLS terms, $\widehat{\Delta Q}$ and its variance,
     the NPAG objective.
-  - The NPAG Newton matrix is assembled as a declared serial fold, listed in
-    `docs/execution-contract.md`.
+  - The NPAG Newton matrix's rows are formed on the subject axis, each entry a left fold over the
+    points in their order, so no entry depends on a thread count.
   - Statistics over draws are left folds.
 - **The byte-for-byte test.** `crates/mantra-fit/tests/stochastic_parallel_invariance.rs` compares
   serialized results at 1, 2 and 8 threads (`just stochastic-invariance-smoke`). Each method adds:

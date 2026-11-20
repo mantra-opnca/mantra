@@ -87,6 +87,7 @@ mod staged_absorption;
 pub mod step_trace;
 pub mod structural_marginalization;
 pub mod summary_statistics;
+pub mod support_likelihood;
 pub mod telemetry;
 pub mod time_grid;
 mod transit_absorption;
