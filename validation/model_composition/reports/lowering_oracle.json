@@ -3067,6 +3067,56 @@
         "central"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/nonparametric/fixtures/iv_bolus.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 6.67381269248577,
+        "generic_ode": 6.673812692485775,
+        "relative_gap": 6.944488654797369e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 3.3606145298567294e-15,
+        "gradient": 3.773682371764722e-15,
+        "hessian": 4.126152823081305e-15,
+        "prediction": 4.0466124316404494e-16
+      },
+      "smallest_prediction_at_modes": 0.5212384727206868,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/nonparametric/fixtures/iv_bolus_cl.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -1.4597495324736407,
+        "generic_ode": -1.4597495324736478,
+        "relative_gap": 2.8886792186745235e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.0247823285554263e-15,
+        "gradient": 1.0071439848767124e-15,
+        "hessian": 9.73409722299508e-16,
+        "prediction": 1.6731744499774222e-16
+      },
+      "smallest_prediction_at_modes": 0.5211174474391428,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "derivatives_not_compared": "numerical failure: log expression received a non-positive value",
       "fixture": "validation/observed_lag_likelihoods/fixtures/binary_markov.model.json",
       "kind": "one_compartment_linear",
