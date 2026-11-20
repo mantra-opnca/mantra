@@ -234,6 +234,13 @@
    ],
    "seconds": 1.6
   },
+  "code-harmonization-census": {
+   "head": "9f979c4d77cf4ddad930fd3f979f6c9f269d4513",
+   "reports": [
+    "validation/code_harmonization/reports/inventory.json"
+   ],
+   "seconds": 18.3
+  },
   "conditional-mode-directional-spike": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [
