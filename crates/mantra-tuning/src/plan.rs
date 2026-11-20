@@ -763,3 +763,34 @@ pub fn freeze(
         .map_err(|e| e.to_string())?;
     Ok(inventory)
 }
+
+#[cfg(test)]
+mod with_flag_tests {
+    use super::with_flag;
+
+    fn arguments(words: &[&str]) -> Vec<String> {
+        words.iter().map(|w| w.to_string()).collect()
+    }
+
+    #[test]
+    fn a_flag_is_set_once_whatever_form_held_it_before() {
+        let mut spaced = arguments(&["--max-iterations", "9", "--optimizer", "rtr", "--x"]);
+        with_flag(&mut spaced, "--optimizer", "bfgs");
+        assert_eq!(
+            spaced,
+            arguments(&["--max-iterations", "9", "--x", "--optimizer", "bfgs"])
+        );
+        let mut joined = arguments(&["--optimizer=rtr", "--max-iterations", "9"]);
+        with_flag(&mut joined, "--optimizer", "lbfgs");
+        assert_eq!(
+            joined,
+            arguments(&["--max-iterations", "9", "--optimizer", "lbfgs"])
+        );
+        let mut absent = arguments(&["--max-iterations", "9"]);
+        with_flag(&mut absent, "--optimizer", "rtr");
+        assert_eq!(
+            absent,
+            arguments(&["--max-iterations", "9", "--optimizer", "rtr"])
+        );
+    }
+}

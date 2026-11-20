@@ -293,3 +293,32 @@ impl CovarianceChart for ExecutableModelPlan {
         self.with_sigma_group_tier_factor(tier, point.lower())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn single_level_plan() -> ExecutableModelPlan {
+        mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+    }
+
+    #[test]
+    fn a_plan_without_occasion_or_group_levels_keeps_itself_and_names_a_missing_tier() {
+        let plan = single_level_plan();
+        assert_eq!(plan.pi_free_dimension(), 0);
+        assert_eq!(plan.rho_free_dimension(), 0);
+        // No Pi or Rho coordinates to write: the plan is returned as it is.
+        let kept = plan.with_free_pi_coordinates(&[]).unwrap();
+        assert_eq!(kept.omega, plan.omega);
+        let kept = plan.with_free_rho_coordinates(&[]).unwrap();
+        assert_eq!(kept.omega, plan.omega);
+        let error = plan.with_sigma_group_coordinates(0, &[0.0]).unwrap_err();
+        assert!(error.to_string().contains("no group tier 0"), "{error}");
+    }
+}

@@ -237,3 +237,41 @@ fn a_patch_overrides_a_token_and_an_invalid_one_is_refused_by_name() {
         "{error:?}"
     );
 }
+
+#[test]
+fn every_broken_token_of_a_theme_is_named() {
+    let mut theme = Theme::light();
+    theme.schema_version = "mantra.plot-theme/v0".into();
+    theme.palette.sequential.clear();
+    theme.palette.diverging[0] = "teal".into();
+    theme.typography.tick = 0.0;
+    let duplicate = theme.roles[0].clone();
+    theme.roles.push(duplicate);
+    let missing = theme.roles.remove(1).role;
+    theme.roles[0].opacity = 1.5;
+    theme.interval_opacity = -0.1;
+    let problems = theme.problems();
+    let has = |text: &str| problems.iter().any(|p| p.contains(text));
+    assert!(has("schema_version: expected"), "{problems:?}");
+    assert!(has("palette.sequential: empty"), "{problems:?}");
+    assert!(
+        has("palette.diverging: `teal` is not #rrggbb"),
+        "{problems:?}"
+    );
+    assert!(
+        has("typography.tick: 0 is not a positive size"),
+        "{problems:?}"
+    );
+    assert!(
+        has(&format!("no style for `{}`", missing.word())),
+        "{problems:?}"
+    );
+    assert!(has("more than one style"), "{problems:?}");
+    assert!(has("is not in (0, 1]"), "{problems:?}");
+    assert!(
+        has("interval_opacity: -0.1 is not in [0, 1]"),
+        "{problems:?}"
+    );
+    // A lifecycle state the marks do not know draws none.
+    assert_eq!(theme.watermark.lifecycle.of("archived"), None);
+}

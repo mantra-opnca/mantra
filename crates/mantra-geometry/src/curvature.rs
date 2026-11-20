@@ -1263,4 +1263,30 @@ mod tests {
         };
         assert!(req.validate().is_err());
     }
+
+    #[test]
+    fn an_unstable_refinement_is_a_warning_and_weak_pairs_are_planes() {
+        let mut request = request(InformationKind::IndividualExpectedFimAtEtaZero);
+        let curvature = request.curvature.as_mut().unwrap();
+        // A tolerance below any change the two steps can make: the change is reported, never
+        // hidden.
+        curvature.stability_tolerance = 1e-300;
+        curvature.sectional_plane_rule = SectionalPlaneRule::AllWeakPairs;
+        curvature.geodesic_information_distance = None;
+        let report = analyze_geometry(
+            &package(),
+            &population(),
+            &RuntimePolicy::default(),
+            &request,
+        )
+        .unwrap();
+        let curvature = report.curvature.as_ref().unwrap();
+        assert_eq!(curvature.scalar_stable, Some(false));
+        assert_eq!(curvature.status, Status::Warning);
+        assert!(curvature
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "curvature_step_refinement_disagreement"));
+        assert!(!curvature.sectional.is_empty());
+    }
 }

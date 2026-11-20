@@ -828,4 +828,25 @@ mod tests {
         bad.schema_version = "x".into();
         assert!(validate(&bad).is_err());
     }
+
+    #[test]
+    fn an_axis_and_an_order_are_refused_by_name_when_they_cannot_be_read() {
+        let mut bad = request(&[], 1);
+        bad.axes[0].id = " ".into();
+        assert!(validate(&bad).unwrap_err().contains("empty or repeated"));
+        let mut bad = request(&[], 1);
+        let mut second = bad.axes[0].clone();
+        second.id = "optimizer-again".into();
+        bad.axes.push(second);
+        assert!(validate(&bad).unwrap_err().contains("set by another axis"));
+        let mut bad = request(&[], 1);
+        bad.axes[0].values.clear();
+        assert!(validate(&bad).unwrap_err().contains("declares no value"));
+        let mut bad = request(&[], 1);
+        bad.selection.order.clear();
+        assert!(validate(&bad).unwrap_err().contains("at least one metric"));
+        let mut bad = request(&[], 1);
+        bad.axes.clear();
+        assert!(validate(&bad).unwrap_err().contains("at least one axis"));
+    }
 }

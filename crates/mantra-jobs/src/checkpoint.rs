@@ -175,4 +175,26 @@ mod tests {
         assert!(error.to_string().contains("broken.json"), "{error}");
         let _ = fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn a_record_that_is_not_a_checkpoint_is_refused_by_its_file() {
+        let root =
+            std::env::temp_dir().join(format!("mantra-checkpoint-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let checkpoint = Checkpoint::new(&root, "abc").unwrap();
+        // A float's bits that are not a u64.
+        fs::write(checkpoint.path("bits"), br#"{"value": {"$f64": "x"}}"#).unwrap();
+        let error = checkpoint.load::<serde_json::Value>("bits").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("not a u64"), "{error}");
+        // JSON that reads, but not as the type asked for.
+        checkpoint.store("count", &vec![1u64, 2]).unwrap();
+        let error = checkpoint.load::<String>("count").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("count.json"), "{error}");
+        // A name that is a directory is an I/O error, not an absent checkpoint.
+        fs::create_dir_all(checkpoint.path("directory")).unwrap();
+        assert!(checkpoint.load::<u64>("directory").is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
 }
