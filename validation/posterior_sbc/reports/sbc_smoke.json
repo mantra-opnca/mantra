@@ -64,15 +64,14 @@
    "replicates": 12,
    "ranked": 12,
    "failed": [],
-   "unqualified": 2,
+   "unqualified": 1,
    "unqualified_reasons": [
-    "1 proposals after warm-up were rejected because the posterior could not be evaluated (first: chain 3, subject s006: numerical failure: zero_residual_variance: subject s006 has 1 record(s) whose residual variance",
     "R-hat of log_SIGMA_PROP"
    ],
    "divergences": 0,
    "replicates_with_divergences": 0,
    "failed_transitions": 0,
-   "failed_proposals": 1,
+   "failed_proposals": 0,
    "smallest_bulk_ess": [
     2064.3461952043176,
     1408.8238534093975,
@@ -3553,14 +3552,12 @@
    "replicates": 12,
    "ranked": 12,
    "failed": [],
-   "unqualified": 1,
-   "unqualified_reasons": [
-    "1 proposals after warm-up were rejected because the posterior could not be evaluated (first: chain 3, subject s006: numerical failure: zero_residual_variance: subject s006 has 1 record(s) whose residual variance"
-   ],
+   "unqualified": 0,
+   "unqualified_reasons": [],
    "divergences": 0,
    "replicates_with_divergences": 0,
    "failed_transitions": 0,
-   "failed_proposals": 1,
+   "failed_proposals": 0,
    "smallest_bulk_ess": [
     2051.8855200533108,
     1242.1257879143002,
