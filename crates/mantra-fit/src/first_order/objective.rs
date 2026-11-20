@@ -81,6 +81,10 @@ pub enum PopulationObjective {
     /// [`OptimizerKind::Nuts`] or [`OptimizerKind::MetropolisGibbs`]: draws, never an estimate.
     /// Not another tool's BAYES.
     BayesianJointContinuous,
+    /// The population likelihood under a discrete mixing distribution of the random effects
+    /// (issue #304, `docs/nonparametric.md`), every subject's integral a finite sum over a support
+    /// estimated by [`OptimizerKind::Npag`]. Not Pmetrics's or another tool's NPAG.
+    DiscreteMixingContinuous,
 }
 
 fn is_full(variant: &FirstOrderInformationVariant) -> bool {
@@ -117,7 +121,8 @@ impl PopulationObjective {
             | Self::StochasticApproximationEm
             | Self::ImportanceSamplingContinuous
             | Self::ImportanceSamplingEm
-            | Self::BayesianJointContinuous => None,
+            | Self::BayesianJointContinuous
+            | Self::DiscreteMixingContinuous => None,
         }
     }
 
@@ -169,6 +174,11 @@ impl PopulationObjective {
         *self == Self::BayesianJointContinuous
     }
 
+    /// Whether the objective is NPAG's (issue #304).
+    pub fn is_discrete_mixing(&self) -> bool {
+        *self == Self::DiscreteMixingContinuous
+    }
+
     /// The objective's name as a result reports it; the marginal integral's is its
     /// approximation's.
     pub fn name(&self, config: &FitConfig) -> String {
@@ -193,6 +203,9 @@ impl PopulationObjective {
             Self::ImportanceSamplingEm => crate::importance_em::IMPORTANCE_EM_OBJECTIVE.into(),
             Self::BayesianJointContinuous => {
                 crate::posterior_sampling::POSTERIOR_SAMPLING_OBJECTIVE.into()
+            }
+            Self::DiscreteMixingContinuous => {
+                crate::nonparametric::DISCRETE_MIXING_OBJECTIVE.into()
             }
         }
     }
@@ -363,6 +376,8 @@ pub(crate) fn validate_population_objective(
     let fits_importance_em = support == crate::ObjectiveSupport::ImportanceSamplingEm;
     let posterior = config.population_objective.is_posterior_sampling();
     let fits_posterior = support == crate::ObjectiveSupport::BayesianJointContinuous;
+    let discrete = config.population_objective.is_discrete_mixing();
+    let fits_discrete = support == crate::ObjectiveSupport::DiscreteMixingContinuous;
     let fits_first_order = support == crate::ObjectiveSupport::FirstOrderGaussian;
     let fits_iterative = support == crate::ObjectiveSupport::IterativeTwoStageGaussian;
     if first_order && !fits_first_order {
@@ -380,6 +395,8 @@ pub(crate) fn validate_population_objective(
                 "the ImportanceSamplingEm stage"
             } else if fits_posterior {
                 "the BayesianJointContinuous posterior (it samples it)"
+            } else if fits_discrete {
+                "the DiscreteMixingContinuous support distribution"
             } else {
                 "the subject-marginal integral"
             },
@@ -469,6 +486,26 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
+    if discrete && !fits_discrete {
+        return Err(MantraError::Validation(format!(
+            "{} does not estimate the DiscreteMixingContinuous support distribution, which only \
+             npag does (issue #304)",
+            optimizer.name()
+        )));
+    }
+    if fits_discrete && !discrete {
+        return Err(MantraError::Validation(format!(
+            "{} estimates the DiscreteMixingContinuous support distribution; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             discrete-mixing-continuous`) (issue #304)",
+            optimizer.name()
+        )));
+    }
+    if !discrete && config.support_distribution.is_some() {
+        return Err(MantraError::Validation(
+            "support_distribution rules are read only by NPAG (npag, issue #304)".into(),
+        ));
+    }
     if !posterior && config.posterior_sampling.is_some() {
         return Err(MantraError::Validation(
             "posterior_sampling rules are read only by the posterior samplers (nuts, \
@@ -509,7 +546,14 @@ pub(crate) fn validate_population_objective(
                 .into(),
         ));
     }
-    if !first_order && !iterative && !saem && !importance && !importance_em && !posterior {
+    if !first_order
+        && !iterative
+        && !saem
+        && !importance
+        && !importance_em
+        && !posterior
+        && !discrete
+    {
         return Ok(());
     }
     let mut ignored = Vec::new();
@@ -549,6 +593,12 @@ pub(crate) fn validate_population_objective(
         }
         _ => {}
     }
+    if discrete
+        && (config.conditional_hessian_flag_below.is_some()
+            || config.stopping.conditional_hessian_stop_below.is_some())
+    {
+        ignored.push("conditional-Hessian audit (the objective has no Laplace blocks)");
+    }
     if (iterative || saem || importance || importance_em || posterior)
         && config.stopping.conditional_hessian_stop_below.is_some()
     {
@@ -577,6 +627,13 @@ pub(crate) fn validate_population_objective(
                     ignored.join(", ")
                 ),
             }
+        } else if discrete {
+            format!(
+                "the DiscreteMixingContinuous support distribution is estimated by the interior \
+                 point and the adaptive grid, which take no metric, marginal approximation or \
+                 search, so {} would have no effect (issue #304)",
+                ignored.join(", ")
+            )
         } else if posterior {
             format!(
                 "the BayesianJointContinuous posterior is sampled by Markov chains, which take no \

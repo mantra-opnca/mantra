@@ -24,12 +24,14 @@ use mantra_data::{EventKind, SegmentedPopulation};
 use mantra_model::{ExecutableModelPlan, LikelihoodFamily, ResidualError};
 use mantra_types::{MantraError, Result};
 
-/// What a refusal of [`refuse_unsupported_for`] is for: the shared M-step, or a posterior
-/// sampler's target (issue #304), which covers the same plans and says why in its own words.
+/// What a refusal of [`refuse_unsupported_for`] is for: the shared M-step, a posterior sampler's
+/// target or NPAG's support likelihood (issue #304), each covering the same plans and saying why in
+/// its own words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Consumer {
     MStep,
     PosteriorSampling,
+    Nonparametric,
 }
 
 impl Consumer {
@@ -38,6 +40,7 @@ impl Consumer {
         match self {
             Self::MStep => "has no derived M-step",
             Self::PosteriorSampling => "is not part of the posterior sampler's target (issue #308)",
+            Self::Nonparametric => "is not part of NPAG's support likelihood (issue #308)",
         }
     }
 }
@@ -84,6 +87,9 @@ pub(crate) fn refuse_unsupported_for(
             ),
             Consumer::PosteriorSampling => {
                 format!("{what}: a held-zero random effect has no density to sample")
+            }
+            Consumer::Nonparametric => {
+                format!("{what}: a held-zero random effect is not a coordinate of the support")
             }
         }));
     }

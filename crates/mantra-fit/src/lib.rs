@@ -131,6 +131,10 @@ pub use metric_spectrum::{
     spectrum_without_ridge, EigenvalueSign, MetricOutcome, MetricSpectrum, SpectralDirection,
     SpectrumUnit,
 };
+pub use nonparametric::{
+    fit_support_distribution, SupportDistributionPolicy, SupportDistributionResult,
+    DISCRETE_MIXING_OBJECTIVE, SUPPORT_DISTRIBUTION_SCHEMA,
+};
 pub use occasion_uncertainty::{
     estimate_occasion_parameter_uncertainty, OccasionFitQualification, OccasionParameterSummary,
     OccasionParameterUncertaintyReport, OccasionParameterUncertaintyRequest,

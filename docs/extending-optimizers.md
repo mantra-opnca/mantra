@@ -157,6 +157,13 @@ times per-iteration steps excludes them, and `validation/large_scale` runs them 
 objective is the posterior mean of the observation term, compared bit for bit across thread
 counts.
 
+`npag` (issue #304, `docs/nonparametric.md`) is the catalog's nonparametric stage
+(`OptimizerFamily::Nonparametric`): it estimates the `DiscreteMixingContinuous` support
+distribution through `fit_support_distribution` or `stage::fit_stage`, a
+`SupportDistributionResult` inside a `StageResult`. It takes no per-iteration step, so a benchmark
+that times steps excludes it, and `validation/large_scale` runs it as a row whose objective is the
+negative log-likelihood at its support, compared bit for bit across thread counts.
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

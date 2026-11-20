@@ -93,6 +93,12 @@ pub fn fit_estimates_of(store: &Store, attempt_id: &str) -> Result<(FitResult, S
                  has no marginal fit estimates to transfer (issue #304)",
                 stage.header.objective_name
             ))),
+            StagePayload::SupportDistribution(_) => Err(invalid(format!(
+                "attempt {attempt_id} is a {} support distribution: a discrete distribution of \
+                 the random effects with no Omega, so it has no marginal fit estimates to \
+                 transfer (issue #304)",
+                stage.header.objective_name
+            ))),
         },
     }
 }

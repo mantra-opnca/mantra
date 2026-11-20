@@ -107,6 +107,10 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 OptimizerKind::MetropolisGibbs,
                 "a posterior sampler whose target refuses residual-effect bindings (issue #304)",
             ),
+            (
+                OptimizerKind::Npag,
+                "a stage whose result is a support distribution, not a marginal fit (issue #304)",
+            ),
         ],
     )
     .expect("every optimizer is covered");

@@ -73,6 +73,11 @@ pub enum OptimizerKind {
     /// inverse-Wishart and mean-shear draws where they exist, walks elsewhere. Opt-in only; runs
     /// only the `BayesianJointContinuous` stage, through `fit_posterior_sampling`.
     MetropolisGibbs,
+    /// NPAG (issue #304): nonparametric maximum likelihood of the random effects' mixing
+    /// distribution on a support in a declared box, by the primal-dual interior point and the
+    /// adaptive grid. Opt-in only; runs only the `DiscreteMixingContinuous` stage, through
+    /// `fit_support_distribution` / `stage::fit_stage`, never `fit_with_optimizer`.
+    Npag,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -112,6 +117,9 @@ pub enum OptimizerFamily {
     /// Markov chains on the joint posterior under a declared population prior: draws, never a
     /// point estimate, and never converged (issue #304).
     PosteriorSampling,
+    /// A discrete mixing distribution of the random effects by nonparametric maximum likelihood:
+    /// a support and its weights, never a Gaussian Omega (issue #304).
+    Nonparametric,
 }
 
 /// The population objective an optimizer optimizes (issue #305).
@@ -134,6 +142,9 @@ pub enum ObjectiveSupport {
     ImportanceSamplingEm,
     /// The `BayesianJointContinuous` posterior (issue #304), sampled, never optimized.
     BayesianJointContinuous,
+    /// The `DiscreteMixingContinuous` likelihood (issue #304): every subject's integral a finite
+    /// sum over a support.
+    DiscreteMixingContinuous,
 }
 
 /// What `LaplaceGradientBackend::Auto` resolves to.
@@ -218,7 +229,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 18] = [
+static CATALOG: [OptimizerSpec; 19] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -514,11 +525,27 @@ static CATALOG: [OptimizerSpec; 18] = [
         objective: ObjectiveSupport::BayesianJointContinuous,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::Npag,
+        name: "npag",
+        aliases: &[],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::Nonparametric,
+        entry_point: "fit_support_distribution",
+        display_name: "NPAG: nonparametric maximum likelihood on an adaptive grid",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::DiscreteMixingContinuous,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -537,6 +564,7 @@ impl OptimizerKind {
         Self::ImportanceEm,
         Self::Nuts,
         Self::MetropolisGibbs,
+        Self::Npag,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -800,6 +828,7 @@ mod tests {
                 "nuts",
                 "metropolis-gibbs",
                 "metropolis_gibbs",
+                "npag",
             ]
         );
         assert_eq!(
@@ -809,7 +838,7 @@ mod tests {
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
                  'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
-                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs'"
+                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs', 'npag'"
                     .into()
             )
             .to_string()

@@ -9394,6 +9394,11 @@
           "const": "metropolis-gibbs",
           "description": "Metropolis-within-Gibbs on the same posterior (issue #304), on the centred state: exact\ninverse-Wishart and mean-shear draws where they exist, walks elsewhere. Opt-in only; runs\nonly the `BayesianJointContinuous` stage, through `fit_posterior_sampling`.",
           "type": "string"
+        },
+        {
+          "const": "npag",
+          "description": "NPAG (issue #304): nonparametric maximum likelihood of the random effects' mixing\ndistribution on a support in a declared box, by the primal-dual interior point and the\nadaptive grid. Opt-in only; runs only the `DiscreteMixingContinuous` stage, through\n`fit_support_distribution` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
         }
       ]
     },

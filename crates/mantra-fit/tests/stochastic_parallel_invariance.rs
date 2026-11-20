@@ -1,6 +1,6 @@
 //! Issue #54's parallel-invariance smoke: every stochastic path (the SAEM stage, the Louis
-//! information, the importance-sampling evaluation, importance-sampling EM and the two posterior
-//! samplers (issue #304), and a pipeline of them) gives the same bytes at 1, 2 and 8 threads, on
+//! information, the importance-sampling evaluation, importance-sampling EM, the two posterior
+//! samplers and NPAG (issue #304), and a pipeline of them) gives the same bytes at 1, 2 and 8 threads, on
 //! the failure paths as on the clean ones.
 //!
 //! It is one small test target (a few seconds) so that it can run on every change, and in a CI
@@ -660,6 +660,67 @@ fn zero_density_proposals_are_rejections_counted_the_same_at_every_thread_count(
         bytes(&result)
     });
     assert!(one.contains("zero_density"));
+}
+
+fn npag_config(bootstrap: &str, seed: u64) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::DiscreteMixingContinuous,
+        support_distribution: Some(
+            serde_json::from_value(json!({
+                // ETA_A below -10 puts the intercept below zero: those points fail.
+                "box": {"lower": [-14.0, -0.6], "upper": [4.0, 0.6]},
+                "initial_points": 64,
+                "seed": seed,
+                "probes": 16,
+                "grid": {"max_cycles": 6},
+                "shared": {"max_rounds": 2},
+                "bootstrap": {"replicates": 3, "seed": 9, "mode": bootstrap},
+            }))
+            .unwrap(),
+        ),
+        ..FitConfig::default()
+    }
+}
+
+/// NPAG's stage (issue #304): its grid, interior point, shared parameters' EM step, off-grid
+/// probes and both bootstraps, with support points that fail to evaluate (recorded, never
+/// weighted), are the same bytes at every thread count, and another Sobol' seed moves them.
+#[test]
+fn the_npag_stage_is_thread_invariant_with_failed_support_points() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(10);
+    for bootstrap in ["fixed_support", "adaptive"] {
+        let one = invariant(|policy| {
+            let result = mantra_fit::stage::fit_stage(
+                "npag",
+                OptimizerKind::Npag,
+                &plan,
+                &population,
+                policy,
+                &npag_config(bootstrap, 304),
+            )
+            .unwrap();
+            let fit = result.support_distribution().unwrap();
+            assert!(!fit.failed_points.is_empty());
+            assert!(fit.failed_points.iter().all(|f| f.eta[0] < -10.0));
+            assert!(fit.support.iter().all(|p| p.eta[0] >= -10.0));
+            assert_eq!(fit.bootstrap.as_ref().unwrap().replicates.len(), 3);
+            assert!(!fit.shared_parameters.is_empty());
+            bytes(&result)
+        });
+        let other = bytes(
+            &mantra_fit::stage::fit_stage(
+                "npag",
+                OptimizerKind::Npag,
+                &plan,
+                &population,
+                &threads(1),
+                &npag_config(bootstrap, 305),
+            )
+            .unwrap(),
+        );
+        assert_ne!(one, other, "{bootstrap}");
+    }
 }
 
 /// Each sampler's stage interrupted inside its chains (every segment after the second removed)

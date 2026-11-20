@@ -145,7 +145,17 @@ every reader of a marginal fit refuses it by name. `mantra simulate --posterior-
 replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
 their retained effects (`posterior_sampling::posterior_predictive`,
 `mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;
-`validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). Every stochastic path here is bitwise
+`validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). `DiscreteMixingContinuous` (issue #304, `docs/nonparametric.md`, `docs/extended-inference.md` section 6;
+optimizer `npag`, `--support-request`, `mantra-fit`'s `nonparametric/`, the matrix in `mantra-engine`'s
+`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects on a support in a
+declared box (the package's Omega never read), by Burke's primal-dual interior point on each grid
+(`interior_point.rs`, the `N x N` system, rows scaled, a certificate on the grid and off-grid probes never
+called one) and Yamada et al.'s adaptive grid (`grid.rs`: condense, expand, the `eps` schedule, named stops),
+the shared parameters by rounds of the shared surrogate's EM step at fixed support (mu-referenced fixed
+effects held as the support's reference); `StagePayload::SupportDistribution`, `mantra.support-distribution/
+v1alpha1`, `mantra simulate --support-distribution` (an inverse-CDF point per subject on a keyed stream), a
+declared subject bootstrap; multiplicative EM in `mantra-reference`'s `nonparametric.rs` is the oracle.
+Every stochastic path here is bitwise
 thread-invariant and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`,
 `just stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
 failed and appended draws, NUTS divergences and failed gradients, failed Gibbs proposals and resumed

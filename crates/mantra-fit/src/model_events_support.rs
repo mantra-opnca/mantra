@@ -116,6 +116,13 @@ pub fn check_model_events_fit(
                 optimizer.name()
             )))
         }
+        OptimizerKind::Npag => {
+            return Err(MantraError::Unsupported(
+                "the `npag` stage is not defined with model-triggered events (issue #304): every \
+                 support point would decide the model's events again (docs/model-events.md)"
+                    .into(),
+            ))
+        }
         OptimizerKind::Saem => {
             return Err(MantraError::Unsupported(
                 "the `saem` reference stage is not verified with model-triggered events (issue \
@@ -139,7 +146,8 @@ pub fn check_model_events_fit(
         | PopulationObjective::StochasticApproximationEm
         | PopulationObjective::ImportanceSamplingContinuous
         | PopulationObjective::ImportanceSamplingEm
-        | PopulationObjective::BayesianJointContinuous => {}
+        | PopulationObjective::BayesianJointContinuous
+        | PopulationObjective::DiscreteMixingContinuous => {}
     }
     // A population search, a population prior and the saddle audit read the objective and its
     // derivatives as any fit does.

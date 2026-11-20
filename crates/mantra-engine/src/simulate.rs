@@ -517,16 +517,7 @@ pub fn simulate_subject_stochastic_drawn(
                 &subject.subject.0,
                 "mixture_class",
             );
-            let u = class_rng.sample_uniform();
-            let mut cumulative = 0.0;
-            let mut chosen = mixture.classes.len() - 1;
-            for (index, &weight) in mixture.weights.values().iter().enumerate() {
-                cumulative += weight;
-                if u < cumulative {
-                    chosen = index;
-                    break;
-                }
-            }
+            let chosen = inverse_cdf_index(mixture.weights.values(), class_rng.sample_uniform());
             let class = &mixture.classes[chosen];
             class_bound = crate::bind_mixture_class(model, class)?;
             (&class_bound, Some(class.id.clone()))
@@ -614,16 +605,7 @@ fn simulate_subject_stochastic_with_group(
                 &subject.subject.0,
                 "mixture_class",
             );
-            let u = class_rng.sample_uniform();
-            let mut cumulative = 0.0;
-            let mut chosen = mixture.classes.len() - 1;
-            for (index, &weight) in mixture.weights.values().iter().enumerate() {
-                cumulative += weight;
-                if u < cumulative {
-                    chosen = index;
-                    break;
-                }
-            }
+            let chosen = inverse_cdf_index(mixture.weights.values(), class_rng.sample_uniform());
             let class = &mixture.classes[chosen];
             class_bound = crate::bind_mixture_class(model, class)?;
             (&class_bound, Some(class.id.clone()))
@@ -2055,6 +2037,20 @@ pub fn simulate_population_occasion_aware_stochastic(
         policy,
         model_hash,
     )
+}
+
+/// The index a uniform `u` in `[0, 1)` selects from `weights` by inverse CDF: the first index whose
+/// cumulative weight exceeds `u`, the last where rounding leaves the sum below it. A mixture's class
+/// (issue #175) and a support distribution's point (issue #304) are drawn by it.
+pub fn inverse_cdf_index(weights: &[f64], u: f64) -> usize {
+    let mut cumulative = 0.0;
+    for (index, &weight) in weights.iter().enumerate() {
+        cumulative += weight;
+        if u < cumulative {
+            return index;
+        }
+    }
+    weights.len().saturating_sub(1)
 }
 
 #[cfg(test)]

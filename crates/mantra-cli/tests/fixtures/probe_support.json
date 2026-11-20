@@ -1,0 +1,1 @@
+{"box": {"lower": [-1.0, -1.0, -1.0], "upper": [1.0, 1.0, 1.0]}, "initial_points": 32, "probes": 8, "grid": {"max_cycles": 3}, "shared": {"update": false}}

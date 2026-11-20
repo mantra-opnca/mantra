@@ -129,6 +129,11 @@ pub fn fit_with_optimizer(
             OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs
         ) {
             ("samples the BayesianJointContinuous posterior", "#304")
+        } else if optimizer == OptimizerKind::Npag {
+            (
+                "estimates the DiscreteMixingContinuous support distribution",
+                "#304",
+            )
         } else {
             (
                 "optimizes the FirstOrderGaussianContinuous objective",
@@ -262,7 +267,8 @@ pub fn fit_with_optimizer(
         | OptimizerKind::ImportanceSampling
         | OptimizerKind::ImportanceEm
         | OptimizerKind::Nuts
-        | OptimizerKind::MetropolisGibbs => {
+        | OptimizerKind::MetropolisGibbs
+        | OptimizerKind::Npag => {
             unreachable!("refused at the top of fit_with_optimizer")
         }
     };

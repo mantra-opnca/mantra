@@ -90,6 +90,17 @@ def sampler_exclusions(reason="a posterior sampler (issue #304) returns draws of
     return {name: reason for name in posterior_samplers()}
 
 
+def nonparametric_optimizers():
+    """NPAG (issue #304), catalog order."""
+    return [spec["name"] for spec in catalog() if spec["family"] == "nonparametric"]
+
+
+def nonparametric_exclusions(reason="NPAG (issue #304) returns a support distribution of the random "
+                             "effects, not an iterate; its costs are measured in validation/nonparametric"):
+    """`require_accounted_for`'s exclusions for every nonparametric stage, with one reason."""
+    return {name: reason for name in nonparametric_optimizers()}
+
+
 def display_names():
     return {spec["name"]: spec["display_name"] for spec in catalog()}
 

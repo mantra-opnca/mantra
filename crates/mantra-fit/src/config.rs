@@ -119,6 +119,12 @@ pub struct FitConfig {
     /// serializes to nothing. Refused by name for any other objective.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub posterior_sampling: Option<crate::PosteriorSamplingPolicy>,
+    /// The declared rules of an NPAG stage (issue #304): the support's box, the initial grid, the
+    /// grid and interior-point settings, the shared parameters' rounds, the subject limit, the
+    /// probes and an optional bootstrap. Required by `npag`; refused by name for any other
+    /// objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub support_distribution: Option<crate::SupportDistributionPolicy>,
     /// Conditional modes to start each subject's first mode search from (issue #307): a stage
     /// hand-over's latent seed, set by the pipeline or `mantra fit --latent-seed` on the fit's own
     /// copy of the configuration, never part of a serialized request. Every search still runs; a
@@ -166,6 +172,7 @@ impl Default for FitConfig {
             importance_sampling: None,
             importance_em: None,
             posterior_sampling: None,
+            support_distribution: None,
             latent_start: None,
             population_prior: None,
         }

@@ -157,6 +157,11 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                 OptimizerKind::MetropolisGibbs,
                 "a posterior sampler: draws, with no point whose objective is decomposed",
             ),
+            (
+                OptimizerKind::Npag,
+                "a support distribution: its objective is a sum over support points, not \
+                 Laplace terms",
+            ),
         ],
     )
     .unwrap();

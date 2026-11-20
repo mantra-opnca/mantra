@@ -124,6 +124,9 @@ pub enum StagePayload {
     /// A posterior sample (issue #304): `nuts` or `metropolis-gibbs` draws of the
     /// `BayesianJointContinuous` posterior, never an estimate.
     PosteriorSample(Box<crate::PosteriorSampleResult>),
+    /// A support distribution (issue #304): NPAG's support points and weights for the random
+    /// effects and the shared parameters at their reported values, never a Gaussian Omega.
+    SupportDistribution(Box<crate::SupportDistributionResult>),
     /// A marginal-integral fit of an occasion-, group-, group-chain or group- and occasion-level
     /// plan by its structure's trust-region fitter (issue #315), tagged by `latent_structure` as
     /// `mantra fit` writes it. A single-level fit is never this payload: it is `marginal_fit`.
@@ -249,6 +252,7 @@ impl StageResult {
             | StagePayload::ImportanceEvaluation(_)
             | StagePayload::ImportanceEm(_)
             | StagePayload::PosteriorSample(_)
+            | StagePayload::SupportDistribution(_)
             | StagePayload::StructuredFit(_) => None,
         }
     }
@@ -299,6 +303,14 @@ impl StageResult {
     pub fn posterior_sample(&self) -> Option<&crate::PosteriorSampleResult> {
         match &self.payload {
             StagePayload::PosteriorSample(sample) => Some(sample),
+            _ => None,
+        }
+    }
+
+    /// The support distribution this stage is, if it is one.
+    pub fn support_distribution(&self) -> Option<&crate::SupportDistributionResult> {
+        match &self.payload {
+            StagePayload::SupportDistribution(fit) => Some(fit),
             _ => None,
         }
     }
@@ -649,6 +661,52 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 latent_seed: None,
             }
         }
+        StagePayload::SupportDistribution(fit) => {
+            let (active, held) = identities(&fit.model, None);
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: fit.objective_name.clone(),
+                population_objective: PopulationObjective::DiscreteMixingContinuous,
+                optimizer: fit.optimizer.clone(),
+                metric: "none: the primal-dual interior point on each grid".into(),
+                model: fit.model.clone(),
+                active,
+                held,
+                source_chart: "the random effects' coordinates for the support; the marginal \
+                               fitters' chart for the shared parameters"
+                    .into(),
+                // A support distribution is not converged in the fit sense: its grid and shared
+                // parameters have their own named stops.
+                converged: false,
+                terminal_reason: format!(
+                    "grid_{}_shared_{}",
+                    serde_json::to_value(fit.grid_stop)
+                        .ok()
+                        .and_then(|v| v.as_str().map(str::to_string))
+                        .unwrap_or_default(),
+                    serde_json::to_value(fit.shared_stop)
+                        .ok()
+                        .and_then(|v| v.as_str().map(str::to_string))
+                        .unwrap_or_default()
+                ),
+                finite_accepted_point: fit.log_likelihood.is_finite(),
+                standing: StageStanding {
+                    objective: -fit.log_likelihood,
+                    total_subjects: fit.total_subjects,
+                    failed_subjects: 0,
+                    groups: None,
+                },
+                boundary_diagnostics: fit.boundary_diagnostics.clone(),
+                execution: fit.execution,
+                cost: StageCost {
+                    iterations: fit.shared_rounds.iter().map(|r| r.cycles).sum(),
+                    objective_evaluations: fit.evaluated_points as u64,
+                    gradient_evaluations: 0,
+                    wall_seconds,
+                },
+                latent_seed: None,
+            }
+        }
         StagePayload::StructuredFit(fit) => structured_header(stage_id, fit, wall_seconds),
     }
 }
@@ -806,6 +864,9 @@ pub fn fit_stage_with(
         }
         ObjectiveSupport::ImportanceSamplingEm => StagePayload::ImportanceEm(Box::new(
             crate::fit_importance_em(initial, population, policy, config)?,
+        )),
+        ObjectiveSupport::DiscreteMixingContinuous => StagePayload::SupportDistribution(Box::new(
+            crate::fit_support_distribution(initial, population, policy, config)?,
         )),
         ObjectiveSupport::BayesianJointContinuous => StagePayload::PosteriorSample(Box::new(
             crate::fit_posterior_sampling(optimizer, initial, population, policy, config)?,

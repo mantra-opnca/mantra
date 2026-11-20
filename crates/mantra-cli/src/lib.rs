@@ -1030,6 +1030,12 @@ enum Command {
         /// qualification and each replicate's draw.
         #[arg(long, value_name = "SAMPLE")]
         posterior_sample: Option<PathBuf>,
+        /// Simulate new subjects from a support distribution (issue #304): a `mantra fit
+        /// --optimizer npag` run bundle or its stage result. Each replicate gives every design
+        /// subject one support point, drawn by its weight on a keyed stream, at the fit's shared
+        /// parameters; the report names each replicate's points.
+        #[arg(long, value_name = "SUPPORT")]
+        support_distribution: Option<PathBuf>,
         /// Whose records a posterior predictive simulation draws: `new` subjects (the default;
         /// each replicate draws every subject's effects from the draw's Omega) or the `sampled`
         /// subjects, each at its effects in the draw (the sample must retain them).
@@ -1705,6 +1711,12 @@ enum Command {
         /// the defaults. Needs `--population-prior` (issue #304).
         #[arg(long)]
         sampling_request: Option<PathBuf>,
+        /// NPAG's declared rules, a JSON `SupportDistributionPolicy`: the box of random-effect
+        /// coordinates the support lives in (required), the initial grid, the grid and
+        /// interior-point settings, the shared parameters' rounds, the subject limit, the probes
+        /// and an optional bootstrap (issue #304, docs/nonparametric.md).
+        #[arg(long)]
+        support_request: Option<PathBuf>,
         /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
         /// factor they are whitened by, by effect id) to start each subject's first mode search
         /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
@@ -2425,6 +2437,14 @@ pub(crate) fn read_any_fit_result(path: &Path) -> Result<fit::AnyFitResult> {
                  `mantra simulate --posterior-sample` simulates at them (issue #304)",
                 path.display()
             ),
+            fit::stage::StagePayload::SupportDistribution(_) => anyhow::bail!(
+                "{} is a DiscreteMixingContinuous support distribution: NPAG's support points and \
+                 weights for the random effects, with no Omega, no Laplace blocks and no \
+                 uncertainty of a marginal fit, so a reader of a marginal fit (diagnostics, \
+                 dOFV, SIR, parameter draws, the score screen, derived metrics, a transfer) has \
+                 nothing it is built for; the support is in the stage result (issue #304)",
+                path.display()
+            ),
         };
     }
     fit::AnyFitResult::from_json(&bytes)
@@ -2501,7 +2521,7 @@ fn gaussian_law_of(
 }
 /// The `fit --population-objective` values: the evaluable objectives and the iterative two-stage
 /// stage (issue #307), which has no objective of its own to evaluate.
-const FIT_POPULATION_OBJECTIVES: [&str; 9] = [
+const FIT_POPULATION_OBJECTIVES: [&str; 10] = [
     "marginal-integral",
     FIRST_ORDER_GAUSSIAN_OBJECTIVE_FLAG,
     FIRST_ORDER_CONDITIONAL_GAUSSIAN_OBJECTIVE_FLAG,
@@ -2511,8 +2531,10 @@ const FIT_POPULATION_OBJECTIVES: [&str; 9] = [
     IMPORTANCE_SAMPLING_OBJECTIVE_FLAG,
     IMPORTANCE_EM_OBJECTIVE_FLAG,
     POSTERIOR_SAMPLING_OBJECTIVE_FLAG,
+    DISCRETE_MIXING_OBJECTIVE_FLAG,
 ];
 const POSTERIOR_SAMPLING_OBJECTIVE_FLAG: &str = "bayesian-joint-continuous";
+const DISCRETE_MIXING_OBJECTIVE_FLAG: &str = "discrete-mixing-continuous";
 const IMPORTANCE_SAMPLING_OBJECTIVE_FLAG: &str = "importance-sampling-continuous";
 const IMPORTANCE_EM_OBJECTIVE_FLAG: &str = "importance-sampling-em";
 const SAEM_OBJECTIVE_FLAG: &str = "stochastic-approximation-em";
@@ -2535,6 +2557,7 @@ fn population_objective_of(
         || objective == IMPORTANCE_SAMPLING_OBJECTIVE_FLAG
         || objective == IMPORTANCE_EM_OBJECTIVE_FLAG
         || objective == POSTERIOR_SAMPLING_OBJECTIVE_FLAG
+        || objective == DISCRETE_MIXING_OBJECTIVE_FLAG
     {
         anyhow::ensure!(
             information.is_none(),
@@ -2550,6 +2573,8 @@ fn population_objective_of(
             fit::PopulationObjective::ImportanceSamplingEm
         } else if objective == POSTERIOR_SAMPLING_OBJECTIVE_FLAG {
             fit::PopulationObjective::BayesianJointContinuous
+        } else if objective == DISCRETE_MIXING_OBJECTIVE_FLAG {
+            fit::PopulationObjective::DiscreteMixingContinuous
         } else {
             fit::PopulationObjective::IterativeTwoStageGaussian
         });
@@ -5386,6 +5411,7 @@ fn run(
             guard_reads,
             supplied_draws,
             posterior_sample,
+            support_distribution,
             posterior_subjects,
             posterior_thin,
             held_request,
@@ -5393,6 +5419,97 @@ fn run(
             bundle,
             overwrite,
         } => {
+            if let Some(support_path) = support_distribution {
+                anyhow::ensure!(
+                    posterior_sample.is_none()
+                        && parameter_uncertainty_report.is_none()
+                        && fit_path.is_none()
+                        && held_request.is_none()
+                        && guard_reads.is_none()
+                        && supplied_draws.is_none()
+                        && posterior_subjects.is_none()
+                        && posterior_thin.is_none()
+                        && sample_grid.is_none(),
+                    "--support-distribution sets every subject's effects from the support and \
+                     every parameter from the fit: it is not read with --posterior-sample, \
+                     --parameter-uncertainty-report, --fit, --held-request, --guard-reads, \
+                     --supplied-draws, --posterior-subjects, --posterior-thin or --sample-grid"
+                );
+                let (package, population) = ctx.load(&source, &events)?;
+                let read = posterior_cli::read_support_distribution(&package, &support_path)?;
+                let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+                let mut fitted = package.clone();
+                fitted.scientific_model = read.fit.model.clone();
+                let plan = ctx.compile_checked(&fitted, &population)?;
+                let _phase = ctx.progress.phase("simulation");
+                let config = engine::SimulationConfig {
+                    grid_rows: Default::default(),
+                    seed: seed.unwrap_or(20260901),
+                    replicates,
+                    with_random_effects: !no_random_effects,
+                    with_residual_noise: !no_residual_noise,
+                    run_id: None,
+                    capture_failures,
+                    generic_ode_solver,
+                };
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    capture_subject_failures: capture_failures,
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                let mut report = fit::nonparametric::support_predictive(
+                    &read.fit,
+                    &plan,
+                    &population,
+                    &policy,
+                    &config,
+                    &model_hash,
+                )
+                .map_err(anyhow::Error::msg)?;
+                report.source.stage_result_digest = Some(read.digest.clone());
+                report.source.bundle_id = read.bundle_id.clone();
+                let failures = report.simulation.failures.len();
+                ctx.progress.failures("failed_simulation_tasks", failures);
+                if output.is_some() || bundle.is_none() {
+                    ctx.write_json(&report, output.as_deref())?;
+                }
+                if let Some(ref bundle_dir) = bundle {
+                    let complete = report.source.completed && failures == 0;
+                    let builder = bundle::RunBundleBuilder::new(
+                        bundle::new_bundle_id(),
+                        "simulate-support-distribution",
+                        if complete {
+                            bundle::RunBundleStatus::Success
+                        } else {
+                            bundle::RunBundleStatus::Partial
+                        },
+                        ctx.frontend.environment(),
+                        fs::read(&source)?,
+                        fs::read(&events)?,
+                        serde_json::to_vec_pretty(&policy)?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "simulation_configuration",
+                        serde_json::to_vec_pretty(&config)?,
+                    )
+                    .with_artifact(
+                        "simulation",
+                        "simulation.json",
+                        "support_distribution_simulation_report",
+                        serde_json::to_vec_pretty(&report)?,
+                    )
+                    .with_counts(usize::from(!report.source.completed), failures);
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                    if output.is_none() {
+                        ctx.frontend
+                            .stdout(&serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+                return Ok(Exit::Success);
+            }
             if let Some(sample_path) = posterior_sample {
                 anyhow::ensure!(
                     parameter_uncertainty_report.is_none()
@@ -7735,6 +7852,7 @@ fn run(
             importance_request,
             importance_em_request,
             sampling_request,
+            support_request,
             latent_seed,
             stage_request,
             population_prior,
@@ -7773,6 +7891,7 @@ fn run(
                 && importance_request.is_none()
                 && importance_em_request.is_none()
                 && sampling_request.is_none()
+                && support_request.is_none()
                 && search_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -7800,6 +7919,8 @@ fn run(
                 .transpose()?;
             let posterior_sampling: Option<fit::PosteriorSamplingPolicy> =
                 sampling_request.as_deref().map(read_json).transpose()?;
+            let support_distribution: Option<fit::SupportDistributionPolicy> =
+                support_request.as_deref().map(read_json).transpose()?;
             let latent_seed: Option<fit::stage::LatentSeed> =
                 latent_seed.as_deref().map(read_json).transpose()?;
             let population_prior =
@@ -7865,6 +7986,7 @@ fn run(
                 importance_sampling,
                 importance_em,
                 posterior_sampling,
+                support_distribution,
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),
@@ -7997,12 +8119,16 @@ fn run(
                 let importance_stage = config.population_objective.is_importance_sampling();
                 let importance_em_stage = config.population_objective.is_importance_em();
                 let posterior_stage = config.population_objective.is_posterior_sampling();
+                let discrete_stage = config.population_objective.is_discrete_mixing();
                 let iterative = config.population_objective.is_iterative_two_stage()
                     || saem_stage
                     || importance_stage
                     || importance_em_stage
-                    || posterior_stage;
-                let (objective, issue) = if posterior_stage {
+                    || posterior_stage
+                    || discrete_stage;
+                let (objective, issue) = if discrete_stage {
+                    ("a DiscreteMixingContinuous".to_string(), "#304")
+                } else if posterior_stage {
                     ("a BayesianJointContinuous".to_string(), "#304")
                 } else if importance_em_stage {
                     ("an ImportanceSamplingEm".to_string(), "#304")
@@ -8102,7 +8228,10 @@ fn run(
                     let complete = stage.header.converged
                         || stage
                             .posterior_sample()
-                            .is_some_and(fit::PosteriorSampleResult::qualified);
+                            .is_some_and(fit::PosteriorSampleResult::qualified)
+                        || stage
+                            .support_distribution()
+                            .is_some_and(fit::SupportDistributionResult::completed);
                     let status = if complete {
                         bundle::RunBundleStatus::Success
                     } else {

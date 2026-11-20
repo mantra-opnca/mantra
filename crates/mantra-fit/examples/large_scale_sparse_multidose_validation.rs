@@ -465,6 +465,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..optimizer_config.clone()
     };
+    // Issue #304: NPAG on a small grid (32 Sobol' points, two cycles, the shared parameters held),
+    // every support point's subjects on the subject axis and the interior point's rows likewise.
+    let effects = initial_plan.eta_dimension();
+    let support_config = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::DiscreteMixingContinuous,
+        support_distribution: Some(
+            serde_json::from_value(serde_json::json!({
+                "box": {"lower": vec![-1.0; effects], "upper": vec![1.0; effects]},
+                "initial_points": 32,
+                "probes": 8,
+                "grid": {"max_cycles": 2},
+                "shared": {"update": false},
+            }))
+            .expect("the NPAG row's request"),
+        ),
+        ..optimizer_config.clone()
+    };
     // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
     // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
     let conditional_gauss_newton_config = FitConfig {
@@ -603,6 +620,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ImportanceSampling,
         ImportanceEm,
         PosteriorSampling,
+        SupportDistribution,
     }
 
     let optimizers = [
@@ -703,6 +721,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "metropolis-gibbs",
             PolicyVariant::PosteriorSampling,
         ),
+        // Issue #304: two NPAG cycles from 32 Sobol' points, the shared parameters held.
+        (
+            OptimizerKind::Npag,
+            "npag",
+            PolicyVariant::SupportDistribution,
+        ),
     ];
     OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
         .expect("every catalog optimizer is run or explicitly excluded");
@@ -732,7 +756,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::Saem
             | PolicyVariant::ImportanceSampling
             | PolicyVariant::ImportanceEm
-            | PolicyVariant::PosteriorSampling => (&single_policy, &parallel_policy),
+            | PolicyVariant::PosteriorSampling
+            | PolicyVariant::SupportDistribution => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
@@ -751,6 +776,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::ImportanceSampling => &importance_config,
             PolicyVariant::ImportanceEm => &importance_em_config,
             PolicyVariant::PosteriorSampling => &posterior_config,
+            PolicyVariant::SupportDistribution => &support_config,
             _ => &optimizer_config,
         };
         // The row's objective at its reported point, under its own objective.

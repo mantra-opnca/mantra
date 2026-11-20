@@ -1,7 +1,8 @@
-//! A posterior sample read for its draws (issue #304): `mantra simulate --posterior-sample`. One
-//! reader of a `mantra fit` bundle of `nuts` or `metropolis-gibbs` (verified, its package checked
-//! against the one given) and of a stage result file, whose draws are inline or in the artifact
-//! beside it; the draws are read only under the digest the result records.
+//! A posterior sample read for its draws, and a support distribution read for its support (issue
+//! #304): `mantra simulate --posterior-sample` and `--support-distribution`. One reader of a
+//! `mantra fit` bundle (verified, its package checked against the one given) and of a stage result
+//! file; a sample's draws are inline or in the artifact beside it, read only under the digest the
+//! result records.
 
 use anyhow::{bail, Context, Result};
 use mantra_api::fit;
@@ -20,9 +21,19 @@ pub(crate) struct ReadSample {
     pub bundle_id: Option<String>,
 }
 
-/// The posterior sample at `path`: a `mantra fit` run bundle, or a stage result file. A bundle
-/// recorded from another package than `source` is refused by name.
-pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Result<ReadSample> {
+/// A stage result read from a `mantra fit` bundle or a file, with where it came from.
+struct ReadStage {
+    stage: fit::stage::StageResult,
+    bytes: Vec<u8>,
+    stage_path: PathBuf,
+    /// A bundle's posterior-draws artifact, where it has one.
+    draws_path: Option<PathBuf>,
+    bundle_id: Option<String>,
+}
+
+/// The stage result at `path`: a `mantra fit` run bundle, or a stage result file. A bundle
+/// recorded from another package than `source` is refused by name; `what` names what is read.
+fn read_stage(source: &ModelPackage, path: &Path, what: &str) -> Result<ReadStage> {
     let (stage_path, draws_path, bundle_id) = if path.is_dir() {
         let report = bundle::verify_run_bundle(path).map_err(anyhow::Error::msg)?;
         if !report.valid {
@@ -38,7 +49,7 @@ pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Resul
         .context("parse the bundle's manifest")?;
         if manifest.status == RunBundleStatus::Failed {
             bail!(
-                "the bundle {} records a failed run: it has no posterior draws",
+                "the bundle {} records a failed run: it has no {what}",
                 manifest.bundle_id
             );
         }
@@ -51,8 +62,8 @@ pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Resul
         let given = source.semantic_hash().map_err(anyhow::Error::msg)?;
         if recorded != given {
             bail!(
-                "the posterior sample in {} was drawn for a package with semantic hash \
-                 {recorded}, not the given package ({given}): its draws are of another model",
+                "the {what} in {} was made for a package with semantic hash {recorded}, not the \
+                 given package ({given}): it is of another model",
                 path.display()
             );
         }
@@ -77,6 +88,24 @@ pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Resul
     let stage: fit::stage::StageResult = serde_json::from_slice(&bytes)
         .with_context(|| format!("parse {} as a stage result", stage_path.display()))?;
     let stage = stage.verified().map_err(anyhow::Error::msg)?;
+    Ok(ReadStage {
+        stage,
+        bytes,
+        stage_path,
+        draws_path,
+        bundle_id,
+    })
+}
+
+/// The posterior sample at `path`: a `mantra fit` run bundle, or a stage result file.
+pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Result<ReadSample> {
+    let ReadStage {
+        stage,
+        bytes,
+        stage_path,
+        draws_path,
+        bundle_id,
+    } = read_stage(source, path, "posterior sample")?;
     let fit::stage::StagePayload::PosteriorSample(sample) = stage.payload else {
         bail!(
             "{} is a {} stage result, not a posterior sample (`mantra fit --optimizer nuts` or \
@@ -108,6 +137,32 @@ pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Resul
         draws,
         digest: mantra_api::plot::bytes_digest(&bytes),
         bundle_id,
+    })
+}
+
+/// A support distribution and where it came from.
+pub(crate) struct ReadSupport {
+    pub fit: fit::SupportDistributionResult,
+    pub digest: String,
+    pub bundle_id: Option<String>,
+}
+
+/// The support distribution at `path`: a `mantra fit --optimizer npag` run bundle, or a stage
+/// result file.
+pub(crate) fn read_support_distribution(source: &ModelPackage, path: &Path) -> Result<ReadSupport> {
+    let read = read_stage(source, path, "support distribution")?;
+    let fit::stage::StagePayload::SupportDistribution(fit) = read.stage.payload else {
+        bail!(
+            "{} is a {} stage result, not a support distribution (`mantra fit --optimizer npag`, \
+             issue #304)",
+            read.stage_path.display(),
+            read.stage.header.objective_name
+        );
+    };
+    Ok(ReadSupport {
+        fit: *fit,
+        digest: mantra_api::plot::bytes_digest(&read.bytes),
+        bundle_id: read.bundle_id,
     })
 }
 

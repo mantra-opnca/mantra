@@ -27,6 +27,7 @@ before any stage runs (`PipelineRequest::validate_for`):
 | `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | refused | refused |
 | `ImportanceSamplingEm` / `importance-em` (issue #304, `docs/importance-em.md`: Monte Carlo EM scored by an importance estimate, never authoritative) | yes | refused | refused |
 | `BayesianJointContinuous` / `nuts`, `metropolis-gibbs` (issue #304, `docs/posterior-sampling.md`: a posterior sample, never converged or authoritative; hands on its start or a declared posterior summary) | yes | refused | refused |
+| `DiscreteMixingContinuous` / `npag` (issue #304, `docs/nonparametric.md`: a support distribution, never converged or authoritative; hands on the package at its shared parameters, Omega untouched) | yes | refused | refused |
 
 The decisions, taken under issue #315:
 

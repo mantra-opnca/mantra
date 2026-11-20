@@ -67,6 +67,13 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--sampling-request",
             "crates/mantra-cli/tests/fixtures/probe_sampling.json",
         ],
+        // And NPAG (issue #304), on a small grid with three cycles.
+        Ok(OptimizerKind::Npag) => vec![
+            "--population-objective",
+            "discrete-mixing-continuous",
+            "--support-request",
+            "crates/mantra-cli/tests/fixtures/probe_support.json",
+        ],
         Ok(OptimizerKind::Saem) => vec![
             "--population-objective",
             "stochastic-approximation-em",

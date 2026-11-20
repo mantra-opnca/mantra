@@ -235,6 +235,9 @@ pub fn validate_stage_for(
             crate::ObjectiveSupport::BayesianJointContinuous => {
                 "the posterior samplers' target is the single-level joint posterior".to_string()
             }
+            crate::ObjectiveSupport::DiscreteMixingContinuous => {
+                "NPAG's support lives in the single-level random effects".to_string()
+            }
         };
         return Err(MantraError::Unsupported(format!(
             "stage `{stage_id}`: {} is not defined for {} plans: {why} (issue #315)",

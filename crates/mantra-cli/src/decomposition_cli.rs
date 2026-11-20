@@ -243,10 +243,12 @@ fn from_stage(
         ),
         // An importance-sampling estimate sums draws, not the terms a decomposition regroups;
         // an importance-sampling EM stage's objective is such an estimate (issue #304).
-        // A posterior sample has no point whose objective a decomposition could regroup.
+        // A posterior sample has no point whose objective a decomposition could regroup, and a
+        // support distribution's objective is a sum over support points, not Laplace terms.
         StagePayload::ImportanceEvaluation(_)
         | StagePayload::ImportanceEm(_)
-        | StagePayload::PosteriorSample(_) => {
+        | StagePayload::PosteriorSample(_)
+        | StagePayload::SupportDistribution(_) => {
             from_fit_path(summary(path, InputKind::StageResult, name), None)
         }
         StagePayload::FirstOrderGaussian(result) => from_fit_path(
