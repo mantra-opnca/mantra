@@ -796,7 +796,7 @@ pub(crate) fn validate_population_objective(
                      no marginal approximation, so {} would have no effect (issue #222)",
                     ignored.join(", ")
                 ),
-                _ => format!(
+                Some((GaussianLaw::Linearized(LinearizationPoint::Zero), _)) | None => format!(
                     "the FirstOrderGaussianContinuous objective has no conditional-mode search and \
                      no marginal approximation, so {} would have no effect (issue #305)",
                     ignored.join(", ")

@@ -207,13 +207,16 @@ pub(crate) fn run_structured_line_search<P: StructuredLineSearchProblem>(
     config: &FitConfig,
     optimizer: OptimizerKind,
 ) -> Result<TrustRegionOutcome> {
-    let line_search = match optimizer {
-        OptimizerKind::Bfgs | OptimizerKind::Lbfgs => LineSearchPolicy::QUASI_NEWTON,
-        _ => LineSearchPolicy::DESCENT,
-    }
-    .declared(&config.stopping);
     let dimension = problem.point().len();
     let mut direction_state = Direction::of(optimizer, dimension)?;
+    let line_search = match direction_state {
+        Direction::QuasiNewton(_) => LineSearchPolicy::QUASI_NEWTON,
+        Direction::Euclidean
+        | Direction::Fisher
+        | Direction::NaturalGradient
+        | Direction::Riemannian(_) => LineSearchPolicy::DESCENT,
+    }
+    .declared(&config.stopping);
     let riemannian = matches!(direction_state, Direction::Riemannian(_));
     let outcome =
         |converged: bool, stopped_at_noise_floor: bool, stop: EpisodeStop| TrustRegionOutcome {

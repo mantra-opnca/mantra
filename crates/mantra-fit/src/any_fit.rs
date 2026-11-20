@@ -660,7 +660,9 @@ impl AnyFitResult {
     pub fn objective_name(&self) -> String {
         match self {
             Self::SingleLevel(r) => r.population_evaluation.objective_name.clone(),
-            _ => mantra_model::LAPLACE_CONTINUOUS_NAME.to_string(),
+            Self::Occasion(_) | Self::Group(_) | Self::GroupChain(_) | Self::GroupOccasion(_) => {
+                mantra_model::LAPLACE_CONTINUOUS_NAME.to_string()
+            }
         }
     }
 

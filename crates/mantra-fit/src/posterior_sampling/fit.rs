@@ -93,34 +93,34 @@ fn fit_in_region(
     let threads = policy.num_threads;
     let n = population.subjects.len() as u64;
     let p = target.population_dimension();
-    let (rows, chains, counts, mut reasons, mut diagnostics) = match kernel {
-        OptimizerKind::Nuts => {
-            let settings = rules.nuts_settings();
-            rules.nuts = Some(settings.clone());
-            let runs = run_chains(&target, &settings, &schedule, &starts, threads)?;
-            let rows = nuts_rows(&target, &runs, rules.retain_latent, threads)?;
-            let (chains, counts, reasons, diagnostics) = nuts_report(&runs, &rules, n);
-            (rows, chains, counts, reasons, diagnostics)
-        }
-        _ => {
-            let settings = rules.gibbs_settings();
-            rules.metropolis_gibbs = Some(settings.clone());
-            let gibbs_starts = starts
-                .iter()
-                .map(|state| GibbsStart::of_state(&target, state))
-                .collect::<Result<Vec<_>>>()?;
-            let runs = run_gibbs_chains(
-                &target,
-                &settings,
-                &schedule,
-                &gibbs_starts,
-                rules.retain_latent,
-                threads,
-            )?;
-            let rows = gibbs_rows(&target, &runs, threads)?;
-            let (chains, counts, reasons, diagnostics) = gibbs_report(&runs, &rules, n);
-            (rows, chains, counts, reasons, diagnostics)
-        }
+    // The entry admits exactly the two samplers, so a kernel that is not NUTS is
+    // Metropolis-within-Gibbs.
+    let nuts = kernel == OptimizerKind::Nuts;
+    let (rows, chains, counts, mut reasons, mut diagnostics) = if nuts {
+        let settings = rules.nuts_settings();
+        rules.nuts = Some(settings.clone());
+        let runs = run_chains(&target, &settings, &schedule, &starts, threads)?;
+        let rows = nuts_rows(&target, &runs, rules.retain_latent, threads)?;
+        let (chains, counts, reasons, diagnostics) = nuts_report(&runs, &rules, n);
+        (rows, chains, counts, reasons, diagnostics)
+    } else {
+        let settings = rules.gibbs_settings();
+        rules.metropolis_gibbs = Some(settings.clone());
+        let gibbs_starts = starts
+            .iter()
+            .map(|state| GibbsStart::of_state(&target, state))
+            .collect::<Result<Vec<_>>>()?;
+        let runs = run_gibbs_chains(
+            &target,
+            &settings,
+            &schedule,
+            &gibbs_starts,
+            rules.retain_latent,
+            threads,
+        )?;
+        let rows = gibbs_rows(&target, &runs, threads)?;
+        let (chains, counts, reasons, diagnostics) = gibbs_report(&runs, &rules, n);
+        (rows, chains, counts, reasons, diagnostics)
     };
 
     // Summaries: each chain's retained draws, chain by chain.
@@ -250,12 +250,11 @@ fn fit_in_region(
     Ok(PosteriorSampleResult {
         objective_name: POSTERIOR_SAMPLING_OBJECTIVE.into(),
         optimizer: name.into(),
-        state: match kernel {
-            OptimizerKind::Nuts => {
-                "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), \
-                 eta_i = B(c) w_i"
-            }
-            _ => "centred: population chart coordinates c and each subject's eta_i",
+        state: if nuts {
+            "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), \
+             eta_i = B(c) w_i"
+        } else {
+            "centred: population chart coordinates c and each subject's eta_i"
         }
         .into(),
         output_model,

@@ -906,7 +906,7 @@ pub fn probe_config(
             include_package_start: true,
             same_optimum_radius: 0.01,
         }),
-        _ => SearchAlgorithm::CmaEs(CmaEsSpec {
+        OptimizerKind::CmaEs => SearchAlgorithm::CmaEs(CmaEsSpec {
             population: Some(4),
             initial_step: 0.02,
             initial_mean: InitialMean::PackageStart,
@@ -914,6 +914,10 @@ pub fn probe_config(
             restarts: Restarts::None,
             injection: CmaInjection::default(),
         }),
+        other => unreachable!(
+            "{} is not a population search (returned above)",
+            other.name()
+        ),
     };
     // Multistart's local fits are its polish: four starts, each fitted by `rtr`.
     let multistart = optimizer == OptimizerKind::Multistart;

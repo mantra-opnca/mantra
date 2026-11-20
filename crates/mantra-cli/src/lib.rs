@@ -4360,9 +4360,6 @@ struct Ctx<'a> {
     preview: Option<&'a preview::Sink>,
 }
 
-/// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
-/// command that compiles a plan against a population refuses one by name rather than run the
-/// response model without the covariate density.
 /// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
 /// command that compiles a plan against a population refuses a model that declares rules by name
 /// rather than run it without the generated schedule.
@@ -4375,6 +4372,9 @@ const MODEL_EVENT_COMMANDS: [&str; 6] = [
     "uncertainty",
 ];
 
+/// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
+/// command that compiles a plan against a population refuses one by name rather than run the
+/// response model without the covariate density.
 const FREM_COMMANDS: [&str; 7] = [
     "evaluate-population",
     "fit",
@@ -9731,6 +9731,19 @@ mod tests {
                 "manager_job"
             ]
         );
+    }
+
+    #[test]
+    fn the_commands_taught_frem_and_model_events_are_subcommands() {
+        // Issue #347: a name in either list that is no subcommand would let every command refuse
+        // a model it was meant to run, silently.
+        use clap::CommandFactory;
+        let mut root = Cli::command();
+        root.build();
+        let names: Vec<&str> = root.get_subcommands().map(|c| c.get_name()).collect();
+        for command in MODEL_EVENT_COMMANDS.iter().chain(FREM_COMMANDS.iter()) {
+            assert!(names.contains(command), "`{command}` is no subcommand");
+        }
     }
 
     #[test]

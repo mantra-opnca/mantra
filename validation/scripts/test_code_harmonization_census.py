@@ -96,6 +96,27 @@ class Census(unittest.TestCase):
         self.assertEqual([(s["function"], s["value"]) for s in literals], [("label", "LaplaceContinuous")])
         self.assertEqual(constants, {"LaplaceContinuous": ["crates/mantra-demo/src/lib.rs::NAME"]})
 
+    def test_a_script_optimizer_list_is_held_to_the_catalog(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "crates/mantra-fit/src").mkdir(parents=True)
+            (root / "crates/mantra-fit/src/catalog.rs").write_bytes(
+                b'    OptimizerSpec {\n        name: "rtr",\n        aliases: &[alias("riemannian_trust_region")],\n'
+                b'    },\n    OptimizerSpec {\n        name: "lbfgs",\n        aliases: &[],\n    },\n'
+            )
+            (root / "validation/scripts").mkdir(parents=True)
+            (root / "validation/scripts/study.py").write_bytes(
+                b'GOOD = ["rtr", "lbfgs", "riemannian_trust_region", "rtr@adaptive"]\n'
+                b'ROW = ("rtr", "rtr", "lbfgs", "mode")\n'
+                b'NOT_OPTIMIZERS = ["rtr", "plot"]\n'
+                b'STALE = ("rtr", "lbfgs", "fisher-scoring")\n'
+            )
+            stale = census.script_optimizer_lists(root)
+            self.assertEqual(
+                stale,
+                [{"file": "validation/scripts/study.py", "line": 4, "unknown": ["fisher-scoring"]}],
+            )
+
     def test_an_allowlist_entry_is_held_to_its_site_count(self):
         sites = census.matches_in(self.source)
         report = {

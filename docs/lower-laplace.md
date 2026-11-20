@@ -218,7 +218,7 @@ The preregistered comparison with the other objectives is `validation/prior_mome
 | consumer | `FirstOrderGaussianContinuous` / `FirstOrderConditionalGaussianContinuous` / `PriorMomentGaussianContinuous` | `LaplaceExpectedCurvatureContinuous` |
 |---|---|---|
 | `mantra evaluate-population` | `--population-objective` (`--prior-moment-nodes` for the pilot) | no |
-| `mantra fit` | `full-fisher-rao-trust-region` | `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean` (`--expected-curvature`) |
+| `mantra fit` | `full-fisher-rao-trust-region` | `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean`, and the population searches `gage`, `cma-es`, `multistart` by ranking (`--expected-curvature`) |
 | uncertainty | the law's own Fisher information, in the result | the observed Hessian of the objective (`ObservedExpectedCurvatureHessian`); SIR through the same field |
 | conditional-Hessian audit | conditional law only | yes (the exact Hessian, which defines the mode) |
 | `fit-pipeline` stage | yes | yes |

@@ -426,7 +426,10 @@ pub fn generate(inputs: GenerateInputs<'_>) -> Result<Synthetic, SyntheticError>
                 &generative_hash,
             )
         }
-        _ => mantra_engine::simulate_population_stochastic(
+        LatentStructure::SingleLevel
+        | LatentStructure::Group
+        | LatentStructure::GroupChain
+        | LatentStructure::GroupOccasion => mantra_engine::simulate_population_stochastic(
             &generative,
             &replicated_population,
             &config,

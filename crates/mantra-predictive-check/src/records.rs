@@ -258,7 +258,12 @@ pub fn observed_event_time(r: &CheckRecord) -> Result<Option<EventTime>, String>
              (only a right-censored one does)",
             r.subject, r.source_row
         )),
-        _ => Ok(None),
+        (
+            PredictionRecordState::Aggregate
+            | PredictionRecordState::Missing
+            | PredictionRecordState::Excluded,
+            ..,
+        ) => Ok(None),
     }
 }
 

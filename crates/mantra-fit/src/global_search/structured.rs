@@ -52,7 +52,12 @@ impl SearchChart for StructuredChart<'_> {
             LatentStructure::GroupChain => {
                 mantra_information::group_chain_theta_parameter_names(self.base)
             }
-            _ => mantra_information::theta_parameter_names(self.base),
+            LatentStructure::SingleLevel
+            | LatentStructure::Occasion
+            | LatentStructure::Group
+            | LatentStructure::GroupOccasion => {
+                mantra_information::theta_parameter_names(self.base)
+            }
         })
     }
     fn coordinates(&self) -> Result<Vec<f64>> {
@@ -60,7 +65,12 @@ impl SearchChart for StructuredChart<'_> {
             LatentStructure::GroupChain => {
                 mantra_information::group_chain_theta_coordinates(self.base)
             }
-            _ => Ok(crate::read_coordinates(self.base)?.to_theta_order_vec()),
+            LatentStructure::SingleLevel
+            | LatentStructure::Occasion
+            | LatentStructure::Group
+            | LatentStructure::GroupOccasion => {
+                Ok(crate::read_coordinates(self.base)?.to_theta_order_vec())
+            }
         }
     }
     fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
@@ -68,7 +78,10 @@ impl SearchChart for StructuredChart<'_> {
             LatentStructure::GroupChain => {
                 mantra_information::group_chain_model_at_theta(self.base, coordinates)
             }
-            _ => crate::apply_coordinates(
+            LatentStructure::SingleLevel
+            | LatentStructure::Occasion
+            | LatentStructure::Group
+            | LatentStructure::GroupOccasion => crate::apply_coordinates(
                 self.base,
                 &crate::read_coordinates(self.base)?.with_theta_order_vec(coordinates),
             ),

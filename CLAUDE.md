@@ -910,6 +910,9 @@ crates/
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
                        *named* information operator, point audit, bounded alternative-solution
                        probe; never an unqualified "identifiable"
+  mantra-explore       parameter-space surface exploration (#65, docs/surface-exploration.md): slices and
+                       nuisance profiles over a declared, named evaluand (`mantra explore`), and local
+                       parametric sensitivity (`mantra explore-sensitivity`)
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters
                        and experimental design (#45, #49, `sampling`, docs/experimental-design.md): a
@@ -1104,6 +1107,8 @@ crates/
                        revisions; `@text` asks a configured agent (`--agent`, JSON over stdio) whose proposals
                        run only when accepted. `validation/tui/` holds the walkthroughs, the cold-user defect
                        tables and the terminal matrix (`just tui-terminal`)
+  support              shared test source included by tests (`evidence_provenance.rs`,
+                       `indefinite_start.rs`), not a crate
 adapters/pharmpy/    git submodule (private repo mantra-pharmpy) — bounded, certificate-producing
                        PharmPy model-object adapter (`just adapter-check` / `just check-pharmpy`)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per

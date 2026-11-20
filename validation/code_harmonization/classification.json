@@ -414,116 +414,50 @@
   }
  ],
  "wildcard_allowlist": {
-  "crates/mantra-benchmark/src/synthetic.rs::generate::LatentStructure": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-engine/src/hidden_markov_decoding.rs::decode_endpoint::PredictionRecordState": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-engine/src/lib.rs::require_scorable_record::PredictionRecordState": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/any_fit.rs::objective_name::AnyFitResult": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
   "crates/mantra-fit/src/first_order/objective.rs::validate_population_objective::GaussianLaw": {
-   "sites": 2,
-   "reason": "baseline at 3484a9e1; decided under #347"
+   "sites": 1,
+   "reason": "guarded arms over Option<(GaussianLaw, _)>: the fall-through is 'no ignored setting', not a law (#347)"
   },
   "crates/mantra-fit/src/global_search/mod.rs::probe_config::OptimizerKind": {
    "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/global_search/structured.rs::apply_coordinates::LatentStructure": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/global_search/structured.rs::coordinates::LatentStructure": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/global_search/structured.rs::parameter_names::LatentStructure": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/posterior_sampling/fit.rs::fit_in_region::OptimizerKind": {
-   "sites": 2,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/stage.rs::any_fit::StagePayload": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/stage.rs::fit_stage_with::AnyFitResult": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
+   "reason": "every non-population-search optimizer returns before the match; the remaining arm is unreachable by construction (#347)"
   },
   "crates/mantra-fit/src/structured_line_search.rs::of::OptimizerKind": {
    "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-fit/src/structured_line_search.rs::run_structured_line_search::OptimizerKind": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
+   "reason": "refuses by name every optimizer that is not one of the six line-search directions (#347)"
   },
   "crates/mantra-fit/src/structured_line_search.rs::structure_refusal::OptimizerKind": {
    "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-geometry/src/lib.rs::objective_approximation::InformationKind": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
+   "reason": "the general wording of a refusal; measured reasons are named arms before it (#347)"
   },
   "crates/mantra-model/src/quadrature.rs::resolve::MarginalApproximation": {
    "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-predictive-check/src/binless.rs::stratum::PredictionRecordState": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-predictive-check/src/derived.rs::observed_visit::PredictionRecordState": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-predictive-check/src/records.rs::observed_event_time::PredictionRecordState": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-predictive-check/src/vpc.rs::summarize::PredictionRecordState": {
-   "sites": 2,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-project/src/transfer.rs::fit_estimates_of::AnyFitResult": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-screening/src/stages/objective.rs::compile_fitted::AnyFitResult": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-screening/src/stages/objective.rs::held_out_folds::AnyFitResult": {
-   "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
-  },
-  "crates/mantra-screening/src/stages/objective.rs::run::AnyFitResult": {
-   "sites": 4,
-   "reason": "baseline at 3484a9e1; decided under #347"
+   "reason": "identity on every approximation but AGQ at one node (#347)"
   },
   "crates/mantra-tuning/src/targets.rs::parse::MarginalApproximation": {
    "sites": 1,
-   "reason": "baseline at 3484a9e1; decided under #347"
+   "reason": "identity on every approximation but AGQ, which is re-resolved (#347)"
+  },
+  "crates/mantra-project/src/transfer.rs::fit_estimates_of::AnyFitResult": {
+   "sites": 1,
+   "reason": "refuses every structured fit by its structure's name (#347)"
+  },
+  "crates/mantra-predictive-check/src/binless.rs::stratum::PredictionRecordState": {
+   "sites": 1,
+   "reason": "complement of (observed, value) over the compared records, which are observed or censored (#347)"
+  },
+  "crates/mantra-predictive-check/src/derived.rs::observed_visit::PredictionRecordState": {
+   "sites": 1,
+   "reason": "refuses every (state, value, limits) without a derived visit value (#347)"
+  },
+  "crates/mantra-predictive-check/src/vpc.rs::summarize::PredictionRecordState": {
+   "sites": 2,
+   "reason": "one counts every non-compared state by its own name; one is the complement of (observed, value) over the compared records (#347)"
   }
  },
  "objective_literal_allowlist": {},
  "schema_constant_allowlist": {},
- "not_in_repo_map": {
-  "mantra-explore": "baseline at 3484a9e1; added to CLAUDE.md's repo map under #347"
- },
+ "not_in_repo_map": {},
  "fan_out_issues": [
   87,
   98,

@@ -15,11 +15,15 @@ use mantra_fit::occasion_uncertainty::{
     OccasionParameterUncertaintyRequest, OccasionUncertaintyQualification,
 };
 use mantra_fit::uncertainty::{compile_fitted_plan, UncertaintyQualification};
+use mantra_fit::{AnyFitConfig, AnyFitResult, AnyUncertaintyRequest};
 use mantra_fit::{
-    estimate_parameter_uncertainty, ConditionalHessianAudit, FitConfig, FitResult, MetricSpectrum,
-    OptimizerKind, ParameterUncertaintyRequest,
+    ConditionalHessianAudit, FitConfig, FitResult, MetricSpectrum, OptimizerKind,
+    ParameterUncertaintyRequest,
 };
-use mantra_fit::{AnyFitConfig, AnyFitResult};
+
+/// What `fit_candidate` never returns: it fits a candidate single-level or occasion-level.
+const NOT_A_CANDIDATE_STRUCTURE: &str =
+    "a screening candidate is fitted single-level or occasion-level (fit_candidate)";
 use mantra_information::BlockEvaluationReport;
 use mantra_model::{ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy};
 use mantra_project::comparison::{
@@ -321,7 +325,10 @@ pub fn compile_fitted(
         AnyFitResult::SingleLevel(result) => {
             compile_fitted_plan(package, result, population).map(|(_, hash, plan)| (hash, plan))
         }
-        structured => {
+        structured @ (AnyFitResult::Occasion(_)
+        | AnyFitResult::Group(_)
+        | AnyFitResult::GroupChain(_)
+        | AnyFitResult::GroupOccasion(_)) => {
             let mut fitted = package.clone();
             fitted.scientific_model = structured.model().clone();
             let hash = fitted.semantic_hash()?;
@@ -417,80 +424,72 @@ pub fn run(
     // fitter's report keeps no thread or lane count in its copy of the runtime policy: neither
     // changes a result, the bundle's runtime-policy file records them, and a candidate's
     // artifacts are byte-identical across thread counts.
-    let uncertainty_failed = |error: mantra_types::MantraError| {
-        StageRecord::failed(
+    let request = match &result {
+        AnyFitResult::SingleLevel(_) => {
+            AnyUncertaintyRequest::SingleLevel(settings.uncertainty.clone())
+        }
+        AnyFitResult::Occasion(_) => AnyUncertaintyRequest::Occasion(
+            settings.occasion_uncertainty.cloned().unwrap_or_default(),
+        ),
+        AnyFitResult::Group(_) | AnyFitResult::GroupChain(_) | AnyFitResult::GroupOccasion(_) => {
+            unreachable!("{NOT_A_CANDIDATE_STRUCTURE}")
+        }
+    };
+    // The fit names a failure too, so its bundle is partial (issue #323).
+    let uncertainty = match mantra_fit::record_uncertainty_for(
+        package,
+        &mut result,
+        population,
+        policy,
+        &request,
+    ) {
+        Some(reason) => StageRecord::failed(
             candidate,
             Stage::Objective,
             FailureClass::UncertaintyEstimation,
             "parameter_uncertainty",
             "uncertainty_error",
-            error.to_string(),
+            reason,
             None,
-        )
-    };
-    let uncertainty = match &mut result {
-        AnyFitResult::SingleLevel(fit) => {
-            match estimate_parameter_uncertainty(
-                package,
-                fit,
-                population,
-                policy,
-                settings.uncertainty,
-            ) {
-                Ok(mut report) => {
+        ),
+        None => {
+            let summary = match &mut result {
+                AnyFitResult::SingleLevel(fit) => {
+                    let report = fit.uncertainty.as_mut().expect("recorded above");
                     report.runtime_policy.num_threads = None;
                     report.runtime_policy.lanes = None;
-                    let summary = UncertaintySummary {
+                    UncertaintySummary {
                         qualification: Qualification::Population(report.qualification.clone()),
                         metric_spectrum: report.metric_spectrum.clone(),
                         block_evaluations: report.block_evaluations.clone(),
                         parameters: if settings.record_parameter_intervals {
-                            population_intervals(&report)
+                            population_intervals(report)
                         } else {
                             Vec::new()
                         },
-                    };
-                    fit.uncertainty = Some(report);
-                    StageRecord::completed(summary)
+                    }
                 }
-                Err(error) => {
-                    // The fit names it too, so its bundle is partial (issue #323).
-                    fit.uncertainty_unavailable = Some(error.to_string());
-                    uncertainty_failed(error)
-                }
-            }
-        }
-        AnyFitResult::Occasion(fit) => {
-            let request = settings.occasion_uncertainty.cloned().unwrap_or_default();
-            match mantra_fit::estimate_occasion_parameter_uncertainty(
-                package, fit, population, policy, &request,
-            ) {
-                Ok(mut report) => {
+                AnyFitResult::Occasion(fit) => {
+                    let report = fit.uncertainty.as_mut().expect("recorded above");
                     report.runtime_policy.num_threads = None;
                     report.runtime_policy.lanes = None;
-                    let summary = UncertaintySummary {
+                    UncertaintySummary {
                         qualification: Qualification::Occasion(report.qualification.clone()),
                         metric_spectrum: report.metric_spectrum.clone(),
                         block_evaluations: report.block_evaluations.clone(),
                         parameters: if settings.record_parameter_intervals {
-                            occasion_intervals(&report)
+                            occasion_intervals(report)
                         } else {
                             Vec::new()
                         },
-                    };
-                    fit.uncertainty = Some(report);
-                    StageRecord::completed(summary)
+                    }
                 }
-                Err(error) => {
-                    // The fit names it too, so its bundle is partial (issue #323).
-                    fit.uncertainty_unavailable = Some(error.to_string());
-                    uncertainty_failed(error)
-                }
-            }
+                AnyFitResult::Group(_)
+                | AnyFitResult::GroupChain(_)
+                | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
+            };
+            StageRecord::completed(summary)
         }
-        _ => unreachable!(
-            "a screening candidate is fitted single-level or occasion-level (fit_candidate)"
-        ),
     };
 
     let (fitted_model_hash, fitted_plan) = match compile_fitted(package, &result, population) {
@@ -574,9 +573,9 @@ pub fn run(
             ),
             None,
         ),
-        _ => unreachable!(
-            "a screening candidate is fitted single-level or occasion-level (fit_candidate)"
-        ),
+        AnyFitResult::Group(_) | AnyFitResult::GroupChain(_) | AnyFitResult::GroupOccasion(_) => {
+            unreachable!("{NOT_A_CANDIDATE_STRUCTURE}")
+        }
     };
 
     let output = ObjectiveOutput {
@@ -591,12 +590,16 @@ pub fn run(
             evaluated_subjects: match &result {
                 AnyFitResult::SingleLevel(r) => r.population_evaluation.evaluated_subjects,
                 AnyFitResult::Occasion(r) => r.occasion_population_evaluation.evaluated_subjects,
-                _ => unreachable!("a screening candidate is fitted single-level or occasion-level (fit_candidate)"),
+                AnyFitResult::Group(_)
+                | AnyFitResult::GroupChain(_)
+                | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
             } as u64,
             failed_subjects: match &result {
                 AnyFitResult::SingleLevel(r) => r.population_evaluation.failed_subjects,
                 AnyFitResult::Occasion(r) => r.occasion_population_evaluation.failed_subjects,
-                _ => unreachable!("a screening candidate is fitted single-level or occasion-level (fit_candidate)"),
+                AnyFitResult::Group(_)
+                | AnyFitResult::GroupChain(_)
+                | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
             } as u64,
             boundary_diagnostics: boundary_diagnostics_of(&result),
             conditional_hessian_audit: result.conditional_hessian_audit().cloned(),
@@ -709,7 +712,9 @@ fn held_out_folds(
                         )
                         .map(|e| (e.objective, e.failed_subjects, e.total_subjects))
                     }
-                    _ => unreachable!("a screening candidate is fitted single-level or occasion-level (fit_candidate)"),
+                    AnyFitResult::Group(_)
+                    | AnyFitResult::GroupChain(_)
+                    | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
                 }
             },
         );

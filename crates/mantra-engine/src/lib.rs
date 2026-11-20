@@ -428,7 +428,10 @@ statistics it reads, so record it as an `aggregate_observation`",
         prediction.source_row,
         match prediction.record_state {
             PredictionRecordState::Censored => "censored",
-            _ => "observed",
+            PredictionRecordState::Observed => "observed",
+            PredictionRecordState::Aggregate => "aggregate",
+            PredictionRecordState::Missing => "missing",
+            PredictionRecordState::Excluded => "excluded",
         },
     )))
 }

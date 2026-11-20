@@ -27424,14 +27424,6 @@ pub struct DataBindingProfile {
     pub mappings: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct AnalysisRequest {
-    pub task: String,
-    pub objective: Option<String>,
-    pub information_kind: Option<String>,
-}
-
 /// Which curvature (and step mechanism) the per-subject conditional-mode (EBE) search uses.
 /// `DampedNewton` (the original, still-default behavior) uses the full exact observed Hessian of
 /// the subject's own conditional objective (second-order forward-mode AD, no finite

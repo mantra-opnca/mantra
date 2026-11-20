@@ -78,7 +78,7 @@ An optimizer, fit or report either consumes the selected objective consistently 
 
 | Consumer | AGQ |
 |---|---|
-| `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean` | supported: objective, gradient and curvature are the AGQ ones (`OptimizerSpec::marginal_approximation`) |
+| `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean`, `gage`, `cma-es`, `multistart` | supported: objective, gradient and curvature are the AGQ ones (`OptimizerSpec::marginal_approximation`); a population search ranks its candidates by the AGQ objective (issue #306) |
 | `joint-simultaneous`; `mantra fit` on an occasion-, group-, group-chain or group- and occasion-level plan | rejected by name |
 | `mantra uncertainty`, `mantra sir` | consume the fit's declared objective: `observed_agq_hessian` metric, draws and dOFV scored under the AGQ objective |
 | `mantra explore` | consumes the objective its request declares (`marginal_approximation`, the `adaptive_gauss_hermite_observed_nll` evaluand and `observed_adaptive_gauss_hermite_hessian` metric); an AGQ fit result may anchor only a request that declares its node count (`validation/explore/agq.md`) |

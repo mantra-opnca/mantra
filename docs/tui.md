@@ -532,12 +532,14 @@ touched), `M` the model's listing, then its map (arrows scroll it). The commands
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
-`replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,
-`jobs [ROOT]`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|
+`replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `labels`, `window FROM TO|all`,
+`jobs [ROOT]`, `result`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|
 next|prev|show LETTER|open LETTER|revise LETTER|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate
 RATIONALE`, `model [listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new
-PATH|kinds|templates|revise|commit [--note T] [--name N]]`, `report [--full] [PATH]`, `search TEXT`, `help`, `quit`
-(`crates/mantra-tui/src/command.rs`). A paste is one action.
+PATH|kinds|templates|revise|commit [--note T] [--name N]]`, `plotset NAME [render]`, `figure ID|next|prev`,
+`export PATH`, `report [--full] [PATH]`, `search TEXT`, `help`, `quit`
+(`crates/mantra-tui/src/command.rs`; `tests/docs_commands.rs` holds this list to it). A paste is one
+action.
 
 ## Implementation
 

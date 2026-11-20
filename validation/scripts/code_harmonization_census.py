@@ -24,7 +24,8 @@ artifact lineage table and the allowlists. An allowlist entry is keyed by an anc
 
 `--check` fails on a wildcard arm over a catalog enum that is neither an accessor (one variant
 arm and a wildcard returning `None`) nor allowlisted, on an objective literal outside its owner,
-on a schema identifier held twice, on a workspace crate missing from the repo map, and on an
+on a schema identifier held twice, on a validation script's optimizer list naming an optimizer the
+catalog does not accept, on a workspace crate missing from the repo map, and on an
 allowlist entry that no longer matches anything (so the list cannot rot). It reads only files, a
 second or two. The inventory carries line numbers and git history, which move with every commit,
 so writing it is an on-demand record (`just code-harmonization-census`), stamped with the revision
@@ -543,6 +544,48 @@ def consumers(sources, types):
 # ---------------------------------------------------------------------------------------------
 
 
+OPTIMIZER_NAME = re.compile(r'^\s*name: "([a-z0-9-]+)",', re.M)
+OPTIMIZER_ALIAS = re.compile(r'alias\("([a-z0-9_-]+)"\)')
+
+
+def optimizer_spellings(root):
+    """Every optimizer name and accepted alias the catalog declares (`mantra-fit`'s `catalog.rs`)."""
+    text = (root / "crates/mantra-fit/src/catalog.rs").read_text(encoding="utf-8")
+    names = set(OPTIMIZER_NAME.findall(text))
+    return names, names | set(OPTIMIZER_ALIAS.findall(text))
+
+
+def script_optimizer_lists(root):
+    """Each validation script's literal optimizer list that names something the catalog does not
+    accept: a list, tuple or set of strings of which at least two are catalog names (so it is an
+    optimizer list), all distinct, and one is no name or alias (an arm label `optimizer@setting` read
+    by the optimizer it names). A study names its optimizers from the catalog
+    (`optimizer_catalog.py`) or keeps a list the catalog still accepts (issue #347)."""
+    import ast
+
+    names, spellings = optimizer_spellings(root)
+    stale = []
+    for path in sorted(root.glob("validation/**/*.py")):
+        try:
+            tree = ast.parse(path.read_bytes())
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.List, ast.Tuple, ast.Set)) or len(node.elts) < 2:
+                continue
+            if not all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts):
+                continue
+            values = [e.value for e in node.elts]
+            # A list of optimizers has distinct entries; a row of mixed fields repeats one.
+            if len(set(values)) < len(values) or sum(v in names for v in values) < 2:
+                continue
+            # A study's arm label `optimizer@setting` is held to the optimizer it names.
+            unknown = [v for v in values if v.split("@", 1)[0] not in spellings]
+            if unknown:
+                stale.append({"file": str(path.relative_to(root)), "line": node.lineno, "unknown": unknown})
+    return stale
+
+
 def census(root, classification, with_git):
     sources = production_sources(root)
     sites = [site for source in sources for site in matches_in(source)]
@@ -584,6 +627,7 @@ def census(root, classification, with_git):
         "schema_constants_held_twice": {k: v for k, v in schema_consts.items() if len(v) > 1},
         "schema_constants": len(schema_consts),
         "type_consumers": consumers(sources, types),
+        "stale_script_optimizer_lists": script_optimizer_lists(root),
     }
     if with_git:
         report["fan_out"] = fan_out(root, classification["fan_out_issues"])
@@ -639,6 +683,11 @@ def problems(report, classification):
             found.append(f"the schema identifier \"{value}\" is held by {len(owners)} constants: {', '.join(owners)}")
     for value in sorted(set(schema_allow) - set(report["schema_constants_held_twice"])):
         found.append(f"{CLASSIFICATION}: schema constant allowlist entry `{value}` matches nothing; remove it")
+    for stale in report.get("stale_script_optimizer_lists", []):
+        found.append(
+            f"{stale['file']}:{stale['line']}: an optimizer list names {', '.join(stale['unknown'])}, which the "
+            "catalog does not accept; take the list from optimizer_catalog.py or fix the name"
+        )
     for crate in report["crates_missing_from_repo_map"]:
         found.append(f"workspace crate `{crate}` is not in CLAUDE.md's repo map")
     for crate in sorted(set(classification["not_in_repo_map"]) - set(report["crates_unmapped_by_reason"])):

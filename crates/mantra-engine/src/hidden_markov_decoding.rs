@@ -418,7 +418,12 @@ fn decode_endpoint(
             time: row.time,
             record_state: match row.record_state {
                 PredictionRecordState::Observed => "observed".into(),
-                _ => "censored".into(),
+                PredictionRecordState::Censored => "censored".into(),
+                PredictionRecordState::Aggregate
+                | PredictionRecordState::Missing
+                | PredictionRecordState::Excluded => {
+                    unreachable!("a decoded record is observed or censored (the rows above)")
+                }
             },
             observation: row.observation,
             prediction: row.prediction,

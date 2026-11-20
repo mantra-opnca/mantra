@@ -495,7 +495,13 @@ impl StageResult {
         match &self.payload {
             StagePayload::MarginalFit(fit) => Some(AnyFitResult::SingleLevel(fit.clone())),
             StagePayload::StructuredFit(fit) => Some(fit.as_ref().clone()),
-            _ => None,
+            StagePayload::FirstOrderGaussian(_)
+            | StagePayload::IterativeTwoStage(_)
+            | StagePayload::Saem(_)
+            | StagePayload::ImportanceEvaluation(_)
+            | StagePayload::ImportanceEm(_)
+            | StagePayload::PosteriorSample(_)
+            | StagePayload::SupportDistribution(_) => None,
         }
     }
 
@@ -1061,7 +1067,12 @@ pub fn fit_stage_with(
             match crate::any_fit::fit_any(optimizer, initial, population, policy, config, settings)?
             {
                 AnyFitResult::SingleLevel(fit) => StagePayload::MarginalFit(fit),
-                structured => StagePayload::StructuredFit(Box::new(structured)),
+                structured @ (AnyFitResult::Occasion(_)
+                | AnyFitResult::Group(_)
+                | AnyFitResult::GroupChain(_)
+                | AnyFitResult::GroupOccasion(_)) => {
+                    StagePayload::StructuredFit(Box::new(structured))
+                }
             }
         }
         ObjectiveSupport::FirstOrderGaussian => StagePayload::FirstOrderGaussian(Box::new(

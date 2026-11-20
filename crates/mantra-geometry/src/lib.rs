@@ -754,7 +754,24 @@ pub fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
         InformationKind::PopulationExpectedCurvatureNllObservedHessian => {
             MarginalApproximation::LaplaceExpectedCurvatureContinuous
         }
-        _ => MarginalApproximation::LaplaceContinuous,
+        // Every other kind's probes and baseline score the Laplace objective.
+        InformationKind::IndividualExpectedFimAtEtaZero
+        | InformationKind::ConditionalGaussNewton
+        | InformationKind::PopulationObservedHessian
+        | InformationKind::SubjectScoreOuterProduct
+        | InformationKind::OmegaExpectedInformationLogCholesky
+        | InformationKind::ResidualExpectedInformationLogPositive
+        | InformationKind::PopulationConditionalNllObservedHessian
+        | InformationKind::PopulationLaplaceNllObservedHessian
+        | InformationKind::MonteCarloExpectedFim
+        | InformationKind::LaplaceExpectedScoreInformation
+        | InformationKind::PopulationMixtureLaplaceNllObservedHessian
+        | InformationKind::FixedEffectExpectedFimAtLatentZero
+        | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
+        | InformationKind::VarianceComponentExpectedInformationLogCholesky
+        | InformationKind::FirstOrderFisherRao { .. }
+        | InformationKind::PriorMomentGaussianFisherRao { .. }
+        | InformationKind::CompleteDataLouis => MarginalApproximation::LaplaceContinuous,
     }
 }
 
