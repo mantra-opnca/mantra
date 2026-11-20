@@ -276,6 +276,8 @@
   "validation/nca_check/fixtures/misspecified.model.json": "9f3122f64f7356a4d1c35e2b20432a1f19370d26664cd1508304e5fc90a60c29",
   "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json": "32ad1d8a37ca8a9db39a7a413b9ce533fa57241391be86b026276ca9067e56d9",
   "validation/nested_random_effects/fixtures/one_compartment_period_recovery.naive.model.json": "e61e4e6dc51a0577cd47292612e24cc677dc5dbd5b0b733a8306f90fb7d8cea5",
+  "validation/nonparametric/fixtures/iv_bolus.model.json": "d5e1549605074e93ce60a4c456912f33962f9b9b352f8d18b32cf55053b292dd",
+  "validation/nonparametric/fixtures/iv_bolus_cl.model.json": "db05160531d146ef72cc2c5508900b63ff64eed6ddec7450aa275efb74ef6f9c",
   "validation/observed_lag_likelihoods/fixtures/binary_markov.model.json": "7481289e71811c70f9d94d11d3288f0c1b793944d8d888697e4e82f58590b0c6",
   "validation/observed_lag_likelihoods/fixtures/binary_markov_no_persistence.model.json": "9ba0fe67adb67f5de9b627f011f8e90ccfb39906730ef1272c9ff343532f5717",
   "validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json": "e91e3ea1eb0a982acaf82c4a953419d42a06bebc255b761e30550072be7da6ef",
