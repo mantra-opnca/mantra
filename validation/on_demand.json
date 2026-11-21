@@ -992,7 +992,13 @@
   "mie-be-calibration-sir": {
    "class": "heavy"
   },
+  "mie-be-calibration-sir-reduced": {
+   "class": "heavy"
+  },
   "mie-be-calibration-population": {
+   "class": "heavy"
+  },
+  "mie-be-calibration-population-reduced": {
    "class": "heavy"
   },
   "mie-be-nca": {

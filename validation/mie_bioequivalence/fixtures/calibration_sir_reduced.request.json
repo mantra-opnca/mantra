@@ -1,0 +1,302 @@
+{
+  "schema_version": "mantra.mie-bioequivalence-design-request/v1alpha1",
+  "analysis": {
+    "held": {
+      "schema_version": "mantra.held-parameter-request/v1alpha1",
+      "held": [
+        {
+          "kind": "covariance_cell",
+          "block": "IIV",
+          "effects": [
+            "ETA_CL",
+            "ETA_V"
+          ]
+        },
+        {
+          "kind": "covariance_cell",
+          "block": "IIV",
+          "effects": [
+            "ETA_CL",
+            "ETA_KA"
+          ]
+        },
+        {
+          "kind": "covariance_cell",
+          "block": "IIV",
+          "effects": [
+            "ETA_V",
+            "ETA_KA"
+          ]
+        }
+      ]
+    },
+    "optimizer": "rtr",
+    "max_iterations": 100,
+    "mie": {
+      "schema_version": "mantra.mie-bioequivalence-request/v1alpha1",
+      "design": {
+        "kind": "two_by_two_crossover",
+        "formulation": {
+          "covariate": "TRT",
+          "test": 1.0,
+          "reference": 0.0
+        },
+        "period": {
+          "covariate": "PER",
+          "levels": [
+            0.0,
+            1.0
+          ],
+          "reference": 0.0
+        },
+        "sequence": {
+          "covariate": "SEQ",
+          "reference": 0.0,
+          "levels": [
+            {
+              "value": 0.0,
+              "order": [
+                "reference",
+                "test"
+              ]
+            },
+            {
+              "value": 1.0,
+              "order": [
+                "test",
+                "reference"
+              ]
+            }
+          ]
+        }
+      },
+      "effects": {
+        "treatment": [
+          "LF_TRT",
+          "LKA_TRT"
+        ],
+        "period": [
+          "LF_PER",
+          "LKA_PER"
+        ],
+        "sequence": [
+          "LF_SEQ",
+          "LKA_SEQ"
+        ],
+        "absorption_parameters": [
+          "F_i",
+          "Ka_i"
+        ]
+      },
+      "endpoint": "DV",
+      "metrics": [
+        {
+          "primary": true,
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "id": "cmax",
+            "kind": "maximum"
+          }
+        },
+        {
+          "primary": true,
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "id": "auc_0_24",
+            "kind": "integral"
+          }
+        },
+        {
+          "primary": true,
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "id": "auc_0_inf",
+            "kind": "integral_to_infinity"
+          }
+        }
+      ],
+      "target": {
+        "kind": "typical"
+      },
+      "interval": {
+        "confidence_level": 0.9,
+        "quantile_type": "type7"
+      },
+      "limits": {
+        "lower": 0.8,
+        "upper": 1.25,
+        "boundary": "exclusive"
+      },
+      "combination": "all_primary",
+      "monte_carlo": {
+        "resolution": "required",
+        "level": 0.95
+      },
+      "failures": {
+        "max_failed_draw_fraction": 0.0
+      },
+      "numerics": {
+        "absolute_tolerance": 1e-10,
+        "relative_tolerance": 1e-09,
+        "maximum_refinements": 30
+      },
+      "seed": 237,
+      "prespecification": {
+        "declared": true,
+        "statement": "the analysis model, effects, metrics, limits and rule were fixed before the simulated study was generated"
+      }
+    },
+    "scenario": "scenario.events.json"
+  },
+  "arms": [
+    {
+      "id": "sir",
+      "provider": {
+        "kind": "sir",
+        "request": {
+          "schema_version": "mantra.sir-request/v1alpha1",
+          "proposal_source": "expected_product_geometry",
+          "schedule": [
+            {
+              "candidates": 2000,
+              "resamples": 1000
+            },
+            {
+              "candidates": 2000,
+              "resamples": 1000
+            },
+            {
+              "candidates": 2000,
+              "resamples": 1000
+            },
+            {
+              "candidates": 2000,
+              "resamples": 1000
+            },
+            {
+              "candidates": 2000,
+              "resamples": 1000
+            },
+            {
+              "candidates": 2000,
+              "resamples": 1000
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "truths": [
+    {
+      "id": "low_080",
+      "model": "truth_low_080.model.json",
+      "role": "null_lower",
+      "true_gmr": 0.8
+    },
+    {
+      "id": "low_125",
+      "model": "truth_low_125.model.json",
+      "role": "null_upper",
+      "true_gmr": 1.25
+    },
+    {
+      "id": "low_090",
+      "model": "truth_low_090.model.json",
+      "role": "alternative",
+      "true_gmr": 0.9
+    },
+    {
+      "id": "high_080",
+      "model": "truth_high_080.model.json",
+      "role": "null_lower",
+      "true_gmr": 0.8
+    },
+    {
+      "id": "high_125",
+      "model": "truth_high_125.model.json",
+      "role": "null_upper",
+      "true_gmr": 1.25
+    },
+    {
+      "id": "high_090",
+      "model": "truth_high_090.model.json",
+      "role": "alternative",
+      "true_gmr": 0.9
+    }
+  ],
+  "design_template": "template_rich.events.json",
+  "candidates": [
+    {
+      "id": "n24_rich",
+      "subjects_per_sequence": [
+        12,
+        12
+      ],
+      "schedule": [
+        0.25,
+        0.5,
+        1.0,
+        2.0,
+        3.5,
+        5.0,
+        7.0,
+        9.0,
+        12.0,
+        24.0
+      ]
+    },
+    {
+      "id": "n40_very_sparse",
+      "subjects_per_sequence": [
+        20,
+        20
+      ],
+      "schedule": [
+        0.25,
+        3.35,
+        24.0
+      ]
+    }
+  ],
+  "replicates": 100,
+  "seed": 23701,
+  "identifiability": {
+    "operator": "latent_zero_expected_fim",
+    "virtual_subjects": 200,
+    "seed": 2371,
+    "prune_null": true
+  },
+  "gates": {
+    "nominal_type_one_error": 0.05,
+    "type_one_error_region_level": 0.95,
+    "power_target": 0.8,
+    "interval_level": 0.95,
+    "max_fit_failure_rate": 0.05,
+    "max_uncertainty_failure_rate": 0.05
+  },
+  "selection": "minimum_total_subjects"
+}

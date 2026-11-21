@@ -111,7 +111,8 @@ Measured here on one machine, these numbers are its timing fields and not eviden
 - SIR at this tier's schedule: 0.91 s;
 - the design smoke (12 studies): 11.95 s.
 
-The full calibration (`just mie-be-calibration`) runs the paper's grid, 500 studies per cell under
-both arms. It is not run without a measured estimate approved first.
+Each calibration arm runs on its own (`just mie-be-calibration-<arm>`, the paper's grid at 500
+studies a cell, or `-<arm>-reduced`: two designs at 100), resumable from its checkpoint, and is not
+started without a measured estimate approved first; `just mie-be-calibration` renders what has run.
 
 <!-- evidence-tier: smoke -->

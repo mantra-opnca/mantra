@@ -125,8 +125,9 @@ Measured here on one machine, these numbers are its timing fields and not eviden
 - SIR at this tier's schedule: {cost['seconds_sir']:.2f} s;
 - the design smoke ({cost['design_smoke_studies']} studies): {cost['seconds_design_smoke']:.2f} s.
 
-The full calibration (`just mie-be-calibration`) runs the paper's grid, 500 studies per cell under
-both arms. It is not run without a measured estimate approved first.
+Each calibration arm runs on its own (`just mie-be-calibration-<arm>`, the paper's grid at 500
+studies a cell, or `-<arm>-reduced`: two designs at 100), resumable from its checkpoint, and is not
+started without a measured estimate approved first; `just mie-be-calibration` renders what has run.
 """)
     return "\n".join(parts)
 
@@ -134,15 +135,26 @@ both arms. It is not run without a measured estimate approved first.
 ARMS = ("geometric", "sir", "population")
 
 
+def calibration_report(layer, arm):
+    """An arm's full report (`calibration_<arm>.json`), else its reduced one, else None; and whether
+    the one returned is the reduced run."""
+    for reduced in (False, True):
+        path = layer / "reports" / f"calibration_{arm}{'_reduced' if reduced else ''}.json"
+        if path.exists():
+            return json.loads(path.read_text()), reduced
+    return None, False
+
+
 def calibration_section(layer):
-    """The calibration tables of every arm that has run (`calibration_<arm>.json`)."""
+    """The calibration tables of every arm that has run: its full grid, or until that has run its
+    reduced one, labelled as such."""
     parts = []
     for arm in ARMS:
-        path = layer / "reports" / f"calibration_{arm}.json"
-        if not path.exists():
-            parts.append(f"### Arm `{arm}`\n\nNot yet run (`just mie-be-calibration-{arm}`).\n")
+        report, reduced = calibration_report(layer, arm)
+        if report is None:
+            parts.append(f"### Arm `{arm}`\n\nNot yet run (`just mie-be-calibration-{arm}`, or "
+                         f"`-{arm}-reduced`).\n")
             continue
-        report = json.loads(path.read_text())
         cells = {(c["candidate"], c["truth"]): c for c in report["characteristics"]}
         candidates = [c["id"] for c in report["request"]["candidates"]]
         rows = []
@@ -184,9 +196,15 @@ def calibration_section(layer):
             f"`{s['arm']}`: selected {s.get('selected') or 'none'} (adequate "
             f"{', '.join(s['adequate']) or 'none'}; indeterminate "
             f"{', '.join(s['indeterminate']) or 'none'})" for s in report["selections"])
+        scope = (f"**Reduced run** (`just mie-be-calibration-{arm}-reduced`): "
+                 f"{len(candidates)} designs at {report['request']['replicates']} studies a cell, "
+                 "which shows the method end to end but is too few studies to calibrate it; the "
+                 f"full grid is `just mie-be-calibration-{arm}`. " if reduced else
+                 f"{report['request']['replicates']} studies a cell. ")
+        hours = f" It ran in {report['seconds'] / 3600:.1f} h here." if report.get("seconds") else ""
         parts.append(
-            f"### Arm `{arm}`\n\n{report['request']['replicates']} studies a cell, every failed "
-            f"study in its denominator.{region_text} Selection: {selections}.\n\n"
+            f"### Arm `{arm}`\n\n{scope}Every failed study is in its denominator.{region_text} "
+            f"Selection: {selections}.{hours}\n\n"
             + table(["design", "variability", "type-I at 0.80", "type-I at 1.25", "power at 0.90",
                      "failed studies", "AUC0-inf coverage (0.90)", "AUC0-inf mean log width"], rows)
             + "\n")

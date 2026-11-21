@@ -14,8 +14,11 @@ design-mie-be` with its own checkpoint so it can be run, interrupted and resumed
 The type-I acceptance region is computed from Binomial(500, 0.05) at 95% (3.2%-7.0%), as the
 paper's. Every study, failed or not, is in its cell's denominator.
 
+`--reduced` runs an arm on two designs (n24_rich, n40_very_sparse) at 100 studies a cell, written
+under `calibration_<arm>_reduced` names: every method end to end, not a calibration.
+
     python3 validation/scripts/mie_bioequivalence_calibration.py ROOT --arm geometric|sir|population
-        [--replicates N] [--threads T]
+        [--reduced] [--replicates N] [--threads T]
 """
 
 import argparse
@@ -43,7 +46,15 @@ TRUTHS = [
 ]
 
 
-def arm_request(arm, replicates):
+# The reduced run (`--reduced`): every arm on the sparsest and the richest 24/40-subject designs at
+# 100 studies a cell. It shows each provider working end to end on the paper's truths; at 100 studies a
+# cell its type-I interval is too wide to calibrate (about 2-11% around 5%), so its reports and request
+# carry their own names (`calibration_<arm>_reduced.*`) and never stand in for the full grid.
+REDUCED_DESIGNS = ("n24_rich", "n40_very_sparse")
+REDUCED_REPLICATES = 100
+
+
+def arm_request(arm, replicates, reduced=False):
     if arm == "geometric":
         arms = [{"id": "geometric", "provider": {"kind": "geometric", "draws": 1000}}]
         target, designs = {"kind": "typical"}, DESIGNS
@@ -61,6 +72,8 @@ def arm_request(arm, replicates):
         target = {"kind": "population", "virtual_subjects": 100}
         designs = [DESIGNS[1], DESIGNS[3]]
         pairing = "shared"
+    if reduced:
+        designs = [d for d in designs if d[0] in REDUCED_DESIGNS]
     request = fixtures.design_request(
         candidates=[{"id": i, "subjects_per_sequence": n, "schedule": s} for i, n, s in designs],
         truths=[{"id": i, "model": m, "role": r, "true_gmr": g} for i, m, r, g in TRUTHS],
@@ -77,19 +90,23 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--arm", required=True, choices=["geometric", "sir", "population"])
-    parser.add_argument("--replicates", type=int, default=500)
+    parser.add_argument("--replicates", type=int)
+    parser.add_argument("--reduced", action="store_true",
+                        help="two designs at 100 studies a cell, written under `_reduced` names")
     parser.add_argument("--threads", type=int)
     args = parser.parse_args()
+    replicates = args.replicates or (REDUCED_REPLICATES if args.reduced else 500)
+    stem = f"calibration_{args.arm}{'_reduced' if args.reduced else ''}"
     root = Path(args.root).resolve()
     fixtures.main(root)
     layer = root / "validation/mie_bioequivalence"
-    request = arm_request(args.arm, args.replicates)
-    request_path = layer / "fixtures" / f"calibration_{args.arm}.request.json"
+    request = arm_request(args.arm, replicates, args.reduced)
+    request_path = layer / "fixtures" / f"{stem}.request.json"
     request_path.write_bytes((json.dumps(request, indent=2) + "\n").encode())
     # The checkpoint is a working file, never evidence: a resumed run reports what a fresh one does.
-    checkpoint = root / "target" / f"mie-be-calibration-{args.arm}-{args.replicates}.ndjson"
+    checkpoint = root / "target" / f"mie-be-{stem.replace('_', '-')}-{replicates}.ndjson"
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
-    out = layer / "reports" / f"calibration_{args.arm}.json"
+    out = layer / "reports" / f"{stem}.json"
     command = [str(root / "target/release/mantra"), "design-mie-be",
                str(layer / "fixtures/analysis.model.json"), str(request_path),
                "--checkpoint", str(checkpoint), "--output", str(out)]

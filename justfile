@@ -1599,6 +1599,17 @@ mie-be-calibration-population:
     cargo build --release -p mantra-cli
     python3 validation/scripts/mie_bioequivalence_calibration.py . --arm population
 
+# The reduced runs (issue #237): one arm on n24_rich and n40_very_sparse at 100 studies a cell, written
+# under `calibration_<arm>_reduced` names. Every method end to end in about two hours each; not a
+# calibration, and README.md shows one only until its arm's full grid has run.
+mie-be-calibration-sir-reduced:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_calibration.py . --arm sir --reduced
+
+mie-be-calibration-population-reduced:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_calibration.py . --arm population --reduced
+
 # MIE against an established NCA comparator (issue #237): the same simulated studies (three designs x
 # three truths, 100 studies a cell) by MIE and by PKNCA + nlme average bioequivalence. Needs Rscript with
 # PKNCA and nlme; about half an hour. `just mie-be-calibration` renders it into README.md.

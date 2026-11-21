@@ -5,6 +5,7 @@
   with each arm's 90% interval and the 0.80-1.25 limits;
 * `design-rates`: the design smoke's BE rate of every candidate and truth with its Clopper-Pearson
   interval;
+* `calibration` (full tier, once an arm has run): type-I error and power by design and arm;
 * `nca-comparison` (full tier, once `just mie-be-nca` has run): MIE against NCA + ABE on the
   same studies.
 
@@ -17,6 +18,7 @@ import sys
 from pathlib import Path
 
 import matplotlib
+import matplotlib.patches
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -89,22 +91,36 @@ def design_figure(study, path):
     plt.close(fig)
 
 
+def calibration_reports(layer):
+    """Each arm's full calibration report, else its reduced one (`calibration_<arm>_reduced.json`)."""
+    reports = {}
+    for arm in ("geometric", "sir", "population"):
+        for reduced in (False, True):
+            path = layer / "reports" / f"calibration_{arm}{'_reduced' if reduced else ''}.json"
+            if path.exists():
+                reports[arm] = (json.loads(path.read_text()), reduced)
+                break
+    return reports
+
+
 def calibration_figure(layer, path):
-    """Type-I error at each null truth and power at the alternative, by design, per arm."""
-    reports = {arm: json.loads((layer / "reports" / f"calibration_{arm}.json").read_text())
-               for arm in ("geometric", "sir", "population")
-               if (layer / "reports" / f"calibration_{arm}.json").exists()}
+    """Type-I error at each null truth and power at the alternative, by design, per arm; a reduced
+    arm (100 studies a cell) in hollow markers with its own, wider acceptance region."""
+    reports = calibration_reports(layer)
     if not reports:
         return False
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
     colours = {"geometric": style.TEAL, "sir": style.ORANGE, "population": style.PURPLE}
-    for arm_index, (arm, report) in enumerate(reports.items()):
+    labels = sorted({(c["candidate"], c["truth"].split("_")[0])
+                     for report, _ in reports.values() for c in report["characteristics"]})
+    x = np.arange(len(labels))
+    handles = []
+    regions = {}
+    for arm_index, (arm, (report, reduced)) in enumerate(reports.items()):
         rows = report["characteristics"]
-        labels = sorted({(c["candidate"], c["truth"].split("_")[0]) for c in rows})
-        x = np.arange(len(labels))
-        offset = (arm_index - (len(reports) - 1) / 2) * 0.25
+        offset = (arm_index - (len(reports) - 1) / 2) * 0.28
         for axis, roles in ((axes[0], ("null_lower", "null_upper")), (axes[1], ("alternative",))):
-            for role, marker in zip(roles, ("o", "s")):
+            for role_index, (role, marker) in enumerate(zip(roles, ("o", "s"))):
                 values, low, high = [], [], []
                 for candidate, variability in labels:
                     c = next((r for r in rows if r["candidate"] == candidate
@@ -112,20 +128,47 @@ def calibration_figure(layer, path):
                     values.append(c["be_rate"] if c else np.nan)
                     low.append(c["be_rate"] - c["be_interval"]["lower"] if c else 0)
                     high.append(c["be_interval"]["upper"] - c["be_rate"] if c else 0)
-                axis.errorbar(x + offset, values, yerr=[low, high], fmt=marker,
-                              color=colours[arm], capsize=3,
-                              label=f"{arm} ({role.replace('_', ' ')})")
-            axis.set_xticks(x)
-            axis.set_xticklabels([f"{c}\n{v}" for c, v in labels], fontsize=9)
-        region = report["assessments"][0]["type_one_error"][0]["region"]
-        axes[0].axhspan(region[0], region[1], color=style.PINK, alpha=0.15)
+                shift = (role_index - (len(roles) - 1) / 2) * 0.12
+                axis.errorbar(x + offset + shift, values, yerr=[low, high], fmt=marker, capsize=3,
+                              color=colours[arm], markerfacecolor="none" if reduced else colours[arm])
+        studies = report["request"]["replicates"]
+        handles.append(plt.Line2D([], [], color=colours[arm], marker="o", linestyle="none",
+                                  markerfacecolor="none" if reduced else colours[arm],
+                                  label=f"{arm}{' (reduced)' if reduced else ''}, {studies} studies a cell"))
+        if report["assessments"] and report["assessments"][0]["type_one_error"]:
+            regions[studies] = report["assessments"][0]["type_one_error"][0]["region"]
+    for studies, region in sorted(regions.items(), reverse=True):
+        if studies == max(regions):
+            axes[0].axhspan(region[0], region[1], color=style.PINK, alpha=0.15)
+            handles.append(matplotlib.patches.Patch(
+                color=style.PINK, alpha=0.3,
+                label=f"type-I acceptance, {studies} studies [{region[0]:.3f}, {region[1]:.3f}]"))
+        else:
+            for bound in region:
+                axes[0].axhline(bound, color=style.PINK, linestyle=":", linewidth=1.4)
+            handles.append(plt.Line2D([], [], color=style.PINK, linestyle=":",
+                                      label=f"type-I acceptance, {studies} studies "
+                                            f"[{region[0]:.3f}, {region[1]:.3f}]"))
+    axes[1].axhline(0.8, color=style.BLUE, linestyle="--", linewidth=1.2)
+    handles += [
+        plt.Line2D([], [], color=style.TEXT_MUTED, marker="o", linestyle="none",
+                   label="true GMR 0.80 (left), 0.90 (right)"),
+        plt.Line2D([], [], color=style.TEXT_MUTED, marker="s", linestyle="none",
+                   label="true GMR 1.25 (left)"),
+        plt.Line2D([], [], color=style.TEXT_MUTED, linestyle="none", marker="|",
+                   markersize=12, label="Clopper-Pearson 95% interval"),
+        plt.Line2D([], [], color=style.BLUE, linestyle="--", label="power target 0.80"),
+    ]
     axes[0].set_ylabel("type-I error (all studies)", fontsize=10)
     axes[1].set_ylabel("power (all studies)", fontsize=10)
-    axes[1].axhline(0.8, color=style.PURPLE, linestyle="--", linewidth=1.2)
+    axes[0].set_title("true GMR at a limit: share declared bioequivalent", fontsize=10)
+    axes[1].set_title("true GMR 0.90: share declared bioequivalent", fontsize=10)
     for axis in axes:
         axis.grid(True)
-        axis.legend(fontsize=9, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-    fig.tight_layout()
+        axis.set_xticks(x)
+        axis.set_xticklabels([f"{c} {v}" for c, v in labels], fontsize=9, rotation=30, ha="right")
+    fig.legend(handles=handles, fontsize=9, loc="lower center", ncol=3, frameon=False)
+    fig.tight_layout(rect=(0, 0.17, 1, 1))
     fig.savefig(path)
     plt.close(fig)
     return True
