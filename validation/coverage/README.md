@@ -45,40 +45,40 @@ paths are skipped there (the instrumented build compiles them to a result one ul
 ## Coverage by crate
 
 <!-- crates:start -->
-Measured at a working tree based at `f6f666cea2` with uncommitted changes to the code.
+Measured at `59435c013e`.
 
 | Crate | Lines covered | Lines | Regions | Functions | Floor (lines) |
 |---|---:|---:|---:|---:|---:|
-| `mantra-authoring` | 8,092 / 8,282 | 97.71% | 96.90% | 93.86% | 97.75% |
-| `mantra-benchmark` | 1,381 / 1,518 | 90.97% | 89.95% | 85.71% | 90.97% |
-| `mantra-causal-er` | 2,027 / 2,222 | 91.22% | 93.15% | 94.35% | 91.00% |
-| `mantra-cli` | 15,170 / 16,456 | 92.19% | 88.09% | 80.62% | 92.26% |
-| `mantra-data` | 7,061 / 7,109 | 99.32% | 98.41% | 96.63% | 99.32% |
-| `mantra-design` | 10,771 / 11,333 | 95.04% | 95.56% | 95.11% | 95.04% |
-| `mantra-engine` | 98,062 / 106,898 | 91.73% | 92.46% | 93.01% | 91.75% |
-| `mantra-exec` | 1,917 / 1,943 | 98.66% | 98.80% | 99.07% | 98.66% |
-| `mantra-explore` | 3,521 / 3,743 | 94.07% | 93.63% | 90.88% | 94.07% |
-| `mantra-fit` | 50,800 / 56,085 | 90.58% | 91.21% | 92.20% | 90.53% |
-| `mantra-frem` | 3,594 / 3,728 | 96.41% | 96.73% | 96.16% | 96.41% |
-| `mantra-geometry` | 3,726 / 4,021 | 92.66% | 94.02% | 95.85% | 92.78% |
-| `mantra-identifiability` | 3,478 / 3,652 | 95.24% | 96.09% | 95.91% | 95.24% |
-| `mantra-information` | 34,669 / 35,971 | 96.38% | 96.61% | 96.75% | 96.40% |
-| `mantra-interop` | 1,140 / 1,159 | 98.36% | 97.63% | 89.32% | 98.36% |
-| `mantra-jobs` | 858 / 876 | 97.95% | 96.85% | 94.44% | 97.83% |
-| `mantra-manifolds` | 3,710 / 3,780 | 98.15% | 97.66% | 99.47% | 98.15% |
-| `mantra-model` | 53,264 / 58,468 | 91.10% | 91.94% | 91.54% | 91.14% |
+| `mantra-authoring` | 8,096 / 8,282 | 97.75% | 96.95% | 93.86% | 97.75% |
+| `mantra-benchmark` | 1,379 / 1,515 | 91.02% | 89.98% | 85.71% | 91.02% |
+| `mantra-causal-er` | 2,027 / 2,222 | 91.22% | 93.15% | 94.35% | 91.22% |
+| `mantra-cli` | 15,598 / 16,922 | 92.18% | 88.06% | 80.48% | 92.26% |
+| `mantra-data` | 7,061 / 7,109 | 99.32% | 98.42% | 96.63% | 99.32% |
+| `mantra-design` | 10,723 / 11,287 | 95.00% | 95.49% | 94.87% | 95.04% |
+| `mantra-engine` | 99,002 / 107,842 | 91.80% | 92.51% | 93.12% | 91.80% |
+| `mantra-exec` | 1,918 / 1,944 | 98.66% | 98.80% | 99.07% | 98.66% |
+| `mantra-explore` | 3,512 / 3,737 | 93.98% | 93.45% | 90.05% | 94.07% |
+| `mantra-fit` | 56,545 / 62,486 | 90.49% | 91.24% | 92.13% | 90.53% |
+| `mantra-frem` | 3,590 / 3,724 | 96.40% | 96.73% | 96.16% | 96.41% |
+| `mantra-geometry` | 3,770 / 4,047 | 93.16% | 94.47% | 95.89% | 93.16% |
+| `mantra-identifiability` | 3,475 / 3,649 | 95.23% | 96.09% | 95.91% | 95.24% |
+| `mantra-information` | 34,713 / 36,031 | 96.34% | 96.60% | 96.75% | 96.40% |
+| `mantra-interop` | 1,185 / 1,204 | 98.42% | 97.73% | 90.18% | 98.42% |
+| `mantra-jobs` | 988 / 1,006 | 98.21% | 97.19% | 95.35% | 98.21% |
+| `mantra-manifolds` | 3,183 / 3,248 | 98.00% | 97.36% | 99.34% | 98.00% |
+| `mantra-model` | 54,015 / 59,232 | 91.19% | 92.03% | 91.65% | 91.19% |
 | `mantra-plot` | 9,108 / 9,523 | 95.64% | 96.04% | 94.67% | 95.64% |
 | `mantra-plot-render` | 2,739 / 2,820 | 97.13% | 96.35% | 94.20% | 97.13% |
-| `mantra-plot-spec` | 2,234 / 2,298 | 97.21% | 96.79% | 96.27% | 97.35% |
+| `mantra-plot-spec` | 2,253 / 2,298 | 98.04% | 97.75% | 96.27% | 98.04% |
 | `mantra-predictive-check` | 6,773 / 6,942 | 97.57% | 97.44% | 95.56% | 97.57% |
-| `mantra-project` | 7,643 / 8,421 | 90.76% | 87.22% | 74.06% | 90.90% |
-| `mantra-reference` | 8,978 / 9,092 | 98.75% | 98.21% | 99.80% | 98.72% |
-| `mantra-screening` | 7,157 / 7,342 | 97.48% | 96.82% | 94.49% | 97.50% |
+| `mantra-project` | 7,649 / 8,404 | 91.02% | 87.32% | 74.11% | 91.02% |
+| `mantra-reference` | 9,043 / 9,157 | 98.76% | 98.22% | 99.80% | 98.76% |
+| `mantra-screening` | 7,117 / 7,303 | 97.45% | 96.89% | 95.13% | 97.50% |
 | `mantra-sites` | 1,491 / 1,609 | 92.67% | 90.89% | 76.67% | 92.67% |
-| `mantra-tui` | 10,613 / 10,811 | 98.17% | 97.28% | 89.32% | 98.17% |
-| `mantra-tuning` | 2,361 / 2,571 | 91.83% | 90.05% | 71.43% | 92.65% |
-| `mantra-types` | 1,511 / 1,598 | 94.56% | 93.95% | 78.33% | 94.56% |
-| **workspace** | 363,849 / 390,271 | **93.23%** | 93.39% | 92.22% |  |
+| `mantra-tui` | 10,650 / 10,874 | 97.94% | 96.91% | 89.09% | 98.17% |
+| `mantra-tuning` | 2,438 / 2,608 | 93.48% | 91.63% | 71.90% | 93.48% |
+| `mantra-types` | 1,534 / 1,621 | 94.63% | 94.11% | 78.69% | 94.63% |
+| **workspace** | 371,575 / 398,646 | **93.21%** | 93.38% | 92.23% |  |
 <!-- crates:end -->
 
 ## The files with the most uncovered lines
@@ -86,14 +86,14 @@ Measured at a working tree based at `f6f666cea2` with uncommitted changes to the
 <!-- files:start -->
 | File | Uncovered lines | Lines covered |
 |---|---:|---:|
-| `crates/mantra-model/src/lib.rs` | 2,799 | 90.05% |
+| `crates/mantra-model/src/lib.rs` | 2,796 | 90.06% |
 | `crates/mantra-engine/src/ode.rs` | 1,517 | 90.48% |
-| `crates/mantra-engine/src/lib.rs` | 849 | 93.21% |
+| `crates/mantra-engine/src/lib.rs` | 851 | 93.19% |
 | `crates/mantra-fit/src/joint_simultaneous.rs` | 792 | 81.66% |
 | `crates/mantra-model/src/parameter_relations.rs` | 465 | 78.66% |
+| `crates/mantra-cli/src/lib.rs` | 429 | 93.69% |
 | `crates/mantra-engine/src/occasion_execution.rs` | 429 | 93.33% |
 | `crates/mantra-engine/src/output_trace/compute.rs` | 419 | 81.91% |
-| `crates/mantra-cli/src/lib.rs` | 397 | 93.86% |
 | `crates/mantra-engine/src/processed.rs` | 367 | 82.11% |
 | `crates/mantra-engine/src/mammillary.rs` | 366 | 89.75% |
 | `crates/mantra-engine/src/derived_metrics/extended.rs` | 351 | 71.92% |
@@ -102,10 +102,10 @@ Measured at a working tree based at `f6f666cea2` with uncommitted changes to the
 | `crates/mantra-engine/src/derived_metrics/series.rs` | 246 | 71.82% |
 | `crates/mantra-model/src/fixed_jet.rs` | 239 | 77.83% |
 | `crates/mantra-engine/src/transit_absorption.rs` | 237 | 85.73% |
-| `crates/mantra-model/src/processed_values.rs` | 230 | 78.50% |
-| `crates/mantra-cli/src/tuning_cli.rs` | 229 | 74.27% |
+| `crates/mantra-model/src/processed_values.rs` | 227 | 78.79% |
+| `crates/mantra-cli/src/tuning_cli.rs` | 222 | 75.06% |
 | `crates/mantra-fit/src/rtr.rs` | 210 | 89.72% |
-| `crates/mantra-cli/src/project_cli.rs` | 202 | 88.58% |
+| `crates/mantra-model/src/held.rs` | 205 | 91.71% |
 <!-- files:end -->
 
 ## Regenerate
@@ -155,3 +155,15 @@ python3 validation/scripts/coverage_ratchet.py . --update   # raise floors after
     (`geometry_refuses_the_louis_information_by_name`,
     `a_search_seed_from_a_saem_or_importance_attempt_is_refused_by_name`).
   - **Floors.** The floors were not changed. The next full `just coverage` is the measurement to raise them from.
+- 2026-11-20 (issue #339): measured at `59435c01` on a clean tree, 93.21% of lines workspace-wide, in one pass:
+  the recipe now builds `target/debug/mantra` before the instrumented run, so `mantra-tui`'s tests ran with
+  the rest and nothing was patched. `llvm-cov` still reported 444 functions with mismatched data. Every test
+  passed, and the floors of 12 crates were raised to what they measure. Two crates were below their floors:
+  - **mantra-manifolds** (98.00 against 98.15). `eigen.rs` (552 of 557 lines covered) moved to
+    `mantra-model`, which leaves a smaller crate with the same uncovered lines: no remaining file lost a
+    covered line. Its floor was lowered by hand to 98.00.
+  - **mantra-tui** (97.94 against 98.17). The new uncovered lines are the stage-result display #344 added
+    (`open.rs` 28 → 38 uncovered, `views/details.rs` 5 → 21). A test for it was added after this
+    measurement and is not measured here
+    (`a_stage_bundle_shows_its_stage_a_marginal_stage_its_fit_and_a_pipeline_is_named_ambiguous`). The floor
+    was not changed, so the next full `just coverage` checks it.
