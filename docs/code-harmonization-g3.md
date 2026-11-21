@@ -347,3 +347,19 @@ Explanations of the moves:
     runaway threshold along that flat direction.
   - **The `two_samples_non_evaluable` refusal.** It is unchanged; its eigenvalue ratio moved from
     `-9.6e-17` to `-5.7e-18`, both below the `1e-12` floor.
+
+After the gate, the moved golden run bundles carry new `bundle_id`s:
+- The committed project store fixture was rebuilt from them (`just project-fixtures`, `aba6e279`).
+- The tests that named a golden run id now read it from the bundle's manifest.
+- The plotting study's `comparison_estimates` and `comparison_subjects` figures read that store. They
+  were rerun through the gate on the clean tree and committed (`59435c01`). Only their source
+  comparison id and the figure digests that cover it moved.
+- `just check` and `just check-r` (616 passed) were run again at `59435c01`.
+
+One `just coverage` ran at `59435c01`, in one pass with nothing patched: 93.21% of lines
+workspace-wide, and every test passed. Twelve floors were raised. Two crates were below their floors;
+both are explained in `validation/coverage/README.md` (History, 2026-11-20):
+- **mantra-manifolds** shrank when `eigen.rs` moved to `mantra-model`; its floor was lowered by hand
+  to what it measures.
+- **mantra-tui**'s new stage-result display was uncovered. A test for it was added after the run, and
+  the floor was kept.
