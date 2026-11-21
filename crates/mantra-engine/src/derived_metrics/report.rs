@@ -199,6 +199,12 @@ pub enum MetricStatus {
     /// A condition state the data cannot decide (a censored sample the limit does not settle)
     /// that the metric depends on.
     Indeterminate,
+    /// Issue #237: an `integral_to_infinity` whose tail could not be certified in this
+    /// realisation (a later state action or covariate change, an active input, a read-out not
+    /// linear in the state, an eigenvalue that is not negative). Typed, never replaced by a finite
+    /// integral; stays in every denominator. The reason is the certificate's
+    /// `termination_reason`.
+    TailNotCertified,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -279,6 +285,31 @@ pub struct MetricCertificate {
     /// than the window (a cumulative average's origin, a moving average under `non_evaluable`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub series_domain: Option<(f64, f64)>,
+    /// Issue #237: how an `integral_to_infinity`'s tail was certified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail: Option<TailCertificate>,
+}
+
+/// The certificate of an `integral_to_infinity` tail (issue #237): the integral after `from` of
+/// the linear time-invariant system `dx/dt = A x`, `y = c' x` the kernel propagates there,
+/// `c' (-A)^-1 x(from)`. Exact for the model, not an extrapolation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TailCertificate {
+    /// `analytic_linear_generator`.
+    pub method: String,
+    /// The window end the tail starts at.
+    pub from: f64,
+    /// The window's own integral (the adaptive quadrature's, or the output integral's).
+    pub finite_part: f64,
+    /// The tail `c' (-A)^-1 x(from)`.
+    pub tail: f64,
+    /// `tail / (finite_part + tail)`.
+    pub tail_fraction: f64,
+    /// The smallest `-Re(lambda)` over the generator's eigenvalues: the slowest decay rate.
+    pub slowest_rate: f64,
+    /// The real parts of the generator's eigenvalues, ascending.
+    pub eigenvalue_real_parts: Vec<f64>,
 }
 
 /// What a continuous crossing or condition search is guaranteed to see. The search reads a grid

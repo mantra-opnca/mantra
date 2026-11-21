@@ -1,0 +1,27 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha2",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 6.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_0_inf",
+      "kind": "integral_to_infinity"
+    },
+    {
+      "id": "auc_0_6",
+      "kind": "integral"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

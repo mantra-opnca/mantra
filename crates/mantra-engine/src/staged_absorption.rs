@@ -358,6 +358,7 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
                         // comparison of states is defined only for the kernels whose state is the
                         // compartment vector.
                         state: None,
+                        generator: None,
                     });
                 }
             }

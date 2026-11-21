@@ -198,31 +198,7 @@ impl KernelSampler<'_> {
                 }
             })
             .collect();
-        let with_probes = lower_probes_for_execution(self.scenario, &self.endpoint, &nudged);
-        let probes = match &self.occasion_latent {
-            None => crate::evaluate_probes(self.model, &with_probes, self.eta, self.solver)?,
-            Some(latent) => {
-                // The schedules are built from the probe-bearing subject, so every probe takes
-                // its own occasion and period group.
-                let (schedule, period_schedule) =
-                    crate::occasions::build_subject_schedules_with_period(
-                        self.model,
-                        &with_probes,
-                    )?;
-                let mut probes = Vec::new();
-                crate::occasion_execution::simulate_subject_occasion_aware_probing(
-                    self.model,
-                    &with_probes,
-                    &schedule,
-                    period_schedule.as_ref(),
-                    latent,
-                    &[],
-                    self.solver,
-                    Some(&mut probes),
-                )?;
-                probes
-            }
-        };
+        let probes = self.probe_points(&nudged)?;
         if probes.len() != points.len() {
             return Err(MantraError::Numerical(format!(
                 "trajectory evaluation returned {} probe values for {} requested points",
@@ -248,6 +224,39 @@ impl KernelSampler<'_> {
                 .collect();
         }
         Ok((values, states, gradients))
+    }
+
+    /// The kernel's own answers to probes at `points` (sorted by time and side), one per point.
+    fn probe_points(
+        &self,
+        points: &[(f64, AnalysisProbeSide)],
+    ) -> Result<Vec<crate::derived_metrics::probe::TrajectoryPoint>> {
+        let with_probes = lower_probes_for_execution(self.scenario, &self.endpoint, points);
+        let probes = match &self.occasion_latent {
+            None => crate::evaluate_probes(self.model, &with_probes, self.eta, self.solver)?,
+            Some(latent) => {
+                // The schedules are built from the probe-bearing subject, so every probe takes
+                // its own occasion and period group.
+                let (schedule, period_schedule) =
+                    crate::occasions::build_subject_schedules_with_period(
+                        self.model,
+                        &with_probes,
+                    )?;
+                let mut probes = Vec::new();
+                crate::occasion_execution::simulate_subject_occasion_aware_probing(
+                    self.model,
+                    &with_probes,
+                    &schedule,
+                    period_schedule.as_ref(),
+                    latent,
+                    &[],
+                    self.solver,
+                    Some(&mut probes),
+                )?;
+                probes
+            }
+        };
+        Ok(probes)
     }
 }
 
@@ -403,6 +412,7 @@ fn certificate(
         non_positive_samples: None,
         detection: None,
         series_domain: None,
+        tail: None,
     }
 }
 
@@ -534,6 +544,17 @@ pub(crate) fn reduce_metric(
             None,
         ));
     }
+    if matches!(spec.kind, MetricKind::IntegralToInfinity) {
+        return integral_to_infinity(
+            sampler,
+            spec,
+            window,
+            numerics,
+            discontinuities,
+            inside,
+            output_integral,
+        );
+    }
     let outcome = match &spec.kind {
         MetricKind::Integral if output_integral => sampler.output_integral(numerics)?,
         MetricKind::Integral => primitives::integral(sampler.as_sampler(), numerics)?,
@@ -594,11 +615,74 @@ pub(crate) fn reduce_metric(
     ))
 }
 
+/// `integral_to_infinity` (issue #237): the window's integral plus the certified tail after its
+/// end, or a `tail_not_certified` status naming why, never the finite integral alone.
+fn integral_to_infinity(
+    sampler: &mut dyn ReduceSampler,
+    spec: &MetricSpec,
+    window: (f64, f64),
+    numerics: &NumericsPolicy,
+    discontinuities: &[f64],
+    inside: &[f64],
+    output_integral: bool,
+) -> Result<(MetricResult, Option<Outcome>)> {
+    let mut outcome = if output_integral {
+        sampler.output_integral(numerics)?
+    } else {
+        primitives::integral(sampler.as_sampler(), numerics)?
+    };
+    let refuse = |mut outcome: Outcome, reason: String| -> (MetricResult, Option<Outcome>) {
+        outcome.status = MetricStatus::TailNotCertified;
+        outcome.value = None;
+        let mut metric = result(spec, outcome.clone(), numerics, inside);
+        metric.output = None;
+        metric.certificate.termination_reason = reason;
+        (metric, Some(outcome))
+    };
+    let Some(finite) = outcome.value.filter(|_| outcome.status == MetricStatus::Ok) else {
+        return Ok((
+            result(spec, outcome.clone(), numerics, inside),
+            Some(outcome),
+        ));
+    };
+    if let Some(later) = discontinuities.iter().find(|time| **time > window.1) {
+        return Ok(refuse(
+            outcome,
+            format!(
+                "a state action or covariate change at {later} follows the window end {}: the \
+                 system after the window is not time-invariant",
+                window.1
+            ),
+        ));
+    }
+    let Some((generator, state)) = sampler.linear_system_at(window.1)? else {
+        return Ok(refuse(
+            outcome,
+            "the kernel exposes no linear system at the window end".into(),
+        ));
+    };
+    match crate::derived_metrics::tail::certify(&generator, &state, window.1, finite) {
+        Ok(certificate) => {
+            outcome.value = Some(finite + certificate.tail);
+            let mut metric = result(spec, outcome.clone(), numerics, inside);
+            metric.certificate.tail = Some(certificate);
+            Ok((metric, Some(outcome)))
+        }
+        Err(reason) => Ok(refuse(outcome, reason)),
+    }
+}
+
 /// A sampler the shared reducer reads: any [`Sampler`], and the kernel's own output integral
 /// where one exists.
 pub(crate) trait ReduceSampler {
     fn as_sampler(&mut self) -> &mut dyn Sampler;
     fn output_integral(&mut self, numerics: &NumericsPolicy) -> Result<Outcome>;
+    /// The linear system the kernel propagates just after `time` and its state there (issue
+    /// #237), `None` where the kernel is not linear in its state.
+    fn linear_system_at(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<(crate::derived_metrics::probe::LinearGenerator, Vec<f64>)>>;
 }
 
 impl ReduceSampler for KernelSampler<'_> {
@@ -607,6 +691,26 @@ impl ReduceSampler for KernelSampler<'_> {
     }
     fn output_integral(&mut self, numerics: &NumericsPolicy) -> Result<Outcome> {
         KernelSampler::output_integral(self, numerics)
+    }
+    fn linear_system_at(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<(crate::derived_metrics::probe::LinearGenerator, Vec<f64>)>> {
+        let point = self.probe_points(&[(time, AnalysisProbeSide::After)])?;
+        Ok(point.into_iter().next().and_then(|point| {
+            let scale = self.factor;
+            match (point.generator, point.state) {
+                (Some(mut generator), Some(state)) => {
+                    // The request's output scale multiplies the read-out.
+                    for c in &mut generator.output {
+                        *c *= scale;
+                    }
+                    generator.offset *= scale;
+                    Some((generator, state))
+                }
+                _ => None,
+            }
+        }))
     }
 }
 

@@ -4486,6 +4486,12 @@ fn simulate_subject_forward<T: DualNumber>(
                         } else {
                             vec![state.central.value()]
                         }),
+                        generator: Some(derived_metrics::probe::LinearGenerator::one_compartment(
+                            rates.k.value(),
+                            rates.ka.as_ref().map(|ka| ka.value()),
+                            rates.v.value(),
+                            state.infusion_rate.value(),
+                        )),
                     });
                 }
             }

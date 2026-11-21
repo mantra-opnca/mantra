@@ -778,6 +778,7 @@ fn validate_model_at_supplied_latent(
         }
     }
     validate_scale_units(model, request)?;
+    validate_integral_to_infinity(model, request, policy)?;
     crate::reject_group_level_random_effects(model, "derived metrics")?;
     if !model.iov_lumped.is_empty() {
         return Err(MantraError::Unsupported(
@@ -809,6 +810,81 @@ fn validate_model_at_supplied_latent(
         ));
     }
     Ok(())
+}
+
+/// What an `integral_to_infinity` needs of the request and the model (issue #237), refused by
+/// name: the continuous trajectory of the endpoint, no regimen (a periodic scenario never ends), no
+/// decision seeds, and a kernel linear in its state whose probe carries its generator (one
+/// compartment, mammillary without an absorption model, matrix exponential, a `generic_ode` on the
+/// matrix-exponential backend because compilation proved it affine). Per realisation, a tail that
+/// cannot be certified is a `tail_not_certified` status instead.
+fn validate_integral_to_infinity(
+    model: &ExecutableModelPlan,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    let Some(metric) = request
+        .metrics
+        .iter()
+        .find(|metric| matches!(metric.kind, MetricKind::IntegralToInfinity))
+    else {
+        return Ok(());
+    };
+    let refuse = |why: &str| {
+        Err(MantraError::Unsupported(format!(
+            "metric {}: an integral to infinity {why} (issue #237)",
+            metric.id
+        )))
+    };
+    if !matches!(
+        request.trajectory,
+        TrajectorySpec::ContinuousPrediction { .. }
+    ) {
+        return refuse(
+            "reads the continuous trajectory; a sampled schedule's tail would be an \
+             extrapolation, which is not given",
+        );
+    }
+    if metric.series.is_some() {
+        return refuse("is of the endpoint trajectory, not of a declared series");
+    }
+    if request.regimen.is_some() {
+        return refuse("needs a scenario that ends; a periodic regimen never does");
+    }
+    if model.decision_seeds.is_some() {
+        return refuse("has no decision gradient");
+    }
+    match &model.kernel {
+        mantra_model::CompiledComponent::OneCompartmentLinear(_)
+        | mantra_model::CompiledComponent::MatrixExponential(_) => Ok(()),
+        mantra_model::CompiledComponent::MammillaryLinear(mammillary) => {
+            if mammillary.dosing.absorption_model().is_some() {
+                refuse(
+                    "needs a state that is all compartment amounts; an absorption model's dose \
+                     history is not one",
+                )
+            } else {
+                Ok(())
+            }
+        }
+        mantra_model::CompiledComponent::GenericOde(_) => {
+            if crate::generic_ode_exponential::selected(model, policy.generic_ode_solver) {
+                Ok(())
+            } else {
+                refuse(
+                    "needs a generic_ode proved affine in its state and executed on the \
+                     matrix-exponential backend; this one is not (or the integrator was \
+                     requested), and a nonlinear system has no certified tail",
+                )
+            }
+        }
+        mantra_model::CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | mantra_model::CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | mantra_model::CompiledComponent::TransitAbsorptionLinear(_) => refuse(
+            "needs a kernel linear in its state with no absorption history; this one is \
+             nonlinear or carries a transit history, and has no certified tail",
+        ),
+    }
 }
 
 /// Whether a model's execution-time dose values move an event time (issue #237): a model-sourced
@@ -1120,6 +1196,7 @@ fn status_key(status: MetricStatus) -> &'static str {
         MetricStatus::ReferenceCensored => "reference_censored",
         MetricStatus::IncompleteWindow => "incomplete_window",
         MetricStatus::Indeterminate => "indeterminate",
+        MetricStatus::TailNotCertified => "tail_not_certified",
     }
 }
 

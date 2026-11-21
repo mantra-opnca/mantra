@@ -299,6 +299,7 @@ mod tests {
                 non_positive_samples: None,
                 detection: None,
                 series_domain: None,
+                tail: None,
             },
             sensitivity: None,
         }

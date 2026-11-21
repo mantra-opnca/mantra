@@ -877,6 +877,9 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
             // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
             EventKind::AnalysisProbe { side } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let clocks = record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
+                    clocks.at(subject, record.time, Some(record.source_row))
+                });
                 let observed = system.read(
                     model,
                     endpoint,
@@ -884,11 +887,50 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     &fixed,
                     &random,
                     record.time,
-                    &record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
-                        clocks.at(subject, record.time, Some(record.source_row))
-                    }),
+                    &clocks,
                 )?;
                 if let Some(sink) = probes.as_mut() {
+                    // The linear system in force (issue #237): the read-out's coefficients are
+                    // its reads of the unit states less its read of the zero state, which is the
+                    // offset a read-out not linear in the state shows.
+                    let read_at = |values: Vec<T>| -> Result<f64> {
+                        Ok(system
+                            .read(
+                                model,
+                                endpoint,
+                                &values,
+                                &fixed,
+                                &random,
+                                record.time,
+                                &clocks,
+                            )?
+                            .value())
+                    };
+                    let zero = vec![T::constant(0.0, dim); n];
+                    let offset = read_at(zero.clone())?;
+                    let mut output = Vec::with_capacity(n);
+                    for index in 0..n {
+                        let mut unit = zero.clone();
+                        unit[index] = T::constant(1.0, dim);
+                        output.push(read_at(unit)? - offset);
+                    }
+                    let mut inflow: Vec<f64> =
+                        infusion_rates.iter().map(|rate| rate.value()).collect();
+                    if let Some(constant) = &generator.constant {
+                        for (total, term) in inflow.iter_mut().zip(constant) {
+                            *total += term.value();
+                        }
+                    }
+                    let linear = crate::derived_metrics::probe::LinearGenerator {
+                        rates: generator
+                            .rates
+                            .iter()
+                            .map(|row| row.iter().map(|rate| rate.value()).collect())
+                            .collect(),
+                        inflow,
+                        output,
+                        offset,
+                    };
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
                         amounts: None,
@@ -897,6 +939,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                         gradient: observed.gradient_vector(),
                         side: *side,
                         state: Some(amounts.iter().map(|amount| amount.value()).collect()),
+                        generator: Some(linear),
                     });
                 }
             }

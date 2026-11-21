@@ -29,6 +29,46 @@ pub(crate) struct TrajectoryPoint {
     /// compartments plus, for an absorption-history kernel, its absorption stages and their
     /// `unabsorbed` sum (issue #100). `None` where the kernel does not expose them.
     pub amounts: Option<std::collections::BTreeMap<String, f64>>,
+    /// The linear system the kernel propagates at this read (issue #237), in `state`'s order:
+    /// what an `integral_to_infinity` tail is certified from. `None` for a kernel that is not
+    /// linear in its state or exposes no complete state.
+    pub generator: Option<LinearGenerator>,
+}
+
+impl LinearGenerator {
+    /// The one-compartment kernel's system in its probe state order `[central, depot]` (the depot
+    /// only for an extravascular component): elimination `k`, absorption `ka` into central, an
+    /// intravenous infusion `infusion` into central, and the concentration `central / v`.
+    pub(crate) fn one_compartment(k: f64, ka: Option<f64>, v: f64, infusion: f64) -> Self {
+        match ka {
+            Some(ka) => Self {
+                rates: vec![vec![-k, ka], vec![0.0, -ka]],
+                inflow: vec![infusion, 0.0],
+                output: vec![1.0 / v, 0.0],
+                offset: 0.0,
+            },
+            None => Self {
+                rates: vec![vec![-k]],
+                inflow: vec![infusion],
+                output: vec![1.0 / v],
+                offset: 0.0,
+            },
+        }
+    }
+}
+
+/// `dx/dt = A x + u`, `y = c' x + offset` (issue #237): the parameters in force at a probe of a
+/// linear kernel, with `x` the probe's `state`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct LinearGenerator {
+    /// `A`, indexed `[to][from]`.
+    pub rates: Vec<Vec<f64>>,
+    /// `u`: the constant inputs in force (infusions, a constant term).
+    pub inflow: Vec<f64>,
+    /// `c`: the endpoint's read-out of each state entry.
+    pub output: Vec<f64>,
+    /// The read-out at the zero state, zero for a read-out linear in the state.
+    pub offset: f64,
 }
 
 /// Inserts one runtime-only `EventKind::AnalysisProbe { side }` record per requested probe time

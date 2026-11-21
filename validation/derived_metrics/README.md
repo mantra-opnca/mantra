@@ -43,7 +43,7 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
 
 ## Results by case
 
-**115/115 results across 16 scenarios agree with the independent reference.**
+**119/119 results across 17 scenarios agree with the independent reference.**
 
 ### One-compartment oral, continuous trajectory (`oral_continuous`)
 
@@ -61,6 +61,15 @@ Model `fixtures/one_compartment_oral.model.json`, events `fixtures/one_compartme
 | `time_above_2` | duration_above | ok | 5.01782629 | 5.01782629 | 1.1e-14 | 76 |
 | `time_below_2` | duration_below | ok | 18.98217371 | 18.98217371 | 2.8e-15 | 76 |
 | `never_reaches_50` | first_crossing | no_crossing | — | — | 0.0e+00 | 63 |
+
+### One-compartment oral, integral to infinity (certified tail) (`oral_integral_to_infinity`)
+
+Model `fixtures/one_compartment_oral.model.json`, events `fixtures/one_compartment_oral.events.json`, request `validation/derived_metrics/fixtures/oral_integral_to_infinity.derived-metric-request.json`. 4/4 results agree with the reference to 1e-06 across subjects subject-1, subject-2 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `auc_0_inf` | integral_to_infinity | ok | 24.99999999 | 25 | 3.5e-10 | 73 |
+| `auc_0_6` | integral | ok | 15.96790656 | 15.96790657 | 5.5e-10 | 73 |
 
 ### Same scenario, sparse sampling schedule (`oral_sampled`)
 
@@ -489,10 +498,10 @@ The common path integrates by adaptive Simpson refinement over batched trajector
 
 | pair | values compared | max relative difference | `adaptive_probe` | `ode_output_integral` |
 |---|---:|---:|---:|---:|
-| `pd_response_auc` | 2 | 2.35e-08 | 0.008 s | 0.008 s |
-| `pd_concentration_auc` | 2 | 3.09e-08 | 0.008 s | 0.007 s |
-| `pd_population` | 4 | 2.28e-08 | 0.061 s | 0.029 s |
-| `steady_state_pd_auc` | 2 | 5.07e-08 | 0.050 s | 0.048 s |
+| `pd_response_auc` | 2 | 2.35e-08 | 0.010 s | 0.009 s |
+| `pd_concentration_auc` | 2 | 3.09e-08 | 0.010 s | 0.008 s |
+| `pd_population` | 4 | 2.28e-08 | 0.064 s | 0.032 s |
+| `steady_state_pd_auc` | 2 | 5.07e-08 | 0.052 s | 0.049 s |
 
 **What the measurement says.** Single-subject requests are dominated by process start-up, so the output integral is not measurably faster there; the `pd_population_auc` pair (500 keyed draws x 2 subjects x 2 metrics) is where the per-read cost shows. Earlier measurement (single runs) found one structural hot spot instead: every probe read re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401 burn-in cycles on each of a metric's hundreds of reads (5.1 s -> 0.7 s once the metrics scenario was truncated to the analysed cycle, results unchanged). The dense-trace cache is still **not built**: nothing measured needs it, and a cache would be a second, unchecked route to the same trajectory.
 

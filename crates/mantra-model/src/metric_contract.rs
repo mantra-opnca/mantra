@@ -40,10 +40,10 @@ pub enum BoundaryConvention {
     NonStrict,
 }
 
-/// The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,
-/// `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains
-/// only the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally
-/// absent from v1.
+/// The primitive metric kinds (issues #64, #255, #237). Convenience aliases (`auc`, `cmax`,
+/// `tmax`, `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report
+/// retains only the primitive definition. Terminal-slope extrapolation is absent: the integral to
+/// infinity is certified from the kernel's own linear generator or not given at all.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MetricKind {
@@ -76,6 +76,15 @@ pub enum MetricKind {
     /// `integral / (window.end - window.start)`: the fixed-window interval average
     /// `integral_a^b y dt / (b - a)` of the trajectory itself, never a mean of grid points.
     TimeWeightedAverage,
+    /// `integral_start^inf y dt` (issue #237): the window's integral plus the tail after its end,
+    /// `c' (-A)^-1 x(end)`, from the linear time-invariant system the kernel propagates after the
+    /// window (`A` its generator, `c` the endpoint's read-out, `x` the state), certified only when
+    /// no state action or covariate change follows the window end, no input is active there, the
+    /// read-out is linear in the state and every eigenvalue of `A` is negative. Never a finite
+    /// horizon, and never a terminal-slope (NCA) extrapolation; a linear kernel only (one
+    /// compartment, mammillary without an absorption model, matrix exponential, a `generic_ode`
+    /// proved affine), every other refused by name.
+    IntegralToInfinity,
 
     // ---- issue #255: conditions, responders and event times ------------------------------
     /// Whether `condition` holds at one declared assessment: a typed indicator with its margin

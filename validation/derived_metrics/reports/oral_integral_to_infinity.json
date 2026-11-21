@@ -1,0 +1,200 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha2",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "bbab3280413e59bc5926c658b451823853b11ad367a66d69d7b3440eb0b041b6",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha2",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 6.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "auc_0_inf",
+        "kind": "integral_to_infinity"
+      },
+      {
+        "id": "auc_0_6",
+        "kind": "integral"
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 6.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14,
+    "metrics": [
+      {
+        "resolved": {
+          "id": "auc_0_inf",
+          "kind": "integral_to_infinity"
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      },
+      {
+        "resolved": {
+          "id": "auc_0_6",
+          "kind": "integral"
+        },
+        "output": "scalar",
+        "estimand": "continuous_prediction"
+      }
+    ]
+  },
+  "results": [
+    {
+      "subject": "subject-1",
+      "metrics": [
+        {
+          "id": "auc_0_inf",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.999999991154482
+          },
+          "value": 24.999999991154482,
+          "certificate": {
+            "evaluations": 73,
+            "refinements": 2,
+            "estimated_error": 1.947393427180939e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ],
+            "tail": {
+              "method": "analytic_linear_generator",
+              "from": 6.0,
+              "finite_part": 15.9679065628303,
+              "tail": 9.03209342832418,
+              "tail_fraction": 0.3612837372607968,
+              "slowest_rate": 0.2,
+              "eigenvalue_real_parts": [
+                -1.2,
+                -0.2
+              ]
+            }
+          }
+        },
+        {
+          "id": "auc_0_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 15.9679065628303
+          },
+          "value": 15.9679065628303,
+          "certificate": {
+            "evaluations": 73,
+            "refinements": 2,
+            "estimated_error": 1.947393427180939e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "metrics": [
+        {
+          "id": "auc_0_inf",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 24.999999991154482
+          },
+          "value": 24.999999991154482,
+          "certificate": {
+            "evaluations": 73,
+            "refinements": 2,
+            "estimated_error": 1.947393427180939e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ],
+            "tail": {
+              "method": "analytic_linear_generator",
+              "from": 6.0,
+              "finite_part": 15.9679065628303,
+              "tail": 9.03209342832418,
+              "tail_fraction": 0.3612837372607968,
+              "slowest_rate": 0.2,
+              "eigenvalue_real_parts": [
+                -1.2,
+                -0.2
+              ]
+            }
+          }
+        },
+        {
+          "id": "auc_0_6",
+          "status": "ok",
+          "output": {
+            "kind": "scalar",
+            "value": 15.9679065628303
+          },
+          "value": 15.9679065628303,
+          "certificate": {
+            "evaluations": 73,
+            "refinements": 2,
+            "estimated_error": 1.947393427180939e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

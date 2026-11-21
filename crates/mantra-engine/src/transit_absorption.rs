@@ -342,6 +342,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         gradient: conc.gradient_vector(),
                         side,
                         state: None,
+                        generator: None,
                     });
                 }
             }
@@ -1580,6 +1581,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         gradient: conc.gradient_vector(),
                         side: *side,
                         state: None,
+                        generator: None,
                     });
                 }
                 continue;

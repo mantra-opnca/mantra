@@ -1615,6 +1615,16 @@ impl ReduceSampler for BranchSampler<'_, '_> {
                 .into(),
         ))
     }
+
+    fn linear_system_at(
+        &mut self,
+        _time: f64,
+    ) -> Result<Option<(crate::derived_metrics::probe::LinearGenerator, Vec<f64>)>> {
+        Err(MantraError::Unsupported(
+            "a processed value has a finite window, never an integral to infinity (issue #237)"
+                .into(),
+        ))
+    }
 }
 
 /// A branch of the solve at the loop's own derivative order: the compartments' carriers at a

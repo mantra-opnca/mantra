@@ -555,3 +555,31 @@ fn the_population_report_still_refuses_an_occasion_plan() {
     .to_string();
     assert!(error.contains("occasion"), "{error}");
 }
+
+#[test]
+fn the_integral_to_infinity_at_an_occasion_latent_is_f_dose_over_clearance() {
+    use mantra_engine::derived_metrics::{evaluate_subject_metrics, SubjectLatent};
+    let mut request = metric_request(24.0);
+    request.metrics =
+        serde_json::from_value(json!([{"id": "auc_inf", "kind": "integral_to_infinity"}])).unwrap();
+    for trt in [0.0, 1.0] {
+        let (plan, subject) = bound_single_dose(true, trt);
+        let kappa = -0.1;
+        let latent = SubjectLatent {
+            eta: vec![0.12],
+            occasion: vec![vec![kappa]],
+            period: Vec::new(),
+        };
+        let results = evaluate_subject_metrics(
+            &plan,
+            &subject,
+            &latent,
+            &request,
+            &mantra_model::RuntimePolicy::default(),
+        )
+        .unwrap();
+        let exact = math::exp(LF_TRT * trt + kappa) * DOSE / CL;
+        let value = results[0].value.unwrap();
+        assert!((value - exact).abs() < 1e-9 * exact, "{value} vs {exact}");
+    }
+}

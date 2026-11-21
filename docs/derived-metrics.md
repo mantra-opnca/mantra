@@ -46,7 +46,29 @@ a mean curve.
 ## Metrics of a trajectory (#64)
 
 `integral`, `maximum`, `minimum`, `time_of_maximum`, `time_of_minimum`, `value_at_time`,
-`first_crossing`, `duration_above`, `duration_below`, `time_weighted_average`.
+`first_crossing`, `duration_above`, `duration_below`, `time_weighted_average`, and (#237, a
+v1alpha2 kind) `integral_to_infinity`.
+
+**`integral_to_infinity` (#237) is the window's integral plus a certified tail.** The tail after
+the window end `T` is `c' (-A)^-1 x(T)`, where `A` is the generator of the linear system the kernel
+propagates there, `c` is the endpoint's read-out and `x(T)` is the complete state. It is exact for
+the model. It is not a terminal-slope (NCA) extrapolation and never a finite horizon.
+
+- **Supported kernels:** one compartment, mammillary without an absorption model, matrix
+  exponential, and a `generic_ode` on the matrix-exponential backend because compilation proved it
+  affine.
+- **Refused by name:** every other kernel, a sampled or observed trajectory, a declared series, a
+  regimen and a decision-seeded plan.
+- **Per realisation:** the tail is `tail_not_certified` (no value, the reason in
+  `termination_reason`) when any of these holds:
+  - a state action or covariate change follows the window end;
+  - an input is active there;
+  - the read-out is not linear in the state;
+  - an eigenvalue of `A` is not negative.
+
+  It is never the finite integral.
+- **Certificate:** each result's `certificate.tail` holds the finite part, the tail, the tail
+  fraction, the slowest decay rate and the eigenvalues' real parts.
 
 **`time_weighted_average` is the fixed-window interval average**
 `integral_a^b y(t) dt / (b - a)` of the trajectory itself. It is not a mean of grid points.

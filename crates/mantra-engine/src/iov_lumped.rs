@@ -245,6 +245,7 @@ crate::simulate_subject_forward for a model without one"
                         } else {
                             vec![state.central.value()]
                         }),
+                        generator: None,
                     });
                 }
             }

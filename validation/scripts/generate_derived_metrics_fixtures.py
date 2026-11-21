@@ -262,6 +262,27 @@ def main(root):
             "tolerance": 1e-6,
         },
         {
+            # Issue #237: the integral to infinity, cut at two window ends; the tail is the
+            # kernel's generator, the oracle's a quadrature to infinity.
+            "id": "oral_integral_to_infinity",
+            "title": "One-compartment oral, integral to infinity (certified tail)",
+            "model": oral[0],
+            "events": oral[1],
+            "trajectory": "oral",
+            "request": {
+                **request(
+                    "DV",
+                    continuous(0.0, 6.0),
+                    [
+                        metric("integral_to_infinity", "auc_0_inf"),
+                        metric("integral", "auc_0_6"),
+                    ],
+                ),
+                "schema_version": "mantra.derived-metric-request/v1alpha2",
+            },
+            "tolerance": 1e-6,
+        },
+        {
             "id": "oral_sampled",
             "title": "Same scenario, sparse sampling schedule",
             "model": oral[0],

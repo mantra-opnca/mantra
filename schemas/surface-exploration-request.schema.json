@@ -894,7 +894,7 @@
       ]
     },
     "MetricSpec": {
-      "description": "The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,\n`cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains\nonly the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally\nabsent from v1.",
+      "description": "The primitive metric kinds (issues #64, #255, #237). Convenience aliases (`auc`, `cmax`,\n`tmax`, `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report\nretains only the primitive definition. Terminal-slope extrapolation is absent: the integral to\ninfinity is certified from the kernel's own linear generator or not given at all.",
       "oneOf": [
         {
           "properties": {
@@ -1059,6 +1059,19 @@
           "properties": {
             "kind": {
               "const": "time_weighted_average",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral_start^inf y dt` (issue #237): the window's integral plus the tail after its end,\n`c' (-A)^-1 x(end)`, from the linear time-invariant system the kernel propagates after the\nwindow (`A` its generator, `c` the endpoint's read-out, `x` the state), certified only when\nno state action or covariate change follows the window end, no input is active there, the\nread-out is linear in the state and every eigenvalue of `A` is negative. Never a finite\nhorizon, and never a terminal-slope (NCA) extrapolation; a linear kernel only (one\ncompartment, mammillary without an absorption model, matrix exponential, a `generic_ode`\nproved affine), every other refused by name.",
+          "properties": {
+            "kind": {
+              "const": "integral_to_infinity",
               "type": "string"
             }
           },

@@ -1443,6 +1443,48 @@ fn pre_dose_amounts<T: DualNumber>(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// The linear system of a mammillary component without an absorption model (issue #237), in the
+/// probe state order `[central, peripherals, depots]`: the disposition's rate matrix, each depot
+/// absorbed into central at its rate, the central infusion and the depots' zero-order forcing as
+/// inputs, and the concentration `central / V`.
+fn linear_generator<T: DualNumber>(
+    disposition: &Disposition<T>,
+    depots: &[DepotSpec<T>],
+    state: &MammillaryState<T>,
+) -> crate::derived_metrics::probe::LinearGenerator {
+    let disposition_rates = mammillary_rate_matrix(
+        &disposition.central_clearance,
+        &disposition.central_volume,
+        &disposition.peripherals,
+    );
+    let n = disposition_rates.len();
+    let size = n + depots.len();
+    let mut rates = vec![vec![0.0; size]; size];
+    for (to, row) in disposition_rates.iter().enumerate() {
+        for (from, rate) in row.iter().enumerate() {
+            rates[to][from] = rate.value();
+        }
+    }
+    for (index, depot) in depots.iter().enumerate() {
+        let rate = depot.rate_constant.value();
+        rates[0][n + index] = rate;
+        rates[n + index][n + index] = -rate;
+    }
+    let mut inflow = vec![0.0; size];
+    inflow[0] = state.infusion_rate.value();
+    for (index, forcing) in state.depot_forcing_rate.iter().enumerate() {
+        inflow[n + index] = forcing.value();
+    }
+    let mut output = vec![0.0; size];
+    output[0] = 1.0 / disposition.central_volume.value();
+    crate::derived_metrics::probe::LinearGenerator {
+        rates,
+        inflow,
+        output,
+        offset: 0.0,
+    }
+}
+
 fn concentration_with_absorption<T: DualNumber>(
     state: &MammillaryState<T>,
     absorption: Option<&AbsorptionModel>,
@@ -3346,6 +3388,9 @@ differentiate in the instant",
                                 .map(|amount| amount.value())
                                 .collect()
                         }),
+                        generator: absorption
+                            .is_none()
+                            .then(|| linear_generator(&disposition, &depots, &state)),
                     });
                 }
             }

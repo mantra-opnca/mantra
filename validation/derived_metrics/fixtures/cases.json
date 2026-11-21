@@ -12,6 +12,16 @@
       "report_path": "validation/derived_metrics/reports/oral_continuous.json"
     },
     {
+      "id": "oral_integral_to_infinity",
+      "title": "One-compartment oral, integral to infinity (certified tail)",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 1e-06,
+      "request_path": "validation/derived_metrics/fixtures/oral_integral_to_infinity.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_integral_to_infinity.json"
+    },
+    {
       "id": "oral_sampled",
       "title": "Same scenario, sparse sampling schedule",
       "model": "fixtures/one_compartment_oral.model.json",

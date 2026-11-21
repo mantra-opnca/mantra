@@ -459,6 +459,14 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                                 } else {
                                     vec![state.central.value()]
                                 }),
+                                generator: Some(
+                                    crate::derived_metrics::probe::LinearGenerator::one_compartment(
+                                        rates.k.value(),
+                                        rates.ka.as_ref().map(|ka| ka.value()),
+                                        rates.v.value(),
+                                        state.infusion_rate.value(),
+                                    ),
+                                ),
                             });
                         }
                     }
@@ -1711,6 +1719,14 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                             } else {
                                 vec![state.central.value()]
                             }),
+                            generator: Some(
+                                crate::derived_metrics::probe::LinearGenerator::one_compartment(
+                                    rates.k.value(),
+                                    rates.ka.as_ref().map(|ka| ka.value()),
+                                    rates.v.value(),
+                                    state.infusion_rate.value(),
+                                ),
+                            ),
                         });
                     }
                 }

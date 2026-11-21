@@ -26,7 +26,10 @@ use mantra_types::{MantraError, Result};
 
 /// Whether `spec` is evaluated here rather than on the issue #64 path.
 pub(crate) fn is_extended(spec: &MetricSpec) -> bool {
-    spec.series.is_some() || !spec.kind.is_v1alpha1()
+    // An integral to infinity (issue #237) is a v1alpha2 kind of the endpoint trajectory, reduced
+    // beside `integral` by the shared reducer.
+    spec.series.is_some()
+        || !(spec.kind.is_v1alpha1() || matches!(spec.kind, MetricKind::IntegralToInfinity))
 }
 
 /// The pieces of a result before its certificate is assembled.
@@ -138,6 +141,7 @@ fn finish(
             non_positive_samples: None,
             detection: built.detection,
             series_domain: domain,
+            tail: None,
         },
         sensitivity: None,
     }
@@ -498,6 +502,13 @@ pub(crate) fn continuous_metric(
         }
     }
     let built = match &spec.kind {
+        MetricKind::IntegralToInfinity => {
+            return Err(MantraError::Unsupported(
+                "an integral to infinity is of the endpoint trajectory; a declared series has no \
+                 linear generator to certify a tail from (issue #237)"
+                    .into(),
+            ))
+        }
         // ---- issue #64 primitives on a declared series --------------------------------
         MetricKind::Integral => {
             let mut view = bank.view(slot, base, numerics);
@@ -1223,6 +1234,13 @@ pub(crate) fn sampled_metric(
         }
     };
     let built = match &spec.kind {
+        MetricKind::IntegralToInfinity => {
+            return Err(MantraError::Unsupported(
+                "an integral to infinity reads the continuous trajectory; a sampled schedule has \
+                 no tail but an extrapolation, which is not given (issue #237)"
+                    .into(),
+            ))
+        }
         MetricKind::Integral => {
             reduce_known(&|s| primitives::sampled::integral_with(s, interpolation))
         }

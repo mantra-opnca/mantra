@@ -138,7 +138,7 @@ fn metric_unit(
         | MetricKind::Minimum
         | MetricKind::ValueAtTime { .. }
         | MetricKind::TimeWeightedAverage => endpoint_unit()?,
-        MetricKind::Integral => match (endpoint_unit()?, events) {
+        MetricKind::Integral | MetricKind::IntegralToInfinity => match (endpoint_unit()?, events) {
             (Some(value), Some(events)) => Some(
                 value
                     .mul(&events.time)

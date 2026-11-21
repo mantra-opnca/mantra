@@ -277,12 +277,17 @@ def reference_metric(traj, spec, window, side, scale, end_side=None):
     kind = spec["kind"]
     if kind == "value_at_time":
         return {"status": "ok", "value": f(spec["time"], spec.get("event_side", "after")), "time": None}
-    if kind in ("integral", "time_weighted_average"):
+    if kind in ("integral", "time_weighted_average", "integral_to_infinity"):
         total = 0.0
         for a, b, _, _ in segs:
             pts = [k for k in traj.kink_times if a < k < b]
             total += integrate.quad(lambda t: f(t), a, b, epsabs=1e-13, epsrel=1e-13,
                                     limit=500, points=pts or None)[0]
+        if kind == "integral_to_infinity":
+            # Issue #237: an independent quadrature of the same trajectory to infinity, never
+            # the generator MANTRA certifies its tail from.
+            total += integrate.quad(lambda t: f(t), end, np.inf, epsabs=1e-13, epsrel=1e-13,
+                                    limit=500)[0]
         value = total / (end - start) if kind == "time_weighted_average" else total
         return {"status": "ok", "value": value, "time": None}
     # sampled points along the path for extrema / crossings / durations

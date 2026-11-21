@@ -1323,6 +1323,17 @@
             "null"
           ]
         },
+        "tail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailCertificate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Issue #237: how an `integral_to_infinity`'s tail was certified."
+        },
         "termination_reason": {
           "type": "string"
         },
@@ -1726,7 +1737,7 @@
       "type": "object"
     },
     "MetricSpec": {
-      "description": "The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,\n`cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains\nonly the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally\nabsent from v1.",
+      "description": "The primitive metric kinds (issues #64, #255, #237). Convenience aliases (`auc`, `cmax`,\n`tmax`, `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report\nretains only the primitive definition. Terminal-slope extrapolation is absent: the integral to\ninfinity is certified from the kernel's own linear generator or not given at all.",
       "oneOf": [
         {
           "properties": {
@@ -1891,6 +1902,19 @@
           "properties": {
             "kind": {
               "const": "time_weighted_average",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral_start^inf y dt` (issue #237): the window's integral plus the tail after its end,\n`c' (-A)^-1 x(end)`, from the linear time-invariant system the kernel propagates after the\nwindow (`A` its generator, `c` the endpoint's read-out, `x` the state), certified only when\nno state action or covariate change follows the window end, no input is active there, the\nread-out is linear in the state and every eigenvalue of `A` is negative. Never a finite\nhorizon, and never a terminal-slope (NCA) extrapolation; a linear kernel only (one\ncompartment, mammillary without an absorption model, matrix exponential, a `generic_ode`\nproved affine), every other refused by name.",
+          "properties": {
+            "kind": {
+              "const": "integral_to_infinity",
               "type": "string"
             }
           },
@@ -2731,6 +2755,11 @@
         {
           "const": "indeterminate",
           "description": "A condition state the data cannot decide (a censored sample the limit does not settle)\nthat the metric depends on.",
+          "type": "string"
+        },
+        {
+          "const": "tail_not_certified",
+          "description": "Issue #237: an `integral_to_infinity` whose tail could not be certified in this\nrealisation (a later state action or covariate change, an active input, a read-out not\nlinear in the state, an eigenvalue that is not negative). Typed, never replaced by a finite\nintegral; stays in every denominator. The reason is the certificate's\n`termination_reason`.",
           "type": "string"
         }
       ]
@@ -3796,6 +3825,59 @@
           "description": "The interval reported for an indicator's rate; none is reported unless declared."
         }
       },
+      "type": "object"
+    },
+    "TailCertificate": {
+      "additionalProperties": false,
+      "description": "The certificate of an `integral_to_infinity` tail (issue #237): the integral after `from` of\nthe linear time-invariant system `dx/dt = A x`, `y = c' x` the kernel propagates there,\n`c' (-A)^-1 x(from)`. Exact for the model, not an extrapolation.",
+      "properties": {
+        "eigenvalue_real_parts": {
+          "description": "The real parts of the generator's eigenvalues, ascending.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "finite_part": {
+          "description": "The window's own integral (the adaptive quadrature's, or the output integral's).",
+          "format": "double",
+          "type": "number"
+        },
+        "from": {
+          "description": "The window end the tail starts at.",
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "description": "`analytic_linear_generator`.",
+          "type": "string"
+        },
+        "slowest_rate": {
+          "description": "The smallest `-Re(lambda)` over the generator's eigenvalues: the slowest decay rate.",
+          "format": "double",
+          "type": "number"
+        },
+        "tail": {
+          "description": "The tail `c' (-A)^-1 x(from)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "tail_fraction": {
+          "description": "`tail / (finite_part + tail)`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "from",
+        "finite_part",
+        "tail",
+        "tail_fraction",
+        "slowest_rate",
+        "eigenvalue_real_parts"
+      ],
       "type": "object"
     },
     "TiePolicy": {

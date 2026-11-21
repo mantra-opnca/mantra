@@ -6292,6 +6292,7 @@ fn push_value_prediction_or_probe(
                     CompiledGenericOdeDosing::Transit { .. }
                 ))
                 .then(|| state.compartments.iter().map(|c| c.value).collect()),
+                generator: None,
             });
         }
         return Ok(());
@@ -12233,6 +12234,7 @@ fn push_second_order_prediction_or_probe(
                     CompiledGenericOdeDosing::Transit { .. }
                 ))
                 .then(|| state.compartments.iter().map(|c| c.value).collect()),
+                generator: None,
             });
         }
         return Ok(false);

@@ -288,6 +288,7 @@ one_compartment_michaelis_menten component"
                         gradient: ratio.gradient_vector(),
                         side,
                         state: Some(vec![central.value()]),
+                        generator: None,
                     });
                 }
             }

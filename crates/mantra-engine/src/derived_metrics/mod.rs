@@ -20,6 +20,7 @@ pub mod sampled_profile;
 mod sensitivity;
 mod series;
 mod summaries;
+mod tail;
 pub use summaries::{beta_quantile, rate_interval};
 pub(crate) mod trajectory;
 

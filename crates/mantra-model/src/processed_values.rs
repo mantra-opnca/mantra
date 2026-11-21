@@ -321,6 +321,11 @@ pub fn metric_class(metric: &MetricKind) -> std::result::Result<MetricClass, Str
     };
     match metric {
         K::Integral => Ok(MetricClass::Integral),
+        K::IntegralToInfinity => Err(
+            "an integral to infinity has no finite window, so no instant at which a model input \
+             could read it (issue #237)"
+                .into(),
+        ),
         K::TimeWeightedAverage => Ok(MetricClass::TimeWeightedAverage),
         K::Maximum => Ok(MetricClass::Extremum {
             maximum: true,
