@@ -249,7 +249,7 @@
       ]
     }
   ],
-  "replicates": 2,
+  "replicates": 100,
   "seed": 23702,
   "identifiability": null,
   "gates": {
