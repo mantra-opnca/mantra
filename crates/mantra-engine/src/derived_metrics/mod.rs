@@ -20,12 +20,13 @@ pub mod sampled_profile;
 mod sensitivity;
 mod series;
 mod summaries;
-pub(crate) use summaries::beta_quantile;
+pub use summaries::{beta_quantile, rate_interval};
 pub(crate) mod trajectory;
 
 pub use compute::{
     compute_derived_metrics, compute_derived_metrics_with_individual_effects,
-    compute_derived_metrics_with_parameter_draws, ParameterDraw, ParameterDraws,
+    compute_derived_metrics_with_parameter_draws, evaluate_subject_metrics, ParameterDraw,
+    ParameterDraws, SubjectLatent,
 };
 pub use individual::{
     individual_effects_from_diagnostics, individual_effects_from_evaluation, IndividualEffects,

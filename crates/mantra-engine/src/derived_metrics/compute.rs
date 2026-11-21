@@ -743,6 +743,18 @@ fn validate_model(
     request: &DerivedMetricRequest,
     policy: &RuntimePolicy,
 ) -> Result<()> {
+    crate::reject_occasion_level_random_effects(model, "derived metrics")?;
+    validate_model_at_supplied_latent(model, request, policy)
+}
+
+/// [`validate_model`] for a caller that supplies the latent vector (issue #237,
+/// [`evaluate_subject_metrics`]): an occasion- or period-level plan is accepted, since the caller
+/// says which effects are in force; every other refusal is shared.
+fn validate_model_at_supplied_latent(
+    model: &ExecutableModelPlan,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+) -> Result<()> {
     if request.numerics.integration_method
         == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
     {
@@ -766,7 +778,6 @@ fn validate_model(
         }
     }
     validate_scale_units(model, request)?;
-    crate::reject_occasion_level_random_effects(model, "derived metrics")?;
     crate::reject_group_level_random_effects(model, "derived metrics")?;
     if !model.iov_lumped.is_empty() {
         return Err(MantraError::Unsupported(
@@ -781,10 +792,12 @@ fn validate_model(
         without.decision_seeds = None;
         resolves = crate::dose_events::resolves_doses_at_execution(&without);
     }
-    if resolves {
+    if resolves && dose_values_move_event_times(model) {
         return Err(MantraError::Unsupported(
-            "derived metrics do not support models whose doses are resolved at execution time \
-             (dose_values, issue #99): the discontinuity times depend on the state"
+            "derived metrics do not support models whose dose values move an event time (a model \
+             lag, rate, duration or lag spread, or an absorption model resolved at execution, \
+             issue #99): the discontinuity times depend on the parameters; a model amount or \
+             bioavailability moves none (issue #237)"
                 .into(),
         ));
     }
@@ -798,7 +811,140 @@ fn validate_model(
     Ok(())
 }
 
+/// Whether a model's execution-time dose values move an event time (issue #237): a model-sourced
+/// lag, rate, duration or lag spread moves a dose or an infusion edge, and a mammillary absorption
+/// model resolved at execution has phase times of its own. A model amount or bioavailability scales
+/// a dose at its data time, so the discontinuities stay the lowered stream's.
+fn dose_values_move_event_times(model: &ExecutableModelPlan) -> bool {
+    let moves = |source: &Option<mantra_model::DoseValueSource>| {
+        !matches!(source, None | Some(mantra_model::DoseValueSource::Event))
+    };
+    model.model.dose_value_blocks().iter().any(|(_, values)| {
+        values.lag_spread.is_some()
+            || moves(&values.lag)
+            || moves(&values.rate)
+            || moves(&values.duration)
+    }) || match &model.kernel {
+        mantra_model::CompiledComponent::MammillaryLinear(mammillary) => {
+            !mammillary.event_scoped_absorption.is_empty()
+        }
+        _ => false,
+    }
+}
+
+/// The latent effects of one realisation (issue #237): the subject-level `eta`, one kappa vector
+/// per occasion group and one effect vector per period group of the scenario's own schedules, in
+/// schedule order. Empty `occasion`/`period` on a single-level plan.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubjectLatent {
+    pub eta: Vec<f64>,
+    pub occasion: Vec<Vec<f64>>,
+    pub period: Vec<Vec<f64>>,
+}
+
+/// Every metric of `request` on one subject's scenario at a supplied latent vector (issue #237):
+/// the per-realisation reducer the population layers run, for a caller that draws or fixes the
+/// latent effects itself (a paired counterfactual reads one subject's effects under two
+/// scenarios). The request's `population` layer is not read. On an occasion- or period-level plan
+/// the occasion-aware loop runs, the effects of the (occasion, period) pair in force at each read;
+/// the scenario's schedules must have exactly as many groups as `latent` has vectors. Observation
+/// records are dropped first. Refused by name: `observed_outcome` (a residual draw is not
+/// residual-free and needs a stream), a `regimen`, `ode_output_integral` on an occasion plan, a
+/// group-level plan and everything [`compute_derived_metrics`] refuses for the model itself.
+pub fn evaluate_subject_metrics(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    latent: &SubjectLatent,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+) -> Result<Vec<MetricResult>> {
+    validate_request(request)?;
+    validate_model_at_supplied_latent(model, request, policy)?;
+    if matches!(request.trajectory, TrajectorySpec::ObservedOutcome { .. }) {
+        return Err(MantraError::Unsupported(
+            "evaluate_subject_metrics reads the residual-free trajectory; observed_outcome draws \
+             through the observation law and is computed by the population layers"
+                .into(),
+        ));
+    }
+    if request.regimen.is_some() {
+        return Err(MantraError::Unsupported(
+            "evaluate_subject_metrics does not lower a regimen; give the scenario's doses in the \
+             events"
+                .into(),
+        ));
+    }
+    if latent.eta.len() != model.eta_dimension() || latent.eta.iter().any(|v| !v.is_finite()) {
+        return Err(MantraError::Validation(format!(
+            "the supplied eta needs {} finite entries, got {}",
+            model.eta_dimension(),
+            latent.eta.len()
+        )));
+    }
+    let endpoint_index = model.endpoint_index(Some(&request.target.endpoint))?;
+    let scenario = scenario_without_observations(subject);
+    let occasion_latent = if model.occasion_block.is_some() || model.period_block.is_some() {
+        if request.numerics.integration_method
+            == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
+        {
+            return Err(MantraError::Unsupported(
+                "integration_method `ode_output_integral` does not run the occasion-aware loop; \
+                 use `adaptive_probe` on an occasion- or period-level plan"
+                    .into(),
+            ));
+        }
+        let (schedule, period_schedule) =
+            crate::occasions::build_subject_schedules_with_period(model, &scenario)?;
+        let groups = period_schedule
+            .as_ref()
+            .map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
+        if latent.occasion.len() != schedule.group_count() || latent.period.len() != groups {
+            return Err(MantraError::Validation(format!(
+                "the scenario has {} occasion group(s) and {groups} period group(s); the supplied \
+                 latent has {} and {}",
+                schedule.group_count(),
+                latent.occasion.len(),
+                latent.period.len()
+            )));
+        }
+        let mut whole = latent.eta.clone();
+        for (vectors, width, tier) in [
+            (&latent.occasion, model.kappa_dimension(), "occasion"),
+            (&latent.period, model.period_dimension(), "period"),
+        ] {
+            for vector in vectors {
+                if vector.len() != width || vector.iter().any(|v| !v.is_finite()) {
+                    return Err(MantraError::Validation(format!(
+                        "each {tier} effect vector needs {width} finite entries, got {}",
+                        vector.len()
+                    )));
+                }
+                whole.extend_from_slice(vector);
+            }
+        }
+        Some(whole)
+    } else {
+        if !latent.occasion.is_empty() || !latent.period.is_empty() {
+            return Err(MantraError::Validation(
+                "a single-level plan takes no occasion or period effects".into(),
+            ));
+        }
+        None
+    };
+    evaluate_scenario(
+        model,
+        &scenario,
+        &latent.eta,
+        request,
+        endpoint_index,
+        policy,
+        None,
+        occasion_latent,
+    )
+}
+
 /// Reduces every requested metric on one already-built scenario (observation records stripped).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn evaluate_scenario(
     model: &ExecutableModelPlan,
     scenario: &SubjectEvents,
@@ -807,6 +953,7 @@ pub(super) fn evaluate_scenario(
     endpoint_index: usize,
     policy: &RuntimePolicy,
     noise: Option<&mut KeyedRng>,
+    occasion_latent: Option<Vec<f64>>,
 ) -> Result<Vec<MetricResult>> {
     let mut cuts = discontinuities(model, scenario)?;
     let phase_cuts = if model.decision_seeds.is_some() {
@@ -833,6 +980,7 @@ pub(super) fn evaluate_scenario(
         track: model.decision_seeds.is_some(),
         phase_cuts,
         cache: Default::default(),
+        occasion_latent,
     };
     match &request.trajectory {
         TrajectorySpec::ContinuousPrediction { window, .. } => evaluate_continuous(
@@ -899,6 +1047,7 @@ fn evaluate_subject(
                 endpoint_index,
                 policy,
                 noise,
+                None,
             )?,
             None,
         ),
@@ -1586,6 +1735,7 @@ pub fn endpoint_window_integral(
         &request,
         endpoint_index,
         policy,
+        None,
         None,
     )?;
     results

@@ -381,3 +381,177 @@ fn an_initial_state_or_likelihood_reading_a_series_covariate_stays_refused() {
         .expect_err("a likelihood reading a series covariate is refused");
     assert!(error.to_string().contains("likelihood"), "{error}");
 }
+
+// Issue #237, Stage 0b: derived metrics at a supplied latent vector on an occasion-level plan
+// whose dose value reads the series. One single-dose period per formulation, as a paired
+// counterfactual reads it: the same subject's eta and kappa under `TRT = 0` and `TRT = 1`.
+
+fn single_dose_events(trt: f64) -> Value {
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "TRT", "value": {"type": "numeric", "unit": "1", "lower": 0.0,
+            "upper": 1.0}, "missingness": {"policy": "forbidden"}}],
+        "records": [
+            {"subject": "v", "time": 0.0, "order": 0, "source_row": 0,
+                "kind": "series_event", "series": "TRT", "value": trt},
+            {"subject": "v", "time": 0.0, "order": 1, "source_row": 1,
+                "kind": "dose", "administration": "extravascular", "amount": DOSE},
+            {"subject": "v", "time": 2.0, "order": 2, "source_row": 2,
+                "kind": "observation", "value": 0.1}
+        ]
+    })
+}
+
+fn metric_request(end: f64) -> mantra_engine::derived_metrics::request::DerivedMetricRequest {
+    serde_json::from_value(json!({
+        "schema_version": "mantra.derived-metric-request/v1alpha2",
+        "target": {"endpoint": "DV"},
+        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": end},
+            "event_side": "after", "end_event_side": "before"},
+        "metrics": [{"id": "auc", "kind": "integral"}, {"id": "cmax", "kind": "maximum"}],
+        "population": {"kind": "typical"},
+        "numerics": {"absolute_tolerance": 1e-12, "relative_tolerance": 1e-10,
+            "maximum_refinements": 40}
+    }))
+    .unwrap()
+}
+
+fn bound_single_dose(occasion: bool, trt: f64) -> (ExecutableModelPlan, SubjectEvents) {
+    let plan = load_model_package(&serde_json::to_vec(&model(occasion)).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let document = load_event_document(&serde_json::to_vec(&single_dose_events(trt)).unwrap())
+        .unwrap()
+        .document;
+    let population = compile_event_document(&document).unwrap();
+    let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
+    (plan, population.subjects[0].clone())
+}
+
+/// `(AUC over [0, end], Cmax)` of one oral dose by the Bateman closed form.
+fn bateman(trt: f64, eta_ka: f64, f_effect: f64, end: f64) -> (f64, f64) {
+    let k = CL / V;
+    let ka = KA * math::exp(LKA_TRT * trt + eta_ka);
+    let f = math::exp(LF_TRT * trt + f_effect);
+    let scale = f * DOSE * ka / (V * (ka - k));
+    let auc = scale * ((1.0 - math::exp(-k * end)) / k - (1.0 - math::exp(-ka * end)) / ka);
+    let tmax = math::ln(ka / k) / (ka - k);
+    let cmax = scale * (math::exp(-k * tmax) - math::exp(-ka * tmax));
+    (auc, cmax)
+}
+
+#[test]
+fn metrics_at_a_supplied_occasion_latent_match_the_closed_form() {
+    use mantra_engine::derived_metrics::{evaluate_subject_metrics, SubjectLatent};
+    let policy = mantra_model::RuntimePolicy::default();
+    let (eta_ka, kappa) = (0.12, -0.1);
+    for trt in [0.0, 1.0] {
+        let (plan, subject) = bound_single_dose(true, trt);
+        let latent = SubjectLatent {
+            eta: vec![eta_ka],
+            occasion: vec![vec![kappa]],
+            period: Vec::new(),
+        };
+        let results =
+            evaluate_subject_metrics(&plan, &subject, &latent, &metric_request(48.0), &policy)
+                .unwrap();
+        let (auc, cmax) = bateman(trt, eta_ka, kappa, 48.0);
+        let value = |id: &str| {
+            results
+                .iter()
+                .find(|result| result.id == id)
+                .and_then(|result| result.value)
+                .unwrap()
+        };
+        assert!(
+            (value("auc") - auc).abs() / auc < 1e-8,
+            "{} vs {auc}",
+            value("auc")
+        );
+        assert!(
+            (value("cmax") - cmax).abs() / cmax < 1e-8,
+            "{} vs {cmax}",
+            value("cmax")
+        );
+        // The kappa is read: zero effects give the typical values, which differ.
+        let typical = SubjectLatent {
+            eta: vec![0.0],
+            occasion: vec![vec![0.0]],
+            period: Vec::new(),
+        };
+        let at_zero =
+            evaluate_subject_metrics(&plan, &subject, &typical, &metric_request(48.0), &policy)
+                .unwrap();
+        let (auc0, _) = bateman(trt, 0.0, 0.0, 48.0);
+        let auc_at_zero = at_zero[0].value.unwrap();
+        assert!((auc_at_zero - auc0).abs() / auc0 < 1e-8);
+        assert!((auc_at_zero - auc).abs() / auc > 0.05);
+    }
+}
+
+#[test]
+fn a_supplied_latent_must_match_the_scenario_s_schedules() {
+    use mantra_engine::derived_metrics::{evaluate_subject_metrics, SubjectLatent};
+    let policy = mantra_model::RuntimePolicy::default();
+    let (plan, subject) = bound_single_dose(true, 1.0);
+    let two_groups = SubjectLatent {
+        eta: vec![0.0],
+        occasion: vec![vec![0.0], vec![0.0]],
+        period: Vec::new(),
+    };
+    let error =
+        evaluate_subject_metrics(&plan, &subject, &two_groups, &metric_request(48.0), &policy)
+            .unwrap_err()
+            .to_string();
+    assert!(error.contains("occasion group"), "{error}");
+    let (single, subject) = bound_single_dose(false, 1.0);
+    let with_kappa = SubjectLatent {
+        eta: vec![0.0, 0.0],
+        occasion: vec![vec![0.0]],
+        period: Vec::new(),
+    };
+    let error = evaluate_subject_metrics(
+        &single,
+        &subject,
+        &with_kappa,
+        &metric_request(48.0),
+        &policy,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("single-level"), "{error}");
+    // The single-level plan, with its dose value reading the series, runs (issue #99's refusal is
+    // narrowed to dose values that move an event time).
+    let plain = SubjectLatent {
+        eta: vec![0.12, -0.18],
+        occasion: Vec::new(),
+        period: Vec::new(),
+    };
+    let results =
+        evaluate_subject_metrics(&single, &subject, &plain, &metric_request(48.0), &policy)
+            .unwrap();
+    let (auc, _) = bateman(1.0, 0.12, -0.18, 48.0);
+    assert!((results[0].value.unwrap() - auc).abs() / auc < 1e-8);
+}
+
+#[test]
+fn the_population_report_still_refuses_an_occasion_plan() {
+    let (plan, _) = bound_single_dose(true, 1.0);
+    let document = load_event_document(&serde_json::to_vec(&single_dose_events(1.0)).unwrap())
+        .unwrap()
+        .document;
+    let population = compile_event_document(&document).unwrap();
+    let error = mantra_engine::derived_metrics::compute_derived_metrics(
+        &plan,
+        &population,
+        &metric_request(48.0),
+        &mantra_model::RuntimePolicy::default(),
+        "hash",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("occasion"), "{error}");
+}

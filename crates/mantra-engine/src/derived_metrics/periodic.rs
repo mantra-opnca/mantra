@@ -503,6 +503,7 @@ pub(super) fn evaluate(
                     endpoint_index,
                     policy,
                     None,
+                    None,
                 )?,
                 t0,
             );
@@ -549,6 +550,7 @@ pub(super) fn evaluate(
                 track: false,
                 phase_cuts: Vec::new(),
                 cache: Default::default(),
+                occasion_latent: None,
             };
             let points: Vec<(f64, AnalysisProbeSide)> = (0..=maximum)
                 .map(|k| (k as f64 * period, AnalysisProbeSide::Before))
@@ -609,6 +611,7 @@ pub(super) fn evaluate(
                     endpoint_index,
                     policy,
                     None,
+                    None,
                 )?,
                 t0,
             );
@@ -625,6 +628,7 @@ pub(super) fn evaluate(
                             &shift_request(request, start),
                             endpoint_index,
                             policy,
+                            None,
                             None,
                         )?,
                         start,

@@ -231,6 +231,34 @@ A mean, loss or attainment of an indicator, count or event time is refused by na
 experimental-design estimand and an exploration surface read only real-valued outputs (scalar,
 time, fraction): an indicator is not an information-criterion contrast.
 
+## Metrics at a supplied latent vector (#237)
+
+`derived_metrics::evaluate_subject_metrics(model, subject, latent, request, policy)` is the
+per-realisation reducer for a library caller that draws or fixes the latent effects itself. A
+paired counterfactual reads one subject's effects under two scenarios (`mantra-evidence`'s MIE
+kernel). `SubjectLatent` holds:
+
+- the subject's `eta`;
+- one kappa vector per occasion group of the scenario's own schedule;
+- one vector per period group.
+
+On an occasion- or period-level plan, the occasion-aware loop answers every read under the
+(occasion, period) pair in force there, as it answers an observation. The vector counts must match
+the scenario's schedules. The request's `population` layer is not read. Refused by name:
+
+- `observed_outcome` (it is not residual-free);
+- a `regimen`;
+- `ode_output_integral` on an occasion plan;
+- a group-level plan.
+
+The population report (`mantra metrics`) still refuses occasion and group plans, since how their
+effects are drawn and paired is the caller's estimand.
+
+A model whose doses are resolved at execution (`dose_values`) is accepted wherever its dose values
+move no event time: a model amount or bioavailability scales a dose at its data time. A model lag,
+rate, duration or lag spread, or a mammillary absorption model resolved at execution, is still
+refused, because the discontinuities would depend on the parameters.
+
 ## Not supported
 
 These are refused by name, never approximated:
@@ -240,4 +268,6 @@ These are refused by name, never approximated:
   hazards;
 - a residual-noise path between independent scheduled draws;
 - `observed_outcome` endpoints whose draw needs record history or state;
-- occasion and group latent structures.
+- occasion and group latent structures in the population report (an occasion plan is read at a
+  supplied latent, above);
+- dose values that move an event time.

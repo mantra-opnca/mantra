@@ -37,12 +37,10 @@ pub(crate) fn moments(sample: &[f64]) -> (Option<f64>, Option<f64>) {
     (Some(mean), Some(variance.sqrt()))
 }
 
-/// The Wilson score interval or the Clopper–Pearson interval of `successes` out of `trials`.
-pub(crate) fn rate_interval(
-    successes: usize,
-    trials: usize,
-    spec: IntervalSpec,
-) -> Option<RateInterval> {
+/// The Wilson score interval or the Clopper–Pearson interval of `successes` out of `trials`. The
+/// one owner of a binomial rate interval (issue #237's evidence and operating characteristics call
+/// it too).
+pub fn rate_interval(successes: usize, trials: usize, spec: IntervalSpec) -> Option<RateInterval> {
     if trials == 0 {
         return None;
     }
@@ -81,7 +79,7 @@ pub(crate) fn rate_interval(
 
 /// The `p` quantile of a Beta(a, b) distribution, by bisection on the regularised incomplete
 /// beta function (monotone in `x`).
-pub(crate) fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
+pub fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
     let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
     for _ in 0..200 {
         let mid = 0.5 * (lo + hi);

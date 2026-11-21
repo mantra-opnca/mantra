@@ -132,6 +132,11 @@ pub(crate) struct KernelSampler<'a> {
     /// Empty outside `track` mode.
     pub phase_cuts: Vec<f64>,
     pub cache: std::collections::HashMap<(u64, u8), (f64, Vec<f64>)>,
+    /// The subject's whole latent vector `[eta; kappa per occasion group; period effects per
+    /// period group]` on an occasion- or period-level plan (issue #237): every read then runs the
+    /// occasion-aware loop, the pair in force at each probe read as an observation of it would be.
+    /// `None` on a single-level plan, which reads `eta` alone.
+    pub occasion_latent: Option<Vec<f64>>,
 }
 
 impl KernelSampler<'_> {
@@ -194,7 +199,30 @@ impl KernelSampler<'_> {
             })
             .collect();
         let with_probes = lower_probes_for_execution(self.scenario, &self.endpoint, &nudged);
-        let probes = crate::evaluate_probes(self.model, &with_probes, self.eta, self.solver)?;
+        let probes = match &self.occasion_latent {
+            None => crate::evaluate_probes(self.model, &with_probes, self.eta, self.solver)?,
+            Some(latent) => {
+                // The schedules are built from the probe-bearing subject, so every probe takes
+                // its own occasion and period group.
+                let (schedule, period_schedule) =
+                    crate::occasions::build_subject_schedules_with_period(
+                        self.model,
+                        &with_probes,
+                    )?;
+                let mut probes = Vec::new();
+                crate::occasion_execution::simulate_subject_occasion_aware_probing(
+                    self.model,
+                    &with_probes,
+                    &schedule,
+                    period_schedule.as_ref(),
+                    latent,
+                    &[],
+                    self.solver,
+                    Some(&mut probes),
+                )?;
+                probes
+            }
+        };
         if probes.len() != points.len() {
             return Err(MantraError::Numerical(format!(
                 "trajectory evaluation returned {} probe values for {} requested points",
