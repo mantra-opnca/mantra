@@ -1241,6 +1241,13 @@
    ],
    "seconds": 19.3
   },
+  "mie-be-nca": {
+   "head": "6ed060bc1aa3f23b5044fb237a52d63d9de03ca0",
+   "reports": [
+    "validation/mie_bioequivalence/reports/nca_comparison.json"
+   ],
+   "seconds": 789.7
+  },
   "model-composition-flatten-full": {
    "head": "e25fafb58905b036790b46041c2cc61bdc2eb0b6",
    "reports": [
