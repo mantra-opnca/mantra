@@ -259,12 +259,19 @@ impl<T: DualNumber> DoseContext<T> {
         }
     }
 
-    /// The refusal of a dose evaluator that has no record's clocks to give (issue #303).
+    /// The refusal of a dose evaluator that has no record's clocks to give (issue #303), nor the
+    /// series covariates in force at the dose (issue #237).
     pub(crate) fn refuse_clocks(model: &ExecutableModelPlan, evaluator: &str) -> Result<()> {
         if model.dose_values_read_clocks() {
             return Err(MantraError::Unsupported(format!(
                 "a dose value reads a clock other than the literal `time`, which {evaluator} does \
 not resolve at the dose record (issue #303)"
+            )));
+        }
+        if model.dose_values_read_series_covariates() {
+            return Err(MantraError::Unsupported(format!(
+                "a dose value reads a series-backed covariate, which {evaluator} does not resolve \
+at the dose's time (issue #237)"
             )));
         }
         Ok(())
@@ -507,6 +514,36 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     dose_clocks: Option<crate::clocks::SubjectClocks>,
     /// The model event registers in force at each dose record, by source row (issue #326).
     registers: Option<RegisterRows>,
+    /// The subject's series-covariate breakpoints and the individual parameters that read them,
+    /// resolved at the first dose (issue #237); `Some(None)` where no dose value reads one.
+    dose_series: Option<Option<Box<DoseSeries>>>,
+}
+
+/// What a dose value reading a series-backed covariate needs (issue #237): the subject's
+/// breakpoint queue, from which the values in force at a dose's time are read, and the individual
+/// parameters that move with them (never cached).
+struct DoseSeries {
+    breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    scoped: std::collections::BTreeSet<SemanticId>,
+}
+
+impl DoseSeries {
+    /// The value of every series covariate entered at or before `time`, the same rule the
+    /// kernels apply before an event at `time` (`covariates::apply_due_series_breakpoints`), so a
+    /// dose reads the value its structural parameters read at the same instant.
+    fn values_at(&self, time: f64) -> BTreeMap<SemanticId, f64> {
+        let mut values = BTreeMap::new();
+        for breakpoint in self
+            .breakpoints
+            .iter()
+            .take_while(|breakpoint| breakpoint.time <= time)
+        {
+            if !breakpoint.stop_only {
+                values.insert(breakpoint.id.clone(), breakpoint.value);
+            }
+        }
+        values
+    }
 }
 
 impl<'a, T: DualNumber> EventScheduler<'a, T> {
@@ -553,6 +590,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             registers: None,
             extra_ids: Vec::new(),
             dose_clocks: None,
+            dose_series: None,
         };
         #[cfg(test)]
         if reference_schedule::in_force() {
@@ -741,6 +779,9 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// empty unless a dose value reads a clock other than the literal `time`.
     fn dose_record_clocks(&mut self, record: &EventRecord) -> Result<BTreeMap<SemanticId, f64>> {
         let mut slots = self.register_slots(record);
+        if let Some(series) = self.dose_series()? {
+            slots.extend(series.values_at(record.time));
+        }
         if !self.model.dose_values_read_clocks() {
             return Ok(slots);
         }
@@ -756,6 +797,36 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             Some(record.source_row),
         ));
         Ok(slots)
+    }
+
+    /// The subject's series covariates, where a dose value reads one (issue #237).
+    fn dose_series(&mut self) -> Result<Option<&DoseSeries>> {
+        if self.dose_series.is_none() {
+            let scoped = self.model.series_scoped_individual_parameters();
+            let reads = !scoped.is_empty()
+                && self
+                    .model
+                    .model
+                    .dose_value_blocks()
+                    .iter()
+                    .any(|(_, values)| {
+                        values.declared().into_iter().any(|(_, source)| {
+                        matches!(source, DoseValueSource::Individual { id } if scoped.contains(id))
+                    })
+                    });
+            self.dose_series = Some(if reads {
+                Some(Box::new(DoseSeries {
+                    breakpoints: crate::covariates::merged_series_breakpoints(
+                        self.model,
+                        self.source,
+                    )?,
+                    scoped,
+                }))
+            } else {
+                None
+            });
+        }
+        Ok(self.dose_series.as_ref().and_then(Option::as_deref))
     }
 
     /// The model event registers a dose's value reads where the solve's generated schedule put
@@ -831,9 +902,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                         context.evaluate(self.model, id, state, record.time, &clocks)?
                     } else if self.model.time_scoped_parameters.contains(id)
                         || self.model.model_events.register_readers.contains(id)
+                        || self
+                            .dose_series
+                            .as_ref()
+                            .and_then(Option::as_deref)
+                            .is_some_and(|series| series.scoped.contains(id))
                     {
-                        // Its value moves with the dose's time (issue #303) or the registers in
-                        // force (issue #326): never cached.
+                        // Its value moves with the dose's time (issue #303), the registers in
+                        // force (issue #326) or a series covariate (issue #237): never cached.
                         context.evaluate(self.model, id, &BTreeMap::new(), record.time, &clocks)?
                     } else if let Some(cached) = self.static_values.get(&(group, id.clone())) {
                         cached.clone()

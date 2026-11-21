@@ -58,8 +58,11 @@
 //!   `ExecutableModelPlan::series_scoped_parameters_for`/`series_scoped_categorical_parameters_for`,
 //!   which rejects a series-backed covariate read from a context this landing's engine does not
 //!   re-evaluate per solver segment (a likelihood expression reached through an individual
-//!   parameter, a `dose_values` source, an `initial_state` source, or — for a series-backed
-//!   categorical covariate reached through an individual parameter specifically — `generic_ode`).
+//!   parameter, an `initial_state` source, a `dose_values` source reading a series-backed
+//!   *categorical* covariate, or — for a series-backed categorical covariate reached through an
+//!   individual parameter specifically — `generic_ode`). A `dose_values` source reading a numeric
+//!   series or a marker is evaluated at each dose with the values in force at its time (issue
+//!   #237, `dose_events`).
 use mantra_types::math;
 
 use std::collections::{BTreeMap, BTreeSet};

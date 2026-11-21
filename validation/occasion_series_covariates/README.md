@@ -70,7 +70,34 @@ by `the_occasion_fit_reaches_the_same_optimum_from_different_starts`.
 
 - `generic_ode`'s directional and adjoint drivers (Stage 2 of issue #60), and the one-compartment
   directed third-order pass beyond what `iov_lumped` exercises.
-- Execution-time dose resolution (`dose_values`) reading a series is rejected at binding, as before.
+- A series-backed *categorical* covariate reaching a `dose_values` source stays rejected at binding;
+  a numeric series (or a marker) may feed one (below).
+
+## A dose value reading a series (issue #237)
+
+A crossover's bioavailability `F_i = exp(LF_TRT x TRT + b)` reads the per-period formulation `TRT`,
+a numeric series. The dose scheduler evaluates each dose's value with the series values in force at
+the dose's time: every series record at or before it, which is the rule the kernels apply to a
+structural parameter at the same instant (`covariates::apply_due_series_breakpoints`), so a series
+record ordered after the dose at the same time still governs it. A parameter that reads a series is
+never cached across doses.
+
+`crates/mantra-engine/tests/series_dose_values.rs` (in `just check`) holds it against a hand-written
+piecewise closed form for one-compartment first-order absorption (no kernel code), with the second
+dose given while the first period's depot and central amounts are still present and `Ka` also
+switching with `TRT`:
+
+- values to `1e-10` with `b` a subject-level eta and with `b` an occasion-level kappa (between-
+  occasion variability on `F`), with the period-2 series record before and after the dose;
+- eta and kappa gradients against central differences of the closed form (relative `1e-6`), and the
+  `F` coordinate's second derivative (`d2C/db2 = C` before the second dose, `1e-8`);
+- two negative controls built from the same closed form, `F` frozen at the subject's first covariate
+  value and `F` read from the covariate before a same-time series record, which disagree with the
+  kernel by more than 5%;
+- the `initial_state` and likelihood refusals unchanged.
+
+The absorption phase-time cut list, the mammillary complex-dosing split and the transit history,
+which evaluate a dose value without the scheduler, refuse such a model by name.
 
 ## History
 

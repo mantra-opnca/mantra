@@ -345,9 +345,9 @@ time-invariant marker is a contradiction (`mantra_data::CovariateDeclaration`'s 
 only a marker *series* has occurrence semantics meaningful enough to read. Because a marker's
 occurrence time is inherently subject-data, not a compile-time fact, `has_covariate_occurred` is
 always treated as series-scoped: `ExecutableModelPlan::series_scoped_parameters_for` traces it
-through the identical reachability check a series-backed numeric covariate gets (rejecting a
-`dose_values`/`initial_state`/likelihood read of an individual parameter that transitively depends
-on one), and `mantra_engine::covariates::merged_series_breakpoints` folds a subject's (at most one)
+through the identical reachability check a series-backed numeric covariate gets (rejecting an
+`initial_state`/likelihood read of an individual parameter that transitively depends on one; a
+`dose_values` read takes the marker in force at the dose's time, issue #237), and `mantra_engine::covariates::merged_series_breakpoints` folds a subject's (at most one)
 occurrence breakpoint into the same numeric breakpoint queue a series-backed covariate uses, so
 `one_compartment_linear`/`mammillary_linear`'s existing per-segment recompute and `generic_ode`'s
 existing `apply_due_series_breakpoints` both pick it up with no kernel-specific code of their own.
@@ -1215,9 +1215,15 @@ An `id` resolves one of two ways:
   covered above, its own follow-up to issue #187 Stage 3; a `Marker` series instead backs
   `has_covariate_occurred`, below, issue #187 Stage 3's own marker item). Legal only from a
   *structural kernel parameter* (`one_compartment_linear`, `mammillary_linear`, or `generic_ode`'s
-  `derivatives`) — `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read
-  from a `dose_values` source, an `initial_state` source, or a likelihood expression, each resolved
-  once per dose/at t=0/per record rather than once per solver segment. Its value at an arbitrary
+  `derivatives`) or from a `dose_values` source (issue #237: the dose scheduler evaluates the dose
+  with the covariate values in force at the dose's time, every series record at or before it, the
+  rule the kernels apply to a structural parameter at the same instant; the absorption phase-time
+  cut list, the mammillary complex-dosing split and the transit history refuse it by name) —
+  `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read from an
+  `initial_state` source or a likelihood expression, each resolved once at t=0/per record rather
+  than once per solver segment. A series-backed *categorical* covariate reaching a `dose_values`
+  source is still refused (`series_scoped_categorical_parameters_for`); code it as a numeric series
+  (`0`/`1`) to feed a dose. Its value at an arbitrary
   query time is determined by the *model's own* declared `imputation`
   (`ScientificModel.covariates: [{id, imputation}]`, default `step_forward` for any id the model
   doesn't list) — deliberately **not** a property of the event document's `SeriesDeclaration`: the

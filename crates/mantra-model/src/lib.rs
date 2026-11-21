@@ -8893,6 +8893,43 @@ changes within the subject, so the instant would move with it (issue #303)",
             .any(|clock| clock.contexts.contains(&clocks::ClockContext::Dose))
     }
 
+    /// The individual parameters that read a bound series-backed numeric covariate or a
+    /// `has_covariate_occurred` marker, directly or through another individual parameter (issue
+    /// #237): their value moves within a subject. Empty for a plan bound to no series.
+    pub fn series_scoped_individual_parameters(&self) -> BTreeSet<SemanticId> {
+        if self.series_backed_covariates.is_empty() && self.has_covariate_occurred_series.is_empty()
+        {
+            return BTreeSet::new();
+        }
+        let ids: BTreeSet<SemanticId> = self
+            .series_backed_covariates
+            .keys()
+            .chain(self.has_covariate_occurred_series.keys())
+            .cloned()
+            .collect();
+        let definitions: BTreeMap<SemanticId, &Expression> = self
+            .individual_parameter_definitions
+            .iter()
+            .map(|(id, expression)| (id.clone(), expression))
+            .collect();
+        series_scoped_parameter_ids(&definitions, &ids)
+    }
+
+    /// Whether a `dose_values` source reads a series-backed covariate (issue #237): the dose is
+    /// then evaluated with the covariate values in force at its own time, and a dose evaluator
+    /// that has no such values to give refuses the model by name.
+    pub fn dose_values_read_series_covariates(&self) -> bool {
+        let scoped = self.series_scoped_individual_parameters();
+        if scoped.is_empty() {
+            return false;
+        }
+        self.model.dose_value_blocks().iter().any(|(_, values)| {
+            values.declared().into_iter().any(|(_, source)| {
+                matches!(source, DoseValueSource::Individual { id } if scoped.contains(id))
+            })
+        })
+    }
+
     /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
     pub fn evaluate_all_individual_parameters(&self, eta: &[f64]) -> Result<Vec<(String, f64)>> {
         if eta.len() != self.eta_ids.len() {
@@ -25555,13 +25592,14 @@ impl ExecutableModelPlan {
     }
 
     /// Validates that every series-backed covariate id in `series_backed_ids` (issue #60, Stage 2,
-    /// classified at binding time by `mantra_engine::covariates`) is only read from a context this
-    /// landing's engine actually re-evaluates per solver segment — a `generic_ode`,
+    /// classified at binding time by `mantra_engine::covariates`) is only read from a context the
+    /// engine re-evaluates where the covariate changes — a `generic_ode`,
     /// `one_compartment_linear` or `mammillary_linear` kernel's own individual-parameter
-    /// evaluation — never a likelihood expression, a `dose_values` source or an `initial_state`
-    /// source, each of which is resolved once (per record, or once at `t=0`), not once per
-    /// segment, and would silently freeze at whichever value happened to be resolved first rather
-    /// than tracking the covariate's declared changes. Returns the full transitive set of
+    /// evaluation, or a `dose_values` source, which the dose scheduler evaluates at each dose with
+    /// the covariate values in force at the dose's time (issue #237) — never a likelihood
+    /// expression or an `initial_state` source, each of which is resolved once (per record, or
+    /// once at `t=0`) and would silently freeze at whichever value happened to be resolved first
+    /// rather than tracking the covariate's declared changes. Returns the full transitive set of
     /// individual parameters depending on a series-backed covariate — `mantra_engine::ode` and the
     /// two supported analytical kernels re-evaluate exactly this set at each segment boundary.
     pub fn series_scoped_parameters_for(
@@ -25590,20 +25628,9 @@ one_compartment_linear or mammillary_linear component (issue #60, Stage 2)"
             .collect();
         let scoped = series_scoped_parameter_ids(&definitions, series_backed_ids);
 
-        for (_, dose_values) in self.model.dose_value_blocks() {
-            for (name, source) in dose_values.declared() {
-                if let DoseValueSource::Individual { id } = source {
-                    if scoped.contains(id) {
-                        return Err(MantraError::Validation(format!(
-                            "dose value '{name}' reads individual parameter {} (series-backed \
-covariate, issue #60, Stage 2), which is resolved once per dose event, not once per solver \
-segment; a series-backed covariate may only feed a structural kernel parameter",
-                            id.0
-                        )));
-                    }
-                }
-            }
-        }
+        // A `dose_values` source reading one is legal (issue #237): the dose scheduler evaluates
+        // it at each dose with the values in force at the dose's time
+        // (`mantra_engine::dose_events`), and the evaluators that cannot refuse it by name.
         for value in &self.initial_state {
             if let InitialValueSource::Individual { id } = &value.source {
                 if scoped.contains(id) {
@@ -32676,11 +32703,10 @@ got {a1}"
         );
     }
 
-    /// Issue #60, Stage 2: a series-backed covariate reaching a `dose_values` source (resolved
-    /// once per dose event, not once per solver segment) is rejected explicitly rather than
-    /// silently freezing at whichever value happened to be resolved first.
+    /// Issue #237: a series-backed covariate reaching a `dose_values` source is accepted; the dose
+    /// scheduler reads the value in force at each dose's time (issue #60 refused it).
     #[test]
-    fn series_scoped_parameters_for_rejects_a_dose_values_source() {
+    fn series_scoped_parameters_for_accepts_a_dose_values_source() {
         let mut plan = generic_ode_reading_covariate_plan();
         plan.model.dose_values = Some(DoseValueSources {
             lag_spread: None,
@@ -32692,20 +32718,18 @@ got {a1}"
             lag: None,
             bioavailability: None,
         });
+        // Issue #237: the dose scheduler evaluates a dose value at the dose's time with the
+        // covariate values in force there, so a series-backed covariate may reach one.
         let series_backed = BTreeSet::from([SemanticId("WT".into())]);
-        let error = plan
-            .series_scoped_parameters_for(&series_backed)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("dose value"), "{error}");
+        let scoped = plan.series_scoped_parameters_for(&series_backed).unwrap();
+        assert!(scoped.contains(&SemanticId("CL_i".into())));
     }
 
     /// Issue #187 Stage 3's marker item: `series_scoped_parameters_for` traces a
     /// `has_covariate_occurred` reference exactly like a `covariate` one — same reachability
-    /// tracing, same restriction (a `dose_values` source is resolved once per dose event, not once
-    /// per solver segment).
+    /// tracing; a `dose_values` source reading one is accepted like a covariate's (issue #237).
     #[test]
-    fn series_scoped_parameters_for_rejects_a_dose_values_source_reading_has_covariate_occurred() {
+    fn series_scoped_parameters_for_accepts_a_dose_values_source_reading_has_covariate_occurred() {
         let mut plan = generic_ode_reading_covariate_plan();
         plan.model.individual_parameters[0].expression = Expression::Multiply {
             args: vec![
@@ -32730,11 +32754,8 @@ got {a1}"
             bioavailability: None,
         });
         let series_backed = BTreeSet::from([SemanticId("ADA".into())]);
-        let error = plan
-            .series_scoped_parameters_for(&series_backed)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("dose value"), "{error}");
+        let scoped = plan.series_scoped_parameters_for(&series_backed).unwrap();
+        assert!(scoped.contains(&SemanticId("CL_i".into())));
     }
 
     /// Issue #60, Stage 2: a series-backed covariate reaching a custom likelihood expression
