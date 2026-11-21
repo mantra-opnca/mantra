@@ -979,6 +979,21 @@
   },
   "weak-direction-probes-outcomes": {
    "class": "heavy"
+  },
+  "mie-be-smoke": {
+   "class": "core"
+  },
+  "mie-be-calibration": {
+   "class": "record"
+  },
+  "mie-be-calibration-geometric": {
+   "class": "heavy"
+  },
+  "mie-be-calibration-sir": {
+   "class": "heavy"
+  },
+  "mie-be-calibration-population": {
+   "class": "heavy"
   }
  }
 }

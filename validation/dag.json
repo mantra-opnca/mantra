@@ -2360,6 +2360,11 @@
    "after": []
   },
   {
+   "command": "just mie-be-smoke",
+   "seconds": 66.0,
+   "after": []
+  },
+  {
    "command": "just importance-em",
    "seconds": 77.0,
    "after": []

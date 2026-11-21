@@ -1566,6 +1566,39 @@ causal-er-gformula:
 
 # Issue #281, the every-commit slice: three replicates per scenario and one per extra fixture; writes
 # only the smoke-marked files and validation/causal_er/README.smoke.md. About 15 s.
+# MIE bioequivalence (issue #237), the every-commit slice: the crossover analogue's fit, its geometric and
+# a short SIR uncertainty, `mantra mie-be` under each target against a NumPy closed form, the adversarial
+# table and the design evaluator's thread invariance and resume. About a minute; needs the release binary.
+mie-be-smoke:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mie_bioequivalence.py . --mode smoke
+    python3 validation/scripts/render_mie_bioequivalence.py . --mode smoke
+    python3 validation/scripts/verify_mie_bioequivalence.py . --mode smoke
+
+# MIE bioequivalence, the full tier (issue #237): the analysis with 1000 draws and the paper's SIR schedule,
+# rendered with every calibration arm that has run (`just mie-be-calibration-<arm>`, each long, run first).
+mie-be-calibration:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mie_bioequivalence.py . --mode full
+    python3 validation/scripts/render_mie_bioequivalence.py . --mode full
+    python3 validation/scripts/verify_mie_bioequivalence.py . --mode full
+
+# The repeated-study calibration of one arm (issue #237): the paper's four designs x two variabilities x
+# three true GMRs, 500 studies a cell, resumable from its checkpoint under target/. Hours to days: ask first.
+mie-be-calibration-geometric:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_calibration.py . --arm geometric
+
+mie-be-calibration-sir:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_calibration.py . --arm sir
+
+mie-be-calibration-population:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_calibration.py . --arm population
+
 causal-er-smoke:
     cargo build --release -p mantra-cli
     python3 validation/scripts/causal_er_evidence.py . --mode smoke
@@ -1886,6 +1919,7 @@ validation-serial:
     just covariate-score-screening-smoke
     just critical-values-smoke
     just causal-er-smoke
+    just mie-be-smoke
     just identifiability-design
     just explore
     just decision-uncertainty

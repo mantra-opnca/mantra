@@ -999,6 +999,28 @@
   ]
  },
  {
+  "script": "render_mie_bioequivalence.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/mie_bioequivalence/reports/study.json"
+  ]
+ },
+ {
+  "script": "render_mie_bioequivalence.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true,
+  "needs": [
+   "validation/mie_bioequivalence/reports/study_smoke.json"
+  ]
+ },
+ {
   "script": "render_posterior_sampling.py",
   "args": [
    "--mode",

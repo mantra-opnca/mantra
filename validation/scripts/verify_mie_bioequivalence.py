@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Asserts what `validation/mie_bioequivalence`'s pages state (issue #237): every draw agrees with
+the closed form, every wrong implementation is caught, the design evaluator is thread-invariant and
+resumes to the fresh result, and every study stays in its denominator.
+
+    python3 validation/scripts/verify_mie_bioequivalence.py ROOT --mode smoke|full
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_tier  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", nargs="?", default=".")
+    evidence_tier.add_mode_argument(parser)
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation/mie_bioequivalence"
+    report = evidence_tier.report_path(layer / "reports", "study", args.mode)
+    if not report.exists():
+        print(f"verify_mie_bioequivalence: no {report.name}; nothing to verify")
+        return
+    study = json.loads(report.read_text())
+    failures = []
+
+    def check(condition, message):
+        if not condition:
+            failures.append(message)
+
+    check(study["fit"]["converged"], "the observed study's fit did not converge")
+    check(study["fit"]["uncertainty_qualified"], "the geometric uncertainty is not qualified")
+    for arm, oracle in study["oracle"].items():
+        check(oracle["max_relative_gmr_difference"] < 1e-8,
+              f"{arm}: a draw's GMR differs from the closed form by "
+              f"{oracle['max_relative_gmr_difference']:.1e}")
+        for interval in oracle["intervals"]:
+            check(interval["max_relative_difference"] < 1e-8,
+                  f"{arm} {interval['metric']}: the interval differs from NumPy's quantiles")
+    for row in study["adversarial"]:
+        check(row["caught"], f"not caught: {row['wrong_implementation']}")
+    design = study["design"]
+    check(design["thread_invariant"], "the design report differs between one and four threads")
+    check(design["resumed_equals_fresh"], "a resumed design evaluation differs from a fresh one")
+    for c in design["characteristics"]:
+        check(sum(c["status_counts"].values()) == c["studies"],
+              f"{c['candidate']} {c['truth']}: a study is missing from its denominator")
+    for label, analysis in study["analyses"].items():
+        d = analysis["denominators"]
+        check(d["pairs_requested"] == d["pairs_successful"] + d["pairs_failed"],
+              f"{label}: pair denominators do not add up")
+    for row in study.get("kernel_scaling", []):
+        check(row["identical"], f"the population report differs on {row['threads']} threads")
+    if failures:
+        raise SystemExit("verify_mie_bioequivalence:\n  " + "\n  ".join(failures))
+    print(f"verify_mie_bioequivalence: {args.mode} evidence holds")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1044 @@
+{
+ "schema_version": "mantra.mie-bioequivalence-design-report/v1alpha1",
+ "non_claims": "model-based study-design evidence for the MIE procedure under the declared truths, analysis and uncertainty arms; not evidence that any product is bioequivalent, and not a guarantee of regulatory adequacy; every probability is a Monte Carlo estimate over the stated number of simulated studies, with every failed study in its denominator",
+ "request": {
+  "schema_version": "mantra.mie-bioequivalence-design-request/v1alpha1",
+  "analysis": {
+   "held": {
+    "schema_version": "mantra.held-parameter-request/v1alpha1",
+    "held": [
+     {
+      "kind": "covariance_cell",
+      "block": "IIV",
+      "effects": [
+       "ETA_CL",
+       "ETA_V"
+      ]
+     },
+     {
+      "kind": "covariance_cell",
+      "block": "IIV",
+      "effects": [
+       "ETA_CL",
+       "ETA_KA"
+      ]
+     },
+     {
+      "kind": "covariance_cell",
+      "block": "IIV",
+      "effects": [
+       "ETA_V",
+       "ETA_KA"
+      ]
+     }
+    ]
+   },
+   "optimizer": "rtr",
+   "max_iterations": 100,
+   "mie": {
+    "schema_version": "mantra.mie-bioequivalence-request/v1alpha1",
+    "design": {
+     "kind": "two_by_two_crossover",
+     "formulation": {
+      "covariate": "TRT",
+      "test": 1.0,
+      "reference": 0.0
+     },
+     "period": {
+      "covariate": "PER",
+      "levels": [
+       0.0,
+       1.0
+      ],
+      "reference": 0.0
+     },
+     "sequence": {
+      "covariate": "SEQ",
+      "levels": [
+       {
+        "value": 0.0,
+        "order": [
+         "reference",
+         "test"
+        ]
+       },
+       {
+        "value": 1.0,
+        "order": [
+         "test",
+         "reference"
+        ]
+       }
+      ],
+      "reference": 0.0
+     }
+    },
+    "effects": {
+     "treatment": [
+      "LF_TRT",
+      "LKA_TRT"
+     ],
+     "period": [
+      "LF_PER",
+      "LKA_PER"
+     ],
+     "sequence": [
+      "LF_SEQ",
+      "LKA_SEQ"
+     ],
+     "absorption_parameters": [
+      "F_i",
+      "Ka_i"
+     ]
+    },
+    "endpoint": "DV",
+    "metrics": [
+     {
+      "primary": true,
+      "trajectory": {
+       "kind": "continuous_prediction",
+       "window": {
+        "start": 0.0,
+        "end": 24.0
+       },
+       "event_side": "after",
+       "end_event_side": "before"
+      },
+      "metric": {
+       "id": "cmax",
+       "kind": "maximum"
+      }
+     },
+     {
+      "primary": true,
+      "trajectory": {
+       "kind": "continuous_prediction",
+       "window": {
+        "start": 0.0,
+        "end": 24.0
+       },
+       "event_side": "after",
+       "end_event_side": "before"
+      },
+      "metric": {
+       "id": "auc_0_24",
+       "kind": "integral"
+      }
+     },
+     {
+      "primary": true,
+      "trajectory": {
+       "kind": "continuous_prediction",
+       "window": {
+        "start": 0.0,
+        "end": 24.0
+       },
+       "event_side": "after",
+       "end_event_side": "before"
+      },
+      "metric": {
+       "id": "auc_0_inf",
+       "kind": "integral_to_infinity"
+      }
+     }
+    ],
+    "target": {
+     "kind": "typical"
+    },
+    "interval": {
+     "confidence_level": 0.9,
+     "quantile_type": "type7"
+    },
+    "limits": {
+     "lower": 0.8,
+     "upper": 1.25,
+     "boundary": "exclusive"
+    },
+    "combination": "all_primary",
+    "monte_carlo": {
+     "resolution": "required",
+     "level": 0.95
+    },
+    "failures": {
+     "max_failed_draw_fraction": 0.0
+    },
+    "numerics": {
+     "absolute_tolerance": 1e-10,
+     "relative_tolerance": 1e-09,
+     "maximum_refinements": 30
+    },
+    "seed": 237,
+    "prespecification": {
+     "declared": true,
+     "statement": "the analysis model, effects, metrics, limits and rule were fixed before the simulated study was generated"
+    },
+    "allow_unqualified_uncertainty": false,
+    "report_subject_metrics": false
+   },
+   "scenario": "scenario.events.json"
+  },
+  "arms": [
+   {
+    "id": "geometric",
+    "provider": {
+     "kind": "geometric",
+     "draws": 100
+    }
+   }
+  ],
+  "truths": [
+   {
+    "id": "low_080",
+    "model": "truth_low_080.model.json",
+    "role": "null_lower",
+    "true_gmr": 0.8,
+    "weight": 1.0
+   },
+   {
+    "id": "low_090",
+    "model": "truth_low_090.model.json",
+    "role": "alternative",
+    "true_gmr": 0.9,
+    "weight": 1.0
+   }
+  ],
+  "design_template": "template_rich.events.json",
+  "candidates": [
+   {
+    "id": "n12_rich",
+    "subjects_per_sequence": [
+     6,
+     6
+    ],
+    "schedule": [
+     0.25,
+     0.5,
+     1.0,
+     2.0,
+     3.5,
+     5.0,
+     7.0,
+     9.0,
+     12.0,
+     24.0
+    ]
+   },
+   {
+    "id": "n24_sparse",
+    "subjects_per_sequence": [
+     12,
+     12
+    ],
+    "schedule": [
+     0.25,
+     1.5,
+     3.35,
+     12.0,
+     24.0
+    ]
+   }
+  ],
+  "replicates": 3,
+  "seed": 2370,
+  "identifiability": {
+   "operator": "latent_zero_expected_fim",
+   "virtual_subjects": 200,
+   "seed": 2371,
+   "prune_null": true
+  },
+  "gates": {
+   "nominal_type_one_error": 0.05,
+   "type_one_error_region_level": 0.95,
+   "power_target": 0.8,
+   "interval_level": 0.95,
+   "max_fit_failure_rate": 0.05,
+   "max_uncertainty_failure_rate": 0.05
+  },
+  "selection": "minimum_total_subjects"
+ },
+ "inputs": {
+  "analysis_model_hash": "a38fe37e1cc128ebbb66ee2286ae6818a4dfdc026bb9ffb2fbf032c51ee6337f",
+  "analysis_fingerprint": "6f29e35944fe9512794ca78f460eee2496b80d127b1e04f9bd4159424c6e6d90",
+  "truth_model_hashes": {
+   "low_080": "6313e4a456bb51307c133d5f4d0d30c69f03c005fd26d243ed42e8016ae949f3",
+   "low_090": "f5957c0d2d4d2774b0a3600cc2fb824e0c585dd437dcfd352e368ab98e5e006d"
+  },
+  "design_template_fingerprint": "a9a4a173d350504c1cd24210d58bbe19bc89f9d6d9798f5876f683f5417e62f5",
+  "scenario_fingerprint": "b164b677dad10687b1461d9c79433565bae5c88c8f1bdce293fa7074a4fc9c5a",
+  "engine_version": "0.1.0"
+ },
+ "coupling": "every simulated study is keyed by (seed, mie-be-design-v1, replicate, subject, purpose): the same subject (seq<k>/<index>) draws the same random effects in every candidate, under every truth and for every arm, and a smaller candidate's subjects are the first of a larger one's; residual errors are per subject in record order, shared only where schedules share their first samples; the arms analyse the same simulated study and the same fit",
+ "identifiability": [
+  {
+   "candidate": "n12_rich",
+   "truth": "low_080",
+   "state": "LocallyIdentifiedAtTestedPoints",
+   "operator": "FixedEffectExpectedFimAtLatentZero",
+   "numerical_rank": 9,
+   "null_dimension": 0,
+   "weak_dimension": 0,
+   "smallest_eigenvalue": 314.56833085507606,
+   "screened_out": false
+  },
+  {
+   "candidate": "n12_rich",
+   "truth": "low_090",
+   "state": "LocallyIdentifiedAtTestedPoints",
+   "operator": "FixedEffectExpectedFimAtLatentZero",
+   "numerical_rank": 9,
+   "null_dimension": 0,
+   "weak_dimension": 0,
+   "smallest_eigenvalue": 314.5683309626934,
+   "screened_out": false
+  },
+  {
+   "candidate": "n24_sparse",
+   "truth": "low_080",
+   "state": "LocallyIdentifiedAtTestedPoints",
+   "operator": "FixedEffectExpectedFimAtLatentZero",
+   "numerical_rank": 9,
+   "null_dimension": 0,
+   "weak_dimension": 0,
+   "smallest_eigenvalue": 338.4401929324196,
+   "screened_out": false
+  },
+  {
+   "candidate": "n24_sparse",
+   "truth": "low_090",
+   "state": "LocallyIdentifiedAtTestedPoints",
+   "operator": "FixedEffectExpectedFimAtLatentZero",
+   "numerical_rank": 9,
+   "null_dimension": 0,
+   "weak_dimension": 0,
+   "smallest_eigenvalue": 338.44019222089565,
+   "screened_out": false
+  }
+ ],
+ "characteristics": [
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_080",
+   "role": "null_lower",
+   "true_gmr": 0.8,
+   "studies": 3,
+   "status_counts": {
+    "analysed": 2,
+    "uncertainty_unqualified": 1
+   },
+   "be_passes": 0,
+   "be_rate": 0.0,
+   "be_interval": {
+    "method": "clopper_pearson",
+    "level": 0.95,
+    "lower": 0.0,
+    "upper": 0.707598226178713
+   },
+   "conditional_be_rate": 0.0,
+   "verdicts": {
+    "fail": 2
+   },
+   "metrics": [
+    {
+     "metric": "cmax",
+     "analysed": 2,
+     "coverage": 1.0,
+     "mean_log_width": 0.13393564380564443,
+     "mean_log_bias": -0.010050196983240639,
+     "passes": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "analysed": 2,
+     "coverage": 1.0,
+     "mean_log_width": 0.13661788561837285,
+     "mean_log_bias": -0.009988787868291882,
+     "passes": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "analysed": 2,
+     "coverage": 1.0,
+     "mean_log_width": 0.13664455581160706,
+     "mean_log_bias": -0.009885981173414354,
+     "passes": 0
+    }
+   ],
+   "mean_effect_estimates": {
+    "LF_TRT": -0.22219503798708162,
+    "LKA_TRT": 0.005882875381608346
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_090",
+   "role": "alternative",
+   "true_gmr": 0.9,
+   "studies": 3,
+   "status_counts": {
+    "analysed": 2,
+    "uncertainty_unqualified": 1
+   },
+   "be_passes": 2,
+   "be_rate": 0.6666666666666666,
+   "be_interval": {
+    "method": "clopper_pearson",
+    "level": 0.95,
+    "lower": 0.09429932405024613,
+    "upper": 0.9915962413403874
+   },
+   "conditional_be_rate": 1.0,
+   "verdicts": {
+    "pass": 2
+   },
+   "metrics": [
+    {
+     "metric": "cmax",
+     "analysed": 2,
+     "coverage": 1.0,
+     "mean_log_width": 0.13393546725007532,
+     "mean_log_bias": -0.01004998250840232,
+     "passes": 2
+    },
+    {
+     "metric": "auc_0_24",
+     "analysed": 2,
+     "coverage": 1.0,
+     "mean_log_width": 0.1366177014539104,
+     "mean_log_bias": -0.00998861106414961,
+     "passes": 2
+    },
+    {
+     "metric": "auc_0_inf",
+     "analysed": 2,
+     "coverage": 1.0,
+     "mean_log_width": 0.1366443714975688,
+     "mean_log_bias": -0.009885806876703311,
+     "passes": 2
+    }
+   ],
+   "mean_effect_estimates": {
+    "LF_TRT": -0.10441183963235919,
+    "LKA_TRT": 0.005883152083144733
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_080",
+   "role": "null_lower",
+   "true_gmr": 0.8,
+   "studies": 3,
+   "status_counts": {
+    "analysed": 3
+   },
+   "be_passes": 0,
+   "be_rate": 0.0,
+   "be_interval": {
+    "method": "clopper_pearson",
+    "level": 0.95,
+    "lower": 0.0,
+    "upper": 0.707598226178713
+   },
+   "conditional_be_rate": 0.0,
+   "verdicts": {
+    "fail": 2,
+    "indeterminate": 1
+   },
+   "metrics": [
+    {
+     "metric": "cmax",
+     "analysed": 3,
+     "coverage": 1.0,
+     "mean_log_width": 0.10248873875098445,
+     "mean_log_bias": 0.02341390986547609,
+     "passes": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "analysed": 3,
+     "coverage": 1.0,
+     "mean_log_width": 0.10429574016309169,
+     "mean_log_bias": 0.02164290692672538,
+     "passes": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "analysed": 3,
+     "coverage": 1.0,
+     "mean_log_width": 0.10399966483494665,
+     "mean_log_bias": 0.021387845728579557,
+     "passes": 0
+    }
+   ],
+   "mean_effect_estimates": {
+    "LF_TRT": -0.20788665867054548,
+    "LKA_TRT": 0.030995536510541207
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_090",
+   "role": "alternative",
+   "true_gmr": 0.9,
+   "studies": 3,
+   "status_counts": {
+    "analysed": 3
+   },
+   "be_passes": 3,
+   "be_rate": 1.0,
+   "be_interval": {
+    "method": "clopper_pearson",
+    "level": 0.95,
+    "lower": 0.29240177382128674,
+    "upper": 1.0
+   },
+   "conditional_be_rate": 1.0,
+   "verdicts": {
+    "pass": 3
+   },
+   "metrics": [
+    {
+     "metric": "cmax",
+     "analysed": 3,
+     "coverage": 1.0,
+     "mean_log_width": 0.10248831511897676,
+     "mean_log_bias": 0.02341428484146506,
+     "passes": 3
+    },
+    {
+     "metric": "auc_0_24",
+     "analysed": 3,
+     "coverage": 1.0,
+     "mean_log_width": 0.10429526825988898,
+     "mean_log_bias": 0.02164327627986966,
+     "passes": 3
+    },
+    {
+     "metric": "auc_0_inf",
+     "analysed": 3,
+     "coverage": 1.0,
+     "mean_log_width": 0.10399922539636035,
+     "mean_log_bias": 0.0213881934433941,
+     "passes": 3
+    }
+   ],
+   "mean_effect_estimates": {
+    "LF_TRT": -0.0901032833545276,
+    "LKA_TRT": 0.030995815313987405
+   }
+  }
+ ],
+ "assessments": [
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "total_subjects": 12,
+   "samples_per_subject": 20,
+   "type_one_error": [
+    {
+     "truth": "low_080",
+     "rate": 0.0,
+     "interval": {
+      "method": "clopper_pearson",
+      "level": 0.95,
+      "lower": 0.0,
+      "upper": 0.707598226178713
+     },
+     "region": [
+      0.0,
+      0.3333333333333333
+     ],
+     "calibrated": true,
+     "outcome": "met"
+    }
+   ],
+   "power": [
+    {
+     "truth": "low_090",
+     "rate": 0.6666666666666666,
+     "interval": {
+      "method": "clopper_pearson",
+      "level": 0.95,
+      "lower": 0.09429932405024613,
+      "upper": 0.9915962413403874
+     },
+     "target": 0.8,
+     "outcome": "indeterminate"
+    }
+   ],
+   "fit_failure_rate": 0.0,
+   "uncertainty_failure_rate": 0.3333333333333333,
+   "screened_out": false,
+   "verdict": "not_met",
+   "reasons": [
+    "the power interval [0.0943, 0.9916] at `low_090` contains the target 0.8: more replicates are required",
+    "the uncertainty failed or was unqualified in 0.3333 of studies, above 0.05"
+   ]
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "total_subjects": 24,
+   "samples_per_subject": 10,
+   "type_one_error": [
+    {
+     "truth": "low_080",
+     "rate": 0.0,
+     "interval": {
+      "method": "clopper_pearson",
+      "level": 0.95,
+      "lower": 0.0,
+      "upper": 0.707598226178713
+     },
+     "region": [
+      0.0,
+      0.3333333333333333
+     ],
+     "calibrated": true,
+     "outcome": "met"
+    }
+   ],
+   "power": [
+    {
+     "truth": "low_090",
+     "rate": 1.0,
+     "interval": {
+      "method": "clopper_pearson",
+      "level": 0.95,
+      "lower": 0.29240177382128674,
+      "upper": 1.0
+     },
+     "target": 0.8,
+     "outcome": "indeterminate"
+    }
+   ],
+   "fit_failure_rate": 0.0,
+   "uncertainty_failure_rate": 0.0,
+   "screened_out": false,
+   "verdict": "indeterminate",
+   "reasons": [
+    "the power interval [0.2924, 1.0000] at `low_090` contains the target 0.8: more replicates are required"
+   ]
+  }
+ ],
+ "selections": [
+  {
+   "arm": "geometric",
+   "rule": "minimum_total_subjects",
+   "adequate": [],
+   "indeterminate": [
+    "n24_sparse"
+   ],
+   "not_adequate": [
+    "n12_rich"
+   ]
+  }
+ ],
+ "outcomes": [
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_080",
+   "replicate": 0,
+   "status": "analysed",
+   "verdict": "fail",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "fail",
+     "lower": 0.7421107523054044,
+     "upper": 0.8592089625099919,
+     "median": 0.7985514903821329,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "fail",
+     "lower": 0.7387441413231868,
+     "upper": 0.857549641260858,
+     "median": 0.7988022638729955,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "fail",
+     "lower": 0.7380399320206608,
+     "upper": 0.8570550784821084,
+     "median": 0.7988751104677456,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.23137243091425902,
+    "LKA_TRT": 0.01972469500462102
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_080",
+   "replicate": 1,
+   "status": "uncertainty_unqualified",
+   "estimates": {
+    "LF_TRT": -0.18635148341690544,
+    "LKA_TRT": -0.023835445408384604
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_080",
+   "replicate": 2,
+   "status": "analysed",
+   "verdict": "fail",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "fail",
+     "lower": 0.738353890059149,
+     "upper": 0.8336226667853236,
+     "median": 0.7855024776379648,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "fail",
+     "lower": 0.7333007581504001,
+     "upper": 0.8301980363465657,
+     "median": 0.7853523291004008,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "fail",
+     "lower": 0.7331635033727244,
+     "upper": 0.8297741831371608,
+     "median": 0.7854421964308227,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.24886119963008035,
+    "LKA_TRT": 0.021759376548588623
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_090",
+   "replicate": 0,
+   "status": "analysed",
+   "verdict": "pass",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "pass",
+     "lower": 0.8348751507651211,
+     "upper": 0.9666103834752834,
+     "median": 0.898370908073687,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "pass",
+     "lower": 0.8310877022905011,
+     "upper": 0.9647436299742227,
+     "median": 0.898652953681214,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "pass",
+     "lower": 0.8302954576193934,
+     "upper": 0.9641872373376857,
+     "median": 0.8987349002571027,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.11358886024477535,
+    "LKA_TRT": 0.019725373263703147
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_090",
+   "replicate": 1,
+   "status": "uncertainty_unqualified",
+   "estimates": {
+    "LF_TRT": -0.06856840378890339,
+    "LKA_TRT": -0.02383513040580905
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n12_rich",
+   "truth": "low_090",
+   "replicate": 2,
+   "status": "analysed",
+   "verdict": "pass",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "pass",
+     "lower": 0.8306480334219994,
+     "upper": 0.9378253951865629,
+     "median": 0.883690192874103,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "pass",
+     "lower": 0.8249632764060391,
+     "upper": 0.9339726963060692,
+     "median": 0.8835212826843801,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "pass",
+     "lower": 0.8248088666555128,
+     "upper": 0.9334958626013399,
+     "median": 0.8836223847712676,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.13107825486339883,
+    "LKA_TRT": 0.021759213391540102
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_080",
+   "replicate": 0,
+   "status": "analysed",
+   "verdict": "indeterminate",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "indeterminate",
+     "lower": 0.799739985613021,
+     "upper": 0.9009404337674961,
+     "median": 0.8496617136726738,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "indeterminate",
+     "lower": 0.7907331175910741,
+     "upper": 0.8937005209183866,
+     "median": 0.8459705855604754,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "indeterminate",
+     "lower": 0.7902641802536936,
+     "upper": 0.8928505243743422,
+     "median": 0.8457281213571555,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.17472454595866976,
+    "LKA_TRT": 0.05800322916186384
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_080",
+   "replicate": 1,
+   "status": "analysed",
+   "verdict": "fail",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "fail",
+     "lower": 0.7527112839227161,
+     "upper": 0.8331651585001607,
+     "median": 0.7926325973320281,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "fail",
+     "lower": 0.7474965229572894,
+     "upper": 0.8289103160076794,
+     "median": 0.7919396987921177,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "fail",
+     "lower": 0.7473223828896322,
+     "upper": 0.8284279684503638,
+     "median": 0.791725671310701,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.23987299726822955,
+    "LKA_TRT": 0.02606216999426263
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_080",
+   "replicate": 2,
+   "status": "analysed",
+   "verdict": "fail",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "fail",
+     "lower": 0.7799619329886075,
+     "upper": 0.850656738537367,
+     "median": 0.8155631198466878,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "fail",
+     "lower": 0.776837569950793,
+     "upper": 0.8475297737426807,
+     "median": 0.8154939983784688,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "fail",
+     "lower": 0.7767421819810083,
+     "upper": 0.8472724968215503,
+     "median": 0.8153241992080639,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.20906243278473713,
+    "LKA_TRT": 0.008921210375497151
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_090",
+   "replicate": 0,
+   "status": "analysed",
+   "verdict": "pass",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "pass",
+     "lower": 0.8997089350840534,
+     "upper": 1.0135584127157407,
+     "median": 0.955870462268285,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "pass",
+     "lower": 0.8895761355729533,
+     "upper": 1.0054133403933987,
+     "median": 0.9517178827019859,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "pass",
+     "lower": 0.889048581189932,
+     "upper": 1.0044570896178981,
+     "median": 0.9514451032286161,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.0569405241245326,
+    "LKA_TRT": 0.05800385845513708
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_090",
+   "replicate": 1,
+   "status": "analysed",
+   "verdict": "pass",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "pass",
+     "lower": 0.846800196637072,
+     "upper": 0.9373108363172038,
+     "median": 0.8917116848065758,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "pass",
+     "lower": 0.8409335361439503,
+     "upper": 0.9325240943773535,
+     "median": 0.8909321916510193,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "pass",
+     "lower": 0.8407376302389838,
+     "upper": 0.9319814530832915,
+     "median": 0.8906913615809227,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.12208996118768586,
+    "LKA_TRT": 0.026062151612480117
+   }
+  },
+  {
+   "arm": "geometric",
+   "candidate": "n24_sparse",
+   "truth": "low_090",
+   "replicate": 2,
+   "status": "analysed",
+   "verdict": "pass",
+   "metrics": [
+    {
+     "metric": "cmax",
+     "verdict": "pass",
+     "lower": 0.8774572510853773,
+     "upper": 0.9569888094853032,
+     "median": 0.9175085359059051,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_24",
+     "verdict": "pass",
+     "lower": 0.8739423749073142,
+     "upper": 0.9534709525045808,
+     "median": 0.9174307944672673,
+     "draws_failed": 0
+    },
+    {
+     "metric": "auc_0_inf",
+     "verdict": "pass",
+     "lower": 0.8738349694311173,
+     "upper": 0.9531815136720486,
+     "median": 0.9172397681734938,
+     "draws_failed": 0
+    }
+   ],
+   "estimates": {
+    "LF_TRT": -0.09127936475136429,
+    "LKA_TRT": 0.008921435874345022
+   }
+  }
+ ]
+}

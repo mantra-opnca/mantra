@@ -478,6 +478,24 @@ level and interval; every failure stays in its stage's denominator; the report i
 `validation/causal_er/` is the evidence (the paper's two scenarios from an independent NumPy process, its
 eight comparators, an independent g-formula, gfoRmula on demand, the research gates and the coverage study).
 
+**Model-integrated-evidence bioequivalence** (issue #237, `docs/mie-bioequivalence.md`,
+`mantra-evidence`'s `mie_be`, `mantra mie-be`): one observed 2x2 crossover analysed from its prespecified
+`LaplaceContinuous` fit and a qualified `mantra_fit::UncertaintyEnsemble` (the provider-neutral draw-to-plan
+view of any structure's uncertainty report or a SIR report; uniform weights, the provider's metadata carried
+and never read). Roles (formulation and period numeric series, a sequence covariate, the effects and the
+absorption parameters they may reach) are declared and statically traced; per draw, each virtual subject's
+paired residual-free test/reference counterfactual metrics (derived metrics' `evaluate_subject_metrics` at a
+supplied latent, occasion plans included; model Cmax, AUC over a window, the certified `integral_to_infinity`
+of a linear kernel) on keyed streams (`typical` or `population` target, `iov_pairing` zero/shared/independent,
+never defaulted), the geometric mean of paired ratios, then the empirical interval across draws with
+order-statistic Monte Carlo intervals and the all-primary rule (pass/fail/indeterminate; a failed draw stays
+in its denominator). Prerequisites it added: a `dose_values` source may read a series covariate at the dose's
+time, SIR runs on occasion fits and over held parameters. The study design is `mantra-design`'s `mie_be`
+(`mantra design-mie-be`): candidates simulated under declared truths, every study fitted and analysed by the
+same kernel per uncertainty arm, unconditional type-I error and power with Clopper-Pearson intervals, a named
+pre-fit identifiability screen, declared gates and a selection, resumable from an NDJSON checkpoint. No NCA
+equivalence, posterior or regulatory claim. `validation/mie_bioequivalence/` is the evidence.
+
 A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs
 declared modeling and analysis choices inside a project.
 - A `mantra.tuning-request/v1alpha1` pins the base revision, view and `fit` analysis by id and
