@@ -13603,6 +13603,470 @@
         "buckets": 1,
         "coverage": {
           "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 1
+      },
+      "fixture": "validation/mie_bioequivalence/fixtures/scenario.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 4
+      },
+      "kind_counts": {
+        "extravascular_dose": 1
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 1
+      },
+      "lowered_records": 1,
+      "records_per_subject": {
+        "max": 1,
+        "mean": 1.0,
+        "min": 1
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 1,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 1,
+        "singleton_buckets": 1
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 24,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/mie_bioequivalence/fixtures/study_n24_rich.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 648
+      },
+      "kind_counts": {
+        "extravascular_dose": 48,
+        "observation": 480
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 24,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 528,
+      "records_per_subject": {
+        "max": 22,
+        "mean": 22.0,
+        "min": 22
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 24,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_8": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          }
+        },
+        "largest_bucket": 24,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/mie_bioequivalence/fixtures/template_rich.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 54
+      },
+      "kind_counts": {
+        "extravascular_dose": 4,
+        "observation": 40
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 44,
+      "records_per_subject": {
+        "max": 22,
+        "mean": 22.0,
+        "min": 22
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 2,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/mie_bioequivalence/fixtures/template_sparse.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 34
+      },
+      "kind_counts": {
+        "extravascular_dose": 4,
+        "observation": 20
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 24,
+      "records_per_subject": {
+        "max": 12,
+        "mean": 12.0,
+        "min": 12
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 2,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      },
+      "fixture": "validation/mie_bioequivalence/fixtures/template_very_sparse.events.json",
+      "in_place": {
+        "doses_whole": {
+          "records": 0,
+          "subjects": 0
+        },
+        "lowered": {
+          "records": 0,
+          "subjects": 0
+        },
+        "source_records": 26
+      },
+      "kind_counts": {
+        "extravascular_dose": 4,
+        "observation": 12
+      },
+      "length": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      },
+      "lowered_records": 16,
+      "records_per_subject": {
+        "max": 8,
+        "mean": 8.0,
+        "min": 8
+      },
+      "sorted_packing": {
+        "lanes_2": {
+          "padding_per_record": 0.0
+        },
+        "lanes_4": {
+          "padding_per_record": 0.0
+        },
+        "lanes_8": {
+          "padding_per_record": 0.0
+        }
+      },
+      "subjects": 2,
+      "topology": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
+            "record_share": 1.0,
+            "subject_share": 1.0
+          },
+          "lanes_4": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          },
+          "lanes_8": {
+            "record_share": 0.0,
+            "subject_share": 0.0
+          }
+        },
+        "largest_bucket": 2,
+        "singleton_buckets": 0
+      }
+    },
+    {
+      "exact": {
+        "buckets": 1,
+        "coverage": {
+          "lanes_2": {
             "record_share": 1.0,
             "subject_share": 1.0
           },
@@ -23995,7 +24459,7 @@
       }
     }
   ],
-  "fixtures_found": 258,
+  "fixtures_found": 263,
   "fixtures_unreadable": 1,
   "issue": 17,
   "lane_widths": [

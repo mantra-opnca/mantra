@@ -165,6 +165,7 @@ validation/derived_metrics/reports/observed_comparison.json
 validation/derived_metrics/reports/oracle_comparison.json
 validation/derived_metrics/reports/oral_continuous.json
 validation/derived_metrics/reports/oral_individual.json
+validation/derived_metrics/reports/oral_integral_to_infinity.json
 validation/derived_metrics/reports/oral_observed.json
 validation/derived_metrics/reports/oral_observed_drop_flagged.json
 validation/derived_metrics/reports/oral_observed_fail_realisation.json
@@ -437,6 +438,8 @@ validation/mbma/reports/sample_size_scaled_laplace_objective.json
 validation/mbma/reports/sample_size_scaled_predictions.json
 validation/michaelis_menten/reports/one_compartment_michaelis_menten_multi_dose.json
 validation/michaelis_menten/reports/one_compartment_michaelis_menten_multi_dose_second_order.json
+validation/mie_bioequivalence/reports/design_report_smoke.json
+validation/mie_bioequivalence/reports/study_smoke.json
 validation/mixed_likelihoods/reports/evidence.json
 validation/mixture_geometry/reports/evidence.json
 validation/model_authoring/reports/model_authoring.json

@@ -2795,6 +2795,104 @@
     },
     {
       "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/analysis.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/truth_high_080.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/truth_high_090.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/truth_high_125.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/truth_low_080.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/truth_low_090.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mie_bioequivalence/fixtures/truth_low_125.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate TRT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
         "intravenous bolus"
       ],
       "compartments": [
