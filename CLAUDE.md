@@ -1072,6 +1072,13 @@ crates/
                        `rtr_core` fits), Monte Carlo with common random numbers (`gcomp.rs`), positivity
                        (`positivity.rs`) and the bootstrap (`run.rs`); `mantra-reference`'s `causal_er.rs` is the
                        exact nested Gauss-Hermite oracle
+  mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-
+                       integrated-evidence bioequivalence of a 2x2 crossover, `mantra mie-be`: request/report,
+                       role and effect-reach validation (`roles.rs`), paired counterfactual scenarios
+                       (`counterfactual.rs`), the kernel over a `mantra_fit::UncertaintyEnsemble` (`kernel.rs`:
+                       per draw, paired residual-free metrics per virtual subject on keyed streams, the GMR) and the
+                       decision (`decision.rs`: empirical interval, order-statistic Monte Carlo intervals, the
+                       all-primary rule); `mantra-reference`'s `mie_be.rs` is the closed-form oracle
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

@@ -24663,7 +24663,7 @@ fn likelihood_state_reads(
     Ok((reads, residual))
 }
 
-pub(crate) fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
+pub fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
     let mut found = BTreeSet::new();
     if let Ok(value) = serde_json::to_value(expression) {
         let mut raw = BTreeSet::new();

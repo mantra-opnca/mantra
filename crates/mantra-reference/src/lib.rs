@@ -15,6 +15,7 @@ pub mod likelihood;
 pub mod lower_laplace;
 pub mod manifolds;
 pub mod marginal_likelihood;
+pub mod mie_be;
 pub mod model_events;
 pub mod nonlinear_ode;
 pub mod nonparametric;

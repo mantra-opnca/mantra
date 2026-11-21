@@ -18,6 +18,7 @@ pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
 pub mod jobs_cli;
+mod mie_be_cli;
 pub mod model_cli;
 mod nca_cli;
 pub mod plot_cli;
@@ -180,6 +181,7 @@ impl Command {
             Command::Vpc { output, .. } => ("vpc", output.is_none()),
             Command::NcaCheck { output, .. } => ("nca-check", output.is_none()),
             Command::CausalEr { output, .. } => ("causal-er", output.is_none()),
+            Command::MieBe { output, .. } => ("mie-be", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
@@ -1491,6 +1493,38 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Model-integrated-evidence bioequivalence of one observed 2x2 crossover (issue #237,
+    /// `docs/mie-bioequivalence.md`): from the prespecified analysis model's fit and a qualified
+    /// uncertainty ensemble (the fit's recorded report, a `mantra uncertainty` report or a
+    /// `mantra sir` report), each parameter draw's paired test/reference counterfactuals of the
+    /// residual-free trajectory, the geometric mean of their metric ratios, the empirical interval
+    /// of those across draws and the declared all-metrics decision. Model-derived metrics, not NCA;
+    /// no regulatory determination is claimed.
+    MieBe {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        /// The observed study the fit was run on.
+        events: PathBuf,
+        /// The `mantra.mie-bioequivalence-request/v1alpha1`.
+        request: PathBuf,
+        /// The fit: a fit result (`estimates.json`) or a fit's run bundle, of `model`.
+        #[arg(long)]
+        fit: PathBuf,
+        /// The counterfactual template: the events of one or more single-period virtual subjects
+        /// carrying the formulation, period and sequence records the analysis sets.
+        #[arg(long)]
+        scenario: PathBuf,
+        /// An uncertainty report of the fit's structure (`mantra uncertainty --output`) in place
+        /// of the one the fit recorded.
+        #[arg(long, conflicts_with = "sir_report")]
+        parameter_uncertainty_report: Option<PathBuf>,
+        /// A `mantra sir` report of the fit.
+        #[arg(long)]
+        sir_report: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// A short strong-scaling probe of a declared population fit (issue #86): the time of each
     /// attempted outer optimizer iteration of the production fit, at each thread count of a
     /// `mantra.fit-benchmark-request/v1alpha1`, on the bound events or on one frozen synthetic
@@ -2777,6 +2811,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "mie-bioequivalence-request.schema.json",
+            contract_schema::<mantra_api::evidence::mie_be::MieBeRequest>(
+                mantra_api::evidence::mie_be::MIE_BE_REQUEST_SCHEMA,
+                "MANTRA MIE bioequivalence request",
+            )?,
+        ),
+        (
+            "mie-bioequivalence-report.schema.json",
+            contract_schema::<mantra_api::evidence::mie_be::MieBeReport>(
+                mantra_api::evidence::mie_be::MIE_BE_REPORT_SCHEMA,
+                "MANTRA MIE bioequivalence report",
+            )?,
+        ),
+        (
             "fit-benchmark-request.schema.json",
             contract_schema::<benchmark::FitBenchmarkRequest>(
                 benchmark::FIT_BENCHMARK_REQUEST_SCHEMA,
@@ -3683,7 +3731,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 96] = [
+        let cases: [(&str, &[&str]); 98] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3959,6 +4007,19 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "causal-er-report.schema.json",
                 &["validation/causal_er/fixtures/dose.report.json"],
+            ),
+            (
+                "mie-bioequivalence-request.schema.json",
+                &[
+                    "validation/mie_bioequivalence/fixtures/typical.mie-request.json",
+                    "validation/mie_bioequivalence/fixtures/population_shared.mie-request.json",
+                    "validation/mie_bioequivalence/fixtures/population_independent.mie-request.json",
+                    "validation/mie_bioequivalence/fixtures/population_zero.mie-request.json",
+                ],
+            ),
+            (
+                "mie-bioequivalence-report.schema.json",
+                &["validation/mie_bioequivalence/fixtures/typical.mie-report.json"],
             ),
             (
                 "fit-benchmark-request.schema.json",
@@ -7466,6 +7527,38 @@ fn run(
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::MieBe {
+            runtime,
+            model: source,
+            events,
+            request,
+            fit,
+            scenario,
+            parameter_uncertainty_report,
+            sir_report,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let uncertainty = match (&parameter_uncertainty_report, &sir_report) {
+                (Some(path), _) => mie_be_cli::UncertaintyInput::Report(path),
+                (None, Some(path)) => mie_be_cli::UncertaintyInput::Sir(path),
+                (None, None) => mie_be_cli::UncertaintyInput::Recorded,
+            };
+            mie_be_cli::run(
+                ctx,
+                &policy,
+                &source,
+                &events,
+                &request,
+                &fit,
+                &scenario,
+                uncertainty,
+                output.as_deref(),
+            )?;
         }
         Command::CausalEr {
             runtime,
