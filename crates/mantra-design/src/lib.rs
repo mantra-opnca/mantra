@@ -11,6 +11,7 @@ mod bind;
 mod covariance;
 mod evaluate;
 mod factor;
+pub mod mie_be;
 mod optimize;
 mod reoptimize;
 pub mod report;

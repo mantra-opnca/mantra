@@ -1831,9 +1831,11 @@ version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-engine",
+ "mantra-evidence",
  "mantra-exec",
  "mantra-explore",
  "mantra-fit",
+ "mantra-identifiability",
  "mantra-information",
  "mantra-manifolds",
  "mantra-model",

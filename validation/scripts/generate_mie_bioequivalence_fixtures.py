@@ -293,6 +293,34 @@ def mie_request(target, iov_pairing=None, seed=237):
     return request
 
 
+def design_request(candidates, truths, replicates, arms, seed=2370):
+    """A design request over this directory's fixtures (paths beside the request)."""
+    return {
+        "schema_version": "mantra.mie-bioequivalence-design-request/v1alpha1",
+        "analysis": {
+            "held": held_request(),
+            "optimizer": "rtr",
+            "max_iterations": 100,
+            "mie": mie_request({"kind": "typical"}),
+            "scenario": "scenario.events.json",
+        },
+        "arms": arms,
+        "truths": truths,
+        "design_template": "template_rich.events.json",
+        "candidates": candidates,
+        "replicates": replicates,
+        "seed": seed,
+        # The analysis plan is occasion-level: the fixed-effect information at zero latent
+        # effects is the pre-fit operator defined for it.
+        "identifiability": {"operator": "latent_zero_expected_fim", "virtual_subjects": 200,
+                            "seed": 2371, "prune_null": True},
+        "gates": {"nominal_type_one_error": 0.05, "type_one_error_region_level": 0.95,
+                  "power_target": 0.8, "interval_level": 0.95,
+                  "max_fit_failure_rate": 0.05, "max_uncertainty_failure_rate": 0.05},
+        "selection": "minimum_total_subjects",
+    }
+
+
 def main(root):
     base = Path(root) / "validation/mie_bioequivalence/fixtures"
     write(base / "analysis.model.json", model("low", {}))
@@ -302,6 +330,20 @@ def main(root):
             write(base / f"truth_{variability}_{label}.model.json",
                   model(variability, {"LF_TRT": math.log(gmr)}))
     write(base / "scenario.events.json", scenario())
+    write(base / "design_smoke.request.json", design_request(
+        candidates=[
+            {"id": "n12_rich", "subjects_per_sequence": [6, 6], "schedule": RICH},
+            {"id": "n24_sparse", "subjects_per_sequence": [12, 12], "schedule": SPARSE},
+        ],
+        truths=[
+            {"id": "low_080", "model": "truth_low_080.model.json", "role": "null_lower",
+             "true_gmr": 0.8},
+            {"id": "low_090", "model": "truth_low_090.model.json", "role": "alternative",
+             "true_gmr": 0.9},
+        ],
+        replicates=3,
+        arms=[{"id": "geometric", "provider": {"kind": "geometric", "draws": 100}}],
+    ))
     write(base / "typical.mie-request.json", mie_request({"kind": "typical"}))
     for pairing in ("zero", "shared", "independent"):
         write(base / f"population_{pairing}.mie-request.json",

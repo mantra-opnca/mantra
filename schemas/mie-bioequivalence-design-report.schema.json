@@ -1,0 +1,3782 @@
+{
+  "$defs": {
+    "AnalysisTemplate": {
+      "additionalProperties": false,
+      "description": "The analysis: the prespecified analysis package (the command's model), its held request, the\nfitter and its settings, the MIE request and its counterfactual template.",
+      "properties": {
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mie": {
+          "$ref": "#/$defs/MieBeRequest"
+        },
+        "model_hash": {
+          "description": "The analysis package's semantic hash, checked against the command's model where given\n(the report records it either way).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind"
+        },
+        "scenario": {
+          "description": "The counterfactual template, a path beside the request.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "optimizer",
+        "max_iterations",
+        "mie",
+        "scenario"
+      ],
+      "type": "object"
+    },
+    "ArmProvider": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The geometry-first provider: the fit structure's uncertainty request (an omitted\n`request` is every default) with `draws` draws.",
+          "properties": {
+            "draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "geometric",
+              "type": "string"
+            },
+            "request": true
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sampling importance resampling with its request.",
+          "properties": {
+            "kind": {
+              "const": "sir",
+              "type": "string"
+            },
+            "request": {
+              "$ref": "#/$defs/SirRequest"
+            }
+          },
+          "required": [
+            "kind",
+            "request"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ArmSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "adequate": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "arm": {
+          "type": "string"
+        },
+        "indeterminate": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "nonmonotone": {
+          "description": "Candidates whose power falls where a larger candidate of the same schedule has less.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_adequate": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rule": {
+          "$ref": "#/$defs/SelectionRule"
+        },
+        "selected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "arm",
+        "rule",
+        "adequate",
+        "indeterminate",
+        "not_adequate"
+      ],
+      "type": "object"
+    },
+    "BoundaryConvention": {
+      "description": "Whether an exact-equality boundary counts as \"above\"/\"below\" a threshold: `Strict` requires\n`value > threshold` (resp. `<`); `NonStrict` accepts `value >= threshold` (resp. `<=`).",
+      "enum": [
+        "strict",
+        "non_strict"
+      ],
+      "type": "string"
+    },
+    "BoundaryRule": {
+      "description": "Whether an interval endpoint equal to a limit lies inside it.",
+      "oneOf": [
+        {
+          "const": "exclusive",
+          "description": "`L < lower` and `upper < U`.",
+          "type": "string"
+        },
+        {
+          "const": "inclusive",
+          "description": "`L <= lower` and `upper <= U`.",
+          "type": "string"
+        }
+      ]
+    },
+    "CandidateAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "candidate": {
+          "type": "string"
+        },
+        "fit_failure_rate": {
+          "format": "double",
+          "type": "number"
+        },
+        "power": {
+          "items": {
+            "$ref": "#/$defs/PowerGate"
+          },
+          "type": "array"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "samples_per_subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "screened_out": {
+          "type": "boolean"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type_one_error": {
+          "items": {
+            "$ref": "#/$defs/TypeOneErrorGate"
+          },
+          "type": "array"
+        },
+        "uncertainty_failure_rate": {
+          "format": "double",
+          "type": "number"
+        },
+        "verdict": {
+          "$ref": "#/$defs/GateOutcome"
+        }
+      },
+      "required": [
+        "arm",
+        "candidate",
+        "total_subjects",
+        "samples_per_subject",
+        "type_one_error",
+        "power",
+        "fit_failure_rate",
+        "uncertainty_failure_rate",
+        "screened_out",
+        "verdict",
+        "reasons"
+      ],
+      "type": "object"
+    },
+    "CandidateScreen": {
+      "additionalProperties": false,
+      "description": "The pre-fit screen of one candidate at one truth.",
+      "properties": {
+        "candidate": {
+          "type": "string"
+        },
+        "null_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "numerical_rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "operator": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the state is indeterminate or unavailable, where the assessment says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "screened_out": {
+          "type": "boolean"
+        },
+        "smallest_eigenvalue": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "state": {
+          "description": "The identifiability state under the declared operator, or why there is none.",
+          "type": "string"
+        },
+        "truth": {
+          "type": "string"
+        },
+        "weak_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "weak_or_null_directions": {
+          "description": "The parameters loading on each null or weak direction.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "candidate",
+        "truth",
+        "state",
+        "operator",
+        "screened_out"
+      ],
+      "type": "object"
+    },
+    "CandidateSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "schedule": {
+          "description": "Sampling times after each dose, ascending and positive.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subjects_per_sequence": {
+          "description": "Subjects in each sequence, in the template's sequence order.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "subjects_per_sequence",
+        "schedule"
+      ],
+      "type": "object"
+    },
+    "CensoringPolicy": {
+      "oneOf": [
+        {
+          "const": "keep_value",
+          "description": "Use the drawn value as if uncensored; the count is still reported.",
+          "type": "string"
+        },
+        {
+          "const": "fail_realisation",
+          "description": "Any censored sample makes the realisation's metrics `censored_realisation` (no value).",
+          "type": "string"
+        },
+        {
+          "const": "drop_flagged",
+          "description": "Remove censored samples from the schedule before reducing; the count is reported.",
+          "type": "string"
+        }
+      ]
+    },
+    "ChangeDirection": {
+      "description": "Which way a change from a reference is counted: `increase` is `y - r`, `decrease` is `r - y`\n(a PASI improvement is a `decrease`). Never inferred from an endpoint name.",
+      "enum": [
+        "increase",
+        "decrease"
+      ],
+      "type": "string"
+    },
+    "Comparison": {
+      "enum": [
+        "greater_than",
+        "greater_than_or_equal",
+        "less_than",
+        "less_than_or_equal"
+      ],
+      "type": "string"
+    },
+    "ConditionSpec": {
+      "additionalProperties": false,
+      "description": "A condition on a series: `value <comparison> threshold`. The comparison is the equality\nconvention (`greater_than_or_equal` admits equality, `greater_than` does not).",
+      "properties": {
+        "comparison": {
+          "$ref": "#/$defs/Comparison"
+        },
+        "series": {
+          "description": "A declared series; the endpoint trajectory when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "description": "When given, it must be exactly the series' unit (nothing is converted).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "comparison",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "CrossingDirection": {
+      "enum": [
+        "rising",
+        "falling",
+        "either"
+      ],
+      "type": "string"
+    },
+    "CrossoverDesign": {
+      "additionalProperties": false,
+      "description": "The study design. Only the two-treatment, two-period, two-sequence crossover is defined.",
+      "properties": {
+        "formulation": {
+          "$ref": "#/$defs/FormulationRole"
+        },
+        "kind": {
+          "$ref": "#/$defs/DesignKind"
+        },
+        "period": {
+          "$ref": "#/$defs/PeriodRole"
+        },
+        "sequence": {
+          "$ref": "#/$defs/SequenceRole"
+        }
+      },
+      "required": [
+        "kind",
+        "formulation",
+        "period",
+        "sequence"
+      ],
+      "type": "object"
+    },
+    "DesignGates": {
+      "additionalProperties": false,
+      "properties": {
+        "interval_level": {
+          "description": "The level of the Clopper-Pearson interval that must resolve the power gate.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_fit_failure_rate": {
+          "description": "The largest fraction of studies whose fit failed or did not converge.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_uncertainty_failure_rate": {
+          "description": "The largest fraction of studies whose uncertainty failed or was unqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "nominal_type_one_error": {
+          "description": "The nominal type-I error at each null truth (0.05).",
+          "format": "double",
+          "type": "number"
+        },
+        "power_target": {
+          "description": "The power required at every alternative.",
+          "format": "double",
+          "type": "number"
+        },
+        "type_one_error_region_level": {
+          "description": "The level of the binomial prediction region around the nominal rate a candidate's\nobserved type-I error must lie in (0.95, as Chen et al.'s calibration).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "nominal_type_one_error",
+        "type_one_error_region_level",
+        "power_target",
+        "interval_level",
+        "max_fit_failure_rate",
+        "max_uncertainty_failure_rate"
+      ],
+      "type": "object"
+    },
+    "DesignInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_fingerprint": {
+          "description": "The canonical digest of the analysis template (the arm-independent part of the request\nevery candidate is judged by).",
+          "type": "string"
+        },
+        "analysis_model_hash": {
+          "type": "string"
+        },
+        "design_template_fingerprint": {
+          "type": "string"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "scenario_fingerprint": {
+          "type": "string"
+        },
+        "truth_model_hashes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "analysis_model_hash",
+        "analysis_fingerprint",
+        "truth_model_hashes",
+        "design_template_fingerprint",
+        "scenario_fingerprint",
+        "engine_version"
+      ],
+      "type": "object"
+    },
+    "DesignKind": {
+      "oneOf": [
+        {
+          "const": "two_by_two_crossover",
+          "description": "Two treatments, two periods, two sequences, one dose per period.",
+          "type": "string"
+        }
+      ]
+    },
+    "Detection": {
+      "description": "How an event is located. A continuous trajectory is `exact` (a bracketed root or a jump); a\nsampled or observed schedule must declare one of the other three, since nothing is known\nbetween visits.",
+      "oneOf": [
+        {
+          "enum": [
+            "exact"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "visit_time",
+          "description": "The event time is the visit at which the condition is first seen.",
+          "type": "string"
+        },
+        {
+          "const": "interval",
+          "description": "The event lies in `(previous non-qualifying visit, first qualifying visit]`.",
+          "type": "string"
+        },
+        {
+          "const": "linear_interpolation",
+          "description": "Opt-in imputation: the linear interpolant's crossing between the two visits, labelled\n`interpolated`, never `exact`.",
+          "type": "string"
+        }
+      ]
+    },
+    "DofvQualificationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "description": "One-sided DKW tail probability, e.g. 0.01 for a 99% band.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha"
+      ],
+      "type": "object"
+    },
+    "EffectRoles": {
+      "additionalProperties": false,
+      "description": "The model parameters of the treatment, period and sequence effects, and the individual\nparameters they may reach: the absorption parameters (relative bioavailability, absorption\nrate, ...). Static validation refuses an effect or a role covariate that reaches any other.",
+      "properties": {
+        "absorption_parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "period": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sequence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "treatment": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "treatment",
+        "period",
+        "sequence",
+        "absorption_parameters"
+      ],
+      "type": "object"
+    },
+    "EquivalenceLimits": {
+      "additionalProperties": false,
+      "description": "The equivalence limits on the ratio scale.",
+      "properties": {
+        "boundary": {
+          "$ref": "#/$defs/BoundaryRule"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "boundary"
+      ],
+      "type": "object"
+    },
+    "EventDefinition": {
+      "additionalProperties": false,
+      "description": "How episodes of a condition are delimited. Applied in this order: hysteresis delimits raw\nepisodes, `minimum_dwell` discards raw episodes shorter than it, then `refractory` merges an\nepisode into the previous counted one. Each rule is part of the event definition, never a\nhidden numerical filter.",
+      "properties": {
+        "exit_threshold": {
+          "description": "Hysteresis: an episode entered when the condition holds lasts while `value <comparison>\nexit_threshold` holds. It must lie on the condition's false side (at or below the\nthreshold for `greater_than*`, at or above it for `less_than*`); absent means the\nthreshold itself.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_dwell": {
+          "description": "A raw episode shorter than this is not an episode.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "refractory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Refractory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EventSide": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "FailurePolicy": {
+      "additionalProperties": false,
+      "description": "What failures leave a decision.",
+      "properties": {
+        "max_failed_draw_fraction": {
+          "description": "A metric with more failed parameter draws than this fraction of the requested ones is\nindeterminate. A failed draw is never replaced.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_failed_draw_fraction"
+      ],
+      "type": "object"
+    },
+    "Formulation": {
+      "enum": [
+        "test",
+        "reference"
+      ],
+      "type": "string"
+    },
+    "FormulationRole": {
+      "additionalProperties": false,
+      "description": "The formulation covariate: a numeric event series the model reads, one value per period.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        },
+        "test": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "test",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "A gate's outcome.",
+      "oneOf": [
+        {
+          "enum": [
+            "met",
+            "not_met"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The Monte Carlo interval overlaps the threshold: more replicates are required.",
+          "type": "string"
+        }
+      ]
+    },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves); a single interior covariance\ncell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its\nown chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One interior covariance cell of a subject-, occasion- or period-level block (issues #209,\n#325): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IdentifiabilityScreen": {
+      "additionalProperties": false,
+      "properties": {
+        "operator": {
+          "$ref": "#/$defs/ScreenOperator",
+          "description": "The information operator the screen classifies, named and never chosen silently."
+        },
+        "prune_null": {
+          "description": "Whether a candidate whose information has a resolved null direction at a truth is\nexcluded from the simulations (it is reported either way).",
+          "type": "boolean"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "virtual_subjects": {
+          "description": "Virtual subjects of the Laplace expected score information's Monte Carlo (read by that\noperator only).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operator",
+        "virtual_subjects",
+        "seed",
+        "prune_null"
+      ],
+      "type": "object"
+    },
+    "IntegrationMethod": {
+      "description": "The quadrature behind a continuous-trajectory integral.",
+      "oneOf": [
+        {
+          "const": "adaptive_probe",
+          "description": "Adaptive Simpson refinement over batched trajectory probes, for every kernel. The\nreference definition: the other method must agree with it.",
+          "type": "string"
+        },
+        {
+          "const": "ode_output_integral",
+          "description": "diffsol's own error-controlled output integration (`integrate_out`, `out_atol` =\n`absolute_tolerance`, `out_rtol` = `relative_tolerance`) of the endpoint compartment,\nper segment between event boundaries. `generic_ode` with a diffsol-backed solver only;\nany other kernel, solver or metric is an explicit `Unsupported`. Not available for the\nnoisy `observed_outcome` trajectory (no continuous trajectory to integrate).",
+          "type": "string"
+        }
+      ]
+    },
+    "IntervalMethod": {
+      "enum": [
+        "wilson",
+        "clopper_pearson"
+      ],
+      "type": "string"
+    },
+    "IntervalPolicy": {
+      "additionalProperties": false,
+      "description": "The empirical interval of the GMR across draws.",
+      "properties": {
+        "confidence_level": {
+          "description": "`1 - 2 alpha`, normally 0.90.",
+          "format": "double",
+          "type": "number"
+        },
+        "quantile_type": {
+          "$ref": "#/$defs/QuantileType",
+          "description": "The Hyndman-Fan quantile definition of the interval's endpoints."
+        }
+      },
+      "required": [
+        "confidence_level",
+        "quantile_type"
+      ],
+      "type": "object"
+    },
+    "IovPairing": {
+      "description": "How occasion-level (and period-level) effects enter the paired counterfactuals.",
+      "oneOf": [
+        {
+          "const": "zero",
+          "description": "Every occasion- and period-level effect at zero; between-subject effects only.",
+          "type": "string"
+        },
+        {
+          "const": "shared",
+          "description": "One draw per virtual subject and occasion group, the same under test and reference.",
+          "type": "string"
+        },
+        {
+          "const": "independent",
+          "description": "Independent draws under test and reference.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricCharacteristic": {
+      "additionalProperties": false,
+      "properties": {
+        "analysed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "coverage": {
+          "description": "The fraction of analysed studies whose interval contains the declared true GMR.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_log_bias": {
+          "description": "The mean of `ln median - ln true GMR`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_log_width": {
+          "description": "The mean of `ln upper - ln lower`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "passes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "metric",
+        "analysed",
+        "passes"
+      ],
+      "type": "object"
+    },
+    "MetricCombination": {
+      "description": "How the metrics' decisions make the overall one.",
+      "oneOf": [
+        {
+          "const": "all_primary",
+          "description": "Every primary metric passes.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricOutcome": {
+      "additionalProperties": false,
+      "description": "One metric of one analysed study.",
+      "properties": {
+        "draws_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "metric",
+        "verdict",
+        "draws_failed"
+      ],
+      "type": "object"
+    },
+    "MetricRegularizationPolicy": {
+      "additionalProperties": false,
+      "description": "How the selected metric is made invertible where it does not factor as it is. The metric is\nfactored first with no ridge; only if that fails is it factored at `initial_relative_ridge`,\nthen `multiplier` times more, for `maximum_attempts` ridged attempts (issue #106). A covariance\nread from a ridged metric is reported, with the metric's spectrum, and is not qualified.",
+      "properties": {
+        "initial_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_attempts": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multiplier": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "initial_relative_ridge",
+        "multiplier",
+        "maximum_attempts"
+      ],
+      "type": "object"
+    },
+    "MetricSpec": {
+      "description": "The primitive metric kinds (issues #64, #255, #237). Convenience aliases (`auc`, `cmax`,\n`tmax`, `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report\nretains only the primitive definition. Terminal-slope extrapolation is absent: the integral to\ninfinity is certified from the kernel's own linear generator or not given at all.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "maximum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "minimum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "time_of_maximum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "time_of_minimum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "value_at_time",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "first_crossing",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_above",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_below",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral / (window.end - window.start)`: the fixed-window interval average\n`integral_a^b y dt / (b - a)` of the trajectory itself, never a mean of grid points.",
+          "properties": {
+            "kind": {
+              "const": "time_weighted_average",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral_start^inf y dt` (issue #237): the window's integral plus the tail after its end,\n`c' (-A)^-1 x(end)`, from the linear time-invariant system the kernel propagates after the\nwindow (`A` its generator, `c` the endpoint's read-out, `x` the state), certified only when\nno state action or covariate change follows the window end, no input is active there, the\nread-out is linear in the state and every eigenvalue of `A` is negative. Never a finite\nhorizon, and never a terminal-slope (NCA) extrapolation; a linear kernel only (one\ncompartment, mammillary without an absorption model, matrix exponential, a `generic_ode`\nproved affine), every other refused by name.",
+          "properties": {
+            "kind": {
+              "const": "integral_to_infinity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Whether `condition` holds at one declared assessment: a typed indicator with its margin\n`value - threshold`, never a numeric 0/1.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "condition_at_time",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Whether `condition` holds at any of the declared assessment times (three-valued: an\nassessment whose state is unknown makes the answer unknown unless another one decides it).",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "any_condition",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Whether `condition` holds at every declared assessment time.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "all_condition",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The fraction of the declared assessment times at which `condition` holds; the denominator\n(the number of assessments) is reported with it.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "condition_fraction",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`duration on which condition holds / window length`, over the series' domain.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "kind": {
+              "const": "condition_duration_fraction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "condition"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The first time `condition` holds, as an event-time observation from the window start with\nfollow-up ending at the window end (lowered to [`MetricKind::TimeToCondition`]).",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "first_attainment",
+              "type": "string"
+            },
+            "prevalent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrevalentConvention"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "condition"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The start of the first stretch on which `condition` holds for at least `sustained_for`\n(lowered to [`MetricKind::TimeToCondition`]).",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "first_sustained_attainment",
+              "type": "string"
+            },
+            "prevalent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrevalentConvention"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sustained_for": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "sustained_for"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The time from `origin` until `condition` first holds (for `sustained_for`, when declared),\nas a tagged event-time observation: an event never seen by `horizon` is right-censored, not\na failure and not a dropped row. Not a hazard.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "horizon": {
+              "format": "double",
+              "type": "number"
+            },
+            "horizon_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "time_to_condition",
+              "type": "string"
+            },
+            "origin": {
+              "format": "double",
+              "type": "number"
+            },
+            "origin_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "prevalent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrevalentConvention"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sustained_for": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "origin",
+            "horizon"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`min(T, horizon) - origin` for the same event time as [`MetricKind::TimeToCondition`]:\nthe scalar companion of the censored event time (a non-event contributes the horizon).",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "horizon": {
+              "format": "double",
+              "type": "number"
+            },
+            "horizon_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "restricted_event_free_time",
+              "type": "string"
+            },
+            "origin": {
+              "format": "double",
+              "type": "number"
+            },
+            "origin_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "prevalent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrevalentConvention"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sustained_for": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "origin",
+            "horizon"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The number of crossings of `threshold` in `direction`; a tangential touch is not one.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "crossing_count",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The time of the `n`-th crossing (1-based); `no_crossing` when there are fewer.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "time_of_nth_crossing",
+              "type": "string"
+            },
+            "n": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction",
+            "n"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The time of the last crossing; `no_crossing` when there is none.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "last_crossing",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The number of qualifying episodes (entries into `condition`) under `events`.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "events": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventDefinition"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "episode_count",
+              "type": "string"
+            },
+            "prevalent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrevalentConvention"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "condition"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Every episode with its start, end, span and time in condition, plus the count, total and\nlongest; the same episodes [`MetricKind::EpisodeCount`] counts.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "events": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventDefinition"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "episodes",
+              "type": "string"
+            },
+            "prevalent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrevalentConvention"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "condition"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral max(y - threshold, 0) dt`: a burden that keeps magnitude, unlike a duration.",
+          "properties": {
+            "kind": {
+              "const": "excess_integral",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral max(threshold - y, 0) dt`.",
+          "properties": {
+            "kind": {
+              "const": "deficit_integral",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`y(time) - r` (`increase`) or `r - y(time)` (`decrease`) for a declared reference `r`.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/ChangeDirection"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "change_from_reference_at_time",
+              "type": "string"
+            },
+            "reference": {
+              "$ref": "#/$defs/ReferenceSpec"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference",
+            "direction",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`100 (y(time) - r) / r` (`increase`) or `100 (r - y(time)) / r` (`decrease`).",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/ChangeDirection"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "percent_change_from_reference_at_time",
+              "type": "string"
+            },
+            "reference": {
+              "$ref": "#/$defs/ReferenceSpec"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference",
+            "direction",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The one-sided time derivative at `time`: `before` is the left derivative, `after` the\nright one, each inside the segment on that side (never across a dose, reset or covariate\nchange).",
+          "properties": {
+            "kind": {
+              "const": "slope_at_time",
+              "type": "string"
+            },
+            "side": {
+              "$ref": "#/$defs/EventSide"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time",
+            "side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The largest one-sided time derivative over the window.",
+          "properties": {
+            "kind": {
+              "const": "maximum_rate_of_change",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The smallest one-sided time derivative over the window.",
+          "properties": {
+            "kind": {
+              "const": "minimum_rate_of_change",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The series' value at each declared time, with a pointwise status and certificate: a\nbounded series output, never averaged again.",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "series_values",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`P[Y(time) satisfies condition | prediction]` from the target endpoint's own compiled\nobservation distribution (its CDF or PMF), not a Monte Carlo frequency. The condition is\non the observation scale: it names no derived series.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ConditionSpec"
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "probability_of_condition",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "time"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "id": {
+          "description": "User-facing report key; CLI/R alias resolution (`auc`, `cmax`, ...) happens upstream of\nthis type.",
+          "type": "string"
+        },
+        "series": {
+          "description": "Issue #255: the declared series the metric reduces instead of the endpoint trajectory.\nCondition metrics name their series inside `condition` instead.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "MieBeDesignRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis": {
+          "$ref": "#/$defs/AnalysisTemplate",
+          "description": "The frozen analysis every simulated study is judged by."
+        },
+        "arms": {
+          "description": "The uncertainty-provider arms, each run over the whole surface separately and never pooled.",
+          "items": {
+            "$ref": "#/$defs/ProviderArm"
+          },
+          "type": "array"
+        },
+        "candidates": {
+          "description": "The candidate designs.",
+          "items": {
+            "$ref": "#/$defs/CandidateSpec"
+          },
+          "type": "array"
+        },
+        "design_template": {
+          "description": "The design template: one subject per sequence carrying the sequence covariate, each\nperiod's formulation and period records and its dose; its observations are replaced by\neach candidate's schedule. A path beside the request.",
+          "type": "string"
+        },
+        "gates": {
+          "$ref": "#/$defs/DesignGates"
+        },
+        "identifiability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentifiabilityScreen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pre-fit identifiability screen of each candidate at each truth, if declared."
+        },
+        "replicates": {
+          "description": "Simulated studies per candidate and truth.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "selection": {
+          "$ref": "#/$defs/SelectionRule"
+        },
+        "truths": {
+          "description": "The data-generating truths, each a model package beside the request.",
+          "items": {
+            "$ref": "#/$defs/TruthSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "analysis",
+        "arms",
+        "truths",
+        "design_template",
+        "candidates",
+        "replicates",
+        "seed",
+        "gates",
+        "selection"
+      ],
+      "type": "object"
+    },
+    "MieBeRequest": {
+      "additionalProperties": false,
+      "description": "The MIE bioequivalence request.",
+      "properties": {
+        "allow_unqualified_uncertainty": {
+          "default": false,
+          "description": "Accept an unqualified uncertainty report. Recorded in the report.",
+          "type": "boolean"
+        },
+        "combination": {
+          "$ref": "#/$defs/MetricCombination"
+        },
+        "design": {
+          "$ref": "#/$defs/CrossoverDesign"
+        },
+        "effects": {
+          "$ref": "#/$defs/EffectRoles"
+        },
+        "endpoint": {
+          "description": "The endpoint every metric reads.",
+          "type": "string"
+        },
+        "failures": {
+          "$ref": "#/$defs/FailurePolicy"
+        },
+        "interval": {
+          "$ref": "#/$defs/IntervalPolicy"
+        },
+        "iov_pairing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IovPairing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How between-occasion (and period-level) effects are paired between a virtual subject's\ntest and reference counterfactuals. Required for a population target on a plan that has\noccasion-level effects; never defaulted."
+        },
+        "limits": {
+          "$ref": "#/$defs/EquivalenceLimits"
+        },
+        "metrics": {
+          "description": "The PK metrics, each a complete derived-metric definition of the model trajectory.",
+          "items": {
+            "$ref": "#/$defs/MieMetric"
+          },
+          "type": "array"
+        },
+        "monte_carlo": {
+          "$ref": "#/$defs/MonteCarloPolicy"
+        },
+        "numerics": {
+          "$ref": "#/$defs/NumericsPolicy",
+          "default": {
+            "absolute_tolerance": 1e-8,
+            "maximum_refinements": 20,
+            "relative_tolerance": 1e-6
+          },
+          "description": "The trajectory quadrature of every metric."
+        },
+        "prespecification": {
+          "$ref": "#/$defs/Prespecification",
+          "description": "Caller-declared provenance that the model, effects, metrics, limits and rule were fixed\nbefore the BE result was seen. Recorded, never verified."
+        },
+        "report_subject_metrics": {
+          "default": false,
+          "description": "Report every virtual subject's paired metric values (they are otherwise reproducible from\nthe stream keys the report names).",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "seed": {
+          "description": "The seed of the virtual subjects' latent draws.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target": {
+          "$ref": "#/$defs/SimulationTarget"
+        }
+      },
+      "required": [
+        "schema_version",
+        "design",
+        "effects",
+        "endpoint",
+        "metrics",
+        "target",
+        "interval",
+        "limits",
+        "combination",
+        "monte_carlo",
+        "failures",
+        "seed",
+        "prespecification"
+      ],
+      "type": "object"
+    },
+    "MieMetric": {
+      "additionalProperties": false,
+      "description": "One PK metric: a complete derived-metric definition on the continuous residual-free model\ntrajectory of the endpoint.",
+      "properties": {
+        "metric": {
+          "$ref": "#/$defs/MetricSpec",
+          "description": "`maximum`, `integral` or `integral_to_infinity`; its `id` is the metric's name."
+        },
+        "primary": {
+          "description": "Whether the overall BE decision requires it.",
+          "type": "boolean"
+        },
+        "trajectory": {
+          "$ref": "#/$defs/TrajectorySpec",
+          "description": "Must be `continuous_prediction`: a model metric, never an observed-sample one."
+        }
+      },
+      "required": [
+        "primary",
+        "trajectory",
+        "metric"
+      ],
+      "type": "object"
+    },
+    "MonteCarloPolicy": {
+      "additionalProperties": false,
+      "description": "The Monte Carlo resolution of the interval endpoints.",
+      "properties": {
+        "level": {
+          "description": "The level of each endpoint's distribution-free order-statistic interval.",
+          "format": "double",
+          "type": "number"
+        },
+        "resolution": {
+          "$ref": "#/$defs/MonteCarloResolution"
+        }
+      },
+      "required": [
+        "resolution",
+        "level"
+      ],
+      "type": "object"
+    },
+    "MonteCarloResolution": {
+      "oneOf": [
+        {
+          "const": "required",
+          "description": "A metric whose endpoint's Monte Carlo interval contains a limit is indeterminate.",
+          "type": "string"
+        },
+        {
+          "const": "report_only",
+          "description": "The Monte Carlo intervals are reported and decide nothing.",
+          "type": "string"
+        }
+      ]
+    },
+    "NumericsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_tolerance": {
+          "default": 1e-8,
+          "format": "double",
+          "type": "number"
+        },
+        "integration_method": {
+          "$ref": "#/$defs/IntegrationMethod",
+          "description": "How a continuous-trajectory `integral` / `time_weighted_average` is quadratured (issue #64\nstage 4). It changes the numerical method only, never the estimand; the report echoes it."
+        },
+        "maximum_refinements": {
+          "default": 20,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_tolerance": {
+          "default": 1e-6,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "ObservationCensoring": {
+      "additionalProperties": false,
+      "description": "Reporting limits applied to simulated observations, in the endpoint's own (unscaled) units. A\nsimulated value below `lloq` or above `uloq` is a distinct censored state, counted in every\ncertificate; `policy` declares what the metric does with it. Absent limits mean no censoring.",
+      "properties": {
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/CensoringPolicy"
+        },
+        "uloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "policy"
+      ],
+      "type": "object"
+    },
+    "OperatingCharacteristic": {
+      "additionalProperties": false,
+      "description": "One arm, candidate and truth.",
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "be_interval": {
+          "$ref": "#/$defs/RateInterval"
+        },
+        "be_passes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "be_rate": {
+          "description": "`be_passes / studies`: a type-I error at a null truth, power at an alternative.",
+          "format": "double",
+          "type": "number"
+        },
+        "candidate": {
+          "type": "string"
+        },
+        "conditional_be_rate": {
+          "description": "Among analysed studies only: a diagnostic, never a replacement for `be_rate`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_effect_estimates": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "The mean fitted value of each treatment effect over the fitted studies.",
+          "type": "object"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricCharacteristic"
+          },
+          "type": "array"
+        },
+        "role": {
+          "$ref": "#/$defs/TruthRole"
+        },
+        "status_counts": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "studies": {
+          "description": "Every simulated study: the unconditional denominator.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "true_gmr": {
+          "format": "double",
+          "type": "number"
+        },
+        "truth": {
+          "type": "string"
+        },
+        "verdicts": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Verdicts of the analysed studies.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "arm",
+        "candidate",
+        "truth",
+        "role",
+        "true_gmr",
+        "studies",
+        "status_counts",
+        "be_passes",
+        "be_rate",
+        "be_interval",
+        "verdicts",
+        "metrics",
+        "mean_effect_estimates"
+      ],
+      "type": "object"
+    },
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        },
+        {
+          "const": "gage",
+          "description": "A population search (issue #306): a real-coded genetic algorithm with\npopulation-management operators over a declared box of chart coordinates. Opt-in only;\nneeds a search request (`FitConfig::global_search`). `docs/global-start.md`.",
+          "type": "string"
+        },
+        {
+          "const": "cma-es",
+          "description": "A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over\na declared box of chart coordinates. Opt-in only; needs a search request.",
+          "type": "string"
+        },
+        {
+          "const": "multistart",
+          "description": "Local fits from scrambled Sobol' points in a declared box of chart coordinates (issue\n#306), the best converged one the result. Opt-in only; needs a search request whose polish\nnames the local optimizer.",
+          "type": "string"
+        },
+        {
+          "const": "full-fisher-rao-trust-region",
+          "description": "The first-order Fisher-Rao recovery step (issue #305): the natural-gradient step of the\n`FirstOrderGaussianContinuous` objective in its own full Fisher metric, inside a trust\nregion of that metric. Opt-in only; optimizes only that objective, and runs through\n`fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "iterative-two-stage",
+          "description": "The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian\nE-step at each subject's conditional mode, a moment update of Omega and a declared\nsurrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`\nstage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "saem",
+          "description": "The SAEM reference stage (issue #54): stochastic-approximation EM with Metropolis-Hastings\nchains on each subject's conditional distribution and the shared EM M-step. Opt-in only, a\nreference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "importance-sampling",
+          "description": "The importance-sampling evaluation stage (issue #54; the evaluation-only mode issue #304\nscopes): a Monte Carlo estimate of the exact marginal likelihood at the point it is given,\nwhich moves no parameter. Opt-in only; runs only the `ImportanceSamplingContinuous`\nstage, through `evaluate_importance_sampling` / `stage::fit_stage`, never\n`fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "importance-em",
+          "description": "Importance-sampling EM (issue #304): Monte Carlo EM with an importance-sampling E-step,\nthe shared EM M-step and the ascent rule of Caffo, Jank and Jones (2005). Opt-in only;\nruns only the `ImportanceSamplingEm` stage, through `fit_importance_em` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "nuts",
+          "description": "The no-U-turn sampler on the joint posterior under a declared population prior (issue\n#304), on the non-centred state. Opt-in only; runs only the `BayesianJointContinuous`\nstage, through `fit_posterior_sampling` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "metropolis-gibbs",
+          "description": "Metropolis-within-Gibbs on the same posterior (issue #304), on the centred state: exact\ninverse-Wishart and mean-shear draws where they exist, walks elsewhere. Opt-in only; runs\nonly the `BayesianJointContinuous` stage, through `fit_posterior_sampling`.",
+          "type": "string"
+        },
+        {
+          "const": "npag",
+          "description": "NPAG (issue #304): nonparametric maximum likelihood of the random effects' mixing\ndistribution on a support in a declared box, by the primal-dual interior point and the\nadaptive grid. Opt-in only; runs only the `DiscreteMixingContinuous` stage, through\n`fit_support_distribution` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        }
+      ]
+    },
+    "PeriodRole": {
+      "additionalProperties": false,
+      "description": "The period covariate: a numeric event series, its level in each period in time order, and the\nlevel the BE counterfactuals hold it at.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "PowerGate": {
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "$ref": "#/$defs/RateInterval"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome"
+        },
+        "rate": {
+          "format": "double",
+          "type": "number"
+        },
+        "target": {
+          "format": "double",
+          "type": "number"
+        },
+        "truth": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "truth",
+        "rate",
+        "interval",
+        "target",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "Prespecification": {
+      "additionalProperties": false,
+      "properties": {
+        "declared": {
+          "description": "The caller declares the analysis was fixed before the result was seen.",
+          "type": "boolean"
+        },
+        "statement": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "declared"
+      ],
+      "type": "object"
+    },
+    "PrevalentConvention": {
+      "description": "What a condition that already holds at the origin is. The default is `already_met`, written\ninto the report's resolved metrics.",
+      "oneOf": [
+        {
+          "const": "already_met",
+          "description": "Reported as `already_met_at_start` (an event time) or as a prevalent episode that is not\ncounted as an incident one.",
+          "type": "string"
+        },
+        {
+          "const": "count_as_incident",
+          "description": "Opt-in: an event at the origin (time zero), and a prevalent episode counted.",
+          "type": "string"
+        }
+      ]
+    },
+    "ProviderArm": {
+      "additionalProperties": false,
+      "description": "One uncertainty provider, with its own request.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/$defs/ArmProvider"
+        }
+      },
+      "required": [
+        "id",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "RateInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "format": "double",
+          "type": "number"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "$ref": "#/$defs/IntervalMethod"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "level",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "ReferenceSpec": {
+      "description": "A per-realisation reference value, always explicit: a baseline is never inferred from an\nendpoint name or from data order.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The residual-free source series at `time` (for `observed_outcome` too: the prediction,\nnot a drawn value).",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "trajectory_value",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`observed_outcome` only: the drawn observation at the schedule time `time` — the same draw\nthe follow-up is compared with, never a second \"baseline\" draw.",
+          "properties": {
+            "kind": {
+              "const": "observed_schedule_value",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A numeric covariate declared in the event document and resolved once per subject. Its\nunit must be the source's unit; nothing is converted.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "declared_covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A numeric event series declared in the event document: a step function of time (the most\nrecent record at or before `t`), so the reference may change over the window.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "declared_series",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Refractory": {
+      "additionalProperties": false,
+      "description": "An episode that begins less than `duration` after the previous counted episode's entry (or\nexit) is merged into it: it is not a new event.",
+      "properties": {
+        "duration": {
+          "format": "double",
+          "type": "number"
+        },
+        "from": {
+          "$ref": "#/$defs/RefractoryAnchor"
+        }
+      },
+      "required": [
+        "duration",
+        "from"
+      ],
+      "type": "object"
+    },
+    "RefractoryAnchor": {
+      "enum": [
+        "entry",
+        "exit"
+      ],
+      "type": "string"
+    },
+    "SampleInterpolation": {
+      "oneOf": [
+        {
+          "enum": [
+            "linear_trapezoid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "linear_up_log_down",
+          "description": "Linear trapezoid on rising or flat segments and the log-trapezoid on falling ones (the NCA\nconvention). It applies to `integral` and `time_weighted_average` only; a falling segment\nwith a non-positive endpoint has no logarithm, so the metric takes the typed `non_finite`\nstatus rather than a substituted value. Crossings and durations are defined on the\nlinear interpolant and a request combining them with this rule is rejected; sample extrema\nand `value_at_time` do not depend on the rule.",
+          "type": "string"
+        }
+      ]
+    },
+    "ScreenOperator": {
+      "description": "The pre-fit operators a screen may classify (`mantra-identifiability`'s).",
+      "oneOf": [
+        {
+          "const": "laplace_expected_score_information",
+          "description": "The Laplace expected score information over every free coordinate (single-level plans).",
+          "type": "string"
+        },
+        {
+          "const": "latent_zero_expected_fim",
+          "description": "The fixed-effect expected information at the zero latent vector (occasion- and\ngroup-aware plans): the treatment, period and sequence effects' information, not the\nvariance components'.",
+          "type": "string"
+        }
+      ]
+    },
+    "SelectionRule": {
+      "oneOf": [
+        {
+          "const": "report_only",
+          "description": "The surface only.",
+          "type": "string"
+        },
+        {
+          "const": "minimum_total_subjects",
+          "description": "The adequate candidate with the fewest subjects (then fewest samples).",
+          "type": "string"
+        },
+        {
+          "const": "minimum_total_samples",
+          "description": "The adequate candidate with the fewest samples in total (then fewest subjects).",
+          "type": "string"
+        }
+      ]
+    },
+    "SequenceLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "order": {
+          "description": "The formulation of the first and second period.",
+          "items": {
+            "$ref": "#/$defs/Formulation"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "order"
+      ],
+      "type": "object"
+    },
+    "SequenceRole": {
+      "additionalProperties": false,
+      "description": "The sequence covariate: a time-invariant numeric covariate, each level with its order of\nformulations, and the level the counterfactuals hold it at.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "$ref": "#/$defs/SequenceLevel"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "SimulationTarget": {
+      "description": "Which population the GMR is of.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One virtual subject with every random effect at zero: the typical-subject ratio, never a\npopulation GMR.",
+          "properties": {
+            "kind": {
+              "const": "typical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`virtual_subjects` virtual subjects per parameter draw, their effects drawn from the\ndraw's own covariance tiers.",
+          "properties": {
+            "kind": {
+              "const": "population",
+              "type": "string"
+            },
+            "virtual_subjects": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "virtual_subjects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirAdaptation": {
+      "oneOf": [
+        {
+          "description": "Every iteration reuses the initial proposal (times any inflation state).",
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Next proposal: normal in natural space centred at the fixed fitted point with covariance\nequal to the normalized-weight second moment of all evaluated candidates about that point,\n`sum_i w_i (x_i - x_hat)(x_i - x_hat)^T`. Uses every evaluated candidate's weight (failed\ncandidates carry weight zero) and never moves the fitted mode or the dOFV reference.",
+          "properties": {
+            "kind": {
+              "const": "weighted_second_moment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Compatibility policy: Box-Cox transforms fitted from the resampled vectors, normal in\nBox-Cox space centred at the transformed fitted point, covariance the plain sample\ncovariance of the resampled vectors in that space, optionally with pairwise correlations\ncapped.",
+          "properties": {
+            "correlation_cap": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "resample_box_cox",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirFirstProposalPolicy": {
+      "oneOf": [
+        {
+          "description": "Use the first proposal as built; an under-dispersed one is diagnosed and reported, and\nmakes the result unqualified.",
+          "properties": {
+            "kind": {
+              "const": "accept",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Screen the first iteration's proposal before accepting it: while its dOFV curve is\nsignificantly below chi-square (under-dispersed), widen its variance by\n`max(D / mean(dOFV), 1.25)` (each step at most `maximum_factor`) and redraw the\niteration's candidates from a fresh stream, up to `maximum_attempts` attempts. Every\nscreened candidate stays in `candidate_counts`; the accepted attempt is iteration 1.",
+          "properties": {
+            "kind": {
+              "const": "screen_and_inflate",
+              "type": "string"
+            },
+            "maximum_attempts": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maximum_factor": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum_attempts",
+            "maximum_factor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirMeasure": {
+      "description": "The measure the importance weights are stated against.",
+      "oneOf": [
+        {
+          "const": "natural",
+          "description": "Lebesgue measure on the natural parameter vector: `w = exp(-dOFV/2) / q_natural`, with the\nBox-Cox Jacobian included in `q_natural` when the proposal is Box-Cox adapted.",
+          "type": "string"
+        },
+        {
+          "const": "declared_coordinate",
+          "description": "Lebesgue measure on the declared coordinates: the natural weight times the coordinate\nJacobian determinant. A sensitivity analysis, not a coordinate-invariant claim.",
+          "type": "string"
+        },
+        {
+          "const": "transformed_space_compatibility",
+          "description": "Compatibility policy: the proposal density in Box-Cox space without the back-transform\nJacobian, as a tool that weights on its transformed scale would. Identical to `natural`\nfor a proposal with no Box-Cox transform.",
+          "type": "string"
+        }
+      ]
+    },
+    "SirProposalSource": {
+      "description": "Where the initial proposal covariance comes from.",
+      "oneOf": [
+        {
+          "const": "fitted_block_covariance",
+          "description": "The conventional source: the inverse of the observed `LaplaceContinuous` Hessian with the\nfixed-effect block kept dense and the residual and Omega coordinates decoupled from every\nother block (their own diagonal information only), pushed to natural scale by the\ncoordinate Jacobian.",
+          "type": "string"
+        },
+        {
+          "const": "full_observed_geometry",
+          "description": "The full dense observed `LaplaceContinuous` Hessian, all cross-block curvature kept.",
+          "type": "string"
+        },
+        {
+          "const": "expected_product_geometry",
+          "description": "The blockwise expected-product information (fixed at eta=0 or conditional Gauss-Newton,\nOmega and residual expected information).",
+          "type": "string"
+        }
+      ]
+    },
+    "SirProposalWidthPolicy": {
+      "oneOf": [
+        {
+          "description": "Never modify the proposal width beyond the requested initial inflation.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "When an iteration's proposal dOFV curve is significantly below chi-square (under-dispersed),\nmultiply the next proposal's covariance by `D / mean(proposal dOFV)`, clamped to\n`[1, maximum_factor]`. Moment heuristic: a Gaussian proposal with covariance `c * Sigma`\nhas mean dOFV `c * D`.",
+          "properties": {
+            "kind": {
+              "const": "inflate_when_under_dispersed",
+              "type": "string"
+            },
+            "maximum_factor": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum_factor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "adaptation": {
+          "$ref": "#/$defs/SirAdaptation",
+          "default": {
+            "kind": "none"
+          }
+        },
+        "d_ofv": {
+          "$ref": "#/$defs/DofvQualificationPolicy",
+          "default": {
+            "alpha": 0.01
+          }
+        },
+        "finite_difference_step": {
+          "default": 0.0001,
+          "format": "double",
+          "type": "number"
+        },
+        "first_proposal": {
+          "$ref": "#/$defs/SirFirstProposalPolicy",
+          "default": {
+            "kind": "accept"
+          }
+        },
+        "initial_inflation": {
+          "$ref": "#/$defs/SirTypeInflation",
+          "default": {
+            "fixed_effect_sd": 1.0,
+            "omega_sd": 1.0,
+            "residual_sd": 1.0
+          },
+          "description": "Per-parameter-type standard-deviation multipliers on the initial proposal."
+        },
+        "initial_variance_inflation": {
+          "default": 1.0,
+          "description": "Multiplier on the initial proposal covariance (1 = none). A proposal-width choice that is\nrecorded, never silently applied.",
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_failure_fraction": {
+          "default": 0.0,
+          "description": "Failed *evaluations* above this fraction of all candidates make the result unqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "measure": {
+          "$ref": "#/$defs/SirMeasure",
+          "default": "natural"
+        },
+        "proposal_source": {
+          "$ref": "#/$defs/SirProposalSource",
+          "default": "fitted_block_covariance"
+        },
+        "proposal_width": {
+          "$ref": "#/$defs/SirProposalWidthPolicy",
+          "default": {
+            "kind": "fixed"
+          }
+        },
+        "quantile_probabilities": {
+          "default": [
+            0.025,
+            0.5,
+            0.975
+          ],
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularizationPolicy",
+          "default": {
+            "initial_relative_ridge": 1e-6,
+            "maximum_attempts": 14,
+            "multiplier": 10.0
+          }
+        },
+        "resampling": {
+          "$ref": "#/$defs/SirResampling",
+          "default": "with_replacement"
+        },
+        "retain_candidates": {
+          "default": true,
+          "description": "Keep every candidate record (including failed ones) in each iteration. Denominators are\nreported either way.",
+          "type": "boolean"
+        },
+        "schedule": {
+          "items": {
+            "$ref": "#/$defs/SirStage"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "seed": {
+          "default": 20260908,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stopping": {
+          "$ref": "#/$defs/SirStopping",
+          "default": {
+            "kind": "schedule_only"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "schedule"
+      ],
+      "type": "object"
+    },
+    "SirResampling": {
+      "oneOf": [
+        {
+          "const": "with_replacement",
+          "description": "Multinomial resampling with replacement: iid draws from the weighted candidate set.",
+          "type": "string"
+        },
+        {
+          "const": "capped_no_replacement",
+          "description": "Compatibility policy: sequential weighted resampling without replacement (PsN\n`cap_resampling`). Requires at least as many positive-weight candidates as resamples.",
+          "type": "string"
+        }
+      ]
+    },
+    "SirStage": {
+      "properties": {
+        "candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resamples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates",
+        "resamples"
+      ],
+      "type": "object"
+    },
+    "SirStopping": {
+      "oneOf": [
+        {
+          "description": "Run every scheduled iteration. The schedule is the whole stopping rule; nothing is called\nconverged.",
+          "properties": {
+            "kind": {
+              "const": "schedule_only",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Stop after the first iteration at or beyond `minimum_iterations` at which the resampled\ndOFV curve has been adequate (at or below chi-square within the DKW allowance) with a\nproposal that is not under-dispersed, for `consecutive` iterations in a row; the schedule\nis the upper bound. Effective sample size plays no part.",
+          "properties": {
+            "consecutive": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "resampled_dofv_adequate",
+              "type": "string"
+            },
+            "minimum_iterations": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "minimum_iterations",
+            "consecutive"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirTypeInflation": {
+      "additionalProperties": false,
+      "description": "Standard-deviation multipliers on the initial proposal by parameter type, applied as\n`S Sigma S` with `S = diag(multiplier)` so correlations are preserved. 1 means no inflation.",
+      "properties": {
+        "fixed_effect_sd": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "omega_sd": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "residual_sd": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "StudyOutcome": {
+      "description": "One study of one arm. (Not `deny_unknown_fields`: serde cannot combine it with the flattened\nstatus; the status itself denies unknown fields.)",
+      "oneOf": [
+        {
+          "description": "The MIE analysis ran; its overall verdict and each metric's.",
+          "properties": {
+            "gate": {
+              "description": "The fit gate's reasons, where it was not met (the verdict is then indeterminate).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "metrics": {
+              "items": {
+                "$ref": "#/$defs/MetricOutcome"
+              },
+              "type": "array"
+            },
+            "status": {
+              "const": "analysed",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/Verdict"
+            }
+          },
+          "required": [
+            "status",
+            "verdict",
+            "metrics"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "simulation_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "fit_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "fit_not_converged",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "uncertainty_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "uncertainty_unqualified",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "analysis_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "candidate": {
+          "type": "string"
+        },
+        "estimates": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "The fitted treatment effects (natural values), where the fit ran.",
+          "type": "object"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "truth": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arm",
+        "candidate",
+        "truth",
+        "replicate"
+      ],
+      "type": "object"
+    },
+    "TiePolicy": {
+      "enum": [
+        "first",
+        "last"
+      ],
+      "type": "string"
+    },
+    "TrajectorySpec": {
+      "description": "Every finite window is closed and explicit. At a dose/reset/infusion boundary, `event_side` is\nrequired by validation when the answer can differ; existing source-record ordering remains\nauthoritative — no simultaneous record is dropped or reordered.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between\nevent boundaries.",
+          "properties": {
+            "end_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *end* reads, when it differs from the\nstart: the usual steady-state window reads `after` the dose at its start and `before`\nthe next dose at its end."
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *start* (and, unless\n`end_event_side` is given, the end) reads."
+            },
+            "kind": {
+              "const": "continuous_prediction",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/Window"
+            }
+          },
+          "required": [
+            "kind",
+            "window"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral\nmust name its interpolation rule. Never labeled as the continuous-trajectory metric.",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "sampled_prediction",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The *observable* estimand (issue #64, residual unexplained variability): at the explicit\nschedule each value is drawn through the target endpoint's own compiled error model — the\nsampler `mantra simulate` uses — and the sampled reducers then run on the noisy samples.\nA distinct estimand from the residual-free `sampled_prediction` of the same schedule. Needs\na `seed`; noise uses its own keyed stream, so enabling it never shifts latent draws.",
+          "properties": {
+            "censoring": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObservationCensoring"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "observed_outcome",
+              "type": "string"
+            },
+            "noise_draws": {
+              "description": "Residual-noise draws per (parameter draw, subject, variability draw).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "description": "Required: the stream key of the noise draws.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation",
+            "noise_draws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TruthRole": {
+      "description": "What a truth is for.",
+      "oneOf": [
+        {
+          "const": "null_lower",
+          "description": "A truth at the lower equivalence limit: a BE pass is a type-I error.",
+          "type": "string"
+        },
+        {
+          "const": "null_upper",
+          "description": "A truth at the upper equivalence limit.",
+          "type": "string"
+        },
+        {
+          "const": "alternative",
+          "description": "A bioequivalent truth: a BE pass is power.",
+          "type": "string"
+        }
+      ]
+    },
+    "TruthSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The data-generating package, a path beside the request.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/TruthRole"
+        },
+        "true_gmr": {
+          "description": "The truth's GMR of every primary metric, as the caller declares it (exact where the\nformulations differ in bioavailability alone).",
+          "format": "double",
+          "type": "number"
+        },
+        "weight": {
+          "default": 1.0,
+          "description": "Its weight in a weighted summary; every scenario is also reported alone.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "model",
+        "role",
+        "true_gmr"
+      ],
+      "type": "object"
+    },
+    "TypeOneErrorGate": {
+      "additionalProperties": false,
+      "properties": {
+        "calibrated": {
+          "description": "The observed rate lies in the region (calibrated, neither inflated nor deflated).",
+          "type": "boolean"
+        },
+        "interval": {
+          "$ref": "#/$defs/RateInterval"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Controlled: the observed rate is not above the region."
+        },
+        "rate": {
+          "format": "double",
+          "type": "number"
+        },
+        "region": {
+          "description": "The binomial prediction region of the nominal rate at this many studies.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "truth": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "truth",
+        "rate",
+        "interval",
+        "region",
+        "calibrated",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "A decision.",
+      "enum": [
+        "pass",
+        "fail",
+        "indeterminate"
+      ],
+      "type": "string"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.mie-bioequivalence-design-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assessments": {
+      "items": {
+        "$ref": "#/$defs/CandidateAssessment"
+      },
+      "type": "array"
+    },
+    "characteristics": {
+      "items": {
+        "$ref": "#/$defs/OperatingCharacteristic"
+      },
+      "type": "array"
+    },
+    "coupling": {
+      "description": "How the studies of different candidates, truths and arms share random numbers.",
+      "type": "string"
+    },
+    "identifiability": {
+      "items": {
+        "$ref": "#/$defs/CandidateScreen"
+      },
+      "type": "array"
+    },
+    "inputs": {
+      "$ref": "#/$defs/DesignInputs"
+    },
+    "non_claims": {
+      "type": "string"
+    },
+    "outcomes": {
+      "items": {
+        "$ref": "#/$defs/StudyOutcome"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/MieBeDesignRequest"
+    },
+    "schema_version": {
+      "const": "mantra.mie-bioequivalence-design-report/v1alpha1"
+    },
+    "selections": {
+      "items": {
+        "$ref": "#/$defs/ArmSelection"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "non_claims",
+    "request",
+    "inputs",
+    "coupling",
+    "characteristics",
+    "assessments",
+    "selections",
+    "outcomes"
+  ],
+  "title": "MANTRA MIE bioequivalence design report",
+  "type": "object"
+}

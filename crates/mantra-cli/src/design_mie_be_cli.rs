@@ -1,0 +1,64 @@
+//! `mantra design-mie-be` (issue #237, `docs/mie-bioequivalence.md`): the prospective evaluation of
+//! candidate 2x2 crossover designs for the MIE bioequivalence procedure. Every path the request
+//! names (truths, design template, counterfactual template) is read beside the request.
+
+use super::{load_events, read_json, Ctx};
+use anyhow::{Context, Result};
+use mantra_api::design::mie_be::{
+    evaluate_design, CheckpointFile, DesignRun, MieBeDesignRequest, NoStore, OutcomeStore,
+};
+use mantra_api::model;
+use std::path::Path;
+
+pub(crate) fn run(
+    ctx: &Ctx<'_>,
+    policy: &model::RuntimePolicy,
+    source: &Path,
+    request_path: &Path,
+    checkpoint: Option<&Path>,
+    output: Option<&Path>,
+) -> Result<()> {
+    let request: MieBeDesignRequest = read_json(request_path)?;
+    request.validate().map_err(anyhow::Error::msg)?;
+    let beside = request_path.parent().unwrap_or_else(|| Path::new("."));
+    let analysis = model::load_model_package(&std::fs::read(source)?)
+        .map_err(anyhow::Error::msg)?
+        .package;
+    let design_template = load_events(&beside.join(&request.design_template))?.document;
+    let scenario = load_events(&beside.join(&request.analysis.scenario))?.document;
+    let truths = request
+        .truths
+        .iter()
+        .map(|truth| -> Result<_> {
+            let path = beside.join(&truth.model);
+            let bytes = std::fs::read(&path)
+                .with_context(|| format!("truth `{}`: {}", truth.id, path.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            Ok((truth.clone(), package))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let file;
+    let store: &dyn OutcomeStore = match checkpoint {
+        Some(path) => {
+            file = CheckpointFile::open(path).map_err(anyhow::Error::msg)?;
+            &file
+        }
+        None => &NoStore,
+    };
+    let report = {
+        let _phase = ctx.progress.phase("MIE bioequivalence design");
+        evaluate_design(&DesignRun {
+            analysis: &analysis,
+            design_template: &design_template,
+            scenario: &scenario,
+            truths: &truths,
+            request: &request,
+            policy,
+            store,
+        })
+        .map_err(anyhow::Error::msg)?
+    };
+    ctx.write_json(&report, output)
+}

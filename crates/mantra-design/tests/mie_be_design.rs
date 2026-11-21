@@ -1,0 +1,212 @@
+//! Issue #237: the MIE design evaluator on the crossover analogue's smoke request (two
+//! candidates, a null and an alternative truth, three studies each, the geometric arm).
+//!
+//! A study's outcome must be what the observed-study analysis gives the same simulated data (the
+//! evaluator calls that analysis, never a proxy); every study stays in its denominator; the report
+//! is bitwise the same on one and four threads, and a run resumed from a partial checkpoint
+//! reports exactly what a fresh run does.
+
+use mantra_data::{load_event_document, CanonicalEventDocument};
+use mantra_design::mie_be::{
+    evaluate_design, materialize, simulate_study, CheckpointFile, DesignRun, MieBeDesignReport,
+    MieBeDesignRequest, NoStore, OutcomeStore, StudyStatus,
+};
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+
+const FIXTURES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../validation/mie_bioequivalence/fixtures"
+);
+
+fn read(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{FIXTURES}/{name}")).unwrap()
+}
+
+fn package(name: &str) -> ModelPackage {
+    load_model_package(&read(name)).unwrap().package
+}
+
+fn events(name: &str) -> CanonicalEventDocument {
+    load_event_document(&read(name)).unwrap().document
+}
+
+struct Inputs {
+    analysis: ModelPackage,
+    template: CanonicalEventDocument,
+    scenario: CanonicalEventDocument,
+    truths: Vec<(mantra_design::mie_be::request::TruthSpec, ModelPackage)>,
+    request: MieBeDesignRequest,
+}
+
+/// The smoke request cut to `candidates` candidates and `replicates` studies, so each test stays
+/// within the per-change gate's budget.
+fn inputs_cut(candidates: usize, replicates: usize) -> Inputs {
+    let mut request: MieBeDesignRequest =
+        serde_json::from_slice(&read("design_smoke.request.json")).unwrap();
+    request.candidates.truncate(candidates);
+    request.replicates = replicates;
+    if let Some(screen) = request.identifiability.as_mut() {
+        screen.virtual_subjects = 40;
+    }
+    Inputs {
+        analysis: package("analysis.model.json"),
+        template: events(&request.design_template),
+        scenario: events(&request.analysis.scenario),
+        truths: request
+            .truths
+            .iter()
+            .map(|truth| (truth.clone(), package(&truth.model)))
+            .collect(),
+        request,
+    }
+}
+
+fn evaluate(inputs: &Inputs, threads: usize, store: &dyn OutcomeStore) -> MieBeDesignReport {
+    evaluate_design(&DesignRun {
+        analysis: &inputs.analysis,
+        design_template: &inputs.template,
+        scenario: &inputs.scenario,
+        truths: &inputs.truths,
+        request: &inputs.request,
+        policy: &RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        },
+        store,
+    })
+    .unwrap()
+}
+
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn every_study_is_in_its_denominator_and_the_report_is_thread_invariant() {
+    let inputs = inputs_cut(2, 1);
+    let report = evaluate(&inputs, 1, &NoStore);
+    assert_eq!(
+        report.outcomes.len(),
+        2 * 2,
+        "candidates x truths x replicates"
+    );
+    for characteristic in &report.characteristics {
+        assert_eq!(characteristic.studies, 1);
+        let counted: usize = characteristic.status_counts.values().sum();
+        assert_eq!(counted, 1);
+    }
+    assert_eq!(report.assessments.len(), 2);
+    assert_eq!(report.selections.len(), 1);
+    assert_eq!(report.identifiability.len(), 4);
+    let again = evaluate(&inputs, 4, &NoStore);
+    assert!(
+        serde_json::to_vec(&report).unwrap() == serde_json::to_vec(&again).unwrap(),
+        "one and four threads"
+    );
+}
+
+#[test]
+fn a_study_s_outcome_is_the_observed_study_analysis_of_its_data() {
+    let mut inputs = inputs_cut(1, 1);
+    inputs.request.identifiability = None;
+    let report = evaluate(&inputs, 1, &NoStore);
+    let request = &inputs.request;
+    let candidate = &request.candidates[0];
+    let (truth, truth_package) = &inputs.truths[1];
+    let population = mantra_data::compile_event_document(
+        &materialize(&inputs.template, candidate, &request.analysis.mie).unwrap(),
+    )
+    .unwrap();
+    let truth_plan = mantra_fit::compile_with_held(truth_package, None, &population).unwrap();
+    let policy = RuntimePolicy::default();
+    let data = simulate_study(
+        &truth_plan,
+        &truth_package.semantic_hash().unwrap(),
+        &population,
+        request.seed,
+        0,
+        request.replicates,
+        &policy,
+    )
+    .unwrap();
+    let plan =
+        mantra_fit::compile_with_held(&inputs.analysis, request.analysis.held.as_ref(), &data)
+            .unwrap();
+    let mut fit = mantra_fit::fit_any(
+        request.analysis.optimizer,
+        &plan,
+        &data,
+        &policy,
+        &mantra_fit::FitConfig {
+            max_iterations: request.analysis.max_iterations,
+            ..mantra_fit::FitConfig::default()
+        },
+        &mantra_fit::LatentStructureSettings::default(),
+    )
+    .unwrap();
+    let uncertainty =
+        mantra_fit::AnyUncertaintyRequest::parse(fit.latent_structure(), None, Some(100), false)
+            .unwrap();
+    assert!(mantra_fit::record_uncertainty_for(
+        &inputs.analysis,
+        &mut fit,
+        &data,
+        &policy,
+        &uncertainty
+    )
+    .is_none());
+    let ensemble = mantra_fit::UncertaintyEnsemble::from_fit(
+        &inputs.analysis,
+        &fit,
+        &data,
+        mantra_fit::UncertaintySource::Recorded,
+        false,
+    )
+    .unwrap();
+    let direct = mantra_evidence::mie_be::analyse(&mantra_evidence::mie_be::MieBeInputs {
+        package: &inputs.analysis,
+        study: &data,
+        fit: &fit,
+        ensemble: &ensemble,
+        scenario: &inputs.scenario,
+        request: &request.analysis.mie,
+        policy: &policy,
+    })
+    .unwrap();
+    let outcome = report
+        .outcomes
+        .iter()
+        .find(|o| o.candidate == candidate.id && o.truth == truth.id && o.replicate == 0)
+        .unwrap();
+    let StudyStatus::Analysed {
+        verdict, metrics, ..
+    } = &outcome.status
+    else {
+        panic!("the study was analysed: {:?}", outcome.status)
+    };
+    assert_eq!(*verdict, direct.decision.verdict);
+    for (metric, decision) in metrics.iter().zip(&direct.metrics) {
+        assert_eq!(metric.lower, decision.lower);
+        assert_eq!(metric.upper, decision.upper);
+    }
+}
+
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn a_resumed_evaluation_reports_what_a_fresh_one_does() {
+    let inputs = inputs_cut(1, 2);
+    let fresh = evaluate(&inputs, 2, &NoStore);
+    let dir = std::env::temp_dir().join(format!("mantra-mie-design-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("checkpoint.ndjson");
+    {
+        let store = CheckpointFile::open(&path).unwrap();
+        evaluate(&inputs, 2, &store);
+    }
+    // Keep the first two outcomes only, as an interrupted run would have.
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text.lines().count(), 4);
+    let kept: Vec<&str> = text.lines().take(2).collect();
+    std::fs::write(&path, kept.join("\n") + "\n").unwrap();
+    let store = CheckpointFile::open(&path).unwrap();
+    let resumed = evaluate(&inputs, 2, &store);
+    assert!(serde_json::to_vec(&fresh).unwrap() == serde_json::to_vec(&resumed).unwrap());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

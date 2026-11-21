@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 mod benchmark_fit_cli;
 mod causal_er_cli;
 pub mod decomposition_cli;
+mod design_mie_be_cli;
 pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
@@ -182,6 +183,7 @@ impl Command {
             Command::NcaCheck { output, .. } => ("nca-check", output.is_none()),
             Command::CausalEr { output, .. } => ("causal-er", output.is_none()),
             Command::MieBe { output, .. } => ("mie-be", output.is_none()),
+            Command::DesignMieBe { output, .. } => ("design-mie-be", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
@@ -1168,6 +1170,28 @@ enum Command {
         bundle: Option<PathBuf>,
         #[arg(long)]
         overwrite: bool,
+    },
+    /// Prospective MIE bioequivalence design evaluation (issue #237, `docs/mie-bioequivalence.md`):
+    /// each candidate 2x2 crossover (subjects per sequence, sampling schedule) simulated under each
+    /// declared truth, every study fitted by the frozen analysis model and analysed by the same MIE
+    /// kernel `mie-be` runs, under each declared uncertainty-provider arm separately; unconditional
+    /// type-I error and power with Clopper-Pearson intervals, failure rates, coverage and interval
+    /// width, the declared gates and a selection among the evaluated candidates. `MODEL` is the
+    /// analysis package; the request names the truths and templates beside it. Model-based design
+    /// evidence only.
+    DesignMieBe {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        /// The `mantra.mie-bioequivalence-design-request/v1alpha1`.
+        request: PathBuf,
+        /// An append-only NDJSON of every study's outcome: a run given an existing one reads the
+        /// outcomes it holds instead of recomputing them, and reports exactly what a fresh run
+        /// would.
+        #[arg(long)]
+        checkpoint: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
     },
     /// Parameter-space surface exploration (issue #65, stages 1-2): 1D/2D endpoint-inclusive slices,
     /// scrambled-Sobol' designs over up to 10 axes, and nuisance profiles of the observed-data `LaplaceContinuous` objective, from a versioned
@@ -2825,6 +2849,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "mie-bioequivalence-design-request.schema.json",
+            contract_schema::<mantra_api::design::mie_be::MieBeDesignRequest>(
+                mantra_api::design::mie_be::MIE_BE_DESIGN_REQUEST_SCHEMA,
+                "MANTRA MIE bioequivalence design request",
+            )?,
+        ),
+        (
+            "mie-bioequivalence-design-report.schema.json",
+            contract_schema::<mantra_api::design::mie_be::MieBeDesignReport>(
+                mantra_api::design::mie_be::MIE_BE_DESIGN_REPORT_SCHEMA,
+                "MANTRA MIE bioequivalence design report",
+            )?,
+        ),
+        (
             "fit-benchmark-request.schema.json",
             contract_schema::<benchmark::FitBenchmarkRequest>(
                 benchmark::FIT_BENCHMARK_REQUEST_SCHEMA,
@@ -3731,7 +3769,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 98] = [
+        let cases: [(&str, &[&str]); 99] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4016,6 +4054,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/mie_bioequivalence/fixtures/population_independent.mie-request.json",
                     "validation/mie_bioequivalence/fixtures/population_zero.mie-request.json",
                 ],
+            ),
+            (
+                "mie-bioequivalence-design-request.schema.json",
+                &["validation/mie_bioequivalence/fixtures/design_smoke.request.json"],
             ),
             (
                 "mie-bioequivalence-report.schema.json",
@@ -7527,6 +7569,26 @@ fn run(
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::DesignMieBe {
+            runtime,
+            model: source,
+            request,
+            checkpoint,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            design_mie_be_cli::run(
+                ctx,
+                &policy,
+                &source,
+                &request,
+                checkpoint.as_deref(),
+                output.as_deref(),
+            )?;
         }
         Command::MieBe {
             runtime,
