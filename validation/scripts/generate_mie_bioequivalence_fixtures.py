@@ -344,6 +344,16 @@ def main(root):
         replicates=3,
         arms=[{"id": "geometric", "provider": {"kind": "geometric", "draws": 100}}],
     ))
+    # One study of one candidate and truth: the R/CLI parity case of `design-mie-be`.
+    parity = design_request(
+        candidates=[{"id": "n12_rich", "subjects_per_sequence": [6, 6], "schedule": RICH}],
+        truths=[{"id": "low_090", "model": "truth_low_090.model.json", "role": "alternative",
+                 "true_gmr": 0.9}],
+        replicates=1,
+        arms=[{"id": "geometric", "provider": {"kind": "geometric", "draws": 50}}],
+    )
+    del parity["identifiability"]
+    write(base / "design_parity.request.json", parity)
     write(base / "typical.mie-request.json", mie_request({"kind": "typical"}))
     for pairing in ("zero", "shared", "independent"):
         write(base / f"population_{pairing}.mie-request.json",

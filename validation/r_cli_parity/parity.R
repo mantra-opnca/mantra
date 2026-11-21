@@ -562,6 +562,27 @@ parity_cases <- function() {
       function(out) c("benchmark-fit", simple_model, simple_events,
         "validation/benchmark_fit/fixtures/actual.request.json"),
       volatile = "(seconds$|^(min|q1|median|q3|max)$|^speedup_vs_one_thread$|^parallel_efficiency$)"),
+    # Issue #237: the MIE bioequivalence report of the committed crossover fit (typical target); the
+    # report records the thread count it ran on.
+    case("mie-be", "mie-be",
+      function(out) mantra::mantra_mie_be("validation/mie_bioequivalence/fixtures/analysis.model.json",
+        "validation/mie_bioequivalence/fixtures/study_n24_rich.events.json",
+        "validation/mie_bioequivalence/fixtures/typical.mie-request.json",
+        fit = "validation/mie_bioequivalence/fixtures/study_n24_rich.fit.json",
+        scenario = "validation/mie_bioequivalence/fixtures/scenario.events.json"),
+      function(out) c("mie-be", "validation/mie_bioequivalence/fixtures/analysis.model.json",
+        "validation/mie_bioequivalence/fixtures/study_n24_rich.events.json",
+        "validation/mie_bioequivalence/fixtures/typical.mie-request.json",
+        "--fit", "validation/mie_bioequivalence/fixtures/study_n24_rich.fit.json",
+        "--scenario", "validation/mie_bioequivalence/fixtures/scenario.events.json"),
+      volatile = "^threads$"),
+    # Issue #237: one study of the MIE design evaluator (one candidate, truth and replicate).
+    case("design-mie-be", "design-mie-be",
+      function(out) mantra::mantra_design_mie_be(
+        "validation/mie_bioequivalence/fixtures/analysis.model.json",
+        "validation/mie_bioequivalence/fixtures/design_parity.request.json"),
+      function(out) c("design-mie-be", "validation/mie_bioequivalence/fixtures/analysis.model.json",
+        "validation/mie_bioequivalence/fixtures/design_parity.request.json")),
     # Issue #281: the causal exposure-response report on the committed dose-mediated fixture and its
     # popPK fit; every field is compared as it is (the analysis is thread-invariant).
     case("causal-er", "causal-er",
