@@ -3048,7 +3048,7 @@ PFIM; issue #49)",
         ),
         (
             "sir-report.schema.json",
-            contract_schema::<fit::SirReport>(
+            contract_schema::<fit::AnySirReport>(
                 fit::SIR_REPORT_SCHEMA,
                 "MANTRA iterative SIR uncertainty report with candidate-level failure accounting",
             )?,
@@ -7640,7 +7640,8 @@ fn run(
             let (package, population) = ctx.load(&source, &events)?;
             let population = ctx.recorded_exclusion(&package, &fit_result, population)?;
             let _phase = ctx.progress.phase("sir");
-            let fitted: fit::FitResult = read_fit_result(&fit_result)?;
+            // Issue #237: a single-level or an occasion-level fit.
+            let fitted = read_any_fit_result(&fit_result)?;
             let request_document: fit::SirRequest = request
                 .as_deref()
                 .map(read_json)
@@ -7653,7 +7654,7 @@ fn run(
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let report = fit::estimate_sir_uncertainty(
+            let report = fit::estimate_sir_uncertainty_for(
                 &package,
                 &fitted,
                 &population,
@@ -7663,13 +7664,14 @@ fn run(
             .map_err(anyhow::Error::msg)?;
             ctx.progress.failures(
                 "failed_candidates",
-                report.candidate_counts.evaluation_failed,
+                report.candidate_counts().evaluation_failed,
             );
+            let uncertainty = report.uncertainty();
             if let Some(path) = uncertainty_output.as_deref() {
-                ctx.write_json(&report.uncertainty, Some(path))?;
+                ctx.write_json(&uncertainty, Some(path))?;
             }
             if let Some(ref bundle_dir) = bundle {
-                let status = if report.uncertainty.qualification.qualified {
+                let status = if report.qualified() {
                     bundle::RunBundleStatus::Success
                 } else {
                     bundle::RunBundleStatus::Partial
@@ -7687,7 +7689,12 @@ fn run(
                     "estimates",
                     "estimates.json",
                     bundle::FIT_ESTIMATES_KIND,
-                    serde_json::to_vec_pretty(&fitted)?,
+                    match &fitted {
+                        fit::AnyFitResult::SingleLevel(single) => {
+                            serde_json::to_vec_pretty(single)?
+                        }
+                        other => serde_json::to_vec_pretty(other)?,
+                    },
                 )
                 .with_artifact(
                     "sir-request",
@@ -7705,12 +7712,12 @@ fn run(
                     "parameter-uncertainty",
                     "parameter-uncertainty.json",
                     "parameter_uncertainty_report",
-                    serde_json::to_vec_pretty(&report.uncertainty)?,
+                    serde_json::to_vec_pretty(&uncertainty)?,
                 )
                 .with_counts(
-                    report.diagnostics.len(),
-                    report.candidate_counts.evaluation_failed
-                        + report.candidate_counts.outside_declared_domain,
+                    report.diagnostics().len(),
+                    report.candidate_counts().evaluation_failed
+                        + report.candidate_counts().outside_declared_domain,
                 );
                 let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {

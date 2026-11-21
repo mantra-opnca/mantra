@@ -19,7 +19,6 @@ use mantra_engine::{
     solve_cholesky_transpose_back_substitution, KeyedRng, SimulationConfig, SimulationReport,
 };
 use mantra_information::population_observed_hessian_decomposition;
-use mantra_manifolds::CovarianceChart;
 use mantra_model::MarginalApproximation;
 use mantra_model::{cholesky, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, Status};
@@ -68,26 +67,14 @@ pub struct UncertaintySimulationReport {
     pub simulation: SimulationReport,
 }
 
+/// One single-level draw applied to `base` by the chart the single-level provider read it in
+/// (issue #237: the ensemble's applier, which also places held, FREM, Pi, Rho and mixture-weight
+/// coordinates; for an eta-only plan the same point as before).
 fn apply_uncertainty_coordinates(
     base: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
-    let fixed_count = base.fixed_log_coordinates().len();
-    let residual_count = base.residual_log_coordinates().len();
-    let omega_count = base.omega_coordinate_dimension();
-    if coordinates.len() != fixed_count + residual_count + omega_count {
-        return Err(MantraError::Validation(format!(
-            "uncertainty draw coordinate dimension mismatch: expected {}, got {}",
-            fixed_count + residual_count + omega_count,
-            coordinates.len()
-        )));
-    }
-    let with_fixed = base.with_fixed_log_coordinates(&coordinates[..fixed_count])?;
-    let with_residual = with_fixed
-        .with_residual_log_coordinates(&coordinates[fixed_count..fixed_count + residual_count])?;
-    // On Omega's free chart, as the count above is (issue #34: a declared structure's zeros are
-    // not coordinates).
-    with_residual.with_free_omega_coordinates(&coordinates[fixed_count + residual_count..])
+    crate::uncertainty_ensemble::apply_draw(crate::LatentStructure::SingleLevel, base, coordinates)
 }
 
 /// The outer parameter-draw axis of a derived-metrics `parameter_uncertainty` request (issue #64

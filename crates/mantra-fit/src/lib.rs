@@ -76,6 +76,11 @@ pub mod saddle_audit;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod sir;
+pub mod uncertainty_ensemble;
+pub use uncertainty_ensemble::{
+    joint_chart_coordinates, DrawWeights, EnsembleMember, EnsembleProvenance, StatisticalTarget,
+    UncertaintyEnsemble, UncertaintySource,
+};
 pub mod stage;
 mod stopping_policy;
 mod structured_line_search;
@@ -164,19 +169,21 @@ pub use simulate_uncertainty::{
     UncertaintySimulationSource, PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
 };
 pub use sir::{
-    estimate_sir_uncertainty, SirAdaptation, SirCandidate, SirCandidateCounts,
-    SirCandidateDisposition, SirFirstProposalPolicy, SirIteration, SirMeasure, SirProposalSource,
-    SirProposalWidthPolicy, SirReport, SirRequest, SirResampling, SirScreeningAttempt, SirStage,
-    SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
+    estimate_occasion_sir_uncertainty, estimate_sir_uncertainty, estimate_sir_uncertainty_for,
+    AnySirReport, AnySirUncertainty, OccasionSirReport, SirAdaptation, SirCandidate,
+    SirCandidateCounts, SirCandidateDisposition, SirFirstProposalPolicy, SirIteration, SirMeasure,
+    SirProposalSource, SirProposalWidthPolicy, SirReport, SirRequest, SirResampling,
+    SirScreeningAttempt, SirStage, SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA,
+    SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{
-    check_uncertainty_request_before_fit, compile_fitted_plan, estimate_parameter_uncertainty,
-    fitted_output_trace, record_parameter_uncertainty, DofvQualification, DofvQualificationPolicy,
-    DrawConstruction, DrawCounts, DrawQualification, FitQualification, MatrixSummary,
-    MetricOperator, MetricRegularizationPolicy, ParameterChart, ParameterSummary,
-    ParameterUncertaintyReport, ParameterUncertaintyRequest, QuantileValue, ScaleSummary,
-    UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider,
-    UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+    check_uncertainty_request_before_fit, compile_fitted_plan, compile_with_held,
+    estimate_parameter_uncertainty, fitted_output_trace, record_parameter_uncertainty,
+    DofvQualification, DofvQualificationPolicy, DrawConstruction, DrawCounts, DrawQualification,
+    FitQualification, MatrixSummary, MetricOperator, MetricRegularizationPolicy, ParameterChart,
+    ParameterSummary, ParameterUncertaintyReport, ParameterUncertaintyRequest, QuantileValue,
+    ScaleSummary, UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance,
+    UncertaintyProvider, UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
     PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 

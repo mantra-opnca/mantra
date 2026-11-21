@@ -214,10 +214,6 @@ impl<'a> GroupChainMetricField<'a> {
 
     /// The block layout of [`Self::coordinates`]: one covariance block per tier of the chain,
     /// residual last. Theta order is `group_chain_theta_coordinates`'s, residual second.
-    fn layout(&self) -> Result<CoordinateLayout> {
-        group_chain_layout(self.model)
-    }
-
     pub fn parameter_names(&self) -> Vec<String> {
         let mut names = crate::geometric_uncertainty::free_fixed_and_omega_names(self.model);
         for tier_index in 0..self.model.group_chain.len() {
@@ -293,26 +289,7 @@ impl<'a> GroupChainMetricField<'a> {
     }
 
     pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        let expected = self.layout()?.dimension();
-        if coordinates.len() != expected {
-            return Err(MantraError::Validation(format!(
-                "group-chain metric coordinate dimension mismatch: expected {expected}, got {}",
-                coordinates.len()
-            )));
-        }
-        let layout = self.layout()?;
-        let block = |kind| &coordinates[layout.range(kind)];
-        let mut candidate = self
-            .model
-            .with_fixed_log_coordinates(block(ParameterBlockKind::Fixed))?
-            .with_free_omega_coordinates(block(ParameterBlockKind::Omega))?;
-        for tier_index in 0..self.model.group_chain.len() {
-            candidate = candidate.with_free_group_coordinates(
-                tier_index,
-                block(ParameterBlockKind::GroupSigma { tier: tier_index }),
-            )?;
-        }
-        candidate.with_free_residual_log_coordinates(block(ParameterBlockKind::Residual))
+        apply_group_chain_coordinates(self.model, coordinates)
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
@@ -904,4 +881,32 @@ pub(crate) fn group_chain_layout(model: &ExecutableModelPlan) -> Result<Coordina
     ];
     theta.extend((0..model.group_chain.len()).map(|tier| ParameterBlockKind::GroupSigma { tier }));
     CoordinateLayout::new(&chart, &theta)
+}
+
+/// A group-chain chart point applied to `model` (its layout's blocks: fixed, Omega, each tier's
+/// Sigma, residual): the field's own application, shared with the uncertainty ensemble (issue
+/// #237).
+pub(crate) fn apply_group_chain_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<ExecutableModelPlan> {
+    let layout = group_chain_layout(model)?;
+    let expected = layout.dimension();
+    if coordinates.len() != expected {
+        return Err(MantraError::Validation(format!(
+            "group-chain metric coordinate dimension mismatch: expected {expected}, got {}",
+            coordinates.len()
+        )));
+    }
+    let block = |kind| &coordinates[layout.range(kind)];
+    let mut candidate = model
+        .with_fixed_log_coordinates(block(ParameterBlockKind::Fixed))?
+        .with_free_omega_coordinates(block(ParameterBlockKind::Omega))?;
+    for tier_index in 0..model.group_chain.len() {
+        candidate = candidate.with_free_group_coordinates(
+            tier_index,
+            block(ParameterBlockKind::GroupSigma { tier: tier_index }),
+        )?;
+    }
+    candidate.with_free_residual_log_coordinates(block(ParameterBlockKind::Residual))
 }

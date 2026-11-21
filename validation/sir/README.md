@@ -170,6 +170,31 @@ The SIR request needs `resamples` equal to the replicate count (the same exactly
 provider has). R does the same through `mantra_sir()` then `mantra_sir_uncertainty_report()` then
 `mantra_simulate_uncertainty()`.
 
+## Occasion-level fits and held parameters (issue #237)
+
+`mantra sir` reads a fit of any structure SIR supports (`estimate_sir_uncertainty_for`).
+
+- **Occasion fits:** a fit of an occasion-level plan runs the same algorithm over the occasion-aware
+  field. The proposal is that field's expected block-product information pushed to the natural
+  scale, which is the field's only metric, so a request naming another `proposal_source` is refused
+  by name. Candidates are scored by the occasion-aware `LaplaceContinuous` objective. The resample
+  is reported as an occasion uncertainty report, with Pi among its parameters (`OccasionSirReport`).
+- **Group structures:** refused by name.
+- **Held parameters:** a parameter held at its value (or a structural zero) owns no coordinate and
+  never moves. SIR proposes and weighs over the estimated parameters and puts each constant back,
+  at its fitted value, in every point it reports. An occasion plan needs this because its one
+  subject block is dense, so independent effects are held covariances. A replicated, derived,
+  correlation-held or simplex-reference parameter is still refused.
+- **Unchanged:** a model with nothing held runs exactly as before.
+
+`crates/mantra-fit/tests/uncertainty_ensemble.rs` checks this on the MIE crossover analogue
+(`validation/mie_bioequivalence/fixtures`: 24 subjects, IIV with its covariances held at zero, IOV
+on `F`):
+
+- the resample is bitwise the same on one and four threads (the recorded runtime policy aside);
+- an observed-Hessian proposal is refused by name;
+- every draw becomes a complete plan whose joint chart point, Pi included, is the draw's own.
+
 ## Independent oracle
 
 `validation/scripts/verify_sir_oracle.py` (NumPy/SciPy) re-derives from the retained candidates, sharing

@@ -589,12 +589,14 @@ pub struct SirAsymmetry {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SirProvenance {
+pub struct SirProvenance<P = ExperimentalMetricProvenance> {
     pub proposal_source: SirProposalSource,
     /// Standard-deviation multiplier applied to each natural parameter of the initial proposal
     /// (parameter-type inflation), in natural-parameter order.
     pub initial_parameter_sd_multipliers: Vec<f64>,
-    pub proposal_metric: ExperimentalMetricProvenance,
+    /// The proposal's metric as its structure's field declares it (issue #237: an occasion fit's
+    /// is the occasion-aware field's).
+    pub proposal_metric: P,
     pub effective_relative_ridge: f64,
     pub measure: SirMeasure,
     pub resampling: SirResampling,
@@ -607,12 +609,12 @@ pub struct SirProvenance {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SirReport {
+pub struct SirReport<U = ParameterUncertaintyReport, P = ExperimentalMetricProvenance> {
     pub schema_version: String,
     pub status: Status,
     pub diagnostics: Vec<Diagnostic>,
     pub request: SirRequest,
-    pub provenance: SirProvenance,
+    pub provenance: SirProvenance<P>,
     pub iterations: Vec<SirIteration>,
     pub stopping: SirStoppingReport,
     /// First-proposal screening attempts (empty under `accept`); the last is the accepted one.
@@ -625,11 +627,19 @@ pub struct SirReport {
     /// said of the subjects' mode searches (issue #283). Absent where every search converged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
-    /// The final resample as the provider-neutral report. `counts` describe the resample (every
-    /// draw successful by construction); candidate-level failure accounting is
-    /// `candidate_counts`, and `qualification.draws` applies `maximum_failure_fraction` to it.
-    pub uncertainty: ParameterUncertaintyReport,
+    /// The final resample as the provider-neutral report of the fit's structure (a single-level
+    /// fit's `ParameterUncertaintyReport`, an occasion fit's `OccasionParameterUncertaintyReport`,
+    /// issue #237). `counts` describe the resample (every draw successful by construction);
+    /// candidate-level failure accounting is `candidate_counts`, and `qualification.draws`
+    /// applies `maximum_failure_fraction` to it.
+    pub uncertainty: U,
 }
+
+/// SIR of an occasion-level fit (issue #237): the same algorithm over the occasion-aware field.
+pub type OccasionSirReport = SirReport<
+    crate::occasion_uncertainty::OccasionParameterUncertaintyReport,
+    crate::geometric_uncertainty_occasion::OccasionMetricProvenance,
+>;
 
 struct Proposal {
     transforms: Vec<BoxCoxTransform>,
@@ -804,8 +814,8 @@ fn block_decouple(values: &mut [Vec<f64>], fixed_dimension: usize) {
     }
 }
 
-fn draw_and_evaluate(
-    field: &PopulationMetricField<'_>,
+fn draw_and_evaluate<F: SirField>(
+    field: &F,
     proposal: &Proposal,
     request: &SirRequest,
     base_nll: f64,
@@ -1030,23 +1040,192 @@ pub fn estimate_sir_uncertainty(
             }
         },
     )?;
+    let target = SingleLevelSir {
+        field,
+        fit_qualification: crate::uncertainty::fit_qualification(fit, population),
+        operator,
+        source_model_hash,
+        fitted_model_hash,
+        policy,
+    };
+    run_sir(&target, &metric, effective_ridge, spectrum, policy, request)
+}
+
+/// SIR of an occasion-level fit (issue #237): the proposal is the occasion-aware field's
+/// expected block-product information (the one metric that field has) pushed to the natural
+/// scale, candidates are scored by the occasion-aware `LaplaceContinuous` objective, and the
+/// resample is reported as an occasion uncertainty report. Every other step is the single-level
+/// algorithm's, unchanged.
+pub fn estimate_occasion_sir_uncertainty(
+    package: &ModelPackage,
+    fit: &crate::occasion_fit::OccasionFitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &SirRequest,
+) -> Result<OccasionSirReport> {
+    request.validate()?;
+    if fit.population_prior.is_some() {
+        return Err(MantraError::Validation(
+            "estimate_occasion_sir_uncertainty: the fit is a maximum a posteriori fit under a \
+             population prior; SIR's proposal and its dOFV test are calibrated for a likelihood"
+                .into(),
+        ));
+    }
+    if request.proposal_source != SirProposalSource::ExpectedProductGeometry {
+        return Err(MantraError::Unsupported(
+            "SIR of an occasion-level fit takes its proposal from the occasion-aware expected \
+             block-product information (`proposal_source: expected_product_geometry`); the \
+             occasion field has no observed Laplace Hessian (issue #237)"
+                .into(),
+        ));
+    }
+    let (source_model_hash, fitted_model_hash, model) =
+        crate::uncertainty_pipeline::compile_unheld_fit(
+            package,
+            &fit.model,
+            fit.held.as_ref(),
+            population,
+        )?;
+    if model.occasion_block.is_none() {
+        return Err(MantraError::Validation(
+            "estimate_occasion_sir_uncertainty needs an occasion-level random-effect block".into(),
+        ));
+    }
+    mantra_engine::occasions::validate_rule_against_declarations(
+        &model.occasion_block.as_ref().expect("checked above").rule,
+        &population.declarations,
+    )?;
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+        let RegularizedField {
+            field,
+            metric,
+            ridge: effective_ridge,
+            spectrum,
+            ..
+        } = crate::uncertainty_pipeline::escalate_ridge(
+            &request.regularization,
+            |_| "occasion-aware expected block-product information".into(),
+            |ridge| {
+                crate::geometric_uncertainty_occasion::OccasionMetricField::new(
+                    &model,
+                    population,
+                    policy,
+                    crate::geometric_uncertainty_occasion::OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+                    request.finite_difference_step,
+                    ridge,
+                )
+            },
+        )?;
+        let target = OccasionSir {
+            field,
+            fit_qualification: crate::occasion_uncertainty::occasion_fit_qualification(fit),
+            source_model_hash: source_model_hash.clone(),
+            fitted_model_hash: fitted_model_hash.clone(),
+            policy,
+        };
+        run_sir(&target, &metric, effective_ridge, spectrum, policy, request)
+    })?
+}
+
+/// SIR of a fit of any latent structure SIR supports (issue #237): single-level and
+/// occasion-level fits; every group structure is refused by name.
+pub fn estimate_sir_uncertainty_for(
+    package: &ModelPackage,
+    fit: &crate::AnyFitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &SirRequest,
+) -> Result<AnySirReport> {
+    match fit {
+        crate::AnyFitResult::SingleLevel(fit) => Ok(AnySirReport::SingleLevel(Box::new(
+            estimate_sir_uncertainty(package, fit, population, policy, request)?,
+        ))),
+        crate::AnyFitResult::Occasion(fit) => Ok(AnySirReport::Occasion(Box::new(
+            estimate_occasion_sir_uncertainty(package, fit, population, policy, request)?,
+        ))),
+        crate::AnyFitResult::Group(_)
+        | crate::AnyFitResult::GroupChain(_)
+        | crate::AnyFitResult::GroupOccasion(_) => Err(MantraError::Unsupported(format!(
+            "SIR is defined for single-level and occasion-level fits; this is a fit of {} plans",
+            fit.latent_structure().name()
+        ))),
+    }
+}
+
+/// A SIR report of a single-level or an occasion-level fit (issue #237), serialized as the
+/// report itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum AnySirReport {
+    SingleLevel(Box<SirReport>),
+    Occasion(Box<OccasionSirReport>),
+}
+
+/// The generic part of SIR over one structure's field. A model whose held parameters (or
+/// structural zeros) own no coordinate is sampled over its estimated parameters, the constants
+/// put back in every point it reports (issue #237: an occasion plan's independent effects are
+/// held covariances); a model with none runs the core on its field as it is.
+fn run_sir<F: SirField>(
+    field: &F,
+    metric: &mantra_manifolds::MetricTensor,
+    effective_ridge: f64,
+    spectrum: crate::metric_spectrum::MetricSpectrum,
+    policy: &RuntimePolicy,
+    request: &SirRequest,
+) -> Result<SirReport<F::Report, F::Provenance>> {
+    let parameters = field.sir_parameters()?;
+    if parameters.iter().all(|parameter| parameter.independent) {
+        return run_sir_core(field, metric, effective_ridge, spectrum, policy, request);
+    }
+    if parameters
+        .iter()
+        .any(|parameter| !parameter.independent && !parameter.constant)
+    {
+        return run_sir_core(field, metric, effective_ridge, spectrum, policy, request);
+    }
+    let coordinates = field.coordinates()?;
+    let fitted = field.parameter_point_at(&coordinates)?;
+    let restricted = HeldConstants {
+        inner: field,
+        free: parameters
+            .iter()
+            .enumerate()
+            .filter(|(_, parameter)| parameter.independent)
+            .map(|(index, _)| index)
+            .collect(),
+        fitted,
+    };
+    run_sir_core(
+        &restricted,
+        metric,
+        effective_ridge,
+        spectrum,
+        policy,
+        request,
+    )
+}
+
+/// The core of SIR over the natural parameters `field` reports, every one owning a coordinate.
+fn run_sir_core<F: SirField>(
+    field: &F,
+    metric: &mantra_manifolds::MetricTensor,
+    effective_ridge: f64,
+    spectrum: crate::metric_spectrum::MetricSpectrum,
+    policy: &RuntimePolicy,
+    request: &SirRequest,
+) -> Result<SirReport<F::Report, F::Provenance>> {
     let coordinates = field.coordinates()?;
     let fitted_point = field.parameter_point_at(&coordinates)?;
-    let parameters = field.natural_parameter_descriptors()?;
+    let parameters = field.sir_parameters()?;
     let dimension = coordinates.len();
     if fitted_point.natural_values.len() != dimension
-        || parameters
-            .iter()
-            .any(|descriptor| !matches!(descriptor.derivation, ParameterDerivation::Independent))
+        || parameters.iter().any(|parameter| !parameter.independent)
     {
-        let reference_cell = parameters.iter().any(|descriptor| {
-            matches!(
-                descriptor.derivation,
-                ParameterDerivation::MixtureWeightReference { .. }
-            ) && descriptor.parameter.starts_with("frem_cell_probability")
-        });
+        let reference_cell = parameters
+            .iter()
+            .any(|parameter| parameter.frem_reference_cell);
         return Err(MantraError::Validation(format!(
-            "SIR is not supported for a model with held, covariance-replicated or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate{}",
+            "SIR is not supported for a model with covariance-replicated, derived, correlation-held or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate or be a held constant{}",
             if reference_cell {
                 " (a FREM model's categorical cell probabilities are such a simplex: the reference cell's probability owns no coordinate, issue #302)"
             } else {
@@ -1054,7 +1233,7 @@ pub fn estimate_sir_uncertainty(
             }
         )));
     }
-    let coordinate_covariance = inverse_metric(&metric)?;
+    let coordinate_covariance = inverse_metric(metric)?;
     let initial_covariance =
         delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
     let base = field.laplace_evaluation_at(&coordinates)?;
@@ -1066,12 +1245,10 @@ pub fn estimate_sir_uncertainty(
     let mut unconverged_candidates = 0usize;
     let sd_multipliers: Vec<f64> = parameters
         .iter()
-        .map(|descriptor| match descriptor.kind {
-            NaturalParameterKind::ResidualScale => request.initial_inflation.residual_sd,
-            NaturalParameterKind::OmegaVariance | NaturalParameterKind::OmegaCovariance => {
-                request.initial_inflation.omega_sd
-            }
-            _ => request.initial_inflation.fixed_effect_sd,
+        .map(|parameter| match parameter.inflation {
+            SirInflation::Residual => request.initial_inflation.residual_sd,
+            SirInflation::Omega => request.initial_inflation.omega_sd,
+            SirInflation::FixedEffect => request.initial_inflation.fixed_effect_sd,
         })
         .collect();
     let initial_covariance: Vec<Vec<f64>> = initial_covariance
@@ -1084,7 +1261,7 @@ pub fn estimate_sir_uncertainty(
                 .collect()
         })
         .collect();
-    let parameter_names: Vec<String> = parameters.iter().map(|d| d.parameter.clone()).collect();
+    let parameter_names: Vec<String> = parameters.iter().map(|p| p.name.clone()).collect();
 
     let mut proposal = make_proposal(
         identity_transforms(dimension),
@@ -1137,7 +1314,7 @@ pub fn estimate_sir_uncertainty(
                 normals.len(),
                 |attempt| {
                     draw_and_evaluate(
-                        &field,
+                        field,
                         &proposal,
                         request,
                         base_nll,
@@ -1232,8 +1409,13 @@ pub fn estimate_sir_uncertainty(
             .filter(|item| item.record.disposition == SirCandidateDisposition::EvaluationFailed)
             .count();
         if successes.is_empty() {
+            let first = evaluated
+                .iter()
+                .find_map(|item| item.record.error.as_deref())
+                .map(|error| format!("; the first: {error}"))
+                .unwrap_or_default();
             return Err(MantraError::Numerical(format!(
-                "SIR iteration {} has no successful candidate ({outside} outside the declared domain, {eval_failed} failed evaluations out of {})",
+                "SIR iteration {} has no successful candidate ({outside} outside the declared domain, {eval_failed} failed evaluations out of {}){first}",
                 index + 1,
                 stage.candidates
             )));
@@ -1545,14 +1727,6 @@ pub fn estimate_sir_uncertainty(
     let natural_variance: Vec<f64> = (0..dimension)
         .map(|j| sample_variance(&natural_rows.iter().map(|r| r[j]).collect::<Vec<_>>()))
         .collect();
-    let parameter_summaries = build_parameter_summaries(
-        &parameters,
-        &fitted_point,
-        &final_points,
-        &request.quantile_probabilities,
-        &coordinate_variance,
-        &natural_variance,
-    );
     let low = *request.quantile_probabilities.first().unwrap();
     let high = *request.quantile_probabilities.last().unwrap();
     let asymmetry: Vec<SirAsymmetry> = (0..dimension)
@@ -1573,17 +1747,13 @@ pub fn estimate_sir_uncertainty(
         empirical_matrix_summary(coordinate_names.clone(), &coordinate_rows);
     let empirical_natural = empirical_matrix_summary(parameter_names.clone(), &natural_rows);
 
-    let fit_qualification = crate::uncertainty::fit_qualification(fit, population);
     let failure_fraction = candidate_counts.evaluation_failure_fraction;
     let draw_qualification = DrawQualification {
         failure_fraction,
         maximum_failure_fraction: request.maximum_failure_fraction,
         failure_fraction_adequate: failure_fraction <= request.maximum_failure_fraction,
     };
-    let fit_qualified = fit_qualification.converged
-        && fit_qualification.all_subjects_evaluated
-        && fit_qualification.no_subject_failures
-        && fit_qualification.no_boundary_diagnostics;
+    let fit_qualified = field.fit_qualified();
     let qualified = fit_qualified
         && spectrum.outcome.qualifies()
         && draw_qualification.failure_fraction_adequate
@@ -1685,71 +1855,33 @@ pub fn estimate_sir_uncertainty(
         sampling_streams: "KeyedRng(seed + 10000*iteration, draw, __population__, tangent_standard_normal) for candidate normals; KeyedRng(seed + 500000 + iteration, 0, __population__, sir_resampling[_without_replacement]) for resampling".into(),
         non_claims: "no equivalence with PsN or any NONMEM/FOCEI tool is claimed; failed candidates stay in the denominators".into(),
     };
-    let uncertainty = ParameterUncertaintyReport {
-        schema_version: PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
-        status: if qualified { Status::Ok } else { Status::Warning },
-        diagnostics: diagnostics.clone(),
-        source_model_hash,
-        fitted_model_hash,
-        request: ParameterUncertaintyRequest {
-            schema_version: PARAMETER_UNCERTAINTY_REQUEST_SCHEMA.into(),
-            provider: UncertaintyProvider::Sir,
-            metric_operator: operator,
-            chart: ParameterChart::ModelDeclaredProduct,
-            finite_difference_step: request.finite_difference_step,
-            regularization: request.regularization.clone(),
-            draws: Some(UncertaintyDrawRequest {
-                count: resample_count,
-                seed: request.seed,
-                construction: DrawConstruction::SamplingImportanceResampling,
-                quantile_probabilities: request.quantile_probabilities.clone(),
-                metric_derivative_step: request.finite_difference_step,
-                maximum_failure_fraction: request.maximum_failure_fraction,
-            }),
-            d_ofv: Some(request.d_ofv.clone()),
-        },
-        runtime_policy: policy.clone(),
-        fitted_point,
-        parameters,
-        metric: MetricReport {
-            parameters: coordinate_names,
-            values: metric.values().to_vec(),
-            log_determinant: metric.log_determinant(),
-        },
-        provenance: UncertaintyProvenance {
-            provider: UncertaintyProvider::Sir,
-            metric: proposal_metric,
-            chart: "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky".into(),
-            covariance_approximation: "empirical covariance of the final SIR resample; the initial proposal metric is reported in `metric`".into(),
-            draw_construction: Some(DrawConstruction::SamplingImportanceResampling),
-            draw_approximation: Some("final iteration's importance resample of natural-space candidates; with replacement unless a capped compatibility policy is declared".into()),
-            sampling_stream: Some("KeyedRng(seed + 10000*iteration, candidate, __population__, tangent_standard_normal); KeyedRng(seed + 500000 + iteration, 0, __population__, sir_resampling)".into()),
-            d_ofv_assessment: format!("every successful candidate is evaluated under {} and compared with the fitted objective; the resample's dOFV curve is tested against chi-square", field.objective_label()),
-            effective_relative_ridge: effective_ridge,
-        },
-        counts: DrawCounts {
-            requested: resample_count,
-            evaluated: resample_count,
-            successful: resample_count,
-            failed: 0,
-        },
-        draws,
-        parameter_summaries,
-        coordinate_matrix_summary: empirical_coordinates.clone(),
-        natural_matrix_summary: empirical_natural.clone(),
-        draw_coordinate_matrix_summary: Some(empirical_coordinates),
-        draw_natural_matrix_summary: Some(empirical_natural),
-        qualification: UncertaintyQualification {
-            qualified,
-            fit: fit_qualification,
-            metric: spectrum.outcome,
-            draws: Some(draw_qualification),
-            d_ofv: Some(last.resample_d_ofv.qualification.clone()),
-        },
-        metric_spectrum: spectrum,
-        block_evaluations: block_record.clone(),
-        posterior_local: None,
+    let status = if qualified {
+        Status::Ok
+    } else {
+        Status::Warning
     };
+    let uncertainty = field.build_report(SirReportParts {
+        status,
+        diagnostics: diagnostics.clone(),
+        request,
+        fitted_point,
+        coordinate_names,
+        metric,
+        proposal_metric,
+        effective_ridge,
+        resample_count,
+        draws,
+        final_points: &final_points,
+        coordinate_variance: &coordinate_variance,
+        natural_variance: &natural_variance,
+        empirical_coordinates,
+        empirical_natural,
+        qualified,
+        draw_qualification,
+        d_ofv: last.resample_d_ofv.qualification.clone(),
+        spectrum,
+        block_record: block_record.clone(),
+    })?;
     let iterations_executed = iterations.len();
     let criterion = match request.stopping {
         SirStopping::ScheduleOnly => "requested schedule only".to_string(),
@@ -1762,7 +1894,7 @@ pub fn estimate_sir_uncertainty(
     };
     Ok(SirReport {
         schema_version: SIR_REPORT_SCHEMA.into(),
-        status: uncertainty.status,
+        status,
         diagnostics,
         request: request.clone(),
         provenance: sir_provenance,
@@ -1781,4 +1913,637 @@ pub fn estimate_sir_uncertainty(
         block_evaluations: block_record,
         uncertainty,
     })
+}
+
+/// How a natural parameter's initial proposal is inflated (`SirRequest::initial_inflation`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SirInflation {
+    FixedEffect,
+    Residual,
+    /// A variance or covariance of a random-effect tier (Omega, and on an occasion plan Pi and
+    /// Rho).
+    Omega,
+}
+
+/// What SIR reads of one natural parameter (issue #237: the same of every structure's
+/// descriptor).
+struct SirParameter {
+    name: String,
+    inflation: SirInflation,
+    /// It owns one free coordinate.
+    independent: bool,
+    /// A held value or a structural zero: it owns no coordinate and never moves.
+    constant: bool,
+    /// A FREM cell probability's simplex reference (issue #302), named in the refusal.
+    frem_reference_cell: bool,
+}
+
+/// What the generic SIR core needs of a structure: its field's chart and objective, and how its
+/// resample is reported (issue #237).
+trait SirField: Sync {
+    type Report;
+    type Provenance: Clone;
+    fn coordinates(&self) -> Result<Vec<f64>>;
+    fn coordinates_from_natural_values(&self, natural: &[f64]) -> Result<Vec<f64>>;
+    fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint>;
+    fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation>;
+    fn sir_parameters(&self) -> Result<Vec<SirParameter>>;
+    fn parameter_names(&self) -> Result<Vec<String>>;
+    fn block_kind(&self) -> mantra_information::BlockKind;
+    fn objective_label(&self) -> String;
+    fn provenance(&self) -> Result<Self::Provenance>;
+    /// Whether the fit qualifies its uncertainty (converged, every subject evaluated, no
+    /// failure, no boundary diagnostic, and on an occasion fit every mode converged).
+    fn fit_qualified(&self) -> bool;
+    fn build_report(&self, parts: SirReportParts<'_, Self::Provenance>) -> Result<Self::Report>;
+}
+
+/// The final resample's report, before its structure's types.
+struct SirReportParts<'a, P> {
+    status: Status,
+    diagnostics: Vec<Diagnostic>,
+    request: &'a SirRequest,
+    fitted_point: ParameterPoint,
+    coordinate_names: Vec<String>,
+    metric: &'a mantra_manifolds::MetricTensor,
+    proposal_metric: P,
+    effective_ridge: f64,
+    resample_count: usize,
+    draws: Vec<UncertaintyDraw>,
+    final_points: &'a [ParameterPoint],
+    coordinate_variance: &'a [f64],
+    natural_variance: &'a [f64],
+    empirical_coordinates: crate::uncertainty::MatrixSummary,
+    empirical_natural: crate::uncertainty::MatrixSummary,
+    qualified: bool,
+    draw_qualification: DrawQualification,
+    d_ofv: DofvQualification,
+    spectrum: crate::metric_spectrum::MetricSpectrum,
+    block_record: Option<mantra_information::BlockEvaluationReport>,
+}
+
+impl<P> SirReportParts<'_, P> {
+    fn resample_draw_request(&self) -> UncertaintyDrawRequest {
+        UncertaintyDrawRequest {
+            count: self.resample_count,
+            seed: self.request.seed,
+            construction: DrawConstruction::SamplingImportanceResampling,
+            quantile_probabilities: self.request.quantile_probabilities.clone(),
+            metric_derivative_step: self.request.finite_difference_step,
+            maximum_failure_fraction: self.request.maximum_failure_fraction,
+        }
+    }
+
+    fn counts(&self) -> DrawCounts {
+        DrawCounts {
+            requested: self.resample_count,
+            evaluated: self.resample_count,
+            successful: self.resample_count,
+            failed: 0,
+        }
+    }
+
+    fn metric_report(&self) -> MetricReport {
+        MetricReport {
+            parameters: self.coordinate_names.clone(),
+            values: self.metric.values().to_vec(),
+            log_determinant: self.metric.log_determinant(),
+        }
+    }
+}
+
+const SIR_COVARIANCE_APPROXIMATION: &str =
+    "empirical covariance of the final SIR resample; the initial proposal metric is reported in \
+     `metric`";
+const SIR_DRAW_APPROXIMATION: &str = "final iteration's importance resample of natural-space \
+     candidates; with replacement unless a capped compatibility policy is declared";
+const SIR_SAMPLING_STREAM: &str = "KeyedRng(seed + 10000*iteration, candidate, __population__, \
+     tangent_standard_normal); KeyedRng(seed + 500000 + iteration, 0, __population__, \
+     sir_resampling)";
+
+fn d_ofv_assessment(objective: &str) -> String {
+    format!(
+        "every successful candidate is evaluated under {objective} and compared with the fitted \
+         objective; the resample's dOFV curve is tested against chi-square"
+    )
+}
+
+/// SIR of a single-level fit.
+struct SingleLevelSir<'a> {
+    field: PopulationMetricField<'a>,
+    fit_qualification: crate::uncertainty::FitQualification,
+    operator: MetricOperator,
+    source_model_hash: String,
+    fitted_model_hash: String,
+    policy: &'a RuntimePolicy,
+}
+
+fn single_level_inflation(kind: NaturalParameterKind) -> SirInflation {
+    match kind {
+        NaturalParameterKind::ResidualScale => SirInflation::Residual,
+        NaturalParameterKind::OmegaVariance | NaturalParameterKind::OmegaCovariance => {
+            SirInflation::Omega
+        }
+        _ => SirInflation::FixedEffect,
+    }
+}
+
+impl SirField for SingleLevelSir<'_> {
+    type Report = ParameterUncertaintyReport;
+    type Provenance = ExperimentalMetricProvenance;
+
+    fn coordinates(&self) -> Result<Vec<f64>> {
+        self.field.coordinates()
+    }
+    fn coordinates_from_natural_values(&self, natural: &[f64]) -> Result<Vec<f64>> {
+        self.field.coordinates_from_natural_values(natural)
+    }
+    fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
+        self.field.parameter_point_at(coordinates)
+    }
+    fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
+        self.field.laplace_evaluation_at(coordinates)
+    }
+    fn sir_parameters(&self) -> Result<Vec<SirParameter>> {
+        Ok(self
+            .field
+            .natural_parameter_descriptors()?
+            .into_iter()
+            .map(|descriptor| SirParameter {
+                inflation: single_level_inflation(descriptor.kind),
+                independent: matches!(descriptor.derivation, ParameterDerivation::Independent),
+                constant: matches!(
+                    descriptor.derivation,
+                    ParameterDerivation::HeldFixed { .. } | ParameterDerivation::FixedZero
+                ),
+                frem_reference_cell: matches!(
+                    descriptor.derivation,
+                    ParameterDerivation::MixtureWeightReference { .. }
+                ) && descriptor.parameter.starts_with("frem_cell_probability"),
+                name: descriptor.parameter,
+            })
+            .collect())
+    }
+    fn parameter_names(&self) -> Result<Vec<String>> {
+        self.field.parameter_names()
+    }
+    fn block_kind(&self) -> mantra_information::BlockKind {
+        self.field.block_kind()
+    }
+    fn objective_label(&self) -> String {
+        self.field.objective_label()
+    }
+    fn provenance(&self) -> Result<ExperimentalMetricProvenance> {
+        self.field.provenance()
+    }
+    fn fit_qualified(&self) -> bool {
+        let fit = &self.fit_qualification;
+        fit.converged
+            && fit.all_subjects_evaluated
+            && fit.no_subject_failures
+            && fit.no_boundary_diagnostics
+    }
+    fn build_report(
+        &self,
+        parts: SirReportParts<'_, ExperimentalMetricProvenance>,
+    ) -> Result<ParameterUncertaintyReport> {
+        let parameters = self.field.natural_parameter_descriptors()?;
+        let parameter_summaries = build_parameter_summaries(
+            &parameters,
+            &parts.fitted_point,
+            parts.final_points,
+            &parts.request.quantile_probabilities,
+            parts.coordinate_variance,
+            parts.natural_variance,
+        );
+        let draws = parts.resample_draw_request();
+        let counts = parts.counts();
+        let metric = parts.metric_report();
+        let request = parts.request;
+        Ok(ParameterUncertaintyReport {
+            schema_version: PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
+            status: parts.status,
+            diagnostics: parts.diagnostics,
+            source_model_hash: self.source_model_hash.clone(),
+            fitted_model_hash: self.fitted_model_hash.clone(),
+            request: ParameterUncertaintyRequest {
+                schema_version: PARAMETER_UNCERTAINTY_REQUEST_SCHEMA.into(),
+                provider: UncertaintyProvider::Sir,
+                metric_operator: self.operator,
+                chart: ParameterChart::ModelDeclaredProduct,
+                finite_difference_step: request.finite_difference_step,
+                regularization: request.regularization.clone(),
+                draws: Some(draws),
+                d_ofv: Some(request.d_ofv.clone()),
+            },
+            runtime_policy: self.policy.clone(),
+            fitted_point: parts.fitted_point,
+            parameters,
+            metric,
+            provenance: UncertaintyProvenance {
+                provider: UncertaintyProvider::Sir,
+                metric: parts.proposal_metric,
+                chart: "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky".into(),
+                covariance_approximation: SIR_COVARIANCE_APPROXIMATION.into(),
+                draw_construction: Some(DrawConstruction::SamplingImportanceResampling),
+                draw_approximation: Some(SIR_DRAW_APPROXIMATION.into()),
+                sampling_stream: Some(SIR_SAMPLING_STREAM.into()),
+                d_ofv_assessment: d_ofv_assessment(&self.field.objective_label()),
+                effective_relative_ridge: parts.effective_ridge,
+            },
+            counts,
+            draws: parts.draws,
+            parameter_summaries,
+            coordinate_matrix_summary: parts.empirical_coordinates.clone(),
+            natural_matrix_summary: parts.empirical_natural.clone(),
+            draw_coordinate_matrix_summary: Some(parts.empirical_coordinates),
+            draw_natural_matrix_summary: Some(parts.empirical_natural),
+            qualification: UncertaintyQualification {
+                qualified: parts.qualified,
+                fit: self.fit_qualification.clone(),
+                metric: parts.spectrum.outcome,
+                draws: Some(parts.draw_qualification),
+                d_ofv: Some(parts.d_ofv),
+            },
+            metric_spectrum: parts.spectrum,
+            block_evaluations: parts.block_record,
+            posterior_local: None,
+        })
+    }
+}
+
+/// SIR of an occasion-level fit (issue #237).
+struct OccasionSir<'a> {
+    field: crate::geometric_uncertainty_occasion::OccasionMetricField<'a>,
+    fit_qualification: crate::occasion_uncertainty::OccasionFitQualification,
+    source_model_hash: String,
+    fitted_model_hash: String,
+    policy: &'a RuntimePolicy,
+}
+
+/// An occasion descriptor as the single-level summary builder reads it: the kinds are the same
+/// list (the single-level one has the occasion tiers since issue #319), and a parameter with no
+/// derivation owns its coordinate.
+fn occasion_descriptor_as_natural(
+    descriptor: &crate::geometric_uncertainty_occasion::OccasionNaturalParameterDescriptor,
+) -> crate::geometric_uncertainty::NaturalParameterDescriptor {
+    use crate::geometric_uncertainty_occasion::OccasionNaturalParameterKind as O;
+    crate::geometric_uncertainty::NaturalParameterDescriptor {
+        parameter: descriptor.parameter.clone(),
+        coordinate_parameter: descriptor.coordinate_parameter.clone(),
+        kind: match descriptor.kind {
+            O::FixedReal => NaturalParameterKind::FixedReal,
+            O::FixedPositive => NaturalParameterKind::FixedPositive,
+            O::FixedBounded => NaturalParameterKind::FixedBounded,
+            O::FixedGreaterThan => NaturalParameterKind::FixedGreaterThan,
+            O::FixedLessThan => NaturalParameterKind::FixedLessThan,
+            O::FixedNonnegative => NaturalParameterKind::FixedNonnegative,
+            O::ResidualScale => NaturalParameterKind::ResidualScale,
+            O::OmegaVariance => NaturalParameterKind::OmegaVariance,
+            O::OmegaCovariance => NaturalParameterKind::OmegaCovariance,
+            O::PiVariance => NaturalParameterKind::PiVariance,
+            O::PiCovariance => NaturalParameterKind::PiCovariance,
+            O::RhoVariance => NaturalParameterKind::RhoVariance,
+            O::RhoCovariance => NaturalParameterKind::RhoCovariance,
+        },
+        chart: descriptor.chart.clone(),
+        lower_bound: descriptor.lower_bound,
+        upper_bound: descriptor.upper_bound,
+        percent_rse_meaningful: descriptor.percent_rse_meaningful,
+        derivation: descriptor
+            .derivation
+            .clone()
+            .unwrap_or(ParameterDerivation::Independent),
+        endpoint: None,
+    }
+}
+
+impl SirField for OccasionSir<'_> {
+    type Report = crate::occasion_uncertainty::OccasionParameterUncertaintyReport;
+    type Provenance = crate::geometric_uncertainty_occasion::OccasionMetricProvenance;
+
+    fn coordinates(&self) -> Result<Vec<f64>> {
+        self.field.coordinates()
+    }
+    fn coordinates_from_natural_values(&self, natural: &[f64]) -> Result<Vec<f64>> {
+        self.field.coordinates_from_natural_values(natural)
+    }
+    fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
+        self.field.parameter_point_at(coordinates)
+    }
+    fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
+        self.field.laplace_evaluation_at(coordinates)
+    }
+    fn sir_parameters(&self) -> Result<Vec<SirParameter>> {
+        use crate::geometric_uncertainty_occasion::OccasionNaturalParameterKind as O;
+        Ok(self
+            .field
+            .natural_parameter_descriptors()?
+            .into_iter()
+            .map(|descriptor| SirParameter {
+                inflation: match descriptor.kind {
+                    O::ResidualScale => SirInflation::Residual,
+                    O::OmegaVariance
+                    | O::OmegaCovariance
+                    | O::PiVariance
+                    | O::PiCovariance
+                    | O::RhoVariance
+                    | O::RhoCovariance => SirInflation::Omega,
+                    O::FixedReal
+                    | O::FixedPositive
+                    | O::FixedBounded
+                    | O::FixedGreaterThan
+                    | O::FixedLessThan
+                    | O::FixedNonnegative => SirInflation::FixedEffect,
+                },
+                independent: descriptor.derivation.is_none(),
+                constant: matches!(
+                    descriptor.derivation,
+                    Some(ParameterDerivation::HeldFixed { .. } | ParameterDerivation::FixedZero)
+                ),
+                frem_reference_cell: false,
+                name: descriptor.parameter,
+            })
+            .collect())
+    }
+    fn parameter_names(&self) -> Result<Vec<String>> {
+        Ok(self.field.parameter_names())
+    }
+    fn block_kind(&self) -> mantra_information::BlockKind {
+        self.field.block_kind()
+    }
+    fn objective_label(&self) -> String {
+        self.field
+            .provenance()
+            .map_or_else(|_| "the occasion-aware objective".into(), |p| p.objective)
+    }
+    fn provenance(&self) -> Result<Self::Provenance> {
+        self.field.provenance()
+    }
+    fn fit_qualified(&self) -> bool {
+        let fit = &self.fit_qualification;
+        fit.converged
+            && fit.all_subjects_evaluated
+            && fit.no_subject_failures
+            && fit.no_non_converged_subjects
+            && fit.no_boundary_diagnostics
+    }
+    fn build_report(&self, parts: SirReportParts<'_, Self::Provenance>) -> Result<Self::Report> {
+        let parameters = self.field.natural_parameter_descriptors()?;
+        let natural: Vec<_> = parameters
+            .iter()
+            .map(occasion_descriptor_as_natural)
+            .collect();
+        let parameter_summaries = build_parameter_summaries(
+            &natural,
+            &parts.fitted_point,
+            parts.final_points,
+            &parts.request.quantile_probabilities,
+            parts.coordinate_variance,
+            parts.natural_variance,
+        )
+        .into_iter()
+        .zip(&parameters)
+        .map(
+            |(summary, descriptor)| crate::occasion_uncertainty::OccasionParameterSummary {
+                descriptor: descriptor.clone(),
+                coordinate: summary.coordinate,
+                natural: summary.natural,
+                relative_standard_error_percent: summary.relative_standard_error_percent,
+                relative_standard_error_status: summary.relative_standard_error_status,
+            },
+        )
+        .collect();
+        let draws = parts.resample_draw_request();
+        let counts = parts.counts();
+        let metric = parts.metric_report();
+        let request = parts.request;
+        let objective = self.objective_label();
+        Ok(
+            crate::occasion_uncertainty::OccasionParameterUncertaintyReport {
+                schema_version:
+                    crate::occasion_uncertainty::OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
+                status: parts.status,
+                diagnostics: parts.diagnostics,
+                source_model_hash: self.source_model_hash.clone(),
+                fitted_model_hash: self.fitted_model_hash.clone(),
+                request: crate::occasion_uncertainty::OccasionParameterUncertaintyRequest {
+                    schema_version:
+                        crate::occasion_uncertainty::OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA
+                            .into(),
+                    provider: UncertaintyProvider::Sir,
+                    chart: ParameterChart::ModelDeclaredProduct,
+                    finite_difference_step: request.finite_difference_step,
+                    regularization: request.regularization.clone(),
+                    draws: Some(draws),
+                    d_ofv: Some(request.d_ofv.clone()),
+                },
+                runtime_policy: self.policy.clone(),
+                fitted_point: parts.fitted_point,
+                parameters,
+                metric,
+                metric_spectrum: parts.spectrum.clone(),
+                provenance: crate::occasion_uncertainty::OccasionUncertaintyProvenance {
+                    provider: UncertaintyProvider::Sir,
+                    metric: parts.proposal_metric,
+                    chart:
+                        "declared fixed-effect domains; Omega, Pi and Rho row-major log-Cholesky; \
+                        declared residual domains (the occasion-aware joint chart)"
+                            .into(),
+                    covariance_approximation: SIR_COVARIANCE_APPROXIMATION.into(),
+                    draw_construction: Some(DrawConstruction::SamplingImportanceResampling),
+                    draw_approximation: Some(SIR_DRAW_APPROXIMATION.into()),
+                    sampling_stream: Some(SIR_SAMPLING_STREAM.into()),
+                    d_ofv_assessment: d_ofv_assessment(&objective),
+                    effective_relative_ridge: parts.effective_ridge,
+                },
+                counts,
+                draws: parts.draws,
+                parameter_summaries,
+                coordinate_matrix_summary: parts.empirical_coordinates.clone(),
+                natural_matrix_summary: parts.empirical_natural.clone(),
+                draw_coordinate_matrix_summary: Some(parts.empirical_coordinates),
+                draw_natural_matrix_summary: Some(parts.empirical_natural),
+                qualification: crate::occasion_uncertainty::OccasionUncertaintyQualification {
+                    qualified: parts.qualified,
+                    fit: self.fit_qualification.clone(),
+                    metric: parts.spectrum.outcome,
+                    draws: Some(parts.draw_qualification),
+                    d_ofv: Some(parts.d_ofv),
+                },
+                block_evaluations: parts.block_record,
+                posterior_local: None,
+            },
+        )
+    }
+}
+
+impl AnySirReport {
+    /// SIR's candidate-level denominators.
+    pub fn candidate_counts(&self) -> &SirCandidateCounts {
+        match self {
+            Self::SingleLevel(report) => &report.candidate_counts,
+            Self::Occasion(report) => &report.candidate_counts,
+        }
+    }
+
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        match self {
+            Self::SingleLevel(report) => &report.diagnostics,
+            Self::Occasion(report) => &report.diagnostics,
+        }
+    }
+
+    /// Whether the resample's report qualifies.
+    pub fn qualified(&self) -> bool {
+        match self {
+            Self::SingleLevel(report) => report.uncertainty.qualification.qualified,
+            Self::Occasion(report) => report.uncertainty.qualification.qualified,
+        }
+    }
+
+    /// The resample's own uncertainty report, serialized as its structure's type.
+    pub fn uncertainty(&self) -> AnySirUncertainty<'_> {
+        match self {
+            Self::SingleLevel(report) => AnySirUncertainty::SingleLevel(&report.uncertainty),
+            Self::Occasion(report) => AnySirUncertainty::Occasion(&report.uncertainty),
+        }
+    }
+}
+
+/// A SIR resample's report, serialized as its structure's own type.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(untagged)]
+pub enum AnySirUncertainty<'a> {
+    SingleLevel(&'a ParameterUncertaintyReport),
+    Occasion(&'a crate::occasion_uncertainty::OccasionParameterUncertaintyReport),
+}
+
+/// SIR over a field's estimated parameters (issue #237): the natural parameters that own no
+/// coordinate and never move (held values, structural zeros) are left out of the proposal and
+/// put back, at their fitted values, wherever a natural vector goes back to the field or into the
+/// report.
+struct HeldConstants<'a, F: SirField> {
+    inner: &'a F,
+    /// The estimated parameters' indices in the field's natural order.
+    free: Vec<usize>,
+    /// The field's fitted point, every natural parameter in it.
+    fitted: ParameterPoint,
+}
+
+impl<F: SirField> HeldConstants<'_, F> {
+    fn expand(&self, free: &[f64]) -> Vec<f64> {
+        let mut full = self.fitted.natural_values.clone();
+        for (&index, value) in self.free.iter().zip(free) {
+            full[index] = *value;
+        }
+        full
+    }
+
+    fn restrict(&self, mut point: ParameterPoint) -> ParameterPoint {
+        point.natural_values = self.free.iter().map(|&i| point.natural_values[i]).collect();
+        point.natural_jacobian = self
+            .free
+            .iter()
+            .map(|&i| point.natural_jacobian[i].clone())
+            .collect();
+        point
+    }
+
+    fn expand_point(&self, point: &ParameterPoint) -> ParameterPoint {
+        let mut jacobian =
+            vec![vec![0.0; point.coordinates.len()]; self.fitted.natural_values.len()];
+        for (row, &index) in self.free.iter().enumerate() {
+            jacobian[index] = point.natural_jacobian[row].clone();
+        }
+        ParameterPoint {
+            coordinates: point.coordinates.clone(),
+            natural_values: self.expand(&point.natural_values),
+            natural_jacobian: jacobian,
+            log_abs_natural_jacobian_determinant: point.log_abs_natural_jacobian_determinant,
+        }
+    }
+}
+
+impl<F: SirField> SirField for HeldConstants<'_, F> {
+    type Report = F::Report;
+    type Provenance = F::Provenance;
+
+    fn coordinates(&self) -> Result<Vec<f64>> {
+        self.inner.coordinates()
+    }
+    fn coordinates_from_natural_values(&self, natural: &[f64]) -> Result<Vec<f64>> {
+        self.inner
+            .coordinates_from_natural_values(&self.expand(natural))
+    }
+    fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
+        Ok(self.restrict(self.inner.parameter_point_at(coordinates)?))
+    }
+    fn laplace_evaluation_at(
+        &self,
+        coordinates: &[f64],
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
+        self.inner.laplace_evaluation_at(coordinates)
+    }
+    fn sir_parameters(&self) -> Result<Vec<SirParameter>> {
+        let mut parameters = self.inner.sir_parameters()?;
+        let keep: std::collections::BTreeSet<usize> = self.free.iter().copied().collect();
+        let mut index = 0;
+        parameters.retain(|_| {
+            let kept = keep.contains(&index);
+            index += 1;
+            kept
+        });
+        Ok(parameters)
+    }
+    fn parameter_names(&self) -> Result<Vec<String>> {
+        self.inner.parameter_names()
+    }
+    fn block_kind(&self) -> mantra_information::BlockKind {
+        self.inner.block_kind()
+    }
+    fn objective_label(&self) -> String {
+        self.inner.objective_label()
+    }
+    fn provenance(&self) -> Result<Self::Provenance> {
+        self.inner.provenance()
+    }
+    fn fit_qualified(&self) -> bool {
+        self.inner.fit_qualified()
+    }
+    fn build_report(&self, parts: SirReportParts<'_, Self::Provenance>) -> Result<Self::Report> {
+        let final_points: Vec<ParameterPoint> = parts
+            .final_points
+            .iter()
+            .map(|point| self.expand_point(point))
+            .collect();
+        let mut natural_variance = vec![0.0; self.fitted.natural_values.len()];
+        for (&index, value) in self.free.iter().zip(parts.natural_variance) {
+            natural_variance[index] = *value;
+        }
+        let draws = parts
+            .draws
+            .into_iter()
+            .map(|mut draw| {
+                draw.natural_values = draw.natural_values.map(|free| self.expand(&free));
+                draw
+            })
+            .collect();
+        self.inner.build_report(SirReportParts {
+            fitted_point: self.fitted.clone(),
+            final_points: &final_points,
+            natural_variance: &natural_variance,
+            draws,
+            ..parts
+        })
+    }
 }

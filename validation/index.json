@@ -600,6 +600,12 @@
     "runs": "`just validation` (`michaelis_menten_independent_oracle_validation` and its second-order variant)"
   },
   {
+    "dir": "mie_bioequivalence",
+    "evidence": "Model-integrated-evidence bioequivalence (issue #237): the fixtures of an independently authored analogue of Chen et al. (2024)'s 2x2 crossover (one compartment, oral; IIV on CL, V and ka, IOV on F; treatment, period and sequence effects on ka and F), against which the provider-neutral uncertainty ensemble and SIR on an occasion-level fit are tested. The analysis kernel, the design evaluator and their calibration are being built.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test uncertainty_ensemble`)"
+  },
+  {
     "dir": "mixed_likelihoods",
     "evidence": "Mixed likelihoods (`mixed_likelihood` kind, issue #82 stage 5): zero/value-inflated, hurdle and finite-mixture (CUB) likelihoods against a committed scipy grid and an independent oracle, exact derivatives through order 4, the exact run-time Fisher weight, sampler checks with a swapped-weight control, and recovery through the default `Rtr`; generated tables and figures.",
     "tier": "every commit",

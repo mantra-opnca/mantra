@@ -282,31 +282,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
             relative_standard_error_status: summary.relative_standard_error_status,
         })
         .collect();
-    let failures: Vec<_> = fit
-        .occasion_population_evaluation
-        .subjects
-        .iter()
-        .filter_map(|outcome| match outcome {
-            mantra_engine::occasion_population::OccasionSubjectOutcome::Failed(failure) => {
-                Some(failure.clone())
-            }
-            _ => None,
-        })
-        .collect();
-    let fit_qualification = OccasionFitQualification {
-        converged: fit.converged,
-        total_subjects: fit.occasion_population_evaluation.total_subjects,
-        evaluated_subjects: fit.occasion_population_evaluation.evaluated_subjects,
-        failed_subjects: fit.occasion_population_evaluation.failed_subjects,
-        non_converged_subjects: fit.non_converged_subjects,
-        all_subjects_evaluated: fit.occasion_population_evaluation.evaluated_subjects
-            == fit.occasion_population_evaluation.total_subjects,
-        no_subject_failures: fit.occasion_population_evaluation.failed_subjects == 0,
-        no_non_converged_subjects: fit.non_converged_subjects == 0,
-        no_boundary_diagnostics: fit.boundary_diagnostics.is_empty(),
-        failures,
-        boundary_diagnostics: fit.boundary_diagnostics.clone(),
-    };
+    let fit_qualification = occasion_fit_qualification(fit);
     let fit_qualified = fit_qualification.converged
         && fit_qualification.all_subjects_evaluated
         && fit_qualification.no_subject_failures
@@ -440,6 +416,36 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         block_evaluations,
         posterior_local,
     })
+}
+
+/// What an occasion fit says of its own qualification for an uncertainty report (shared by the
+/// geometric provider and SIR, issue #237).
+pub(crate) fn occasion_fit_qualification(fit: &OccasionFitResult) -> OccasionFitQualification {
+    let failures: Vec<_> = fit
+        .occasion_population_evaluation
+        .subjects
+        .iter()
+        .filter_map(|outcome| match outcome {
+            mantra_engine::occasion_population::OccasionSubjectOutcome::Failed(failure) => {
+                Some(failure.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    OccasionFitQualification {
+        converged: fit.converged,
+        total_subjects: fit.occasion_population_evaluation.total_subjects,
+        evaluated_subjects: fit.occasion_population_evaluation.evaluated_subjects,
+        failed_subjects: fit.occasion_population_evaluation.failed_subjects,
+        non_converged_subjects: fit.non_converged_subjects,
+        all_subjects_evaluated: fit.occasion_population_evaluation.evaluated_subjects
+            == fit.occasion_population_evaluation.total_subjects,
+        no_subject_failures: fit.occasion_population_evaluation.failed_subjects == 0,
+        no_non_converged_subjects: fit.non_converged_subjects == 0,
+        no_boundary_diagnostics: fit.boundary_diagnostics.is_empty(),
+        failures,
+        boundary_diagnostics: fit.boundary_diagnostics.clone(),
+    }
 }
 
 #[cfg(test)]

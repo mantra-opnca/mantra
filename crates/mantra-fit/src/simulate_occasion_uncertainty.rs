@@ -9,7 +9,7 @@ use crate::occasion_uncertainty::{
     OccasionParameterUncertaintyReport, OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
 };
 use crate::uncertainty::{DrawConstruction, UncertaintyProvider};
-use crate::{apply_coordinates, read_coordinates, ConsumedUncertaintyDraw};
+use crate::ConsumedUncertaintyDraw;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     simulate_population_occasion_aware_stochastic_with_replicate_models, SimulationConfig,
@@ -65,15 +65,7 @@ fn apply_occasion_uncertainty_coordinates(
     base: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
-    let template = read_coordinates(base)?;
-    let expected = template.to_vec().len();
-    if coordinates.len() != expected {
-        return Err(MantraError::Validation(format!(
-            "occasion uncertainty draw coordinate dimension mismatch: expected {expected}, got {}",
-            coordinates.len()
-        )));
-    }
-    apply_coordinates(base, &template.with_vec(coordinates))
+    crate::uncertainty_ensemble::apply_draw(crate::LatentStructure::Occasion, base, coordinates)
 }
 
 /// Consumes a supported occasion-aware uncertainty report without resampling: successful draw `i`

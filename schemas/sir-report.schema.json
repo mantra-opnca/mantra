@@ -1156,6 +1156,82 @@
         }
       ]
     },
+    "OccasionExperimentalMetricKind": {
+      "oneOf": [
+        {
+          "const": "expected_block_product_with_variance_component_cross_terms",
+          "description": "A blockwise expected-information assembly reusing\n`mantra_information::occasion_expected_information_blocks_cached`, dense (cross-information\nincluded) among Omega, Pi, and residual — see `OccasionMetricField::metric_at`.\n\nAn occasion-aware analog of the eta-only path's `ObservedLaplaceHessian` kind is out of\nscope this round: the occasion population closure's Hessian\n(`mantra_information::population_occasion_laplace_nll_closure`) deliberately excludes the\nLaplace log-determinant's curvature (Research Question A,\n`validation/occasion_logdet_backend_spike/README.md`, still open), so there is no dense\nobserved-information primitive to build an occasion analog from without new AD\ninfrastructure — a separate, larger piece of work, not attempted here.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionFitQualification": {
+      "additionalProperties": false,
+      "description": "The occasion-aware sibling of [`crate::uncertainty::FitQualification`], sourced from\n[`OccasionFitResult`]/its `occasion_population_evaluation` rather than `FitResult`/\n`PopulationEvaluation`. `non_converged_subjects`/`no_non_converged_subjects` is a genuinely\noccasion-specific qualification axis: a subject's `[eta; kappa]` mode not converging at the\nfitted point is a real failure mode `FitResult` has no analog of.",
+      "properties": {
+        "all_subjects_evaluated": {
+          "type": "boolean"
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "evaluated_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/OccasionSubjectFailure"
+          },
+          "type": "array"
+        },
+        "no_boundary_diagnostics": {
+          "type": "boolean"
+        },
+        "no_non_converged_subjects": {
+          "type": "boolean"
+        },
+        "no_subject_failures": {
+          "type": "boolean"
+        },
+        "non_converged_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "converged",
+        "total_subjects",
+        "evaluated_subjects",
+        "failed_subjects",
+        "non_converged_subjects",
+        "all_subjects_evaluated",
+        "no_subject_failures",
+        "no_non_converged_subjects",
+        "no_boundary_diagnostics",
+        "failures",
+        "boundary_diagnostics"
+      ],
+      "type": "object"
+    },
     "OccasionLatentTreatmentMode": {
       "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — the occasion-level fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
       "oneOf": [
@@ -1170,6 +1246,475 @@
           "type": "string"
         }
       ]
+    },
+    "OccasionMetricProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "block_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/OccasionExperimentalMetricKind"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "ridge": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "objective",
+        "expectation",
+        "chart",
+        "random_effect_treatment",
+        "block_treatment",
+        "ridge"
+      ],
+      "type": "object"
+    },
+    "OccasionNaturalParameterDescriptor": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "coordinate_parameter": {
+          "type": "string"
+        },
+        "derivation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterDerivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a parameter relation's dependent (issue #98) is derived. Absent for every parameter\nthat owns a coordinate."
+        },
+        "kind": {
+          "$ref": "#/$defs/OccasionNaturalParameterKind"
+        },
+        "lower_bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "percent_rse_meaningful": {
+          "type": "boolean"
+        },
+        "upper_bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameter",
+        "coordinate_parameter",
+        "kind",
+        "chart",
+        "percent_rse_meaningful"
+      ],
+      "type": "object"
+    },
+    "OccasionNaturalParameterKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "fixed_real",
+            "fixed_positive",
+            "fixed_bounded",
+            "fixed_less_than",
+            "residual_scale",
+            "omega_variance",
+            "omega_covariance",
+            "pi_variance",
+            "pi_covariance"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "fixed_greater_than",
+          "description": "A `greater_than` fixed effect on its shifted-log chart (issue #190).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_nonnegative",
+          "description": "A `nonnegative` fixed effect on its square chart (issue #190).",
+          "type": "string"
+        },
+        {
+          "const": "rho_variance",
+          "description": "A period-level effect's variance, a diagonal cell of Rho (issue #330).",
+          "type": "string"
+        },
+        {
+          "const": "rho_covariance",
+          "description": "An off-diagonal cell of Rho (issue #330).",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionParameterSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent for a parameter relation's dependent (issue #98), which owns no coordinate."
+        },
+        "descriptor": {
+          "$ref": "#/$defs/OccasionNaturalParameterDescriptor"
+        },
+        "natural": {
+          "$ref": "#/$defs/ScaleSummary"
+        },
+        "relative_standard_error_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "relative_standard_error_status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "descriptor",
+        "natural",
+        "relative_standard_error_status"
+      ],
+      "type": "object"
+    },
+    "OccasionParameterUncertaintyReport": {
+      "additionalProperties": false,
+      "properties": {
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the objective evaluations behind the draws said of their Laplace blocks (issue\n#283). Absent where every mode search converged."
+        },
+        "coordinate_matrix_summary": {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        "counts": {
+          "$ref": "#/$defs/DrawCounts"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "draw_coordinate_matrix_summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MatrixSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draw_natural_matrix_summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MatrixSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draws": {
+          "items": {
+            "$ref": "#/$defs/UncertaintyDraw"
+          },
+          "type": "array"
+        },
+        "fitted_model_hash": {
+          "type": "string"
+        },
+        "fitted_point": {
+          "$ref": "#/$defs/ParameterPoint"
+        },
+        "metric": {
+          "$ref": "#/$defs/MetricReport"
+        },
+        "metric_spectrum": {
+          "$ref": "#/$defs/MetricSpectrum",
+          "description": "The selected metric at the fitted point before any ridge (issue #106)."
+        },
+        "natural_matrix_summary": {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        "parameter_summaries": {
+          "items": {
+            "$ref": "#/$defs/OccasionParameterSummary"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/OccasionNaturalParameterDescriptor"
+          },
+          "type": "array"
+        },
+        "posterior_local": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PosteriorLocalReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The local Gaussian approximation of the posterior of a fit under a population prior\n(issue #202), which then qualifies the report. Absent for every fit without a prior."
+        },
+        "provenance": {
+          "$ref": "#/$defs/OccasionUncertaintyProvenance"
+        },
+        "qualification": {
+          "$ref": "#/$defs/OccasionUncertaintyQualification"
+        },
+        "request": {
+          "$ref": "#/$defs/OccasionParameterUncertaintyRequest"
+        },
+        "runtime_policy": {
+          "$ref": "#/$defs/RuntimePolicy"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "source_model_hash": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "schema_version",
+        "status",
+        "diagnostics",
+        "source_model_hash",
+        "fitted_model_hash",
+        "request",
+        "runtime_policy",
+        "fitted_point",
+        "parameters",
+        "metric",
+        "metric_spectrum",
+        "provenance",
+        "counts",
+        "draws",
+        "parameter_summaries",
+        "coordinate_matrix_summary",
+        "natural_matrix_summary",
+        "qualification"
+      ],
+      "type": "object"
+    },
+    "OccasionParameterUncertaintyRequest": {
+      "additionalProperties": false,
+      "description": "The occasion-aware sibling of [`crate::uncertainty::ParameterUncertaintyRequest`]. No\n`metric_operator` field: only one occasion-aware metric kind is in scope this round\n(`OccasionExperimentalMetricKind`'s own doc comment says why), so there is nothing to select.",
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/ParameterChart",
+          "default": "model_declared_product"
+        },
+        "d_ofv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DofvQualificationPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "draws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UncertaintyDrawRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finite_difference_step": {
+          "default": 0.0001,
+          "format": "double",
+          "type": "number"
+        },
+        "provider": {
+          "$ref": "#/$defs/UncertaintyProvider",
+          "default": "geometry"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularizationPolicy",
+          "default": {
+            "initial_relative_ridge": 1e-6,
+            "maximum_attempts": 14,
+            "multiplier": 10.0
+          }
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "OccasionSubjectFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "message"
+      ],
+      "type": "object"
+    },
+    "OccasionUncertaintyProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "covariance_approximation": {
+          "type": "string"
+        },
+        "d_ofv_assessment": {
+          "type": "string"
+        },
+        "draw_approximation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "draw_construction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawConstruction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "metric": {
+          "$ref": "#/$defs/OccasionMetricProvenance"
+        },
+        "provider": {
+          "$ref": "#/$defs/UncertaintyProvider"
+        },
+        "sampling_stream": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "metric",
+        "chart",
+        "covariance_approximation",
+        "d_ofv_assessment",
+        "effective_relative_ridge"
+      ],
+      "type": "object"
+    },
+    "OccasionUncertaintyQualification": {
+      "additionalProperties": false,
+      "properties": {
+        "d_ofv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DofvQualification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawQualification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fit": {
+          "$ref": "#/$defs/OccasionFitQualification"
+        },
+        "metric": {
+          "$ref": "#/$defs/MetricOutcome",
+          "description": "What became of the selected metric at the fitted point (issue #106)."
+        },
+        "qualified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "qualified",
+        "fit",
+        "metric"
+      ],
+      "type": "object"
     },
     "OdeSolverFailureKind": {
       "description": "Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]\n(issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by\nsubstring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`\nare the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/\n`LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and\n`OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own\ndeterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);\n`NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;\n`Other` is any further diffsol failure that doesn't fit the above but is still known to\noriginate from the ODE solver layer specifically, distinct from every other kind of numerical\nfailure `MantraError::Numerical` still covers.",
@@ -2496,7 +3041,8 @@
           "type": "string"
         },
         "proposal_metric": {
-          "$ref": "#/$defs/ExperimentalMetricProvenance"
+          "$ref": "#/$defs/ExperimentalMetricProvenance",
+          "description": "The proposal's metric as its structure's field declares it (issue #237: an occasion fit's\nis the occasion-aware field's)."
         },
         "proposal_source": {
           "$ref": "#/$defs/SirProposalSource"
@@ -2520,6 +3066,224 @@
         "compatibility_policies",
         "sampling_streams",
         "non_claims"
+      ],
+      "type": "object"
+    },
+    "SirProvenance2": {
+      "additionalProperties": false,
+      "properties": {
+        "adaptation": {
+          "$ref": "#/$defs/SirAdaptation"
+        },
+        "compatibility_policies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "effective_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "initial_parameter_sd_multipliers": {
+          "description": "Standard-deviation multiplier applied to each natural parameter of the initial proposal\n(parameter-type inflation), in natural-parameter order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "measure": {
+          "$ref": "#/$defs/SirMeasure"
+        },
+        "non_claims": {
+          "type": "string"
+        },
+        "proposal_metric": {
+          "$ref": "#/$defs/OccasionMetricProvenance",
+          "description": "The proposal's metric as its structure's field declares it (issue #237: an occasion fit's\nis the occasion-aware field's)."
+        },
+        "proposal_source": {
+          "$ref": "#/$defs/SirProposalSource"
+        },
+        "resampling": {
+          "$ref": "#/$defs/SirResampling"
+        },
+        "sampling_streams": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_source",
+        "initial_parameter_sd_multipliers",
+        "proposal_metric",
+        "effective_relative_ridge",
+        "measure",
+        "resampling",
+        "adaptation",
+        "description",
+        "compatibility_policies",
+        "sampling_streams",
+        "non_claims"
+      ],
+      "type": "object"
+    },
+    "SirReport": {
+      "additionalProperties": false,
+      "properties": {
+        "asymmetry": {
+          "items": {
+            "$ref": "#/$defs/SirAsymmetry"
+          },
+          "type": "array"
+        },
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What every objective evaluation of the run, the fitted point's and every candidate's,\nsaid of the subjects' mode searches (issue #283). Absent where every search converged."
+        },
+        "candidate_counts": {
+          "$ref": "#/$defs/SirCandidateCounts",
+          "description": "SIR's own denominators across every candidate of every executed iteration, including\ncandidates drawn in rejected screening attempts."
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "first_proposal_screening": {
+          "description": "First-proposal screening attempts (empty under `accept`); the last is the accepted one.",
+          "items": {
+            "$ref": "#/$defs/SirScreeningAttempt"
+          },
+          "type": "array"
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/SirIteration"
+          },
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/SirProvenance"
+        },
+        "request": {
+          "$ref": "#/$defs/SirRequest"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "stopping": {
+          "$ref": "#/$defs/SirStoppingReport"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/ParameterUncertaintyReport",
+          "description": "The final resample as the provider-neutral report of the fit's structure (a single-level\nfit's `ParameterUncertaintyReport`, an occasion fit's `OccasionParameterUncertaintyReport`,\nissue #237). `counts` describe the resample (every draw successful by construction);\ncandidate-level failure accounting is `candidate_counts`, and `qualification.draws`\napplies `maximum_failure_fraction` to it."
+        }
+      },
+      "required": [
+        "schema_version",
+        "status",
+        "diagnostics",
+        "request",
+        "provenance",
+        "iterations",
+        "stopping",
+        "first_proposal_screening",
+        "candidate_counts",
+        "asymmetry",
+        "uncertainty"
+      ],
+      "type": "object"
+    },
+    "SirReport2": {
+      "additionalProperties": false,
+      "properties": {
+        "asymmetry": {
+          "items": {
+            "$ref": "#/$defs/SirAsymmetry"
+          },
+          "type": "array"
+        },
+        "block_evaluations": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockEvaluationReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What every objective evaluation of the run, the fitted point's and every candidate's,\nsaid of the subjects' mode searches (issue #283). Absent where every search converged."
+        },
+        "candidate_counts": {
+          "$ref": "#/$defs/SirCandidateCounts",
+          "description": "SIR's own denominators across every candidate of every executed iteration, including\ncandidates drawn in rejected screening attempts."
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "first_proposal_screening": {
+          "description": "First-proposal screening attempts (empty under `accept`); the last is the accepted one.",
+          "items": {
+            "$ref": "#/$defs/SirScreeningAttempt"
+          },
+          "type": "array"
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/SirIteration"
+          },
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/SirProvenance2"
+        },
+        "request": {
+          "$ref": "#/$defs/SirRequest"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "stopping": {
+          "$ref": "#/$defs/SirStoppingReport"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/OccasionParameterUncertaintyReport",
+          "description": "The final resample as the provider-neutral report of the fit's structure (a single-level\nfit's `ParameterUncertaintyReport`, an occasion fit's `OccasionParameterUncertaintyReport`,\nissue #237). `counts` describe the resample (every draw successful by construction);\ncandidate-level failure accounting is `candidate_counts`, and `qualification.draws`\napplies `maximum_failure_fraction` to it."
+        }
+      },
+      "required": [
+        "schema_version",
+        "status",
+        "diagnostics",
+        "request",
+        "provenance",
+        "iterations",
+        "stopping",
+        "first_proposal_screening",
+        "candidate_counts",
+        "asymmetry",
+        "uncertainty"
       ],
       "type": "object"
     },
@@ -3275,81 +4039,14 @@
   },
   "$id": "mantra.sir-report/v1alpha1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
-  "properties": {
-    "asymmetry": {
-      "items": {
-        "$ref": "#/$defs/SirAsymmetry"
-      },
-      "type": "array"
+  "anyOf": [
+    {
+      "$ref": "#/$defs/SirReport"
     },
-    "block_evaluations": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/BlockEvaluationReport"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "What every objective evaluation of the run, the fitted point's and every candidate's,\nsaid of the subjects' mode searches (issue #283). Absent where every search converged."
-    },
-    "candidate_counts": {
-      "$ref": "#/$defs/SirCandidateCounts",
-      "description": "SIR's own denominators across every candidate of every executed iteration, including\ncandidates drawn in rejected screening attempts."
-    },
-    "diagnostics": {
-      "items": {
-        "$ref": "#/$defs/Diagnostic"
-      },
-      "type": "array"
-    },
-    "first_proposal_screening": {
-      "description": "First-proposal screening attempts (empty under `accept`); the last is the accepted one.",
-      "items": {
-        "$ref": "#/$defs/SirScreeningAttempt"
-      },
-      "type": "array"
-    },
-    "iterations": {
-      "items": {
-        "$ref": "#/$defs/SirIteration"
-      },
-      "type": "array"
-    },
-    "provenance": {
-      "$ref": "#/$defs/SirProvenance"
-    },
-    "request": {
-      "$ref": "#/$defs/SirRequest"
-    },
-    "schema_version": {
-      "const": "mantra.sir-report/v1alpha1"
-    },
-    "status": {
-      "$ref": "#/$defs/Status"
-    },
-    "stopping": {
-      "$ref": "#/$defs/SirStoppingReport"
-    },
-    "uncertainty": {
-      "$ref": "#/$defs/ParameterUncertaintyReport",
-      "description": "The final resample as the provider-neutral report. `counts` describe the resample (every\ndraw successful by construction); candidate-level failure accounting is\n`candidate_counts`, and `qualification.draws` applies `maximum_failure_fraction` to it."
+    {
+      "$ref": "#/$defs/SirReport2"
     }
-  },
-  "required": [
-    "schema_version",
-    "status",
-    "diagnostics",
-    "request",
-    "provenance",
-    "iterations",
-    "stopping",
-    "first_proposal_screening",
-    "candidate_counts",
-    "asymmetry",
-    "uncertainty"
   ],
-  "title": "MANTRA iterative SIR uncertainty report with candidate-level failure accounting",
-  "type": "object"
+  "description": "A SIR report of a single-level or an occasion-level fit (issue #237), serialized as the\nreport itself.",
+  "title": "MANTRA iterative SIR uncertainty report with candidate-level failure accounting"
 }
