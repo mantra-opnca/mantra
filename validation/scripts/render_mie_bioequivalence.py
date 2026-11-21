@@ -195,6 +195,46 @@ def calibration_section(layer):
         "\n".join(parts)
 
 
+def nca_section(layer):
+    """MIE against the NCA comparator (`nca_comparison.json`, `just mie-be-nca`)."""
+    path = layer / "reports" / "nca_comparison.json"
+    if not path.exists():
+        return "## Against an established NCA comparator\n\nNot yet run (`just mie-be-nca`).\n"
+    report = json.loads(path.read_text())
+
+    def rate(r):
+        return f"{r['rate']:.2f} [{r['interval'][0]:.2f}, {r['interval'][1]:.2f}]"
+
+    rows = []
+    for c in report["cells"]:
+        t = c["concordance"]
+        auc = c["log_gmr_agreement"].get("auclast")
+        rows.append([c["candidate"], c["truth"], f"{c['true_gmr']:.2f}", rate(c["mie"]),
+                     rate(c["nca"]), f"{t['both']}/{t['mie_only']}/{t['nca_only']}/{t['neither']}",
+                     str(c["nca_failed"]),
+                     f"{auc['correlation']:.3f}" if auc and auc["correlation"] is not None else ""])
+    worst = report["pknca_against_numpy"]
+    comparator = report["comparator"]
+    return f"""## Against an established NCA comparator
+
+`just mie-be-nca` analyses the same simulated studies twice: by MIE (the design evaluator, geometric
+arm, typical subject; it writes each study it simulates with `--studies`) and by observed-sample NCA
+with average bioequivalence: PKNCA {comparator['pknca']} for Cmax and AUClast (linear-up/log-down, a
+pre-dose zero), then nlme {comparator['nlme']}'s `{comparator['abe']}`, both metrics inside
+0.80-1.25. {report['replicates']} studies a cell. The two are not required to agree: MIE reads the
+model's continuous trajectory and NCA the observed samples.
+
+The comparator's own data handling is checked first. PKNCA and an independent NumPy implementation of
+the same two definitions agree on all {worst['profiles']} profiles to a relative
+{max(worst['max_relative_difference'].values()):.1e}.
+
+![MIE against NCA on the same studies](assets/{evidence_tier.asset_name('nca-comparison', 'png', 'full')})
+
+""" + table(["design", "truth", "true GMR", "MIE BE rate", "NCA BE rate",
+             "both / MIE only / NCA only / neither", "NCA not evaluable",
+             "log GMR correlation (AUC)"], rows) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -209,7 +249,7 @@ def main():
     study = json.loads(report.read_text())
     text = page(study, args.mode)
     if args.mode == "full":
-        text += "\n" + calibration_section(layer)
+        text += "\n" + calibration_section(layer) + "\n" + nca_section(layer)
     target = evidence_tier.readme_path(layer, args.mode)
     if args.check:
         # What `evidence_tier.write_readme` writes: the smoke notice under the heading, the stamp.

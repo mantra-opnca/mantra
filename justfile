@@ -1599,6 +1599,13 @@ mie-be-calibration-population:
     cargo build --release -p mantra-cli
     python3 validation/scripts/mie_bioequivalence_calibration.py . --arm population
 
+# MIE against an established NCA comparator (issue #237): the same simulated studies (three designs x
+# three truths, 100 studies a cell) by MIE and by PKNCA + nlme average bioequivalence. Needs Rscript with
+# PKNCA and nlme; about half an hour. `just mie-be-calibration` renders it into README.md.
+mie-be-nca:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/mie_bioequivalence_nca.py .
+
 causal-er-smoke:
     cargo build --release -p mantra-cli
     python3 validation/scripts/causal_er_evidence.py . --mode smoke

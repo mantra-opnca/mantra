@@ -779,6 +779,19 @@ pub struct CanonicalEventUnits {
 }
 
 impl CanonicalEventDocument {
+    /// This document's declarations with `population`'s records, subject by subject: the event
+    /// document of a population built from this one (a simulated replicate of its design).
+    pub fn with_population_records(&self, population: &SegmentedPopulation) -> Self {
+        Self {
+            records: population
+                .subjects
+                .iter()
+                .flat_map(|subject| subject.events.iter().cloned())
+                .collect(),
+            ..self.clone()
+        }
+    }
+
     pub fn validate_version(&self) -> Result<()> {
         if self.schema_version != EVENTS_SCHEMA {
             return Err(MantraError::Validation(format!(

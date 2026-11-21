@@ -1190,6 +1190,11 @@ enum Command {
         /// would.
         #[arg(long)]
         checkpoint: Option<PathBuf>,
+        /// An existing directory each simulated study is written to as an event document
+        /// (`<candidate>.<truth>.<replicate>.events.json`), for an external comparator to read the
+        /// datasets the evaluation analysed. A study read from the checkpoint is not written.
+        #[arg(long)]
+        studies: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -7575,6 +7580,7 @@ fn run(
             model: source,
             request,
             checkpoint,
+            studies,
             output,
         } => {
             let policy = runtime.policy(
@@ -7587,6 +7593,7 @@ fn run(
                 &source,
                 &request,
                 checkpoint.as_deref(),
+                studies.as_deref(),
                 output.as_deref(),
             )?;
         }

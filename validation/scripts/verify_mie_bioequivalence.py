@@ -55,6 +55,16 @@ def main():
               f"{label}: pair denominators do not add up")
     for row in study.get("kernel_scaling", []):
         check(row["identical"], f"the population report differs on {row['threads']} threads")
+    nca = layer / "reports" / "nca_comparison.json"
+    if args.mode == "full" and nca.exists():
+        comparison = json.loads(nca.read_text())
+        worst = max(comparison["pknca_against_numpy"]["max_relative_difference"].values())
+        check(worst < 1e-10, f"PKNCA and the NumPy NCA differ by {worst:.1e}")
+        for c in comparison["cells"]:
+            check(sum(c["concordance"].values()) == c["studies"] == c["mie"]["n"] == c["nca"]["n"],
+                  f"NCA comparison {c['candidate']} {c['truth']}: a study is missing")
+        check(len(comparison["studies"]) == sum(c["studies"] for c in comparison["cells"]),
+              "NCA comparison: the per-study rows do not cover every study")
     if failures:
         raise SystemExit("verify_mie_bioequivalence:\n  " + "\n  ".join(failures))
     print(f"verify_mie_bioequivalence: {args.mode} evidence holds")

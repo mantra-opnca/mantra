@@ -601,9 +601,9 @@
   },
   {
     "dir": "mie_bioequivalence",
-    "evidence": "Model-integrated-evidence bioequivalence (issue #237) on an independently authored analogue of Chen et al. (2024)'s 2x2 crossover: the fit and its geometric and SIR uncertainty, `mantra mie-be` under the typical-subject and population targets with every draw's GMR and interval replayed in closed form by NumPy, the adversarial table of every wrong reduction and pairing the issue lists, the design evaluator's thread invariance and resume, and (on demand) the repeated-study calibration of type-I error and power across the paper's designs, variabilities and both uncertainty arms.",
+    "evidence": "Model-integrated-evidence bioequivalence (issue #237) on an independently authored analogue of Chen et al. (2024)'s 2x2 crossover: the fit and its geometric and SIR uncertainty, `mantra mie-be` under the typical-subject and population targets with every draw's GMR and interval replayed in closed form by NumPy, the adversarial table of every wrong reduction and pairing the issue lists, the design evaluator's thread invariance and resume, and (on demand) the repeated-study calibration of type-I error and power across the paper's designs, variabilities and both uncertainty arms, and the same simulated studies by PKNCA and nlme average bioequivalence.",
     "tier": "on demand",
-    "runs": "Tests every commit (`cargo test -p mantra-evidence`, `-p mantra-design --test mie_be_design`, `-p mantra-fit --test uncertainty_ensemble`, the closed-form oracle in `mantra-reference`); the smoke tier (`README.smoke.md`) in `just validation` (`just mie-be-smoke`); the calibration (`README.md`) on demand (`just mie-be-calibration-geometric`, `-sir` and `-population`, then `just mie-be-calibration`, revision-stamped)"
+    "runs": "Tests every commit (`cargo test -p mantra-evidence`, `-p mantra-design --test mie_be_design`, `-p mantra-fit --test uncertainty_ensemble`, the closed-form oracle in `mantra-reference`); the smoke tier (`README.smoke.md`) in `just validation` (`just mie-be-smoke`); the calibration (`README.md`) on demand (`just mie-be-calibration-geometric`, `-sir`, `-population` and `just mie-be-nca`, then `just mie-be-calibration`, revision-stamped)"
   },
   {
     "dir": "mixed_likelihoods",

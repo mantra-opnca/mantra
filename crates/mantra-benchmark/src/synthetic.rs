@@ -488,12 +488,7 @@ pub fn generate(inputs: GenerateInputs<'_>) -> Result<Synthetic, SyntheticError>
         &simulated.records,
     )
     .map_err(|error| refuse("cohort_construction_failed", error.to_string()))?;
-    let mut document = replicated;
-    document.records = population
-        .subjects
-        .iter()
-        .flat_map(|subject| subject.events.iter().cloned())
-        .collect();
+    let document = replicated.with_population_records(&population);
     record.cohort_fingerprint = semantic_fingerprint(&document)
         .map_err(|error| refuse("fingerprint_failed", error.to_string()))?;
     Ok(Synthetic {

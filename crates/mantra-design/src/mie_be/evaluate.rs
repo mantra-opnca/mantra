@@ -218,12 +218,80 @@ impl OutcomeStore for CheckpointFile {
     }
 }
 
+/// Where each simulated study's event document is written, as it is simulated (an external
+/// comparator reads the very datasets the evaluator analysed). A study read back from a
+/// checkpoint is not simulated again and is not written.
+pub trait StudySink: Sync {
+    fn simulated(
+        &self,
+        candidate: &str,
+        truth: &str,
+        replicate: usize,
+        study: &CanonicalEventDocument,
+    ) -> Result<()>;
+}
+
+/// A directory of `<candidate>.<truth>.<replicate:04>.events.json` files.
+pub struct StudyDirectory {
+    path: std::path::PathBuf,
+}
+
+impl StudyDirectory {
+    /// The directory must exist; the request's ids are refused as file names where they could
+    /// leave it or collide (a separator, a dot or nothing).
+    pub fn open(path: &std::path::Path, request: &MieBeDesignRequest) -> Result<Self> {
+        if !path.is_dir() {
+            return Err(mantra_types::MantraError::Validation(format!(
+                "studies: {} is not a directory",
+                path.display()
+            )));
+        }
+        let ids = request
+            .candidates
+            .iter()
+            .map(|candidate| &candidate.id)
+            .chain(request.truths.iter().map(|truth| &truth.id));
+        for id in ids {
+            if id.is_empty() || id.contains(['/', '\\', '.']) {
+                return Err(mantra_types::MantraError::Validation(format!(
+                    "studies: the id `{id}` cannot name a study file (no `/`, `\\` or `.`)"
+                )));
+            }
+        }
+        Ok(Self {
+            path: path.to_path_buf(),
+        })
+    }
+}
+
+impl StudySink for StudyDirectory {
+    fn simulated(
+        &self,
+        candidate: &str,
+        truth: &str,
+        replicate: usize,
+        study: &CanonicalEventDocument,
+    ) -> Result<()> {
+        let path = self
+            .path
+            .join(format!("{candidate}.{truth}.{replicate:04}.events.json"));
+        let mut bytes = serde_json::to_vec_pretty(study)
+            .map_err(|error| mantra_types::MantraError::Serialization(error.to_string()))?;
+        bytes.push(b'\n');
+        std::fs::write(&path, bytes).map_err(|error| {
+            mantra_types::MantraError::Validation(format!("studies: {}: {error}", path.display()))
+        })
+    }
+}
+
 /// What every study of a candidate and truth shares.
 pub struct StudySetting<'a> {
     pub candidate: &'a str,
     pub truth: &'a str,
     pub truth_plan: &'a ExecutableModelPlan,
     pub truth_hash: &'a str,
+    /// The candidate's materialized study and its compiled population.
+    pub document: &'a CanonicalEventDocument,
     pub population: &'a SegmentedPopulation,
 }
 
@@ -233,6 +301,7 @@ pub struct LoopInputs<'a> {
     pub scenario: &'a CanonicalEventDocument,
     pub request: &'a MieBeDesignRequest,
     pub policy: &'a RuntimePolicy,
+    pub studies: Option<&'a dyn StudySink>,
 }
 
 fn effect_estimates(fit: &AnyFitResult, request: &MieBeDesignRequest) -> BTreeMap<String, f64> {
@@ -255,7 +324,7 @@ fn study(
     inputs: &LoopInputs<'_>,
     setting: &StudySetting<'_>,
     replicate: usize,
-) -> Vec<StudyOutcome> {
+) -> Result<Vec<StudyOutcome>> {
     let request = inputs.request;
     let outcome =
         |arm: &ProviderArm, status: StudyStatus, estimates: BTreeMap<String, f64>| StudyOutcome {
@@ -284,11 +353,19 @@ fn study(
     ) {
         Ok(data) => data,
         Err(error) => {
-            return every(StudyStatus::SimulationFailed {
+            return Ok(every(StudyStatus::SimulationFailed {
                 reason: error.to_string(),
-            })
+            }))
         }
     };
+    if let Some(sink) = inputs.studies {
+        sink.simulated(
+            setting.candidate,
+            setting.truth,
+            replicate,
+            &setting.document.with_population_records(&data),
+        )?;
+    }
     let fit = mantra_fit::compile_with_held(inputs.analysis, request.analysis.held.as_ref(), &data)
         .and_then(|plan| {
             mantra_fit::fit_any(
@@ -306,27 +383,27 @@ fn study(
     let fit = match fit {
         Ok(fit) => fit,
         Err(error) => {
-            return every(StudyStatus::FitFailed {
+            return Ok(every(StudyStatus::FitFailed {
                 reason: error.to_string(),
-            })
+            }))
         }
     };
     let estimates = effect_estimates(&fit, request);
     if !fit.converged() {
-        return request
+        return Ok(request
             .arms
             .iter()
             .map(|arm| outcome(arm, StudyStatus::FitNotConverged, estimates.clone()))
-            .collect();
+            .collect());
     }
-    request
+    Ok(request
         .arms
         .iter()
         .map(|arm| {
             let status = arm_status(inputs, arm, &fit, &data);
             outcome(arm, status, estimates.clone())
         })
-        .collect()
+        .collect())
 }
 
 /// One arm's uncertainty and analysis of one fitted study.
@@ -453,7 +530,7 @@ pub fn evaluate_setting(
             if stored.len() == request.arms.len() {
                 return Ok(stored);
             }
-            let outcomes = study(inputs, setting, replicate);
+            let outcomes = study(inputs, setting, replicate)?;
             for outcome in &outcomes {
                 store.record(outcome)?;
             }

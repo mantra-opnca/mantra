@@ -6,6 +6,7 @@ use super::{load_events, read_json, Ctx};
 use anyhow::{Context, Result};
 use mantra_api::design::mie_be::{
     evaluate_design, CheckpointFile, DesignRun, MieBeDesignRequest, NoStore, OutcomeStore,
+    StudyDirectory,
 };
 use mantra_api::model;
 use std::path::Path;
@@ -16,6 +17,7 @@ pub(crate) fn run(
     source: &Path,
     request_path: &Path,
     checkpoint: Option<&Path>,
+    studies: Option<&Path>,
     output: Option<&Path>,
 ) -> Result<()> {
     let request: MieBeDesignRequest = read_json(request_path)?;
@@ -47,6 +49,10 @@ pub(crate) fn run(
         }
         None => &NoStore,
     };
+    let directory = studies
+        .map(|path| StudyDirectory::open(path, &request))
+        .transpose()
+        .map_err(anyhow::Error::msg)?;
     let report = {
         let _phase = ctx.progress.phase("MIE bioequivalence design");
         evaluate_design(&DesignRun {
@@ -57,6 +63,9 @@ pub(crate) fn run(
             request: &request,
             policy,
             store,
+            studies: directory
+                .as_ref()
+                .map(|directory| directory as &dyn mantra_api::design::mie_be::StudySink),
         })
         .map_err(anyhow::Error::msg)?
     };

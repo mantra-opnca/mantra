@@ -4,7 +4,9 @@
 * `gmr-draws`: each metric's per-draw typical-subject GMRs under the geometric and the SIR arm,
   with each arm's 90% interval and the 0.80-1.25 limits;
 * `design-rates`: the design smoke's BE rate of every candidate and truth with its Clopper-Pearson
-  interval.
+  interval;
+* `nca-comparison` (full tier, once `just mie-be-nca` has run): MIE against NCA + ABE on the
+  same studies.
 
     python3 validation/scripts/plot_mie_bioequivalence.py ROOT --mode smoke|full
 """
@@ -129,6 +131,50 @@ def calibration_figure(layer, path):
     return True
 
 
+def nca_figure(layer, path):
+    """MIE against the NCA comparator on the same studies: each cell's BE rate under both, and
+    each study's log GMR point estimates (MIE's median draw against the ABE contrast)."""
+    source = layer / "reports" / "nca_comparison.json"
+    if not source.exists():
+        return False
+    report = json.loads(source.read_text())
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+    cells = report["cells"]
+    x = np.arange(len(cells))
+    for offset, key, colour, label in ((-0.12, "mie", style.TEAL, "MIE (geometric, typical)"),
+                                       (0.12, "nca", style.ORANGE, "NCA + ABE (PKNCA, nlme)")):
+        values = [c[key]["rate"] for c in cells]
+        low = [c[key]["rate"] - c[key]["interval"][0] for c in cells]
+        high = [c[key]["interval"][1] - c[key]["rate"] for c in cells]
+        axes[0].errorbar(x + offset, values, yerr=[low, high], fmt="o", color=colour, capsize=3,
+                         label=label)
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels([f"{c['candidate']}\n{c['truth']}" for c in cells], fontsize=8,
+                            rotation=45, ha="right")
+    axes[0].axhline(0.05, color=style.PINK, linestyle=":", linewidth=1.2, label="nominal 5%")
+    axes[0].axhline(0.8, color=style.PURPLE, linestyle="--", linewidth=1.2, label="power 0.80")
+    axes[0].set_ylabel("BE rate (all studies, 95% CP)", fontsize=10)
+    markers = {d["id"]: m for d, m in zip(report["designs"], ("o", "s", "^"))}
+    colours = (style.TEAL, style.ORANGE, style.PURPLE)
+    for colour, (design, marker) in zip(colours, markers.items()):
+        pairs = [s["log_gmr"]["auclast"] for s in report["studies"]
+                 if s["candidate"] == design and "auclast" in s["log_gmr"]]
+        axes[1].scatter([p["nca"] for p in pairs], [p["mie"] for p in pairs], s=12,
+                        marker=marker, color=colour, alpha=0.6,
+                        label=f"{design} (AUC: AUClast vs model AUC0-24)")
+    lims = axes[1].get_xlim()
+    axes[1].plot(lims, lims, color=style.PINK, linewidth=1.0, label="identity")
+    axes[1].set_xlabel("NCA ABE log GMR estimate", fontsize=10)
+    axes[1].set_ylabel("MIE median-draw log GMR", fontsize=10)
+    for axis in axes:
+        axis.grid(True)
+        axis.legend(fontsize=9, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -148,6 +194,7 @@ def main():
     design_figure(study, evidence_tier.asset_path(assets, "design-rates", "png", args.mode))
     if args.mode == "full":
         calibration_figure(layer, evidence_tier.asset_path(assets, "calibration", "png", "full"))
+        nca_figure(layer, evidence_tier.asset_path(assets, "nca-comparison", "png", "full"))
     print(f"wrote figures under {assets}")
 
 

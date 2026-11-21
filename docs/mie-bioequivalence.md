@@ -265,6 +265,13 @@ kept, and power falling with more subjects on one schedule is flagged.
 `--checkpoint` appends each study's outcome as NDJSON. A run given an existing checkpoint reads its
 outcomes back and reports exactly what a fresh run would.
 
+### The simulated studies
+
+`--studies DIR` writes each study the run simulates as an event document,
+`<candidate>.<truth>.<replicate>.events.json`. These are the very datasets the evaluator fitted and
+analysed, so an external comparator can analyse the same data. A study read back from a checkpoint
+is not simulated again and is not written.
+
 ## Parallel invariance
 
 Every stream is keyed by `(seed, run, index, subject, purpose)`:
@@ -306,4 +313,8 @@ No key names a thread, lane or chunk.
   - the kernel against a NumPy closed form for every draw;
   - the adversarial table;
   - the design evaluator's invariance and resume.
-- **On demand:** the repeated-study calibration of each arm.
+- **On demand:**
+  - the repeated-study calibration of each arm;
+  - the same simulated studies by observed-sample NCA (PKNCA) with average bioequivalence (nlme),
+    beside MIE's decision on each (`just mie-be-nca`). The comparator checks the pipeline and
+    characterizes the two procedures; it does not redefine MIE as NCA.

@@ -9,7 +9,7 @@
 use mantra_data::{load_event_document, CanonicalEventDocument};
 use mantra_design::mie_be::{
     evaluate_design, materialize, simulate_study, CheckpointFile, DesignRun, MieBeDesignReport,
-    MieBeDesignRequest, NoStore, OutcomeStore, StudyStatus,
+    MieBeDesignRequest, NoStore, OutcomeStore, StudySink, StudyStatus,
 };
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 
@@ -61,7 +61,36 @@ fn inputs_cut(candidates: usize, replicates: usize) -> Inputs {
     }
 }
 
+/// Every study the evaluator simulated, as it wrote them.
+#[derive(Default)]
+struct Collected(std::sync::Mutex<Vec<(String, String, usize, CanonicalEventDocument)>>);
+
+impl StudySink for Collected {
+    fn simulated(
+        &self,
+        candidate: &str,
+        truth: &str,
+        replicate: usize,
+        study: &CanonicalEventDocument,
+    ) -> mantra_types::Result<()> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((candidate.into(), truth.into(), replicate, study.clone()));
+        Ok(())
+    }
+}
+
 fn evaluate(inputs: &Inputs, threads: usize, store: &dyn OutcomeStore) -> MieBeDesignReport {
+    evaluate_with(inputs, threads, store, None)
+}
+
+fn evaluate_with(
+    inputs: &Inputs,
+    threads: usize,
+    store: &dyn OutcomeStore,
+    studies: Option<&dyn StudySink>,
+) -> MieBeDesignReport {
     evaluate_design(&DesignRun {
         analysis: &inputs.analysis,
         design_template: &inputs.template,
@@ -73,6 +102,7 @@ fn evaluate(inputs: &Inputs, threads: usize, store: &dyn OutcomeStore) -> MieBeD
             ..RuntimePolicy::default()
         },
         store,
+        studies,
     })
     .unwrap()
 }
@@ -106,7 +136,8 @@ fn every_study_is_in_its_denominator_and_the_report_is_thread_invariant() {
 fn a_study_s_outcome_is_the_observed_study_analysis_of_its_data() {
     let mut inputs = inputs_cut(1, 1);
     inputs.request.identifiability = None;
-    let report = evaluate(&inputs, 1, &NoStore);
+    let written = Collected::default();
+    let report = evaluate_with(&inputs, 1, &NoStore, Some(&written));
     let request = &inputs.request;
     let candidate = &request.candidates[0];
     let (truth, truth_package) = &inputs.truths[1];
@@ -126,6 +157,17 @@ fn a_study_s_outcome_is_the_observed_study_analysis_of_its_data() {
         &policy,
     )
     .unwrap();
+    // The study written for an external comparator is the data the evaluator analysed.
+    let written = written.0.into_inner().unwrap();
+    assert_eq!(written.len(), inputs.truths.len(), "one study per truth");
+    let (_, _, _, document) = written
+        .iter()
+        .find(|(c, t, r, _)| c == &candidate.id && t == &truth.id && *r == 0)
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(mantra_data::compile_event_document(document).unwrap()).unwrap(),
+        serde_json::to_value(&data).unwrap()
+    );
     let plan =
         mantra_fit::compile_with_held(&inputs.analysis, request.analysis.held.as_ref(), &data)
             .unwrap();

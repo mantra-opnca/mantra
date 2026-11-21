@@ -8,7 +8,9 @@ use mantra_data::CanonicalEventDocument;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
-use crate::mie_be::evaluate::{evaluate_setting, LoopInputs, OutcomeStore, StudySetting};
+use crate::mie_be::evaluate::{
+    evaluate_setting, LoopInputs, OutcomeStore, StudySetting, StudySink,
+};
 use crate::mie_be::report::{
     assess, characteristic, select, CandidateScreen, DesignInputs, MieBeDesignReport,
     DESIGN_NON_CLAIMS, MIE_BE_DESIGN_REPORT_SCHEMA,
@@ -27,6 +29,8 @@ pub struct DesignRun<'a> {
     pub request: &'a MieBeDesignRequest,
     pub policy: &'a RuntimePolicy,
     pub store: &'a dyn OutcomeStore,
+    /// Where each simulated study is written, if anywhere.
+    pub studies: Option<&'a dyn StudySink>,
 }
 
 const COUPLING: &str = "every simulated study is keyed by (seed, mie-be-design-v1, replicate, \
@@ -164,6 +168,7 @@ pub fn evaluate_design(run: &DesignRun<'_>) -> Result<MieBeDesignReport> {
         scenario: run.scenario,
         request,
         policy: run.policy,
+        studies: run.studies,
     };
     let mut identifiability = Vec::new();
     let mut outcomes = Vec::new();
@@ -199,6 +204,7 @@ pub fn evaluate_design(run: &DesignRun<'_>) -> Result<MieBeDesignReport> {
                     truth: &truth.id,
                     truth_plan: &plan,
                     truth_hash,
+                    document: &document,
                     population: &population,
                 },
                 run.store,
