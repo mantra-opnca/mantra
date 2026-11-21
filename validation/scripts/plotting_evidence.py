@@ -39,15 +39,17 @@ def run(binary, *args):
 
 def grid_simulations(binary, scratch):
     """Dense time-grid simulations (issue #87) for the ridgelines: large, so written to scratch;
-    their seeds make them reproducible."""
+    their seeds make them reproducible. A simulation report records the threads it ran on and a
+    figure names its source by digest, so the thread count is pinned: under `just validation` it is
+    otherwise the share of the machine the schedule happened to give this study."""
     single = scratch / "single_grid.json"
     q12h = scratch / "q12h_grid.json"
     run(binary, "simulate", "validation/basic/fixtures/simple_truth.model.json",
         "validation/basic/fixtures/simple_population.events.json", "--replicates", "25", "--seed", "87",
-        "--sample-grid", "0:24:0.25", "--output", str(single))
+        "--sample-grid", "0:24:0.25", "--threads", "1", "--output", str(single))
     run(binary, "simulate", "validation/basic/fixtures/simple_truth.model.json",
         "validation/plotting/fixtures/q12h.events.json", "--replicates", "25", "--seed", "87",
-        "--sample-grid", "0:108:0.25", "--output", str(q12h))
+        "--sample-grid", "0:108:0.25", "--threads", "1", "--output", str(q12h))
     return single, q12h
 
 
