@@ -134,7 +134,28 @@ fn simulate_draws_new_subjects_from_the_bundles_support() {
         .iter()
         .flat_map(|r| r.as_array().unwrap())
         .all(|id| support.contains(&id.as_u64().unwrap())));
-    assert_eq!(strip(one), strip(simulate("8")));
+    assert_eq!(strip(one.clone()), strip(simulate("8")));
+    // As a bundle: the configuration and the simulation as artifacts, the manifest on stdout.
+    let out = temp("support-simulation-bundle");
+    let _ = std::fs::remove_dir_all(&out);
+    let manifest = json_of(&mantra(&[
+        "simulate",
+        MODEL,
+        EVENTS,
+        "--support-distribution",
+        dir.to_str().unwrap(),
+        "--replicates",
+        "3",
+        "--seed",
+        "7",
+        "--bundle",
+        out.to_str().unwrap(),
+    ]));
+    assert_eq!(manifest["command"], "simulate-support-distribution");
+    let simulated: Value =
+        serde_json::from_slice(&std::fs::read(out.join("simulation.json")).unwrap()).unwrap();
+    assert_eq!(strip(simulated), strip(one.clone()));
+    assert!(out.join("configuration.json").is_file());
     // Another package's bundle is refused by name.
     let other = mantra(&[
         "simulate",

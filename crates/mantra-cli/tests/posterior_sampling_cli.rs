@@ -341,6 +341,24 @@ fn simulate_reads_a_posterior_sample_one_replicate_per_selected_draw() {
         from_file["simulation"]["records"],
         from_bundle["simulation"]["records"]
     );
+    // A time grid adds a predicted record at each grid time to each subject, once a replicate;
+    // an endpoint named without a grid is refused.
+    let gridded = json_of(&predictive(
+        &bundle,
+        &["--posterior-thin", "4", "--sample-grid", "0:24:12"],
+    ));
+    assert!(
+        gridded["simulation"]["records"].as_array().unwrap().len()
+            > from_bundle["simulation"]["records"]
+                .as_array()
+                .unwrap()
+                .len()
+    );
+    let refused = predictive(&bundle, &["--sample-grid-endpoint", "DV"]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("names the endpoint of a --sample-grid")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

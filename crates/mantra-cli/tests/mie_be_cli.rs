@@ -103,3 +103,81 @@ fn a_population_target_without_a_pairing_and_a_foreign_report_are_refused() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A `mantra sir` report of the fit is read in place of the fit's own report, and a fit that
+/// records no uncertainty, given no report, is refused naming both ways to give one.
+#[test]
+fn a_sir_report_is_read_and_a_fit_with_no_uncertainty_is_refused() {
+    let dir = std::env::temp_dir().join(format!("mantra-mie-be-cli-sir-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let sir_request = dir.join("sir.request.json");
+    fs::write(
+        &sir_request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.sir-request/v1alpha1",
+            "proposal_source": "expected_product_geometry",
+            "schedule": [{"candidates": 40, "resamples": 20}]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let sir_report = dir.join("sir.json");
+    let sir = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "sir",
+            &fixture("analysis.model.json"),
+            &fixture("study_n24_rich.events.json"),
+        ])
+        .args(["--fit-result", &fixture("study_n24_rich.fit.json")])
+        .arg("--request")
+        .arg(&sir_request)
+        .arg("--output")
+        .arg(&sir_report)
+        .output()
+        .unwrap();
+    assert!(sir.status.success(), "{}", stderr(&sir));
+    // Twenty resamples of forty candidates qualify nothing; the request accepts that, by name.
+    let mut request: Value = serde_json::from_slice(
+        &fs::read(root().join(fixture("typical.mie-request.json"))).unwrap(),
+    )
+    .unwrap();
+    request["allow_unqualified_uncertainty"] = Value::Bool(true);
+    let request_path = dir.join("unqualified.json");
+    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+    let output = mie_be(
+        request_path.to_str().unwrap(),
+        &["--sir-report", sir_report.to_str().unwrap()],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["uncertainty"]["provider"], "sir");
+
+    let mut bare: Value =
+        serde_json::from_slice(&fs::read(root().join(fixture("study_n24_rich.fit.json"))).unwrap())
+            .unwrap();
+    bare.as_object_mut().unwrap().remove("uncertainty");
+    let bare_path = dir.join("bare.fit.json");
+    fs::write(&bare_path, serde_json::to_vec(&bare).unwrap()).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "mie-be",
+            &fixture("analysis.model.json"),
+            &fixture("study_n24_rich.events.json"),
+            &fixture("typical.mie-request.json"),
+        ])
+        .arg("--fit")
+        .arg(&bare_path)
+        .args(["--scenario", &fixture("scenario.events.json")])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("records no uncertainty report"),
+        "{}",
+        stderr(&output)
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

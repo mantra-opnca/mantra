@@ -1,14 +1,14 @@
 //! Branches of the job directory, state, root and tail modules the other tests leave unreached:
 //! the status report's accessors, the listing and creation refusals, a foreign host's liveness,
-//! the process environment and a completed phase that names none.
+//! the process environment, a completed phase that names none, and two jobs created at one instant.
 
 use mantra_jobs::progress_event::{EventKind, Level, ProgressEvent, Status};
 use mantra_jobs::record::REQUEST_FILE;
 use mantra_jobs::root::process_env;
 use mantra_jobs::state::{local_hostname, process_alive};
 use mantra_jobs::{
-    create_job_directory, list_jobs, write_json_atomically, JobId, JobRequest, JobResult,
-    JobStatus, ProgressTail, Submitter, JOB_REQUEST_SCHEMA,
+    create_job_directory, create_job_directory_at, list_jobs, write_json_atomically, JobId,
+    JobRequest, JobResult, JobStatus, ProgressTail, Submitter, JOB_REQUEST_SCHEMA,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -148,4 +148,19 @@ fn a_completed_phase_that_names_no_phase_leaves_the_phases_and_is_the_last_event
     assert_eq!(tail.phases[0].completed_ms, None);
     assert_eq!(tail.current_phase().map(|p| p.name.as_str()), Some("fit"));
     assert_eq!(tail.last_event.as_ref().map(|e| e.sequence), Some(2));
+}
+
+#[test]
+fn two_jobs_created_at_one_instant_get_different_directories() {
+    let root = scratch("one-instant");
+    let instant = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_790_000_000);
+    let (first, first_dir) = create_job_directory_at(&root, "fit", || instant).unwrap();
+    let (second, second_dir) = create_job_directory_at(&root, "fit", || instant).unwrap();
+    assert_ne!(
+        first, second,
+        "the salt separates two ids made at one instant"
+    );
+    assert_ne!(first_dir, second_dir);
+    assert!(first_dir.is_dir() && second_dir.is_dir());
+    let _ = fs::remove_dir_all(&root);
 }

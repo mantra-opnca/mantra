@@ -21,8 +21,9 @@ pub mod tail;
 pub use atomic::{write_file_atomically, write_json_atomically};
 pub use checkpoint::Checkpoint;
 pub use directory::{
-    create_job_directory, injected_flags, list_jobs, reconcile_lost, request_cancel, reserved_flag,
-    resolve_job, JobStatus, ProgressSummary, UnreadableFile, JOB_STATUS_SCHEMA, RESERVED_FLAGS,
+    create_job_directory, create_job_directory_at, injected_flags, list_jobs, reconcile_lost,
+    request_cancel, reserved_flag, resolve_job, JobStatus, ProgressSummary, UnreadableFile,
+    JOB_STATUS_SCHEMA, RESERVED_FLAGS,
 };
 pub use preview::{
     FitPreview, PreviewInput, PreviewSetting, PreviewStatus, RequestPreview, REQUEST_PREVIEW_SCHEMA,

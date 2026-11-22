@@ -396,3 +396,513 @@ fn unqualified_studies_are_counted_as_not_be_by_default_or_declared_out_of_the_d
         .unwrap()
         .contains("unqualified_studies"));
 }
+
+/// What the evaluator cannot define is refused by name before any study is simulated.
+#[test]
+fn a_design_request_that_cannot_be_evaluated_is_refused_by_name() {
+    type Edit = fn(&mut MieBeDesignRequest);
+    let cases: [(&str, Edit, &str); 13] = [
+        (
+            "schema",
+            |r| r.schema_version = "x".into(),
+            "schema_version",
+        ),
+        (
+            "analysis",
+            |r| r.analysis.mie.metrics.clear(),
+            "primary metric",
+        ),
+        ("no arm", |r| r.arms.clear(), "needs an arm"),
+        (
+            "arm twice",
+            |r| r.arms.push(r.arms[0].clone()),
+            "arm `geometric` is named twice",
+        ),
+        (
+            "truth twice",
+            |r| r.truths.push(r.truths[0].clone()),
+            "truth `low_080` is named twice",
+        ),
+        (
+            "candidate twice",
+            |r| r.candidates.push(r.candidates[0].clone()),
+            "candidate `n12_rich` is named twice",
+        ),
+        (
+            "empty sequence",
+            |r| r.candidates[0].subjects_per_sequence[1] = 0,
+            "empty sequence",
+        ),
+        (
+            "empty schedule",
+            |r| r.candidates[0].schedule.clear(),
+            "ascending",
+        ),
+        (
+            "descending schedule",
+            |r| r.candidates[0].schedule = vec![2.0, 1.0],
+            "ascending",
+        ),
+        (
+            "zero GMR",
+            |r| r.truths[0].true_gmr = 0.0,
+            "a GMR is positive",
+        ),
+        (
+            "no replicate",
+            |r| r.replicates = 0,
+            "at least one replicate",
+        ),
+        (
+            "gate",
+            |r| r.gates.power_target = 1.0,
+            "gate power_target 1 is not in (0, 1)",
+        ),
+        (
+            "no draws",
+            |r| {
+                if let mantra_design::mie_be::request::ArmProvider::Geometric { draws, .. } =
+                    &mut r.arms[0].provider
+                {
+                    *draws = 0;
+                }
+            },
+            "draws no uncertainty draw",
+        ),
+    ];
+    let base = inputs_cut(2, 3).request;
+    base.validate().unwrap();
+    for (name, edit, expected) in cases {
+        let mut request = base.clone();
+        edit(&mut request);
+        let error = request.validate().unwrap_err().to_string();
+        assert!(error.contains(expected), "{name}: {error}");
+    }
+}
+
+/// A checkpoint is read back line by line, and a line that is not an outcome is refused, never
+/// skipped; a study directory refuses an id that would leave it or collide, and writes each study
+/// it is given under the documented name.
+#[test]
+fn a_checkpoint_and_a_study_directory_refuse_what_they_cannot_hold() {
+    use mantra_design::mie_be::StudyDirectory;
+    let dir = std::env::temp_dir().join(format!("mantra-mie-be-stores-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let path = dir.join("checkpoint.ndjson");
+    {
+        let store = CheckpointFile::open(&path).unwrap();
+        for (replicate, status) in [(0, "pass"), (1, "fit_not_converged"), (2, "unqualified")] {
+            store.record(&outcome(replicate, status)).unwrap();
+        }
+    }
+    let store = CheckpointFile::open(&path).unwrap();
+    let back = store
+        .completed("geometric", "n12_rich", "low_080", 1)
+        .unwrap();
+    assert_eq!(back, outcome(1, "fit_not_converged"));
+    assert_eq!(back.status.key(), "fit_not_converged");
+    assert!(store
+        .completed("geometric", "n12_rich", "low_080", 3)
+        .is_none());
+    std::fs::write(dir.join("bad.ndjson"), "{\"arm\": 1}\n").unwrap();
+    let error = CheckpointFile::open(&dir.join("bad.ndjson"))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("a line is not an outcome"), "{error}");
+
+    let statuses = [
+        (
+            StudyStatus::SimulationFailed { reason: "r".into() },
+            "simulation_failed",
+        ),
+        (StudyStatus::FitFailed { reason: "r".into() }, "fit_failed"),
+        (
+            StudyStatus::UncertaintyFailed { reason: "r".into() },
+            "uncertainty_failed",
+        ),
+        (
+            StudyStatus::AnalysisFailed { reason: "r".into() },
+            "analysis_failed",
+        ),
+    ];
+    for (status, key) in statuses {
+        assert_eq!(status.key(), key);
+        assert!(!status.passed());
+    }
+
+    let mut request = inputs_cut(1, 1).request;
+    let not_a_dir = StudyDirectory::open(&path, &request)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(not_a_dir.contains("is not a directory"), "{not_a_dir}");
+    let studies = dir.join("studies");
+    std::fs::create_dir_all(&studies).unwrap();
+    let sink = StudyDirectory::open(&studies, &request).unwrap();
+    let template = events(&request.design_template);
+    sink.simulated("n12_rich", "low_080", 7, &template).unwrap();
+    assert!(studies.join("n12_rich.low_080.0007.events.json").is_file());
+    request.truths[0].id = "../escape".into();
+    let escape = StudyDirectory::open(&studies, &request)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(escape.contains("cannot name a study file"), "{escape}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Each gate of a candidate's assessment and each selection rule, on synthetic outcomes: a
+/// type-I error above its region, a fit failure rate above its maximum, a power interval below
+/// the target and one containing it, the pre-fit screen, and power that falls with more subjects
+/// on one schedule.
+#[test]
+fn every_gate_and_selection_rule_reads_the_outcomes_it_names() {
+    use mantra_design::mie_be::report::{assess, characteristic, select, GateOutcome};
+    use mantra_design::mie_be::request::SelectionRule;
+    let mut request = inputs_cut(2, 20).request;
+    // One schedule for both candidates, so that the larger one's lower power is non-monotone.
+    request.candidates[1].schedule = request.candidates[0].schedule.clone();
+    let at = |candidate: &str, truth: &str, replicate: usize, status: &str| {
+        let mut o = outcome(replicate, status);
+        o.candidate = candidate.into();
+        o.truth = truth.into();
+        o
+    };
+    // (candidate, truth, passes, fit failures) of 20 studies, the rest failing BE.
+    let plan = [
+        ("n12_rich", "low_080", 10, 0),
+        ("n12_rich", "low_090", 17, 3),
+        ("n24_sparse", "low_080", 1, 0),
+        ("n24_sparse", "low_090", 15, 0),
+    ];
+    let mut characteristics = Vec::new();
+    for (candidate, truth, passes, fit_failures) in plan {
+        let outcomes: Vec<_> = (0..20)
+            .map(|i| {
+                let status = if i < passes {
+                    "pass"
+                } else if i < passes + fit_failures {
+                    "fit_failed_marker"
+                } else {
+                    "fail"
+                };
+                if status == "fit_failed_marker" {
+                    let mut o = at(candidate, truth, i, "fail");
+                    o.status = StudyStatus::FitFailed {
+                        reason: "synthetic".into(),
+                    };
+                    o
+                } else {
+                    at(candidate, truth, i, status)
+                }
+            })
+            .collect();
+        let spec = request.truths.iter().find(|t| t.id == truth).unwrap();
+        let refs: Vec<_> = outcomes.iter().collect();
+        characteristics.push(characteristic(
+            &request,
+            "geometric",
+            candidate,
+            spec,
+            &refs,
+        ));
+    }
+    let of = |candidate: &str| -> Vec<_> {
+        characteristics
+            .iter()
+            .filter(|c| c.candidate == candidate)
+            .collect()
+    };
+    let rich = assess(
+        &request,
+        "geometric",
+        &request.candidates[0],
+        &of("n12_rich"),
+        false,
+    );
+    assert_eq!(rich.verdict, GateOutcome::NotMet);
+    assert_eq!(rich.type_one_error[0].outcome, GateOutcome::NotMet);
+    assert!(
+        rich.reasons
+            .iter()
+            .any(|r| r.contains("is above the region")),
+        "{rich:?}"
+    );
+    assert!(
+        rich.reasons
+            .iter()
+            .any(|r| r.contains("the fit failed in 0.0750")),
+        "{rich:?}"
+    );
+    let sparse = assess(
+        &request,
+        "geometric",
+        &request.candidates[1],
+        &of("n24_sparse"),
+        false,
+    );
+    assert_eq!(sparse.type_one_error[0].outcome, GateOutcome::Met);
+    assert_eq!(sparse.power[0].outcome, GateOutcome::Indeterminate);
+    assert_eq!(sparse.verdict, GateOutcome::Indeterminate);
+    let screened = assess(
+        &request,
+        "geometric",
+        &request.candidates[1],
+        &of("n24_sparse"),
+        true,
+    );
+    assert_eq!(screened.verdict, GateOutcome::NotMet);
+    assert!(screened
+        .reasons
+        .iter()
+        .any(|r| r.contains("null direction")));
+
+    // Power of 5 in 20 is below the target with its whole interval.
+    let low: Vec<_> = (0..20)
+        .map(|i| {
+            at(
+                "n24_sparse",
+                "low_090",
+                i,
+                if i < 5 { "pass" } else { "fail" },
+            )
+        })
+        .collect();
+    let refs: Vec<_> = low.iter().collect();
+    let c = characteristic(
+        &request,
+        "geometric",
+        "n24_sparse",
+        &request.truths[1],
+        &refs,
+    );
+    let below = assess(&request, "geometric", &request.candidates[1], &[&c], false);
+    assert_eq!(below.power[0].outcome, GateOutcome::NotMet);
+    assert!(below
+        .reasons
+        .iter()
+        .any(|r| r.contains("is below the target")));
+
+    // Power of 20 in 20 meets the target with its whole interval.
+    let high: Vec<_> = (0..20)
+        .map(|i| at("n24_sparse", "low_090", i, "pass"))
+        .collect();
+    let refs: Vec<_> = high.iter().collect();
+    let c = characteristic(
+        &request,
+        "geometric",
+        "n24_sparse",
+        &request.truths[1],
+        &refs,
+    );
+    let met = assess(&request, "geometric", &request.candidates[1], &[&c], false);
+    assert_eq!(met.power[0].outcome, GateOutcome::Met);
+    assert_eq!(met.verdict, GateOutcome::Met);
+
+    // With both candidates adequate, each rule picks its own; the larger candidate's lower power
+    // on the same schedule is named.
+    let mut met_rich = rich.clone();
+    met_rich.verdict = GateOutcome::Met;
+    let mut met_sparse = sparse.clone();
+    met_sparse.verdict = GateOutcome::Met;
+    let assessments = [&met_rich, &met_sparse];
+    for (rule, expected) in [
+        (SelectionRule::ReportOnly, None),
+        (SelectionRule::MinimumTotalSubjects, Some("n12_rich")),
+        (SelectionRule::MinimumTotalSamples, Some("n12_rich")),
+    ] {
+        request.selection = rule;
+        let selection = select(&request, "geometric", &assessments, &characteristics);
+        assert_eq!(selection.selected.as_deref(), expected, "{rule:?}");
+        assert_eq!(selection.nonmonotone, ["n24_sparse"]);
+    }
+}
+
+/// What only the evaluation itself can find: a frozen analysis that is not the package given, a
+/// truth without its package, a design template that does not hold one subject per sequence, and
+/// a schedule that reaches the next period's dose are refused by name; a fit that stops short is
+/// every arm's `fit_not_converged`; and a screen whose operator the plan does not support is
+/// indeterminate with the operator's refusal, never silently replaced.
+#[test]
+fn what_only_the_evaluation_can_find_is_refused_or_reported_by_name() {
+    let small = || {
+        let mut inputs = inputs_cut(1, 1);
+        inputs.request.truths.truncate(1);
+        inputs.truths.truncate(1);
+        inputs
+    };
+    let refusal = |inputs: &Inputs| {
+        evaluate_design(&DesignRun {
+            analysis: &inputs.analysis,
+            design_template: &inputs.template,
+            scenario: &inputs.scenario,
+            truths: &inputs.truths,
+            request: &inputs.request,
+            policy: &RuntimePolicy::default(),
+            store: &NoStore,
+            studies: None,
+        })
+        .err()
+        .map(|error| error.to_string())
+        .unwrap_or_default()
+    };
+
+    let mut frozen = small();
+    frozen.request.analysis.model_hash = Some("0".repeat(64));
+    assert!(
+        refusal(&frozen).contains("the analysis is frozen"),
+        "{}",
+        refusal(&frozen)
+    );
+
+    let mut orphan = small();
+    orphan.truths.clear();
+    assert!(
+        refusal(&orphan).contains("needs its package"),
+        "{}",
+        refusal(&orphan)
+    );
+
+    let mut doubled = small();
+    let extra: Vec<_> = doubled
+        .template
+        .records
+        .iter()
+        .filter(|record| record.subject.0 == "seq0/000")
+        .cloned()
+        .map(|mut record| {
+            record.subject.0 = "seq0/001".into();
+            record
+        })
+        .collect();
+    doubled.template.records.extend(extra);
+    assert!(
+        refusal(&doubled).contains("2 subjects of sequence 0"),
+        "{}",
+        refusal(&doubled)
+    );
+
+    let mut late = small();
+    late.request.candidates[0].schedule.push(200.0);
+    assert!(
+        refusal(&late).contains("samples past the next period's dose"),
+        "{}",
+        refusal(&late)
+    );
+
+    let mut short = small();
+    short.request.analysis.max_iterations = 1;
+    if let Some(screen) = short.request.identifiability.as_mut() {
+        screen.operator =
+            mantra_design::mie_be::request::ScreenOperator::LaplaceExpectedScoreInformation;
+    }
+    let report = evaluate(&short, 1, &NoStore);
+    assert_eq!(report.outcomes.len(), 1);
+    assert_eq!(report.outcomes[0].status, StudyStatus::FitNotConverged);
+    let screen = serde_json::to_value(&report.identifiability[0]).unwrap();
+    assert_eq!(screen["state"], "Indeterminate", "{screen}");
+    assert!(
+        screen["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("does not support occasion-level random effects")),
+        "{screen}"
+    );
+}
+
+/// A study whose fit, uncertainty or analysis fails keeps its place with the failure named: an
+/// optimizer the occasion fitter refuses fails every arm's fit; a geometric request the
+/// structure cannot parse and a SIR schedule of one candidate fail that arm's uncertainty; a
+/// counterfactual template with no period record fails the analysis.
+#[test]
+fn a_failed_fit_uncertainty_or_analysis_is_that_study_s_status() {
+    use mantra_design::mie_be::request::{ArmProvider, ProviderArm};
+    let small = || {
+        let mut inputs = inputs_cut(1, 1);
+        inputs.request.truths.truncate(1);
+        inputs.truths.truncate(1);
+        inputs.request.identifiability = None;
+        inputs
+    };
+    let reason = |status: &StudyStatus| -> String {
+        match status {
+            StudyStatus::FitFailed { reason }
+            | StudyStatus::UncertaintyFailed { reason }
+            | StudyStatus::AnalysisFailed { reason } => reason.clone(),
+            other => panic!("not a failure: {other:?}"),
+        }
+    };
+
+    let mut refused = small();
+    refused.request.analysis.optimizer = mantra_fit::OptimizerKind::Saem;
+    let report = evaluate(&refused, 1, &NoStore);
+    assert_eq!(report.outcomes[0].status.key(), "fit_failed");
+
+    let mut arms = small();
+    let sir: mantra_fit::SirRequest = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.sir-request/v1alpha1",
+        "proposal_source": "expected_product_geometry",
+        "schedule": [{"candidates": 1, "resamples": 1}]
+    }))
+    .unwrap();
+    arms.request.arms = vec![
+        ProviderArm {
+            id: "geometric".into(),
+            provider: ArmProvider::Geometric {
+                draws: 10,
+                request: Some(serde_json::json!({"not": "a request"})),
+            },
+        },
+        ProviderArm {
+            id: "sir".into(),
+            provider: ArmProvider::Sir {
+                request: Box::new(sir),
+            },
+        },
+    ];
+    let report = evaluate(&arms, 1, &NoStore);
+    for outcome in &report.outcomes {
+        assert_eq!(outcome.status.key(), "uncertainty_failed", "{outcome:?}");
+        assert!(!reason(&outcome.status).is_empty());
+    }
+
+    let mut unset = small();
+    unset.scenario.records.retain(|record| {
+        !matches!(&record.event,
+            mantra_data::EventKind::SeriesEvent { series, .. } if series == "PER")
+    });
+    let report = evaluate(&unset, 1, &NoStore);
+    assert_eq!(report.outcomes[0].status.key(), "analysis_failed");
+    assert!(
+        reason(&report.outcomes[0].status).contains("has no period record"),
+        "{:?}",
+        report.outcomes[0].status
+    );
+}
+
+/// One sample a period gives four distinct predicted means for nine fixed effects: the pre-fit
+/// screen finds the null directions, names their parameters, and, with `prune_null`, the
+/// candidate is simulated no further and is not adequate.
+#[test]
+fn a_candidate_the_screen_finds_a_null_in_is_pruned_with_its_directions_named() {
+    let mut inputs = inputs_cut(1, 1);
+    inputs.request.truths.truncate(1);
+    inputs.truths.truncate(1);
+    inputs.request.candidates[0].schedule = vec![24.0];
+    assert!(inputs.request.identifiability.as_ref().unwrap().prune_null);
+    let report = evaluate(&inputs, 1, &NoStore);
+    assert!(
+        report.outcomes.is_empty(),
+        "a pruned candidate is not simulated"
+    );
+    let screen = &report.identifiability[0];
+    assert!(screen.screened_out, "{screen:?}");
+    assert!(screen.null_dimension.is_some_and(|n| n > 0), "{screen:?}");
+    assert!(!screen.weak_or_null_directions.is_empty(), "{screen:?}");
+    assert!(report
+        .selections
+        .iter()
+        .all(|selection| selection.selected.is_none()));
+}

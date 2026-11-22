@@ -213,6 +213,50 @@ fn inspect_model_lists_a_processed_value_as_compiled() {
 }
 
 #[test]
+fn inspect_model_reports_the_unit_definitions_a_package_embeds() {
+    let path = "validation/units/fixtures/definitions/mass_molar/molar.model.json";
+    let report = ok(&["inspect-model", path]);
+    let model: Value = serde_json::from_slice(&fs::read(root().join(path)).unwrap()).unwrap();
+    let declared = &model["scientific_model"]["unit_definitions"];
+    let units = &report["units"];
+    assert!(units["unit_definitions"]
+        .as_str()
+        .is_some_and(|d| !d.is_empty()));
+    let equivalences = |value: &Value| -> Vec<(String, f64)> {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["substance"].as_str().unwrap().to_string(),
+                    e["factor"].as_f64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        equivalences(&units["equivalences"]),
+        equivalences(&declared["equivalences"])
+    );
+    let substances: Vec<&Value> = units["substances"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| &s["id"])
+        .collect();
+    let expected: Vec<&Value> = declared["substances"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| &s["id"])
+        .collect();
+    assert_eq!(substances, expected);
+    // A package with neither definitions nor an annotation reports no units section.
+    assert!(ok(&["inspect-model", TRUTH]).get("units").is_none());
+}
+
+#[test]
 fn a_relation_is_declared_with_its_auxiliary_and_removed_with_it() {
     let dir = scratch("relation");
     let model = dir.join("model.json");

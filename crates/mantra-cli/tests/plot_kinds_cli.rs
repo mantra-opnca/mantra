@@ -1053,3 +1053,25 @@ fn validate_migrate_and_theme_report_a_figure_and_a_built_in_theme() {
         "{error}"
     );
 }
+
+#[test]
+fn a_slice_of_a_geometry_report_needs_its_profile_probes_and_takes_no_point_table() {
+    let dir = scratch("geometry-slice");
+    let report = dir.join("geometry.json");
+    let written = mantra(&[
+        "geometry",
+        "fixtures/one_compartment_oral.model.json",
+        "fixtures/one_compartment_oral.events.json",
+        "--output",
+        &s(&report),
+    ]);
+    assert!(written.status.success());
+    let none = refused(&["plot", "slice", &s(&report)]);
+    assert!(none.contains("holds no profile probes"), "{none}");
+    let points = refused(&["plot", "slice", &s(&report), "--points", &s(&report)]);
+    assert!(
+        points.contains("a geometry report holds its probes"),
+        "{points}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

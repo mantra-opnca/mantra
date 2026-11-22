@@ -21,10 +21,20 @@ pub const JOB_STATUS_SCHEMA: &str = "mantra.job-status/v1alpha1";
 /// Creates `<root>/<job id>/` for `command` at the current time, salting the id until a free
 /// directory name is found: the directory creation is what makes an id unique within a root.
 pub fn create_job_directory(root: &Path, command: &str) -> std::io::Result<(JobId, PathBuf)> {
+    create_job_directory_at(root, command, SystemTime::now)
+}
+
+/// [`create_job_directory`] with the clock supplied, so that two jobs created at one instant
+/// (which the salt separates) can be made on purpose.
+pub fn create_job_directory_at(
+    root: &Path,
+    command: &str,
+    now: impl Fn() -> SystemTime,
+) -> std::io::Result<(JobId, PathBuf)> {
     fs::create_dir_all(root)?;
     let mut salt = u64::from(std::process::id());
     loop {
-        let id = JobId::new(command, SystemTime::now(), salt);
+        let id = JobId::new(command, now(), salt);
         let dir = root.join(id.as_str());
         match fs::create_dir(&dir) {
             Ok(()) => return Ok((id, dir)),

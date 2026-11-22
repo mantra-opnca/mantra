@@ -321,3 +321,89 @@ fn an_ebe_source_is_read_relative_to_the_request_and_bundled_with_the_report() {
     assert!(bundle.join("derived-metric-request.json").exists());
     fs::remove_dir_all(&directory).unwrap();
 }
+
+#[test]
+fn an_ebe_source_may_be_a_diagnostics_report_or_a_fit() {
+    // The diagnostics report's modes at the package's own parameters are the evaluation's, so
+    // its metric is the evaluation source's; a fit's modes are read from its population
+    // evaluation at its estimates.
+    let directory =
+        std::env::temp_dir().join(format!("mantra-metrics-ebe-kinds-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let model = "validation/basic/fixtures/simple_initial.model.json";
+    let events = "validation/basic/fixtures/simple_population.events.json";
+    let write = |command: &str, name: &str| {
+        let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .current_dir(root())
+            .args([command, model, events, "--output"])
+            .arg(directory.join(name))
+            .status()
+            .unwrap();
+        assert!(status.success(), "{command}");
+    };
+    write("evaluate-population", "evaluation.json");
+    write("diagnostics", "diagnostics.json");
+    write("fit", "fit.json");
+    let run = |model: &str, artifact: &str| -> std::process::Output {
+        let request = directory.join(format!("{artifact}.request.json"));
+        fs::write(
+            &request,
+            serde_json::to_vec(&serde_json::json!({
+                "schema_version": "mantra.derived-metric-request/v1alpha2",
+                "target": {"endpoint": "DV"},
+                "trajectory": {"kind": "continuous_prediction",
+                               "window": {"start": 0.0, "end": 24.0}, "event_side": "after"},
+                "population": {"kind": "individual",
+                               "source": {"kind": "ebe", "artifact": artifact,
+                                          "subject": "simple-01"}},
+                "metrics": [{"id": "auc", "kind": "integral"}]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .current_dir(root())
+            .args(["metrics", model, events])
+            .arg(&request)
+            .output()
+            .unwrap()
+    };
+    let metric = |model: &str, artifact: &str| -> Value {
+        let result = run(model, artifact);
+        assert!(
+            result.status.success(),
+            "{artifact}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        serde_json::from_slice(&result.stdout).unwrap()
+    };
+    let evaluation = metric(model, "evaluation.json");
+    let diagnostics = metric(model, "diagnostics.json");
+    // A fit's modes are conditional on its estimates: against the initial package they are
+    // refused, and they are read against the fitted package.
+    let stale = run(model, "fit.json");
+    assert!(!stale.status.success());
+    assert!(String::from_utf8_lossy(&stale.stderr).contains("pass that model"));
+    let fit: Value =
+        serde_json::from_slice(&fs::read(directory.join("fit.json")).unwrap()).unwrap();
+    let mut package: Value =
+        serde_json::from_slice(&fs::read(root().join(model)).unwrap()).unwrap();
+    package["scientific_model"] = fit["model"].clone();
+    let fitted_model = directory.join("fitted.model.json");
+    fs::write(&fitted_model, serde_json::to_vec(&package).unwrap()).unwrap();
+    let fitted = metric(fitted_model.to_str().unwrap(), "fit.json");
+    assert_eq!(
+        diagnostics["provenance"]["individual_effects"]["artifact_kind"],
+        "mantra.diagnostics-report/v1alpha2"
+    );
+    assert_eq!(
+        fitted["provenance"]["individual_effects"]["artifact_kind"],
+        "fit_result"
+    );
+    assert_eq!(
+        diagnostics["results"][0]["value"],
+        evaluation["results"][0]["value"]
+    );
+    fs::remove_dir_all(&directory).unwrap();
+}
