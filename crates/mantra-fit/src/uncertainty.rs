@@ -377,6 +377,12 @@ pub struct MatrixSummary {
     pub method: String,
     pub covariance: Option<Vec<Vec<f64>>>,
     pub correlation: Option<Vec<Vec<Option<f64>>>>,
+    /// Why there is no matrix where one was computed: an entry that is not finite (issue #352;
+    /// the empirical covariance of draws whose natural values overflow, as a collapsed variance's
+    /// do). JSON has no infinity, so such a matrix is never written, rather than written as a
+    /// `null` its own readers refuse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -846,6 +852,23 @@ pub(crate) fn covariance_summary(
     covariance: Vec<Vec<f64>>,
 ) -> MatrixSummary {
     let d = parameters.len();
+    let not_finite: Vec<&str> = (0..d)
+        .filter(|&i| (0..d).any(|j| !covariance[i][j].is_finite()))
+        .map(|i| parameters[i].as_str())
+        .collect();
+    if !not_finite.is_empty() {
+        let unavailable = format!(
+            "the covariance is not finite in the rows of {}",
+            not_finite.join(", ")
+        );
+        return MatrixSummary {
+            parameters,
+            method: method.into(),
+            covariance: None,
+            correlation: None,
+            unavailable: Some(unavailable),
+        };
+    }
     let correlation = (0..d)
         .map(|i| {
             (0..d)
@@ -862,6 +885,7 @@ pub(crate) fn covariance_summary(
         method: method.into(),
         covariance: Some(covariance),
         correlation: Some(correlation),
+        unavailable: None,
     }
 }
 
@@ -875,6 +899,7 @@ pub(crate) fn empirical_matrix_summary(
             method: "empirical covariance of successful draws".into(),
             covariance: None,
             correlation: None,
+            unavailable: None,
         };
     }
     let d = parameters.len();
@@ -1442,6 +1467,31 @@ impl ParameterUncertaintyReport {
 mod tests {
     use super::*;
     use crate::geometric_uncertainty::standard_normal_draws;
+
+    /// Issue #352: draws whose natural values overflow (a collapsed variance's) gave the empirical
+    /// covariance an infinite entry, which JSON wrote as `null` and every reader of the fit then
+    /// refused. Such a matrix is named unavailable and the summary round-trips.
+    #[test]
+    fn a_non_finite_draw_covariance_is_named_and_the_summary_round_trips() {
+        let names = vec!["CL".to_string(), "omega_variance[ETA_F]".to_string()];
+        let rows = vec![vec![1.0, 1e300], vec![2.0, -1e300], vec![1.5, 2e300]];
+        let summary = empirical_matrix_summary(names.clone(), &rows);
+        assert_eq!(summary.covariance, None);
+        assert_eq!(summary.correlation, None);
+        let reason = summary.unavailable.as_deref().unwrap();
+        assert!(reason.contains("omega_variance[ETA_F]") && !reason.contains("CL,"));
+        let text = serde_json::to_string(&summary).unwrap();
+        assert_eq!(
+            serde_json::from_str::<MatrixSummary>(&text).unwrap(),
+            summary
+        );
+        // A finite matrix is written as before, with no `unavailable` key.
+        let finite = empirical_matrix_summary(names, &[vec![1.0, 0.1], vec![2.0, 0.3]]);
+        assert!(finite.covariance.is_some() && finite.unavailable.is_none());
+        assert!(!serde_json::to_string(&finite)
+            .unwrap()
+            .contains("unavailable"));
+    }
 
     #[test]
     fn chi_square_cdf_matches_closed_form_and_reference_quantile() {

@@ -872,6 +872,13 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "unavailable": {
+          "description": "Why there is no matrix where one was computed: an entry that is not finite (issue #352;\nthe empirical covariance of draws whose natural values overflow, as a collapsed variance's\ndo). JSON has no infinity, so such a matrix is never written, rather than written as a\n`null` its own readers refuse.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
