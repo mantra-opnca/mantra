@@ -205,7 +205,8 @@
               "candidates": 2000,
               "resamples": 1000
             }
-          ]
+          ],
+          "maximum_failure_fraction": 0.0
         }
       }
     }

@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_tier  # noqa: E402
+import render_mie_bioequivalence  # noqa: E402
 
 
 def main():
@@ -65,6 +66,25 @@ def main():
                   f"NCA comparison {c['candidate']} {c['truth']}: a study is missing")
         check(len(comparison["studies"]) == sum(c["studies"] for c in comparison["cells"]),
               "NCA comparison: the per-study rows do not cover every study")
+    sir = render_mie_bioequivalence.sir_diagnosis(layer) if args.mode == "full" else None
+    if sir:
+        for (design, truth), r in sir.items():
+            label = f"SIR {design} {truth}"
+            check(r["same_data"], f"{label}: the geometric arm's studies are not SIR's")
+            check(0 < r["shift"] < 0.005,
+                  f"{label}: SIR's median is not a little above the geometric arm's ({r['shift']:+.4f})")
+            check(1.0 < r["width_ratio"] < 1.1,
+                  f"{label}: SIR's interval is not a few percent wider ({r['width_ratio']:.3f})")
+            if truth.endswith("080") or truth.endswith("125"):
+                gap = abs(r["sir"] - r["geometric"]) / r["studies"]
+                check(gap <= 0.04, f"{label}: type-I is {gap:.2f} from the geometric arm's")
+            if truth.endswith("080"):
+                upper = sir[(design, truth[:-3] + "125")]
+                check(r["before"] > upper["before"],
+                      f"{label}: the run before the fix was not lopsided toward 0.80")
+        rich = sir[("n24_rich", "high_080")]
+        check(rich["sir"] / (rich["studies"] - rich["unqualified"]) > rich["sir"] / rich["studies"],
+              "leaving the unqualified studies out does not raise the rich design's type-I error")
     if failures:
         raise SystemExit("verify_mie_bioequivalence:\n  " + "\n  ".join(failures))
     print(f"verify_mie_bioequivalence: {args.mode} evidence holds")

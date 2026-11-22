@@ -8,6 +8,7 @@ the page is out of date.
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -213,6 +214,177 @@ def calibration_section(layer):
         "\n".join(parts)
 
 
+SIR_BEFORE = "calibration_sir_reduced_d20396d0.json"
+FAILED_FRACTION_STEPS = (0.001, 0.005, 0.01, 0.025)
+
+
+def unqualified_reason(qualification):
+    """Which of SIR's qualification conditions an unqualified study's record says failed. A record
+    written before the ensemble carried SIR's stopping record (`sir_stopping`) cannot show the one
+    condition the resample's own record does not hold, the final proposal's dispersion: a study
+    that met every recorded condition failed that one, by elimination."""
+    draws, d_ofv, fit = qualification["draws"], qualification["d_ofv"], qualification["fit"]
+    reasons = []
+    if not draws["failure_fraction_adequate"]:
+        reasons.append("failed evaluations")
+    if fit["boundary_diagnostics"] or not fit["converged"] or qualification["metric"] != \
+            "positive_definite":
+        reasons.append("fit at a boundary")
+    if not d_ofv["cdf_adequate"] or d_ofv["below_fitted_objective"]:
+        reasons.append("dOFV test")
+    if d_ofv.get("unconverged_draws", 0):
+        reasons.append("unconverged mode search in a draw")
+    stopping = qualification.get("sir_stopping")
+    if stopping is not None and stopping["final_proposal_under_dispersed"]:
+        reasons.append("proposal under-dispersed")
+    if not reasons:
+        reasons.append("proposal under-dispersed (by elimination)")
+    return " + ".join(reasons)
+
+
+def sir_diagnosis(layer):
+    """The reduced SIR arm against its run before the per-study seeds and against the geometric arm
+    on the same studies, its unqualified studies by reason, and its rates with them left out of
+    the denominator; None until the reduced SIR and full geometric runs exist."""
+    reports = layer / "reports"
+    paths = [reports / name for name in
+             ("calibration_sir_reduced.json", SIR_BEFORE, "calibration_geometric.json")]
+    if not all(path.exists() for path in paths):
+        return None
+    after, before, geometric = (json.loads(path.read_text()) for path in paths)
+    keyed = lambda report: {(o["candidate"], o["truth"], o["replicate"]): o  # noqa: E731
+                            for o in report["outcomes"]}
+    sir, old, geo = keyed(after), keyed(before), keyed(geometric)
+    cells = sorted({k[:2] for k in sir})
+    rows = {}
+    for cell in cells:
+        keys = [k for k in sir if k[:2] == cell]
+        passes = lambda table: sum(table[k].get("verdict") == "pass" for k in keys)  # noqa: E731
+        unqualified = lambda table: sum(  # noqa: E731
+            table[k]["status"] == "uncertainty_unqualified" for k in keys)
+        shifts, widths, same_data = [], [], True
+        for k in keys:
+            a, g = sir[k], geo[k]
+            same_data &= a.get("estimates") == g.get("estimates")
+            if a["status"] == g["status"] == "analysed":
+                ma = next(m for m in a["metrics"] if m["metric"] == "auc_0_inf")
+                mg = next(m for m in g["metrics"] if m["metric"] == "auc_0_inf")
+                shifts.append(math.log(ma["median"]) - math.log(mg["median"]))
+                widths.append(math.log(ma["upper"] / ma["lower"]) /
+                              math.log(mg["upper"] / mg["lower"]))
+        rows[cell] = dict(
+            studies=len(keys), sir=passes(sir), before=passes(old), geometric=passes(geo),
+            unqualified=unqualified(sir), unqualified_before=unqualified(old),
+            same_data=same_data, shift=sum(shifts) / len(shifts),
+            width_ratio=sum(widths) / len(widths),
+            reasons={}, fractions=[])
+        for k in keys:
+            o = sir[k]
+            if o["status"] != "uncertainty_unqualified":
+                continue
+            reason = unqualified_reason(o["qualification"])
+            rows[cell]["reasons"][reason] = rows[cell]["reasons"].get(reason, 0) + 1
+            if reason == "failed evaluations":
+                rows[cell]["fractions"].append(o["qualification"]["draws"]["failure_fraction"])
+    return rows
+
+
+def sir_section(layer):
+    """What the reduced SIR run shows once its per-study seeds are fixed, and why its unqualified
+    studies were unqualified."""
+    rows = sir_diagnosis(layer)
+    if rows is None:
+        return ""
+    truths = {"080": "type-I at 0.80", "125": "type-I at 1.25", "090": "power at 0.90"}
+    designs = sorted({c[0] for c in rows})
+    first = []
+    for design in designs:
+        for variability in ("low", "high"):
+            for code, label in truths.items():
+                r = rows[(design, f"{variability}_{code}")]
+                n = r["studies"]
+                first.append([design, variability, label, f"{r['before'] / n:.2f}",
+                              f"{r['sir'] / n:.2f}", f"{r['geometric'] / n:.2f}",
+                              f"{r['unqualified_before']} / {r['unqualified']}",
+                              f"{r['shift']:+.4f}", f"{r['width_ratio']:.3f}"])
+    order = ["failed evaluations", "failed evaluations + dOFV test",
+             "failed evaluations + unconverged mode search in a draw", "dOFV test",
+             "unconverged mode search in a draw", "fit at a boundary", "proposal under-dispersed",
+             "proposal under-dispersed (by elimination)"]
+    found = {reason for r in rows.values() for reason in r["reasons"]}
+    reasons = [r for r in order if r in found] + sorted(found - set(order))
+    second = []
+    for design in designs:
+        for variability in ("low", "high"):
+            cell = [rows[(design, f"{variability}_{code}")] for code in truths]
+            counts = [sum(r["reasons"].get(reason, 0) for r in cell) for reason in reasons]
+            second.append([design, variability, str(sum(r["studies"] for r in cell))]
+                          + [str(c) for c in counts])
+    fractions = sorted(f for r in rows.values() for f in r["fractions"])
+    steps = ", ".join(f"{sum(f <= step for f in fractions)} at {step:.1%} or less"
+                      for step in FAILED_FRACTION_STEPS)
+    third = []
+    for design in designs:
+        for variability in ("low", "high"):
+            line = [design, variability]
+            for code in truths:
+                r = rows[(design, f"{variability}_{code}")]
+                kept = r["studies"] - r["unqualified"]
+                line.append(f"{r['sir'] / r['studies']:.2f} ({r['studies']})")
+                line.append(f"{r['sir'] / kept:.2f} ({kept})" if kept else "")
+            third.append(line)
+    same = all(r["same_data"] for r in rows.values())
+    rich = rows[("n24_rich", "high_080")]
+    sparse_lower = rows[("n40_very_sparse", "high_080")]
+    sparse_upper = rows[("n40_very_sparse", "high_125")]
+    return f"""### SIR: the per-study seeds, and its unqualified studies
+
+**Before and after the per-study seeds.** The run before the fix (`reports/{SIR_BEFORE}`) reused
+the declared seeds in every study, so every study drew the same SIR candidates. The run after it
+draws each study's own. The geometric column is the full geometric arm on the same studies, its
+first {next(iter(rows.values()))['studies']} replicates{' (the fitted effects agree study by study, so the data are the same)' if same else ''}.
+The last two columns compare SIR with geometric study by study on AUC0-inf: the mean of
+`ln median(SIR) - ln median(geometric)`, and the mean ratio of their interval widths on the log
+scale.
+
+""" + table(["design", "variability", "rate", "SIR before", "SIR after", "geometric, same studies",
+             "unqualified before / after", "SIR - geometric median (log)", "width ratio"],
+            first) + f"""
+
+The shared Monte Carlo error is gone. SIR's type-I error at each limit is now within a few points
+of the geometric arm's on the same studies. What asymmetry is left, such as {sparse_lower['sir'] / sparse_lower['studies']:.2f} against
+{sparse_upper['sir'] / sparse_upper['studies']:.2f} in the high-variability very sparse design (geometric:
+{sparse_lower['geometric'] / sparse_lower['studies']:.2f} against {sparse_upper['geometric'] / sparse_upper['studies']:.2f}), the geometric arm shows on the same studies too, so
+it belongs to this sample of {sparse_lower['studies']} studies. Study by study, SIR's median sits a little above the geometric arm's and
+its interval is a few percent wider. SIR's power is lower where many of its studies were
+unqualified.
+
+**Why a study's SIR was unqualified.** Each unqualified study's record holds the conditions SIR's
+qualification tested, except one in this run: whether the final proposal was under-dispersed,
+which the record has carried since (`sir_stopping`). A study that met every condition its record
+holds failed that one, by elimination. This run was made with the strictest rule on failed
+candidate evaluations: none allowed (`maximum_failure_fraction` 0) and the failures tested. SIR's
+default is now 1%.
+
+""" + table(["design", "variability", "studies"] + reasons, second) + f"""
+
+Among the studies unqualified only for failed evaluations, the failed fraction of SIR's 12,000
+candidates is small: {steps} (of {len(fractions)}). Each failed candidate has no weight and stays in
+SIR's candidate counts either way.
+
+**With the unqualified studies left out of the denominator.** Under the default every study is in
+its cell's denominator and an unqualified one counts as not bioequivalent. A design request may
+declare `gates.unqualified_studies: excluded` instead. That changes only the denominator, so these
+rates are exact for this run. Each cell shows the rate and, in brackets, its denominator. Leaving
+them out is not neutral: the studies SIR could not qualify are not a random sample of the cell. In
+the high-variability rich design the type-I error at 0.80 rises from {rich['sir'] / rich['studies']:.2f} to
+{rich['sir'] / (rich['studies'] - rich['unqualified']):.2f} on the {rich['studies'] - rich['unqualified']} studies left.
+
+""" + table(["design", "variability"] + [f"{label}, {which}" for label in truths.values()
+                                         for which in ("all studies", "qualified studies")],
+            third) + "\n"
+
+
 def nca_section(layer):
     """MIE against the NCA comparator (`nca_comparison.json`, `just mie-be-nca`)."""
     path = layer / "reports" / "nca_comparison.json"
@@ -267,7 +439,8 @@ def main():
     study = json.loads(report.read_text())
     text = page(study, args.mode)
     if args.mode == "full":
-        text += "\n" + calibration_section(layer) + "\n" + nca_section(layer)
+        text += "\n" + calibration_section(layer) + "\n" + sir_section(layer) + "\n" + \
+            nca_section(layer)
     target = evidence_tier.readme_path(layer, args.mode)
     if args.check:
         # What `evidence_tier.write_readme` writes: the smoke notice under the heading, the stamp.

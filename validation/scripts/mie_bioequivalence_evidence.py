@@ -14,9 +14,10 @@ and checks what it reports against an independent NumPy reading of the same draw
   checkpoint;
 * the per-study cost of the full calibration (fit, geometric uncertainty and analysis; SIR).
 
-`--mode full` also runs the on-demand repeated-study calibration (`calibration.request.json`,
-written here), the paper's grid under both arms; it is long, and is run only by
-`just mie-be-calibration` on a clean tree.
+`--mode full` runs the same at the paper's sizes (1000 geometric draws, SIR's six iterations of 2000
+candidates), by `just mie-be-calibration` on a clean tree. The repeated-study calibration is not
+run here: each arm is its own recipe (`mie_bioequivalence_calibration.py`), and this page renders
+what has run.
 
     python3 validation/scripts/mie_bioequivalence_evidence.py ROOT --mode smoke|full
 """

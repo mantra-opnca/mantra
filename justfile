@@ -1600,8 +1600,8 @@ mie-be-calibration-population:
     python3 validation/scripts/mie_bioequivalence_calibration.py . --arm population
 
 # The reduced runs (issue #237): one arm on n24_rich and n40_very_sparse at 100 studies a cell, written
-# under `calibration_<arm>_reduced` names. Every method end to end in about two hours each; not a
-# calibration, and README.md shows one only until its arm's full grid has run.
+# under `calibration_<arm>_reduced` names. Every method end to end (measured: population 2.0 h, SIR 5.9 h);
+# not a calibration, and README.md shows one only until its arm's full grid has run.
 mie-be-calibration-sir-reduced:
     cargo build --release -p mantra-cli
     python3 validation/scripts/mie_bioequivalence_calibration.py . --arm sir --reduced

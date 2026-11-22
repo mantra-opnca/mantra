@@ -181,38 +181,57 @@ def nca_figure(layer, path):
     if not source.exists():
         return False
     report = json.loads(source.read_text())
-    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.6), gridspec_kw={"width_ratios": [1.9, 1]})
     cells = report["cells"]
     x = np.arange(len(cells))
-    for offset, key, colour, label in ((-0.12, "mie", style.TEAL, "MIE (geometric, typical)"),
+    handles = []
+    for offset, key, colour, label in ((-0.12, "mie", style.TEAL, "MIE (geometric, typical subject)"),
                                        (0.12, "nca", style.ORANGE, "NCA + ABE (PKNCA, nlme)")):
         values = [c[key]["rate"] for c in cells]
         low = [c[key]["rate"] - c[key]["interval"][0] for c in cells]
         high = [c[key]["interval"][1] - c[key]["rate"] for c in cells]
-        axes[0].errorbar(x + offset, values, yerr=[low, high], fmt="o", color=colour, capsize=3,
-                         label=label)
+        handles.append(axes[0].errorbar(x + offset, values, yerr=[low, high], fmt="o",
+                                        color=colour, capsize=3, label=label))
+    # One group of ticks per design, the design named above its group.
     axes[0].set_xticks(x)
-    axes[0].set_xticklabels([f"{c['candidate']}\n{c['truth']}" for c in cells], fontsize=8,
-                            rotation=45, ha="right")
-    axes[0].axhline(0.05, color=style.PINK, linestyle=":", linewidth=1.2, label="nominal 5%")
-    axes[0].axhline(0.8, color=style.PURPLE, linestyle="--", linewidth=1.2, label="power 0.80")
-    axes[0].set_ylabel("BE rate (all studies, 95% CP)", fontsize=10)
+    axes[0].set_xticklabels(
+        [f"{c['truth'].split('_')[0]} var\nGMR {int(c['truth'].split('_')[1]) / 100:.2f}"
+         for c in cells], fontsize=9)
+    designs = [c["candidate"] for c in cells]
+    starts = [i for i, d in enumerate(designs) if i == 0 or designs[i - 1] != d]
+    for i, first in enumerate(starts):
+        last = (starts[i + 1] if i + 1 < len(starts) else len(cells)) - 1
+        if first:
+            axes[0].axvline(first - 0.5, color=style.TEXT_MUTED, linewidth=0.8)
+        axes[0].text((first + last) / 2, 1.04, designs[first], ha="center", va="bottom",
+                     fontsize=10, transform=axes[0].get_xaxis_transform())
+    axes[0].set_xlim(-0.5, len(cells) - 0.5)
+    handles.append(axes[0].axhline(0.05, color=style.PINK, linestyle=":", linewidth=1.2,
+                                   label="nominal type-I error 5%"))
+    handles.append(axes[0].axhline(0.8, color=style.PURPLE, linestyle="--", linewidth=1.2,
+                                   label="power target 0.80"))
+    axes[0].set_ylabel("share declared bioequivalent (all studies)", fontsize=10)
+    axes[0].set_title("BE rate per cell, with Clopper-Pearson 95% intervals", fontsize=11,
+                      pad=26)
     markers = {d["id"]: m for d, m in zip(report["designs"], ("o", "s", "^"))}
-    colours = (style.TEAL, style.ORANGE, style.PURPLE)
+    # Not the left panel's colours, which there mean MIE and NCA.
+    colours = (style.BLUE, style.PINK, "#facc15")
     for colour, (design, marker) in zip(colours, markers.items()):
         pairs = [s["log_gmr"]["auclast"] for s in report["studies"]
                  if s["candidate"] == design and "auclast" in s["log_gmr"]]
-        axes[1].scatter([p["nca"] for p in pairs], [p["mie"] for p in pairs], s=12,
-                        marker=marker, color=colour, alpha=0.6,
-                        label=f"{design} (AUC: AUClast vs model AUC0-24)")
+        handles.append(axes[1].scatter([p["nca"] for p in pairs], [p["mie"] for p in pairs],
+                                       s=12, marker=marker, color=colour, alpha=0.6,
+                                       label=f"study, {design}"))
     lims = axes[1].get_xlim()
-    axes[1].plot(lims, lims, color=style.PINK, linewidth=1.0, label="identity")
-    axes[1].set_xlabel("NCA ABE log GMR estimate", fontsize=10)
-    axes[1].set_ylabel("MIE median-draw log GMR", fontsize=10)
+    handles.append(axes[1].plot(lims, lims, color=style.TEXT_LIGHT, linewidth=1.0,
+                                linestyle="--", label="identity")[0])
+    axes[1].set_xlabel("NCA ABE log GMR estimate (AUClast)", fontsize=10)
+    axes[1].set_ylabel("MIE median-draw log GMR (model AUC0-24)", fontsize=10)
+    axes[1].set_title("each study's AUC log GMR, MIE against NCA", fontsize=11, pad=26)
     for axis in axes:
         axis.grid(True)
-        axis.legend(fontsize=9, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-    fig.tight_layout()
+    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=9, frameon=False)
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.savefig(path)
     plt.close(fig)
     return True

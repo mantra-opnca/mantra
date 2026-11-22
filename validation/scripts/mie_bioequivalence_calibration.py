@@ -7,7 +7,10 @@ samples per period), the low and the high variability, true GMR 0.80 and 1.25 (t
 design-mie-be` with its own checkpoint so it can be run, interrupted and resumed apart:
 
 * `geometric`: the geometric uncertainty (1000 draws), the typical-subject target (the paper's);
-* `sir`: SIR with the paper's schedule (six iterations of 2000 candidates, 1000 resamples);
+* `sir`: SIR with the paper's schedule (six iterations of 2000 candidates, 1000 resamples), at
+  its strictest failure rule: no failed candidate evaluation allowed, and the failures tested
+  (`maximum_failure_fraction` 0, `failed_evaluations` tested). SIR's default allows 1%; this is
+  the setting the committed runs used, declared so that a change of default cannot move them;
 * `population`: the geometric uncertainty (200 draws), the population target (100 virtual
   subjects, shared occasion pairing), on the rich and the very sparse designs.
 
@@ -63,7 +66,8 @@ def arm_request(arm, replicates, reduced=False):
         stages = [{"candidates": 2000, "resamples": 1000}] * 6
         arms = [{"id": "sir", "provider": {"kind": "sir", "request": {
             "schema_version": "mantra.sir-request/v1alpha1",
-            "proposal_source": "expected_product_geometry", "schedule": stages}}}]
+            "proposal_source": "expected_product_geometry", "schedule": stages,
+            "maximum_failure_fraction": 0.0}}}]
         target, designs = {"kind": "typical"}, DESIGNS
         pairing = None
     else:
