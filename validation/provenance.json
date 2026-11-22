@@ -1542,6 +1542,12 @@
    "recipe": "mbma-evidence-full",
    "working_tree_dirty": false
   },
+  "validation/mie_bioequivalence/reports/design_report.json": {
+   "finished": "2026-11-22T15:04:47Z",
+   "head": "7986a5789949615d4b8ece6116666197b0598bea",
+   "recipe": "mie-be-calibration",
+   "working_tree_dirty": false
+  },
   "validation/model_composition/flattened/auc_driven.model.json": {
    "finished": "2026-11-02T02:43:01Z",
    "head": "e25fafb58905b036790b46041c2cc61bdc2eb0b6",

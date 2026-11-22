@@ -1241,6 +1241,14 @@
    ],
    "seconds": 19.3
   },
+  "mie-be-calibration": {
+   "head": "7986a5789949615d4b8ece6116666197b0598bea",
+   "reports": [
+    "validation/mie_bioequivalence/reports/design_report.json",
+    "validation/mie_bioequivalence/reports/study.json"
+   ],
+   "seconds": 437.0
+  },
   "mie-be-calibration-geometric": {
    "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
    "reports": [
