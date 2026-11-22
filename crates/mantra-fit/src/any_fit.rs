@@ -868,6 +868,16 @@ impl AnyUncertaintyRequest {
         Ok(request)
     }
 
+    /// Replaces the draw stream's seed by `reseed(declared seed)`, the draw request taking its
+    /// defaults where the document had none. A caller that runs one request on many datasets
+    /// (`mantra-design`'s MIE evaluator) keys each run's draws by its dataset this way.
+    pub fn reseed_draws(&mut self, reseed: impl Fn(u64) -> u64) {
+        each_request!(self, r => {
+            let draws = r.draws.get_or_insert_with(Default::default);
+            draws.seed = reseed(draws.seed);
+        });
+    }
+
     pub fn latent_structure(&self) -> LatentStructure {
         match self {
             Self::SingleLevel(_) => LatentStructure::SingleLevel,

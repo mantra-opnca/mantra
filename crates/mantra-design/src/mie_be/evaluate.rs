@@ -5,7 +5,14 @@
 //!
 //! # Parallel invariance
 //!
-//! A study's data are keyed by `(seed, "mie-be-design-v1", replicate, subject, purpose)`; a fit,
+//! A study's data are keyed by `(seed, "mie-be-design-v1", replicate, subject, purpose)`. So is
+//! every random number its analysis draws: each uncertainty provider's seed (the geometric draws,
+//! SIR's candidates) and the MIE kernel's (its virtual subjects) is replaced, per replicate, by one
+//! derived from the design seed, the replicate and the seed the request declared
+//! ([`replicate_seed`]). A study's Monte Carlo error is then its own: with the declared seed reused,
+//! every study drew the same normals, and SIR's error from its few effective candidates became the
+//! same shift of every study's interval. Like the data, a replicate's streams omit the candidate,
+//! the truth and the arm (common random numbers across them). A fit,
 //! an uncertainty provider and the MIE kernel are each bitwise invariant to the thread count; the
 //! outer loop is `mantra_exec::map_outer` over studies in index order. A resumed evaluation
 //! reads the outcomes a checkpoint holds instead of recomputing them, and the report is built
@@ -27,7 +34,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::mie_be::request::{ArmProvider, MieBeDesignRequest, ProviderArm};
-use crate::mie_be::study::simulate_study;
+use crate::mie_be::study::{simulate_study, STUDY_RUN};
 
 /// Where a study's analysis ended.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -51,7 +58,11 @@ pub enum StudyStatus {
     UncertaintyFailed {
         reason: String,
     },
-    UncertaintyUnqualified,
+    /// The provider's draws are not qualified and the MIE request does not accept that: the
+    /// provider's own qualification record, verbatim, says which of its rules failed.
+    UncertaintyUnqualified {
+        qualification: serde_json::Value,
+    },
     AnalysisFailed {
         reason: String,
     },
@@ -65,7 +76,7 @@ impl StudyStatus {
             Self::FitFailed { .. } => "fit_failed",
             Self::FitNotConverged => "fit_not_converged",
             Self::UncertaintyFailed { .. } => "uncertainty_failed",
-            Self::UncertaintyUnqualified => "uncertainty_unqualified",
+            Self::UncertaintyUnqualified { .. } => "uncertainty_unqualified",
             Self::AnalysisFailed { .. } => "analysis_failed",
         }
     }
@@ -400,10 +411,26 @@ fn study(
         .arms
         .iter()
         .map(|arm| {
-            let status = arm_status(inputs, arm, &fit, &data);
+            let status = arm_status(inputs, arm, &fit, &data, replicate);
             outcome(arm, status, estimates.clone())
         })
         .collect())
+}
+
+/// The seed a study's `purpose` stream uses in place of the `declared` one: the first eight bytes
+/// of the keyed stream seed of `(design seed, "mie-be-design-v1", replicate, "__analysis__",
+/// purpose:declared)`. Changing the declared seed still changes every study's stream.
+pub fn replicate_seed(design_seed: u64, replicate: usize, purpose: &str, declared: u64) -> u64 {
+    let key = mantra_engine::derive_stream_seed(
+        design_seed,
+        Some(STUDY_RUN),
+        replicate,
+        "__analysis__",
+        &format!("{purpose}:{declared}"),
+    );
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(&key[..8]);
+    u64::from_le_bytes(bytes)
 }
 
 /// One arm's uncertainty and analysis of one fitted study.
@@ -412,8 +439,11 @@ fn arm_status(
     arm: &ProviderArm,
     fit: &AnyFitResult,
     data: &SegmentedPopulation,
+    replicate: usize,
 ) -> StudyStatus {
-    let mie = &inputs.request.analysis.mie;
+    let design_seed = inputs.request.seed;
+    let mut mie = inputs.request.analysis.mie.clone();
+    mie.seed = replicate_seed(design_seed, replicate, "mie_be", mie.seed);
     let mut fit = fit.clone();
     let sir;
     let source = match &arm.provider {
@@ -423,7 +453,13 @@ fn arm_status(
                 request.clone(),
                 Some(*draws),
                 false,
-            );
+            )
+            .map(|mut parsed| {
+                parsed.reseed_draws(|declared| {
+                    replicate_seed(design_seed, replicate, "geometric_draws", declared)
+                });
+                parsed
+            });
             let reason = match parsed {
                 Ok(parsed) => mantra_fit::record_uncertainty_for(
                     inputs.analysis,
@@ -440,12 +476,14 @@ fn arm_status(
             UncertaintySource::Recorded
         }
         ArmProvider::Sir { request } => {
+            let mut request = request.as_ref().clone();
+            request.seed = replicate_seed(design_seed, replicate, "sir", request.seed);
             match mantra_fit::estimate_sir_uncertainty_for(
                 inputs.analysis,
                 &fit,
                 data,
                 inputs.policy,
-                request,
+                &request,
             ) {
                 Ok(report) => {
                     sir = report;
@@ -459,17 +497,16 @@ fn arm_status(
             }
         }
     };
-    let ensemble = match UncertaintyEnsemble::from_fit(
-        inputs.analysis,
-        &fit,
-        data,
-        source,
-        mie.allow_unqualified_uncertainty,
-    ) {
-        Ok(ensemble) => ensemble,
-        Err(error) if error.to_string().contains("unqualified") => {
-            return StudyStatus::UncertaintyUnqualified
+    // The ensemble is built accepting an unqualified report, so that its own `qualified` flag,
+    // not an error's wording, decides; an unqualified one the MIE request does not accept is
+    // that status, with the provider's record of why.
+    let ensemble = match UncertaintyEnsemble::from_fit(inputs.analysis, &fit, data, source, true) {
+        Ok(ensemble) if !ensemble.provenance.qualified && !mie.allow_unqualified_uncertainty => {
+            return StudyStatus::UncertaintyUnqualified {
+                qualification: ensemble.provenance.qualification,
+            }
         }
+        Ok(ensemble) => ensemble,
         Err(error) => {
             return StudyStatus::UncertaintyFailed {
                 reason: error.to_string(),
@@ -482,7 +519,7 @@ fn arm_status(
         fit: &fit,
         ensemble: &ensemble,
         scenario: inputs.scenario,
-        request: mie,
+        request: &mie,
         policy: inputs.policy,
     }) {
         Ok(report) => StudyStatus::Analysed {

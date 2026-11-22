@@ -11,7 +11,8 @@ pub mod run;
 pub mod study;
 
 pub use evaluate::{
-    CheckpointFile, NoStore, OutcomeStore, StudyDirectory, StudyOutcome, StudySink, StudyStatus,
+    replicate_seed, CheckpointFile, NoStore, OutcomeStore, StudyDirectory, StudyOutcome, StudySink,
+    StudyStatus,
 };
 pub use report::{MieBeDesignReport, MIE_BE_DESIGN_REPORT_SCHEMA};
 pub use request::{MieBeDesignRequest, MIE_BE_DESIGN_REQUEST_SCHEMA};

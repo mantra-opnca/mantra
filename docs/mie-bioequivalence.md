@@ -137,8 +137,11 @@ re-applied.
 
 - **Providers:**
   - the fit's recorded geometric report, or one written by `mantra uncertainty`;
-  - a `mantra sir` report. SIR now also runs on occasion-level fits, and on held parameters, which
-    it samples over the estimated ones.
+  - a `mantra sir` report. SIR now also runs on occasion-level fits, on held parameters, which it
+    samples over the estimated ones, and (issue #353) on values the coordinates determine: a `same`
+    replica, a relation's dependent, a held correlation. Those are completed from each candidate's
+    coordinates, so NONMEM's form of inter-occasion variability (one eta per period, the variances
+    tied by `SAME`, `iov_lumped` with `same` here) has SIR too.
 - **Weights:** draws are uniform. Neither provider's draws are posterior samples.
 - **Qualification:** an unqualified report is refused unless the request opts in
   (`allow_unqualified_uncertainty`), and the report records the opt-in.
@@ -223,11 +226,30 @@ model-averaged analysis (issue #322) extends. Model averaging is not in this rel
 A failed simulation, fit, uncertainty or analysis is an outcome in its place. Every study stays in
 its cell's unconditional denominator.
 
-### Common random numbers
+### Common random numbers, and each study's own analysis streams
 
 Subjects are named `seq<k>/<index>`. The same subject draws the same random effects in every
 candidate, under every truth and for every arm. A smaller candidate's subjects are the first of a
 larger one's. The report records this coupling.
+
+Every random number a study's analysis draws is the study's own. The seed each provider declares
+(the geometric draws', SIR's) and the MIE request's seed are replaced, per replicate, by one derived
+from the design seed, the replicate and the declared seed (`mie_be::replicate_seed`). Like the data,
+these streams omit the candidate, the truth and the arm.
+
+Before this, every study reused the declared seeds, so every study drew the same uncertainty
+normals. The Monte Carlo error of one set of draws was then the same in every study and did not
+average out over the replicates. Under SIR, whose final resample rests on few effective candidates
+(about 50-150 of 2000 per iteration here), it moved every study's interval up by about half a
+standard error: type-I error near 0.14 at GMR 0.80 and near zero at 1.25, with the profile
+likelihood and the geometric arm symmetric on the same studies.
+
+### Unqualified uncertainty
+
+A study whose provider's draws are not qualified, under a request that does not accept that, is
+`uncertainty_unqualified`, and its outcome carries the provider's qualification record verbatim:
+which rule failed (the draws' failure fraction, the dOFV test, the fit's checks). It counts as not
+bioequivalent and stays in the denominator.
 
 ### The pre-fit screen
 
@@ -277,7 +299,9 @@ is not simulated again and is not written.
 Every stream is keyed by `(seed, run, index, subject, purpose)`:
 
 - `mie-be-v1` with the draw position, a virtual subject and `mie_be/iiv`, `mie_be/iov...`;
-- `mie-be-design-v1` with the replicate and the study subject.
+- `mie-be-design-v1` with the replicate and the study subject;
+- `mie-be-design-v1` with the replicate, `__analysis__` and the provider's purpose for each study's
+  analysis seeds (above).
 
 No key names a thread, lane or chunk.
 

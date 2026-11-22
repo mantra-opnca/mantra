@@ -343,24 +343,24 @@
      "metric": "cmax",
      "analysed": 2,
      "coverage": 1.0,
-     "mean_log_width": 0.13393564380564443,
-     "mean_log_bias": -0.010050196983240639,
+     "mean_log_width": 0.12638105281787138,
+     "mean_log_bias": -0.01197379037587791,
      "passes": 0
     },
     {
      "metric": "auc_0_24",
      "analysed": 2,
      "coverage": 1.0,
-     "mean_log_width": 0.13661788561837285,
-     "mean_log_bias": -0.009988787868291882,
+     "mean_log_width": 0.12711258916074492,
+     "mean_log_bias": -0.015808025344875618,
      "passes": 0
     },
     {
      "metric": "auc_0_inf",
      "analysed": 2,
      "coverage": 1.0,
-     "mean_log_width": 0.13664455581160706,
-     "mean_log_bias": -0.009885981173414354,
+     "mean_log_width": 0.12728500676302212,
+     "mean_log_bias": -0.01625290237111361,
      "passes": 0
     }
    ],
@@ -397,24 +397,24 @@
      "metric": "cmax",
      "analysed": 2,
      "coverage": 1.0,
-     "mean_log_width": 0.13393546725007532,
-     "mean_log_bias": -0.01004998250840232,
+     "mean_log_width": 0.12638081599120346,
+     "mean_log_bias": -0.01197352014504137,
      "passes": 2
     },
     {
      "metric": "auc_0_24",
      "analysed": 2,
      "coverage": 1.0,
-     "mean_log_width": 0.1366177014539104,
-     "mean_log_bias": -0.00998861106414961,
+     "mean_log_width": 0.12711237645795975,
+     "mean_log_bias": -0.015807819466730405,
      "passes": 2
     },
     {
      "metric": "auc_0_inf",
      "analysed": 2,
      "coverage": 1.0,
-     "mean_log_width": 0.1366443714975688,
-     "mean_log_bias": -0.009885806876703311,
+     "mean_log_width": 0.12728488545983413,
+     "mean_log_bias": -0.016252703806561457,
      "passes": 2
     }
    ],
@@ -450,25 +450,25 @@
     {
      "metric": "cmax",
      "analysed": 3,
-     "coverage": 1.0,
-     "mean_log_width": 0.10248873875098445,
-     "mean_log_bias": 0.02341390986547609,
+     "coverage": 0.6666666666666666,
+     "mean_log_width": 0.09970302537988625,
+     "mean_log_bias": 0.01888071861722208,
      "passes": 0
     },
     {
      "metric": "auc_0_24",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10429574016309169,
-     "mean_log_bias": 0.02164290692672538,
+     "mean_log_width": 0.10260721310010117,
+     "mean_log_bias": 0.01546510514071319,
      "passes": 0
     },
     {
      "metric": "auc_0_inf",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10399966483494665,
-     "mean_log_bias": 0.021387845728579557,
+     "mean_log_width": 0.10356418556627343,
+     "mean_log_bias": 0.01535998070131872,
      "passes": 0
     }
    ],
@@ -487,42 +487,43 @@
    "status_counts": {
     "analysed": 3
    },
-   "be_passes": 3,
-   "be_rate": 1.0,
+   "be_passes": 2,
+   "be_rate": 0.6666666666666666,
    "be_interval": {
     "method": "clopper_pearson",
     "level": 0.95,
-    "lower": 0.29240177382128674,
-    "upper": 1.0
+    "lower": 0.09429932405024613,
+    "upper": 0.9915962413403874
    },
-   "conditional_be_rate": 1.0,
+   "conditional_be_rate": 0.6666666666666666,
    "verdicts": {
-    "pass": 3
+    "indeterminate": 1,
+    "pass": 2
    },
    "metrics": [
     {
      "metric": "cmax",
      "analysed": 3,
-     "coverage": 1.0,
-     "mean_log_width": 0.10248831511897676,
-     "mean_log_bias": 0.02341428484146506,
+     "coverage": 0.6666666666666666,
+     "mean_log_width": 0.09970265244962588,
+     "mean_log_bias": 0.018881091766089163,
      "passes": 3
     },
     {
      "metric": "auc_0_24",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10429526825988898,
-     "mean_log_bias": 0.02164327627986966,
-     "passes": 3
+     "mean_log_width": 0.10260671058154307,
+     "mean_log_bias": 0.015465500920805614,
+     "passes": 2
     },
     {
      "metric": "auc_0_inf",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10399922539636035,
-     "mean_log_bias": 0.0213881934433941,
-     "passes": 3
+     "mean_log_width": 0.1035637254122075,
+     "mean_log_bias": 0.015360365163339473,
+     "passes": 2
     }
    ],
    "mean_effect_estimates": {
@@ -604,12 +605,12 @@
    "power": [
     {
      "truth": "low_090",
-     "rate": 1.0,
+     "rate": 0.6666666666666666,
      "interval": {
       "method": "clopper_pearson",
       "level": 0.95,
-      "lower": 0.29240177382128674,
-      "upper": 1.0
+      "lower": 0.09429932405024613,
+      "upper": 0.9915962413403874
      },
      "target": 0.8,
      "outcome": "indeterminate"
@@ -620,7 +621,7 @@
    "screened_out": false,
    "verdict": "indeterminate",
    "reasons": [
-    "the power interval [0.2924, 1.0000] at `low_090` contains the target 0.8: more replicates are required"
+    "the power interval [0.0943, 0.9916] at `low_090` contains the target 0.8: more replicates are required"
    ]
   }
  ],
@@ -649,25 +650,25 @@
     {
      "metric": "cmax",
      "verdict": "fail",
-     "lower": 0.7421107523054044,
-     "upper": 0.8592089625099919,
-     "median": 0.7985514903821329,
+     "lower": 0.7452118432470086,
+     "upper": 0.85828186377905,
+     "median": 0.7913782978079651,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "fail",
-     "lower": 0.7387441413231868,
-     "upper": 0.857549641260858,
-     "median": 0.7988022638729955,
+     "lower": 0.7433612940326977,
+     "upper": 0.8593022905840363,
+     "median": 0.7892579320490087,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "fail",
-     "lower": 0.7380399320206608,
-     "upper": 0.8570550784821084,
-     "median": 0.7988751104677456,
+     "lower": 0.7426745320727063,
+     "upper": 0.8594122842707351,
+     "median": 0.7890717462236919,
      "draws_failed": 0
     }
    ],
@@ -682,6 +683,32 @@
    "truth": "low_080",
    "replicate": 1,
    "status": "uncertainty_unqualified",
+   "qualification": {
+    "d_ofv": null,
+    "draws": {
+     "failure_fraction": 0.78,
+     "failure_fraction_adequate": false,
+     "maximum_failure_fraction": 0.0
+    },
+    "fit": {
+     "all_subjects_evaluated": true,
+     "boundary_diagnostics": [
+      "Omega is near-singular: eigenvalue ratio 6.705e6 exceeds 1e4 (min 6.964e-9, max 4.669e-2)",
+      "the Omega expected-information metric block had a coordinate with negligible information in 12 of 25 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
+     ],
+     "converged": true,
+     "evaluated_subjects": 12,
+     "failed_subjects": 0,
+     "failures": [],
+     "no_boundary_diagnostics": false,
+     "no_non_converged_subjects": true,
+     "no_subject_failures": true,
+     "non_converged_subjects": 0,
+     "total_subjects": 12
+    },
+    "metric": "regularized_rank_deficient",
+    "qualified": false
+   },
    "estimates": {
     "LF_TRT": -0.18635148341690544,
     "LKA_TRT": -0.023835445408384604
@@ -698,25 +725,25 @@
     {
      "metric": "cmax",
      "verdict": "fail",
-     "lower": 0.738353890059149,
-     "upper": 0.8336226667853236,
-     "median": 0.7855024776379648,
+     "lower": 0.7430479943777906,
+     "upper": 0.8306916914003583,
+     "median": 0.7895789025028914,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "fail",
-     "lower": 0.7333007581504001,
-     "upper": 0.8301980363465657,
-     "median": 0.7853523291004008,
+     "lower": 0.7412967014903881,
+     "upper": 0.8269031273679581,
+     "median": 0.7856522206528842,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "fail",
-     "lower": 0.7331635033727244,
-     "upper": 0.8297741831371608,
-     "median": 0.7854421964308227,
+     "lower": 0.7412729201298718,
+     "upper": 0.8262918348809649,
+     "median": 0.785138708400209,
      "draws_failed": 0
     }
    ],
@@ -736,25 +763,25 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.8348751507651211,
-     "upper": 0.9666103834752834,
-     "median": 0.898370908073687,
+     "lower": 0.8383640431126727,
+     "upper": 0.9655674576003501,
+     "median": 0.8903011518817878,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "pass",
-     "lower": 0.8310877022905011,
-     "upper": 0.9647436299742227,
-     "median": 0.898652953681214,
+     "lower": 0.8362820862535363,
+     "upper": 0.9667153559916825,
+     "median": 0.8879156159139027,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "pass",
-     "lower": 0.8302954576193934,
-     "upper": 0.9641872373376857,
-     "median": 0.8987349002571027,
+     "lower": 0.83550931828245,
+     "upper": 0.9668390899145386,
+     "median": 0.8877061500549774,
      "draws_failed": 0
     }
    ],
@@ -769,6 +796,32 @@
    "truth": "low_090",
    "replicate": 1,
    "status": "uncertainty_unqualified",
+   "qualification": {
+    "d_ofv": null,
+    "draws": {
+     "failure_fraction": 0.78,
+     "failure_fraction_adequate": false,
+     "maximum_failure_fraction": 0.0
+    },
+    "fit": {
+     "all_subjects_evaluated": true,
+     "boundary_diagnostics": [
+      "Omega is near-singular: eigenvalue ratio 1.836e7 exceeds 1e4 (min 2.543e-9, max 4.669e-2)",
+      "the Omega expected-information metric block had a coordinate with negligible information in 10 of 29 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
+     ],
+     "converged": true,
+     "evaluated_subjects": 12,
+     "failed_subjects": 0,
+     "failures": [],
+     "no_boundary_diagnostics": false,
+     "no_non_converged_subjects": true,
+     "no_subject_failures": true,
+     "non_converged_subjects": 0,
+     "total_subjects": 12
+    },
+    "metric": "regularized_rank_deficient",
+    "qualified": false
+   },
    "estimates": {
     "LF_TRT": -0.06856840378890339,
     "LKA_TRT": -0.02383513040580905
@@ -785,25 +838,25 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.8306480334219994,
-     "upper": 0.9378253951865629,
-     "median": 0.883690192874103,
+     "lower": 0.8359289045089079,
+     "upper": 0.9345280632359553,
+     "median": 0.8882761798362558,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "pass",
-     "lower": 0.8249632764060391,
-     "upper": 0.9339726963060692,
-     "median": 0.8835212826843801,
+     "lower": 0.8339587044849096,
+     "upper": 0.9302659608352577,
+     "median": 0.8838586718311477,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "pass",
-     "lower": 0.8248088666555128,
-     "upper": 0.9334958626013399,
-     "median": 0.8836223847712676,
+     "lower": 0.833931952055193,
+     "upper": 0.9295782589821285,
+     "median": 0.883280964344598,
      "draws_failed": 0
     }
    ],
@@ -823,25 +876,25 @@
     {
      "metric": "cmax",
      "verdict": "indeterminate",
-     "lower": 0.799739985613021,
-     "upper": 0.9009404337674961,
-     "median": 0.8496617136726738,
+     "lower": 0.8024836753360733,
+     "upper": 0.9005119462433795,
+     "median": 0.8423048333452643,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "indeterminate",
-     "lower": 0.7907331175910741,
-     "upper": 0.8937005209183866,
-     "median": 0.8459705855604754,
+     "lower": 0.7962037127330818,
+     "upper": 0.8979634865728655,
+     "median": 0.8369828607822332,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "indeterminate",
-     "lower": 0.7902641802536936,
-     "upper": 0.8928505243743422,
-     "median": 0.8457281213571555,
+     "lower": 0.7947299444973568,
+     "upper": 0.8977024282398439,
+     "median": 0.8363564234803527,
      "draws_failed": 0
     }
    ],
@@ -861,25 +914,25 @@
     {
      "metric": "cmax",
      "verdict": "fail",
-     "lower": 0.7527112839227161,
-     "upper": 0.8331651585001607,
-     "median": 0.7926325973320281,
+     "lower": 0.7463340788635701,
+     "upper": 0.8291017381764737,
+     "median": 0.7864548768472381,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "fail",
-     "lower": 0.7474965229572894,
-     "upper": 0.8289103160076794,
-     "median": 0.7919396987921177,
+     "lower": 0.7449746419860106,
+     "upper": 0.831103428065335,
+     "median": 0.7855688374125901,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "fail",
-     "lower": 0.7473223828896322,
-     "upper": 0.8284279684503638,
-     "median": 0.791725671310701,
+     "lower": 0.7448261412242915,
+     "upper": 0.831193270779655,
+     "median": 0.7855378567882678,
      "draws_failed": 0
     }
    ],
@@ -899,25 +952,25 @@
     {
      "metric": "cmax",
      "verdict": "fail",
-     "lower": 0.7799619329886075,
-     "upper": 0.850656738537367,
-     "median": 0.8155631198466878,
+     "lower": 0.7835910196661965,
+     "upper": 0.8477407238275775,
+     "median": 0.8179490155834148,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "fail",
-     "lower": 0.776837569950793,
-     "upper": 0.8475297737426807,
-     "median": 0.8154939983784688,
+     "lower": 0.7826667745483791,
+     "upper": 0.8462799942418002,
+     "median": 0.8156773041104483,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "fail",
-     "lower": 0.7767421819810083,
-     "upper": 0.8472724968215503,
-     "median": 0.8153241992080639,
+     "lower": 0.7823029299787623,
+     "upper": 0.8467341756571813,
+     "median": 0.8160630408801077,
      "draws_failed": 0
     }
    ],
@@ -937,25 +990,25 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.8997089350840534,
-     "upper": 1.0135584127157407,
-     "median": 0.955870462268285,
+     "lower": 0.90279551483696,
+     "upper": 1.013076396762108,
+     "median": 0.9475939502889403,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "pass",
-     "lower": 0.8895761355729533,
-     "upper": 1.0054133403933987,
-     "median": 0.9517178827019859,
+     "lower": 0.8957307241628378,
+     "upper": 1.0102092875531044,
+     "median": 0.941606701684317,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "pass",
-     "lower": 0.889048581189932,
-     "upper": 1.0044570896178981,
-     "median": 0.9514451032286161,
+     "lower": 0.894072675324269,
+     "upper": 1.009915586811397,
+     "median": 0.9409019572702917,
      "draws_failed": 0
     }
    ],
@@ -970,30 +1023,30 @@
    "truth": "low_090",
    "replicate": 1,
    "status": "analysed",
-   "verdict": "pass",
+   "verdict": "indeterminate",
    "metrics": [
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.846800196637072,
-     "upper": 0.9373108363172038,
-     "median": 0.8917116848065758,
+     "lower": 0.8396258986568,
+     "upper": 0.9327394771263555,
+     "median": 0.8847617629373343,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
-     "verdict": "pass",
-     "lower": 0.8409335361439503,
-     "upper": 0.9325240943773535,
-     "median": 0.8909321916510193,
+     "verdict": "indeterminate",
+     "lower": 0.8380965175302483,
+     "upper": 0.9349912899651042,
+     "median": 0.8837649615892414,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
-     "verdict": "pass",
-     "lower": 0.8407376302389838,
-     "upper": 0.9319814530832915,
-     "median": 0.8906913615809227,
+     "verdict": "indeterminate",
+     "lower": 0.8379294506740069,
+     "upper": 0.935092426940821,
+     "median": 0.8837300816198758,
      "draws_failed": 0
     }
    ],
@@ -1013,25 +1066,25 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.8774572510853773,
-     "upper": 0.9569888094853032,
-     "median": 0.9175085359059051,
+     "lower": 0.88154000977639,
+     "upper": 0.9537084425648369,
+     "median": 0.9201926616032001,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "pass",
-     "lower": 0.8739423749073142,
-     "upper": 0.9534709525045808,
-     "median": 0.9174307944672673,
+     "lower": 0.8805001533114614,
+     "upper": 0.9520650125655357,
+     "median": 0.9176370781505281,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "pass",
-     "lower": 0.8738349694311173,
-     "upper": 0.9531815136720486,
-     "median": 0.9172397681734938,
+     "lower": 0.8800908260266931,
+     "upper": 0.9525759653598732,
+     "median": 0.9180710303747455,
      "draws_failed": 0
     }
    ],

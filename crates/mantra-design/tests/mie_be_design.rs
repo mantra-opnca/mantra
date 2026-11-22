@@ -8,8 +8,8 @@
 
 use mantra_data::{load_event_document, CanonicalEventDocument};
 use mantra_design::mie_be::{
-    evaluate_design, materialize, simulate_study, CheckpointFile, DesignRun, MieBeDesignReport,
-    MieBeDesignRequest, NoStore, OutcomeStore, StudySink, StudyStatus,
+    evaluate_design, materialize, replicate_seed, simulate_study, CheckpointFile, DesignRun,
+    MieBeDesignReport, MieBeDesignRequest, NoStore, OutcomeStore, StudySink, StudyStatus,
 };
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 
@@ -132,12 +132,23 @@ fn every_study_is_in_its_denominator_and_the_report_is_thread_invariant() {
     );
 }
 
+/// Each replicate's outcome is the observed-study analysis of its data with that replicate's
+/// own random numbers: the uncertainty draws and the MIE kernel's streams keyed by the replicate
+/// (`replicate_seed`). With the declared seeds reused, every study drew the same normals, and the
+/// SIR arm's Monte Carlo error became one shift of every study's interval; two replicates are
+/// checked so that a shared stream fails here.
 #[test]
 fn a_study_s_outcome_is_the_observed_study_analysis_of_its_data() {
-    let mut inputs = inputs_cut(1, 1);
+    let mut inputs = inputs_cut(1, 2);
     inputs.request.identifiability = None;
     let written = Collected::default();
     let report = evaluate_with(&inputs, 1, &NoStore, Some(&written));
+    let written = written.0.into_inner().unwrap();
+    assert_eq!(
+        written.len(),
+        2 * inputs.truths.len(),
+        "one study per truth and replicate"
+    );
     let request = &inputs.request;
     let candidate = &request.candidates[0];
     let (truth, truth_package) = &inputs.truths[1];
@@ -147,86 +158,126 @@ fn a_study_s_outcome_is_the_observed_study_analysis_of_its_data() {
     .unwrap();
     let truth_plan = mantra_fit::compile_with_held(truth_package, None, &population).unwrap();
     let policy = RuntimePolicy::default();
-    let data = simulate_study(
-        &truth_plan,
-        &truth_package.semantic_hash().unwrap(),
-        &population,
-        request.seed,
-        0,
-        request.replicates,
-        &policy,
-    )
-    .unwrap();
-    // The study written for an external comparator is the data the evaluator analysed.
-    let written = written.0.into_inner().unwrap();
-    assert_eq!(written.len(), inputs.truths.len(), "one study per truth");
-    let (_, _, _, document) = written
-        .iter()
-        .find(|(c, t, r, _)| c == &candidate.id && t == &truth.id && *r == 0)
+    for replicate in 0..2 {
+        let data = simulate_study(
+            &truth_plan,
+            &truth_package.semantic_hash().unwrap(),
+            &population,
+            request.seed,
+            replicate,
+            request.replicates,
+            &policy,
+        )
         .unwrap();
-    assert_eq!(
-        serde_json::to_value(mantra_data::compile_event_document(document).unwrap()).unwrap(),
-        serde_json::to_value(&data).unwrap()
-    );
-    let plan =
-        mantra_fit::compile_with_held(&inputs.analysis, request.analysis.held.as_ref(), &data)
+        // The study written for an external comparator is the data the evaluator analysed.
+        let (_, _, _, document) = written
+            .iter()
+            .find(|(c, t, r, _)| c == &candidate.id && t == &truth.id && *r == replicate)
             .unwrap();
-    let mut fit = mantra_fit::fit_any(
-        request.analysis.optimizer,
-        &plan,
-        &data,
-        &policy,
-        &mantra_fit::FitConfig {
-            max_iterations: request.analysis.max_iterations,
-            ..mantra_fit::FitConfig::default()
-        },
-        &mantra_fit::LatentStructureSettings::default(),
-    )
-    .unwrap();
-    let uncertainty =
-        mantra_fit::AnyUncertaintyRequest::parse(fit.latent_structure(), None, Some(100), false)
-            .unwrap();
-    assert!(mantra_fit::record_uncertainty_for(
-        &inputs.analysis,
-        &mut fit,
-        &data,
-        &policy,
-        &uncertainty
-    )
-    .is_none());
-    let ensemble = mantra_fit::UncertaintyEnsemble::from_fit(
-        &inputs.analysis,
-        &fit,
-        &data,
-        mantra_fit::UncertaintySource::Recorded,
-        false,
-    )
-    .unwrap();
-    let direct = mantra_evidence::mie_be::analyse(&mantra_evidence::mie_be::MieBeInputs {
-        package: &inputs.analysis,
-        study: &data,
-        fit: &fit,
-        ensemble: &ensemble,
-        scenario: &inputs.scenario,
-        request: &request.analysis.mie,
-        policy: &policy,
-    })
-    .unwrap();
-    let outcome = report
-        .outcomes
-        .iter()
-        .find(|o| o.candidate == candidate.id && o.truth == truth.id && o.replicate == 0)
+        assert_eq!(
+            serde_json::to_value(mantra_data::compile_event_document(document).unwrap()).unwrap(),
+            serde_json::to_value(&data).unwrap()
+        );
+        let plan =
+            mantra_fit::compile_with_held(&inputs.analysis, request.analysis.held.as_ref(), &data)
+                .unwrap();
+        let mut fit = mantra_fit::fit_any(
+            request.analysis.optimizer,
+            &plan,
+            &data,
+            &policy,
+            &mantra_fit::FitConfig {
+                max_iterations: request.analysis.max_iterations,
+                ..mantra_fit::FitConfig::default()
+            },
+            &mantra_fit::LatentStructureSettings::default(),
+        )
         .unwrap();
-    let StudyStatus::Analysed {
-        verdict, metrics, ..
-    } = &outcome.status
-    else {
-        panic!("the study was analysed: {:?}", outcome.status)
-    };
-    assert_eq!(*verdict, direct.decision.verdict);
-    for (metric, decision) in metrics.iter().zip(&direct.metrics) {
-        assert_eq!(metric.lower, decision.lower);
-        assert_eq!(metric.upper, decision.upper);
+        let mut uncertainty = mantra_fit::AnyUncertaintyRequest::parse(
+            fit.latent_structure(),
+            None,
+            Some(100),
+            false,
+        )
+        .unwrap();
+        uncertainty.reseed_draws(|declared| {
+            replicate_seed(request.seed, replicate, "geometric_draws", declared)
+        });
+        assert!(mantra_fit::record_uncertainty_for(
+            &inputs.analysis,
+            &mut fit,
+            &data,
+            &policy,
+            &uncertainty
+        )
+        .is_none());
+        let ensemble = mantra_fit::UncertaintyEnsemble::from_fit(
+            &inputs.analysis,
+            &fit,
+            &data,
+            mantra_fit::UncertaintySource::Recorded,
+            true,
+        )
+        .unwrap();
+        let outcome = report
+            .outcomes
+            .iter()
+            .find(|o| {
+                o.candidate == candidate.id && o.truth == truth.id && o.replicate == replicate
+            })
+            .unwrap();
+        if !ensemble.provenance.qualified {
+            // The provider's own record of why, which depends on the replicate's draws.
+            assert_eq!(
+                outcome.status,
+                StudyStatus::UncertaintyUnqualified {
+                    qualification: ensemble.provenance.qualification.clone()
+                },
+                "replicate {replicate}"
+            );
+            continue;
+        }
+        let mut mie = request.analysis.mie.clone();
+        mie.seed = replicate_seed(request.seed, replicate, "mie_be", mie.seed);
+        let direct = mantra_evidence::mie_be::analyse(&mantra_evidence::mie_be::MieBeInputs {
+            package: &inputs.analysis,
+            study: &data,
+            fit: &fit,
+            ensemble: &ensemble,
+            scenario: &inputs.scenario,
+            request: &mie,
+            policy: &policy,
+        })
+        .unwrap();
+        let StudyStatus::Analysed {
+            verdict, metrics, ..
+        } = &outcome.status
+        else {
+            panic!("the study was analysed: {:?}", outcome.status)
+        };
+        assert_eq!(*verdict, direct.decision.verdict, "replicate {replicate}");
+        for (metric, decision) in metrics.iter().zip(&direct.metrics) {
+            assert_eq!(metric.lower, decision.lower, "replicate {replicate}");
+            assert_eq!(metric.upper, decision.upper, "replicate {replicate}");
+        }
+    }
+}
+
+/// A replicate's seed depends on the design seed, the replicate, the stream's purpose and the
+/// seed the request declared, and on nothing else.
+#[test]
+fn every_replicate_draws_its_own_provider_streams() {
+    let seed =
+        |design, replicate, purpose, declared| replicate_seed(design, replicate, purpose, declared);
+    let base = seed(23701, 0, "sir", 20260908);
+    assert_eq!(base, seed(23701, 0, "sir", 20260908));
+    for other in [
+        seed(23701, 1, "sir", 20260908),
+        seed(23702, 0, "sir", 20260908),
+        seed(23701, 0, "geometric_draws", 20260908),
+        seed(23701, 0, "sir", 1),
+    ] {
+        assert_ne!(base, other);
     }
 }
 

@@ -3382,14 +3382,17 @@
           "type": "object"
         },
         {
+          "description": "The provider's draws are not qualified and the MIE request does not accept that: the\nprovider's own qualification record, verbatim, says which of its rules failed.",
           "properties": {
+            "qualification": true,
             "status": {
               "const": "uncertainty_unqualified",
               "type": "string"
             }
           },
           "required": [
-            "status"
+            "status",
+            "qualification"
           ],
           "type": "object"
         },

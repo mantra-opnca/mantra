@@ -2650,13 +2650,13 @@
     "status_counts": {
      "analysed": 3
     },
-    "be_passes": 3,
-    "be_rate": 1.0,
+    "be_passes": 2,
+    "be_rate": 0.6666666666666666,
     "be_interval": {
      "method": "clopper_pearson",
      "level": 0.95,
-     "lower": 0.29240177382128674,
-     "upper": 1.0
+     "lower": 0.09429932405024613,
+     "upper": 0.9915962413403874
     }
    }
   ],
@@ -2675,7 +2675,7 @@
     "candidate": "n24_sparse",
     "verdict": "indeterminate",
     "reasons": [
-     "the power interval [0.2924, 1.0000] at `low_090` contains the target 0.8: more replicates are required"
+     "the power interval [0.0943, 0.9916] at `low_090` contains the target 0.8: more replicates are required"
     ]
    }
   ],
@@ -2740,13 +2740,13 @@
   ]
  },
  "cost": {
-  "seconds_fit_and_geometric_uncertainty": 0.986,
-  "seconds_mie_typical": 0.343,
-  "seconds_sir": 0.914,
-  "seconds_design_smoke": 11.951,
+  "seconds_fit_and_geometric_uncertainty": 1.45,
+  "seconds_mie_typical": 0.413,
+  "seconds_sir": 1.514,
+  "seconds_design_smoke": 13.991,
   "design_smoke_studies": 12
  },
- "seconds": 64.8,
- "head": "745aec7214117aa7981ea69d51b23a9505b0bbed",
+ "seconds": 76.2,
+ "head": "d20396d03a104d1bda17437dbf854c1a0e3cd32d",
  "working_tree_dirty": true
 }

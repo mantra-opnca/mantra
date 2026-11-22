@@ -547,3 +547,69 @@ fn first_proposal_screening_widens_until_not_under_dispersed_and_keeps_screened_
     assert!(unscreened.first_proposal_screening.is_empty());
     assert!(unscreened.iterations[0].proposal_under_dispersed);
 }
+
+/// Issue #353: NONMEM codes inter-occasion variability as one eta per occasion with the variances
+/// tied by `SAME`; MANTRA's lumped IOV ties them by a `same` replica, which SIR refused. SIR now
+/// proposes the free values and completes every replica from the candidate's coordinates. A
+/// wrapper that put the fitted value back (as for a held constant) would leave each replica's
+/// variance at its fit while the source moved; a coordinate map that read the stale replica would
+/// return different free values and refuse every candidate.
+#[test]
+fn sir_completes_same_replicas_from_each_candidate_s_coordinates() {
+    let package = load_model_package(include_bytes!(
+        "../../../validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json"
+    ))
+    .unwrap()
+    .package;
+    let fit: FitResult = serde_json::from_slice(include_bytes!(
+        "../../../validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json"
+    ))
+    .unwrap();
+    let events = load_event_document(include_bytes!(
+        "../../../validation/iov_lumped_eta/fixtures/population.events.json"
+    ))
+    .unwrap();
+    let population = compile_events(&events.document.records).unwrap();
+    let report = estimate_sir_uncertainty(
+        &package,
+        &fit,
+        &population,
+        &RuntimePolicy::default(),
+        &small_request(),
+    )
+    .unwrap();
+    let names = &report.uncertainty.parameters;
+    let index = |name: &str| {
+        names
+            .iter()
+            .position(|parameter| parameter.parameter == name)
+            .unwrap_or_else(|| panic!("{name} in {names:?}"))
+    };
+    let source = index("omega_variance[ETA_CL_OCC1]");
+    let replicas = [
+        index("omega_variance[ETA_CL_OCC2]"),
+        index("omega_variance[ETA_CL_OCC3]"),
+    ];
+    let mut moved = false;
+    let mut drawn = 0;
+    for draw in &report.uncertainty.draws {
+        let Some(natural) = &draw.natural_values else {
+            continue;
+        };
+        drawn += 1;
+        for replica in replicas {
+            assert_eq!(natural[replica], natural[source], "draw {}", draw.draw);
+        }
+        let fitted = report.uncertainty.parameter_summaries[source]
+            .natural
+            .estimate;
+        moved |= (natural[source] - fitted).abs() > 1e-6 * fitted;
+    }
+    assert!(drawn > 0 && moved, "the tied variance moves with its draws");
+    for iteration in &report.iterations {
+        for candidate in &iteration.candidates {
+            let error = candidate.error.as_deref().unwrap_or("");
+            assert!(!error.contains("maps to coordinates"), "{error}");
+        }
+    }
+}

@@ -490,9 +490,11 @@ of a linear kernel) on keyed streams (`typical` or `population` target, `iov_pai
 never defaulted), the geometric mean of paired ratios, then the empirical interval across draws with
 order-statistic Monte Carlo intervals and the all-primary rule (pass/fail/indeterminate; a failed draw stays
 in its denominator). Prerequisites it added: a `dose_values` source may read a series covariate at the dose's
-time, SIR runs on occasion fits and over held parameters. The study design is `mantra-design`'s `mie_be`
+time, SIR runs on occasion fits and over held parameters, and completes `same` replicas, relation dependents
+and held correlations from each candidate's coordinates (#353). The study design is `mantra-design`'s `mie_be`
 (`mantra design-mie-be`): candidates simulated under declared truths, every study fitted and analysed by the
-same kernel per uncertainty arm, unconditional type-I error and power with Clopper-Pearson intervals, a named
+same kernel per uncertainty arm (each study's provider and kernel seeds derived from the design seed and its
+replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same SIR Monte Carlo error), unconditional type-I error and power with Clopper-Pearson intervals, a named
 pre-fit identifiability screen, declared gates and a selection, resumable from an NDJSON checkpoint. No NCA
 equivalence, posterior or regulatory claim. `validation/mie_bioequivalence/` is the evidence.
 

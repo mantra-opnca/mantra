@@ -1177,15 +1177,17 @@ fn run_sir<F: SirField>(
     if parameters.iter().all(|parameter| parameter.independent) {
         return run_sir_core(field, metric, effective_ridge, spectrum, policy, request);
     }
+    // A simplex reference or an ordinal latent scale is a function of other values that the
+    // coordinate map reads; the core refuses it by name.
     if parameters
         .iter()
-        .any(|parameter| !parameter.independent && !parameter.constant)
+        .any(|parameter| !parameter.independent && !parameter.constant && !parameter.completed)
     {
         return run_sir_core(field, metric, effective_ridge, spectrum, policy, request);
     }
     let coordinates = field.coordinates()?;
     let fitted = field.parameter_point_at(&coordinates)?;
-    let restricted = HeldConstants {
+    let restricted = FreeNatural {
         inner: field,
         free: parameters
             .iter()
@@ -1193,6 +1195,7 @@ fn run_sir<F: SirField>(
             .filter(|(_, parameter)| parameter.independent)
             .map(|(index, _)| index)
             .collect(),
+        completed: parameters.iter().any(|parameter| parameter.completed),
         fitted,
     };
     run_sir_core(
@@ -1225,7 +1228,7 @@ fn run_sir_core<F: SirField>(
             .iter()
             .any(|parameter| parameter.frem_reference_cell);
         return Err(MantraError::Validation(format!(
-            "SIR is not supported for a model with covariance-replicated, derived, correlation-held or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate or be a held constant{}",
+            "SIR is not supported for a model with a simplex-reference or latent-scale parameter: its natural-space proposal requires every natural parameter to own one free coordinate, be a held constant, or be completed from the coordinates without the coordinate map reading it (a `same` replica, a relation's dependent, a held correlation){}",
             if reference_cell {
                 " (a FREM model's categorical cell probabilities are such a simplex: the reference cell's probability owns no coordinate, issue #302)"
             } else {
@@ -1934,6 +1937,10 @@ struct SirParameter {
     independent: bool,
     /// A held value or a structural zero: it owns no coordinate and never moves.
     constant: bool,
+    /// A value the coordinates determine and the coordinate map never reads (issue #353): a
+    /// `same` replica, a relation's dependent, a held correlation's cell. SIR proposes the free
+    /// values and completes these from the candidate's coordinates.
+    completed: bool,
     /// A FREM cell probability's simplex reference (issue #302), named in the refusal.
     frem_reference_cell: bool,
 }
@@ -2081,6 +2088,12 @@ impl SirField for SingleLevelSir<'_> {
                 constant: matches!(
                     descriptor.derivation,
                     ParameterDerivation::HeldFixed { .. } | ParameterDerivation::FixedZero
+                ),
+                completed: matches!(
+                    descriptor.derivation,
+                    ParameterDerivation::TiedTo { .. }
+                        | ParameterDerivation::Derived { .. }
+                        | ParameterDerivation::HeldCorrelation { .. }
                 ),
                 frem_reference_cell: matches!(
                     descriptor.derivation,
@@ -2270,6 +2283,14 @@ impl SirField for OccasionSir<'_> {
                     descriptor.derivation,
                     Some(ParameterDerivation::HeldFixed { .. } | ParameterDerivation::FixedZero)
                 ),
+                completed: matches!(
+                    descriptor.derivation,
+                    Some(
+                        ParameterDerivation::TiedTo { .. }
+                            | ParameterDerivation::Derived { .. }
+                            | ParameterDerivation::HeldCorrelation { .. }
+                    )
+                ),
                 frem_reference_cell: false,
                 name: descriptor.parameter,
             })
@@ -2428,19 +2449,23 @@ pub enum AnySirUncertainty<'a> {
     Occasion(&'a crate::occasion_uncertainty::OccasionParameterUncertaintyReport),
 }
 
-/// SIR over a field's estimated parameters (issue #237): the natural parameters that own no
-/// coordinate and never move (held values, structural zeros) are left out of the proposal and
-/// put back, at their fitted values, wherever a natural vector goes back to the field or into the
-/// report.
-struct HeldConstants<'a, F: SirField> {
+/// SIR over a field's estimated parameters (issues #237, #353): the natural parameters that own
+/// no coordinate are left out of the proposal. Those that never move (held values, structural
+/// zeros) are put back at their fitted values; those the coordinates determine (`completed`: a
+/// `same` replica, a relation's dependent, a held correlation's cell) are completed from each
+/// candidate's coordinates. The proposal and its weights are then over the free natural values,
+/// whose Jacobian determinant to the coordinates is the square block's.
+struct FreeNatural<'a, F: SirField> {
     inner: &'a F,
     /// The estimated parameters' indices in the field's natural order.
     free: Vec<usize>,
+    /// Whether any parameter is completed from the coordinates rather than held.
+    completed: bool,
     /// The field's fitted point, every natural parameter in it.
     fitted: ParameterPoint,
 }
 
-impl<F: SirField> HeldConstants<'_, F> {
+impl<F: SirField> FreeNatural<'_, F> {
     fn expand(&self, free: &[f64]) -> Vec<f64> {
         let mut full = self.fitted.natural_values.clone();
         for (&index, value) in self.free.iter().zip(free) {
@@ -2459,22 +2484,36 @@ impl<F: SirField> HeldConstants<'_, F> {
         point
     }
 
-    fn expand_point(&self, point: &ParameterPoint) -> ParameterPoint {
+    fn expand_point(&self, point: &ParameterPoint) -> Result<ParameterPoint> {
+        if self.completed {
+            return self.inner.parameter_point_at(&point.coordinates);
+        }
         let mut jacobian =
             vec![vec![0.0; point.coordinates.len()]; self.fitted.natural_values.len()];
         for (row, &index) in self.free.iter().enumerate() {
             jacobian[index] = point.natural_jacobian[row].clone();
         }
-        ParameterPoint {
+        Ok(ParameterPoint {
             coordinates: point.coordinates.clone(),
             natural_values: self.expand(&point.natural_values),
             natural_jacobian: jacobian,
             log_abs_natural_jacobian_determinant: point.log_abs_natural_jacobian_determinant,
+        })
+    }
+
+    /// A draw's complete natural vector: its free values with the held ones put back, or, where
+    /// values are completed, the field's own at the draw's coordinates.
+    fn expand_draw(&self, free: Vec<f64>, coordinates: Option<&[f64]>) -> Result<Vec<f64>> {
+        match coordinates {
+            Some(coordinates) if self.completed => {
+                Ok(self.inner.parameter_point_at(coordinates)?.natural_values)
+            }
+            _ => Ok(self.expand(&free)),
         }
     }
 }
 
-impl<F: SirField> SirField for HeldConstants<'_, F> {
+impl<F: SirField> SirField for FreeNatural<'_, F> {
     type Report = F::Report;
     type Provenance = F::Provenance;
 
@@ -2482,8 +2521,25 @@ impl<F: SirField> SirField for HeldConstants<'_, F> {
         self.inner.coordinates()
     }
     fn coordinates_from_natural_values(&self, natural: &[f64]) -> Result<Vec<f64>> {
-        self.inner
-            .coordinates_from_natural_values(&self.expand(natural))
+        let coordinates = self
+            .inner
+            .coordinates_from_natural_values(&self.expand(natural))?;
+        if self.completed {
+            // The completed values in `expand` are the fitted ones, which the map must not read:
+            // the free values the coordinates give back are the ones proposed, or the candidate
+            // is refused by name rather than evaluated somewhere else.
+            let back = self.inner.parameter_point_at(&coordinates)?;
+            for (&index, &value) in self.free.iter().zip(natural) {
+                let returned = back.natural_values[index];
+                if (returned - value).abs() > 1e-9 * value.abs().max(1.0) {
+                    return Err(MantraError::Validation(format!(
+                        "SIR candidate: natural parameter {index} maps to coordinates that give \
+                         {returned} back, not the proposed {value}"
+                    )));
+                }
+            }
+        }
+        Ok(coordinates)
     }
     fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         Ok(self.restrict(self.inner.parameter_point_at(coordinates)?))
@@ -2525,19 +2581,36 @@ impl<F: SirField> SirField for HeldConstants<'_, F> {
             .final_points
             .iter()
             .map(|point| self.expand_point(point))
-            .collect();
+            .collect::<Result<_>>()?;
         let mut natural_variance = vec![0.0; self.fitted.natural_values.len()];
         for (&index, value) in self.free.iter().zip(parts.natural_variance) {
             natural_variance[index] = *value;
+        }
+        if self.completed {
+            // A completed value's variance over the resample, as a free one's is.
+            let free: std::collections::BTreeSet<usize> = self.free.iter().copied().collect();
+            for (index, variance) in natural_variance.iter_mut().enumerate() {
+                if !free.contains(&index) {
+                    *variance = sample_variance(
+                        &final_points
+                            .iter()
+                            .map(|point| point.natural_values[index])
+                            .collect::<Vec<_>>(),
+                    );
+                }
+            }
         }
         let draws = parts
             .draws
             .into_iter()
             .map(|mut draw| {
-                draw.natural_values = draw.natural_values.map(|free| self.expand(&free));
-                draw
+                draw.natural_values = draw
+                    .natural_values
+                    .map(|free| self.expand_draw(free, draw.coordinates.as_deref()))
+                    .transpose()?;
+                Ok(draw)
             })
-            .collect();
+            .collect::<Result<_>>()?;
         self.inner.build_report(SirReportParts {
             fitted_point: self.fitted.clone(),
             final_points: &final_points,

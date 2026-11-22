@@ -95,21 +95,21 @@ the evaluator says so and selects nothing.
 | geometric | n12_rich | low_080 | null lower | 3 | analysed 2, uncertainty_unqualified 1 | 0.000 | [0.000, 0.708] |
 | geometric | n12_rich | low_090 | alternative | 3 | analysed 2, uncertainty_unqualified 1 | 0.667 | [0.094, 0.992] |
 | geometric | n24_sparse | low_080 | null lower | 3 | analysed 3 | 0.000 | [0.000, 0.708] |
-| geometric | n24_sparse | low_090 | alternative | 3 | analysed 3 | 1.000 | [0.292, 1.000] |
+| geometric | n24_sparse | low_090 | alternative | 3 | analysed 3 | 0.667 | [0.094, 0.992] |
 
 | arm | candidate | verdict | reasons |
 |---|---|---|---|
 | geometric | n12_rich | not_met | the power interval [0.0943, 0.9916] at `low_090` contains the target 0.8: more replicates are required; the uncertainty failed or was unqualified in 0.3333 of studies, above 0.05 |
-| geometric | n24_sparse | indeterminate | the power interval [0.2924, 1.0000] at `low_090` contains the target 0.8: more replicates are required |
+| geometric | n24_sparse | indeterminate | the power interval [0.0943, 0.9916] at `low_090` contains the target 0.8: more replicates are required |
 
 ## Cost of the full calibration
 
 Measured here on one machine, these numbers are its timing fields and not evidence:
 
-- fit plus geometric uncertainty: 0.99 s;
-- typical analysis: 0.34 s;
-- SIR at this tier's schedule: 0.91 s;
-- the design smoke (12 studies): 11.95 s.
+- fit plus geometric uncertainty: 1.45 s;
+- typical analysis: 0.41 s;
+- SIR at this tier's schedule: 1.51 s;
+- the design smoke (12 studies): 13.99 s.
 
 Each calibration arm runs on its own (`just mie-be-calibration-<arm>`, the paper's grid at 500
 studies a cell, or `-<arm>-reduced`: two designs at 100), resumable from its checkpoint, and is not
