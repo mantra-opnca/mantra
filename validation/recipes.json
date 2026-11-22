@@ -1242,18 +1242,32 @@
    "seconds": 19.3
   },
   "mie-be-calibration-geometric": {
-   "head": "fe5facf3be62fe3e7f1ddef448b9972649331e6d",
+   "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
    "reports": [
     "validation/mie_bioequivalence/reports/calibration_geometric.json"
    ],
-   "seconds": 8206.0
+   "seconds": 10274.5
+  },
+  "mie-be-calibration-population-reduced": {
+   "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
+   "reports": [
+    "validation/mie_bioequivalence/reports/calibration_population_reduced.json"
+   ],
+   "seconds": 7203.2
+  },
+  "mie-be-calibration-sir-reduced": {
+   "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
+   "reports": [
+    "validation/mie_bioequivalence/reports/calibration_sir_reduced.json"
+   ],
+   "seconds": 21308.9
   },
   "mie-be-nca": {
-   "head": "6ed060bc1aa3f23b5044fb237a52d63d9de03ca0",
+   "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
    "reports": [
     "validation/mie_bioequivalence/reports/nca_comparison.json"
    ],
-   "seconds": 789.7
+   "seconds": 1259.1
   },
   "model-composition-flatten-full": {
    "head": "e25fafb58905b036790b46041c2cc61bdc2eb0b6",
