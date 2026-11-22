@@ -2426,7 +2426,7 @@
         "numerical_mode": "strict",
         "reduction": "ordered_left_fold"
       },
-      "threads": 14
+      "threads": 2
     },
     "records": [
       {

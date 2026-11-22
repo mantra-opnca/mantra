@@ -25,7 +25,7 @@
         0.975
       ],
       "metric_derivative_step": 0.0001,
-      "maximum_failure_fraction": 0.0
+      "maximum_failure_fraction": 0.01
     },
     "d_ofv": {
       "alpha": 0.01
@@ -1519,7 +1519,7 @@
         "quantiles": [
           {
             "probability": 0.025,
-            "value": 0.46205457069244626
+            "value": 0.4620545706924463
           },
           {
             "probability": 0.5,
@@ -1879,7 +1879,7 @@
         "quantiles": [
           {
             "probability": 0.025,
-            "value": 0.0038483460505972116
+            "value": 0.0038483460505972125
           },
           {
             "probability": 0.5,
@@ -2703,7 +2703,7 @@
     "metric": "positive_definite",
     "draws": {
       "failure_fraction": 0.0,
-      "maximum_failure_fraction": 0.0,
+      "maximum_failure_fraction": 0.01,
       "failure_fraction_adequate": true
     },
     "d_ofv": {
