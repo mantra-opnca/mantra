@@ -436,6 +436,11 @@ pub struct DrawQualification {
     pub failure_fraction: f64,
     pub maximum_failure_fraction: f64,
     pub failure_fraction_adequate: bool,
+    /// The failures were declared out of the qualification's denominator (SIR's
+    /// `failed_evaluations: excluded`): `failure_fraction` is reported, not tested, and
+    /// `failure_fraction_adequate` is true. Absent when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub failures_excluded: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

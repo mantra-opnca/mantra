@@ -168,6 +168,30 @@ pub struct DesignGates {
     pub max_fit_failure_rate: f64,
     /// The largest fraction of studies whose uncertainty failed or was unqualified.
     pub max_uncertainty_failure_rate: f64,
+    /// Which studies a type-I error's or power's denominator holds. Absent when the default.
+    #[serde(default, skip_serializing_if = "UnqualifiedStudies::is_counted")]
+    pub unqualified_studies: UnqualifiedStudies,
+}
+
+/// What a rate makes of studies whose uncertainty was unqualified (issue #237).
+///
+/// Either way they are counted by status, and `max_uncertainty_failure_rate` reads them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UnqualifiedStudies {
+    /// Every simulated study is in the denominator, an unqualified one as not bioequivalent.
+    #[default]
+    CountedNotBioequivalent,
+    /// Studies whose uncertainty was unqualified are left out of the denominator, which is then
+    /// every other simulated study: a rate conditional on qualification, recorded as such on
+    /// every characteristic (`excluded_from_rate`).
+    Excluded,
+}
+
+impl UnqualifiedStudies {
+    fn is_counted(&self) -> bool {
+        *self == Self::CountedNotBioequivalent
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

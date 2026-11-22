@@ -248,8 +248,22 @@ likelihood and the geometric arm symmetric on the same studies.
 
 A study whose provider's draws are not qualified, under a request that does not accept that, is
 `uncertainty_unqualified`, and its outcome carries the provider's qualification record verbatim:
-which rule failed (the draws' failure fraction, the dOFV test, the fit's checks). It counts as not
-bioequivalent and stays in the denominator.
+which rule failed (the draws' failure fraction, the dOFV test, the fit's checks). For SIR the record
+also holds SIR's stopping record (`sir_stopping`), since SIR's qualification adds one condition the
+resample's record does not hold: the final proposal was not under-dispersed.
+
+By default the study counts as not bioequivalent and stays in the denominator. The design request
+may declare `gates.unqualified_studies: excluded` instead. The studies whose uncertainty was
+unqualified then leave each rate's denominator, and the binomial region of the type-I gate is taken
+at that smaller denominator. Each characteristic records how many it left out
+(`excluded_from_rate`), and the uncertainty-failure gate still reads them. The rate is then
+conditional on qualification, and it is never the unconditional one.
+
+SIR's own rule on failed candidate evaluations is part of the SIR request:
+`maximum_failure_fraction` (default 1%) of all candidates, or `failed_evaluations: excluded`. Under
+`excluded` the failures are reported but not tested. Either way a failed candidate has no weight
+and stays in SIR's candidate counts. The calibration's SIR arm declares the strictest rule, 0 with
+the failures tested.
 
 ### The pre-fit screen
 
@@ -265,7 +279,8 @@ A resolved null direction can prune the candidate.
 
 For each arm, candidate and truth:
 
-- the unconditional BE rate with its Clopper-Pearson interval;
+- the BE rate with its Clopper-Pearson interval: unconditional by default, or with the
+  unqualified studies left out where the request declares it;
 - the status counts;
 - the conditional rate among analysed studies, as a diagnostic only;
 - each metric's coverage of the true GMR, mean log width and mean log bias;

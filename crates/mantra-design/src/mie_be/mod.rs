@@ -15,6 +15,6 @@ pub use evaluate::{
     StudyStatus,
 };
 pub use report::{MieBeDesignReport, MIE_BE_DESIGN_REPORT_SCHEMA};
-pub use request::{MieBeDesignRequest, MIE_BE_DESIGN_REQUEST_SCHEMA};
+pub use request::{MieBeDesignRequest, UnqualifiedStudies, MIE_BE_DESIGN_REQUEST_SCHEMA};
 pub use run::{evaluate_design, DesignRun};
 pub use study::{materialize, simulate_study, STUDY_RUN};

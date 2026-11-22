@@ -171,10 +171,10 @@ pub use simulate_uncertainty::{
 pub use sir::{
     estimate_occasion_sir_uncertainty, estimate_sir_uncertainty, estimate_sir_uncertainty_for,
     AnySirReport, AnySirUncertainty, OccasionSirReport, SirAdaptation, SirCandidate,
-    SirCandidateCounts, SirCandidateDisposition, SirFirstProposalPolicy, SirIteration, SirMeasure,
-    SirProposalSource, SirProposalWidthPolicy, SirReport, SirRequest, SirResampling,
-    SirScreeningAttempt, SirStage, SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA,
-    SIR_REQUEST_SCHEMA,
+    SirCandidateCounts, SirCandidateDisposition, SirFailedEvaluations, SirFirstProposalPolicy,
+    SirIteration, SirMeasure, SirProposalSource, SirProposalWidthPolicy, SirReport, SirRequest,
+    SirResampling, SirScreeningAttempt, SirStage, SirStopping, SirTypeInflation,
+    DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{
     check_uncertainty_request_before_fit, compile_fitted_plan, compile_with_held,

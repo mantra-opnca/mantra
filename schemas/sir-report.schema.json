@@ -250,6 +250,10 @@
         "failure_fraction_adequate": {
           "type": "boolean"
         },
+        "failures_excluded": {
+          "description": "The failures were declared out of the qualification's denominator (SIR's\n`failed_evaluations: excluded`): `failure_fraction` is reported, not tested, and\n`failure_fraction_adequate` is true. Absent when false.",
+          "type": "boolean"
+        },
         "maximum_failure_fraction": {
           "format": "double",
           "type": "number"
@@ -2725,6 +2729,21 @@
       ],
       "type": "object"
     },
+    "SirFailedEvaluations": {
+      "description": "What SIR's qualification makes of candidates whose evaluation failed (issue #237).\n\nEither way a failed candidate has no importance weight, is never resampled, and is counted\nin `candidate_counts` and every iteration's record.",
+      "oneOf": [
+        {
+          "const": "tested",
+          "description": "Their fraction of all candidates is tested against `maximum_failure_fraction`.",
+          "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "They are left out of the qualification's denominator: their fraction is reported and\nnot tested, so they never unqualify the result. Declared, and recorded on the report.",
+          "type": "string"
+        }
+      ]
+    },
     "SirFirstProposalPolicy": {
       "oneOf": [
         {
@@ -3309,6 +3328,10 @@
             "alpha": 0.01
           }
         },
+        "failed_evaluations": {
+          "$ref": "#/$defs/SirFailedEvaluations",
+          "description": "Whether failed evaluations are tested against `maximum_failure_fraction` (the default) or\nleft out of the qualification's denominator."
+        },
         "finite_difference_step": {
           "default": 0.0001,
           "format": "double",
@@ -3336,8 +3359,8 @@
           "type": "number"
         },
         "maximum_failure_fraction": {
-          "default": 0.0,
-          "description": "Failed *evaluations* above this fraction of all candidates make the result unqualified.",
+          "default": 0.01,
+          "description": "Failed *evaluations* above this fraction of all candidates make the result unqualified\n(default 1%, `DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION`). Not read under\n`failed_evaluations: excluded`.",
           "format": "double",
           "type": "number"
         },

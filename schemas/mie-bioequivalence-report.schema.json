@@ -420,7 +420,7 @@
           "description": "The provider's metric and provenance records, verbatim."
         },
         "qualification": {
-          "description": "The provider's qualification record, verbatim."
+          "description": "The provider's qualification record, verbatim. For SIR it is the resample's record with\nSIR's stopping record added as `sir_stopping`, which holds the one condition of SIR's\nqualification the resample's record does not: the final proposal was not under-dispersed."
         },
         "qualified": {
           "type": "boolean"

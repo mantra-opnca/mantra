@@ -303,3 +303,96 @@ fn a_resumed_evaluation_reports_what_a_fresh_one_does() {
     assert!(serde_json::to_vec(&fresh).unwrap() == serde_json::to_vec(&resumed).unwrap());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// One synthetic outcome of the smoke request's first candidate at its null truth.
+fn outcome(replicate: usize, status: &str) -> mantra_design::mie_be::StudyOutcome {
+    let metric = |verdict: &str| {
+        serde_json::json!({"verdict": verdict, "lower": 0.75, "upper": 0.85, "median": 0.8,
+                           "draws_failed": 0})
+    };
+    let mut value = serde_json::json!({
+        "arm": "geometric", "candidate": "n12_rich", "truth": "low_080", "replicate": replicate,
+    });
+    match status {
+        "pass" | "fail" => {
+            value["status"] = "analysed".into();
+            value["verdict"] = status.into();
+            value["metrics"] = ["cmax", "auc_0_24", "auc_0_inf"]
+                .iter()
+                .map(|id| {
+                    let mut m = metric(status);
+                    m["metric"] = (*id).into();
+                    m
+                })
+                .collect();
+        }
+        "unqualified" => {
+            value["status"] = "uncertainty_unqualified".into();
+            value["qualification"] = serde_json::json!({"qualified": false});
+        }
+        other => value["status"] = other.into(),
+    }
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn unqualified_studies_are_counted_as_not_be_by_default_or_declared_out_of_the_denominator() {
+    use mantra_design::mie_be::report::{assess, characteristic};
+    use mantra_design::mie_be::UnqualifiedStudies;
+    let inputs = inputs_cut(1, 20);
+    // 20 studies at the null truth: 2 pass, 12 fail, 5 unqualified, 1 fit not converged.
+    let outcomes: Vec<_> = (0..20)
+        .map(|i| {
+            outcome(
+                i,
+                match i {
+                    0 | 1 => "pass",
+                    2..=13 => "fail",
+                    14..=18 => "unqualified",
+                    _ => "fit_not_converged",
+                },
+            )
+        })
+        .collect();
+    let refs: Vec<_> = outcomes.iter().collect();
+    let truth = &inputs.request.truths[0];
+    let candidate = &inputs.request.candidates[0];
+    let rate_of = |unqualified: UnqualifiedStudies| {
+        let mut request = inputs.request.clone();
+        request.gates.unqualified_studies = unqualified;
+        let c = characteristic(&request, "geometric", "n12_rich", truth, &refs);
+        let a = assess(&request, "geometric", candidate, &[&c], false);
+        (c, a)
+    };
+
+    let (counted, counted_gates) = rate_of(UnqualifiedStudies::CountedNotBioequivalent);
+    assert_eq!(counted.studies, 20);
+    assert_eq!(counted.excluded_from_rate, 0);
+    assert_eq!(counted.be_rate, 2.0 / 20.0);
+    assert!(!serde_json::to_string(&counted)
+        .unwrap()
+        .contains("excluded_from_rate"));
+
+    let (excluded, excluded_gates) = rate_of(UnqualifiedStudies::Excluded);
+    // The unqualified studies leave the denominator; the unconverged fit stays in it.
+    assert_eq!(excluded.studies, 20);
+    assert_eq!(excluded.excluded_from_rate, 5);
+    assert_eq!(excluded.status_counts["uncertainty_unqualified"], 5);
+    assert_eq!(excluded.be_rate, 2.0 / 15.0);
+    assert_ne!(excluded.be_interval, counted.be_interval);
+    // The type-I region is the binomial region at the rate's own denominator.
+    assert_ne!(
+        excluded_gates.type_one_error[0].region,
+        counted_gates.type_one_error[0].region
+    );
+    // Either way the unqualified studies are read by the uncertainty-failure gate.
+    assert_eq!(excluded_gates.uncertainty_failure_rate, 5.0 / 20.0);
+    assert_eq!(
+        excluded_gates.uncertainty_failure_rate,
+        counted_gates.uncertainty_failure_rate
+    );
+    // A request that never declared the option keeps its bytes.
+    assert!(!serde_json::to_string(&inputs.request.gates)
+        .unwrap()
+        .contains("unqualified_studies"));
+}

@@ -505,6 +505,7 @@ pub(crate) fn draw_qualification(
             failure_fraction,
             maximum_failure_fraction: draw_request.maximum_failure_fraction,
             failure_fraction_adequate: failure_fraction <= draw_request.maximum_failure_fraction,
+            failures_excluded: false,
         }
     })
 }

@@ -177,6 +177,37 @@ pub enum SirFirstProposalPolicy {
     },
 }
 
+/// What SIR's qualification makes of candidates whose evaluation failed (issue #237).
+///
+/// Either way a failed candidate has no importance weight, is never resampled, and is counted
+/// in `candidate_counts` and every iteration's record.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SirFailedEvaluations {
+    /// Their fraction of all candidates is tested against `maximum_failure_fraction`.
+    #[default]
+    Tested,
+    /// They are left out of the qualification's denominator: their fraction is reported and
+    /// not tested, so they never unqualify the result. Declared, and recorded on the report.
+    Excluded,
+}
+
+impl SirFailedEvaluations {
+    fn is_tested(&self) -> bool {
+        *self == Self::Tested
+    }
+}
+
+/// The default `maximum_failure_fraction`: 1% of all candidates. A failed evaluation is a
+/// candidate whose Laplace objective could not be evaluated, typically far in the proposal's
+/// tail; the MIE bioequivalence calibration found studies whose SIR otherwise met every
+/// condition with 0.0025% to 2.4% of 12,000 candidates failed (`validation/mie_bioequivalence`).
+pub const DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION: f64 = 0.01;
+
+fn default_maximum_failure_fraction() -> f64 {
+    DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SirStage {
     pub candidates: usize,
@@ -230,9 +261,15 @@ pub struct SirRequest {
     pub seed: u64,
     #[serde(default = "default_quantiles")]
     pub quantile_probabilities: Vec<f64>,
-    /// Failed *evaluations* above this fraction of all candidates make the result unqualified.
-    #[serde(default)]
+    /// Failed *evaluations* above this fraction of all candidates make the result unqualified
+    /// (default 1%, `DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION`). Not read under
+    /// `failed_evaluations: excluded`.
+    #[serde(default = "default_maximum_failure_fraction")]
     pub maximum_failure_fraction: f64,
+    /// Whether failed evaluations are tested against `maximum_failure_fraction` (the default) or
+    /// left out of the qualification's denominator.
+    #[serde(default, skip_serializing_if = "SirFailedEvaluations::is_tested")]
+    pub failed_evaluations: SirFailedEvaluations,
     #[serde(default)]
     pub d_ofv: DofvQualificationPolicy,
     #[serde(default = "default_finite_difference_step")]
@@ -286,7 +323,8 @@ impl Default for SirRequest {
             stopping: SirStopping::default(),
             seed: default_seed(),
             quantile_probabilities: default_quantiles(),
-            maximum_failure_fraction: 0.0,
+            maximum_failure_fraction: DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION,
+            failed_evaluations: SirFailedEvaluations::Tested,
             d_ofv: DofvQualificationPolicy::default(),
             finite_difference_step: default_finite_difference_step(),
             regularization: MetricRegularizationPolicy::default(),
@@ -296,6 +334,18 @@ impl Default for SirRequest {
 }
 
 impl SirRequest {
+    /// The failed-evaluation condition of SIR's qualification at a fraction of all candidates.
+    pub fn draw_qualification(&self, failure_fraction: f64) -> DrawQualification {
+        let failures_excluded = self.failed_evaluations == SirFailedEvaluations::Excluded;
+        DrawQualification {
+            failure_fraction,
+            maximum_failure_fraction: self.maximum_failure_fraction,
+            failure_fraction_adequate: failures_excluded
+                || failure_fraction <= self.maximum_failure_fraction,
+            failures_excluded,
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
         let fail = |message: &str| Err(MantraError::Validation(message.into()));
         if self.schema_version != SIR_REQUEST_SCHEMA {
@@ -1751,11 +1801,7 @@ fn run_sir_core<F: SirField>(
     let empirical_natural = empirical_matrix_summary(parameter_names.clone(), &natural_rows);
 
     let failure_fraction = candidate_counts.evaluation_failure_fraction;
-    let draw_qualification = DrawQualification {
-        failure_fraction,
-        maximum_failure_fraction: request.maximum_failure_fraction,
-        failure_fraction_adequate: failure_fraction <= request.maximum_failure_fraction,
-    };
+    let draw_qualification = request.draw_qualification(failure_fraction);
     let fit_qualified = field.fit_qualified();
     let qualified = fit_qualified
         && spectrum.outcome.qualifies()

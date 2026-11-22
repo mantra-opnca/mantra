@@ -494,7 +494,7 @@ time, SIR runs on occasion fits and over held parameters, and completes `same` r
 and held correlations from each candidate's coordinates (#353). The study design is `mantra-design`'s `mie_be`
 (`mantra design-mie-be`): candidates simulated under declared truths, every study fitted and analysed by the
 same kernel per uncertainty arm (each study's provider and kernel seeds derived from the design seed and its
-replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same SIR Monte Carlo error), unconditional type-I error and power with Clopper-Pearson intervals, a named
+replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same SIR Monte Carlo error), type-I error and power with Clopper-Pearson intervals (unconditional, or with the unqualified studies declared out of the denominator, `gates.unqualified_studies`; SIR's own failed-evaluation allowance is its request's, default 1%, or `failed_evaluations: excluded`), a named
 pre-fit identifiability screen, declared gates and a selection, resumable from an NDJSON checkpoint. No NCA
 equivalence, posterior or regulatory claim. `validation/mie_bioequivalence/` is the evidence.
 

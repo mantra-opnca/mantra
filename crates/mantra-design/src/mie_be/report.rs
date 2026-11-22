@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::mie_be::evaluate::{StudyOutcome, StudyStatus};
-use crate::mie_be::request::{MieBeDesignRequest, SelectionRule, TruthRole};
+use crate::mie_be::request::{MieBeDesignRequest, SelectionRule, TruthRole, UnqualifiedStudies};
 
 pub const MIE_BE_DESIGN_REPORT_SCHEMA: &str = "mantra.mie-bioequivalence-design-report/v1alpha1";
 
@@ -88,8 +88,13 @@ pub struct OperatingCharacteristic {
     /// Every simulated study: the unconditional denominator.
     pub studies: usize,
     pub status_counts: BTreeMap<String, usize>,
+    /// Studies left out of the rate's denominator: those whose uncertainty was unqualified,
+    /// under `gates.unqualified_studies: excluded`. Absent when none was left out.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub excluded_from_rate: usize,
     pub be_passes: usize,
-    /// `be_passes / studies`: a type-I error at a null truth, power at an alternative.
+    /// `be_passes / (studies - excluded_from_rate)`: a type-I error at a null truth, power at
+    /// an alternative.
     pub be_rate: f64,
     pub be_interval: RateInterval,
     /// Among analysed studies only: a diagnostic, never a replacement for `be_rate`.
@@ -247,6 +252,14 @@ pub fn characteristic(
     }
     let be_passes = outcomes.iter().filter(|o| o.status.passed()).count();
     let analysed = status_counts.get("analysed").copied().unwrap_or(0);
+    let excluded_from_rate = match request.gates.unqualified_studies {
+        UnqualifiedStudies::CountedNotBioequivalent => 0,
+        UnqualifiedStudies::Excluded => outcomes
+            .iter()
+            .filter(|o| matches!(o.status, StudyStatus::UncertaintyUnqualified { .. }))
+            .count(),
+    };
+    let rate_studies = studies - excluded_from_rate;
     let ln_true = mantra_types::math::ln(truth.true_gmr);
     let metrics = request
         .analysis
@@ -309,9 +322,10 @@ pub fn characteristic(
         true_gmr: truth.true_gmr,
         studies,
         status_counts,
+        excluded_from_rate,
         be_passes,
-        be_rate: be_passes as f64 / studies.max(1) as f64,
-        be_interval: interval(be_passes, studies, request.gates.interval_level),
+        be_rate: be_passes as f64 / rate_studies.max(1) as f64,
+        be_interval: interval(be_passes, rate_studies, request.gates.interval_level),
         conditional_be_rate: (analysed > 0).then(|| be_passes as f64 / analysed as f64),
         verdicts,
         metrics,
@@ -346,7 +360,7 @@ pub fn assess(
         match c.role {
             TruthRole::NullLower | TruthRole::NullUpper => {
                 let region = binomial_region(
-                    c.studies,
+                    c.studies - c.excluded_from_rate,
                     gates.nominal_type_one_error,
                     gates.type_one_error_region_level,
                 );

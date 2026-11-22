@@ -75,7 +75,9 @@ pub struct EnsembleProvenance {
     pub candidate_counts: Option<serde_json::Value>,
     pub qualified: bool,
     pub accepted_unqualified: bool,
-    /// The provider's qualification record, verbatim.
+    /// The provider's qualification record, verbatim. For SIR it is the resample's record with
+    /// SIR's stopping record added as `sir_stopping`, which holds the one condition of SIR's
+    /// qualification the resample's record does not: the final proposal was not under-dispersed.
     pub qualification: serde_json::Value,
     /// The provider's metric and provenance records, verbatim.
     pub provider_metadata: serde_json::Value,
@@ -226,19 +228,31 @@ impl UncertaintyEnsemble {
         allow_unqualified: bool,
     ) -> Result<Self> {
         let structure = fit.latent_structure();
-        let (report, candidate_counts): (&dyn EnsembleReport, Option<serde_json::Value>) =
-            match source {
-                UncertaintySource::Recorded => (recorded_report(fit)?, None),
-                // SIR's resample is an ordinary report of the structure SIR ran on.
-                UncertaintySource::Sir(AnySirReport::SingleLevel(sir)) => {
-                    require_structure(structure, LatentStructure::SingleLevel)?;
-                    (&sir.uncertainty, Some(to_json(&sir.candidate_counts)?))
-                }
-                UncertaintySource::Sir(AnySirReport::Occasion(sir)) => {
-                    require_structure(structure, LatentStructure::Occasion)?;
-                    (&sir.uncertainty, Some(to_json(&sir.candidate_counts)?))
-                }
-            };
+        type Sourced<'r> = (
+            &'r dyn EnsembleReport,
+            Option<serde_json::Value>,
+            Option<serde_json::Value>,
+        );
+        let (report, candidate_counts, sir_stopping): Sourced<'_> = match source {
+            UncertaintySource::Recorded => (recorded_report(fit)?, None, None),
+            // SIR's resample is an ordinary report of the structure SIR ran on.
+            UncertaintySource::Sir(AnySirReport::SingleLevel(sir)) => {
+                require_structure(structure, LatentStructure::SingleLevel)?;
+                (
+                    &sir.uncertainty,
+                    Some(to_json(&sir.candidate_counts)?),
+                    Some(to_json(&sir.stopping)?),
+                )
+            }
+            UncertaintySource::Sir(AnySirReport::Occasion(sir)) => {
+                require_structure(structure, LatentStructure::Occasion)?;
+                (
+                    &sir.uncertainty,
+                    Some(to_json(&sir.candidate_counts)?),
+                    Some(to_json(&sir.stopping)?),
+                )
+            }
+        };
         let source_model_hash = package.semantic_hash()?;
         if report.source_model_hash() != source_model_hash {
             return Err(MantraError::Validation(
@@ -300,6 +314,12 @@ impl UncertaintyEnsemble {
                 },
             })
             .collect();
+        let mut qualification = report.qualification_json()?;
+        if let (Some(stopping), serde_json::Value::Object(record)) =
+            (sir_stopping, &mut qualification)
+        {
+            record.insert("sir_stopping".into(), stopping);
+        }
         Ok(Self {
             provenance: EnsembleProvenance {
                 provider,
@@ -313,7 +333,7 @@ impl UncertaintyEnsemble {
                 candidate_counts,
                 qualified,
                 accepted_unqualified: !qualified && allow_unqualified,
-                qualification: report.qualification_json()?,
+                qualification,
                 provider_metadata: report.metadata_json()?,
                 source_model_hash,
                 fitted_model_hash,

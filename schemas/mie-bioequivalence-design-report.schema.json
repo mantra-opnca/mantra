@@ -472,6 +472,10 @@
           "description": "The level of the binomial prediction region around the nominal rate a candidate's\nobserved type-I error must lie in (0.95, as Chen et al.'s calibration).",
           "format": "double",
           "type": "number"
+        },
+        "unqualified_studies": {
+          "$ref": "#/$defs/UnqualifiedStudies",
+          "description": "Which studies a type-I error's or power's denominator holds. Absent when the default."
         }
       },
       "required": [
@@ -2348,7 +2352,7 @@
           "type": "integer"
         },
         "be_rate": {
-          "description": "`be_passes / studies`: a type-I error at a null truth, power at an alternative.",
+          "description": "`be_passes / (studies - excluded_from_rate)`: a type-I error at a null truth, power at\nan alternative.",
           "format": "double",
           "type": "number"
         },
@@ -2362,6 +2366,12 @@
             "number",
             "null"
           ]
+        },
+        "excluded_from_rate": {
+          "description": "Studies left out of the rate's denominator: those whose uncertainty was unqualified,\nunder `gates.unqualified_studies: excluded`. Absent when none was left out.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         },
         "mean_effect_estimates": {
           "additionalProperties": {
@@ -2956,6 +2966,21 @@
         }
       ]
     },
+    "SirFailedEvaluations": {
+      "description": "What SIR's qualification makes of candidates whose evaluation failed (issue #237).\n\nEither way a failed candidate has no importance weight, is never resampled, and is counted\nin `candidate_counts` and every iteration's record.",
+      "oneOf": [
+        {
+          "const": "tested",
+          "description": "Their fraction of all candidates is tested against `maximum_failure_fraction`.",
+          "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "They are left out of the qualification's denominator: their fraction is reported and\nnot tested, so they never unqualify the result. Declared, and recorded on the report.",
+          "type": "string"
+        }
+      ]
+    },
     "SirFirstProposalPolicy": {
       "oneOf": [
         {
@@ -3087,6 +3112,10 @@
             "alpha": 0.01
           }
         },
+        "failed_evaluations": {
+          "$ref": "#/$defs/SirFailedEvaluations",
+          "description": "Whether failed evaluations are tested against `maximum_failure_fraction` (the default) or\nleft out of the qualification's denominator."
+        },
         "finite_difference_step": {
           "default": 0.0001,
           "format": "double",
@@ -3114,8 +3143,8 @@
           "type": "number"
         },
         "maximum_failure_fraction": {
-          "default": 0.0,
-          "description": "Failed *evaluations* above this fraction of all candidates make the result unqualified.",
+          "default": 0.01,
+          "description": "Failed *evaluations* above this fraction of all candidates make the result unqualified\n(default 1%, `DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION`). Not read under\n`failed_evaluations: excluded`.",
           "format": "double",
           "type": "number"
         },
@@ -3689,6 +3718,21 @@
         "outcome"
       ],
       "type": "object"
+    },
+    "UnqualifiedStudies": {
+      "description": "What a rate makes of studies whose uncertainty was unqualified (issue #237).\n\nEither way they are counted by status, and `max_uncertainty_failure_rate` reads them.",
+      "oneOf": [
+        {
+          "const": "counted_not_bioequivalent",
+          "description": "Every simulated study is in the denominator, an unqualified one as not bioequivalent.",
+          "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "Studies whose uncertainty was unqualified are left out of the denominator, which is then\nevery other simulated study: a rate conditional on qualification, recorded as such on\nevery characteristic (`excluded_from_rate`).",
+          "type": "string"
+        }
+      ]
     },
     "Verdict": {
       "description": "A decision.",

@@ -171,6 +171,31 @@ fn an_occasion_fit_s_geometric_and_sir_draws_are_complete_plans() {
         StatisticalTarget::ImportanceResampledFrequentist
     );
     assert!(ensemble.provenance.candidate_counts.is_some());
+    // SIR's qualification adds a condition its resample's record does not hold (the final
+    // proposal was not under-dispersed), so the ensemble's record carries SIR's stopping record
+    // beside it, every condition the qualified flag was decided by.
+    let qualification = &ensemble.provenance.qualification;
+    assert_eq!(
+        qualification["sir_stopping"]["final_proposal_under_dispersed"],
+        serde_json::json!(occasion.stopping.final_proposal_under_dispersed)
+    );
+    assert_eq!(
+        qualification["qualified"],
+        serde_json::json!(occasion.uncertainty.qualification.qualified)
+    );
+    let recorded = UncertaintyEnsemble::from_fit(
+        &package,
+        &fit,
+        &population,
+        UncertaintySource::Recorded,
+        true,
+    )
+    .unwrap();
+    assert!(recorded
+        .provenance
+        .qualification
+        .get("sir_stopping")
+        .is_none());
     let sir_draws: Vec<Vec<f64>> = occasion
         .uncertainty
         .draws

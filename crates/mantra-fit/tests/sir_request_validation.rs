@@ -2,8 +2,8 @@
 //! declaration, so each rule it breaks is named in the error and none is repaired quietly.
 
 use mantra_fit::{
-    SirAdaptation, SirFirstProposalPolicy, SirProposalWidthPolicy, SirRequest, SirResampling,
-    SirStage, SirStopping, SirTypeInflation,
+    SirAdaptation, SirFailedEvaluations, SirFirstProposalPolicy, SirProposalWidthPolicy,
+    SirRequest, SirResampling, SirStage, SirStopping, SirTypeInflation,
 };
 use mantra_types::MantraError;
 
@@ -259,5 +259,60 @@ fn the_failure_bound_alpha_quantiles_step_and_ridge_schedule_must_be_usable() {
     request.regularization.maximum_attempts = 0;
     assert!(
         refusal(&request).starts_with("regularization requires a positive finite initial ridge")
+    );
+}
+
+#[test]
+fn failed_evaluations_are_tested_at_one_percent_by_default_or_declared_out_of_the_test() {
+    // A request that names neither reads the 1% default and tests the failures.
+    let request: SirRequest = serde_json::from_value(serde_json::json!({
+        "schema_version": mantra_fit::SIR_REQUEST_SCHEMA,
+        "schedule": [{"candidates": 10, "resamples": 5}],
+    }))
+    .unwrap();
+    assert_eq!(
+        request.maximum_failure_fraction,
+        mantra_fit::DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION
+    );
+    assert_eq!(mantra_fit::DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION, 0.01);
+    assert_eq!(request.failed_evaluations, SirFailedEvaluations::Tested);
+    assert!(request.draw_qualification(0.01).failure_fraction_adequate);
+    assert!(!request.draw_qualification(0.0101).failure_fraction_adequate);
+    // The default policy is not written, so a request that never declared one keeps its bytes.
+    let written = serde_json::to_value(&request).unwrap();
+    assert!(written.get("failed_evaluations").is_none());
+    assert!(!serde_json::to_string(&request.draw_qualification(0.5))
+        .unwrap()
+        .contains("failures_excluded"));
+
+    // Declared out of the denominator: reported, never tested, and recorded as such.
+    let excluded: SirRequest = serde_json::from_value(serde_json::json!({
+        "schema_version": mantra_fit::SIR_REQUEST_SCHEMA,
+        "schedule": [{"candidates": 10, "resamples": 5}],
+        "maximum_failure_fraction": 0.0,
+        "failed_evaluations": "excluded",
+    }))
+    .unwrap();
+    let qualification = excluded.draw_qualification(0.3);
+    assert_eq!(qualification.failure_fraction, 0.3);
+    assert!(qualification.failure_fraction_adequate);
+    assert!(qualification.failures_excluded);
+    assert_eq!(
+        serde_json::to_value(&excluded).unwrap()["failed_evaluations"],
+        "excluded"
+    );
+    // The strictest setting refuses any failure.
+    let strict = SirRequest {
+        maximum_failure_fraction: 0.0,
+        ..excluded.clone()
+    };
+    let strict = SirRequest {
+        failed_evaluations: SirFailedEvaluations::Tested,
+        ..strict
+    };
+    assert!(
+        !strict
+            .draw_qualification(1.0 / 12_000.0)
+            .failure_fraction_adequate
     );
 }

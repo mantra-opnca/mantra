@@ -3878,6 +3878,10 @@
         "failure_fraction_adequate": {
           "type": "boolean"
         },
+        "failures_excluded": {
+          "description": "The failures were declared out of the qualification's denominator (SIR's\n`failed_evaluations: excluded`): `failure_fraction` is reported, not tested, and\n`failure_fraction_adequate` is true. Absent when false.",
+          "type": "boolean"
+        },
         "maximum_failure_fraction": {
           "format": "double",
           "type": "number"
