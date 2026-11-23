@@ -205,9 +205,23 @@ pub(crate) fn full_gradient_sharing_jets(
                 gradient_decomposition.gradient.values
             }
             LaplaceGradientBackend::ImplicitAdjoint => {
-                let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached_shared(
-                    &candidate, population, policy, cache, jets,
-                )?;
+                // A plan with networks takes the weights' block from the network itself where its
+                // every call is evaluated once per subject (issue #103): the same gradient, at a
+                // cost linear in the weights. Elsewhere every weight is a coordinate of the jet.
+                let reduced = if candidate.model.networks.is_empty() {
+                    None
+                } else {
+                    mantra_information::population_laplace_nll_implicit_adjoint_gradient_network_reverse(
+                        &candidate, population, policy, cache,
+                    )?
+                    .ok()
+                };
+                let adjoint = match reduced {
+                    Some(adjoint) => adjoint,
+                    None => population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+                        &candidate, population, policy, cache, jets,
+                    )?,
+                };
                 record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
                 record_damped_closure_subjects(&adjoint.damped_subjects);
                 record_failed_closure_subjects(&adjoint.failed_subjects);

@@ -144,7 +144,48 @@ A package of an earlier schema version, and a composed child, refuse a `networks
 
 ## Fitting and its envelope
 
-A network's weights add coordinates to the per-subject derivative carrier like any fixed effect.
-The exact Laplace closure is therefore practical for small networks only (`docs/architecture.md`,
-"neural weights"); the scalable `LaplaceContinuous` gradient route for moderate networks, and the
-tested envelope it is validated on, is issue #103. No arbitrary-size fitting is claimed.
+A network's weights are fixed effects, so `LaplaceContinuous` and its exact gradient are the
+model's ordinary objective and gradient. What changes with the weight count is the cost of the
+derivative: the full Laplace closure and the forward-jet implicit adjoint carry every weight as a
+coordinate of each subject's joint jet, whose second-order block is dense in all of them.
+
+**`network_reverse` (issue #103).** The implicit-adjoint gradient is the gradient of the frozen
+functional
+
+> F = Q(w, theta) + 1/2 <Hbar^-1, H(w, theta)> - lambdabar' grad_w Q(w, theta),
+
+at the subject's mode `w` in the basis `eta = B(c) w`, with `Hbar^-1` and `lambdabar` (`H lambda =
+phi`, `phi_a = 1/2 tr(H^-1 dH/dw_a)`) held at their values. In the weights `W`, which enter only
+through the observation term `f`,
+
+> dF/dW = d_W f + 1/2 <Abar, d_W d2_eta f> - mu' d_W d_eta f, with mu = B lambdabar and
+> Abar = B Hbar^-1 B' (formed from factors; Omega^-1 never appears, issue #280).
+
+A call evaluated once per subject (its inputs read no state, no time and no series) is the
+bottleneck the gradient is taken through:
+
+1. the **reduction** (`ExecutableModelPlan::network_reduction`) is the plan with the weights folded
+   to constants at their current values and a zero-valued real parameter `delta` added to every
+   call output; its gradient-graded jet over `[fixed (without W); delta; residual; eta]` gives the
+   conventional, residual and Omega gradient exactly as before, and the eta-jet (order 2) of
+   `g_k = df/dy_k` at each `delta_k`;
+2. the network's **forward-over-reverse sweep** (`networks::output_slot_derivatives`) on the
+   eta-jets of the call's input coordinates gives the eta-jet of `dy_k/dw` for every slot;
+3. the Leibniz rule gives the eta-jet of `d_W f = sum_k g_k dy_k/dW`, contracted with
+   `(1, -mu, 1/2 Abar)`; a shared parameter sums its slots.
+
+The result is the same gradient, in the same coordinates, at a cost linear in the weights instead
+of quadratic. `crates/mantra-information/tests/network_reverse_gradient.rs` holds it equal to the
+forward-jet adjoint (1e-9) and to the full closure (1e-8), with a random effect among the network's
+inputs and without; each of the three terms, dropped, fails it. A fit records how it computed the
+gradient of a plan with networks (`gradient_realization`: `full_closure`, `forward_jet` or
+`network_reverse`); `bfgs`, `lbfgs` and `rbfgs` take the implicit adjoint on every kernel for such
+a plan under `--laplace-gradient-backend auto`, and `network_reverse` wherever the reduction
+exists (`network_reduction` names why it does not: a call reading the state, the time or a
+series, a weight read outside its network or by a relation, an `omega`/`sigma` leaf, a mixture,
+or an occasion-, period- or group-level effect).
+
+A call inside the dynamics (reading the state) has no bottleneck: its weights' block needs an
+adjoint of the eta-jet-augmented ODE, the `ode_jet_adjoint` realization still to come under
+#103; until then it is the forward-jet adjoint. The tested envelope (network sizes, subjects,
+resources) is the evidence #103 records; no arbitrary-size fitting is claimed.

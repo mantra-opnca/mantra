@@ -974,6 +974,7 @@ pub(crate) fn finalize_result(
         population_evaluation,
         held,
         laplace_gradient_backend: None,
+        gradient_realization: None,
         stopped_at_noise_floor: false,
         stopping_policy: config.stopping.recorded(),
         lanes: None,

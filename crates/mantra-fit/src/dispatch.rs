@@ -46,8 +46,11 @@ pub fn resolve_gradient_backend(
     }
     let gradient_only =
         optimizer.spec().auto_gradient_backend == AutoGradientBackend::AdjointOnGenericOde;
+    // A plan with networks takes the adjoint under a gradient-only optimizer on every kernel: its
+    // weights are what the full closure's jet grows with (issue #103).
+    let networks = !plan.model.networks.is_empty();
     if gradient_only
-        && plan.is_numerically_integrated(policy.generic_ode_solver.backend)
+        && (networks || plan.is_numerically_integrated(policy.generic_ode_solver.backend))
         && plan.population_mixture.is_none()
         && policy.eta_predictor == EtaPredictorMode::Off
     {
@@ -55,6 +58,27 @@ pub fn resolve_gradient_backend(
     } else {
         LaplaceGradientBackend::FullImplicitClosure
     }
+}
+
+/// How the implicit-adjoint gradient of a plan with networks is computed (issue #103), recorded on
+/// the fit; `None` for a plan without networks, whose result is unchanged.
+pub(crate) fn gradient_realization(
+    plan: &ExecutableModelPlan,
+    backend: LaplaceGradientBackend,
+) -> Result<Option<crate::result::GradientRealization>> {
+    use crate::result::GradientRealization;
+    if plan.model.networks.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(match backend {
+        LaplaceGradientBackend::ImplicitAdjoint => match plan.network_reduction()? {
+            Ok(_) => GradientRealization::NetworkReverse,
+            Err(_) => GradientRealization::ForwardJet,
+        },
+        LaplaceGradientBackend::FullImplicitClosure | LaplaceGradientBackend::Auto => {
+            GradientRealization::FullClosure
+        }
+    }))
 }
 
 /// The virtual subjects the pathway-overlap check's expected score information averages over:
@@ -207,6 +231,7 @@ pub fn fit_with_optimizer(
     } else {
         resolve_gradient_backend(initial, optimizer, policy)
     };
+    let realization = gradient_realization(initial, resolved_backend)?;
     let caller_policy = policy;
     let resolved_policy = RuntimePolicy {
         laplace_gradient_backend: resolved_backend,
@@ -308,6 +333,7 @@ pub fn fit_with_optimizer(
             }
             fit.pathway_overlap = overlap.clone();
             fit.laplace_gradient_backend = Some(resolved_backend);
+            fit.gradient_realization = realization;
             fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
             fit.execution = (!policy.execution.is_default()).then(|| policy.execution.provenance());
             fit

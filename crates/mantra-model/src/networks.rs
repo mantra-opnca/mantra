@@ -599,6 +599,32 @@ struct Lowering<'a> {
     calls: BTreeMap<SemanticId, Vec<(String, Vec<Value>)>>,
 }
 
+/// The leaves that exist only inside a likelihood expression.
+const LIKELIHOOD_LEAVES: &[&str] = &[
+    "prediction",
+    "observation",
+    "lloq",
+    "uloq",
+    "lag",
+    "has_lag",
+    "dt",
+    "summary",
+    "has_summary",
+];
+
+fn reads_likelihood_leaf(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("op")
+                .and_then(Value::as_str)
+                .is_some_and(|op| LIKELIHOOD_LEAVES.contains(&op))
+                || map.values().any(reads_likelihood_leaf)
+        }
+        Value::Array(items) => items.iter().any(reads_likelihood_leaf),
+        _ => false,
+    }
+}
+
 fn reads_state(value: &Value) -> bool {
     match value {
         Value::Object(map) => {
@@ -656,6 +682,14 @@ impl Lowering<'_> {
                         .map_err(|error| MantraError::Serialization(error.to_string()))?;
                     self.lower(&mut lowered, in_derivatives)?;
                     inputs.push(lowered);
+                }
+                if inputs.iter().any(reads_likelihood_leaf) {
+                    return Err(MantraError::Unsupported(format!(
+                        "network `{}`: a call's inputs may not read a likelihood leaf (the \
+prediction, the observation, its limits, its lag or a summary statistic): a network is evaluated \
+once per subject or inside the dynamics, never per record (issue #56)",
+                        network.id.0
+                    )));
                 }
                 if !in_derivatives && inputs.iter().any(reads_state) {
                     return Err(MantraError::Unsupported(format!(
@@ -889,6 +923,410 @@ pub(crate) fn lower_networks(
     let lowered = serde_json::from_value(value)
         .map_err(|error| MantraError::Serialization(error.to_string()))?;
     Ok((lowered, compiled))
+}
+
+/// The outputs of `network` at the input coordinates `coordinates` (already `(x - center) /
+/// scale`, on any carrier), and, per output, its derivative with respect to every slot's value in
+/// the documented order (layer by layer, the weights then the bias), each on the same carrier: a
+/// forward sweep keeping every layer's values, then one reverse sweep per output. On a carrier of
+/// the random effects this is the forward-over-reverse jet of `d y_k / d w` the `network_reverse`
+/// gradient contracts (issue #103). `slot_value` reads a slot's current value.
+pub fn output_slot_derivatives<T: crate::DualNumber>(
+    network: &NetworkDeclaration,
+    slot_value: impl Fn(&WeightSlot) -> f64,
+    coordinates: &[T],
+) -> Result<(Vec<T>, Vec<Vec<T>>)> {
+    if coordinates.len() != network.inputs.len() {
+        return Err(invalid(&network.id, "coordinates do not match the inputs"));
+    }
+    let dimension = coordinates.first().map_or(0, crate::DualNumber::dimension);
+    let one = T::constant(1.0, dimension);
+    // `values[0]` the coordinates, `values[l]` layer `l`'s outputs; `slopes[l - 1]` its
+    // activation's derivative at its pre-activations.
+    let mut values: Vec<Vec<T>> = vec![coordinates.to_vec()];
+    let mut slopes: Vec<Vec<T>> = Vec::with_capacity(network.layers.len());
+    for layer in &network.layers {
+        let previous = values.last().expect("the coordinates");
+        let fan_in = previous.len();
+        let mut outputs = Vec::with_capacity(layer.width);
+        let mut slope = Vec::with_capacity(layer.width);
+        for j in 0..layer.width {
+            let mut z = layer.bias.get(j).map_or_else(
+                || T::constant(0.0, dimension),
+                |b| T::constant(slot_value(b), dimension),
+            );
+            for (k, x) in previous.iter().enumerate() {
+                z = z.add_owned(&x.scale(slot_value(&layer.weights[j * fan_in + k])));
+            }
+            let (h, d) = match layer.activation {
+                Activation::Identity => (z, one.clone()),
+                Activation::Tanh => {
+                    let t = crate::tanh_dual(z)?;
+                    let d = one.subtract(&t.multiply(&t));
+                    (t, d)
+                }
+                Activation::Expit => {
+                    let e = crate::expit_dual(z)?;
+                    let d = e.multiply(&one.subtract(&e));
+                    (e, d)
+                }
+                Activation::Softplus => {
+                    let d = crate::expit_dual(z.clone())?;
+                    (z.exp().special_unary_owned(crate::SpecialUnary::Log1p)?, d)
+                }
+                Activation::Relu => unreachable!("relu is refused by validation"),
+            };
+            outputs.push(h);
+            slope.push(d);
+        }
+        if let Some(from) = layer.skip_from {
+            for (h, skip) in outputs.iter_mut().zip(&values[from]) {
+                *h = h.add(skip);
+            }
+        }
+        slopes.push(slope);
+        values.push(outputs);
+    }
+    let depth = network.layers.len();
+    let slot_count: usize = network
+        .layers
+        .iter()
+        .map(|layer| layer.weights.len() + layer.bias.len())
+        .sum();
+    let mut outputs = Vec::with_capacity(network.outputs.len());
+    let mut derivatives = Vec::with_capacity(network.outputs.len());
+    for (k, declared) in network.outputs.iter().enumerate() {
+        let raw = &values[depth][k];
+        let (transformed, transform_slope) = match declared.transform {
+            OutputTransform::Identity => (raw.clone(), one.clone()),
+            OutputTransform::Positive => (
+                raw.exp().special_unary_owned(crate::SpecialUnary::Log1p)?,
+                crate::expit_dual(raw.clone())?,
+            ),
+        };
+        outputs.push(
+            transformed
+                .scale(declared.scale)
+                .add_scalar_owned(declared.offset),
+        );
+        let mut adjoint: Vec<Vec<T>> = values
+            .iter()
+            .map(|v| vec![T::constant(0.0, dimension); v.len()])
+            .collect();
+        adjoint[depth][k] = transform_slope.scale(declared.scale);
+        let mut by_layer: Vec<Vec<T>> = Vec::with_capacity(depth);
+        for (index, layer) in network.layers.iter().enumerate().rev() {
+            let fan_in = values[index].len();
+            let upstream = adjoint[index + 1].clone();
+            if let Some(from) = layer.skip_from {
+                for (a, u) in adjoint[from].iter_mut().zip(&upstream) {
+                    *a = a.add(u);
+                }
+            }
+            let mut slots =
+                vec![T::constant(0.0, dimension); layer.weights.len() + layer.bias.len()];
+            for j in 0..layer.width {
+                let dz = upstream[j].multiply(&slopes[index][j]);
+                for kk in 0..fan_in {
+                    slots[j * fan_in + kk] = dz.multiply(&values[index][kk]);
+                    adjoint[index][kk] = adjoint[index][kk]
+                        .add(&dz.scale(slot_value(&layer.weights[j * fan_in + kk])));
+                }
+                if !layer.bias.is_empty() {
+                    slots[layer.weights.len() + j] = dz;
+                }
+            }
+            by_layer.push(slots);
+        }
+        by_layer.reverse();
+        let flat: Vec<T> = by_layer.into_iter().flatten().collect();
+        debug_assert_eq!(flat.len(), slot_count);
+        derivatives.push(flat);
+    }
+    Ok((outputs, derivatives))
+}
+
+/// Why a plan's networks cannot take the `network_reverse` gradient (issue #103), by name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotReducible(pub String);
+
+/// A plan's networks with their weights folded to constants at their current values and a
+/// zero-valued real parameter `delta` added to every call output (issue #103): the plan the
+/// `network_reverse` gradient differentiates, whose carrier holds the outputs' perturbations
+/// instead of the weights.
+#[derive(Debug, Clone)]
+pub struct NetworkReduction {
+    pub plan: crate::ExecutableModelPlan,
+    /// Per free fixed coordinate of the original plan, its index among the reduced plan's, or
+    /// `None` for a network weight.
+    pub kept: Vec<Option<usize>>,
+    pub calls: Vec<ReducedCall>,
+}
+
+/// One distinct call in a [`NetworkReduction`].
+#[derive(Debug, Clone)]
+pub struct ReducedCall {
+    /// Index into the plan's `networks` (and the model's declarations).
+    pub network: usize,
+    /// The input-coordinate definitions, in input order.
+    pub coordinates: Vec<SemanticId>,
+    /// Per output, the index of its `delta` among the reduced plan's free fixed coordinates.
+    pub deltas: Vec<usize>,
+    /// Per slot in the documented order, the index of its parameter among the original plan's
+    /// free fixed coordinates; `None` for a constant or held slot.
+    pub slots: Vec<Option<usize>>,
+}
+
+fn delta_id(network: &SemanticId, call: usize, output: &SemanticId) -> SemanticId {
+    SemanticId(format!("{}::{call}::delta::{}", prefix(network), output.0))
+}
+
+fn fixed_reads(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if map.get("op").and_then(Value::as_str) == Some("fixed") {
+                if let Some(id) = map.get("id").and_then(Value::as_str) {
+                    out.insert(id.to_string());
+                }
+            }
+            map.values().for_each(|v| fixed_reads(v, out));
+        }
+        Value::Array(items) => items.iter().for_each(|v| fixed_reads(v, out)),
+        _ => {}
+    }
+}
+
+fn substitute_weights(value: &mut Value, constants: &BTreeMap<String, f64>) {
+    match value {
+        Value::Object(map) => {
+            let weight = (map.get("op").and_then(Value::as_str) == Some("fixed"))
+                .then(|| map.get("id").and_then(Value::as_str))
+                .flatten()
+                .and_then(|id| constants.get(id).copied());
+            if let Some(constant) = weight {
+                *value = json!({"op": "constant", "value": constant});
+            } else {
+                map.values_mut()
+                    .for_each(|v| substitute_weights(v, constants));
+            }
+        }
+        Value::Array(items) => items
+            .iter_mut()
+            .for_each(|v| substitute_weights(v, constants)),
+        _ => {}
+    }
+}
+
+impl crate::ExecutableModelPlan {
+    /// The [`NetworkReduction`] of this plan at its current values, or why it has none (issue
+    /// #103). It exists for a single-level plan whose every network call is evaluated once per
+    /// subject (its inputs read no state, no time and no series), whose weights are read by
+    /// network slots only and by no parameter relation, and which reads no `omega`/`sigma` leaf
+    /// and declares no mixture.
+    pub fn network_reduction(&self) -> Result<std::result::Result<NetworkReduction, NotReducible>> {
+        let no = |why: &str| Ok(Err(NotReducible(why.to_string())));
+        if self.model.networks.is_empty() {
+            return no("the model declares no network");
+        }
+        if self.population_mixture.is_some() {
+            return no("a population mixture");
+        }
+        if self.occasion_block.is_some()
+            || self.period_block.is_some()
+            || !self.group_chain.is_empty()
+        {
+            return no("an occasion-, period- or group-level random effect");
+        }
+        if !self.omega_leaf_values.is_empty() || !self.sigma_leaf_reads.is_empty() {
+            return no("an `omega` or `sigma` leaf read");
+        }
+        let weights: BTreeSet<String> = self
+            .model
+            .networks
+            .iter()
+            .flat_map(NetworkDeclaration::parameters)
+            .map(|id| id.0)
+            .collect();
+        if self.model.parameter_relations.iter().any(|relation| {
+            serde_json::to_value(relation)
+                .map(|v| {
+                    let mut ids = BTreeSet::new();
+                    collect_strings(&v, &mut ids);
+                    ids.iter().any(|id| weights.contains(id))
+                })
+                .unwrap_or(true)
+        }) {
+            return no("a parameter relation naming a network weight");
+        }
+        let mut outside = serde_json::to_value(&self.model)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+        outside
+            .as_object_mut()
+            .expect("an object")
+            .remove("networks");
+        let mut reads = BTreeSet::new();
+        fixed_reads(&outside, &mut reads);
+        if let Some(weight) = reads.iter().find(|id| weights.contains(*id)) {
+            return Ok(Err(NotReducible(format!(
+                "the network weight `{weight}` is also read outside its network"
+            ))));
+        }
+        let (lowered, compiled) = lower_networks(&self.model)?;
+        let values: BTreeMap<String, f64> = self
+            .model
+            .parameters
+            .iter()
+            .map(|p| (p.id.0.clone(), p.value))
+            .collect();
+        let constants: BTreeMap<String, f64> =
+            weights.iter().map(|id| (id.clone(), values[id])).collect();
+        let mut document = serde_json::to_value(&lowered)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+        let mut delta_ids = Vec::new();
+        {
+            let individuals = document["individual_parameters"]
+                .as_array_mut()
+                .expect("individual parameters");
+            for entry in individuals.iter_mut() {
+                substitute_weights(&mut entry["expression"], &constants);
+            }
+            for (n, (network, compiled)) in self.model.networks.iter().zip(&compiled).enumerate() {
+                for (c, call) in compiled.calls.iter().enumerate() {
+                    for (o, (output, definition)) in
+                        network.outputs.iter().zip(&call.outputs).enumerate()
+                    {
+                        let delta = delta_id(&network.id, c, &output.id);
+                        let entry = individuals
+                            .iter_mut()
+                            .find(|e| e["id"] == definition.0)
+                            .expect("a lowered output definition");
+                        let expression = entry["expression"].take();
+                        entry["expression"] = json!({"op": "add", "args": [
+                            expression, {"op": "fixed", "id": delta.0}]});
+                        delta_ids.push((n, c, o, delta, output.unit.clone()));
+                    }
+                }
+            }
+        }
+        let parameters = document["parameters"].as_array_mut().expect("parameters");
+        parameters.retain(|p| !p["id"].as_str().is_some_and(|id| weights.contains(id)));
+        for (_, _, _, delta, unit) in &delta_ids {
+            parameters.push(json!({"id": delta.0, "value": 0.0, "unit": unit,
+                                   "domain": "real", "role": "structural"}));
+        }
+        let reduced: ScientificModel = serde_json::from_value(document)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+        let plan = self.carry_held_into(reduced.compile()?);
+        // Every call must be evaluated once per subject.
+        let dynamics = crate::dynamics_scoped_parameter_ids(&plan.individual_parameter_definitions);
+        let series = plan.series_scoped_individual_parameters();
+        for call in compiled.iter().flat_map(|c| &c.calls) {
+            for coordinate in &call.coordinates {
+                if dynamics.contains(coordinate)
+                    || plan.time_scoped_parameters.contains(coordinate)
+                    || plan.event_scoped_parameters.contains(coordinate)
+                    || series.contains(coordinate)
+                {
+                    return no(
+                        "a network call whose inputs read the state, the time or a series, which \
+is evaluated inside the dynamics rather than once per subject",
+                    );
+                }
+            }
+        }
+        let position = |ids: &[SemanticId], id: &SemanticId| ids.iter().position(|f| f == id);
+        let kept = self
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| {
+                if weights.contains(&id.0) {
+                    None
+                } else {
+                    position(&plan.fixed_parameter_ids, id)
+                }
+            })
+            .collect::<Vec<_>>();
+        if kept
+            .iter()
+            .zip(&self.fixed_parameter_ids)
+            .any(|(k, id)| k.is_none() && !weights.contains(&id.0))
+        {
+            return Err(MantraError::Numerical(
+                "network reduction lost a free fixed coordinate".into(),
+            ));
+        }
+        let mut calls = Vec::new();
+        for (n, (network, compiled)) in self.model.networks.iter().zip(&compiled).enumerate() {
+            let slots: Vec<Option<usize>> = network
+                .layers
+                .iter()
+                .flat_map(|layer| layer.weights.iter().chain(&layer.bias))
+                .map(|slot| match slot {
+                    WeightSlot::Parameter(id) => position(&self.fixed_parameter_ids, id),
+                    WeightSlot::Constant(_) => None,
+                })
+                .collect();
+            for (c, call) in compiled.calls.iter().enumerate() {
+                let deltas = delta_ids
+                    .iter()
+                    .filter(|(dn, dc, _, _, _)| *dn == n && *dc == c)
+                    .map(|(_, _, _, delta, _)| {
+                        position(&plan.fixed_parameter_ids, delta).ok_or_else(|| {
+                            MantraError::Numerical(
+                                "a network delta is not a free coordinate".into(),
+                            )
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                calls.push(ReducedCall {
+                    network: n,
+                    coordinates: call.coordinates.clone(),
+                    deltas,
+                    slots: slots.clone(),
+                });
+            }
+        }
+        Ok(Ok(NetworkReduction { plan, kept, calls }))
+    }
+
+    /// The values of the named individual definitions with their exact gradient and Hessian in
+    /// the subject's random effects at `eta`, every fixed effect held constant (issue #103: the
+    /// jets of a network call's input coordinates). Covariates are read from this plan's binding.
+    pub fn individual_eta_jets(
+        &self,
+        ids: &[SemanticId],
+        eta: &[f64],
+    ) -> Result<Vec<crate::SecondOrderDual>> {
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let state = BTreeMap::new();
+        ids.iter()
+            .map(|id| {
+                crate::evaluate_individual_forward(
+                    id,
+                    &self.individual_parameter_definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect()
+    }
+}
+
+fn collect_strings(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::String(text) => {
+            out.insert(text.clone());
+        }
+        Value::Object(map) => map.values().for_each(|v| collect_strings(v, out)),
+        Value::Array(items) => items.iter().for_each(|v| collect_strings(v, out)),
+        _ => {}
+    }
 }
 
 #[cfg(test)]
@@ -1397,6 +1835,18 @@ mod tests {
             .to_string();
         assert!(
             message.contains("accepted only in a generic_ode component's derivatives"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_call_reading_a_likelihood_leaf_is_refused_by_name() {
+        let message = refusal(|p| {
+            p["scientific_model"]["individual_parameters"][0]["expression"]["args"][1]["inputs"]
+                [1] = json!({"op": "prediction"})
+        });
+        assert!(
+            message.contains("may not read a likelihood leaf"),
             "{message}"
         );
     }

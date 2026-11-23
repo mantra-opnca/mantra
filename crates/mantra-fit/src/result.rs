@@ -112,6 +112,15 @@ impl IterationRejectionReason {
     }
 }
 
+/// How a fit computed the `LaplaceContinuous` gradient of a plan with networks (issue #103).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GradientRealization {
+    FullClosure,
+    ForwardJet,
+    NetworkReverse,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FitResult {
     pub optimizer: String,
@@ -152,6 +161,12 @@ pub struct FitResult {
     /// directly rather than through `fit_with_optimizer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laplace_gradient_backend: Option<LaplaceGradientBackend>,
+    /// For a plan with networks (issue #103), how the gradient was computed: the full closure,
+    /// the implicit adjoint on the joint jet (`forward_jet`, every weight a carrier coordinate)
+    /// or on the network reduction (`network_reverse`, the weights' block by the network's
+    /// forward-over-reverse sweep). One gradient in every case; absent for a plan without networks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_realization: Option<GradientRealization>,
     /// The outer line search ended the fit because no further step could be told apart from the
     /// objective's own error (issues #254 and #268): `generic_ode` solver error, or a search that
     /// accepted nothing with every trial resolved and the gradient norm under

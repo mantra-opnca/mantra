@@ -2399,15 +2399,18 @@ pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_
             precomputed,
             cache,
             jets,
-        );
+            None,
+        )
+        .map(|(gradient, _)| gradient);
     };
-    let inner = adjoint_gradient_without_omega_reads(
+    let (inner, _) = adjoint_gradient_without_omega_reads(
         &fold.plan,
         subject,
         policy,
         precomputed,
         cache,
         jets,
+        None,
     )?;
     Ok(SubjectLaplaceAdjointGradient {
         gradient: fold.fold_vector(&inner.gradient)?,
@@ -2415,6 +2418,84 @@ pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_
         ebe_sensitivity_correction: fold.fold_vector(&inner.ebe_sensitivity_correction)?,
         ..inner
     })
+}
+
+/// What the `network_reverse` realization (issue #103) needs beside a reduced plan's adjoint
+/// gradient: the original plan (its declarations and current weight values) and the reduction.
+pub(crate) struct NetworkWeightContext<'a> {
+    pub original: &'a ExecutableModelPlan,
+    pub reduction: &'a mantra_model::networks::NetworkReduction,
+}
+
+/// One subject's gradient in the original plan's free network weights (issue #103), split as the
+/// adjoint gradient is: with the mode held fixed, and the mode's own correction.
+pub(crate) struct SubjectWeightGradient {
+    pub stop: Vec<f64>,
+    pub correction: Vec<f64>,
+}
+
+/// The weight block of the frozen functional `F = f + 1/2 <A, d2_eta f> - mu' d_eta f` (issue
+/// #103, `docs/neural-networks.md`): at each call, the eta-jet of `g_k = df/dy_k` (read from the
+/// reduced plan's jet at the output's `delta`) times the eta-jet of `dy_k/dw` (the network's
+/// forward-over-reverse sweep on the input coordinates' eta-jets), by the Leibniz rule, contracted
+/// with `(1, -mu, 1/2 A)` in the eta basis.
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+fn network_weight_gradient(
+    context: &NetworkWeightContext<'_>,
+    bound: &ExecutableModelPlan,
+    raw: &HigherOrderDual,
+    eta_hat: &[f64],
+    eta_offset: usize,
+    mu: &[f64],
+    a_bar: &[Vec<f64>],
+) -> Result<SubjectWeightGradient> {
+    let width = context.original.fixed_parameter_ids.len();
+    let q = eta_hat.len();
+    let mut stop = vec![0.0; width];
+    let mut correction = vec![0.0; width];
+    let values: std::collections::BTreeMap<&mantra_types::SemanticId, f64> = context
+        .original
+        .model
+        .parameters
+        .iter()
+        .map(|p| (&p.id, p.value))
+        .collect();
+    let slot_value = |slot: &mantra_model::networks::WeightSlot| match slot {
+        mantra_model::networks::WeightSlot::Parameter(id) => values[id],
+        mantra_model::networks::WeightSlot::Constant(value) => *value,
+    };
+    let eta = |a: usize| eta_offset + a;
+    for call in &context.reduction.calls {
+        let declaration = &context.original.model.networks[call.network];
+        let coordinates = bound.individual_eta_jets(&call.coordinates, eta_hat)?;
+        let (_, derivatives) =
+            mantra_model::networks::output_slot_derivatives(declaration, slot_value, &coordinates)?;
+        for (k, &delta) in call.deltas.iter().enumerate() {
+            let g = raw.d1[delta];
+            let g1: Vec<f64> = (0..q).map(|a| raw.d2[delta][eta(a)]).collect();
+            let g2: Vec<Vec<f64>> = (0..q)
+                .map(|a| (0..q).map(|b| raw.d3[[delta, eta(a), eta(b)]]).collect())
+                .collect();
+            for (slot, u) in derivatives[k].iter().enumerate() {
+                let Some(e) = call.slots[slot] else {
+                    continue;
+                };
+                let (u0, u1, u2) = (u.value, &u.gradient, &u.hessian);
+                let mut value = g * u0;
+                let mut first = 0.0;
+                for a in 0..q {
+                    first += mu[a] * (g1[a] * u0 + g * u1[a]);
+                    for b in 0..q {
+                        let second = g2[a][b] * u0 + g1[a] * u1[b] + g1[b] * u1[a] + g * u2[a][b];
+                        value += 0.5 * a_bar[a][b] * second;
+                    }
+                }
+                stop[e] += value;
+                correction[e] -= first;
+            }
+        }
+    }
+    Ok(SubjectWeightGradient { stop, correction })
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -2425,7 +2506,8 @@ fn adjoint_gradient_without_omega_reads(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
     jets: Option<&ThirdOrderJetMemo>,
-) -> Result<SubjectLaplaceAdjointGradient> {
+    network: Option<&NetworkWeightContext<'_>>,
+) -> Result<(SubjectLaplaceAdjointGradient, Option<SubjectWeightGradient>)> {
     // Issue #199: a held-zero Omega group makes `cholesky(&model.omega)` below fail outright —
     // reject explicitly rather than let it crash (defense in depth: every caller reaching this
     // function today builds `precomputed` via `for_omega`, which already rejects held-zero, but
@@ -2457,7 +2539,7 @@ fn adjoint_gradient_without_omega_reads(
     let q = eta_hat.len();
     let theta_dim = free_len + precomputed.chart_dimension();
 
-    let higher = shared_third_order_jet(
+    let raw = shared_third_order_jet(
         jets,
         &subject.subject,
         &eta_hat,
@@ -2472,6 +2554,7 @@ fn adjoint_gradient_without_omega_reads(
             )
         },
     )?;
+    let higher = &raw;
     // Issue #278: from here on the random effects are in the basis `eta = B(c) w` that moves with
     // Omega's chart (`moving_basis`), and `higher` is the observation term's joint derivative over
     // `[fixed; residual; c; w]`: an Omega coordinate is read from it like any other, and the
@@ -2483,7 +2566,7 @@ fn adjoint_gradient_without_omega_reads(
     let w = basis.latent_mode(&z)?;
     let higher = crate::frem_term::with_covariate_term(
         model,
-        basis.compose(&higher, p_full + r_full, &w, GradingPolicy::Gradient, None)?,
+        basis.compose(higher, p_full + r_full, &w, GradingPolicy::Gradient, None)?,
         p_full + r_full,
         basis.coordinates(),
         &w,
@@ -2563,20 +2646,56 @@ fn adjoint_gradient_without_omega_reads(
         .zip(&ebe_sensitivity_correction)
         .map(|(stop, correction)| stop + correction)
         .collect();
+    // `B lambda` for the latent adjoint `lambda = W^-1 phi`: the vector the mode's own
+    // sensitivity is contracted with, in the eta basis.
+    let mu = basis.eta(&whitened_adjoint);
+    let weights = match network {
+        None => None,
+        Some(context) => {
+            // `A = B H^-1 B'` in the eta basis, formed from factors (issue #280).
+            let factor = basis.factor();
+            let rows = factor.len();
+            let a_bar: Vec<Vec<f64>> = (0..rows)
+                .map(|i| {
+                    (0..rows)
+                        .map(|j| {
+                            let mut sum = 0.0;
+                            for k in 0..q {
+                                for l in 0..q {
+                                    sum += factor[i][k] * h_inverse[k][l] * factor[j][l];
+                                }
+                            }
+                            sum
+                        })
+                        .collect()
+                })
+                .collect();
+            Some(network_weight_gradient(
+                context,
+                model,
+                &raw,
+                &eta_hat,
+                p_full + r_full,
+                &mu,
+                &a_bar,
+            )?)
+        }
+    };
 
-    Ok(SubjectLaplaceAdjointGradient {
-        subject: subject.subject.clone(),
-        eta_hat,
-        gradient,
-        stop_gradient,
-        ebe_sensitivity_correction,
-        // `B lambda` for the latent adjoint `lambda = W^-1 phi`: the vector the mode's own
-        // sensitivity is contracted with, in the eta basis.
-        adjoint: basis.eta(&whitened_adjoint),
-        adjoint_solve_relative_residual,
-        converged,
-        eta_hessian_damping,
-    })
+    Ok((
+        SubjectLaplaceAdjointGradient {
+            subject: subject.subject.clone(),
+            eta_hat,
+            gradient,
+            stop_gradient,
+            ebe_sensitivity_correction,
+            adjoint: mu,
+            adjoint_solve_relative_residual,
+            converged,
+            eta_hessian_damping,
+        },
+        weights,
+    ))
 }
 
 pub fn subject_laplace_implicit_adjoint_gradient(
@@ -3604,6 +3723,92 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
     assemble_population_laplace_adjoint_gradient(
         model, population, &names, theta_dim, policy, results,
     )
+}
+
+/// The implicit-adjoint `LaplaceContinuous` gradient realized for networks (issue #103,
+/// `docs/neural-networks.md`): every subject's adjoint on the plan's [`network reduction`], whose
+/// carrier holds each call output's perturbation instead of the weights, with the weight block
+/// from the network's forward-over-reverse sweep. The same gradient as
+/// [`population_laplace_nll_implicit_adjoint_gradient_cached_shared`], in the same coordinates, at
+/// a cost linear in the weights; `Err` names why the plan has no reduction.
+///
+/// [`network reduction`]: ExecutableModelPlan::network_reduction
+pub fn population_laplace_nll_implicit_adjoint_gradient_network_reverse(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<
+    std::result::Result<PopulationLaplaceAdjointGradient, mantra_model::networks::NotReducible>,
+> {
+    let reduction = match model.network_reduction()? {
+        Ok(reduction) => reduction,
+        Err(why) => return Ok(Err(why)),
+    };
+    let reduced = &reduction.plan;
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(reduced)?;
+    let context = NetworkWeightContext {
+        original: model,
+        reduction: &reduction,
+    };
+    let reduced_fixed = reduced.fixed_parameter_ids.len();
+    let remap = |reduced_values: &[f64], weights: &[f64]| -> Vec<f64> {
+        let mut out: Vec<f64> = reduction
+            .kept
+            .iter()
+            .enumerate()
+            .map(|(i, kept)| kept.map_or(weights[i], |j| reduced_values[j]))
+            .collect();
+        out.extend_from_slice(&reduced_values[reduced_fixed..]);
+        out
+    };
+    let evaluate_all = || {
+        mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
+                let subject_id = subject.subject.clone();
+                let result = adjoint_gradient_without_omega_reads(
+                    reduced,
+                    subject,
+                    policy,
+                    &precomputed,
+                    cache,
+                    None,
+                    Some(&context),
+                )
+                .and_then(|(gradient, weights)| {
+                    let weights = weights.ok_or_else(|| {
+                        MantraError::Numerical("network_reverse returned no weight block".into())
+                    })?;
+                    let stop_gradient = remap(&gradient.stop_gradient, &weights.stop);
+                    let ebe_sensitivity_correction =
+                        remap(&gradient.ebe_sensitivity_correction, &weights.correction);
+                    let total = stop_gradient
+                        .iter()
+                        .zip(&ebe_sensitivity_correction)
+                        .map(|(stop, correction)| stop + correction)
+                        .collect();
+                    debug_assert_eq!(stop_gradient.len(), theta_dim);
+                    Ok(SubjectLaplaceAdjointGradient {
+                        gradient: total,
+                        stop_gradient,
+                        ebe_sensitivity_correction,
+                        ..gradient
+                    })
+                });
+                (subject_id, result)
+            },
+        )
+    };
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
+    assemble_population_laplace_adjoint_gradient(
+        model, population, &names, theta_dim, policy, results,
+    )
+    .map(Ok)
 }
 
 /// Shared post-dispatch assembly for [`population_laplace_nll_implicit_adjoint_gradient_cached`]

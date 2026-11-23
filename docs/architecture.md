@@ -234,7 +234,10 @@ population fixed effects $\theta$ therefore increase $n$ directly.
 The representation is practical for the current exact Laplace closure, but its quartic asymptote remains a declared
 boundary: neural-scale models require matrix-free directional derivatives, implicit-adjoint/reverse
 products, or an explicitly named approximation rather than materialized full third-/fourth-order
-tensors (see `validation/profiling/README.md`).
+tensors (see `validation/profiling/README.md`). For declared networks (issue #56) the first of
+these is the `network_reverse` realization of the implicit-adjoint gradient (issue #103,
+`docs/neural-networks.md`): the weights leave the jet, and their block is a forward-over-reverse
+sweep of the network contracted with the adjoint's own weights.
 
 A third component executor, `mammillary_linear` (issue #32,
 [`validation/mammillary/README.md`](../validation/mammillary/README.md)), is a second concrete
