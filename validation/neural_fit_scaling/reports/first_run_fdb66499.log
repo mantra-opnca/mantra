@@ -1,0 +1,60 @@
+python3 validation/scripts/run_on_demand.py . neural-fit-scaling
+== just neural-fit-scaling
+cargo build --release -p mantra-cli
+    Finished `release` profile [optimized] target(s) in 0.19s
+cargo build --release -p mantra-fit --example neural_gradient_scaling
+   Compiling mantra-fit v0.1.0 (/Users/jprybylski/mantra/crates/mantra-fit)
+    Finished `release` profile [optimized] target(s) in 1m 37s
+python3 validation/scripts/neural_fit_scaling_evidence.py
+t32 1 50 closure ok 0.055519041
+t32 1 50 forward_jet ok 0.019537083
+t32 1 50 network_reverse ok 0.003689792
+t32 1 200 closure ok 0.215168917
+t32 1 200 forward_jet ok 0.074164375
+t32 1 200 network_reverse ok 0.010230667
+t32 3 50 closure ok 0.189145375
+t32 3 50 forward_jet ok 0.0279575
+t32 3 50 network_reverse ok 0.005552417
+t32 3 200 closure ok 0.723600167
+t32 3 200 forward_jet ok 0.103134958
+t32 3 200 network_reverse ok 0.01696625
+t32 fits {"tier": "t32", "weights": 31, "network_reverse": {"status": "ok", "seconds": 39.26, "objective": 167.71404456164282, "converged": false, "iterations": 1436, "laplace_gradient_backend": "implicit_adjoint", "gradient_realization": "network_reverse"}, "full_closure": {"status": "ok", "seconds": 58.49, "objective": 167.7140446918582, "converged": false, "iterations": 690, "laplace_gradient_backend": "full_implicit_closure", "gradient_realization": "full_closure"}}
+t64 1 50 closure ok 0.31551725
+t64 1 50 forward_jet ok 0.166331125
+t64 1 50 network_reverse ok 0.004856833
+t64 1 200 closure ok 1.205809667
+t64 1 200 forward_jet ok 0.653736083
+t64 1 200 network_reverse ok 0.013342375
+t64 3 50 closure ok 0.85087075
+t64 3 50 forward_jet ok 0.203848084
+t64 3 50 network_reverse ok 0.007128542
+t64 3 200 closure ok 3.3390415
+t64 3 200 forward_jet ok 0.817506916
+t64 3 200 network_reverse ok 0.021814125
+t64 fits {"tier": "t64", "weights": 63, "network_reverse": {"status": "ok", "seconds": 45.95, "objective": 92.26023666308382, "converged": false, "iterations": 3000, "laplace_gradient_backend": "implicit_adjoint", "gradient_realization": "network_reverse"}, "full_closure": {"status": "ok", "seconds": 1219.38, "objective": 92.26111847022179, "converged": false, "iterations": 3000, "laplace_gradient_backend": "full_implicit_closure", "gradient_realization": "full_closure"}}
+t256 1 50 forward_jet ok 194.138313209
+t256 1 50 network_reverse ok 0.012816375
+t256 1 200 forward_jet timeout None
+t256 1 200 network_reverse ok 0.031591542
+t256 3 50 forward_jet timeout None
+t256 3 50 network_reverse ok 0.016867625
+t256 3 200 forward_jet timeout None
+t256 3 200 network_reverse ok 0.048673916
+t256 fits {"tier": "t256", "weights": 261, "network_reverse": {"status": "ok", "seconds": 2000.31, "objective": 275.6817228257095, "converged": false, "iterations": 3000, "laplace_gradient_backend": "implicit_adjoint", "gradient_realization": "network_reverse"}}
+Traceback (most recent call last):
+  File "/Users/jprybylski/mantra/validation/scripts/neural_fit_scaling_evidence.py", line 282, in <module>
+    main()
+  File "/Users/jprybylski/mantra/validation/scripts/neural_fit_scaling_evidence.py", line 192, in main
+    result = gradient_arm(model, events, arm, budget, threads)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/jprybylski/mantra/validation/scripts/neural_fit_scaling_evidence.py", line 122, in gradient_arm
+    result = json.loads(out)
+             ^^^^^^^^^^^^^^^
+  File "/Users/jprybylski/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/json/__init__.py", line 339, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+TypeError: the JSON object must be str, bytes or bytearray, not NoneType
+error: recipe `neural-fit-scaling` failed on line 2956 with exit code 1
+FAIL neural-fit-scaling (exit 1)
+1 recipe(s) failed, 0 left pages unrendered (run `just render` and read the renderer's message)
+error: recipe `on-demand` failed on line 91 with exit code 1
+exit=1

@@ -1367,6 +1367,13 @@
    ],
    "seconds": 193.1
   },
+  "neural-fit-scaling": {
+   "head": "bce97a8c56e91effbb3bc88d084cac3fac6cb7ce",
+   "reports": [
+    "validation/neural_fit_scaling/reports/neural_fit_scaling.json"
+   ],
+   "seconds": 3551.2
+  },
   "nonparametric-nlmixr2": {
    "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
    "reports": [

@@ -1746,6 +1746,12 @@
    "recipe": "group-occasion-recovery-full",
    "working_tree_dirty": false
   },
+  "validation/neural_fit_scaling/reports/neural_fit_scaling.json": {
+   "finished": "2026-11-23T15:49:34Z",
+   "head": "bce97a8c56e91effbb3bc88d084cac3fac6cb7ce",
+   "recipe": "neural-fit-scaling",
+   "working_tree_dirty": false
+  },
   "validation/parallel/reports/parallel_scaling_report.json": {
    "finished": "2026-11-18T17:49:15Z",
    "head": "2a484400dc22478101b37df65b2bced5f67a6004",

@@ -34,18 +34,72 @@ rendered from [`reports/neural_fit_scaling.json`](reports/neural_fit_scaling.jso
 ## Gates
 
 <!-- gates:start -->
+| gate | measured | verdict |
+|:---|:---|:---|
+| G1 agreement | worst vs forward_jet: 1.63e-15, worst vs closure: 3.81e-15 | pass |
+| G2 cost at 261 weights | q1 n50: forward-jet memory_budget; q1 n200: forward-jet memory_budget; q3 n50: forward-jet memory_budget; q3 n200: forward-jet memory_budget | pass |
+| G3 slope 63 to 977 weights | q1 n50: 0.72; q1 n200: 0.71; q3 n50: 0.70; q3 n200: 0.67 | pass |
+| G4 fits | t32: pass; t64: fail; t256: pass | FAIL |
+| failures | 8 arms or fits failed or stopped by a time or memory budget; 0 failed subjects | counted |
 <!-- gates:end -->
+
+### Reading the verdicts
+
+- **G1** holds to rounding: the three realizations agree to about `4e-15` of the gradient's largest
+  entry, against a gate of `1e-9`.
+- **G2 passes on memory alone.** Every forward-jet arm at 261 weights went past the 8 GiB memory
+  budget within a second, so no time or memory ratio was measured there. The budget was added after
+  the first run ([`reports/first_run_fdb66499.log`](reports/first_run_fdb66499.log), its driver's own
+  log; it died before writing a report), in which the one-effect, 50-subject forward-jet arm finished
+  in 194 s against `network_reverse`'s 0.013 s. The forward-jet adjoint at that size is infeasible
+  under the declared budget, not in principle; the time ratio it had there is about `7e-5`.
+- **G3**: the slope from 63 to 977 weights is 0.67 to 0.72. At these sizes each subject's fixed costs
+  (its mode search and the reduced plan's kernel) are most of the time, so a slope below one says the
+  cost grows at most linearly over this envelope; that the weight-dependent part is linear for larger
+  networks is the operation count in `docs/neural-networks.md`, not something this slope shows.
+- **G4 fails at 63 weights.** Neither fit there converged: both ran out the 3000-iteration budget and
+  ended `9.6e-6` apart in relative objective, against a gate of `1e-6`, the `network_reverse` fit the
+  lower. With the gradients equal to rounding (G1), the difference is two unconverged paths across
+  the over-parameterized network's flat directions, not a different gradient; but the gate as declared
+  is failed, and a fit comparison of this kind needs fits that converge, which the conditional-mode
+  noise floor does not give at this size. At 31 weights both fits stopped on their own and agree to
+  `8e-10`. The 261-weight fit ran out its budget too (2070 s).
 
 ## Gradient cost
 
 ![Population gradient time against network weights, by realization](assets/neural_gradient_scaling.svg)
 
 <!-- gradients:start -->
+| tier | weights | q | subjects | closure s | forward-jet s | network_reverse s | time ratio nr/fj | closure MiB | forward-jet MiB | network_reverse MiB |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| t32 | 31 | 1 | 50 | 0.05448 | 0.02284 | 0.004139 | 0.181 | 90 | 84 | 12 |
+| t32 | 31 | 1 | 200 | 0.2163 | 0.07624 | 0.01096 | 0.144 | 139 | 87 | 16 |
+| t32 | 31 | 3 | 50 | 0.1898 | 0.02829 | 0.005509 | 0.195 | 132 | 84 | 13 |
+| t32 | 31 | 3 | 200 | 0.7242 | 0.1046 | 0.01719 | 0.164 | 186 | 89 | 16 |
+| t64 | 63 | 1 | 50 | 0.3274 | 0.1681 | 0.005558 | 0.033 | 774 | 478 | 13 |
+| t64 | 63 | 1 | 200 | 1.253 | 0.6735 | 0.01387 | 0.021 | 1010 | 478 | 17 |
+| t64 | 63 | 3 | 50 | 0.8734 | 0.2203 | 0.008029 | 0.036 | 1020 | 512 | 13 |
+| t64 | 63 | 3 | 200 | 3.384 | 0.8364 | 0.02278 | 0.027 | 1160 | 523 | 18 |
+| t256 | 261 | 1 | 50 | not run | memory_budget (0.8 s) | 0.01249 | - | - | - | 16 |
+| t256 | 261 | 1 | 200 | not run | memory_budget (0.6 s) | 0.03313 | - | - | - | 22 |
+| t256 | 261 | 3 | 50 | not run | memory_budget (0.6 s) | 0.01797 | - | - | - | 17 |
+| t256 | 261 | 3 | 200 | not run | memory_budget (0.6 s) | 0.04913 | - | - | - | 23 |
+| t1024 | 977 | 1 | 50 | not run | memory_budget (0.9 s) | 0.04042 | - | - | - | 27 |
+| t1024 | 977 | 1 | 200 | not run | memory_budget (0.9 s) | 0.09704 | - | - | - | 36 |
+| t1024 | 977 | 3 | 50 | not run | memory_budget (1.0 s) | 0.05546 | - | - | - | 28 |
+| t1024 | 977 | 3 | 200 | not run | memory_budget (0.9 s) | 0.1456 | - | - | - | 37 |
 <!-- gradients:end -->
 
 ## Fits
 
 <!-- fits:start -->
+| tier | gradient | converged | objective (MAP) | iterations | seconds |
+|:---|:---|:---|---:|---:|---:|
+| t32 | network_reverse | no (own stop) | 167.7140446 | 1436 | 40.14 |
+| t32 | full_closure | no (own stop) | 167.7140447 | 690 | 60.1 |
+| t64 | network_reverse | no (iteration budget) | 92.26023666 | 3000 | 47.59 |
+| t64 | full_closure | no (iteration budget) | 92.26111847 | 3000 | 1265.48 |
+| t256 | network_reverse | no (iteration budget) | 275.6817228 | 3000 | 2070.23 |
 <!-- fits:end -->
 
 ## What this does not show

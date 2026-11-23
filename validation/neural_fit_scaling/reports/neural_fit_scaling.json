@@ -1,0 +1,1043 @@
+{
+  "schema": "mantra.neural-fit-scaling-report/v1",
+  "provenance": {
+    "head": "bce97a8c56e91effbb3bc88d084cac3fac6cb7ce",
+    "working_tree_dirty": false
+  },
+  "predeclared": {
+    "schema": "mantra.neural-fit-scaling-predeclaration/v1",
+    "issue": 103,
+    "declared": "2026-11-23",
+    "question": "Does the network_reverse realization of the implicit-adjoint LaplaceContinuous gradient give the same gradient as the forward-jet adjoint and the full closure, at a cost that grows linearly in the network's weights, and do L-BFGS fits on it reach what fits on the full closure reach?",
+    "model": {
+      "base": "fixtures/one_compartment_oral.model.json",
+      "network": "EFF, inputs WT kg (70, 15), AGE a (45, 15), CRCL mL/min (90, 30), ALB g/L (40, 6); hidden tanh layers; one positive dimensionless output multiplying CL",
+      "clearance": "CL * network(EFF, [WT, AGE, CRCL, ALB], EFFECT) * exp(ETA_CL)",
+      "initialization": {
+        "method": "glorot_uniform",
+        "seed": 1031
+      },
+      "random_effects": {
+        "q1": "ETA_CL only (V and Ka typical)",
+        "q3": "ETA_CL, ETA_V, ETA_KA as in the base"
+      }
+    },
+    "tiers": {
+      "t32": {
+        "hidden": [
+          5
+        ],
+        "weights": 31
+      },
+      "t64": {
+        "hidden": [
+          6,
+          4
+        ],
+        "weights": 63
+      },
+      "t256": {
+        "hidden": [
+          16,
+          10
+        ],
+        "weights": 261
+      },
+      "t1024": {
+        "hidden": [
+          32,
+          24
+        ],
+        "weights": 977
+      }
+    },
+    "data": {
+      "design": "one 100 mg extravascular dose at 0, observations at 0.5, 1, 2, 4, 8, 12, 24 h",
+      "covariates": "deterministic low-discrepancy spread per subject: WT 45-115 kg, AGE 20-85 a, CRCL 30-150 mL/min, ALB 28-50 g/L",
+      "observations": "mantra simulate of each model at its initialization",
+      "seeds": {
+        "simulation": "1030 + tier index * 10 + q * 100 + subjects"
+      }
+    },
+    "subjects": [
+      50,
+      200
+    ],
+    "q": [
+      1,
+      3
+    ],
+    "gradient_arms": {
+      "closure": [
+        "t32",
+        "t64"
+      ],
+      "forward_jet": [
+        "t32",
+        "t64",
+        "t256",
+        "t1024"
+      ],
+      "network_reverse": [
+        "t32",
+        "t64",
+        "t256",
+        "t1024"
+      ]
+    },
+    "gradient_budget": {
+      "repeats": 3,
+      "threads": 4,
+      "threads_forward_jet_t1024": 1,
+      "timeout_seconds": 1200,
+      "memory_budget_bytes": 8589934592,
+      "revision_note": "Revised after the first run (at fdb66499) had produced results through t256 and died at t1024: its single-threaded forward_jet arm was killed by the operating system for memory, and the driver, reading a signal exit with no stderr as success, ended without a report. A rerun of that arm alone reached 10.6 GiB in 3 s. Added: a memory budget per arm (8 GiB here, 16 GiB per fit; the first run's t256 network_reverse fit peaked near 12 GiB), enforced by the driver polling the resident set and recorded as status memory_budget, an infeasibility G2 reads as it reads a timeout; a signal exit recorded as a failure; finished arms and fits checkpointed. The gates, tiers, seeds and every other budget are unchanged."
+    },
+    "fits": {
+      "cases": "t32 and t64 at q = 3 and 50 subjects: lbfgs (network_reverse) against lbfgs with --laplace-gradient-backend full_implicit_closure; t256 at q = 3 and 50 subjects: lbfgs (network_reverse) alone",
+      "max_iterations": 3000,
+      "timeout_seconds": 3600,
+      "memory_budget_bytes": 17179869184,
+      "comparator_note": "the fit comparison is against the full closure, the other exact realization, because a fit of a plan with networks takes network_reverse wherever the reduction exists and no runtime switch forces the forward-jet adjoint",
+      "weight_prior_sd": 1.0,
+      "objective": "map(LaplaceContinuous): LaplaceContinuous plus the declared L2 weight penalty, an independent normal(0, 1) on every weight's chart (a population prior, issue #202), so the over-parameterized network's fit has an optimum both realizations can reach; the penalty is reported with both parts on every fit result",
+      "revision_note": "Revised before the study ran: a dry run of t32 without the penalty ended both lbfgs fits at the 500-iteration budget at different objectives (122.74 against 119.46), the over-parameterized network's flat directions making unconverged endpoints incomparable; the gate is unchanged. Also revised before the study ran: the budget is 3000 iterations, since a dry run with the penalty stopped on its own (no resolvable decrease at the conditional-mode noise floor, gradient norm 8e-3) at iteration 342 of a 3000 budget but at 500 had not; the comparison is then of two fits each at its own stop."
+    },
+    "gates": {
+      "G1_agreement": "network_reverse equals forward_jet within 1e-9 of the gradient's largest entry at every case both run, and the full closure within 1e-8 at t32 and t64",
+      "G2_cost_at_256": "at t256 (both q, both subject counts) network_reverse median gradient wall time <= 0.25 x forward_jet's and peak resident set <= 0.1 x forward_jet's, or forward_jet exceeds its budget (infeasible, named)",
+      "G3_scaling": "the least-squares slope of log(network_reverse median gradient time) on log(weights) over t64, t256, t1024 is <= 1.3 at every (q, subjects)",
+      "G4_fits": "at t32 and t64 the network_reverse lbfgs fit ends with the same stop (converged or not) and an objective within 1e-6 relative of the full-closure lbfgs fit; the t256 network_reverse fit completes within its budget",
+      "failures": "every failed subject, failed arm and timeout is counted in the report and in its gate; none is dropped"
+    }
+  },
+  "cases": [
+    {
+      "tier": "t32",
+      "weights": 31,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 94814208,
+          "seconds": [
+            0.05416425,
+            0.055715458,
+            0.054476583
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.073400209,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.054476583,
+          "gradient_norm": 51.71472646992339
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 88408064,
+          "seconds": [
+            0.022837959,
+            0.0286325,
+            0.022383709
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.031161667,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.022837959,
+          "gradient_norm": 51.714726469923384
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 12779520,
+          "seconds": [
+            0.004138625,
+            0.004527083,
+            0.004039542
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.006269333,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.004138625,
+          "gradient_norm": 51.71472646992336
+        }
+      ]
+    },
+    {
+      "tier": "t32",
+      "weights": 31,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 146063360,
+          "seconds": [
+            0.2163445,
+            0.218928084,
+            0.21498975
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.233974959,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.2163445,
+          "gradient_norm": 335.49665241489583
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 91029504,
+          "seconds": [
+            0.076046042,
+            0.076235834,
+            0.076560417
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.085283083,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.076235834,
+          "gradient_norm": 335.49665241489595
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 16941056,
+          "seconds": [
+            0.010617042,
+            0.011081792,
+            0.010963
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.014537625,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.010963,
+          "gradient_norm": 335.49665241489595
+        }
+      ]
+    },
+    {
+      "tier": "t32",
+      "weights": 31,
+      "q": 3,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 138706944,
+          "seconds": [
+            0.189848083,
+            0.189172416,
+            0.191788625
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.208927083,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.189848083,
+          "gradient_norm": 82.44880598036868
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 88604672,
+          "seconds": [
+            0.029361,
+            0.02828775,
+            0.028088333
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.032311,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.02828775,
+          "gradient_norm": 82.44880598036865
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 13549568,
+          "seconds": [
+            0.006565875,
+            0.005508667,
+            0.005469042
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.008911541,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.005508667,
+          "gradient_norm": 82.44880598036863
+        }
+      ]
+    },
+    {
+      "tier": "t32",
+      "weights": 31,
+      "q": 3,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 194691072,
+          "seconds": [
+            0.727232209,
+            0.7241655,
+            0.722651584
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.749141708,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.7241655,
+          "gradient_norm": 124.82707953287984
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 93224960,
+          "seconds": [
+            0.104994708,
+            0.103541166,
+            0.104612917
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.114982584,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.104612917,
+          "gradient_norm": 124.82707953287982
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 17170432,
+          "seconds": [
+            0.018700833,
+            0.017192333,
+            0.016450416
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.02356475,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.017192333,
+          "gradient_norm": 124.82707953287984
+        }
+      ]
+    },
+    {
+      "tier": "t64",
+      "weights": 63,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 811368448,
+          "seconds": [
+            0.327402167,
+            0.327367209,
+            0.31518575
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.3501315,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.327367209,
+          "gradient_norm": 95.7620274889841
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 501137408,
+          "seconds": [
+            0.173079291,
+            0.166868167,
+            0.168066583
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.191194625,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.168066583,
+          "gradient_norm": 95.7620274889841
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 13484032,
+          "seconds": [
+            0.00570725,
+            0.005557709,
+            0.005112
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.007764625,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.005557709,
+          "gradient_norm": 95.76202748898413
+        }
+      ]
+    },
+    {
+      "tier": "t64",
+      "weights": 63,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 1059127296,
+          "seconds": [
+            1.252722375,
+            1.2549717089999999,
+            1.246540125
+          ],
+          "subjects": 200,
+          "warm_seconds": 1.2588915,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 1.252722375,
+          "gradient_norm": 73.09609007072473
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 501039104,
+          "seconds": [
+            0.673477125,
+            0.668496709,
+            0.675774208
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.688606583,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.673477125,
+          "gradient_norm": 73.0960900707247
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 17465344,
+          "seconds": [
+            0.01557075,
+            0.013867041,
+            0.013250459
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.020921292,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.013867041,
+          "gradient_norm": 73.09609007072469
+        }
+      ]
+    },
+    {
+      "tier": "t64",
+      "weights": 63,
+      "q": 3,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 1069170688,
+          "seconds": [
+            0.873425625,
+            0.857268209,
+            0.879103625
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.913365625,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.873425625,
+          "gradient_norm": 56.58989280474527
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 537362432,
+          "seconds": [
+            0.22318525,
+            0.2146725,
+            0.220258709
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.234166209,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.220258709,
+          "gradient_norm": 56.58989280474526
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 13975552,
+          "seconds": [
+            0.008543958,
+            0.008028583,
+            0.007277375
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.011522791,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.008028583,
+          "gradient_norm": 56.58989280474526
+        }
+      ]
+    },
+    {
+      "tier": "t64",
+      "weights": 63,
+      "q": 3,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 1216643072,
+          "seconds": [
+            3.383923875,
+            3.4070528749999998,
+            3.352025583
+          ],
+          "subjects": 200,
+          "warm_seconds": 3.39563025,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 3.383923875,
+          "gradient_norm": 191.46899359126013
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 547913728,
+          "seconds": [
+            0.823043625,
+            0.8368835,
+            0.836441875
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.86944525,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.836441875,
+          "gradient_norm": 191.46899359126013
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 18382848,
+          "seconds": [
+            0.022776959,
+            0.020864958,
+            0.029510458
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.030837209,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.022776959,
+          "gradient_norm": 191.46899359126013
+        }
+      ]
+    },
+    {
+      "tier": "t256",
+      "weights": 261,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.8,
+          "threads": 4
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 17219584,
+          "seconds": [
+            0.013393542,
+            0.012374541,
+            0.012491583
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.016471084,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.012491583,
+          "gradient_norm": 117.44842186303471
+        }
+      ]
+    },
+    {
+      "tier": "t256",
+      "weights": 261,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.6,
+          "threads": 4
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 23117824,
+          "seconds": [
+            0.032285875,
+            0.033126125,
+            0.037370584
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.035679333,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.033126125,
+          "gradient_norm": 455.7102171702953
+        }
+      ]
+    },
+    {
+      "tier": "t256",
+      "weights": 261,
+      "q": 3,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.6,
+          "threads": 4
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 17727488,
+          "seconds": [
+            0.018253833,
+            0.01796825,
+            0.017457959
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.019020458,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.01796825,
+          "gradient_norm": 53.881930214085536
+        }
+      ]
+    },
+    {
+      "tier": "t256",
+      "weights": 261,
+      "q": 3,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.6,
+          "threads": 4
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 23642112,
+          "seconds": [
+            0.04913075,
+            0.049252458,
+            0.048798333
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.05386925,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.04913075,
+          "gradient_norm": 148.3156824190578
+        }
+      ]
+    },
+    {
+      "tier": "t1024",
+      "weights": 977,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.9,
+          "threads": 1
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 28180480,
+          "seconds": [
+            0.041145333,
+            0.040389459,
+            0.040424125
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.045326292,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.040424125,
+          "gradient_norm": 119.52945187591136
+        }
+      ]
+    },
+    {
+      "tier": "t1024",
+      "weights": 977,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.9,
+          "threads": 1
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 37978112,
+          "seconds": [
+            0.09724875,
+            0.096636958,
+            0.09704275
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.1008125,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.09704275,
+          "gradient_norm": 380.959066337532
+        }
+      ]
+    },
+    {
+      "tier": "t1024",
+      "weights": 977,
+      "q": 3,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 1.0,
+          "threads": 1
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 29097984,
+          "seconds": [
+            0.055355958,
+            0.056202333,
+            0.055460791
+          ],
+          "subjects": 50,
+          "warm_seconds": 0.057631709,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.055460791,
+          "gradient_norm": 84.17622366811716
+        }
+      ]
+    },
+    {
+      "tier": "t1024",
+      "weights": 977,
+      "q": 3,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.9,
+          "threads": 1
+        },
+        {
+          "arm": "network_reverse",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 39092224,
+          "seconds": [
+            0.146755583,
+            0.145559667,
+            0.144646458
+          ],
+          "subjects": 200,
+          "warm_seconds": 0.1501165,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 0.145559667,
+          "gradient_norm": 144.02908234014407
+        }
+      ]
+    }
+  ],
+  "fits": [
+    {
+      "tier": "t32",
+      "weights": 31,
+      "network_reverse": {
+        "status": "ok",
+        "seconds": 40.14,
+        "objective": 167.71404456164282,
+        "converged": false,
+        "iterations": 1436,
+        "laplace_gradient_backend": "implicit_adjoint",
+        "gradient_realization": "network_reverse"
+      },
+      "full_closure": {
+        "status": "ok",
+        "seconds": 60.1,
+        "objective": 167.7140446918582,
+        "converged": false,
+        "iterations": 690,
+        "laplace_gradient_backend": "full_implicit_closure",
+        "gradient_realization": "full_closure"
+      }
+    },
+    {
+      "tier": "t64",
+      "weights": 63,
+      "network_reverse": {
+        "status": "ok",
+        "seconds": 47.59,
+        "objective": 92.26023666308382,
+        "converged": false,
+        "iterations": 3000,
+        "laplace_gradient_backend": "implicit_adjoint",
+        "gradient_realization": "network_reverse"
+      },
+      "full_closure": {
+        "status": "ok",
+        "seconds": 1265.48,
+        "objective": 92.26111847022179,
+        "converged": false,
+        "iterations": 3000,
+        "laplace_gradient_backend": "full_implicit_closure",
+        "gradient_realization": "full_closure"
+      }
+    },
+    {
+      "tier": "t256",
+      "weights": 261,
+      "network_reverse": {
+        "status": "ok",
+        "seconds": 2070.23,
+        "objective": 275.6817228257095,
+        "converged": false,
+        "iterations": 3000,
+        "laplace_gradient_backend": "implicit_adjoint",
+        "gradient_realization": "network_reverse"
+      }
+    }
+  ],
+  "gates": {
+    "G1_agreement": {
+      "rows": [
+        {
+          "case": "t32 q1 n50",
+          "against": "forward_jet",
+          "worst": 1.2502073018763677e-15,
+          "limit": 1e-09
+        },
+        {
+          "case": "t32 q1 n50",
+          "against": "closure",
+          "worst": 1.4708321198545497e-15,
+          "limit": 1e-08
+        },
+        {
+          "case": "t32 q1 n200",
+          "against": "forward_jet",
+          "worst": 1.556128607388666e-16,
+          "limit": 1e-09
+        },
+        {
+          "case": "t32 q1 n200",
+          "against": "closure",
+          "worst": 3.9312722712976844e-16,
+          "limit": 1e-08
+        },
+        {
+          "case": "t32 q3 n50",
+          "against": "forward_jet",
+          "worst": 7.225065733875919e-16,
+          "limit": 1e-09
+        },
+        {
+          "case": "t32 q3 n50",
+          "against": "closure",
+          "worst": 1.2041776223126528e-15,
+          "limit": 1e-08
+        },
+        {
+          "case": "t32 q3 n200",
+          "against": "forward_jet",
+          "worst": 9.022253090679704e-16,
+          "limit": 1e-09
+        },
+        {
+          "case": "t32 q3 n200",
+          "against": "closure",
+          "worst": 1.5698720377782666e-15,
+          "limit": 1e-08
+        },
+        {
+          "case": "t64 q1 n50",
+          "against": "forward_jet",
+          "worst": 5.034239316342312e-16,
+          "limit": 1e-09
+        },
+        {
+          "case": "t64 q1 n50",
+          "against": "closure",
+          "worst": 1.3760254131335642e-15,
+          "limit": 1e-08
+        },
+        {
+          "case": "t64 q1 n200",
+          "against": "forward_jet",
+          "worst": 1.6337732029701356e-15,
+          "limit": 1e-09
+        },
+        {
+          "case": "t64 q1 n200",
+          "against": "closure",
+          "worst": 3.8121374735969684e-15,
+          "limit": 1e-08
+        },
+        {
+          "case": "t64 q3 n50",
+          "against": "forward_jet",
+          "worst": 4.71544364998932e-16,
+          "limit": 1e-09
+        },
+        {
+          "case": "t64 q3 n50",
+          "against": "closure",
+          "worst": 5.894304562486649e-16,
+          "limit": 1e-08
+        },
+        {
+          "case": "t64 q3 n200",
+          "against": "forward_jet",
+          "worst": 7.946445496736131e-16,
+          "limit": 1e-09
+        },
+        {
+          "case": "t64 q3 n200",
+          "against": "closure",
+          "worst": 1.1036729856577961e-15,
+          "limit": 1e-08
+        }
+      ],
+      "passed": true
+    },
+    "G2_cost_at_256": {
+      "rows": [
+        {
+          "case": "q1 n50",
+          "forward_jet": "memory_budget",
+          "passed": true
+        },
+        {
+          "case": "q1 n200",
+          "forward_jet": "memory_budget",
+          "passed": true
+        },
+        {
+          "case": "q3 n50",
+          "forward_jet": "memory_budget",
+          "passed": true
+        },
+        {
+          "case": "q3 n200",
+          "forward_jet": "memory_budget",
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "G3_scaling": {
+      "rows": [
+        {
+          "case": "q1 n50",
+          "slope": 0.7218492751858739,
+          "passed": true
+        },
+        {
+          "case": "q1 n200",
+          "slope": 0.708495170394373,
+          "passed": true
+        },
+        {
+          "case": "q3 n50",
+          "slope": 0.7032385314493249,
+          "passed": true
+        },
+        {
+          "case": "q3 n200",
+          "slope": 0.6748782499307884,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "G4_fits": {
+      "rows": [
+        {
+          "tier": "t32",
+          "passed": true
+        },
+        {
+          "tier": "t64",
+          "passed": false
+        },
+        {
+          "tier": "t256",
+          "passed": true
+        }
+      ],
+      "passed": false
+    }
+  },
+  "failed_arms_and_fits": 8,
+  "failed_subjects": 0
+}

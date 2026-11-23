@@ -53,6 +53,7 @@ def gradients_block(report):
 
 
 def fits_block(report):
+    budget = report["predeclared"]["fits"]["max_iterations"]
     rows = []
     for entry in report["fits"]:
         for name in ("network_reverse", "full_closure"):
@@ -62,7 +63,9 @@ def fits_block(report):
             if fit["status"] != "ok":
                 rows.append([entry["tier"], name, fit["status"], "-", "-", f"{fit['seconds']}"])
                 continue
-            rows.append([entry["tier"], name, "yes" if fit["converged"] else "no (own stop)",
+            stop = ("yes" if fit["converged"] else
+                    "no (iteration budget)" if fit["iterations"] >= budget else "no (own stop)")
+            rows.append([entry["tier"], name, stop,
                          f"{fit['objective']:.10g}", fit["iterations"], f"{fit['seconds']}"])
     return table(["tier", "gradient", "converged", "objective (MAP)", "iterations", "seconds"],
                  [":---", ":---", ":---", "---:", "---:", "---:"], rows)
@@ -90,7 +93,8 @@ def gates_block(report):
     rows.append(["G4 fits", "; ".join(f"{r['tier']}: {'pass' if r['passed'] else 'fail'}"
                                      for r in g4),
                  "pass" if gates["G4_fits"]["passed"] else "FAIL"])
-    rows.append(["failures", f"{report['failed_arms_and_fits']} failed or timed-out arms or fits; "
+    rows.append(["failures", f"{report['failed_arms_and_fits']} arms or fits failed or stopped by "
+                 "a time or memory budget; "
                  f"{report['failed_subjects']} failed subjects", "counted"])
     return table(["gate", "measured", "verdict"], [":---", ":---", ":---"], rows)
 
