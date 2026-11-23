@@ -24681,6 +24681,8 @@ fn validate_expression_references(
     // Issue #326: nor one that reads a model event register, which has a value only where a rule
     // reads it.
     let rule_scoped = rule_scoped_parameter_ids(definitions);
+    // Issue #56: nor a network definition that reads the state inside the dynamics.
+    let dynamics_scoped = dynamics_scoped_parameter_ids(definitions);
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
     // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
     // callers stop rebuilding it per call), but this function's own `definitions` is
@@ -24699,6 +24701,7 @@ fn validate_expression_references(
             || mixture_scoped.contains(id)
             || time_scoped.contains(id)
             || rule_scoped.contains(id)
+            || dynamics_scoped.contains(id)
         {
             continue;
         }
@@ -24813,6 +24816,42 @@ pub fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<Semant
 
 /// The individual parameters that read `State`, directly or through another individual parameter
 /// (issue #99). A reference cycle is left to the ordinary evaluator's cycle check.
+/// The synthetic network definitions that read the state (issue #56): those whose own
+/// expression holds a `state` leaf (a coordinate of a call inside `generic_ode` derivatives,
+/// where the lowering confines such a call), and the network definitions reading them. They have
+/// a value only inside the dynamics, which inline them, so no subject-level sweep evaluates them
+/// and they are never event-scoped.
+pub(crate) fn dynamics_scoped_parameter_ids<E: std::borrow::Borrow<Expression>>(
+    definitions: &BTreeMap<SemanticId, E>,
+) -> BTreeSet<SemanticId> {
+    let synthetic: BTreeMap<&SemanticId, &Expression> = definitions
+        .iter()
+        .filter(|(id, _)| networks::is_synthetic(id))
+        .map(|(id, expression)| (id, expression.borrow()))
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = synthetic
+        .iter()
+        .filter(|(_, expression)| !expression_leaf_ids(expression, "state").is_empty())
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, expression) in &synthetic {
+            if !scoped.contains(*id)
+                && expression_leaf_ids(expression, "individual")
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
+}
+
 fn event_scoped_parameter_ids(
     definitions: &BTreeMap<SemanticId, &Expression>,
 ) -> Result<BTreeSet<SemanticId>> {
@@ -24822,7 +24861,9 @@ fn event_scoped_parameter_ids(
             (
                 id,
                 (
-                    !expression_leaf_ids(expression, "state").is_empty(),
+                    // A network's own state reads are its dynamics' (issue #56).
+                    !networks::is_synthetic(id)
+                        && !expression_leaf_ids(expression, "state").is_empty(),
                     expression_leaf_ids(expression, "individual"),
                 ),
             )

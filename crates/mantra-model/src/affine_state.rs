@@ -216,9 +216,15 @@ pub(crate) fn analyze(
         .enumerate()
         .map(|(position, id)| (id, position))
         .collect();
+    let dynamics_scoped = crate::dynamics_scoped_parameter_ids(definitions);
     let rewriter = Rewriter {
         index: &index,
         event_scoped,
+        dynamics: definitions
+            .iter()
+            .filter(|(id, _)| dynamics_scoped.contains(*id))
+            .map(|(id, expression)| (id, *expression))
+            .collect(),
     };
     let mut reasons = Vec::new();
     // Issue #303: a derivative that reads the event time is not constant between events, whatever
@@ -449,9 +455,20 @@ impl Form {
 struct Rewriter<'a> {
     index: &'a BTreeMap<&'a SemanticId, usize>,
     event_scoped: &'a BTreeSet<SemanticId>,
+    /// The network definitions that read the dynamics' own state (issue #56): read through, so a
+    /// network is affine exactly where its lowered operations are.
+    dynamics: BTreeMap<&'a SemanticId, &'a Expression>,
 }
 
 impl Rewriter<'_> {
+    /// Whether `expression` reads the state, directly or through a network definition that does.
+    fn reads_state(&self, expression: &Expression) -> bool {
+        !expression_leaf_ids(expression, "state").is_empty()
+            || expression_leaf_ids(expression, "individual")
+                .iter()
+                .any(|id| self.dynamics.contains_key(id))
+    }
+
     fn rewrite(&self, expression: &Expression) -> std::result::Result<Form, NotAffineReason> {
         match expression {
             Expression::State { id } => match self.index.get(id) {
@@ -463,6 +480,9 @@ impl Rewriter<'_> {
                 // this runs; an unknown one is not a linear term of this system.
                 None => Err(NotAffineReason::NonlinearOperation { op: "state".into() }),
             },
+            Expression::Individual { id } if self.dynamics.contains_key(id) => {
+                self.rewrite(self.dynamics[id])
+            }
             Expression::Individual { id } if self.event_scoped.contains(id) => {
                 Err(NotAffineReason::StateReadingParameter {
                     parameter: id.clone(),
@@ -677,9 +697,10 @@ impl Rewriter<'_> {
             }
             // Every other operation: a constant where it reads no state, nonlinear where it does.
             // An individual parameter reads none (compilation refuses a state-reading one in a
-            // derivative, and `event_scoped` catches it above), so its definition is not walked.
+            // derivative, and `event_scoped` catches it above), so its definition is not walked;
+            // a network definition reading the dynamics is read through (issue #56).
             other => {
-                if expression_leaf_ids(other, "state").is_empty() {
+                if !self.reads_state(other) {
                     Ok(Form::constant(other))
                 } else {
                     Err(NotAffineReason::NonlinearOperation {

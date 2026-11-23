@@ -599,8 +599,20 @@ struct Lowering<'a> {
     calls: BTreeMap<SemanticId, Vec<(String, Vec<Value>)>>,
 }
 
+fn reads_state(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("op").and_then(Value::as_str) == Some("state") || map.values().any(reads_state)
+        }
+        Value::Array(items) => items.iter().any(reads_state),
+        _ => false,
+    }
+}
+
 impl Lowering<'_> {
-    fn lower(&mut self, value: &mut Value) -> Result<()> {
+    /// `in_derivatives` is whether `value` lies inside a `generic_ode` component's `derivatives`
+    /// (the only object with that field), the one place a call may read the state.
+    fn lower(&mut self, value: &mut Value, in_derivatives: bool) -> Result<()> {
         match value {
             Value::Object(map) if map.get("op").and_then(Value::as_str) == Some(NETWORK_OP) => {
                 let mut fields = map.clone();
@@ -642,8 +654,15 @@ impl Lowering<'_> {
                 for input in &call.inputs {
                     let mut lowered = serde_json::to_value(input)
                         .map_err(|error| MantraError::Serialization(error.to_string()))?;
-                    self.lower(&mut lowered)?;
+                    self.lower(&mut lowered, in_derivatives)?;
                     inputs.push(lowered);
+                }
+                if !in_derivatives && inputs.iter().any(reads_state) {
+                    return Err(MantraError::Unsupported(format!(
+                        "network `{}`: a call whose inputs read the state is accepted only in a \
+generic_ode component's derivatives (issue #56)",
+                        network.id.0
+                    )));
                 }
                 let key = serde_json_canonicalizer::to_string(&inputs)
                     .map_err(|error| MantraError::Serialization(error.to_string()))?;
@@ -661,8 +680,12 @@ impl Lowering<'_> {
                 });
                 Ok(())
             }
-            Value::Object(map) => map.values_mut().try_for_each(|v| self.lower(v)),
-            Value::Array(items) => items.iter_mut().try_for_each(|v| self.lower(v)),
+            Value::Object(map) => map
+                .iter_mut()
+                .try_for_each(|(key, v)| self.lower(v, in_derivatives || key == "derivatives")),
+            Value::Array(items) => items
+                .iter_mut()
+                .try_for_each(|v| self.lower(v, in_derivatives)),
             _ => Ok(()),
         }
     }
@@ -843,7 +866,7 @@ pub(crate) fn lower_networks(
         .as_object_mut()
         .expect("a scientific model serializes to an object");
     object.remove("networks");
-    lowering.lower(&mut value)?;
+    lowering.lower(&mut value, false)?;
     let mut appended = Vec::new();
     let mut compiled = Vec::with_capacity(model.networks.len());
     for network in &model.networks {
@@ -1291,6 +1314,90 @@ mod tests {
         assert_ne!(
             with.semantic_hash().unwrap(),
             loaded.semantic_hash().unwrap()
+        );
+    }
+
+    const ODE_FIXTURE: &str = include_str!("../../../fixtures/generic_ode_multi_route.model.json");
+
+    /// The routed two-compartment `generic_ode` with a two-output tanh network of the central and
+    /// peripheral amounts, `outputs` naming the derivative (by index) each output is added to.
+    fn ode_package(outputs: &[(usize, &str)]) -> Value {
+        let mut package: Value = serde_json::from_str(ODE_FIXTURE).unwrap();
+        let model = &mut package["scientific_model"];
+        for i in 0..6 {
+            model["parameters"]
+                .as_array_mut()
+                .unwrap()
+                .push(parameter(&format!("F{i}"), 0.1 * i as f64 - 0.2));
+        }
+        let w = |i: usize| slot(&format!("F{i}"));
+        model["networks"] = json!([{
+            "id": "FLUX",
+            "inputs": [
+                {"id": "A1", "unit": {"symbol": "mg"}, "center": 0.0, "scale": 50.0},
+                {"id": "A2", "unit": {"symbol": "mg"}, "center": 0.0, "scale": 50.0}
+            ],
+            "layers": [
+                {"kind": "dense", "width": 2, "activation": "tanh",
+                 "weights": [w(0), w(1), w(2), w(3)]},
+                {"kind": "dense", "width": 2, "activation": "identity",
+                 "weights": [w(4), w(5), w(5), w(4)]}
+            ],
+            "outputs": [
+                {"id": "R1", "unit": {"symbol": "mg/h"}, "transform": "identity", "scale": 1.0},
+                {"id": "R2", "unit": {"symbol": "mg/h"}, "transform": "identity", "scale": 1.0}
+            ]
+        }]);
+        for (derivative, output) in outputs {
+            let call = json!({"op": "network", "network": "FLUX", "inputs": [
+                {"op": "state", "id": "Central"}, {"op": "state", "id": "Peripheral"}],
+                "output": output});
+            let existing = model["components"][0]["derivatives"][*derivative].clone();
+            model["components"][0]["derivatives"][*derivative] =
+                json!({"op": "add", "args": [existing, call]});
+        }
+        package
+    }
+
+    fn tape_length(package: &Value) -> usize {
+        let plan = load(package).unwrap().scientific_model.compile().unwrap();
+        let crate::CompiledComponent::GenericOde(ode) = &plan.kernel else {
+            panic!("a generic_ode component");
+        };
+        ode.tape.ops.len()
+    }
+
+    #[test]
+    fn two_outputs_of_one_call_in_two_derivatives_lower_the_network_once() {
+        let base = tape_length(&ode_package(&[]));
+        let one = tape_length(&ode_package(&[(1, "R1")]));
+        let both = tape_length(&ode_package(&[(1, "R1"), (2, "R2")]));
+        let network = one - base;
+        // The second output adds its own unit's ops and its output map, never a second copy of
+        // the hidden layer.
+        assert!(
+            both - one < network / 2,
+            "the second read added {} ops; the network costs {network}",
+            both - one
+        );
+    }
+
+    #[test]
+    fn a_call_reading_the_state_outside_the_dynamics_is_refused_by_name() {
+        let mut package = ode_package(&[]);
+        package["scientific_model"]["individual_parameters"][0]["expression"] = json!({
+            "op": "multiply", "args": [
+                {"op": "fixed", "id": "CL"},
+                {"op": "network", "network": "FLUX", "inputs": [
+                    {"op": "state", "id": "Central"}, {"op": "state", "id": "Peripheral"}],
+                 "output": "R1"}]});
+        let message = load(&package)
+            .and_then(|p| p.scientific_model.compile().map(|_| ()))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            message.contains("accepted only in a generic_ode component's derivatives"),
+            "{message}"
         );
     }
 

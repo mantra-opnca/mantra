@@ -97,6 +97,18 @@ evaluator, so:
   `ExecutableModelPlan::networks` recording each network's slots, parameters and calls), and
   reports list only the declared individual parameters.
 
+**In a `generic_ode` right-hand side.** A call whose inputs read the state is accepted only inside
+a `generic_ode` component's `derivatives` (anywhere else it is refused by name). Its definitions
+are then scoped to the dynamics: they are never event-scoped (#99), no subject-level evaluation
+sweeps them, and the derivative tape inlines them like any individual parameter, so a call is
+lowered once however many outputs the right-hand side reads (the tape's op count is held by a
+test). The affine-in-state proof (#139) reads through them, so a network is affine exactly where
+its operations are: a `tanh`, `expit` or `softplus` layer on the state is `nonlinear_operation`
+by its wire name and runs on the integrator, while an identity-only network is a linear
+combination of the states and runs on the matrix exponential (both held by
+`crates/mantra-engine/tests/network_generic_ode.rs`, against an independent fixed-step RK4 of the
+reference network).
+
 A package of an earlier schema version, and a composed child, refuse a `networks` section by name.
 
 ## Fitting and its envelope
