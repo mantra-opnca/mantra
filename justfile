@@ -2946,6 +2946,16 @@ iov-lumped-uncertainty-comparison:
     cargo run -q --release -p mantra-fit --example iov_lumped_uncertainty_comparison -- --replicates 150 --seed 20260917 --output validation/iov_lumped_eta/reports/uncertainty_comparison_full.json
     python3 validation/scripts/verify_iov_lumped_uncertainty_comparison.py . --mode full
 
+# Issue #103: the network-gradient scaling study as validation/neural_fit_scaling/predeclared.json
+# declares it: the network_reverse, forward-jet and full-closure gradients at 31, 63, 261 and 977
+# network weights, then lbfgs fits on network_reverse against the full closure. About an hour; run
+# it on a clean tree (`just on-demand neural-fit-scaling`) and commit the report.
+neural-fit-scaling:
+    cargo build --release -p mantra-cli
+    cargo build --release -p mantra-fit --example neural_gradient_scaling
+    python3 validation/scripts/neural_fit_scaling_evidence.py
+    python3 validation/scripts/render_neural_fit_scaling.py .
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.

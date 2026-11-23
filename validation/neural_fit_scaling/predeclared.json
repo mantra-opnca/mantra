@@ -1,0 +1,104 @@
+{
+  "schema": "mantra.neural-fit-scaling-predeclaration/v1",
+  "issue": 103,
+  "declared": "2026-11-23",
+  "question": "Does the network_reverse realization of the implicit-adjoint LaplaceContinuous gradient give the same gradient as the forward-jet adjoint and the full closure, at a cost that grows linearly in the network's weights, and do L-BFGS fits on it reach what fits on the full closure reach?",
+  "model": {
+    "base": "fixtures/one_compartment_oral.model.json",
+    "network": "EFF, inputs WT kg (70, 15), AGE a (45, 15), CRCL mL/min (90, 30), ALB g/L (40, 6); hidden tanh layers; one positive dimensionless output multiplying CL",
+    "clearance": "CL * network(EFF, [WT, AGE, CRCL, ALB], EFFECT) * exp(ETA_CL)",
+    "initialization": {
+      "method": "glorot_uniform",
+      "seed": 1031
+    },
+    "random_effects": {
+      "q1": "ETA_CL only (V and Ka typical)",
+      "q3": "ETA_CL, ETA_V, ETA_KA as in the base"
+    }
+  },
+  "tiers": {
+    "t32": {
+      "hidden": [
+        5
+      ],
+      "weights": 31
+    },
+    "t64": {
+      "hidden": [
+        6,
+        4
+      ],
+      "weights": 63
+    },
+    "t256": {
+      "hidden": [
+        16,
+        10
+      ],
+      "weights": 261
+    },
+    "t1024": {
+      "hidden": [
+        32,
+        24
+      ],
+      "weights": 977
+    }
+  },
+  "data": {
+    "design": "one 100 mg extravascular dose at 0, observations at 0.5, 1, 2, 4, 8, 12, 24 h",
+    "covariates": "deterministic low-discrepancy spread per subject: WT 45-115 kg, AGE 20-85 a, CRCL 30-150 mL/min, ALB 28-50 g/L",
+    "observations": "mantra simulate of each model at its initialization",
+    "seeds": {
+      "simulation": "1030 + tier index * 10 + q * 100 + subjects"
+    }
+  },
+  "subjects": [
+    50,
+    200
+  ],
+  "q": [
+    1,
+    3
+  ],
+  "gradient_arms": {
+    "closure": [
+      "t32",
+      "t64"
+    ],
+    "forward_jet": [
+      "t32",
+      "t64",
+      "t256",
+      "t1024"
+    ],
+    "network_reverse": [
+      "t32",
+      "t64",
+      "t256",
+      "t1024"
+    ]
+  },
+  "gradient_budget": {
+    "repeats": 3,
+    "threads": 4,
+    "threads_forward_jet_t1024": 1,
+    "timeout_seconds": 1200
+  },
+  "fits": {
+    "cases": "t32 and t64 at q = 3 and 50 subjects: lbfgs (network_reverse) against lbfgs with --laplace-gradient-backend full_implicit_closure; t256 at q = 3 and 50 subjects: lbfgs (network_reverse) alone",
+    "max_iterations": 3000,
+    "timeout_seconds": 3600,
+    "comparator_note": "the fit comparison is against the full closure, the other exact realization, because a fit of a plan with networks takes network_reverse wherever the reduction exists and no runtime switch forces the forward-jet adjoint",
+    "weight_prior_sd": 1.0,
+    "objective": "map(LaplaceContinuous): LaplaceContinuous plus the declared L2 weight penalty, an independent normal(0, 1) on every weight's chart (a population prior, issue #202), so the over-parameterized network's fit has an optimum both realizations can reach; the penalty is reported with both parts on every fit result",
+    "revision_note": "Revised before the study ran: a dry run of t32 without the penalty ended both lbfgs fits at the 500-iteration budget at different objectives (122.74 against 119.46), the over-parameterized network's flat directions making unconverged endpoints incomparable; the gate is unchanged. Also revised before the study ran: the budget is 3000 iterations, since a dry run with the penalty stopped on its own (no resolvable decrease at the conditional-mode noise floor, gradient norm 8e-3) at iteration 342 of a 3000 budget but at 500 had not; the comparison is then of two fits each at its own stop."
+  },
+  "gates": {
+    "G1_agreement": "network_reverse equals forward_jet within 1e-9 of the gradient's largest entry at every case both run, and the full closure within 1e-8 at t32 and t64",
+    "G2_cost_at_256": "at t256 (both q, both subject counts) network_reverse median gradient wall time <= 0.25 x forward_jet's and peak resident set <= 0.1 x forward_jet's, or forward_jet exceeds its budget (infeasible, named)",
+    "G3_scaling": "the least-squares slope of log(network_reverse median gradient time) on log(weights) over t64, t256, t1024 is <= 1.3 at every (q, subjects)",
+    "G4_fits": "at t32 and t64 the network_reverse lbfgs fit ends with the same stop (converged or not) and an objective within 1e-6 relative of the full-closure lbfgs fit; the t256 network_reverse fit completes within its budget",
+    "failures": "every failed subject, failed arm and timeout is counted in the report and in its gate; none is dropped"
+  }
+}

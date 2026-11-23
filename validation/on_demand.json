@@ -701,6 +701,9 @@
   "nested-period-recovery-smoke": {
    "class": "core"
   },
+  "neural-fit-scaling": {
+   "class": "heavy"
+  },
   "newton-block-triangular-spike": {
    "class": "record"
   },

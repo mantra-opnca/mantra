@@ -503,10 +503,12 @@ impl MarginalApproximationArgs {
 struct RuntimePolicyArgs {
     #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
     eta_optimizer: String,
-    /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model under `bfgs`,
-    /// `lbfgs` or `rbfgs` (2.5-6x faster there) and `full-implicit-closure` for every other
-    /// model and optimizer, `rtr` included; the choice made is written to the fit result's
-    /// `laplace_gradient_backend`. An explicit value is never overridden.
+    /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model or a model with
+    /// networks (issue #103) under `bfgs`, `lbfgs` or `rbfgs` (2.5-6x faster there) and
+    /// `full-implicit-closure` for every other model and optimizer, `rtr` included; the choice
+    /// made is written to the fit result's `laplace_gradient_backend`, and for a model with
+    /// networks how it was computed to `gradient_realization`. An explicit value is never
+    /// overridden.
     #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(model::LaplaceGradientBackend::NAMES))]
     laplace_gradient_backend: String,
     /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).

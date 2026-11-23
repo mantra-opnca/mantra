@@ -133,6 +133,14 @@
   "write": true
  },
  {
+  "script": "render_neural_fit_scaling.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/neural_fit_scaling/reports/neural_fit_scaling.json"
+  ]
+ },
+ {
   "script": "render_saem.py",
   "args": [],
   "write": true

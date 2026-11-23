@@ -672,6 +672,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-fit --test nested_period_recovery --test nested_group_hub_spike --test group_fit --test group_occasion_recovery --test residual_effect_binding_recovery`); `just validation` runs the group-hub scaling, group-hub MBMA and group+occasion smoke slices and the period-recovery CLI fixtures; on demand `just nested-period-recovery-full`, `just nested-period-recovery-smoke`, `just nested-group-hub-scaling-full`, `just nested-group-hub-multi-tier-scaling-full`, `just group-hub-mbma-recovery-full`, `just group-occasion-recovery-full`, `just residual-effect-binding-recovery-full`, `just nested-group-hub-multi-tier-spike`, `just group-metric-profile`"
   },
   {
+    "dir": "neural_fit_scaling",
+    "evidence": "The network_reverse realization of the implicit-adjoint LaplaceContinuous gradient (issue #103) against the forward-jet adjoint and the full closure: agreement, wall time and peak resident set at 31 to 977 network weights, the cost's growth in the weights, and lbfgs fits on it against fits on the full closure, under predeclared gates (predeclared.json).",
+    "tier": "on demand",
+    "runs": "`just neural-fit-scaling` (about an hour)"
+  },
+  {
     "dir": "newton_block_triangular_spike",
     "evidence": "Decision-gate spike (issue #130): whether exploiting the true block-lower-triangular augmented Newton Jacobian, instead of the block-diagonal approximation, pays off for `bdf` and `esdirk34` second- and higher-order `generic_ode` solves.",
     "tier": "on demand",
