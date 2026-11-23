@@ -142,6 +142,7 @@ pub(crate) fn first_order_uncertainty(
                     natural_names: natural_names.clone(),
                     natural_jacobian: &fitted_point.natural_jacobian,
                     regularization: &schedule,
+                    conditional_held: &[],
                 },
             )?)
         }

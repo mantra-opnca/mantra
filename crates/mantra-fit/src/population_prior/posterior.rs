@@ -63,21 +63,50 @@ pub(crate) struct PosteriorInputs<'a> {
     pub(crate) natural_names: Vec<String>,
     pub(crate) natural_jacobian: &'a [Vec<f64>],
     pub(crate) regularization: &'a MetricRegularizationPolicy,
+    /// Parameters the report holds that the fit estimated (issue #103: a network's weights under
+    /// `network_weights: conditional`): the prior is read conditional on them.
+    pub(crate) conditional_held: &'a [String],
 }
 
 /// The posterior's local covariance at a prior-informed fit's point. The prior is resolved
 /// again from the fit's own record, against the fitted plan, and refused if its digest moved.
 pub(crate) fn posterior_local(inputs: PosteriorInputs<'_>) -> Result<PosteriorLocalReport> {
-    let resolved = ResolvedPopulationPrior::resolve(&inputs.record.declaration, inputs.plan)?;
-    if resolved.digest != inputs.record.digest {
-        return Err(MantraError::Validation(format!(
-            "the fit's population prior record names sha256 {} but its declaration hashes to {}",
-            inputs.record.digest, resolved.digest
-        )));
-    }
-    let bound = BoundPopulationPrior::bind(Arc::new(resolved), inputs.layout, inputs.order)?;
+    let (declaration, expected) = if inputs.conditional_held.is_empty() {
+        (
+            inputs.record.declaration.clone(),
+            inputs.record.digest.clone(),
+        )
+    } else {
+        let recorded = inputs.record.declaration.digest()?;
+        if recorded != inputs.record.digest {
+            return Err(MantraError::Validation(format!(
+                "the fit's population prior record names sha256 {} but its declaration hashes to \
+                 {recorded}",
+                inputs.record.digest
+            )));
+        }
+        let conditional = inputs
+            .record
+            .declaration
+            .conditional_on(inputs.conditional_held)?;
+        let digest = conditional.digest()?;
+        (conditional, digest)
+    };
     let mut values = inputs.likelihood.to_vec();
-    bound.add_hessian(inputs.coordinates, &mut values)?;
+    // Conditional on held parameters, a prior whose every factor is over them is a constant: the
+    // posterior's local approximation is the likelihood's.
+    if !declaration.factors.is_empty() {
+        let resolved = ResolvedPopulationPrior::resolve(&declaration, inputs.plan)?;
+        if resolved.digest != expected {
+            return Err(MantraError::Validation(format!(
+                "the fit's population prior record names sha256 {expected} but its declaration \
+                 hashes to {}",
+                resolved.digest
+            )));
+        }
+        let bound = BoundPopulationPrior::bind(Arc::new(resolved), inputs.layout, inputs.order)?;
+        bound.add_hessian(inputs.coordinates, &mut values)?;
+    }
     let regularized = crate::metric_spectrum::regularize(
         "posterior_local (likelihood metric + population prior Hessian)",
         inputs.coordinate_names.clone(),

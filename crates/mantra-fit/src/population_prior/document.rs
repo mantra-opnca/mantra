@@ -359,6 +359,59 @@ impl PopulationPriorDocument {
         Ok(())
     }
 
+    /// The prior conditional on `held` parameters held at their values (issue #103): a factor
+    /// over held parameters alone is a constant there and is dropped, a flat factor loses its held
+    /// parameters, and a factor coupling a held parameter with another (a multivariate normal) is
+    /// refused by name, its conditional density not being a factor of this vocabulary.
+    pub(crate) fn conditional_on(&self, held: &[String]) -> Result<Self> {
+        let is_held = |name: &String| held.contains(name);
+        let mut factors = Vec::with_capacity(self.factors.len());
+        for (index, factor) in self.factors.iter().enumerate() {
+            match factor {
+                PopulationPriorFactor::Scalar { parameter, .. } => {
+                    if !is_held(parameter) {
+                        factors.push(factor.clone());
+                    }
+                }
+                PopulationPriorFactor::MultivariateNormal { parameters, .. } => {
+                    let count = parameters.iter().filter(|name| is_held(name)).count();
+                    if count == 0 {
+                        factors.push(factor.clone());
+                    } else if count < parameters.len() {
+                        return Err(invalid(format!(
+                            "factor {index}: a multivariate normal over held and estimated \
+                             parameters has no conditional density in this vocabulary; a report \
+                             conditional on the held ones cannot read it"
+                        )));
+                    }
+                }
+                PopulationPriorFactor::Flat {
+                    parameters,
+                    effects,
+                    measure,
+                } => {
+                    let kept: Vec<String> = parameters
+                        .iter()
+                        .filter(|name| !is_held(name))
+                        .cloned()
+                        .collect();
+                    if !kept.is_empty() || !effects.is_empty() {
+                        factors.push(PopulationPriorFactor::Flat {
+                            parameters: kept,
+                            effects: effects.clone(),
+                            measure: *measure,
+                        });
+                    }
+                }
+                PopulationPriorFactor::InverseWishart { .. } => factors.push(factor.clone()),
+            }
+        }
+        Ok(Self {
+            factors,
+            ..self.clone()
+        })
+    }
+
     /// The canonical (JCS) SHA-256 of the document, hex.
     pub fn digest(&self) -> Result<String> {
         let value = serde_json::to_value(self).map_err(|error| invalid(error.to_string()))?;

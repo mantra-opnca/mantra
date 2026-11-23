@@ -465,6 +465,9 @@ pub fn predict(
     policy: &RuntimePolicy,
 ) -> Result<FremPredictionReport> {
     validate(request)?;
+    if let Some(report) = uncertainty {
+        report.refuse_conditional_on_network_weights("a FREM prediction")?;
+    }
     if plan.frem().is_none() && plan.frem_trajectories().is_empty() {
         return Err(MantraError::Validation(
             "the model has no `frem` section: a FREM prediction conditions on modelled covariates"

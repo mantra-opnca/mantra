@@ -375,7 +375,11 @@ fn recorded_report(fit: &AnyFitResult) -> Result<&dyn EnsembleReport> {
         ))
     };
     Ok(match fit {
-        AnyFitResult::SingleLevel(result) => result.uncertainty.as_ref().ok_or_else(missing)?,
+        AnyFitResult::SingleLevel(result) => {
+            let report = result.uncertainty.as_ref().ok_or_else(missing)?;
+            report.refuse_conditional_on_network_weights("an uncertainty ensemble")?;
+            report
+        }
         AnyFitResult::Occasion(result) => result.uncertainty.as_ref().ok_or_else(missing)?,
         AnyFitResult::Group(result) => result.uncertainty.as_ref().ok_or_else(missing)?,
         AnyFitResult::GroupChain(result) => result.uncertainty.as_ref().ok_or_else(missing)?,

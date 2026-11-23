@@ -213,6 +213,7 @@ pub fn prior_from_fit(
 ) -> Result<PopulationPriorDocument> {
     let fit = source.fit;
     let report = source.report;
+    report.refuse_conditional_on_network_weights("prior from-fit")?;
     if !fit.converged {
         return Err(refused(
             "the source fit did not converge; its point is not an estimate a prior can be \

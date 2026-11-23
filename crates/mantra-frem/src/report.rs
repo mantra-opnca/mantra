@@ -1032,6 +1032,9 @@ pub fn report(
     uncertainty: Option<&ParameterUncertaintyReport>,
     request: &FremReportRequest,
 ) -> Result<FremReport> {
+    if let Some(report) = uncertainty {
+        report.refuse_conditional_on_network_weights("a FREM report")?;
+    }
     if request.schema_version != FREM_REPORT_REQUEST_SCHEMA {
         return Err(MantraError::Validation(format!(
             "a FREM report request is {FREM_REPORT_REQUEST_SCHEMA}, not {}",

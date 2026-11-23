@@ -97,6 +97,30 @@
         }
       ]
     },
+    "ConditionalOnNetworkWeights": {
+      "additionalProperties": false,
+      "description": "The network weights a report was conditioned on (issue #103).",
+      "properties": {
+        "held_weights": {
+          "description": "How many distinct weight parameters were held at their estimates.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "networks": {
+          "description": "The networks whose weights were held, in declaration order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "networks",
+        "held_weights"
+      ],
+      "type": "object"
+    },
     "Diagnostic": {
       "additionalProperties": false,
       "properties": {
@@ -1152,6 +1176,21 @@
         }
       ]
     },
+    "NetworkWeightTreatment": {
+      "description": "What a parameter uncertainty report does with the weights of a model's declared networks\n(issue #103, `docs/neural-networks.md`). Meaningless for a model without networks.",
+      "oneOf": [
+        {
+          "const": "conditional",
+          "description": "Every network weight is held at its estimate: the metric, covariance and draws are of the\nother parameters conditional on the weights, which take no standard error. A parameter the\nnetwork can trade off against (an output's scale against `CL` in `CL * network(...)`, a\nnetwork flux against a linear clearance) has a conditional standard error below its\nmarginal one, so such a report is never qualified. The metric is computed on the\nparameters it reports, whatever the network's size.",
+          "type": "string"
+        },
+        {
+          "const": "included",
+          "description": "The weights are parameters of the metric like any other: the full observed information,\nrefused by name where its closure is too large (`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`).",
+          "type": "string"
+        }
+      ]
+    },
     "NumericalMode": {
       "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
       "oneOf": [
@@ -1466,6 +1505,10 @@
         "metric_operator": {
           "$ref": "#/$defs/MetricOperator",
           "default": "full_observed_laplace_hessian"
+        },
+        "network_weights": {
+          "$ref": "#/$defs/NetworkWeightTreatment",
+          "description": "What the report does with a network's weights (issue #103): held at their estimates by\ndefault, so the covariance is of every other parameter conditional on them."
         },
         "provider": {
           "$ref": "#/$defs/UncertaintyProvider",
@@ -2162,6 +2205,17 @@
         }
       ],
       "description": "What the objective evaluations behind the draws said of their Laplace blocks (issue\n#283). Absent where every mode search converged."
+    },
+    "conditional_on_network_weights": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConditionalOnNetworkWeights"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The network weights this report is conditional on (issue #103,\n[`NetworkWeightTreatment::Conditional`]); absent for a model without networks and for a\nreport that includes them."
     },
     "coordinate_matrix_summary": {
       "$ref": "#/$defs/MatrixSummary"

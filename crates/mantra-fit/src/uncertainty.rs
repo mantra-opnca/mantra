@@ -180,6 +180,47 @@ pub struct ParameterUncertaintyRequest {
     pub draws: Option<UncertaintyDrawRequest>,
     #[serde(default)]
     pub d_ofv: Option<DofvQualificationPolicy>,
+    /// What the report does with a network's weights (issue #103): held at their estimates by
+    /// default, so the covariance is of every other parameter conditional on them.
+    #[serde(
+        default,
+        skip_serializing_if = "NetworkWeightTreatment::is_conditional"
+    )]
+    pub network_weights: NetworkWeightTreatment,
+}
+
+/// What a parameter uncertainty report does with the weights of a model's declared networks
+/// (issue #103, `docs/neural-networks.md`). Meaningless for a model without networks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NetworkWeightTreatment {
+    /// Every network weight is held at its estimate: the metric, covariance and draws are of the
+    /// other parameters conditional on the weights, which take no standard error. A parameter the
+    /// network can trade off against (an output's scale against `CL` in `CL * network(...)`, a
+    /// network flux against a linear clearance) has a conditional standard error below its
+    /// marginal one, so such a report is never qualified. The metric is computed on the
+    /// parameters it reports, whatever the network's size.
+    #[default]
+    Conditional,
+    /// The weights are parameters of the metric like any other: the full observed information,
+    /// refused by name where its closure is too large (`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`).
+    Included,
+}
+
+impl NetworkWeightTreatment {
+    fn is_conditional(&self) -> bool {
+        *self == Self::Conditional
+    }
+}
+
+/// The network weights a report was conditioned on (issue #103).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConditionalOnNetworkWeights {
+    /// The networks whose weights were held, in declaration order.
+    pub networks: Vec<mantra_types::SemanticId>,
+    /// How many distinct weight parameters were held at their estimates.
+    pub held_weights: usize,
 }
 
 fn default_finite_difference_step() -> f64 {
@@ -197,6 +238,7 @@ impl Default for ParameterUncertaintyRequest {
             regularization: MetricRegularizationPolicy::default(),
             draws: None,
             d_ofv: None,
+            network_weights: NetworkWeightTreatment::Conditional,
         }
     }
 }
@@ -525,6 +567,29 @@ pub struct ParameterUncertaintyReport {
     /// the posterior mode. Absent for every fit without a prior.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub posterior_local: Option<crate::population_prior::PosteriorLocalReport>,
+    /// The network weights this report is conditional on (issue #103,
+    /// [`NetworkWeightTreatment::Conditional`]); absent for a model without networks and for a
+    /// report that includes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_on_network_weights: Option<ConditionalOnNetworkWeights>,
+}
+
+impl ParameterUncertaintyReport {
+    /// Refuses by name a report whose coordinates leave out network weights (issue #103), for a
+    /// `reader` that applies its draws or covariance to the whole model: its coordinates are the
+    /// model's without the held weights, so read positionally they would be misplaced.
+    pub fn refuse_conditional_on_network_weights(&self, reader: &str) -> Result<()> {
+        match &self.conditional_on_network_weights {
+            Some(condition) => Err(MantraError::Validation(format!(
+                "{reader} reads a parameter uncertainty report over every coordinate of the model, \
+                 and this report is conditional on {} network weight(s) held at their estimates \
+                 (network_weights: conditional, issue #103); request the report with \
+                 `network_weights: included` where the full closure allows it",
+                condition.held_weights
+            ))),
+            None => Ok(()),
+        }
+    }
 }
 
 pub fn validate_fit_structure(
@@ -1028,6 +1093,79 @@ pub fn compile_fitted_plan(
     Ok((source_model_hash, fitted_model_hash, model))
 }
 
+/// The source and fitted model hashes, the plan an uncertainty report is read on, and the network
+/// weights it holds with their names, where it holds any.
+type UncertaintyPlan = (
+    String,
+    String,
+    mantra_model::ExecutableModelPlan,
+    Option<(ConditionalOnNetworkWeights, Vec<String>)>,
+);
+
+/// [`compile_fitted_plan`] for the uncertainty step: under
+/// [`NetworkWeightTreatment::Conditional`] every weight of a declared network the fit did not
+/// already hold is held at its estimate as well (issue #103), and what was held is returned.
+fn compile_fitted_plan_for_uncertainty(
+    package: &ModelPackage,
+    fit: &FitResult,
+    population: &SegmentedPopulation,
+    treatment: NetworkWeightTreatment,
+) -> Result<UncertaintyPlan> {
+    let (source_model_hash, fitted_model_hash, model) =
+        compile_fitted_plan(package, fit, population)?;
+    if treatment == NetworkWeightTreatment::Included || fit.model.networks.is_empty() {
+        return Ok((source_model_hash, fitted_model_hash, model, None));
+    }
+    use mantra_model::held::{HeldParameterRequest, HeldTarget};
+    let mut targets = fit
+        .held
+        .as_ref()
+        .map_or_else(Vec::new, |held| held.held.clone());
+    let already = |id: &mantra_types::SemanticId| {
+        targets
+            .iter()
+            .any(|target| matches!(target, HeldTarget::Parameter { id: held } if held == id))
+    };
+    let mut weights: Vec<mantra_types::SemanticId> = Vec::new();
+    for network in &fit.model.networks {
+        for id in network.parameters() {
+            if !already(&id) && !weights.contains(&id) {
+                weights.push(id);
+            }
+        }
+    }
+    if weights.is_empty() {
+        return Ok((source_model_hash, fitted_model_hash, model, None));
+    }
+    let held_weights = weights.len();
+    let names = weights.iter().map(|id| id.0.clone()).collect();
+    targets.extend(weights.into_iter().map(|id| HeldTarget::Parameter { id }));
+    let mut fitted_package = package.clone();
+    fitted_package.scientific_model = fit.model.clone();
+    let model = compile_with_held(
+        &fitted_package,
+        Some(&HeldParameterRequest::new(targets)),
+        population,
+    )?;
+    Ok((
+        source_model_hash,
+        fitted_model_hash,
+        model,
+        Some((
+            ConditionalOnNetworkWeights {
+                networks: fit
+                    .model
+                    .networks
+                    .iter()
+                    .map(|network| network.id.clone())
+                    .collect(),
+                held_weights,
+            },
+            names,
+        )),
+    ))
+}
+
 /// Compiles a package against a population as every fitted-point consumer needs it: the occasion
 /// rule checked against the event declarations (issue #211), series-backed covariates classified
 /// and bound (issue #60), and a held-parameter request re-resolved and applied (issue #199). The
@@ -1269,8 +1407,12 @@ pub fn estimate_parameter_uncertainty(
         request.d_ofv.is_some(),
         "estimate_parameter_uncertainty",
     )?;
-    let (source_model_hash, fitted_model_hash, model) =
-        compile_fitted_plan(package, fit, population)?;
+    let (source_model_hash, fitted_model_hash, model, held_weights) =
+        compile_fitted_plan_for_uncertainty(package, fit, population, request.network_weights)?;
+    let (conditional_on_network_weights, held_weight_names) = match held_weights {
+        Some((condition, names)) => (Some(condition), names),
+        None => (None, Vec::new()),
+    };
     let RegularizedField {
         field,
         metric,
@@ -1350,6 +1492,7 @@ pub fn estimate_parameter_uncertainty(
                 natural_names: parameter_names.clone(),
                 natural_jacobian: &fitted_point.natural_jacobian,
                 regularization: &request.regularization,
+                conditional_held: &held_weight_names,
             },
         )?),
         None => None,
@@ -1362,6 +1505,7 @@ pub fn estimate_parameter_uncertainty(
     // A Monte Carlo metric (issue #54) qualifies nothing: its spectrum is an estimate's.
     let monte_carlo = request.metric_operator.is_monte_carlo();
     let qualified = !monte_carlo
+        && conditional_on_network_weights.is_none()
         && qualified(
             fit_qualified,
             qualifying_outcome,
@@ -1376,6 +1520,21 @@ pub fn estimate_parameter_uncertainty(
         &spectrum,
         block_evaluations.as_ref(),
     );
+    if let Some(condition) = &conditional_on_network_weights {
+        diagnostics.push(Diagnostic {
+            code: "conditional_on_network_weights".into(),
+            status: Status::Warning,
+            message: format!(
+                "the metric, covariance and draws are of the other parameters conditional on {} \
+                 network weight(s) held at their estimates (network_weights: conditional, issue \
+                 #103): the weights have no standard error, and a parameter the network can trade \
+                 off against has a conditional standard error below its marginal one, so the \
+                 report is not qualified",
+                condition.held_weights
+            ),
+            context: std::collections::BTreeMap::new(),
+        });
+    }
     if monte_carlo {
         diagnostics.push(Diagnostic {
             code: "metric_monte_carlo".into(),
@@ -1445,6 +1604,7 @@ pub fn estimate_parameter_uncertainty(
         metric_spectrum: spectrum,
         block_evaluations,
         posterior_local,
+        conditional_on_network_weights,
     }
     .with_likelihood_block_named())
 }

@@ -2200,6 +2200,7 @@ impl SirField for SingleLevelSir<'_> {
                 regularization: request.regularization.clone(),
                 draws: Some(draws),
                 d_ofv: Some(request.d_ofv.clone()),
+                network_weights: Default::default(),
             },
             runtime_policy: self.policy.clone(),
             fitted_point: parts.fitted_point,
@@ -2233,6 +2234,7 @@ impl SirField for SingleLevelSir<'_> {
             metric_spectrum: parts.spectrum,
             block_evaluations: parts.block_record,
             posterior_local: None,
+            conditional_on_network_weights: None,
         })
     }
 }

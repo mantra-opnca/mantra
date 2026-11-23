@@ -101,6 +101,7 @@ pub fn parameter_draws_from_uncertainty_report(
             "parameter uncertainty report does not match the supplied model package".into(),
         ));
     }
+    uncertainty.refuse_conditional_on_network_weights("parameter draws for derived metrics")?;
     if !uncertainty.qualification.qualified && !allow_unqualified_parameter_uncertainty {
         return Err(MantraError::Validation(
             "parameter uncertainty report is unqualified; explicit caller opt-in is required"
@@ -187,6 +188,7 @@ pub fn simulate_population_with_uncertainty_report(
             uncertainty.schema_version
         )));
     }
+    uncertainty.refuse_conditional_on_network_weights("simulation with parameter uncertainty")?;
     let source_model_hash = package.semantic_hash()?;
     if uncertainty.source_model_hash != source_model_hash {
         return Err(MantraError::Validation(

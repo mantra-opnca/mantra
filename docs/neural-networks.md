@@ -163,7 +163,24 @@ subject. It is refused by name where that estimate passes `FULL_CLOSURE_SUBJECT_
 (512 MiB per subject, a fixed number so the refusal is the same on every machine and thread
 count; measured peaks were 0.7 to 1.4 times the estimate for covariate networks of 49 to 229
 weights), which for a covariate network is from about 200 weights. A fit keeps its estimates and
-names the refusal as `uncertainty_unavailable` (issue #323). Before the refusal a 369-weight fit's
+names the refusal as `uncertainty_unavailable` (issue #323).
+
+**A fit's uncertainty is conditional on the weights by default.** A network's weights are a
+deliberately over-parameterized swarm with null and weak directions, so the parameter uncertainty
+report (`mantra fit`'s default step, `mantra uncertainty`) holds every network weight at its
+estimate (`ParameterUncertaintyRequest::network_weights`, `conditional`): its metric, covariance
+and draws are of the other parameters conditional on the weights, read off the closure on the plan
+with the weights held, so its cost is that of the model without the network. The report records
+what it held (`conditional_on_network_weights`), the weights take no standard error, and it is
+never qualified, with the diagnostic `conditional_on_network_weights`: conditioning is not
+marginalizing, and a parameter the network can trade off against (an output's scale against `CL`
+in `CL * network(...)`, a network flux against a linear clearance) has a conditional standard
+error below its marginal one. The metric is the full observed information's block over the other
+parameters, not its Schur complement (`crates/mantra-fit/tests/network_uncertainty.rs`). A reader
+that applies a report's draws or covariance to every coordinate of the model (derived metrics and
+simulation with parameter uncertainty, an uncertainty ensemble, `prior from-fit`, FREM prediction
+and report) refuses a conditional report by name. `network_weights: included` asks for the full
+information, under the closure's size limit. Before the refusal a 369-weight fit's
 uncertainty step took more memory than the machine had. Every literal of the closure's pass is
 built in its carriers' graded shape (`mantra_model::with_graded_literals`), bit for bit the same
 numbers: a dense literal is `O(n^4)` at any width.

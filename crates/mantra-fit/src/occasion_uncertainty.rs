@@ -307,6 +307,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
                     natural_names: run.parameter_names.clone(),
                     natural_jacobian: &run.fitted_point.natural_jacobian,
                     regularization: &request.regularization,
+                    conditional_held: &[],
                 },
             )?)
         }
