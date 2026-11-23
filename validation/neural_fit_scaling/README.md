@@ -16,13 +16,18 @@ initialization. Every gradient arm runs in its own process
 (`crates/mantra-fit/examples/neural_gradient_scaling.rs`): one warm evaluation, then the median of
 three, and the process's peak resident set. The full closure runs at 31 and 63 weights only (its
 fourth-order jet is the reason this study exists); the forward-jet adjoint at 977 weights runs on
-one thread so its quadratic jet fits in memory, under the same 1200 s budget, and is reported as a
-timeout if it exceeds it. Fits are `lbfgs` with `--population-prior` (normal(0, 1) on every weight,
+one thread, under the same 1200 s budget. Every arm also runs under a memory budget (8 GiB; 16 GiB
+per fit) that the driver enforces by polling the process's resident set: an arm past either budget
+is stopped and reported as over it, never dropped, and G2 reads either as the forward-jet adjoint
+being infeasible. The memory budget and the driver's checkpoint were added after the first run, which
+the forward-jet arm at 977 weights ended by exhausting the machine's memory (`gradient_budget.
+revision_note`). Fits are `lbfgs` with `--population-prior` (normal(0, 1) on every weight,
 `map(LaplaceContinuous)`), against the same fit with `--laplace-gradient-backend
 full-implicit-closure`; with networks present a fit takes `network_reverse` wherever the reduction
 exists, so the fit comparison is against the full closure, the other exact realization.
 
-Run with `just neural-fit-scaling` (on demand, about an hour, on a clean tree). The tables below are
+Run with `just on-demand neural-fit-scaling` (about 2.5 hours, on a clean tree; a run that dies
+resumes from its checkpoint at the same revision). The tables below are
 rendered from [`reports/neural_fit_scaling.json`](reports/neural_fit_scaling.json) by
 `validation/scripts/render_neural_fit_scaling.py`.
 

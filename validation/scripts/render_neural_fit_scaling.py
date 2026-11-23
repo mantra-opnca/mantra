@@ -100,33 +100,62 @@ def figure(report, path):
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import FixedLocator, NullLocator
 
     import dashboard_style as style
 
     style.use()
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+    weights = sorted({c["weights"] for c in report["cases"]})
+    budget = report.get("predeclared", {}).get("gradient_budget", {}).get("timeout_seconds", 1200)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharex=True, sharey=True)
     colors = {"closure": style.ORANGE, "forward_jet": style.PURPLE, "network_reverse": style.TEAL}
     for axis, q in zip(axes, (1, 3)):
         for name in ARMS:
             for subjects, marker, dash in ((50, "o", "--"), (200, "s", "-")):
-                points = [(c["weights"], arm(c, name)["median_seconds"]) for c in report["cases"]
-                          if c["q"] == q and c["subjects"] == subjects and arm(c, name)
-                          and arm(c, name)["status"] == "ok"]
+                cases = [c for c in report["cases"] if c["q"] == q and c["subjects"] == subjects]
+                points = [(c["weights"], arm(c, name)["median_seconds"]) for c in cases
+                          if arm(c, name) and arm(c, name)["status"] == "ok"]
                 if points:
                     xs, ys = zip(*points)
                     axis.plot(xs, ys, marker=marker, linestyle=dash, color=colors[name],
                               label=f"{name.replace('_', '-')}, {subjects} subjects")
+                # An arm past its time budget is drawn at the budget, pointing up: it took
+                # longer. One past its memory budget never gave a time and is drawn as a cross.
+                # Set apart by subject count (50 left, 200 right) so neither hides the other.
+                nudge = 0.92 if subjects == 50 else 1.08
+                for status, marker in (("timeout", "^"), ("memory_budget", "X")):
+                    over = [c["weights"] * nudge for c in cases
+                            if arm(c, name) and arm(c, name)["status"] == status]
+                    if over:
+                        axis.scatter(over, [budget] * len(over), marker=marker, s=70,
+                                     color=colors[name], edgecolor=style.TEXT_LIGHT,
+                                     linewidth=0.6, zorder=5)
+        # Linear growth from network_reverse's first point, to read the slope against.
+        start = [arm(c, "network_reverse")["median_seconds"] for c in report["cases"]
+                 if c["q"] == q and c["subjects"] == 200 and c["weights"] == weights[0]
+                 and arm(c, "network_reverse") and arm(c, "network_reverse")["status"] == "ok"]
+        if start:
+            axis.plot(weights, [start[0] * w / weights[0] for w in weights], color=style.TEXT_MUTED,
+                      linestyle=":", linewidth=1.2, label="linear in weights (slope 1)")
+        axis.axhline(budget, color=style.TEXT_MUTED, linewidth=0.8, linestyle="-.")
+        axis.text(weights[0], budget * 1.15, f"time budget {budget} s (triangle: over it; cross: over the memory budget)",
+                  color=style.TEXT_MUTED, fontsize=9, va="bottom")
         axis.set_xscale("log")
         axis.set_yscale("log")
+        axis.xaxis.set_major_locator(FixedLocator(weights))
+        axis.xaxis.set_minor_locator(NullLocator())
+        axis.set_xticklabels([str(w) for w in weights])
         axis.set_xlabel("network weights")
-        axis.set_ylabel("population gradient, median seconds")
         axis.set_title(f"{q} random effect{'s' if q > 1 else ''}")
-        axis.grid(True, which="both")
-    handles, labels = axes[1].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=9, frameon=False)
-    fig.tight_layout(rect=(0, 0.16, 1, 1))
+        axis.grid(True, which="major")
+    # Headroom over the budget line for its label and the over-budget markers (axes shared).
+    axes[0].set_ylim(axes[0].get_ylim()[0], budget * 6)
+    axes[0].set_ylabel("population gradient, median seconds")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=9, frameon=False)
+    fig.tight_layout(rect=(0, 0.17, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, metadata={"Date": None})
+    fig.savefig(path, metadata={"Date": None} if str(path).endswith(".svg") else None)
     plt.close(fig)
 
 

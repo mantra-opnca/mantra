@@ -675,7 +675,7 @@
     "dir": "neural_fit_scaling",
     "evidence": "The network_reverse realization of the implicit-adjoint LaplaceContinuous gradient (issue #103) against the forward-jet adjoint and the full closure: agreement, wall time and peak resident set at 31 to 977 network weights, the cost's growth in the weights, and lbfgs fits on it against fits on the full closure, under predeclared gates (predeclared.json).",
     "tier": "on demand",
-    "runs": "`just neural-fit-scaling` (about an hour)"
+    "runs": "`just on-demand neural-fit-scaling` (about 2.5 hours)"
   },
   {
     "dir": "newton_block_triangular_spike",

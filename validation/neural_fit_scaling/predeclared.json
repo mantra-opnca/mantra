@@ -83,12 +83,15 @@
     "repeats": 3,
     "threads": 4,
     "threads_forward_jet_t1024": 1,
-    "timeout_seconds": 1200
+    "timeout_seconds": 1200,
+    "memory_budget_bytes": 8589934592,
+    "revision_note": "Revised after the first run (at fdb66499) had produced results through t256 and died at t1024: its single-threaded forward_jet arm was killed by the operating system for memory, and the driver, reading a signal exit with no stderr as success, ended without a report. A rerun of that arm alone reached 10.6 GiB in 3 s. Added: a memory budget per arm (8 GiB here, 16 GiB per fit; the first run's t256 network_reverse fit peaked near 12 GiB), enforced by the driver polling the resident set and recorded as status memory_budget, an infeasibility G2 reads as it reads a timeout; a signal exit recorded as a failure; finished arms and fits checkpointed. The gates, tiers, seeds and every other budget are unchanged."
   },
   "fits": {
     "cases": "t32 and t64 at q = 3 and 50 subjects: lbfgs (network_reverse) against lbfgs with --laplace-gradient-backend full_implicit_closure; t256 at q = 3 and 50 subjects: lbfgs (network_reverse) alone",
     "max_iterations": 3000,
     "timeout_seconds": 3600,
+    "memory_budget_bytes": 17179869184,
     "comparator_note": "the fit comparison is against the full closure, the other exact realization, because a fit of a plan with networks takes network_reverse wherever the reduction exists and no runtime switch forces the forward-jet adjoint",
     "weight_prior_sd": 1.0,
     "objective": "map(LaplaceContinuous): LaplaceContinuous plus the declared L2 weight penalty, an independent normal(0, 1) on every weight's chart (a population prior, issue #202), so the over-parameterized network's fit has an optimum both realizations can reach; the penalty is reported with both parts on every fit result",

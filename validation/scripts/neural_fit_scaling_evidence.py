@@ -6,7 +6,7 @@ Builds each tier's model through `mantra model add-network` and `set-expression`
 data with `mantra simulate`, times every gradient arm in its own process
 (`crates/mantra-fit/examples/neural_gradient_scaling.rs`), runs the declared fits with
 `mantra fit`, and writes `validation/neural_fit_scaling/reports/neural_fit_scaling.json` with each
-gate's verdict computed from what ran. On demand (`just on-demand neural-fit-scaling`): about an hour.
+gate's verdict computed from what ran. On demand (`just on-demand neural-fit-scaling`): about 2.5 hours.
 """
 
 import argparse
@@ -31,16 +31,42 @@ COVARIATES = (("WT", "kg", 45.0, 115.0), ("AGE", "a", 20.0, 85.0),
               ("CRCL", "mL/min", 30.0, 150.0), ("ALB", "g/L", 28.0, 50.0))
 
 
-def run(argv, timeout=None):
+def resident_bytes(pid):
+    """The resident set of a running process, by `ps` (KiB on macOS and Linux); 0 once it is gone."""
+    done = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True)
+    return int(done.stdout.strip() or 0) * 1024
+
+
+def run(argv, timeout=None, memory_budget=None):
+    """Run a process to completion, a timeout or a memory budget. Returns (stdout, seconds, error):
+    error is None, "timeout", "memory_budget", or the reason a process failed (its last stderr line,
+    or the signal or exit status when it wrote none, as a process the OS kills for memory does)."""
     start = time.monotonic()
-    try:
-        done = subprocess.run([str(a) for a in argv], capture_output=True, text=True,
-                              timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return None, time.monotonic() - start, "timeout"
-    if done.returncode != 0:
-        return None, time.monotonic() - start, done.stderr.strip().splitlines()[-1:]
-    return done.stdout, time.monotonic() - start, None
+    with tempfile.TemporaryFile("w+") as out, tempfile.TemporaryFile("w+") as err:
+        process = subprocess.Popen([str(a) for a in argv], stdout=out, stderr=err, text=True)
+        error = None
+        while process.poll() is None:
+            if timeout is not None and time.monotonic() - start > timeout:
+                error = "timeout"
+            elif memory_budget is not None and resident_bytes(process.pid) > memory_budget:
+                error = "memory_budget"
+            if error:
+                process.kill()
+                process.wait()
+                return None, time.monotonic() - start, error
+            time.sleep(0.2)
+        seconds = time.monotonic() - start
+        out.seek(0)
+        err.seek(0)
+        stdout, stderr = out.read(), err.read()
+    if process.returncode != 0:
+        lines = stderr.strip().splitlines()
+        if lines:
+            return None, seconds, lines[-1]
+        if process.returncode < 0:
+            return None, seconds, f"killed by signal {-process.returncode}"
+        return None, seconds, f"exit status {process.returncode}"
+    return stdout, seconds, None
 
 
 def mantra(*args):
@@ -115,9 +141,10 @@ def simulate(model, events_path, subjects, seed):
 def gradient_arm(model, events, arm, budget, threads):
     out, seconds, error = run([EXAMPLE, "--model", model, "--events", events, "--arm", arm,
                                "--repeats", budget["repeats"], "--threads", threads],
-                              timeout=budget["timeout_seconds"])
+                              timeout=budget["timeout_seconds"],
+                              memory_budget=budget["memory_budget_bytes"])
     if error:
-        return {"arm": arm, "status": "timeout" if error == "timeout" else "failed",
+        return {"arm": arm, "status": error if error in ("timeout", "memory_budget") else "failed",
                 "error": error, "elapsed_seconds": round(seconds, 1), "threads": threads}
     result = json.loads(out)
     result["status"] = "ok"
@@ -137,13 +164,14 @@ def weight_prior(model, path, sd):
                              for p in parameters if p["id"].startswith("EFF_")]})
 
 
-def fit(model, events, extra, timeout, prior):
+def fit(model, events, extra, timeout, prior, memory_budget):
     out, seconds, error = run([MANTRA, "fit", model, events, "--optimizer", "lbfgs",
                                "--max-iterations", MAX_ITERATIONS, "--population-prior", prior,
                                *extra],
-                              timeout=timeout)
+                              timeout=timeout, memory_budget=memory_budget)
     if error:
-        return {"status": "timeout" if error == "timeout" else "failed", "error": error,
+        return {"status": error if error in ("timeout", "memory_budget") else "failed",
+                "error": error,
                 "seconds": round(seconds, 1)}
     result = json.loads(out)
     return {"status": "ok", "seconds": round(seconds, 2), "objective": result["objective"],
@@ -164,6 +192,30 @@ def slope(points):
     return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
 
 
+class Checkpoint:
+    """Each finished arm and fit, kept in `target/` under the revision and tree state that ran it,
+    so a run that dies keeps what it did: a rerun at the same clean revision reads them back, and
+    one at any other revision or a dirty tree starts afresh."""
+
+    def __init__(self, stamp):
+        self.path = ROOT / "target/neural_fit_scaling.checkpoint.json"
+        self.stamp = stamp
+        self.done = {}
+        if self.path.exists():
+            saved = json.loads(self.path.read_text())
+            if saved.get("stamp") == stamp and not stamp.get("working_tree_dirty", True):
+                self.done = saved["done"]
+                print(f"resuming {len(self.done)} finished arms and fits from {self.path}",
+                      flush=True)
+
+    def get(self, key, compute):
+        if key not in self.done:
+            self.done[key] = compute()
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            write(self.path, {"stamp": self.stamp, "done": self.done})
+        return self.done[key]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", help="run one tier (a quick look; the report is not written)")
@@ -172,6 +224,8 @@ def main():
     tiers = declared["tiers"]
     budget = declared["gradient_budget"]
     cases, fits = [], []
+    stamp = provenance(ROOT)
+    checkpoint = Checkpoint({k: stamp.get(k) for k in ("head", "working_tree_dirty")})
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for t_index, (tier, spec) in enumerate(tiers.items()):
@@ -189,7 +243,9 @@ def main():
                             continue
                         threads = (budget["threads_forward_jet_t1024"]
                                    if arm == "forward_jet" and tier == "t1024" else budget["threads"])
-                        result = gradient_arm(model, events, arm, budget, threads)
+                        result = checkpoint.get(
+                            f"{tier} q{q} n{subjects} {arm}",
+                            lambda: gradient_arm(model, events, arm, budget, threads))
                         print(tier, q, subjects, arm, result["status"],
                               result.get("median_seconds"), flush=True)
                         arms.append(result)
@@ -200,11 +256,17 @@ def main():
                     timeout = declared["fits"]["timeout_seconds"]
                     prior = tmp / f"{tier}.prior.json"
                     weight_prior(model, prior, declared["fits"]["weight_prior_sd"])
+                    memory = declared["fits"]["memory_budget_bytes"]
                     entry = {"tier": tier, "weights": spec["weights"],
-                             "network_reverse": fit(model, events, [], timeout, prior)}
+                             "network_reverse": checkpoint.get(
+                                 f"{tier} fit network_reverse",
+                                 lambda: fit(model, events, [], timeout, prior, memory))}
                     if tier != "t256":
-                        entry["full_closure"] = fit(model, events, [
-                            "--laplace-gradient-backend", "full-implicit-closure"], timeout, prior)
+                        entry["full_closure"] = checkpoint.get(
+                            f"{tier} fit full_closure",
+                            lambda: fit(model, events, [
+                                "--laplace-gradient-backend", "full-implicit-closure"],
+                                timeout, prior, memory))
                     print(tier, "fits", json.dumps(entry), flush=True)
                     fits.append(entry)
     if args.only:
@@ -234,7 +296,8 @@ def main():
             entry["rss_ratio"] = nr["peak_rss_bytes"] / fj["peak_rss_bytes"]
             entry["passed"] = entry["time_ratio"] <= 0.25 and entry["rss_ratio"] <= 0.1
         else:
-            entry["passed"] = nr["status"] == "ok" and fj["status"] == "timeout"
+            entry["passed"] = nr["status"] == "ok" and fj["status"] in ("timeout",
+                                                                        "memory_budget")
         g2.append(entry)
     g3 = []
     for q in declared["q"]:
@@ -271,7 +334,7 @@ def main():
             arm.pop("parameters", None)
             if "gradient" in arm:
                 arm["gradient_norm"] = math.sqrt(sum(v * v for v in arm.pop("gradient")))
-    report = {"schema": "mantra.neural-fit-scaling-report/v1", "provenance": provenance(ROOT),
+    report = {"schema": "mantra.neural-fit-scaling-report/v1", "provenance": stamp,
               "predeclared": declared, "cases": cases, "fits": fits, "gates": gates,
               "failed_arms_and_fits": failures, "failed_subjects": failed_subjects}
     write(STUDY / "reports/neural_fit_scaling.json", report)
