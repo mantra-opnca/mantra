@@ -407,7 +407,7 @@ impl Grading {
     /// `symmetric_len(dim, order)` whenever `max_theta_degree >= order` (nothing dropped), by the
     /// standard multiset convolution identity `sum_g multiset_len(T,g)*multiset_len(E,k-g) =
     /// multiset_len(T+E,k)`.
-    fn packed_len(&self, dim: usize, order: usize) -> usize {
+    pub fn packed_len(&self, dim: usize, order: usize) -> usize {
         // Same reduction as `offset` above: dense storage always holds every canonical index, i.e.
         // exactly `multiset_len(dim, order)` (the `g = 0` term of the general sum below; every
         // other term is `multiset_len(0, g > 0) * ..= 0`, so summing them is pure waste).

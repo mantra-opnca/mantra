@@ -28,6 +28,7 @@ pub(crate) struct NetworkRequest<'a> {
     pub bias: bool,
     pub method: InitializationMethod,
     pub seed: u64,
+    pub output_gain: Option<f64>,
 }
 
 pub(crate) fn add_network(document: &mut Value, request: &NetworkRequest<'_>) -> Step<()> {
@@ -98,10 +99,23 @@ pub(crate) fn add_network(document: &mut Value, request: &NetworkRequest<'_>) ->
         outputs: request.outputs.to_vec(),
         initialization: None,
     };
-    let draws = initial_values(&declaration, request.method, request.seed);
+    if let Some(gain) = request.output_gain {
+        if !(gain.is_finite() && gain >= 0.0) {
+            return Err(format!(
+                "the output gain {gain} is not finite and non-negative"
+            ));
+        }
+    }
+    let draws = initial_values(
+        &declaration,
+        request.method,
+        request.seed,
+        request.output_gain,
+    );
     declaration.initialization = Some(NetworkInitialization {
         method: request.method,
         seed: request.seed,
+        output_gain: request.output_gain,
         digest: initial_values_digest(&draws),
     });
     // Every slot names its own parameter, so the draws are in slot order, one per parameter.
@@ -178,6 +192,7 @@ mod tests {
             bias,
             method: InitializationMethod::GlorotUniform,
             seed: 17,
+            output_gain: None,
         }
     }
 
@@ -192,6 +207,60 @@ mod tests {
             individual: "CL_i".into(),
             expression,
         }
+    }
+
+    /// Issue #103: an output gain scales the output layer's draws, is recorded with the recipe,
+    /// and a package whose recorded gain does not match its digest is refused at compilation.
+    #[test]
+    fn an_output_gain_scales_the_output_layer_and_is_held_to_the_digest() {
+        let bytes = fixture("fixtures/one_compartment_oral.model.json");
+        let mut gained = add("EFF", true);
+        if let TransformOperation::AddNetwork { output_gain, .. } = &mut gained {
+            *output_gain = Some(0.01);
+        }
+        let plain =
+            apply_operations(&bytes, &[add("EFF", true), read_it()], Gate::Compile).unwrap();
+        let out = apply_operations(&bytes, &[gained, read_it()], Gate::Compile).unwrap();
+        assert!(out.compiles, "{:?}", out.compile_error);
+        let value = |bytes: &[u8], id: &str| {
+            let document: Value = serde_json::from_slice(bytes).unwrap();
+            document["scientific_model"]["parameters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["id"] == id)
+                .unwrap()["value"]
+                .as_f64()
+                .unwrap()
+        };
+        // The output layer is layer 3; the hidden layers keep their draws.
+        assert_eq!(
+            value(&out.bytes, "EFF_L3_W0_1"),
+            0.01 * value(&plain.bytes, "EFF_L3_W0_1")
+        );
+        assert_eq!(
+            value(&out.bytes, "EFF_L1_W2_0"),
+            value(&plain.bytes, "EFF_L1_W2_0")
+        );
+        let mut document: Value = serde_json::from_slice(&out.bytes).unwrap();
+        let recipe = &mut document["scientific_model"]["networks"][0]["initialization"];
+        assert_eq!(recipe["output_gain"], json!(0.01));
+        recipe["output_gain"] = json!(0.02);
+        let tampered = serde_json::to_vec(&document).unwrap();
+        let error = load_model_package(&tampered)
+            .and_then(|loaded| loaded.package.compile())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("initialization digest"), "{error}");
+        // A gain that is not finite and non-negative is refused by name.
+        let mut negative = add("EFF", true);
+        if let TransformOperation::AddNetwork { output_gain, .. } = &mut negative {
+            *output_gain = Some(-1.0);
+        }
+        let error = apply_operations(&bytes, &[negative], Gate::Load)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("output gain"), "{error}");
     }
 
     #[test]
@@ -211,7 +280,7 @@ mod tests {
         assert_eq!(weights.len(), 17);
         let package = load_model_package(&out.bytes).unwrap().package;
         let network = &package.scientific_model.networks[0];
-        let draws = initial_values(network, InitializationMethod::GlorotUniform, 17);
+        let draws = initial_values(network, InitializationMethod::GlorotUniform, 17, None);
         assert_eq!(
             network.initialization.as_ref().unwrap().digest,
             initial_values_digest(&draws)

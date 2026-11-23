@@ -2874,14 +2874,85 @@ pub(crate) fn laplace_joint_pass<'a>(
             model,
             max_order: 4,
             grading: GradingPolicy::Hessian,
+            literals: &[],
         }
     } else {
         JointPass {
             model,
             max_order: 3,
             grading: GradingPolicy::Gradient,
+            literals: &[],
         }
     }
+}
+
+/// The most a subject's joint pass under the full implicit-function-theorem closure may be
+/// estimated to hold at once (issue #103): 512 MiB. A fixed number, never read from the machine
+/// or the thread count, so whether a closure runs is the same everywhere.
+pub const FULL_CLOSURE_SUBJECT_BYTES_LIMIT: u64 = 512 * 1024 * 1024;
+
+/// Refuses by name a closure whose subject pass would hold more than
+/// [`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`], estimated as carriers of the structural shape
+/// (`[fixed; eta]`, `shapes[0]`): one per fixed effect (each is seeded as a carrier), one per
+/// individual definition the plan evaluates (the definitions a network is lowered into among
+/// them), and 64 for the kernel's and the likelihood's own. Measured on one subject and one
+/// thread for covariate networks of 49 to 229 weights, the peak was 0.7 to 1.4 times this
+/// estimate. The carrier grows with the square of the fixed effects at fourth order and there is
+/// one per fixed effect, so a network of a few hundred weights asked for tens of gigabytes across
+/// a fit's threads before this refusal; a fit keeps its estimates and names the refusal as its
+/// uncertainty's (issue #323), and the scalable gradients (`network_reverse`,
+/// `network_forward`) never take this closure.
+fn reject_oversized_closure(
+    model: &ExecutableModelPlan,
+    shapes: &[(usize, usize)],
+    pass: crate::subject_axis::JointPass<'_>,
+) -> Result<()> {
+    let Some(&(dimension, theta)) = shapes.first() else {
+        return Ok(());
+    };
+    let entries = pass
+        .grading
+        .carrier_entries(dimension, pass.max_order, theta) as u64;
+    let definitions = model.model.individual_parameters.len() as u64;
+    let carriers = theta as u64 + definitions + 64;
+    let bytes = entries * 8 * carriers;
+    if bytes > FULL_CLOSURE_SUBJECT_BYTES_LIMIT {
+        return Err(MantraError::Validation(format!(
+            "the full implicit-function-theorem closure would hold about {:.1} GiB per subject \
+             ({carriers} order-{} carriers of {entries} entries over {dimension} coordinates: one \
+             per fixed effect, one per each of {definitions} individual definitions, and 64), \
+             above its limit of {} MiB \
+             (FULL_CLOSURE_SUBJECT_BYTES_LIMIT); a network's weights are fitted with the \
+             scalable gradients (docs/neural-networks.md), whose observed-information uncertainty \
+             this closure would give is not available at this size",
+            bytes as f64 / (1u64 << 30) as f64,
+            pass.max_order,
+            FULL_CLOSURE_SUBJECT_BYTES_LIMIT >> 20,
+        )));
+    }
+    Ok(())
+}
+
+/// The carriers a subject's Laplace closure builds at its mode, as `(dimension, theta_count)`
+/// shapes for [`mantra_model::with_graded_literals`] (issue #103): the structural `[fixed; eta]`,
+/// the likelihood's `[fixed; residual; eta]` and the moving basis's `[fixed; residual; c; w]`, on
+/// the plan the joint pass runs on (Omega cells unfolded where the model reads them).
+pub(crate) fn laplace_literal_shapes(
+    model: &ExecutableModelPlan,
+    precomputed: &OmegaPrecomputedDerivatives,
+) -> Result<Vec<(usize, usize)>> {
+    let fold = OmegaCellFold::new(model, precomputed)?;
+    let plan = fold.as_ref().map_or(model, |fold| &fold.plan);
+    let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
+    let q = plan.eta_dimension();
+    let m = precomputed.chart_dimension();
+    let k = precomputed.moving_basis()?.latent_dimension();
+    Ok(vec![
+        (p + q, p),
+        (p + r + q, p + r),
+        (p + r + m + k, p + r + m),
+    ])
 }
 
 pub(crate) fn laplace_at_mode<'a>(
@@ -3614,13 +3685,18 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
 
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let literals = laplace_literal_shapes(model, &omega_precomputed)?;
+    reject_oversized_closure(model, &literals, laplace_joint_pass(model, policy))?;
 
     let (subject_closures, failed_subjects) =
         crate::subject_axis::map_subjects_around_joint_passes(
             population,
             policy,
             "implicit-function-theorem closure",
-            laplace_joint_pass(model, policy),
+            crate::subject_axis::JointPass {
+                literals: &literals,
+                ..laplace_joint_pass(model, policy)
+            },
             |subject| laplace_at_mode(model, subject, policy, &omega_precomputed, cache),
             |subject,
              held,
@@ -4119,6 +4195,133 @@ mod tests {
     use super::*;
     use mantra_data::compile_events;
     use mantra_model::{load_model_package, EtaOptimizerMode};
+
+    /// Issue #103: the full closure is refused by name where a subject's pass would hold more than
+    /// its fixed limit, and runs below it. The estimate is the structural carrier's exact size
+    /// times the plan's individual definitions.
+    #[test]
+    fn an_oversized_full_closure_is_refused_by_name() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/neural_covariate.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let policy = RuntimePolicy::default();
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+        let shapes = laplace_literal_shapes(&model, &precomputed).unwrap();
+        reject_oversized_closure(&model, &shapes, laplace_joint_pass(&model, &policy)).unwrap();
+        // The same plan with the structural carrier of a network of about 400 weights.
+        let (dimension, theta) = (403, 400);
+        let entries = GradingPolicy::Hessian.carrier_entries(dimension, 4, theta) as u64;
+        let definitions = theta as u64 + model.model.individual_parameters.len() as u64 + 64;
+        let error = reject_oversized_closure(
+            &model,
+            &[(dimension, theta)],
+            laplace_joint_pass(&model, &policy),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(entries * 8 * definitions > FULL_CLOSURE_SUBJECT_BYTES_LIMIT);
+        assert!(
+            error.contains("FULL_CLOSURE_SUBJECT_BYTES_LIMIT"),
+            "{error}"
+        );
+        assert!(error.contains(&format!("{entries} entries")), "{error}");
+        // The estimate is the size of the carrier the pass builds.
+        let built = HigherOrderDual::<f64>::dimension_zeros_graded(
+            dimension,
+            4,
+            GradingPolicy::Hessian.tensor3_grading(theta),
+            GradingPolicy::Hessian.tensor4_grading(theta),
+        );
+        assert_eq!(
+            entries as usize,
+            1 + built.d1.len()
+                + dimension * dimension
+                + built.d3.packed_len()
+                + built.d4.packed_len()
+        );
+    }
+
+    /// Issue #103: building every literal of the closure's pass in its carriers' graded shape
+    /// (`laplace_literal_shapes`) changes no number. A literal is otherwise dense and of full
+    /// order, which at a few hundred network weights took more memory than the machine had. Held
+    /// bit for bit on a network, a plain model, a model reading Omega cells and a FREM model, at
+    /// the fourth-order (exact log-determinant) and third-order passes.
+    #[test]
+    fn graded_literals_leave_the_laplace_closure_bit_for_bit() {
+        let cases: [(&[u8], &[u8]); 4] = [
+            (
+                include_bytes!("../../../fixtures/neural_covariate.model.json"),
+                include_bytes!("../../../fixtures/neural_covariate.events.json"),
+            ),
+            (
+                include_bytes!("../../../validation/basic/fixtures/simple_initial.model.json"),
+                include_bytes!("../../../validation/basic/fixtures/simple_population.events.json"),
+            ),
+            (
+                include_bytes!(
+                    "../../../validation/linear_algebra/fixtures/marginal_initial.model.json"
+                ),
+                include_bytes!(
+                    "../../../validation/linear_algebra/fixtures/population_seed1.events.json"
+                ),
+            ),
+            (
+                include_bytes!("../../../fixtures/frem/one_compartment_oral_frem.model.json"),
+                include_bytes!("../../../fixtures/frem/one_compartment_oral_frem.events.json"),
+            ),
+        ];
+        for (index, (model_bytes, events_bytes)) in cases.into_iter().enumerate() {
+            let document = mantra_data::load_event_document(events_bytes)
+                .unwrap()
+                .document;
+            let population = mantra_data::compile_event_document(&document).unwrap();
+            let model = mantra_engine::frem::bind_frem_declarations(
+                load_model_package(model_bytes)
+                    .unwrap()
+                    .package
+                    .compile()
+                    .unwrap(),
+                &population.declarations,
+            )
+            .unwrap();
+            let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+            let literals = laplace_literal_shapes(&model, &precomputed).unwrap();
+            for logdet in [LogDetHessianModel::Exact, LogDetHessianModel::Excluded] {
+                let policy = RuntimePolicy {
+                    logdet_hessian: logdet,
+                    ..RuntimePolicy::default()
+                };
+                for subject in population.subjects.iter().take(3) {
+                    let closure = |literals: &[(usize, usize)]| {
+                        crate::subject_axis::in_turn(
+                            subject,
+                            &policy,
+                            crate::subject_axis::JointPass {
+                                literals,
+                                ..laplace_joint_pass(&model, &policy)
+                            },
+                            |subject| laplace_at_mode(&model, subject, &policy, &precomputed, None),
+                            |_, held, higher| {
+                                laplace_closure_at_mode(held, &policy, &precomputed, &higher)
+                            },
+                        )
+                        .unwrap()
+                    };
+                    let (graded, dense) = (closure(&literals), closure(&[]));
+                    assert_eq!(graded.gradient, dense.gradient, "case {index} {logdet:?}");
+                    assert_eq!(graded.hessian, dense.hessian, "case {index} {logdet:?}");
+                    assert_eq!(
+                        graded.eta_theta_sensitivity, dense.eta_theta_sensitivity,
+                        "case {index} {logdet:?}"
+                    );
+                }
+            }
+        }
+    }
 
     fn generic_ode_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
         let model_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");

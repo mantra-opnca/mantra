@@ -155,6 +155,25 @@ impl GradingPolicy {
         }
     }
 
+    /// The number of entries a carrier of `dimension` coordinates holds through `max_order` under
+    /// this policy at `theta_count` (its value, `d1`, `d2`, and `d3`/`d4` as graded), without
+    /// building one: what a caller sizing a pass before it runs reads (issue #103).
+    pub fn carrier_entries(self, dimension: usize, max_order: u8, theta_count: usize) -> usize {
+        let theta2 = self.tensor2_theta(theta_count);
+        let d2 = dimension * dimension - theta2 * theta2.min(dimension);
+        let d3 = if max_order >= 3 {
+            self.tensor3_grading(theta_count).packed_len(dimension, 3)
+        } else {
+            0
+        };
+        let d4 = if max_order >= 4 {
+            self.tensor4_grading(theta_count).packed_len(dimension, 4)
+        } else {
+            0
+        };
+        1 + dimension + d2 + d3 + d4
+    }
+
     /// The `Tensor4` sibling of [`Self::tensor3_grading`].
     pub fn tensor4_grading(self, theta_count: usize) -> Grading {
         match self {
@@ -203,50 +222,79 @@ fn effective_grading(a: Grading, b: Grading) -> Grading {
 }
 
 thread_local! {
-    /// The `(dimension, theta_count)` pairs whose duals are built theta-linear on this thread
-    /// ([`with_theta_linear_literals`]).
-    static THETA_LINEAR_SHAPES: std::cell::RefCell<Vec<(usize, usize)>> =
-        const { std::cell::RefCell::new(Vec::new()) };
+    /// The `(dimension, theta_count)` pairs whose literals and zeros are built graded on this
+    /// thread, and the grading they are built under ([`with_graded_literals`]).
+    static LITERAL_SHAPES: std::cell::RefCell<(GradingPolicy, Vec<(usize, usize)>)> =
+        const { std::cell::RefCell::new((GradingPolicy::Dense, Vec::new())) };
+}
+
+/// The grading and theta count a literal of `dimension` is built at on this thread, if any.
+fn literal_shape(dimension: usize) -> Option<(GradingPolicy, usize)> {
+    LITERAL_SHAPES.with(|shapes| {
+        let shapes = shapes.borrow();
+        shapes
+            .1
+            .iter()
+            .find(|(d, _)| *d == dimension)
+            .map(|(_, theta)| (shapes.0, *theta))
+    })
 }
 
 /// The theta count a dual of `dimension` is built theta-linear at on this thread, if any.
 fn theta_linear_shape(dimension: usize) -> Option<usize> {
-    THETA_LINEAR_SHAPES.with(|shapes| {
-        shapes
-            .borrow()
-            .iter()
-            .find(|(d, _)| *d == dimension)
-            .map(|(_, theta)| *theta)
-    })
+    literal_shape(dimension)
+        .filter(|(policy, _)| *policy == GradingPolicy::ThetaLinear)
+        .map(|(_, theta)| theta)
 }
 
-/// Runs `body` with every literal of a listed dimension (`DualNumber::constant`) and every zero
-/// dual built with a gradient grading at its theta count ([`HigherOrderDual::dimension_zeros_graded`])
-/// built in the [`GradingPolicy::ThetaLinear`] shape on this thread: third order, `d3` graded and
-/// `d2` without its theta-by-theta block (issue #103). A literal is otherwise dense and of full
-/// order, `O(n^4)` entries, which at a few hundred coordinates is gigabytes; inside a pass whose
-/// every carrier is theta-linear, the shaped literal gives the same retained slots, bit for bit.
-/// A dimension listed twice with two theta counts is built dense. Restored when `body` returns or
-/// unwinds; nested scopes see their own list.
-pub fn with_theta_linear_literals<R>(shapes: &[(usize, usize)], body: impl FnOnce() -> R) -> R {
-    struct Restore(Vec<(usize, usize)>);
+/// Runs `body` with every literal of a listed dimension (`DualNumber::constant`) built in the
+/// shape `policy` gives a carrier at the listed theta count, on this thread (issue #103):
+///
+/// * [`GradingPolicy::ThetaLinear`]: third order, `d3` gradient-graded and `d2` without its
+///   theta-by-theta block; every zero dual built with a gradient grading at its theta count
+///   ([`HigherOrderDual::dimension_zeros_graded`]) is built in that shape too;
+/// * [`GradingPolicy::Gradient`]: third order, `d3` gradient-graded;
+/// * [`GradingPolicy::Hessian`]: fourth order, `d3` and `d4` Hessian-graded.
+///
+/// A literal is otherwise dense and of full order, `O(n^4)` entries, which at a few hundred
+/// coordinates is gigabytes per literal, where the graded carriers it meets hold `O(n^2)`: a
+/// network's input centres and output scales made the fourth-order closure behind a fit's default
+/// uncertainty step take more memory than the machine had at 369 weights. Inside a pass whose
+/// every carrier of a listed dimension is graded so, the shaped literal gives the same retained
+/// slots, bit for bit. Any other policy, and a dimension listed twice with two theta counts, is
+/// built dense. Restored when `body` returns or unwinds; nested scopes see their own list.
+pub fn with_graded_literals<R>(
+    policy: GradingPolicy,
+    shapes: &[(usize, usize)],
+    body: impl FnOnce() -> R,
+) -> R {
+    struct Restore((GradingPolicy, Vec<(usize, usize)>));
     impl Drop for Restore {
         fn drop(&mut self) {
-            let previous = std::mem::take(&mut self.0);
-            THETA_LINEAR_SHAPES.with(|shapes| *shapes.borrow_mut() = previous);
+            let previous = std::mem::replace(&mut self.0, (GradingPolicy::Dense, Vec::new()));
+            LITERAL_SHAPES.with(|shapes| *shapes.borrow_mut() = previous);
         }
     }
     let mut unique: Vec<(usize, usize)> = Vec::new();
-    for &(dimension, theta) in shapes {
+    let shaped = matches!(
+        policy,
+        GradingPolicy::ThetaLinear | GradingPolicy::Gradient | GradingPolicy::Hessian
+    );
+    for &(dimension, theta) in shapes.iter().filter(|_| shaped) {
         if shapes.iter().all(|&(d, t)| d != dimension || t == theta)
             && !unique.contains(&(dimension, theta))
         {
             unique.push((dimension, theta));
         }
     }
-    let previous = THETA_LINEAR_SHAPES.with(|current| current.replace(unique));
+    let previous = LITERAL_SHAPES.with(|current| current.replace((policy, unique)));
     let _restore = Restore(previous);
     body()
+}
+
+/// [`with_graded_literals`] under [`GradingPolicy::ThetaLinear`].
+pub fn with_theta_linear_literals<R>(shapes: &[(usize, usize)], body: impl FnOnce() -> R) -> R {
+    with_graded_literals(GradingPolicy::ThetaLinear, shapes, body)
 }
 
 /// [`effective_grading`] for `d2`'s short-row count: a dense literal (0) meets a theta-linear
@@ -1399,15 +1447,33 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn constant(value: f64, dimension: usize) -> Self {
-        let mut out = match theta_linear_shape(dimension) {
-            Some(theta) => HigherOrderDual::dimension_zeros_shaped(
+        let mut out = match literal_shape(dimension) {
+            Some((GradingPolicy::ThetaLinear, theta)) => HigherOrderDual::dimension_zeros_shaped(
                 dimension,
                 3,
                 theta,
                 Grading::gradient(theta),
                 Grading::dense(),
             ),
-            None => HigherOrderDual::dimension_zeros(dimension, 4),
+            Some((GradingPolicy::Gradient, theta)) => HigherOrderDual::dimension_zeros_plain(
+                dimension,
+                3,
+                Grading::gradient(theta),
+                Grading::dense(),
+            ),
+            Some((GradingPolicy::Hessian, theta)) => HigherOrderDual::dimension_zeros_plain(
+                dimension,
+                4,
+                Grading::hessian(theta),
+                Grading::hessian(theta),
+            ),
+            Some((
+                GradingPolicy::Dense
+                | GradingPolicy::HessianVector
+                | GradingPolicy::OccasionBlockGradient { .. },
+                _,
+            ))
+            | None => HigherOrderDual::dimension_zeros(dimension, 4),
         };
         out.value = value;
         out

@@ -11524,6 +11524,14 @@
         "method": {
           "$ref": "#/$defs/InitializationMethod"
         },
+        "output_gain": {
+          "description": "A factor on the output layer's draws (issue #103), so a network can start as a small\ncorrection to the model around it while its hidden units keep the method's scale (the\noutput layer drawn at the method's scale starts a network as a random function of order\none). Finite and non-negative; absent is 1, and keeps a package's bytes and hash.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "seed": {
           "format": "uint64",
           "minimum": 0,

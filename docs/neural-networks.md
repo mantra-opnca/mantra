@@ -78,7 +78,13 @@ written in the authoring text form as `CL * network(EFF, [WT, AGE], EFFECT) * ex
   The package records the method, the seed and the SHA-256 of the drawn values; compilation
   re-draws and refuses a digest that does not match. The current parameter values are whatever the
   package holds (a fit replaces them), never assumed to be the initial draw. `mantra-reference`
-  re-implements the draw, and the two agree to the bit.
+  re-implements the draw, and the two agree to the bit. An optional `output_gain` (issue #103;
+  `--init-output-gain`) multiplies the output layer's draws and is recorded with the recipe and
+  its digest (absent, it is 1 and the package keeps its bytes): drawn at the method's scale, the
+  output layer starts a network as a random function of order one, which in a `generic_ode`
+  right-hand side is a large spurious flux the first iterations of a fit spend undoing; a small
+  gain starts the network as a small correction to the model around it while its hidden units
+  keep the method's scale.
 
 ## Authoring and the examples
 
@@ -148,6 +154,19 @@ A network's weights are fixed effects, so `LaplaceContinuous` and its exact grad
 model's ordinary objective and gradient. What changes with the weight count is the cost of the
 derivative: the full Laplace closure and the forward-jet implicit adjoint carry every weight as a
 coordinate of each subject's joint jet, whose second-order block is dense in all of them.
+
+The full closure (a fit's `--laplace-gradient-backend full-implicit-closure`, and the observed
+information a fit's default uncertainty step reads) is fourth order: each subject's pass holds a
+Hessian-graded carrier, `O(p^2 q^2)` entries, for every fixed effect it seeds and every individual
+definition it evaluates, the ones a network is lowered into among them, so `O(p^3 q^2)` per
+subject. It is refused by name where that estimate passes `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`
+(512 MiB per subject, a fixed number so the refusal is the same on every machine and thread
+count; measured peaks were 0.7 to 1.4 times the estimate for covariate networks of 49 to 229
+weights), which for a covariate network is from about 200 weights. A fit keeps its estimates and
+names the refusal as `uncertainty_unavailable` (issue #323). Before the refusal a 369-weight fit's
+uncertainty step took more memory than the machine had. Every literal of the closure's pass is
+built in its carriers' graded shape (`mantra_model::with_graded_literals`), bit for bit the same
+numbers: a dense literal is `O(n^4)` at any width.
 
 **`network_reverse` (issue #103).** The implicit-adjoint gradient is the gradient of the frozen
 functional

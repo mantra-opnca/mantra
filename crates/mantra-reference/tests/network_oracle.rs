@@ -153,14 +153,31 @@ fn production_and_reference_draw_the_same_initial_values() {
         InitializationMethod::GlorotUniform,
         InitializationMethod::GlorotNormal,
     ] {
-        let production: Vec<_> = initial_values(network, method, 23)
-            .into_iter()
-            .map(|v| (v.layer, v.bias, v.slot, v.value.to_bits()))
-            .collect();
-        let reference: Vec<_> = reference_initial_values(network, method, 23)
-            .into_iter()
-            .map(|(l, b, s, v)| (l, b, s, v.to_bits()))
-            .collect();
-        assert_eq!(production, reference, "{method:?}");
+        for gain in [None, Some(0.01), Some(0.0)] {
+            let production: Vec<_> = initial_values(network, method, 23, gain)
+                .into_iter()
+                .map(|v| (v.layer, v.bias, v.slot, v.value.to_bits()))
+                .collect();
+            let reference: Vec<_> = reference_initial_values(network, method, 23, gain)
+                .into_iter()
+                .map(|(l, b, s, v)| (l, b, s, v.to_bits()))
+                .collect();
+            assert_eq!(production, reference, "{method:?} {gain:?}");
+        }
+        // The gain scales the output layer's draws and nothing else.
+        let last = network.layers.len() - 1;
+        let plain = initial_values(network, method, 23, None);
+        let scaled = initial_values(network, method, 23, Some(0.01));
+        for (a, b) in plain.iter().zip(&scaled) {
+            let expected = if a.layer == last && !a.bias {
+                0.01 * a.value
+            } else {
+                a.value
+            };
+            assert_eq!(b.value.to_bits(), expected.to_bits());
+        }
+        assert!(plain
+            .iter()
+            .any(|v| v.layer == last && !v.bias && v.value != 0.0));
     }
 }

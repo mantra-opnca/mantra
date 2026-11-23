@@ -316,6 +316,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             bias,
             method,
             seed,
+            output_gain,
         } => network::add_network(
             document,
             &network::NetworkRequest {
@@ -326,6 +327,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
                 bias: *bias,
                 method: *method,
                 seed: *seed,
+                output_gain: *output_gain,
             },
         ),
         TransformOperation::AddTrajectory {

@@ -404,6 +404,9 @@ pub enum TransformOperation {
         bias: bool,
         method: mantra_model::networks::InitializationMethod,
         seed: u64,
+        /// A factor on the output layer's draws (issue #103); absent is 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_gain: Option<f64>,
     },
 }
 

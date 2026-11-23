@@ -9724,6 +9724,14 @@
             "method": {
               "$ref": "#/$defs/InitializationMethod"
             },
+            "output_gain": {
+              "description": "A factor on the output layer's draws (issue #103); absent is 1.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
             "outputs": {
               "items": {
                 "$ref": "#/$defs/NetworkOutput"

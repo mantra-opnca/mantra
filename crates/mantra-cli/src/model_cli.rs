@@ -213,6 +213,10 @@ pub enum ModelCommand {
         init: String,
         #[arg(long)]
         seed: u64,
+        /// A factor on the output layer's draws (issue #103): a small gain starts the network as
+        /// a small correction to the model around it; recorded with the recipe.
+        #[arg(long, value_name = "GAIN")]
+        init_output_gain: Option<f64>,
     },
     /// Removes the population mixture, keeping one class's branch of every read (issue #176).
     RemoveMixture {
@@ -665,6 +669,7 @@ fn parse_dosing(text: &str) -> Result<Value> {
 }
 
 /// The `add_network` operation from its command-line forms.
+#[allow(clippy::too_many_arguments)]
 fn network_operation(
     id: String,
     inputs: &[String],
@@ -673,6 +678,7 @@ fn network_operation(
     bias: bool,
     init: &str,
     seed: u64,
+    output_gain: Option<f64>,
 ) -> Result<TransformOperation> {
     use mantra_api::model::networks::{
         Activation, InitializationMethod, NetworkInput, NetworkOutput, OutputTransform,
@@ -753,6 +759,7 @@ fn network_operation(
         bias,
         method,
         seed,
+        output_gain,
     })
 }
 
@@ -1125,9 +1132,18 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             no_bias,
             init,
             seed,
+            init_output_gain,
         } => {
-            let operation =
-                network_operation(id, &inputs, &hidden, &outputs, !no_bias, &init, seed)?;
+            let operation = network_operation(
+                id,
+                &inputs,
+                &hidden,
+                &outputs,
+                !no_bias,
+                &init,
+                seed,
+                init_output_gain,
+            )?;
             edit(ctx, &target, vec![operation])
         }
         ModelCommand::RemoveMixture { target, keep } => edit(

@@ -95,7 +95,9 @@ pub fn log_standard_normal_cdf_with_mills(z: f64) -> (f64, f64) {
     special_functions::ln_ndtr_with_mills(z)
 }
 pub use flat_square::FlatSquare;
-pub use higher_order_dual::{with_theta_linear_literals, GradingPolicy, HigherOrderDual};
+pub use higher_order_dual::{
+    with_graded_literals, with_theta_linear_literals, GradingPolicy, HigherOrderDual,
+};
 pub use network_fusion::NetworkFusion;
 pub use tensor::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,

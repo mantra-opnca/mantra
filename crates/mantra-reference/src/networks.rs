@@ -137,6 +137,7 @@ pub fn initial_values(
     network: &NetworkDeclaration,
     method: InitializationMethod,
     seed: u64,
+    output_gain: Option<f64>,
 ) -> Vec<(usize, bool, usize, f64)> {
     use sha2::{Digest, Sha256};
     let mut out = Vec::new();
@@ -178,6 +179,13 @@ pub fn initial_values(
                         (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2);
                     (2.0 / total).sqrt() * normal
                 }
+            };
+            // The output layer's draws scaled by the recorded gain.
+            let last = layer_index + 1 == network.layers.len();
+            let value = if last {
+                value * output_gain.unwrap_or(1.0)
+            } else {
+                value
             };
             out.push((layer_index, false, slot, value));
         }

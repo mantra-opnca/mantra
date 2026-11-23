@@ -575,11 +575,31 @@ pub(crate) fn finish(
                 && report.outcome == SaddleOutcome::NegativeCurvatureRemains
         });
     let mut result = run.finish(method, converged, end.resolution_stop)?;
+    if end.stop == EpisodeStop::NoStep {
+        result
+            .boundary_diagnostics
+            .push(no_step_diagnostic(&result));
+    }
     if let Some(report) = &report {
         result.boundary_diagnostics.extend(diagnostics(report));
     }
     result.saddle_audit = report;
     Ok(result)
+}
+
+/// The stop a line search ends on when it accepts no step with the gradient above the plateau
+/// bound (`EpisodeStop::NoStep`), named (issue #103: a fit of an over-parameterized network ended
+/// so with `converged: false` and nothing in the report saying why).
+fn no_step_diagnostic(result: &FitResult) -> String {
+    let norm = result
+        .iterations
+        .last()
+        .map_or(f64::NAN, |iteration| iteration.gradient_norm);
+    format!(
+        "the line search accepted no step at the last iteration, with the gradient norm \
+         ({norm:.3e}) above the plateau bound the noise-floor stop is held to (stop `no_step`); \
+         the fit is not converged"
+    )
 }
 
 /// The boundary diagnostics a saddle audit adds to a fit.

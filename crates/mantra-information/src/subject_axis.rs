@@ -87,6 +87,10 @@ pub(crate) struct JointPass<'a> {
     pub model: &'a ExecutableModelPlan,
     pub max_order: u8,
     pub grading: GradingPolicy,
+    /// The `(dimension, theta_count)` shapes every literal of the subject's task is built at under
+    /// `grading` (`mantra_model::with_graded_literals`, issue #103): the carriers the task's pass
+    /// and its `after` part build, where the caller knows them; empty for dense literals.
+    pub literals: &'a [(usize, usize)],
 }
 
 /// [`map_subjects`] for a task that is `before`, then the subject's joint conditional derivative
@@ -147,16 +151,18 @@ pub(crate) fn in_turn<Held: AtJointPass, T>(
     before: impl Fn(&SubjectEvents) -> Result<Held>,
     after: impl Fn(&SubjectEvents, &Held, HigherOrderDual) -> Result<T>,
 ) -> Result<T> {
-    let held = before(subject)?;
-    let derivative = mantra_engine::conditional_nll_joint_derivatives(
-        held.plan(),
-        subject,
-        held.eta(),
-        pass.max_order,
-        pass.grading,
-        policy.generic_ode_solver,
-    )?;
-    after(subject, &held, derivative)
+    mantra_model::with_graded_literals(pass.grading, pass.literals, || {
+        let held = before(subject)?;
+        let derivative = mantra_engine::conditional_nll_joint_derivatives(
+            held.plan(),
+            subject,
+            held.eta(),
+            pass.max_order,
+            pass.grading,
+            policy.generic_ode_solver,
+        )?;
+        after(subject, &held, derivative)
+    })
 }
 
 /// The three-part task of `order`'s subjects (indices into `subjects`) under a request for
@@ -444,6 +450,7 @@ mod tests {
             model: &plan,
             max_order: 4,
             grading: GradingPolicy::Hessian,
+            literals: &[],
         };
         let index_of = |subject: &SubjectEvents| {
             population
@@ -615,6 +622,7 @@ mod tests {
                     model: plan,
                     max_order: 3,
                     grading: GradingPolicy::Gradient,
+                    literals: &[],
                 },
                 |subject| {
                     let index = index_of(subject);

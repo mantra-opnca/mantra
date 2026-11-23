@@ -395,12 +395,14 @@ pub(crate) fn agq_joint_pass(
             model,
             max_order: 4,
             grading: GradingPolicy::Hessian,
+            literals: &[],
         }
     } else {
         crate::subject_axis::JointPass {
             model,
             max_order: 3,
             grading: GradingPolicy::Gradient,
+            literals: &[],
         }
     }
 }

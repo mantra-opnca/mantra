@@ -163,11 +163,17 @@ pub enum InitializationMethod {
 /// The recipe a network's parameter weights were drawn from: the method, the seed, and the
 /// SHA-256 of the drawn values ([`initial_values`]), which a fit's later estimates never change.
 /// Biases are drawn as zero.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NetworkInitialization {
     pub method: InitializationMethod,
     pub seed: u64,
+    /// A factor on the output layer's draws (issue #103), so a network can start as a small
+    /// correction to the model around it while its hidden units keep the method's scale (the
+    /// output layer drawn at the method's scale starts a network as a random function of order
+    /// one). Finite and non-negative; absent is 1, and keeps a package's bytes and hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_gain: Option<f64>,
     pub digest: String,
 }
 
@@ -410,7 +416,20 @@ and dimensionless",
                 .map_err(|error| invalid(id, format!("output `{}` unit: {error}", output.id.0)))?;
         }
         if let Some(recipe) = &self.initialization {
-            let digest = initial_values_digest(&initial_values(self, recipe.method, recipe.seed));
+            if let Some(gain) = recipe.output_gain {
+                if !(gain.is_finite() && gain >= 0.0) {
+                    return Err(invalid(
+                        id,
+                        format!("the initialization's output_gain {gain} is not finite and non-negative"),
+                    ));
+                }
+            }
+            let digest = initial_values_digest(&initial_values(
+                self,
+                recipe.method,
+                recipe.seed,
+                recipe.output_gain,
+            ));
             if digest != recipe.digest {
                 return Err(invalid(
                     id,
@@ -501,11 +520,14 @@ impl UniformStream {
 
 /// The recipe's draw for every parameter weight slot of `network`, in the documented order: a
 /// constant slot is not drawn and a bias is zero. A shared parameter takes its first slot's draw.
+/// The output layer's draws are multiplied by `output_gain` where one is given.
 pub fn initial_values(
     network: &NetworkDeclaration,
     method: InitializationMethod,
     seed: u64,
+    output_gain: Option<f64>,
 ) -> Vec<InitialValue> {
+    let output_layer = network.layers.len().saturating_sub(1);
     let widths = network.widths();
     let mut values = Vec::new();
     for (index, layer) in network.layers.iter().enumerate() {
@@ -528,6 +550,10 @@ pub fn initial_values(
                         (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2);
                     (2.0 / (fan_in + fan_out)).sqrt() * normal
                 }
+            };
+            let value = match output_gain {
+                Some(gain) if index == output_layer => gain * value,
+                _ => value,
             };
             values.push(InitialValue {
                 layer: index,
@@ -1967,9 +1993,9 @@ mod tests {
     fn the_initialization_recipe_is_reproducible_bounded_and_recorded_by_digest() {
         let loaded = load(&package(|_| {})).unwrap();
         let network = &loaded.scientific_model.networks[0];
-        let a = initial_values(network, InitializationMethod::GlorotUniform, 17);
-        let b = initial_values(network, InitializationMethod::GlorotUniform, 17);
-        let c = initial_values(network, InitializationMethod::GlorotUniform, 18);
+        let a = initial_values(network, InitializationMethod::GlorotUniform, 17, None);
+        let b = initial_values(network, InitializationMethod::GlorotUniform, 17, None);
+        let c = initial_values(network, InitializationMethod::GlorotUniform, 18, None);
         assert_eq!(initial_values_digest(&a), initial_values_digest(&b));
         assert_ne!(initial_values_digest(&a), initial_values_digest(&c));
         let widths = network.widths();
@@ -1999,7 +2025,7 @@ mod tests {
             (InitializationMethod::GlorotUniform, 2.0 / 402.0),
             (InitializationMethod::GlorotNormal, 2.0 / 402.0),
         ] {
-            let draws = initial_values(&wide, method, 5);
+            let draws = initial_values(&wide, method, 5, None);
             let n = draws.len() as f64;
             let mean = draws.iter().map(|d| d.value).sum::<f64>() / n;
             let var = draws.iter().map(|d| (d.value - mean).powi(2)).sum::<f64>() / n;
