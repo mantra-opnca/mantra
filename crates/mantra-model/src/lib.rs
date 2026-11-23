@@ -12389,6 +12389,36 @@ pub enum SpecialUnary {
     LogNdtr,
     /// `psi'(x)`, the derivative of `digamma`. Needs `x > 0`.
     Trigamma,
+    /// `tanh(x)` with derivatives written through `sech^2(x)` formed from `exp(-|x|)`, finite at
+    /// every order for every finite `x` (issue #56). The `tanh` grammar op composed from `exp`
+    /// overflows past `|x| ~ 355` at order one; it falls back to this form only there.
+    Tanh,
+    /// `ln(1 + e^x)` as `max(x, 0) + ln(1 + e^{-|x|})`, positive for every finite `x` and finite
+    /// at every order (issue #56); its derivative is `expit`.
+    Softplus,
+    /// `1 / (1 + e^{-x})` formed on the side where the exponential cannot overflow, with
+    /// derivatives through `s (1 - s)` where `1 - s = expit(-x)` (issue #56).
+    Expit,
+}
+
+/// `expit(x)` and `expit(-x)`, each formed from `exp(-|x|)` so neither overflows nor loses the
+/// small one to `1 - s`.
+fn stable_expit_pair(x0: f64) -> (f64, f64) {
+    let e = math::exp(-x0.abs());
+    let large = 1.0 / (1.0 + e);
+    let small = e / (1.0 + e);
+    if x0 >= 0.0 {
+        (large, small)
+    } else {
+        (small, large)
+    }
+}
+
+/// `sech^2(x) = 4 e^{-2|x|} / (1 + e^{-2|x|})^2`, which underflows to zero rather than leaving
+/// `1 - tanh^2` to cancel.
+fn stable_sech_squared(x0: f64) -> f64 {
+    let e = math::exp(-2.0 * x0.abs());
+    4.0 * e / ((1.0 + e) * (1.0 + e))
 }
 
 /// The value of a [`SpecialUnary`] alone, with the grammar's domain rules: `log1p` requires
@@ -12414,6 +12444,9 @@ pub(crate) fn special_unary_value(op: SpecialUnary, x0: f64) -> Result<f64> {
             }
             Ok(special_functions::polygamma(1, x0))
         }
+        SpecialUnary::Tanh => Ok(math::tanh(x0)),
+        SpecialUnary::Softplus => Ok(x0.max(0.0) + math::ln_1p(math::exp(-x0.abs()))),
+        SpecialUnary::Expit => Ok(stable_expit_pair(x0).0),
     }
 }
 
@@ -12465,7 +12498,76 @@ pub(crate) fn special_unary_outer(op: SpecialUnary, x0: f64) -> Result<[f64; 5]>
             special_functions::polygamma(4, x0),
             special_functions::polygamma(5, x0),
         ],
+        SpecialUnary::Tanh => {
+            // With t = tanh and u = sech^2 = 1 - t^2: t' = u, t'' = -2 t u,
+            // t''' = u (6 t^2 - 2), t'''' = u t (16 - 24 t^2).
+            let (t, u) = (value, stable_sech_squared(x0));
+            [
+                t,
+                u,
+                -2.0 * t * u,
+                u * (6.0 * t * t - 2.0),
+                u * t * (16.0 - 24.0 * t * t),
+            ]
+        }
+        SpecialUnary::Softplus => {
+            // softplus' = expit = s, and s' = s c with c = 1 - s = expit(-x).
+            let (s, c) = stable_expit_pair(x0);
+            let sc = s * c;
+            [value, s, sc, sc * (c - s), sc * (1.0 - 6.0 * sc)]
+        }
+        SpecialUnary::Expit => {
+            // s' = s c, s'' = s c (c - s), s''' = s c (1 - 6 s c),
+            // s'''' = s c (c - s) (1 - 12 s c).
+            let (s, c) = stable_expit_pair(x0);
+            let sc = s * c;
+            [
+                s,
+                sc,
+                sc * (c - s),
+                sc * (1.0 - 6.0 * sc),
+                sc * (c - s) * (1.0 - 12.0 * sc),
+            ]
+        }
     })
+}
+
+/// The `tanh` grammar op on a carrier: the historical composition from `exp`, and
+/// [`SpecialUnary::Tanh`] only where that composition is not finite, so every result that was
+/// finite keeps its bits (issue #56).
+fn tanh_dual<T: DualNumber>(x: T) -> Result<T> {
+    let neg_x = x.scale(-1.0);
+    let (e_pos, e_neg) = (x.exp(), neg_x.exp_owned());
+    let denominator = e_pos.add(&e_neg);
+    let composed = e_pos.subtract_owned(&e_neg).divide_owned(&denominator);
+    if composed.is_finite() {
+        Ok(composed)
+    } else {
+        x.special_unary_owned(SpecialUnary::Tanh)
+    }
+}
+
+/// The `expit` grammar op on a carrier, with the same fallback rule as [`tanh_dual`].
+fn expit_dual<T: DualNumber>(x: T) -> Result<T> {
+    let dimension = x.dimension();
+    // The `+1` seed is avoidable (see `add_scalar_owned`); the final `1 / denominator` is a
+    // genuine reciprocal of a graded quantity (nonzero derivatives at every order in general), so
+    // it still needs a real dense-meets-graded `divide_owned` here.
+    let denominator = x.scale(-1.0).exp_owned().add_scalar_owned(1.0);
+    let composed = T::constant(1.0, dimension).divide_owned(&denominator);
+    if composed.is_finite() {
+        Ok(composed)
+    } else {
+        x.special_unary_owned(SpecialUnary::Expit)
+    }
+}
+
+/// The `softplus` grammar op on a carrier, with the same fallback rule as [`tanh_dual`].
+fn softplus_dual<T: DualNumber>(x: T) -> Result<T> {
+    match x.exp().add_scalar_owned(1.0).log_owned() {
+        Ok(composed) if composed.is_finite() => Ok(composed),
+        _ => x.special_unary_owned(SpecialUnary::Softplus),
+    }
 }
 
 /// First-order forward-mode dual number: `value` plus its exact gradient with respect to a
@@ -14944,13 +15046,7 @@ fn execute_tape_op<T: DualNumber>(
             let neg_x = negate(&x);
             x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
         }
-        TapeOp::Tanh(a) => {
-            let x = dup(&scratch[*a]);
-            let neg_x = negate(&x);
-            let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
-            let denominator = e_pos.add(&e_neg);
-            e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
-        }
+        TapeOp::Tanh(a) => tanh_dual(dup(&scratch[*a]))?,
         TapeOp::Asinh(a) => {
             let x = dup(&scratch[*a]);
             let inner = x.multiply(&x).add_scalar_owned(1.0).sqrt_owned()?;
@@ -14975,15 +15071,7 @@ fn execute_tape_op<T: DualNumber>(
             let denominator = x.clone().scale_owned(-1.0).add_scalar_owned(1.0);
             x.divide_owned(&denominator).log_owned()?
         }
-        TapeOp::Expit(a) => {
-            let x = dup(&scratch[*a]);
-            let neg_x = negate(&x);
-            // The `+1` seed is avoidable (see `add_scalar_owned`); the final `1 / denominator` is
-            // a genuine reciprocal of a graded quantity (nonzero derivatives at every order in
-            // general), so it still needs a real dense-meets-graded `divide_owned` here.
-            let denominator = neg_x.exp_owned().add_scalar_owned(1.0);
-            T::constant(1.0, dimension).divide_owned(&denominator)
-        }
+        TapeOp::Expit(a) => expit_dual(dup(&scratch[*a]))?,
         TapeOp::Lgamma(a) => dup(&scratch[*a]).lgamma_owned()?,
         TapeOp::Digamma(a) => dup(&scratch[*a]).digamma_owned()?,
         TapeOp::Special(a, op) => dup(&scratch[*a]).special_unary_owned(*op)?,
@@ -14991,10 +15079,7 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Abs(a) => dup(&scratch[*a]).abs_owned(),
         TapeOp::Negate(a) => dup(&scratch[*a]).scale_owned(-1.0),
         TapeOp::Pow(base, exponent) => pow_dual(dup(&scratch[*base]), dup(&scratch[*exponent]))?,
-        TapeOp::Softplus(a) => {
-            let x = dup(&scratch[*a]);
-            x.exp_owned().add_scalar_owned(1.0).log_owned()?
-        }
+        TapeOp::Softplus(a) => softplus_dual(dup(&scratch[*a]))?,
         // `Relu`'s `max` against a literal 0 isn't an add/subtract, so `add_scalar_owned` doesn't
         // apply; left as a genuine dense-vs-graded `max_owned` (issue #123 didn't add a
         // `max_scalar_owned` sibling since no exercised model currently uses `Relu`/`Min`/`Max`).
@@ -15454,13 +15539,7 @@ fn evaluate_expression_forward<T: DualNumber>(
             let neg_x = negate(&x);
             x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
         }
-        Expression::Tanh { arg } => {
-            let x = evaluate(arg, cache, visiting)?;
-            let neg_x = negate(&x);
-            let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
-            let denominator = e_pos.add(&e_neg);
-            e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
-        }
+        Expression::Tanh { arg } => tanh_dual(evaluate(arg, cache, visiting)?)?,
         Expression::Asinh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
             let inner = x.multiply(&x).add_scalar_owned(1.0).sqrt_owned()?;
@@ -15485,12 +15564,7 @@ fn evaluate_expression_forward<T: DualNumber>(
             let denominator = x.clone().scale_owned(-1.0).add_scalar_owned(1.0);
             x.divide_owned(&denominator).log_owned()?
         }
-        Expression::Expit { arg } => {
-            let x = evaluate(arg, cache, visiting)?;
-            let neg_x = negate(&x);
-            let denominator = neg_x.exp_owned().add_scalar_owned(1.0);
-            T::constant(1.0, dimension).divide_owned(&denominator)
-        }
+        Expression::Expit { arg } => expit_dual(evaluate(arg, cache, visiting)?)?,
         Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma_owned()?,
         Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma_owned()?,
         Expression::Trigamma { arg } => {
@@ -15645,10 +15719,7 @@ reaching this arm means one survived desugaring, which is an internal error"
             let base = evaluate(base, cache, visiting)?;
             pow_dual(base, evaluate(exponent, cache, visiting)?)?
         }
-        Expression::Softplus { arg } => {
-            let x = evaluate(arg, cache, visiting)?;
-            x.exp_owned().add_scalar_owned(1.0).log_owned()?
-        }
+        Expression::Softplus { arg } => softplus_dual(evaluate(arg, cache, visiting)?)?,
         Expression::Relu { arg } => {
             evaluate(arg, cache, visiting)?.max_owned(&T::constant(0.0, dimension))
         }
@@ -16227,7 +16298,12 @@ reaching this arm means one survived desugaring, which is an internal error"
         }
         Expression::Softplus { arg } => {
             let v = eval(arg, cache, visiting)?;
-            math::ln(1.0 + math::exp(v))
+            let composed = math::ln(1.0 + math::exp(v));
+            if composed.is_finite() {
+                composed
+            } else {
+                special_unary_value(SpecialUnary::Softplus, v)?
+            }
         }
         Expression::Relu { arg } => eval(arg, cache, visiting)?.max(0.0),
         Expression::Min { left, right } => {
@@ -37446,6 +37522,123 @@ but the order-{} entry is {}",
                         here[k + 1]
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn stable_activation_sequences_are_successive_derivatives_into_the_tails() {
+        let points: &[f64] = &[-40.0, -6.0, -1.3, -0.2, 0.0, 0.4, 2.0, 7.5, 40.0];
+        for op in [
+            SpecialUnary::Tanh,
+            SpecialUnary::Softplus,
+            SpecialUnary::Expit,
+        ] {
+            for &x in points {
+                let h = 1e-5 * x.abs().max(1.0);
+                let here = special_unary_outer(op, x).unwrap();
+                let up = special_unary_outer(op, x + h).unwrap();
+                let down = special_unary_outer(op, x - h).unwrap();
+                for k in 0..4 {
+                    let finite_difference = (up[k] - down[k]) / (2.0 * h);
+                    let scale = here[k + 1].abs().max(here[k].abs()).max(1e-300);
+                    assert!(
+                        (finite_difference - here[k + 1]).abs() < 1e-6 * scale.max(1.0),
+                        "{op:?} at {x}: order-{k} derivative {finite_difference} vs {}",
+                        here[k + 1]
+                    );
+                }
+            }
+        }
+        // The tails keep their digits: the small side is never formed as `1 - (1 - small)`.
+        let tanh = special_unary_outer(SpecialUnary::Tanh, 30.0).unwrap();
+        assert!((tanh[1] / (4.0 * math::exp(-60.0)) - 1.0).abs() < 1e-12);
+        let expit = special_unary_outer(SpecialUnary::Expit, -50.0).unwrap();
+        assert!((expit[0] / math::exp(-50.0) - 1.0).abs() < 1e-12);
+        let softplus = special_unary_value(SpecialUnary::Softplus, -800.0).unwrap();
+        assert!(softplus >= 0.0);
+        let softplus = special_unary_value(SpecialUnary::Softplus, -700.0).unwrap();
+        assert!(softplus > 0.0 && (softplus / math::exp(-700.0) - 1.0).abs() < 1e-12);
+        assert_eq!(
+            special_unary_value(SpecialUnary::Softplus, 800.0).unwrap(),
+            800.0
+        );
+    }
+
+    #[test]
+    fn grammar_activations_are_finite_at_every_order_in_the_tails_and_keep_their_bits_elsewhere() {
+        use crate::higher_order_dual::{GradingPolicy, HigherOrderDual};
+        let seed = |x: f64| {
+            HigherOrderDual::<f64>::seeded_coordinate_through_order(
+                x,
+                1,
+                4,
+                0,
+                GradingPolicy::Dense,
+                0,
+                [1.0, 0.0, 0.0, 0.0],
+                None,
+            )
+        };
+        let entries = |d: &HigherOrderDual<f64>| {
+            vec![
+                d.value,
+                d.d1[0],
+                d.d2[0][0],
+                d.d3[[0, 0, 0]],
+                d.d4[[0, 0, 0, 0]],
+            ]
+        };
+        // The compositions as they were written before the stable fallback (issue #56).
+        fn composed_tanh<T: DualNumber>(x: T) -> T {
+            let neg_x = negate(&x);
+            let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
+            let denominator = e_pos.add(&e_neg);
+            e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
+        }
+        fn composed_expit<T: DualNumber>(x: T) -> T {
+            let dimension = x.dimension();
+            let denominator = negate(&x).exp_owned().add_scalar_owned(1.0);
+            T::constant(1.0, dimension).divide_owned(&denominator)
+        }
+        fn composed_softplus<T: DualNumber>(x: T) -> T {
+            x.exp_owned().add_scalar_owned(1.0).log_owned().unwrap()
+        }
+        type Grammar = fn(HigherOrderDual<f64>) -> Result<HigherOrderDual<f64>>;
+        let ops: [(SpecialUnary, Grammar); 3] = [
+            (SpecialUnary::Tanh, tanh_dual),
+            (SpecialUnary::Expit, expit_dual),
+            (SpecialUnary::Softplus, softplus_dual),
+        ];
+        for (op, grammar) in ops {
+            for x in [-800.0, -720.0, -400.0, 400.0, 720.0, 800.0] {
+                let value = grammar(seed(x)).unwrap();
+                let exact = special_unary_outer(op, x).unwrap();
+                for (k, (got, want)) in entries(&value).iter().zip(exact).enumerate() {
+                    assert!(got.is_finite(), "{op:?} order {k} at {x} is {got}");
+                    // Where the composition is still finite it is kept, and its error is then
+                    // absolute (`ln(1 + e^-400)` rounds to 0), never a non-finite.
+                    assert!(
+                        (got - want).abs() <= 1e-12 * want.abs().max(1.0),
+                        "{op:?} at {x}"
+                    );
+                }
+            }
+            let mut x = -300.0;
+            while x <= 300.0 {
+                let old = match op {
+                    SpecialUnary::Tanh => composed_tanh(seed(x)),
+                    SpecialUnary::Expit => composed_expit(seed(x)),
+                    _ => composed_softplus(seed(x)),
+                };
+                if old.is_finite() {
+                    let new = grammar(seed(x)).unwrap();
+                    let bits = |d: &HigherOrderDual<f64>| {
+                        entries(d).iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+                    };
+                    assert_eq!(bits(&old), bits(&new), "{op:?} at {x} changed bits");
+                }
+                x += 0.37;
             }
         }
     }

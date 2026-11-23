@@ -180,6 +180,18 @@ impl<T: DualNumber> DualNumber for Tangent<T> {
                 .subtract(&x.special_unary(SpecialUnary::LogNdtr)?)
                 .exp()
                 .scale(0.398_942_280_401_432_7),
+            // d tanh(x) = sech^2(x) = 4 expit(2x) expit(-2x), neither factor cancelling
+            SpecialUnary::Tanh => x
+                .scale(2.0)
+                .special_unary(SpecialUnary::Expit)?
+                .multiply(&x.scale(-2.0).special_unary(SpecialUnary::Expit)?)
+                .scale(4.0),
+            // d softplus(x) = expit(x)
+            SpecialUnary::Softplus => x.special_unary(SpecialUnary::Expit)?,
+            // d expit(x) = expit(x) expit(-x)
+            SpecialUnary::Expit => x
+                .special_unary(SpecialUnary::Expit)?
+                .multiply(&x.scale(-1.0).special_unary(SpecialUnary::Expit)?),
             SpecialUnary::Trigamma => {
                 return Err(MantraError::Unsupported(
                     "the derivative of `trigamma` along a processed value's flow is the \
@@ -221,5 +233,35 @@ impl<T: DualNumber> DualNumber for Tangent<T> {
 
     fn is_exact_zero(&self) -> bool {
         self.value.is_exact_zero() && self.tangent.is_exact_zero()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{special_unary_outer, ForwardValue};
+
+    #[test]
+    fn stable_activation_tangents_are_their_closed_form_derivatives() {
+        // A unit tangent on a constant value: the tangent is then `phi'(x)` itself.
+        for op in [
+            SpecialUnary::Tanh,
+            SpecialUnary::Softplus,
+            SpecialUnary::Expit,
+        ] {
+            for x in [-750.0, -20.0, -0.7, 0.0, 1.1, 20.0, 750.0] {
+                let carrier =
+                    Tangent::new(ForwardValue::constant(x, 0), ForwardValue::constant(1.0, 0));
+                let out = carrier.special_unary(op).unwrap();
+                let exact = special_unary_outer(op, x).unwrap();
+                assert_eq!(out.value(), exact[0], "{op:?} at {x}");
+                let slope = out.tangent.value();
+                assert!(
+                    (slope - exact[1]).abs() <= 1e-14 * exact[1].abs().max(1e-300),
+                    "{op:?} at {x}: {slope} vs {}",
+                    exact[1]
+                );
+            }
+        }
     }
 }
