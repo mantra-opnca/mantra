@@ -2147,6 +2147,7 @@ dependencies = [
  "mantra-model",
  "mantra-types",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

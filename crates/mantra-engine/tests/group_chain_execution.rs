@@ -176,6 +176,7 @@ fn build_model(group_blocks: Vec<RandomEffectBlock>) -> ExecutableModelPlan {
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        networks: Vec::new(),
         id: SemanticId("group-chain-execution-test".into()),
         parameters: vec![
             PopulationParameter {

@@ -1,0 +1,1396 @@
+//! Declarative feed-forward networks (issue #56, `docs/neural-networks.md`).
+//!
+//! A network is part of the model: a `networks` entry names its ordered inputs (each with a unit
+//! and an explicit affine scaling to a dimensionless coordinate), its dense layers (width,
+//! activation, weights and bias in a documented order, an optional identity skip), and its
+//! outputs (a transform and an affine map back to a declared unit). Every weight or bias slot is
+//! either an ordinary structural, real-domain, dimensionless population parameter (so sharing is
+//! one parameter named in two slots, holding is the ordinary held-parameter request, and a
+//! population prior is the L2 penalty) or a declared constant (a frozen weight, a scientific claim
+//! of the package). A model reads one output through `{"op": "network", "network": ..., "inputs":
+//! [...], "output": ...}`; a scalar slot never consumes a vector.
+//!
+//! **Weight order.** Layer `l` maps the `fan_in` values before it to its `width` units:
+//! `z_j = sum_k weights[j * fan_in + k] * x_k + bias[j]` (row-major, one row per unit), then
+//! `h_j = activation(z_j)`, plus `h'_j` of the layer named by `skip_from` when one is declared.
+//! The first layer's `x` are the input coordinates `(input - center) / scale`; the last layer's
+//! `h` are the raw outputs, mapped to `offset + scale * transform(h)` in the output's unit.
+//!
+//! **Compilation.** Before any other pass, every distinct call (one network, one list of input
+//! expressions) is lowered into synthetic individual-parameter definitions, one per input
+//! coordinate, unit and output ([`lower_networks`]), and the call itself into a read of its output
+//! definition. Every evaluator, derivative order, `generic_ode` tape and kernel then sees only the
+//! grammar's ordinary scalar operations, memoized per definition, so a network's derivatives are
+//! exact wherever the carrier's are; the units are checked through declared-unit constants
+//! (`center`, `scale`, `offset`, output scale). The plan keeps what the lowering produced
+//! ([`CompiledNetwork`]); the package keeps the authored, compact network.
+//!
+//! **Activations.** `identity`, `tanh`, `expit` and `softplus`, the last as `log1p(exp(z))`,
+//! which keeps its digits and its sign for very negative `z` (where `ln(1 + e^z)` rounds to zero);
+//! the `positive` output transform is the same. `relu` is refused everywhere, simulation included,
+//! since no derivative path declares its kink convention; `dropout` and `batch_norm` layers are
+//! stochastic or stateful and are refused in a deterministic model.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_types::math;
+use mantra_types::units::engine;
+use mantra_types::{MantraError, Result, SemanticId, Unit};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+use crate::{Expression, ParameterDomain, ParameterRole, PopulationParameter, ScientificModel};
+
+/// The grammar's wire name of a network call.
+pub const NETWORK_OP: &str = "network";
+
+/// One declared network.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkDeclaration {
+    pub id: SemanticId,
+    /// The ordered inputs a call binds positionally.
+    pub inputs: Vec<NetworkInput>,
+    /// The layers in order; the last one's width is the number of outputs. One layer with an
+    /// identity activation is a linear map (zero hidden layers).
+    pub layers: Vec<NetworkLayer>,
+    /// One entry per unit of the last layer, in order.
+    pub outputs: Vec<NetworkOutput>,
+    /// How the parameter weights' initial values were drawn, if they were drawn by the recipe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initialization: Option<NetworkInitialization>,
+}
+
+/// One network input: the network reads `(value - center) / scale`, a dimensionless coordinate;
+/// `center` and `scale` are in `unit`, which the bound expression must have.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkInput {
+    pub id: SemanticId,
+    pub unit: Unit,
+    pub center: f64,
+    pub scale: f64,
+}
+
+/// A layer's kind. Only `dense` executes; the others are named so a model that declares one is
+/// refused by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerKind {
+    Dense,
+    Dropout,
+    BatchNorm,
+}
+
+/// A layer's activation. `relu` is named so a model that declares one is refused by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Activation {
+    Identity,
+    Tanh,
+    Softplus,
+    Expit,
+    Relu,
+}
+
+/// One dense layer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkLayer {
+    pub kind: LayerKind,
+    pub width: usize,
+    pub activation: Activation,
+    /// `width * fan_in` slots, row-major: unit `j`'s weight on input `k` is `j * fan_in + k`.
+    pub weights: Vec<WeightSlot>,
+    /// `width` slots, or none for a layer without bias.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bias: Vec<WeightSlot>,
+    /// An identity skip added after the activation: `0` is the input coordinates, `l` the output
+    /// of layer `l` (1-based, an earlier layer), of the same width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skip_from: Option<usize>,
+}
+
+/// A weight or bias slot: a population parameter, or a declared constant (a frozen weight).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum WeightSlot {
+    Parameter(SemanticId),
+    Constant(f64),
+}
+
+/// How a raw output is transformed before its affine map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OutputTransform {
+    Identity,
+    /// `log1p(exp(h))`, positive for every finite `h` it does not overflow on. With
+    /// `offset >= 0` and `scale > 0` (both required) the output is positive.
+    Positive,
+}
+
+/// One network output: `offset + scale * transform(h)`, in `unit` (`offset` and `scale` are in
+/// it).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkOutput {
+    pub id: SemanticId,
+    pub unit: Unit,
+    pub transform: OutputTransform,
+    #[serde(default)]
+    pub offset: f64,
+    pub scale: f64,
+}
+
+/// A recorded initialization recipe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InitializationMethod {
+    /// `U(-a, a)`, `a = sqrt(6 / (fan_in + fan_out))` (Glorot and Bengio 2010), each draw
+    /// `a * (2 u - 1)`. A uniform `u` is `((w >> 11) + 0.5) / 2^53` for each little-endian 64-bit
+    /// word `w` of `SHA-256(key || counter)`, four per block, with
+    /// `key = "MANTRA_NETWORK_INIT_V1\0" || seed || len(network id) || network id || layer`
+    /// (integers as little-endian `u64`, the counter from 0).
+    GlorotUniform,
+    /// `N(0, 2 / (fan_in + fan_out))` (Glorot and Bengio 2010), each draw
+    /// `sqrt(2 / (fan_in + fan_out)) * (sqrt(-2 ln u1) * cos(2 pi u2))` from two uniforms, in
+    /// that association, so the recipe is reproducible to the bit.
+    GlorotNormal,
+}
+
+/// The recipe a network's parameter weights were drawn from: the method, the seed, and the
+/// SHA-256 of the drawn values ([`initial_values`]), which a fit's later estimates never change.
+/// Biases are drawn as zero.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkInitialization {
+    pub method: InitializationMethod,
+    pub seed: u64,
+    pub digest: String,
+}
+
+/// A call: one network, its inputs in declaration order, one named output.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkCall {
+    pub network: SemanticId,
+    pub inputs: Vec<Expression>,
+    pub output: SemanticId,
+}
+
+impl NetworkCall {
+    /// Every child expression, in input order.
+    pub fn children(&self) -> impl Iterator<Item = &Expression> {
+        self.inputs.iter()
+    }
+
+    /// A copy with `f` applied to every input.
+    pub fn try_map(&self, f: impl FnMut(&Expression) -> Result<Expression>) -> Result<Self> {
+        Ok(Self {
+            inputs: self.inputs.iter().map(f).collect::<Result<_>>()?,
+            ..self.clone()
+        })
+    }
+}
+
+/// What the lowering produced for one network: its weight slots in the documented order and its
+/// distinct calls, each with the synthetic definitions its outputs are read through.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledNetwork {
+    pub id: SemanticId,
+    /// Per layer, the weight slots then the bias slots, in the documented order.
+    pub layers: Vec<NetworkLayer>,
+    /// The distinct free parameters the network reads, in first-slot order.
+    pub parameters: Vec<SemanticId>,
+    pub calls: Vec<CompiledNetworkCall>,
+}
+
+/// One distinct call of a network.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledNetworkCall {
+    /// The definitions of the input coordinates, in input order.
+    pub coordinates: Vec<SemanticId>,
+    /// The definitions of each layer's units, layer by layer.
+    pub units: Vec<Vec<SemanticId>>,
+    /// The output definitions, in output order.
+    pub outputs: Vec<SemanticId>,
+}
+
+fn invalid(network: &SemanticId, message: impl std::fmt::Display) -> MantraError {
+    MantraError::Validation(format!("network `{}`: {message}", network.0))
+}
+
+fn is_dimensionless(unit: &Unit) -> bool {
+    engine()
+        .signature(&unit.symbol)
+        .map(|signature| signature.is_dimensionless() && signature.scale() == 1.0)
+        .unwrap_or(false)
+}
+
+impl NetworkDeclaration {
+    /// Shape, activation, slot and recipe rules against the model's parameters.
+    pub fn validate(&self, parameters: &[PopulationParameter]) -> Result<()> {
+        let id = &self.id;
+        if self.inputs.is_empty() {
+            return Err(invalid(id, "declares no inputs"));
+        }
+        let mut seen = BTreeSet::new();
+        for input in &self.inputs {
+            if !seen.insert(&input.id) {
+                return Err(invalid(
+                    id,
+                    format!("input `{}` is declared twice", input.id.0),
+                ));
+            }
+            if !input.center.is_finite() || !input.scale.is_finite() || input.scale == 0.0 {
+                return Err(invalid(
+                    id,
+                    format!(
+                        "input `{}` needs a finite center and a finite, nonzero scale",
+                        input.id.0
+                    ),
+                ));
+            }
+            engine()
+                .signature(&input.unit.symbol)
+                .map_err(|error| invalid(id, format!("input `{}` unit: {error}", input.id.0)))?;
+        }
+        if self.layers.is_empty() {
+            return Err(invalid(id, "declares no layers"));
+        }
+        let by_id: BTreeMap<&SemanticId, &PopulationParameter> =
+            parameters.iter().map(|p| (&p.id, p)).collect();
+        let mut widths = vec![self.inputs.len()];
+        for (index, layer) in self.layers.iter().enumerate() {
+            let number = index + 1;
+            match layer.kind {
+                LayerKind::Dense => {}
+                LayerKind::Dropout | LayerKind::BatchNorm => {
+                    return Err(MantraError::Unsupported(format!(
+                        "network `{}` layer {number}: a `{}` layer is stochastic or stateful and \
+has no meaning in a deterministic likelihood or ODE right-hand side (issue #56)",
+                        id.0,
+                        if layer.kind == LayerKind::Dropout {
+                            "dropout"
+                        } else {
+                            "batch_norm"
+                        }
+                    )));
+                }
+            }
+            if layer.activation == Activation::Relu {
+                return Err(MantraError::Unsupported(format!(
+                    "network `{}` layer {number}: `relu` is refused, since no MANTRA derivative \
+path declares a convention for its kink (issue #56)",
+                    id.0
+                )));
+            }
+            if layer.width == 0 {
+                return Err(invalid(id, format!("layer {number} has width 0")));
+            }
+            let fan_in = *widths.last().expect("inputs are the first width");
+            if layer.weights.len() != layer.width * fan_in {
+                return Err(invalid(
+                    id,
+                    format!(
+                        "layer {number} needs width * fan_in = {} * {fan_in} = {} weights, got {}",
+                        layer.width,
+                        layer.width * fan_in,
+                        layer.weights.len()
+                    ),
+                ));
+            }
+            if !layer.bias.is_empty() && layer.bias.len() != layer.width {
+                return Err(invalid(
+                    id,
+                    format!(
+                        "layer {number} needs {} bias slots or none, got {}",
+                        layer.width,
+                        layer.bias.len()
+                    ),
+                ));
+            }
+            if let Some(from) = layer.skip_from {
+                if from > index {
+                    return Err(invalid(
+                        id,
+                        format!(
+                            "layer {number} skips from {from}, which is not before it (0 is the \
+inputs, l the output of layer l)"
+                        ),
+                    ));
+                }
+                if widths[from] != layer.width {
+                    return Err(invalid(
+                        id,
+                        format!(
+                            "layer {number} has width {} and skips from a value of width {}; an \
+identity skip needs equal widths",
+                            layer.width, widths[from]
+                        ),
+                    ));
+                }
+            }
+            for slot in layer.weights.iter().chain(&layer.bias) {
+                match slot {
+                    WeightSlot::Constant(value) if !value.is_finite() => {
+                        return Err(invalid(
+                            id,
+                            format!("layer {number} has a non-finite constant slot"),
+                        ));
+                    }
+                    WeightSlot::Constant(_) => {}
+                    WeightSlot::Parameter(name) => {
+                        let parameter = by_id.get(name).ok_or_else(|| {
+                            invalid(
+                                id,
+                                format!("layer {number} names unknown parameter `{}`", name.0),
+                            )
+                        })?;
+                        if parameter.role != ParameterRole::Structural
+                            || parameter.domain != ParameterDomain::Real
+                            || !is_dimensionless(&parameter.unit)
+                        {
+                            return Err(invalid(
+                                id,
+                                format!(
+                                    "weight parameter `{}` must be structural, on the real domain \
+and dimensionless",
+                                    name.0
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
+            widths.push(layer.width);
+        }
+        let last = *widths.last().expect("at least one layer");
+        if self.outputs.len() != last {
+            return Err(invalid(
+                id,
+                format!(
+                    "the last layer has width {last}, so {last} outputs are needed, got {}",
+                    self.outputs.len()
+                ),
+            ));
+        }
+        let mut seen = BTreeSet::new();
+        for output in &self.outputs {
+            if !seen.insert(&output.id) {
+                return Err(invalid(
+                    id,
+                    format!("output `{}` is declared twice", output.id.0),
+                ));
+            }
+            if !output.offset.is_finite() || !output.scale.is_finite() || output.scale == 0.0 {
+                return Err(invalid(
+                    id,
+                    format!(
+                        "output `{}` needs a finite offset and a finite, nonzero scale",
+                        output.id.0
+                    ),
+                ));
+            }
+            if output.transform == OutputTransform::Positive
+                && (output.offset < 0.0 || output.scale <= 0.0)
+            {
+                return Err(invalid(
+                    id,
+                    format!(
+                        "output `{}` is `positive`, which needs offset >= 0 and scale > 0",
+                        output.id.0
+                    ),
+                ));
+            }
+            engine()
+                .signature(&output.unit.symbol)
+                .map_err(|error| invalid(id, format!("output `{}` unit: {error}", output.id.0)))?;
+        }
+        if let Some(recipe) = &self.initialization {
+            let digest = initial_values_digest(&initial_values(self, recipe.method, recipe.seed));
+            if digest != recipe.digest {
+                return Err(invalid(
+                    id,
+                    format!(
+                        "the recorded initialization digest {} is not the digest {digest} of the \
+values `{:?}` with seed {} draws",
+                        recipe.digest, recipe.method, recipe.seed
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The width of each value a layer can read: the inputs, then each layer's output.
+    pub fn widths(&self) -> Vec<usize> {
+        std::iter::once(self.inputs.len())
+            .chain(self.layers.iter().map(|layer| layer.width))
+            .collect()
+    }
+
+    /// The distinct parameters the slots name, in first-slot order.
+    pub fn parameters(&self) -> Vec<SemanticId> {
+        let mut seen = BTreeSet::new();
+        let mut ordered = Vec::new();
+        for layer in &self.layers {
+            for slot in layer.weights.iter().chain(&layer.bias) {
+                if let WeightSlot::Parameter(id) = slot {
+                    if seen.insert(id.clone()) {
+                        ordered.push(id.clone());
+                    }
+                }
+            }
+        }
+        ordered
+    }
+}
+
+/// One drawn initial value: the layer (0-based), whether it is a bias, its slot index, and the
+/// value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InitialValue {
+    pub layer: usize,
+    pub bias: bool,
+    pub slot: usize,
+    pub value: f64,
+}
+
+/// A stream of uniforms on `(0, 1)` from SHA-256 in counter mode, keyed by
+/// `(seed, network, layer)`: each block gives four 53-bit uniforms.
+struct UniformStream {
+    key: Vec<u8>,
+    counter: u64,
+    buffer: Vec<f64>,
+}
+
+impl UniformStream {
+    fn new(seed: u64, network: &SemanticId, layer: usize) -> Self {
+        let mut key = b"MANTRA_NETWORK_INIT_V1\0".to_vec();
+        key.extend_from_slice(&seed.to_le_bytes());
+        key.extend_from_slice(&(network.0.len() as u64).to_le_bytes());
+        key.extend_from_slice(network.0.as_bytes());
+        key.extend_from_slice(&(layer as u64).to_le_bytes());
+        Self {
+            key,
+            counter: 0,
+            buffer: Vec::new(),
+        }
+    }
+
+    fn next(&mut self) -> f64 {
+        if self.buffer.is_empty() {
+            let mut hasher = Sha256::new();
+            hasher.update(&self.key);
+            hasher.update(self.counter.to_le_bytes());
+            self.counter += 1;
+            let block = hasher.finalize();
+            // Reversed so `pop` yields the block's words in order.
+            for word in block.as_chunks::<8>().0.iter().rev() {
+                let bits = u64::from_le_bytes(*word);
+                self.buffer
+                    .push(((bits >> 11) as f64 + 0.5) * (1.0 / (1u64 << 53) as f64));
+            }
+        }
+        self.buffer.pop().expect("a refilled buffer")
+    }
+}
+
+/// The recipe's draw for every parameter weight slot of `network`, in the documented order: a
+/// constant slot is not drawn and a bias is zero. A shared parameter takes its first slot's draw.
+pub fn initial_values(
+    network: &NetworkDeclaration,
+    method: InitializationMethod,
+    seed: u64,
+) -> Vec<InitialValue> {
+    let widths = network.widths();
+    let mut values = Vec::new();
+    for (index, layer) in network.layers.iter().enumerate() {
+        let (fan_in, fan_out) = (widths[index] as f64, layer.width as f64);
+        let mut stream = UniformStream::new(seed, &network.id, index);
+        for (slot, weight) in layer.weights.iter().enumerate() {
+            if matches!(weight, WeightSlot::Constant(_)) {
+                continue;
+            }
+            let value = match method {
+                InitializationMethod::GlorotUniform => {
+                    let a = (6.0 / (fan_in + fan_out)).sqrt();
+                    a * (2.0 * stream.next() - 1.0)
+                }
+                InitializationMethod::GlorotNormal => {
+                    // Box-Muller, one normal per pair of uniforms, so a slot's draw does not
+                    // depend on whether a later slot is drawn.
+                    let (u1, u2) = (stream.next(), stream.next());
+                    let normal =
+                        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2);
+                    (2.0 / (fan_in + fan_out)).sqrt() * normal
+                }
+            };
+            values.push(InitialValue {
+                layer: index,
+                bias: false,
+                slot,
+                value,
+            });
+        }
+        for (slot, weight) in layer.bias.iter().enumerate() {
+            if matches!(weight, WeightSlot::Parameter(_)) {
+                values.push(InitialValue {
+                    layer: index,
+                    bias: true,
+                    slot,
+                    value: 0.0,
+                });
+            }
+        }
+    }
+    values
+}
+
+/// The SHA-256 of drawn values, over their positions and bits.
+pub fn initial_values_digest(values: &[InitialValue]) -> String {
+    let mut hasher = Sha256::new();
+    for value in values {
+        hasher.update((value.layer as u64).to_le_bytes());
+        hasher.update([u8::from(value.bias)]);
+        hasher.update((value.slot as u64).to_le_bytes());
+        hasher.update(value.value.to_bits().to_le_bytes());
+    }
+    format!("sha256:{:x}", hasher.finalize())
+}
+
+/// The synthetic definition prefix of a network.
+fn prefix(network: &SemanticId) -> String {
+    format!("__network::{}", network.0)
+}
+
+/// Whether an id names one of the lowering's synthetic definitions.
+pub fn is_synthetic(id: &SemanticId) -> bool {
+    id.0.starts_with("__network::")
+}
+
+/// Whether `model` declares a network or reads one.
+pub(crate) fn has_networks(model: &ScientificModel) -> Result<bool> {
+    if !model.networks.is_empty() {
+        return Ok(true);
+    }
+    let value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    Ok(contains_call(&value))
+}
+
+fn contains_call(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("op").and_then(Value::as_str) == Some(NETWORK_OP)
+                || map.values().any(contains_call)
+        }
+        Value::Array(items) => items.iter().any(contains_call),
+        _ => false,
+    }
+}
+
+struct Lowering<'a> {
+    networks: BTreeMap<&'a SemanticId, &'a NetworkDeclaration>,
+    /// Per network, the canonical text of each distinct call's lowered inputs, in first-call order.
+    calls: BTreeMap<SemanticId, Vec<(String, Vec<Value>)>>,
+}
+
+impl Lowering<'_> {
+    fn lower(&mut self, value: &mut Value) -> Result<()> {
+        match value {
+            Value::Object(map) if map.get("op").and_then(Value::as_str) == Some(NETWORK_OP) => {
+                let mut fields = map.clone();
+                fields.remove("op");
+                let call: NetworkCall =
+                    serde_json::from_value(Value::Object(fields)).map_err(|error| {
+                        MantraError::Validation(format!("malformed network call: {error}"))
+                    })?;
+                let network = *self.networks.get(&call.network).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "a network call names `{}`, which the model does not declare",
+                        call.network.0
+                    ))
+                })?;
+                if call.inputs.len() != network.inputs.len() {
+                    return Err(invalid(
+                        &network.id,
+                        format!(
+                            "a call binds {} inputs, the network declares {}",
+                            call.inputs.len(),
+                            network.inputs.len()
+                        ),
+                    ));
+                }
+                let output = network
+                    .outputs
+                    .iter()
+                    .position(|o| o.id == call.output)
+                    .ok_or_else(|| {
+                        invalid(
+                            &network.id,
+                            format!(
+                                "a call reads output `{}`, which it does not declare",
+                                call.output.0
+                            ),
+                        )
+                    })?;
+                let mut inputs = Vec::with_capacity(call.inputs.len());
+                for input in &call.inputs {
+                    let mut lowered = serde_json::to_value(input)
+                        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+                    self.lower(&mut lowered)?;
+                    inputs.push(lowered);
+                }
+                let key = serde_json_canonicalizer::to_string(&inputs)
+                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
+                let calls = self.calls.entry(network.id.clone()).or_default();
+                let index = match calls.iter().position(|(k, _)| *k == key) {
+                    Some(index) => index,
+                    None => {
+                        calls.push((key, inputs));
+                        calls.len() - 1
+                    }
+                };
+                *value = json!({
+                    "op": "individual",
+                    "id": output_id(&network.id, index, &network.outputs[output].id).0,
+                });
+                Ok(())
+            }
+            Value::Object(map) => map.values_mut().try_for_each(|v| self.lower(v)),
+            Value::Array(items) => items.iter_mut().try_for_each(|v| self.lower(v)),
+            _ => Ok(()),
+        }
+    }
+}
+
+fn output_id(network: &SemanticId, call: usize, output: &SemanticId) -> SemanticId {
+    SemanticId(format!("{}::{call}::output::{}", prefix(network), output.0))
+}
+
+fn individual(id: &str) -> Value {
+    json!({"op": "individual", "id": id})
+}
+
+fn definition(id: &str, unit: &Unit, expression: Value) -> Value {
+    json!({"id": id, "unit": unit, "expression": expression})
+}
+
+fn slot_value(slot: &WeightSlot) -> Value {
+    match slot {
+        WeightSlot::Parameter(id) => json!({"op": "fixed", "id": id.0}),
+        WeightSlot::Constant(value) => json!({"op": "constant", "value": value}),
+    }
+}
+
+fn activate(activation: Activation, z: Value) -> Value {
+    match activation {
+        Activation::Identity => z,
+        Activation::Tanh => json!({"op": "tanh", "arg": z}),
+        Activation::Expit => json!({"op": "expit", "arg": z}),
+        Activation::Softplus => json!({"op": "log1p", "arg": {"op": "exp", "arg": z}}),
+        Activation::Relu => unreachable!("relu is refused by validation"),
+    }
+}
+
+fn sum(mut terms: Vec<Value>) -> Value {
+    if terms.len() == 1 {
+        terms.pop().expect("one term")
+    } else {
+        json!({"op": "add", "args": terms})
+    }
+}
+
+/// The synthetic definitions of one network: its declared-unit constants, then each call's input
+/// coordinates, units and outputs.
+#[allow(clippy::needless_range_loop)] // unit `j` indexes its weight row, bias and skip alike
+fn network_definitions(
+    network: &NetworkDeclaration,
+    calls: &[(String, Vec<Value>)],
+) -> (Vec<Value>, Vec<CompiledNetworkCall>) {
+    let base = prefix(&network.id);
+    let one = Unit { symbol: "1".into() };
+    let mut definitions = Vec::new();
+    for input in &network.inputs {
+        for (name, value) in [("center", input.center), ("scale", input.scale)] {
+            definitions.push(definition(
+                &format!("{base}::input::{}::{name}", input.id.0),
+                &input.unit,
+                json!({"op": "constant", "value": value}),
+            ));
+        }
+    }
+    for output in &network.outputs {
+        for (name, value) in [("offset", output.offset), ("scale", output.scale)] {
+            definitions.push(definition(
+                &format!("{base}::output::{}::{name}", output.id.0),
+                &output.unit,
+                json!({"op": "constant", "value": value}),
+            ));
+        }
+    }
+    let mut compiled = Vec::with_capacity(calls.len());
+    for (call, (_, inputs)) in calls.iter().enumerate() {
+        let mut coordinates = Vec::with_capacity(network.inputs.len());
+        for (input, argument) in network.inputs.iter().zip(inputs) {
+            let id = format!("{base}::{call}::x::{}", input.id.0);
+            let center = individual(&format!("{base}::input::{}::center", input.id.0));
+            let scale = individual(&format!("{base}::input::{}::scale", input.id.0));
+            definitions.push(definition(
+                &id,
+                &one,
+                json!({
+                    "op": "divide",
+                    "numerator": {"op": "subtract", "left": argument, "right": center},
+                    "denominator": scale,
+                }),
+            ));
+            coordinates.push(SemanticId(id));
+        }
+        // The values each layer can read: the coordinates, then each layer's units.
+        let mut values: Vec<Vec<SemanticId>> = vec![coordinates.clone()];
+        for (index, layer) in network.layers.iter().enumerate() {
+            let previous = values[index].clone();
+            let fan_in = previous.len();
+            let mut units = Vec::with_capacity(layer.width);
+            for j in 0..layer.width {
+                let mut terms: Vec<Value> = (0..fan_in)
+                    .map(|k| {
+                        json!({
+                            "op": "multiply",
+                            "args": [slot_value(&layer.weights[j * fan_in + k]), individual(&previous[k].0)],
+                        })
+                    })
+                    .collect();
+                if let Some(bias) = layer.bias.get(j) {
+                    terms.push(slot_value(bias));
+                }
+                let mut expression = activate(layer.activation, sum(terms));
+                if let Some(from) = layer.skip_from {
+                    expression = json!({
+                        "op": "add",
+                        "args": [expression, individual(&values[from][j].0)],
+                    });
+                }
+                let id = format!("{base}::{call}::h::{}::{j}", index + 1);
+                definitions.push(definition(&id, &one, expression));
+                units.push(SemanticId(id));
+            }
+            values.push(units);
+        }
+        let last = values.last().expect("at least one layer").clone();
+        let mut outputs = Vec::with_capacity(network.outputs.len());
+        for (output, raw) in network.outputs.iter().zip(&last) {
+            let transformed = match output.transform {
+                OutputTransform::Identity => individual(&raw.0),
+                OutputTransform::Positive => {
+                    json!({"op": "log1p", "arg": {"op": "exp", "arg": individual(&raw.0)}})
+                }
+            };
+            let id = output_id(&network.id, call, &output.id);
+            definitions.push(definition(
+                &id.0,
+                &output.unit,
+                json!({
+                    "op": "add",
+                    "args": [
+                        individual(&format!("{base}::output::{}::offset", output.id.0)),
+                        {"op": "multiply", "args": [
+                            individual(&format!("{base}::output::{}::scale", output.id.0)),
+                            transformed,
+                        ]},
+                    ],
+                }),
+            ));
+            outputs.push(id);
+        }
+        compiled.push(CompiledNetworkCall {
+            coordinates,
+            units: values.into_iter().skip(1).collect(),
+            outputs,
+        });
+    }
+    (definitions, compiled)
+}
+
+/// `model` with every network call lowered to a read of a synthetic output definition and those
+/// definitions appended to its individual parameters, the `networks` section removed; and what the
+/// lowering produced, per declared network in declaration order.
+pub(crate) fn lower_networks(
+    model: &ScientificModel,
+) -> Result<(ScientificModel, Vec<CompiledNetwork>)> {
+    let mut seen = BTreeSet::new();
+    for network in &model.networks {
+        if !seen.insert(&network.id) {
+            return Err(MantraError::Validation(format!(
+                "network `{}` is declared twice",
+                network.id.0
+            )));
+        }
+        network.validate(&model.parameters)?;
+    }
+    let mut lowering = Lowering {
+        networks: model.networks.iter().map(|n| (&n.id, n)).collect(),
+        calls: BTreeMap::new(),
+    };
+    let mut value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    let object = value
+        .as_object_mut()
+        .expect("a scientific model serializes to an object");
+    object.remove("networks");
+    lowering.lower(&mut value)?;
+    let mut appended = Vec::new();
+    let mut compiled = Vec::with_capacity(model.networks.len());
+    for network in &model.networks {
+        let calls = lowering.calls.remove(&network.id).unwrap_or_default();
+        let (definitions, compiled_calls) = network_definitions(network, &calls);
+        if !calls.is_empty() {
+            appended.extend(definitions);
+        }
+        compiled.push(CompiledNetwork {
+            id: network.id.clone(),
+            layers: network.layers.clone(),
+            parameters: network.parameters(),
+            calls: compiled_calls,
+        });
+    }
+    value["individual_parameters"]
+        .as_array_mut()
+        .expect("a scientific model has individual parameters")
+        .extend(appended);
+    let lowered = serde_json::from_value(value)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    Ok((lowered, compiled))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{load_model_package, ModelPackage};
+
+    const FIXTURE: &str = include_str!("../../../fixtures/one_compartment_oral.model.json");
+
+    fn parameter(id: &str, value: f64) -> Value {
+        json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": "real",
+               "role": "structural"})
+    }
+
+    fn slot(id: &str) -> Value {
+        json!({"parameter": id})
+    }
+
+    /// The oral fixture with `CL_i = CL * EFF(V, ETA_CL).EFFECT * exp(ETA_CL)`: two inputs, a tanh
+    /// layer of 3 with bias, a softplus layer of 2 mixing parameters, a constant and a shared
+    /// weight, and an identity output layer of 1.
+    fn package(edit: impl FnOnce(&mut Value)) -> Value {
+        let mut package: Value = serde_json::from_str(FIXTURE).unwrap();
+        let model = &mut package["scientific_model"];
+        let weights = [0.3, -0.5, 0.8, 0.1, -0.2, 0.6];
+        let mut parameters: Vec<Value> = (0..6)
+            .map(|i| parameter(&format!("W1_{i}"), weights[i]))
+            .collect();
+        parameters.extend((0..3).map(|i| parameter(&format!("B1_{i}"), 0.05 * (i as f64 + 1.0))));
+        parameters.extend((0..5).map(|i| parameter(&format!("W2_{i}"), -0.4 + 0.2 * i as f64)));
+        parameters.extend((0..2).map(|i| parameter(&format!("W3_{i}"), [0.7, -0.3][i])));
+        model["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .extend(parameters);
+        model["networks"] = json!([{
+            "id": "EFF",
+            "inputs": [
+                {"id": "VOL", "unit": {"symbol": "L"}, "center": 20.0, "scale": 5.0},
+                {"id": "ETA", "unit": {"symbol": "1"}, "center": 0.0, "scale": 1.0}
+            ],
+            "layers": [
+                {"kind": "dense", "width": 3, "activation": "tanh",
+                 "weights": (0..6).map(|i| slot(&format!("W1_{i}"))).collect::<Vec<_>>(),
+                 "bias": (0..3).map(|i| slot(&format!("B1_{i}"))).collect::<Vec<_>>()},
+                {"kind": "dense", "width": 2, "activation": "softplus",
+                 "weights": [slot("W2_0"), slot("W2_1"), {"constant": 0.25},
+                             slot("W2_2"), slot("W2_3"), slot("W2_0")]},
+                {"kind": "dense", "width": 1, "activation": "identity",
+                 "weights": [slot("W3_0"), slot("W3_1")], "bias": [{"constant": 0.1}]}
+            ],
+            "outputs": [{"id": "EFFECT", "unit": {"symbol": "1"}, "transform": "positive",
+                         "offset": 0.0, "scale": 1.0}]
+        }]);
+        model["individual_parameters"][0]["expression"] = json!({"op": "multiply", "args": [
+            {"op": "fixed", "id": "CL"},
+            {"op": "network", "network": "EFF",
+             "inputs": [{"op": "fixed", "id": "V"}, {"op": "random_effect", "id": "ETA_CL"}],
+             "output": "EFFECT"},
+            {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}
+        ]});
+        edit(&mut package);
+        package
+    }
+
+    fn load(package: &Value) -> Result<ModelPackage> {
+        load_model_package(&serde_json::to_vec(package).unwrap()).map(|loaded| loaded.package)
+    }
+
+    /// The network written out by hand from the documented order, in plain loops.
+    #[allow(clippy::needless_range_loop)] // unit `j` indexes its weight row, bias and skip alike
+    fn by_hand(declaration: &NetworkDeclaration, values: &BTreeMap<String, f64>, x: &[f64]) -> f64 {
+        let read = |slot: &WeightSlot| match slot {
+            WeightSlot::Parameter(id) => values[&id.0],
+            WeightSlot::Constant(value) => *value,
+        };
+        let mut layer_values: Vec<Vec<f64>> = vec![declaration
+            .inputs
+            .iter()
+            .zip(x)
+            .map(|(input, x)| (x - input.center) / input.scale)
+            .collect()];
+        for layer in &declaration.layers {
+            let previous = layer_values.last().unwrap().clone();
+            let fan_in = previous.len();
+            let mut out = Vec::new();
+            for j in 0..layer.width {
+                let mut z = layer.bias.get(j).map_or(0.0, read);
+                for (k, value) in previous.iter().enumerate() {
+                    z += read(&layer.weights[j * fan_in + k]) * value;
+                }
+                let mut h = match layer.activation {
+                    Activation::Identity => z,
+                    Activation::Tanh => math::tanh(z),
+                    Activation::Expit => 1.0 / (1.0 + math::exp(-z)),
+                    Activation::Softplus => math::ln_1p(math::exp(z)),
+                    Activation::Relu => unreachable!(),
+                };
+                if let Some(from) = layer.skip_from {
+                    h += layer_values[from][j];
+                }
+                out.push(h);
+            }
+            layer_values.push(out);
+        }
+        let output = &declaration.outputs[0];
+        let raw = layer_values.last().unwrap()[0];
+        let transformed = match output.transform {
+            OutputTransform::Identity => raw,
+            OutputTransform::Positive => math::ln_1p(math::exp(raw)),
+        };
+        output.offset + output.scale * transformed
+    }
+
+    fn clearance(package: &ModelPackage, eta: &[f64]) -> (f64, Vec<f64>) {
+        let plan = package.scientific_model.compile().unwrap();
+        let values = plan.differentiated_individual_values(eta).unwrap();
+        (values.clearance.value, values.clearance.derivatives.clone())
+    }
+
+    fn check_against_hand(package: &ModelPackage, eta_cl: f64) {
+        let model = &package.scientific_model;
+        let values: BTreeMap<String, f64> = model
+            .parameters
+            .iter()
+            .map(|p| (p.id.0.clone(), p.value))
+            .collect();
+        let (cl, _) = clearance(package, &[eta_cl, 0.0, 0.0]);
+        let effect = by_hand(&model.networks[0], &values, &[values["V"], eta_cl]);
+        let expected = values["CL"] * effect * math::exp(eta_cl);
+        assert!(
+            (cl - expected).abs() <= 1e-14 * expected.abs(),
+            "lowered {cl} vs by hand {expected}"
+        );
+    }
+
+    #[test]
+    fn a_lowered_network_is_the_documented_dense_map() {
+        let package = load(&package(|_| {})).unwrap();
+        for eta in [-0.7, 0.0, 0.4] {
+            check_against_hand(&package, eta);
+        }
+    }
+
+    #[test]
+    fn weights_are_read_row_major_and_a_column_major_reading_is_not_the_same_map() {
+        let package = load(&package(|_| {})).unwrap();
+        let model = &package.scientific_model;
+        let values: BTreeMap<String, f64> = model
+            .parameters
+            .iter()
+            .map(|p| (p.id.0.clone(), p.value))
+            .collect();
+        let mut transposed = model.networks[0].clone();
+        // Layer 1 read column-major: unit j's weight on input k taken from k * width + j.
+        let layer = &mut transposed.layers[0];
+        let original = layer.weights.clone();
+        for j in 0..3 {
+            for k in 0..2 {
+                layer.weights[j * 2 + k] = original[k * 3 + j].clone();
+            }
+        }
+        let x = [values["V"] * 1.3, 0.2];
+        let a = by_hand(&model.networks[0], &values, &x);
+        let b = by_hand(&transposed, &values, &x);
+        assert!(
+            (a - b).abs() > 1e-3,
+            "the fixture cannot tell the two orders apart"
+        );
+        check_against_hand(&package, 0.2);
+    }
+
+    #[test]
+    fn a_skip_and_a_network_without_hidden_layers_lower_exactly() {
+        // A skip from the inputs into a width-2 layer, then a linear map.
+        let package = load(&package(|package| {
+            let network = &mut package["scientific_model"]["networks"][0];
+            network["layers"] = json!([
+                {"kind": "dense", "width": 2, "activation": "expit",
+                 "weights": [slot("W1_0"), slot("W1_1"), slot("W1_2"), slot("W1_3")],
+                 "skip_from": 0},
+                {"kind": "dense", "width": 1, "activation": "identity",
+                 "weights": [slot("W3_0"), slot("W3_1")]}
+            ]);
+        }))
+        .unwrap();
+        check_against_hand(&package, 0.3);
+        let linear = load(&package_without_hidden()).unwrap();
+        check_against_hand(&linear, -0.2);
+    }
+
+    fn package_without_hidden() -> Value {
+        package(|package| {
+            let network = &mut package["scientific_model"]["networks"][0];
+            network["layers"] = json!([
+                {"kind": "dense", "width": 1, "activation": "identity",
+                 "weights": [slot("W1_0"), slot("W1_1")], "bias": [slot("B1_0")]}
+            ]);
+            network["outputs"][0]["transform"] = json!("identity");
+            network["outputs"][0]["offset"] = json!(2.0);
+        })
+    }
+
+    #[test]
+    fn four_hidden_layers_of_nonuniform_widths_lower_exactly() {
+        let package = load(&package(|package| {
+            let model = &mut package["scientific_model"];
+            let widths = [4usize, 3, 5, 2, 1];
+            let mut fan_in = 2;
+            let mut layers = Vec::new();
+            for (l, width) in widths.iter().enumerate() {
+                let mut weights = Vec::new();
+                for i in 0..width * fan_in {
+                    let id = format!("D{l}_{i}");
+                    let value = 0.3 * math::sin(1.7 * (l * 31 + i) as f64);
+                    model["parameters"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(parameter(&id, value));
+                    weights.push(slot(&id));
+                }
+                let activation = if l + 1 == widths.len() {
+                    "identity"
+                } else {
+                    "tanh"
+                };
+                layers.push(
+                    json!({"kind": "dense", "width": width, "activation": activation,
+                                   "weights": weights}),
+                );
+                fan_in = *width;
+            }
+            model["networks"][0]["layers"] = json!(layers);
+        }))
+        .unwrap();
+        check_against_hand(&package, 0.5);
+    }
+
+    #[test]
+    fn derivatives_through_a_network_match_finite_differences_in_weights_and_effects() {
+        let base = package(|_| {});
+        let loaded = load(&base).unwrap();
+        let plan = loaded.scientific_model.compile().unwrap();
+        let eta = [0.3, 0.0, 0.0];
+        let (_, gradient) = clearance(&loaded, &eta);
+        let fixed_ids = plan.fixed_parameter_ids.clone();
+        // Real-domain weights sit on the identity chart, so their coordinate is their value.
+        for name in ["W1_0", "B1_2", "W2_0", "W3_1"] {
+            let index = fixed_ids.iter().position(|id| id.0 == name).unwrap();
+            let h = 1e-6;
+            let shifted = |delta: f64| {
+                let mut package = base.clone();
+                for p in package["scientific_model"]["parameters"]
+                    .as_array_mut()
+                    .unwrap()
+                {
+                    if p["id"] == name {
+                        p["value"] = json!(p["value"].as_f64().unwrap() + delta);
+                    }
+                }
+                clearance(&load(&package).unwrap(), &eta).0
+            };
+            let fd = (shifted(h) - shifted(-h)) / (2.0 * h);
+            assert!(
+                (fd - gradient[index]).abs() < 1e-7 * fd.abs().max(1.0),
+                "{name}: finite difference {fd} vs {}",
+                gradient[index]
+            );
+        }
+        // ETA_CL enters through the network input and through exp(ETA_CL).
+        let index = fixed_ids.len();
+        let h = 1e-6;
+        let up = clearance(&loaded, &[eta[0] + h, 0.0, 0.0]).0;
+        let down = clearance(&loaded, &[eta[0] - h, 0.0, 0.0]).0;
+        let fd = (up - down) / (2.0 * h);
+        assert!((fd - gradient[index]).abs() < 1e-7 * fd.abs().max(1.0));
+        // A shared weight is one coordinate and a constant slot none: 16 declared weights (one
+        // read by no slot), 3 conventional.
+        assert_eq!(fixed_ids.len(), 3 + 16);
+        // Second order: the Hessian entry in (W1_0, ETA_CL) against a finite difference of the
+        // exact gradient along ETA_CL.
+        let w = fixed_ids.iter().position(|id| id.0 == "W1_0").unwrap();
+        let joint = plan.joint_second_order_individual_values(&eta).unwrap();
+        let gradient_at = |eta_cl: f64| {
+            plan.differentiated_individual_values(&[eta_cl, 0.0, 0.0])
+                .unwrap()
+                .clearance
+                .derivatives[w]
+        };
+        let fd = (gradient_at(eta[0] + h) - gradient_at(eta[0] - h)) / (2.0 * h);
+        let exact = joint.clearance.hessian[w][index];
+        assert!(
+            (fd - exact).abs() < 1e-7 * fd.abs().max(1.0),
+            "{fd} vs {exact}"
+        );
+    }
+
+    fn refusal(edit: impl FnOnce(&mut Value)) -> String {
+        let package = package(edit);
+        match load(&package).and_then(|p| p.scientific_model.compile().map(|_| ())) {
+            Ok(()) => panic!("the edited model compiled"),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    #[test]
+    fn malformed_networks_are_refused_by_name() {
+        fn layer(package: &mut Value, l: usize) -> &mut Value {
+            &mut package["scientific_model"]["networks"][0]["layers"][l]
+        }
+        type Edit = Box<dyn FnOnce(&mut Value)>;
+        let cases: Vec<(Edit, &str)> = vec![
+            (
+                Box::new(|p| layer(p, 0)["activation"] = json!("relu")),
+                "`relu` is refused",
+            ),
+            (
+                Box::new(|p| layer(p, 1)["kind"] = json!("dropout")),
+                "`dropout` layer",
+            ),
+            (
+                Box::new(|p| layer(p, 2)["kind"] = json!("batch_norm")),
+                "`batch_norm` layer",
+            ),
+            (
+                Box::new(|p| layer(p, 0)["weights"].as_array_mut().unwrap().truncate(5)),
+                "needs width * fan_in",
+            ),
+            (
+                Box::new(|p| layer(p, 0)["bias"].as_array_mut().unwrap().truncate(2)),
+                "bias slots or none",
+            ),
+            (
+                Box::new(|p| layer(p, 2)["skip_from"] = json!(1)),
+                "an identity skip needs equal",
+            ),
+            (
+                Box::new(|p| layer(p, 1)["skip_from"] = json!(2)),
+                "is not before it",
+            ),
+            (
+                Box::new(|p| layer(p, 0)["weights"][0] = json!({"parameter": "NOPE"})),
+                "unknown parameter `NOPE`",
+            ),
+            (
+                Box::new(|p| layer(p, 0)["weights"][0] = json!({"parameter": "V"})),
+                "must be structural, on the real domain and dimensionless",
+            ),
+            (
+                Box::new(|p| {
+                    p["scientific_model"]["networks"][0]["outputs"][0]["offset"] = json!(-1.0)
+                }),
+                "needs offset >= 0",
+            ),
+            (
+                Box::new(|p| {
+                    p["scientific_model"]["networks"][0]["inputs"][0]["scale"] = json!(0.0)
+                }),
+                "finite, nonzero scale",
+            ),
+            (
+                Box::new(|p| {
+                    p["scientific_model"]["individual_parameters"][0]["expression"]["args"][1]
+                        ["output"] = json!("OTHER")
+                }),
+                "reads output `OTHER`",
+            ),
+            (
+                Box::new(|p| {
+                    p["scientific_model"]["individual_parameters"][0]["expression"]["args"][1]
+                        ["inputs"]
+                        .as_array_mut()
+                        .unwrap()
+                        .pop();
+                }),
+                "binds 1 inputs, the network declares 2",
+            ),
+            (
+                Box::new(|p| {
+                    p["scientific_model"]["individual_parameters"][0]["expression"]["args"][1]
+                        ["network"] = json!("ELSEWHERE")
+                }),
+                "names `ELSEWHERE`, which the model does not declare",
+            ),
+            (
+                Box::new(|p| {
+                    let networks = p["scientific_model"]["networks"].as_array_mut().unwrap();
+                    networks.push(networks[0].clone());
+                }),
+                "is declared twice",
+            ),
+            (
+                // An input in a unit the bound expression does not have.
+                Box::new(|p| {
+                    p["scientific_model"]["networks"][0]["inputs"][0]["unit"] =
+                        json!({"symbol": "kg"})
+                }),
+                "",
+            ),
+        ];
+        for (edit, expected) in cases {
+            let message = refusal(edit);
+            assert!(
+                message.contains(expected),
+                "{message:?} does not name {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_model_without_networks_keeps_its_bytes_and_one_with_them_round_trips() {
+        let plain: Value = serde_json::from_str(FIXTURE).unwrap();
+        let loaded = load(&plain).unwrap();
+        let written = serde_json::to_value(&loaded).unwrap();
+        assert!(written["scientific_model"].get("networks").is_none());
+        let with = load(&package(|_| {})).unwrap();
+        let again = load(&serde_json::to_value(&with).unwrap()).unwrap();
+        assert_eq!(with, again);
+        assert_eq!(
+            with.semantic_hash().unwrap(),
+            again.semantic_hash().unwrap()
+        );
+        assert_ne!(
+            with.semantic_hash().unwrap(),
+            loaded.semantic_hash().unwrap()
+        );
+    }
+
+    #[test]
+    fn an_earlier_version_refuses_a_network() {
+        let mut old = package(|_| {});
+        old["schema_version"] = json!("mantra.model-package/v1alpha4");
+        let message = load(&old).unwrap_err().to_string();
+        assert!(message.contains("cannot declare networks"), "{message}");
+    }
+
+    #[test]
+    fn identical_calls_share_one_lowering_and_distinct_ones_do_not() {
+        let package = load(&package(|package| {
+            let call = package["scientific_model"]["individual_parameters"][0]["expression"]
+                ["args"][1]
+                .clone();
+            let mut other = call.clone();
+            other["inputs"][1] = json!({"op": "random_effect", "id": "ETA_V"});
+            package["scientific_model"]["individual_parameters"][1]["expression"] =
+                json!({"op": "multiply", "args": [{"op": "fixed", "id": "V"}, call, other]});
+        }))
+        .unwrap();
+        let plan = package.scientific_model.compile().unwrap();
+        assert_eq!(plan.networks.len(), 1);
+        assert_eq!(plan.networks[0].calls.len(), 2);
+        // `W2_4` is declared and read by no slot.
+        assert_eq!(plan.networks[0].parameters.len(), 15);
+        assert!(plan
+            .individual_parameter_definitions
+            .keys()
+            .any(is_synthetic));
+        assert!(!plan
+            .model
+            .individual_parameters
+            .iter()
+            .any(|p| is_synthetic(&p.id)));
+    }
+
+    #[test]
+    fn the_initialization_recipe_is_reproducible_bounded_and_recorded_by_digest() {
+        let loaded = load(&package(|_| {})).unwrap();
+        let network = &loaded.scientific_model.networks[0];
+        let a = initial_values(network, InitializationMethod::GlorotUniform, 17);
+        let b = initial_values(network, InitializationMethod::GlorotUniform, 17);
+        let c = initial_values(network, InitializationMethod::GlorotUniform, 18);
+        assert_eq!(initial_values_digest(&a), initial_values_digest(&b));
+        assert_ne!(initial_values_digest(&a), initial_values_digest(&c));
+        let widths = network.widths();
+        for value in &a {
+            if value.bias {
+                assert_eq!(value.value, 0.0);
+            } else {
+                let fan = (widths[value.layer] + widths[value.layer + 1]) as f64;
+                assert!(value.value.abs() < (6.0 / fan).sqrt());
+            }
+        }
+        // The constant slot of layer 2 is not drawn: 6 + 3 + 5 parameter slots + 2.
+        assert_eq!(a.len(), 6 + 3 + 6 - 1 + 2);
+        // Moments of a large layer: U(-a, a) has variance a^2 / 3 and N(0, s^2) variance s^2.
+        let wide = NetworkDeclaration {
+            layers: vec![NetworkLayer {
+                kind: LayerKind::Dense,
+                width: 400,
+                activation: Activation::Tanh,
+                weights: vec![WeightSlot::Parameter(SemanticId("W".into())); 400 * 2],
+                bias: Vec::new(),
+                skip_from: None,
+            }],
+            ..network.clone()
+        };
+        for (method, variance) in [
+            (InitializationMethod::GlorotUniform, 2.0 / 402.0),
+            (InitializationMethod::GlorotNormal, 2.0 / 402.0),
+        ] {
+            let draws = initial_values(&wide, method, 5);
+            let n = draws.len() as f64;
+            let mean = draws.iter().map(|d| d.value).sum::<f64>() / n;
+            let var = draws.iter().map(|d| (d.value - mean).powi(2)).sum::<f64>() / n;
+            assert!(
+                mean.abs() < 4.0 * (variance / n).sqrt(),
+                "{method:?} mean {mean}"
+            );
+            assert!(
+                (var / variance - 1.0).abs() < 0.1,
+                "{method:?} variance {var}"
+            );
+        }
+        // A recorded recipe must reproduce its digest.
+        let digest = initial_values_digest(&a);
+        let mut recorded = package(|package| {
+            package["scientific_model"]["networks"][0]["initialization"] =
+                json!({"method": "glorot_uniform", "seed": 17, "digest": digest});
+        });
+        assert!(load(&recorded).unwrap().scientific_model.compile().is_ok());
+        recorded["scientific_model"]["networks"][0]["initialization"]["seed"] = json!(19);
+        let message = load(&recorded)
+            .and_then(|p| p.scientific_model.compile().map(|_| ()))
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains("initialization digest"), "{message}");
+    }
+}

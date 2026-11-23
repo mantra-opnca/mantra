@@ -886,6 +886,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   likelihood travels on `Prediction::state` (`RecordState`: serialized amounts, never-serialized
   `CarriedState` duals), every derivative site evaluates the record's NLL in its own algebra
   (`mantra-engine`'s `state_likelihood.rs`), and its expected information is the Monte Carlo score metric.
+- Declarative feed-forward networks (#56, `docs/neural-networks.md`, `mantra-model`'s `networks.rs`):
+  `scientific_model.networks` declares inputs (unit and an explicit `(x - center) / scale`), dense
+  layers (`identity`/`tanh`/`expit`/`softplus`; `relu`, `dropout` and `batch_norm` refused by name;
+  row-major `width * fan_in` weights, optional bias, identity skips) and outputs (`identity` or
+  `positive`, then `offset + scale * h` in a declared unit); a slot is a structural, real-domain,
+  dimensionless parameter (one id in two slots is sharing) or a constant (frozen); a seeded Glorot
+  recipe is recorded with the digest of its draw. `{"op": "network", ...}` reads one named output.
+  Compilation lowers each distinct call first into synthetic `__network::` definitions of ordinary
+  scalar ops (`ExecutableModelPlan::networks` keeps the structure), so every evaluator and
+  derivative order is exact with no network-specific code; `mantra-reference`'s `networks.rs`
+  (plain loops and hand-written backpropagation) is the oracle. The scalable fitting route for
+  moderate networks is #103.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

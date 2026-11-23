@@ -325,6 +325,12 @@ pub const NODES: &[Node] = &[
             ("col", S),
         ],
     },
+    // A network call (issue #56): `network(EFF, [WT, AGE], EFFECT)`.
+    Node {
+        op: "network",
+        positional: &["network", "inputs", "output"],
+        fields: &[("network", S), ("inputs", Es), ("output", S)],
+    },
     Node {
         op: "select",
         positional: &[],
@@ -1992,6 +1998,14 @@ side=after, unit=h)",
         reads(
             "omega(IIV, ETA_CL, ETA_CL, form=variance)",
             json!({"op": "omega", "block": "IIV", "row": "ETA_CL", "col": "ETA_CL", "form": "variance"}),
+            None,
+        );
+        reads(
+            "CL * network(EFF, [V, (V - 20.0) / 5.0], EFFECT)",
+            json!({"op": "multiply", "args": [fixed("CL"), {"op": "network", "network": "EFF",
+                   "inputs": [fixed("V"), {"op": "divide", "numerator": {"op": "subtract",
+                   "left": fixed("V"), "right": constant(20.0)}, "denominator": constant(5.0)}],
+                   "output": "EFFECT"}]}),
             None,
         );
         reads(

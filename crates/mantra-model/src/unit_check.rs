@@ -319,6 +319,14 @@ impl Checker<'_> {
                 ));
                 Ty::Free
             }
+            // Lowered before the check runs, its units checked through the lowering's
+            // declared-unit constants (issue #56).
+            E::Network(call) => {
+                return Err(self.err(format!(
+                    "a call of network `{}` reached the unit check before it was lowered",
+                    call.network.0
+                )))
+            }
             E::Logsumexp { args } => {
                 for a in args {
                     let t = self.infer(a)?;

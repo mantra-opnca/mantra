@@ -203,6 +203,17 @@
         }
       ]
     },
+    "Activation": {
+      "description": "A layer's activation. `relu` is named so a model that declares one is refused by name.",
+      "enum": [
+        "identity",
+        "tanh",
+        "softplus",
+        "expit",
+        "relu"
+      ],
+      "type": "string"
+    },
     "AdministrationRoute": {
       "oneOf": [
         {
@@ -2718,6 +2729,35 @@
         },
         {
           "additionalProperties": false,
+          "description": "One output of a declared network (issue #56, [`networks`]): `network` names an entry of\nthe model's `networks`, `inputs` binds its inputs in order, `output` names the output read.\nLowered before every other pass into reads of synthetic definitions, so no evaluator,\nderivative or kernel sees it. Boxed for the reason `LinearAlgebra` is.",
+          "properties": {
+            "inputs": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "network": {
+              "type": "string"
+            },
+            "op": {
+              "const": "network",
+              "type": "string"
+            },
+            "output": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "network",
+            "inputs",
+            "output"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`, and — issue #187 — a declared covariate) and constants, never a\nparameter, so the condition cannot change under a parameter perturbation. Legal inside\nlikelihood expressions and individual-parameter expressions (issue #187, Stage 1); not yet\nlegal inside a `generic_ode` component's `derivatives` (issue #187, Stage 2).",
           "properties": {
             "cmp": {
@@ -4100,6 +4140,21 @@
         }
       ]
     },
+    "InitializationMethod": {
+      "description": "A recorded initialization recipe.",
+      "oneOf": [
+        {
+          "const": "glorot_uniform",
+          "description": "`U(-a, a)`, `a = sqrt(6 / (fan_in + fan_out))` (Glorot and Bengio 2010), each draw\n`a * (2 u - 1)`. A uniform `u` is `((w >> 11) + 0.5) / 2^53` for each little-endian 64-bit\nword `w` of `SHA-256(key || counter)`, four per block, with\n`key = \"MANTRA_NETWORK_INIT_V1\\0\" || seed || len(network id) || network id || layer`\n(integers as little-endian `u64`, the counter from 0).",
+          "type": "string"
+        },
+        {
+          "const": "glorot_normal",
+          "description": "`N(0, 2 / (fan_in + fan_out))` (Glorot and Bengio 2010), each draw\n`sqrt(2 / (fan_in + fan_out)) * (sqrt(-2 ln u1) * cos(2 pi u2))` from two uniforms, in\nthat association, so the recipe is reproducible to the bit.",
+          "type": "string"
+        }
+      ]
+    },
     "InputPort": {
       "additionalProperties": false,
       "description": "An input port: a covariate the model reads, named as a place a composition may connect a\nsignal (issue #34). Standalone, the model reads the covariate from the subject's data exactly\nas it would without the port, so a PD model fitted to observed concentrations means the same\nthing on its own; composed, a link replaces every read of the covariate with the linked\noutput. The unit is the port's contract: a link must deliver it, and the model's own unit check\ntakes the covariate in it.",
@@ -4281,6 +4336,15 @@
         "to"
       ],
       "type": "object"
+    },
+    "LayerKind": {
+      "description": "A layer's kind. Only `dense` executes; the others are named so a model that declares one is\nrefused by name.",
+      "enum": [
+        "dense",
+        "dropout",
+        "batch_norm"
+      ],
+      "type": "string"
     },
     "LinearAlgebraFunction": {
       "description": "Which matrix function an `Expression::LinearAlgebra` computes.",
@@ -6231,6 +6295,182 @@
         }
       ]
     },
+    "NetworkDeclaration": {
+      "additionalProperties": false,
+      "description": "One declared network.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "initialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NetworkInitialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the parameter weights' initial values were drawn, if they were drawn by the recipe."
+        },
+        "inputs": {
+          "description": "The ordered inputs a call binds positionally.",
+          "items": {
+            "$ref": "#/$defs/NetworkInput"
+          },
+          "type": "array"
+        },
+        "layers": {
+          "description": "The layers in order; the last one's width is the number of outputs. One layer with an\nidentity activation is a linear map (zero hidden layers).",
+          "items": {
+            "$ref": "#/$defs/NetworkLayer"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "description": "One entry per unit of the last layer, in order.",
+          "items": {
+            "$ref": "#/$defs/NetworkOutput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "inputs",
+        "layers",
+        "outputs"
+      ],
+      "type": "object"
+    },
+    "NetworkInitialization": {
+      "additionalProperties": false,
+      "description": "The recipe a network's parameter weights were drawn from: the method, the seed, and the\nSHA-256 of the drawn values ([`initial_values`]), which a fit's later estimates never change.\nBiases are drawn as zero.",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/InitializationMethod"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "method",
+        "seed",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "NetworkInput": {
+      "additionalProperties": false,
+      "description": "One network input: the network reads `(value - center) / scale`, a dimensionless coordinate;\n`center` and `scale` are in `unit`, which the bound expression must have.",
+      "properties": {
+        "center": {
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "center",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "NetworkLayer": {
+      "additionalProperties": false,
+      "description": "One dense layer.",
+      "properties": {
+        "activation": {
+          "$ref": "#/$defs/Activation"
+        },
+        "bias": {
+          "description": "`width` slots, or none for a layer without bias.",
+          "items": {
+            "$ref": "#/$defs/WeightSlot"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/LayerKind"
+        },
+        "skip_from": {
+          "description": "An identity skip added after the activation: `0` is the input coordinates, `l` the output\nof layer `l` (1-based, an earlier layer), of the same width.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "weights": {
+          "description": "`width * fan_in` slots, row-major: unit `j`'s weight on input `k` is `j * fan_in + k`.",
+          "items": {
+            "$ref": "#/$defs/WeightSlot"
+          },
+          "type": "array"
+        },
+        "width": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "width",
+        "activation",
+        "weights"
+      ],
+      "type": "object"
+    },
+    "NetworkOutput": {
+      "additionalProperties": false,
+      "description": "One network output: `offset + scale * transform(h)`, in `unit` (`offset` and `scale` are in\nit).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "offset": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "transform": {
+          "$ref": "#/$defs/OutputTransform"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "transform",
+        "scale"
+      ],
+      "type": "object"
+    },
     "ObservationLikelihood": {
       "oneOf": [
         {
@@ -7043,6 +7283,22 @@
         "expression"
       ],
       "type": "object"
+    },
+    "OutputTransform": {
+      "description": "How a raw output is transformed before its affine map.",
+      "oneOf": [
+        {
+          "enum": [
+            "identity"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "positive",
+          "description": "`log1p(exp(h))`, positive for every finite `h` it does not overflow on. With\n`offset >= 0` and `scale > 0` (both required) the output is positive.",
+          "type": "string"
+        }
+      ]
     },
     "ParallelAbsorptionPathway": {
       "oneOf": [
@@ -8613,6 +8869,13 @@
           },
           "type": "array"
         },
+        "networks": {
+          "description": "Declared feed-forward networks (issue #56, [`networks`], `docs/neural-networks.md`), read\nthrough `{\"op\": \"network\", ...}` calls and lowered before any other pass. Omitted by every\npackage without one, whose canonical form and semantic hash are unchanged; a reader that\npredates them refuses the field.",
+          "items": {
+            "$ref": "#/$defs/NetworkDeclaration"
+          },
+          "type": "array"
+        },
         "parameter_relations": {
           "description": "Declared relations between parameters (issue #98, [`parameter_relations`]): `same`,\n`factor` and the orderings `lt`/`le`/`gt`/`ge`. Omitted by every package without one,\nwhose canonical form and semantic hash are unchanged; a reader that predates them refuses\nthe field.",
           "items": {
@@ -9763,6 +10026,36 @@
         "substances"
       ],
       "type": "object"
+    },
+    "WeightSlot": {
+      "description": "A weight or bias slot: a population parameter, or a declared constant (a frozen weight).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "constant": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "constant"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "$id": "mantra.model-package/v1alpha5",

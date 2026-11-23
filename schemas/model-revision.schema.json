@@ -2651,6 +2651,35 @@
         },
         {
           "additionalProperties": false,
+          "description": "One output of a declared network (issue #56, [`networks`]): `network` names an entry of\nthe model's `networks`, `inputs` binds its inputs in order, `output` names the output read.\nLowered before every other pass into reads of synthetic definitions, so no evaluator,\nderivative or kernel sees it. Boxed for the reason `LinearAlgebra` is.",
+          "properties": {
+            "inputs": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "network": {
+              "type": "string"
+            },
+            "op": {
+              "const": "network",
+              "type": "string"
+            },
+            "output": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "network",
+            "inputs",
+            "output"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`, and — issue #187 — a declared covariate) and constants, never a\nparameter, so the condition cannot change under a parameter perturbation. Legal inside\nlikelihood expressions and individual-parameter expressions (issue #187, Stage 1); not yet\nlegal inside a `generic_ode` component's `derivatives` (issue #187, Stage 2).",
           "properties": {
             "cmp": {

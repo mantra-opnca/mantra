@@ -121,6 +121,9 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("ln_skew_normal_cdf", &[]),
     ("logsumexp", &[]),
     ("linear_algebra", &[]),
+    // A composed child refuses a `networks` section (issue #56), so a call names nothing a
+    // composition could namespace.
+    ("network", &[("network", Refused)]),
     ("select", &[]),
     ("condition", &[("covariate", Data)]),
     ("categorical_select", &[("covariate", Data)]),

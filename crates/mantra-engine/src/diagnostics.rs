@@ -2315,6 +2315,13 @@ fn collect_expression_ids(
                 collect_expression_ids(child, fixed, random);
             }
         }
+        // A network's inputs, not its weights: a weight is no individual parameter's typical
+        // value (issue #56).
+        Network(call) => {
+            for child in call.children() {
+                collect_expression_ids(child, fixed, random);
+            }
+        }
         Add { args } | Multiply { args } | Logsumexp { args } => {
             for a in args {
                 collect_expression_ids(a, fixed, random);
@@ -2868,6 +2875,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),
                 parameter: SemanticId("CL_i".into()),

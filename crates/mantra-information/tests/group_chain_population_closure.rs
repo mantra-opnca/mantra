@@ -28,6 +28,7 @@ fn two_tier_model() -> ExecutableModelPlan {
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        networks: Vec::new(),
         id: SemanticId("group-chain-population-closure-test".into()),
         parameters: vec![
             PopulationParameter {
@@ -275,6 +276,7 @@ fn single_tier_model() -> ExecutableModelPlan {
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        networks: Vec::new(),
         id: SemanticId("group-chain-population-closure-single-tier-test".into()),
         parameters: vec![
             PopulationParameter {

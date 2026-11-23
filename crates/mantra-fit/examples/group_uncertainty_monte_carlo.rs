@@ -67,6 +67,7 @@ fn group_model(
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        networks: Vec::new(),
         id: SemanticId("group-uncertainty-monte-carlo".into()),
         parameters: vec![
             PopulationParameter {

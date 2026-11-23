@@ -34,6 +34,7 @@ pub mod mbma;
 pub mod metric_contract;
 pub mod model_events;
 pub mod mu_reference;
+pub mod networks;
 pub mod parameter_relations;
 mod population_values;
 #[cfg(test)]
@@ -1003,6 +1004,14 @@ never evaluated as authored (issue #194)"
 
 /// A `conversion_factor` leaf reached an evaluator (issue #240): compilation lowers every one to
 /// its declared value first, so this is a caller evaluating an authored, uncompiled expression.
+fn network_not_lowered() -> MantraError {
+    MantraError::Validation(
+        "a `network` call is lowered to its synthetic definitions when the model compiles and is \
+never evaluated as authored (issue #56)"
+            .into(),
+    )
+}
+
 fn conversion_factor_not_lowered() -> MantraError {
     MantraError::Validation(
         "a `conversion_factor` is lowered to its declared value when the model compiles and is \
@@ -1596,6 +1605,11 @@ pub enum Expression {
     /// including `omega` cells, so conditional slopes `Sigma_xx^-1 Sigma_xy` are expressible.
     /// Boxed to keep `Expression` small.
     LinearAlgebra(Box<LinearAlgebra>),
+    /// One output of a declared network (issue #56, [`networks`]): `network` names an entry of
+    /// the model's `networks`, `inputs` binds its inputs in order, `output` names the output read.
+    /// Lowered before every other pass into reads of synthetic definitions, so no evaluator,
+    /// derivative or kernel sees it. Boxed for the reason `LinearAlgebra` is.
+    Network(Box<networks::NetworkCall>),
     /// Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided
     /// on plain values, so it is not differentiated: only the chosen branch contributes derivatives.
     /// That is exact — not a subgradient convention — because `lhs` and `rhs` may only read data
@@ -3109,6 +3123,12 @@ pub struct ScientificModel {
     /// one, whose canonical form and semantic hash are unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub model_event_registers: Vec<model_events::ModelEventRegister>,
+    /// Declared feed-forward networks (issue #56, [`networks`], `docs/neural-networks.md`), read
+    /// through `{"op": "network", ...}` calls and lowered before any other pass. Omitted by every
+    /// package without one, whose canonical form and semantic hash are unchanged; a reader that
+    /// predates them refuses the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<networks::NetworkDeclaration>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -5924,6 +5944,9 @@ pub struct PlanBody {
     pub frem: Option<frem::CompiledFremBlock>,
     /// A FREM plan's compiled trajectories (issue #212, Stage 2); empty for every other plan.
     pub frem_trajectories: Vec<frem_trajectory::CompiledFremTrajectory>,
+    /// What the lowering of the model's networks produced (issue #56), in declaration order;
+    /// empty for every model without one.
+    pub networks: Vec<networks::CompiledNetwork>,
 }
 
 /// What one subject, or one evaluation pass within a subject, binds on a compiled plan: values
@@ -14419,6 +14442,7 @@ parameters they reference"
                     .into(),
             ));
         }
+        Expression::Network(_) => return Err(network_not_lowered()),
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
         Expression::ModelEventReached { .. } => return Err(model_event_reached_not_lowered()),
         Expression::Constant { value } => push!(TapeOp::Constant(*value)),
@@ -15280,6 +15304,7 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .collect::<Result<Vec<T>>>()?;
             la.apply(&matrix, &vector)?
         }
+        Expression::Network(_) => return Err(network_not_lowered()),
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
         Expression::ModelEventReached { .. } => return Err(model_event_reached_not_lowered()),
         Expression::Constant { value } => T::constant(*value, dimension),
@@ -15813,6 +15838,7 @@ fn evaluate_expression(
             }
             la.apply(&matrix, &vector)?.value()
         }
+        Expression::Network(_) => return Err(network_not_lowered()),
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
         Expression::ModelEventReached { .. } => return Err(model_event_reached_not_lowered()),
         Expression::Constant { value } => *value,
@@ -18226,16 +18252,26 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
     }
 
     fn compile_with_covariances_written_out(&self) -> Result<ExecutableModelPlan> {
+        // Network calls (issue #56) are lowered before anything else, to reads of synthetic
+        // definitions built from the grammar's scalar operations, so no pass below sees one.
+        let lowered_networks;
+        let (source, compiled_networks) = if networks::has_networks(self)? {
+            let (model, compiled) = networks::lower_networks(self)?;
+            lowered_networks = model;
+            (&lowered_networks, compiled)
+        } else {
+            (self, Vec::new())
+        };
         // `omega`/`sigma` leaves (issue #97) are checked against the authored model before `sigma`
         // desugars away.
-        validate_omega_sigma_leaves(self)?;
+        validate_omega_sigma_leaves(source)?;
         // Parameter relations (issue #98) are resolved against the authored model, every rule and
         // the stored values checked before any pass sees a dependent.
-        let relations = parameter_relations::resolve_parameter_relations(self)?;
-        parameter_relations::check_relation_reads(self, &relations)?;
+        let relations = parameter_relations::resolve_parameter_relations(source)?;
+        parameter_relations::check_relation_reads(source, &relations)?;
         // The FREM split (issue #212) reduces the subject block to the response effects before
         // any other pass sees it: nothing downstream reads a covariate coordinate as an effect.
-        let (frem_split, frem_block) = self.desugar_frem()?;
+        let (frem_split, frem_block) = source.desugar_frem()?;
         // `gauss_hermite_cohort` desugars into `population_mixture` first, since it emits
         // `MixtureSelect` nodes the very next pass eliminates (issue #175).
         let desugared_gauss_hermite_cohort = frem_split.desugar_gauss_hermite_cohort()?;
@@ -18296,6 +18332,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
             &parameter_relations::relation_dependents(self),
         );
         plan.parameter_relations = relations;
+        plan.networks = compiled_networks;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
@@ -20196,6 +20233,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             // Set by `compile()` from the authored model's FREM split.
             frem: None,
             frem_trajectories: Vec::new(),
+            networks: Vec::new(),
         });
         plan.self_check_at_eta_zero()?;
         Ok(plan)
@@ -21181,6 +21219,7 @@ another declaration — each random effect has at most one declared transform",
 fn contains_transformed_random_effect(expression: &Expression) -> bool {
     match expression {
         Expression::LinearAlgebra(la) => la.children().any(contains_transformed_random_effect),
+        Expression::Network(call) => call.children().any(contains_transformed_random_effect),
         Expression::TransformedRandomEffect { .. } => true,
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
@@ -21408,6 +21447,9 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
     Ok(match expression {
         Expression::LinearAlgebra(la) => {
             Expression::LinearAlgebra(Box::new(la.try_map(desugar_condition_expression)?))
+        }
+        Expression::Network(call) => {
+            Expression::Network(Box::new(call.try_map(desugar_condition_expression)?))
         }
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
@@ -21874,6 +21916,9 @@ fn resolve_categorical_selects(
         Expression::LinearAlgebra(la) => Expression::LinearAlgebra(Box::new(
             la.try_map(|child| resolve_categorical_selects(child, categorical))?,
         )),
+        Expression::Network(call) => Expression::Network(Box::new(
+            call.try_map(|child| resolve_categorical_selects(child, categorical))?,
+        )),
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
         | Expression::ModelEventReached { .. }
@@ -22191,6 +22236,10 @@ fn mask_transformed_random_effects(
             la.try_map(|child| Ok(mask_transformed_random_effects(child, masked_effects)))
                 .expect("infallible"),
         )),
+        Expression::Network(call) => Expression::Network(Box::new(
+            call.try_map(|child| Ok(mask_transformed_random_effects(child, masked_effects)))
+                .expect("infallible"),
+        )),
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
         | Expression::ModelEventReached { .. }
@@ -22481,6 +22530,11 @@ fn substitute_random_effect_transforms(
                 substitute_random_effect_transforms(child, substitutions);
             }
         }
+        Expression::Network(call) => {
+            for child in call.inputs.iter_mut() {
+                substitute_random_effect_transforms(child, substitutions);
+            }
+        }
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
         | Expression::ModelEventReached { .. }
@@ -22651,6 +22705,11 @@ fn substitute_fixed_parameters(
     match expression {
         Expression::LinearAlgebra(la) => {
             for child in la.matrix.iter_mut().chain(la.vector.iter_mut()) {
+                substitute_fixed_parameters(child, substitutions);
+            }
+        }
+        Expression::Network(call) => {
+            for child in call.inputs.iter_mut() {
                 substitute_fixed_parameters(child, substitutions);
             }
         }
@@ -23854,6 +23913,8 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
         Expression::LinearAlgebra(la) => la.children().all(expression_reads_only_data),
+        // A network reads its weights, which are parameters (issue #56).
+        Expression::Network(_) => false,
         Expression::Constant { .. }
         | Expression::ConversionFactor { .. }
         | Expression::ModelEventReached { .. }
@@ -24019,6 +24080,7 @@ fn visit_expression_references(
             }
             Ok(())
         }
+        Expression::Network(_) => Err(network_not_lowered()),
         Expression::ConversionFactor { .. } => Ok(()),
         Expression::ModelEventReached { .. } => Ok(()),
         Expression::Constant { value } if value.is_finite() => Ok(()),
@@ -28465,6 +28527,11 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
 release or transit absorption in mammillary_linear (issue #171)"
                 )));
             }
+            if !package.scientific_model.networks.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "{from_schema} packages cannot declare networks (issue #56)"
+                )));
+            }
             package.validate()?;
             Ok(ModelLoadResult {
                 package,
@@ -28641,6 +28708,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31350,6 +31418,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -31537,6 +31606,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -32439,6 +32509,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -32672,6 +32743,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -35273,6 +35345,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -39269,6 +39342,7 @@ but the order-{} entry is {}",
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -40137,6 +40211,7 @@ but the order-{} entry is {}",
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -40513,6 +40588,14 @@ but the order-{} entry is {}",
             }),
         ));
         out.push((
+            "network".into(),
+            Holder::Plain,
+            Box::new(|leaf| {
+                serde_json::json!({"op": "network", "network": "N", "inputs": [leaf],
+                                   "output": "OUT"})
+            }),
+        ));
+        out.push((
             "linear_algebra".into(),
             Holder::Plain,
             Box::new(|leaf| {
@@ -40830,9 +40913,11 @@ but the order-{} entry is {}",
                 }
                 Holder::Plain | Holder::SelectOperand => {
                     let transformed = name == "transformed_random_effect";
+                    // A network reads its weights, which are parameters, whatever its inputs.
+                    let network = name == "network";
                     assert_eq!(
                         expression_reads_only_data(&wrapped(&wrap, &data)),
-                        !transformed,
+                        !transformed && !network,
                         "{name}: data under the operator"
                     );
                     assert!(
@@ -40931,6 +41016,11 @@ but the order-{} entry is {}",
             id: SemanticId("KNOWN".into()),
         };
         for (name, holder, wrap) in operator_wrappers() {
+            // The walk runs on the compiled model, after a network call is lowered (issue #56);
+            // reaching one is the not-lowered error, whatever its inputs.
+            if name == "network" {
+                continue;
+            }
             let walk = |leaf: &Expression| {
                 visit_expression_references(
                     &wrapped(&wrap, leaf),

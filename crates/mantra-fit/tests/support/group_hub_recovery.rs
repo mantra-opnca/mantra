@@ -269,6 +269,7 @@ fn individual_model(
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        networks: Vec::new(),
         id: SemanticId("group-hub-individual-recovery".into()),
         parameters: vec![
             PopulationParameter {

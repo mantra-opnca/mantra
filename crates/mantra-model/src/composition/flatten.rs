@@ -164,6 +164,9 @@ fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     if !model.model_events.is_empty() {
         return Err(refuse(namespace, "model_events (issue #194)"));
     }
+    if !model.networks.is_empty() {
+        return Err(refuse(namespace, "networks (issue #56)"));
+    }
     if model.population_mixture.is_some() {
         return Err(refuse(namespace, "a population mixture"));
     }
@@ -1492,6 +1495,7 @@ pub fn flatten(
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        networks: Vec::new(),
     };
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),

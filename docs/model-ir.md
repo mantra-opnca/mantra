@@ -25,7 +25,8 @@ stages 8a/8e; see below for why they propagate derivatives differently from ever
 here — the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the
 maximum subtracted so it cannot overflow, with softmax derivatives), `select` (see below) and
 `linear_algebra` (scalar functions of a matrix of expressions: `solve`, `det`, `inverse_entry`,
-`quad_form`; see "Linear algebra" below);
+`quad_form`; see "Linear algebra" below); `network` (one output of a declared feed-forward network,
+issue #56; see "Networks" below);
 `box_cox` (issue #110's
 random-effect-transform primitive — see below; never authored directly, produced only
 by desugaring a `random_effect_transforms` declaration); and a `state` reference to a
@@ -2394,6 +2395,27 @@ each entry and leaves the result's unit unconstrained with a note, since a covar
 mixes units `u_i u_j` and no single rule is sound. The PharmPy adapter rejects the operator
 explicitly rather than translating it lossily. The independent reference evaluator computes the
 same functions by cofactor expansion and Cramer's rule, not by elimination.
+
+## Networks (issue #56)
+
+`scientific_model.networks` declares feed-forward networks, and
+`{"op": "network", "network": ID, "inputs": [...], "output": OUT}` reads one named output of one,
+its inputs bound in declaration order. `docs/neural-networks.md` is the contract; in short:
+
+| field | meaning |
+|---|---|
+| `inputs[]` | `id`, `unit`, `center`, `scale`: the network reads `(value - center) / scale`, dimensionless; `center` and `scale` are in `unit`, which the bound expression must have |
+| `layers[]` | `kind` (`dense`; `dropout` and `batch_norm` refused by name), `width`, `activation` (`identity`, `tanh`, `expit`, `softplus`; `relu` refused by name), `weights` (`width * fan_in` slots, row-major), `bias` (`width` slots or absent), `skip_from` (an identity skip after the activation from the inputs, 0, or an earlier layer of equal width) |
+| `outputs[]` | one per unit of the last layer: `id`, `unit`, `transform` (`identity` or `positive`, `log1p(exp(h))` with `offset >= 0` and `scale > 0`), `offset`, `scale`, giving `offset + scale * transform(h)` in `unit` |
+| `initialization` | optional `{method: glorot_uniform or glorot_normal, seed, digest}`: the recipe the parameter weights were drawn from and the SHA-256 of the draw, re-drawn and checked at compile |
+
+A weight or bias slot is `{"parameter": id}`, a structural, real-domain, dimensionless population
+parameter (one id in two slots is one shared coordinate), or `{"constant": value}`, a frozen weight.
+Compilation lowers each distinct call, before every other pass, into synthetic definitions
+(`__network::...`) built from the grammar's scalar operations, so every evaluator, derivative order
+and kernel reads a network with no network-specific code, and the unit check sees the declared-unit
+constants. The field is omitted by every package without networks, whose canonical form and semantic
+hash are unchanged; a `v1alpha3`/`v1alpha4` package and a composed child refuse it by name.
 
 ## Units (issue #71)
 
