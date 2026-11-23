@@ -58,10 +58,13 @@ The roadmap is tiered G0 → G1 → G2 → G3/X, defined in section 6.1 of
   Bayesian design criteria, compositional model-space evidence, population-aware
   IIV/IOV proposals, simulation verification, established-tool comparisons.
 - **G3** — broader hierarchical geometry: BLQ/IOV information,
-  importance-based metric audits, stochastic/Louis information.
-- **X** — exploratory research (variational geometry, neural components,
-  discrete/TTE geometry, nonparametric manifolds, accelerator backends), never
-  presented as G1/G2/G3 evidence.
+  importance-based metric audits, stochastic/Louis information, and bounded
+  declarative neural covariate/structural/ODE components with one validated
+  scalable `LaplaceContinuous` fitting route for their tested envelope (#56/#103,
+  reclassified from X on 2026-11-18).
+- **X** — exploratory research (variational geometry, neural-scale inference
+  beyond the G3 envelope, discrete/TTE geometry, nonparametric manifolds,
+  accelerator backends), never presented as G1/G2/G3 evidence.
 
 Every issue is expected to carry one `gen:G0`/`gen:G1`/`gen:G2`/`gen:G3`/
 `gen:X` label, or `roadmap:unscheduled` for work explicitly outside this tier

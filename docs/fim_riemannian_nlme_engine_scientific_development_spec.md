@@ -770,7 +770,7 @@ The subject evaluator is a pure, cache-aware scientific kernel. Estimators orche
 | `*-cli` | Batch execution and run-bundle creation |
 | `*-r` | R bindings and ergonomic objects |
 | `*-interop` | Bidirectional converters, capability negotiation, source maps, translation certificates |
-| `*-research` | VEM, neural components, alternative geometries, and other uncalibrated methods |
+| `*-research` | VEM, neural-scale inference beyond the G3 envelope, alternative geometries, and other uncalibrated methods |
 
 The prefix should be chosen after the repository name is settled. Research features should not become dependencies of the core estimation path.
 
@@ -809,8 +809,8 @@ Bitwise identity across hardware is not always practical. The claim should inste
 - **G0 — Portable geometric numerical kernel:** canonical model package, data bindings, model/event simulation, sensitivities, likelihood, information operators, manifold primitives, and analytical fixtures.
 - **G1 — Population geometry and commutability release:** continuous-data Laplace/FOCE-style objective; multiple continuous endpoints/analytes (#46; reclassified from G3 — the matrix row below is required at G1); first bidirectional adapter; expected/observed metrics; natural-gradient and Riemannian optimization; eigenspectrum, curvature, and initialization analyses; CLI/R and calibration bundle.
 - **G2 — Design and screening release:** ordered-time/group design, robust/Bayesian criteria, compositional model-space evidence, population-aware IIV proposals, simulation verification, and established-tool comparisons.
-- **G3 — Broader hierarchical geometry:** BLQ/IOV information, importance-based metric audits, stochastic/Louis information, and higher-dimensional or approximate metrics.
-- **X — Exploratory research:** variational geometry, neural components, discrete/TTE geometry, nonparametric manifolds, and accelerator backends.
+- **G3 — Broader hierarchical geometry:** BLQ/IOV information, importance-based metric audits, stochastic/Louis information, higher-dimensional or approximate metrics, and bounded declarative neural covariate/structural/ODE components with one validated scalable `LaplaceContinuous` fitting route for their tested envelope (#56/#103; reclassified from X on 2026-11-18).
+- **X — Exploratory research:** variational geometry, neural-scale inference beyond the G3 envelope (general variational inference, $10^4$–$10^5+$ weights, amortized inference; #55/#58/#177), discrete/TTE geometry, nonparametric manifolds, and accelerator backends.
 
 These are research-capability tiers, not claims of parity with general-purpose NLME packages.
 
@@ -859,7 +859,8 @@ These are research-capability tiers, not claims of parity with general-purpose N
 | Binary/ordinal/count/TTE geometry | registry design |  |  | X |
 | DAE/DDE/SDE models | adapter design |  |  | X |
 | VEM/full-Bayes variational geometry |  |  |  | X |
-| Neural ODE/covariate geometry |  |  |  | X |
+| Neural covariate/structural/ODE components (#56/#103) |  |  |  | targeted (G3) |
+| Neural-scale inference beyond the G3 envelope |  |  |  | X |
 
 “Targeted” means the architecture and fixtures exist, but release support depends on calibration gates.
 
@@ -1406,10 +1407,11 @@ Known-model and deliberately ambiguous simulations quantify exact recovery, over
 - Importance sampling/quadrature audits of Laplace-pullback metrics.
 - Optional SAEM/Louis information reference implementation.
 - Missingness/dropout sensitivity scenarios where scientifically defined.
+- Declarative feed-forward neural components in direct expressions and `generic_ode` right-hand sides (#56), fitted under `LaplaceContinuous` by one validated scalable derivative/optimizer route for a stated tested envelope (#103).
 
 **Gate**
 
-Metric approximations and information loss under censoring, sparsity, IOV, and multiple endpoints are calibrated against simulation or higher-fidelity references. Approximation error is surfaced in the geometric report.
+Metric approximations and information loss under censoring, sparsity, IOV, and multiple endpoints are calibrated against simulation or higher-fidelity references. Approximation error is surfaced in the geometric report. The neural route agrees with the exact small-network `LaplaceContinuous` objective and gradient within predeclared tolerances and shows a predeclared memory or wall-time benefit at a moderate tier; requests outside the tested envelope are refused by the missing capability.
 
 ### Phase 9 — Exploratory geometric extensions
 
@@ -1417,7 +1419,7 @@ Metric approximations and information loss under censoring, sparsity, IOV, and m
 
 - Mean-field and structured-covariance VEM.
 - Variational natural gradients and posterior-manifold diagnostics.
-- Optional neural covariate or structural components.
+- Neural-scale extensions beyond the G3 envelope (variational, amortized, or $10^4$–$10^5+$-weight inference).
 - Discrete/count/TTE information geometry.
 - Large-model matrix-free, low-rank, and accelerator metrics.
 - Accuracy-runtime frontier against importance, stochastic, or Bayesian references.
