@@ -73,7 +73,7 @@ pub(crate) fn gradient_realization(
     Ok(Some(match backend {
         LaplaceGradientBackend::ImplicitAdjoint => match plan.network_reduction()? {
             Ok(_) => GradientRealization::NetworkReverse,
-            Err(_) => GradientRealization::ForwardJet,
+            Err(_) => GradientRealization::NetworkForward,
         },
         LaplaceGradientBackend::FullImplicitClosure | LaplaceGradientBackend::Auto => {
             GradientRealization::FullClosure

@@ -1,6 +1,8 @@
 //! Single-allocation tensor storage for [`crate::HigherOrderDual`]'s order-2/3/4 derivative
-//! tensors. Order two remains dense (preserving row-slice indexing); orders three and four store
-//! only canonical non-decreasing multi-indices because exact mixed derivatives are symmetric.
+//! tensors. Order two stores both halves (preserving row-slice indexing; a theta-linear tensor,
+//! issue #103, drops the theta-by-theta block and keeps row slices for its eta rows only); orders
+//! three and four store only canonical non-decreasing multi-indices because exact mixed
+//! derivatives are symmetric.
 //! This replaces nested `Vec<Vec<...>>` (which allocates once per row at every
 //! nesting level — O(dimension^3) separate heap allocations for a single tensor) with one flat
 //! `Vec<f64>` per tensor, indexed by a manually-computed row-major stride offset. See issue #94
@@ -30,10 +32,40 @@ use std::rc::Rc;
 
 use crate::lanes::{LaneMask, LaneScalar};
 
-#[derive(Debug, Clone, PartialEq)]
+/// A symmetric order-2 tensor, both halves stored. Dense unless built theta-linear (issue #103):
+/// then the leading `theta` rows keep only their eta columns (`theta..dim`), every slot with two
+/// theta-typed indices is dropped, and an eta row stays a full `dim`-long row. A dense tensor is
+/// the `theta = 0` instance of the same layout, laid out as it always was.
+#[derive(Clone, PartialEq)]
 pub struct Tensor2<S = f64> {
     data: Vec<S>,
     dim: usize,
+    theta: usize,
+}
+
+/// A dense tensor prints as it always has (its fields before issue #103 added `theta`), so
+/// output recorded from one, such as a golden digest of a `Debug` rendering, is unchanged.
+impl<S: std::fmt::Debug> std::fmt::Debug for Tensor2<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut out = f.debug_struct("Tensor2");
+        out.field("data", &self.data).field("dim", &self.dim);
+        if self.theta != 0 {
+            out.field("theta", &self.theta);
+        }
+        out.finish()
+    }
+}
+
+/// Where entry `(i, j)` of a `dim`-dimensional order-2 tensor whose leading `theta` rows are short
+/// is stored, or `None` when both indices are theta-typed and the slot is dropped (`theta = 0` is
+/// the dense row-major layout).
+#[inline]
+pub fn tensor2_offset(i: usize, j: usize, dim: usize, theta: usize) -> Option<usize> {
+    if i < theta {
+        (j >= theta).then(|| i * (dim - theta) + (j - theta))
+    } else {
+        Some(theta * (dim - theta) + (i - theta) * dim + j)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -246,6 +278,11 @@ impl Grading {
     /// widening never turns a theta-typed index into an eta-typed one or vice versa, only shifts
     /// its position, and an occasion-block layout is already defined relative to `theta_count`, so
     /// re-tagging it alone re-anchors the whole layout correctly too.
+    /// How many leading coordinates are theta-typed.
+    pub fn theta_count(&self) -> usize {
+        self.theta_count
+    }
+
     pub fn with_theta_count(self, theta_count: usize) -> Self {
         Grading {
             theta_count,
@@ -564,11 +601,21 @@ pub fn slot_offset(slot: Slot) -> usize {
 /// operand whose `d3`/`d4` tensors carry `grading3`/`grading4` and whose coordinate dimension
 /// is `dim`. This is exactly the location `HigherOrderDual`'s own indexing resolves, computed
 /// once so a plan can replay it.
-fn operand_slot(sorted: &[usize], dim: usize, grading3: Grading, grading4: Grading) -> Slot {
+fn operand_slot(
+    sorted: &[usize],
+    dim: usize,
+    theta2: usize,
+    grading3: Grading,
+    grading4: Grading,
+) -> Slot {
     match sorted.len() {
         0 => pack_slot(0, 0),
         1 => pack_slot(1, sorted[0]),
-        2 => pack_slot(2, sorted[0] * dim + sorted[1]),
+        2 => pack_slot(
+            2,
+            tensor2_offset(sorted[0], sorted[1], dim, theta2)
+                .expect("a retained index's sub-pairs are retained"),
+        ),
         3 => pack_slot(3, grading3.offset(sorted, dim)),
         4 => pack_slot(4, grading4.offset(sorted, dim)),
         _ => unreachable!("HigherOrderDual only supports orders 0..=4"),
@@ -583,6 +630,9 @@ fn operand_slot(sorted: &[usize], dim: usize, grading3: Grading, grading4: Gradi
 pub struct LeibnizPlanKey {
     pub dim: usize,
     pub order: usize,
+    /// The operands' `d2` short-row counts (`Tensor2::theta`, 0 when dense).
+    pub f2: usize,
+    pub g2: usize,
     pub f3: Grading,
     pub f4: Grading,
     pub g3: Grading,
@@ -641,8 +691,8 @@ impl LeibnizPlan {
                     }
                 }
                 terms.push((
-                    operand_slot(&f_idx[..f_len], key.dim, key.f3, key.f4),
-                    operand_slot(&g_idx[..g_len], key.dim, key.g3, key.g4),
+                    operand_slot(&f_idx[..f_len], key.dim, key.f2, key.f3, key.f4),
+                    operand_slot(&g_idx[..g_len], key.dim, key.g2, key.g3, key.g4),
                 ));
             }
         }
@@ -860,12 +910,79 @@ impl<S: LaneScalar> Tensor2<S> {
         Tensor2 {
             data: vec![S::splat(0.0); dim * dim],
             dim,
+            theta: 0,
+        }
+    }
+
+    /// An all-zero tensor whose leading `theta` rows are short (`theta = 0` is [`Self::zeros`]).
+    pub fn zeros_theta_linear(dim: usize, theta: usize) -> Self {
+        assert!(theta <= dim, "more theta-typed rows than coordinates");
+        Tensor2 {
+            data: vec![S::splat(0.0); dim * dim - theta * theta],
+            dim,
+            theta,
         }
     }
 
     pub fn from_flat(data: Vec<S>, dim: usize) -> Self {
-        debug_assert_eq!(data.len(), dim * dim, "Tensor2::from_flat length mismatch");
-        Tensor2 { data, dim }
+        Self::from_flat_theta_linear(data, dim, 0)
+    }
+
+    /// [`Self::from_flat`] for a tensor whose leading `theta` rows are short.
+    pub fn from_flat_theta_linear(data: Vec<S>, dim: usize, theta: usize) -> Self {
+        debug_assert_eq!(
+            data.len(),
+            dim * dim - theta * theta,
+            "Tensor2::from_flat length mismatch"
+        );
+        Tensor2 { data, dim, theta }
+    }
+
+    /// How many leading rows are short (0 for a dense tensor).
+    pub fn theta(&self) -> usize {
+        self.theta
+    }
+
+    /// Whether every slot is stored.
+    pub fn is_dense(&self) -> bool {
+        self.theta == 0
+    }
+
+    /// Whether entry `(i, j)` is stored.
+    #[inline]
+    pub fn retains(&self, i: usize, j: usize) -> bool {
+        i >= self.theta || j >= self.theta
+    }
+
+    /// The first column `j >= i` row `i` stores: a short row starts at its eta columns.
+    #[inline]
+    pub fn first_column_from(&self, i: usize) -> usize {
+        if i < self.theta {
+            self.theta.max(i)
+        } else {
+            i
+        }
+    }
+
+    /// Entry `(i, j)`, zero where the slot is dropped.
+    #[inline]
+    pub fn get(&self, i: usize, j: usize) -> S {
+        match tensor2_offset(i, j, self.dim, self.theta) {
+            Some(offset) => self.data[offset],
+            None => S::splat(0.0),
+        }
+    }
+
+    /// Writes `value` at `(i, j)` and `(j, i)`. Panics where the slot is dropped.
+    #[inline]
+    pub fn set_symmetric(&mut self, i: usize, j: usize, value: S) {
+        let at = |a, b| {
+            tensor2_offset(a, b, self.dim, self.theta)
+                .expect("a theta-linear Tensor2 drops every slot with two theta-typed indices")
+        };
+        let (ij, ji) = (at(i, j), at(j, i));
+        self.data[ij] = value;
+        self.data[ji] = value;
     }
 
     /// Every entry is finite, in every lane.
@@ -885,11 +1002,43 @@ impl<S: LaneScalar> Tensor2<S> {
     /// Overwrites this tensor with `other`'s entries when both have the same shape, reusing this
     /// tensor's storage; returns `false` (leaving `self` untouched) otherwise.
     pub fn copy_from_same_shape(&mut self, other: &Self) -> bool {
-        if self.dim != other.dim {
+        if self.dim != other.dim || self.theta != other.theta {
             return false;
         }
         self.data.copy_from_slice(&other.data);
         true
+    }
+
+    /// `self <- op(self, other)` at every slot the `result` layout (`theta` short rows) stores.
+    /// Two tensors of one layout are zipped slot for slot; a dense literal meeting a theta-linear
+    /// tensor holds zeros at the dropped slots by construction, which are dropped.
+    pub fn combine_with(&mut self, other: &Self, result: usize, op: impl Fn(S, S) -> S) {
+        debug_assert_eq!(self.dim, other.dim);
+        if self.theta == other.theta {
+            for (left, right) in self.data.iter_mut().zip(&other.data) {
+                *left = op(*left, *right);
+            }
+            return;
+        }
+        let dim = self.dim;
+        let mut out = Tensor2::zeros_theta_linear(dim, result);
+        for i in 0..dim {
+            for j in out.first_row_column(i)..dim {
+                let at = tensor2_offset(i, j, dim, result).expect("a stored slot");
+                out.data[at] = op(self.get(i, j), other.get(i, j));
+            }
+        }
+        *self = out;
+    }
+
+    /// The first column row `i` stores.
+    #[inline]
+    fn first_row_column(&self, i: usize) -> usize {
+        if i < self.theta {
+            self.theta
+        } else {
+            0
+        }
     }
 
     pub fn as_flat_slice(&self) -> &[S] {
@@ -901,17 +1050,30 @@ impl<S: LaneScalar> Tensor2<S> {
     }
 }
 
+/// Row `i`, every column, of a dense tensor or an eta row of a theta-linear one. A theta-typed
+/// row of a theta-linear tensor is not a full row: it panics, and its entries are read with
+/// [`Tensor2::get`].
 impl<S> Index<usize> for Tensor2<S> {
     type Output = [S];
 
     fn index(&self, i: usize) -> &[S] {
-        &self.data[i * self.dim..(i + 1) * self.dim]
+        assert!(
+            i >= self.theta,
+            "row {i} of a theta-linear Tensor2 holds only its eta columns; read it with `get`"
+        );
+        let start = self.theta * (self.dim - self.theta) + (i - self.theta) * self.dim;
+        &self.data[start..start + self.dim]
     }
 }
 
 impl<S> IndexMut<usize> for Tensor2<S> {
     fn index_mut(&mut self, i: usize) -> &mut [S] {
-        &mut self.data[i * self.dim..(i + 1) * self.dim]
+        assert!(
+            i >= self.theta,
+            "row {i} of a theta-linear Tensor2 holds only its eta columns; write it with `set_symmetric`"
+        );
+        let start = self.theta * (self.dim - self.theta) + (i - self.theta) * self.dim;
+        &mut self.data[start..start + self.dim]
     }
 }
 

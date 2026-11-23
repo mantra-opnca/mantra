@@ -24,6 +24,7 @@ mod higher_order_dual;
 pub mod lanes;
 pub mod linalg;
 mod mammillary_backend;
+mod network_fusion;
 pub mod scale_separation;
 pub mod weighted_chi_square;
 pub use mammillary_backend::{
@@ -94,7 +95,8 @@ pub fn log_standard_normal_cdf_with_mills(z: f64) -> (f64, f64) {
     special_functions::ln_ndtr_with_mills(z)
 }
 pub use flat_square::FlatSquare;
-pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
+pub use higher_order_dual::{with_theta_linear_literals, GradingPolicy, HigherOrderDual};
+pub use network_fusion::NetworkFusion;
 pub use tensor::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,
     Tensor4,
@@ -11615,6 +11617,107 @@ matrix_exponential_values family instead (see issue #37)"
                 state,
             },
             scratch,
+            &mut run_every_op,
+        )
+    }
+
+    /// [`Self::ode_tape_forward`] with every network call lowered into the tape evaluated in one
+    /// step where its weights are theta-linear third-order jets (issue #103, `network_fusion`):
+    /// the call's units are not walked, and its outputs are the chain rule through the network,
+    /// `O(p)` per call where the walk is `O(p^2)`. `fusion` holds what one solve decided about its
+    /// calls and is reused across that solve's right-hand sides. On any other carrier, a call
+    /// whose weights are not plain seeded coordinates, or a tape with no call, this is
+    /// [`Self::ode_tape_forward`] exactly.
+    pub fn ode_tape_forward_fused<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+        scratch: &mut Vec<T>,
+        fusion: &mut NetworkFusion,
+    ) -> Result<()> {
+        let kernel = match &self.kernel {
+            CompiledComponent::GenericOde(kernel) if !kernel.tape.network_calls.is_empty() => {
+                kernel
+            }
+            _ => return self.ode_tape_forward(fixed, random, state, scratch),
+        };
+        let tape = &kernel.tape;
+        let dimension = fixed
+            .values()
+            .next()
+            .or_else(|| random.values().next())
+            .or_else(|| state.values().next())
+            .map_or(0, |value| value.dimension());
+        let op_count = tape.ops.len();
+        if scratch.len() != op_count {
+            // Placeholders: an op that runs replaces its slot with its value, and a fused call's
+            // own ops, which do not run, then hold nothing (a full carrier each is `O(p)`).
+            *scratch = vec![T::constant(0.0, 0); op_count];
+        }
+        fusion.prepare(&tape.network_calls, op_count, |id, _| {
+            fixed.get(id).and_then(DualNumber::as_higher_order)
+        });
+        execute_tape_ops_in_range(
+            &tape.ops,
+            &tape.select_branch_starts,
+            0..op_count,
+            None,
+            dimension,
+            TapeLeaves::Maps {
+                fixed,
+                random,
+                state,
+            },
+            scratch,
+            &mut |slot, scratch: &mut [T]| fusion.step(&tape.network_calls, slot, scratch),
+        )
+    }
+
+    /// [`Self::ode_tape_forward_fused`] with the leaves as slices in [`Self::ode_tape_leaf_ids`]'s
+    /// order ([`Self::ode_tape_forward_indexed`]).
+    pub fn ode_tape_forward_indexed_fused<T: DualNumber>(
+        &self,
+        fixed: &[T],
+        random: &[T],
+        state: &[T],
+        scratch: &mut Vec<T>,
+        fusion: &mut NetworkFusion,
+    ) -> Result<()> {
+        let kernel = match &self.kernel {
+            CompiledComponent::GenericOde(kernel) if !kernel.tape.network_calls.is_empty() => {
+                kernel
+            }
+            _ => return self.ode_tape_forward_indexed(fixed, random, state, scratch),
+        };
+        let tape = &kernel.tape;
+        let dimension = fixed
+            .first()
+            .or_else(|| random.first())
+            .or_else(|| state.first())
+            .map_or(0, |value| value.dimension());
+        let op_count = tape.ops.len();
+        if scratch.len() != op_count {
+            // Placeholders: an op that runs replaces its slot with its value, and a fused call's
+            // own ops, which do not run, then hold nothing (a full carrier each is `O(p)`).
+            *scratch = vec![T::constant(0.0, 0); op_count];
+        }
+        fusion.prepare(&tape.network_calls, op_count, |_, index| {
+            fixed.get(index).and_then(DualNumber::as_higher_order)
+        });
+        execute_tape_ops_in_range(
+            &tape.ops,
+            &tape.select_branch_starts,
+            0..op_count,
+            None,
+            dimension,
+            TapeLeaves::Slices {
+                fixed,
+                random,
+                state,
+            },
+            scratch,
+            &mut |slot, scratch: &mut [T]| fusion.step(&tape.network_calls, slot, scratch),
         )
     }
 
@@ -11684,6 +11787,7 @@ matrix_exponential_values family instead (see issue #37)"
                 state,
             },
             scratch,
+            &mut run_every_op,
         )
     }
 
@@ -11740,6 +11844,7 @@ state"
                 state: &no_state,
             },
             scratch,
+            &mut run_every_op,
         )?;
         let n = form.constant.len();
         let read = |output: usize| scratch[form.tape.output_slot[output]].clone();
@@ -12148,6 +12253,16 @@ pub trait DualNumber: Clone {
     /// The first-order gradient of this value, `[]` for a carrier that has none.
     fn gradient_vector(&self) -> Vec<f64> {
         Vec::new()
+    }
+    /// This value as the fourth-order carrier, where it is one: a fused network call (issue #103,
+    /// `network_fusion`) reads its weights and inputs and writes its outputs through it, and runs
+    /// as the tape's ops on every other carrier.
+    fn as_higher_order(&self) -> Option<&HigherOrderDual> {
+        None
+    }
+    /// See [`Self::as_higher_order`].
+    fn as_higher_order_mut(&mut self) -> Option<&mut HigherOrderDual> {
+        None
     }
     fn value(&self) -> f64;
     fn dimension(&self) -> usize;
@@ -14192,6 +14307,11 @@ pub(crate) struct GenericOdeTape {
     fixed_leaves: Vec<SemanticId>,
     random_leaves: Vec<SemanticId>,
     state_leaves: Vec<SemanticId>,
+    /// The slot of every individual-parameter definition the tape lowered.
+    individual_slots: BTreeMap<SemanticId, usize>,
+    /// The network calls lowered into the tape, each where a carrier that evaluates a call in
+    /// one step can (issue #103, `network_fusion`); attached once the plan's networks are known.
+    network_calls: Vec<network_fusion::TapeNetworkCall>,
 }
 
 /// Lowers every `derivatives[i]` expression of a `GenericOde` component into one shared
@@ -14395,6 +14515,8 @@ fn build_generic_ode_tape(
         fixed_leaves,
         random_leaves,
         state_leaves,
+        individual_slots: individual_slot,
+        network_calls: Vec::new(),
     })
 }
 
@@ -15201,6 +15323,10 @@ impl<'a, T> TapeLeaves<'a, T> {
 /// `select_branch_starts` — the nested `Select` would then be mis-resolved. Not hit by any
 /// generated lowering in ordinary use (a condition operand is rarely already-memoized *and* the
 /// very first thing lowered in a branch); flagged here rather than silently accepted.
+///
+/// `before(slot, scratch)` runs before every op outside a `select`'s reserved branches; `true`
+/// means the op is handled and is not run (a fused network call, issue #103). Every walk but the
+/// fused one passes [`run_every_op`].
 #[allow(clippy::too_many_arguments)]
 fn execute_tape_ops_in_range<T: DualNumber>(
     ops: &[TapeOp],
@@ -15210,6 +15336,7 @@ fn execute_tape_ops_in_range<T: DualNumber>(
     dimension: usize,
     leaves: TapeLeaves<'_, T>,
     scratch: &mut [T],
+    before: &mut impl FnMut(usize, &mut [T]) -> Result<bool>,
 ) -> Result<()> {
     let mut slot = range.start;
     while slot < range.end {
@@ -15244,9 +15371,12 @@ fn execute_tape_ops_in_range<T: DualNumber>(
                 dimension,
                 leaves,
                 scratch,
+                before,
             )?;
             scratch[select_slot] = scratch[value_slot].clone();
             slot = select_slot + 1;
+        } else if before(slot, scratch)? {
+            slot += 1;
         } else {
             let recycled = std::mem::replace(&mut scratch[slot], T::constant(0.0, 0));
             let value = execute_tape_op(&ops[slot], &scratch[..slot], dimension, leaves, recycled)?;
@@ -15255,6 +15385,12 @@ fn execute_tape_ops_in_range<T: DualNumber>(
         }
     }
     Ok(())
+}
+
+/// The `before` of every walk that runs each op (see [`execute_tape_ops_in_range`]).
+#[inline(always)]
+fn run_every_op<T>(_slot: usize, _scratch: &mut [T]) -> Result<bool> {
+    Ok(false)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -18332,6 +18468,16 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
             &parameter_relations::relation_dependents(self),
         );
         plan.parameter_relations = relations;
+        if let CompiledComponent::GenericOde(kernel) = &mut plan.kernel {
+            let tape = &mut kernel.tape;
+            tape.network_calls = network_fusion::tape_calls(
+                &tape.ops,
+                &tape.select_branch_starts,
+                &tape.individual_slots,
+                &self.networks,
+                &compiled_networks,
+            );
+        }
         plan.networks = compiled_networks;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and

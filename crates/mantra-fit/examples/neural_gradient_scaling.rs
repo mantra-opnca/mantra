@@ -8,7 +8,8 @@
 //!
 //! ```text
 //! cargo run --release -p mantra-fit --example neural_gradient_scaling -- \
-//!     --model M --events E --arm closure|forward_jet|network_reverse [--repeats N] [--threads T]
+//!     --model M --events E --arm closure|forward_jet|network_reverse|network_forward \
+//!     [--repeats N] [--threads T] [--higher-order METHOD]
 //! ```
 
 use std::time::Instant;
@@ -16,6 +17,7 @@ use std::time::Instant;
 use mantra_data::{compile_event_document, load_event_document};
 use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient_cached_shared,
+    population_laplace_nll_implicit_adjoint_gradient_network_forward,
     population_laplace_nll_implicit_adjoint_gradient_network_reverse,
     population_laplace_nll_implicit_function_theorem_closure,
 };
@@ -63,15 +65,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let threads: Option<usize> = argument(&args, "--threads")
         .map(|v| v.parse())
         .transpose()?;
-    let plan = load_model_package(&std::fs::read(&model)?)?
-        .package
-        .compile()?;
     let document = load_event_document(&std::fs::read(&events)?)?;
     let population = compile_event_document(&document.document)?;
-    let policy = RuntimePolicy {
+    // A series-backed covariate is bound as `mantra fit` binds it.
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(
+        load_model_package(&std::fs::read(&model)?)?
+            .package
+            .compile()?,
+        &population.declarations,
+    )?;
+    let mut policy = RuntimePolicy {
         num_threads: threads,
         ..RuntimePolicy::default()
     };
+    if let Some(method) = argument(&args, "--higher-order") {
+        policy.generic_ode_solver.higher_order = serde_json::from_value(json!(method))?;
+    }
     let gradient = || -> Result<Evaluation, Box<dyn std::error::Error>> {
         Ok(match arm.as_str() {
             "closure" => {
@@ -106,6 +115,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     None,
                 )?
                 .map_err(|why| format!("no network reduction: {}", why.0))?;
+                (
+                    adjoint.gradient.gradient.parameters,
+                    adjoint.gradient.gradient.values,
+                    adjoint.failed_subjects.len(),
+                )
+            }
+            "network_forward" => {
+                let adjoint = population_laplace_nll_implicit_adjoint_gradient_network_forward(
+                    &plan,
+                    &population,
+                    &policy,
+                    None,
+                )?;
                 (
                     adjoint.gradient.gradient.parameters,
                     adjoint.gradient.gradient.values,

@@ -96,6 +96,9 @@ struct JetRhsLeaves<T> {
     /// The compartment each state leaf is the value of; empty when the state leaves are the
     /// compartments in order, and the stepper's own state is handed to the tape as it is.
     state_compartment: Vec<usize>,
+    /// What this drive decided about the tape's network calls (issue #103): on a theta-linear
+    /// third-order jet each is evaluated in one step, decided once from the weights.
+    fusion: std::cell::RefCell<mantra_model::NetworkFusion>,
 }
 
 impl<T: DualNumber> JetRhsLeaves<T> {
@@ -145,6 +148,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             fixed: slice(fixed, fixed_ids)?,
             continuous,
             random: slice(random, random_ids)?,
+            fusion: std::cell::RefCell::new(mantra_model::NetworkFusion::new()),
             state_compartment: if in_order {
                 Vec::new()
             } else {
@@ -168,8 +172,9 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             timed = values;
             &timed
         };
+        let mut fusion = self.fusion.borrow_mut();
         let ok = if self.state_compartment.is_empty() {
-            plan.ode_tape_forward_indexed(fixed, &self.random, y, scratch)
+            plan.ode_tape_forward_indexed_fused(fixed, &self.random, y, scratch, &mut fusion)
                 .is_ok()
         } else {
             let state: Vec<T> = self
@@ -177,7 +182,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
                 .iter()
                 .map(|&compartment| y[compartment].clone())
                 .collect();
-            plan.ode_tape_forward_indexed(fixed, &self.random, &state, scratch)
+            plan.ode_tape_forward_indexed_fused(fixed, &self.random, &state, scratch, &mut fusion)
                 .is_ok()
         };
         if y.iter().all(DualNumber::is_finite) {

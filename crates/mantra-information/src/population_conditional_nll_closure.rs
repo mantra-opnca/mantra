@@ -2388,6 +2388,29 @@ pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_
     cache: Option<&SubjectModeCache>,
     jets: Option<&ThirdOrderJetMemo>,
 ) -> Result<SubjectLaplaceAdjointGradient> {
+    subject_adjoint_gradient_graded(
+        model,
+        subject,
+        policy,
+        precomputed,
+        cache,
+        jets,
+        GradingPolicy::Gradient,
+    )
+}
+
+/// The subject's implicit-adjoint gradient with its third-order jet under `grading`: `Gradient`
+/// (the forward-jet realization) or `ThetaLinear` (issue #103's network forward realization,
+/// which drops the theta-by-theta block no output reads).
+fn subject_adjoint_gradient_graded(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+    jets: Option<&ThirdOrderJetMemo>,
+    grading: GradingPolicy,
+) -> Result<SubjectLaplaceAdjointGradient> {
     // Issue #97, stage 3: see `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`.
     // Every theta-shaped field is linear in the derivative vector over `theta'`, so each folds like
     // a gradient.
@@ -2400,6 +2423,7 @@ pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_
             cache,
             jets,
             None,
+            grading,
         )
         .map(|(gradient, _)| gradient);
     };
@@ -2411,6 +2435,7 @@ pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_
         cache,
         jets,
         None,
+        grading,
     )?;
     Ok(SubjectLaplaceAdjointGradient {
         gradient: fold.fold_vector(&inner.gradient)?,
@@ -2498,7 +2523,11 @@ fn network_weight_gradient(
     Ok(SubjectWeightGradient { stop, correction })
 }
 
-#[allow(clippy::needless_range_loop)]
+/// [`adjoint_gradient_in_scope`], under `ThetaLinear` with every literal and zero of the pass's
+/// three carriers built theta-linear (`mantra_model::with_theta_linear_literals`): the structural
+/// carrier `[fixed; eta]`, the likelihood's `[fixed; residual; eta]`, and the moving basis's
+/// `[fixed; residual; c; w]`.
+#[allow(clippy::too_many_arguments)]
 fn adjoint_gradient_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -2507,6 +2536,44 @@ fn adjoint_gradient_without_omega_reads(
     cache: Option<&SubjectModeCache>,
     jets: Option<&ThirdOrderJetMemo>,
     network: Option<&NetworkWeightContext<'_>>,
+    grading: GradingPolicy,
+) -> Result<(SubjectLaplaceAdjointGradient, Option<SubjectWeightGradient>)> {
+    let run = || {
+        adjoint_gradient_in_scope(
+            model,
+            subject,
+            policy,
+            precomputed,
+            cache,
+            jets,
+            network,
+            grading,
+        )
+    };
+    if grading != GradingPolicy::ThetaLinear {
+        return run();
+    }
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = model.eta_dimension();
+    let m = precomputed.chart_dimension();
+    let k = precomputed.moving_basis()?.latent_dimension();
+    mantra_model::with_theta_linear_literals(
+        &[(p + q, p), (p + r + q, p + r), (p + r + m + k, p + r + m)],
+        run,
+    )
+}
+
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+fn adjoint_gradient_in_scope(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+    jets: Option<&ThirdOrderJetMemo>,
+    network: Option<&NetworkWeightContext<'_>>,
+    grading: GradingPolicy,
 ) -> Result<(SubjectLaplaceAdjointGradient, Option<SubjectWeightGradient>)> {
     // Issue #199: a held-zero Omega group makes `cholesky(&model.omega)` below fail outright —
     // reject explicitly rather than let it crash (defense in depth: every caller reaching this
@@ -2549,7 +2616,7 @@ fn adjoint_gradient_without_omega_reads(
                 model,
                 subject,
                 &eta_hat,
-                GradingPolicy::Gradient,
+                grading,
                 policy.generic_ode_solver,
             )
         },
@@ -2566,11 +2633,11 @@ fn adjoint_gradient_without_omega_reads(
     let w = basis.latent_mode(&z)?;
     let higher = crate::frem_term::with_covariate_term(
         model,
-        basis.compose(higher, p_full + r_full, &w, GradingPolicy::Gradient, None)?,
+        basis.compose(higher, p_full + r_full, &w, grading, None)?,
         p_full + r_full,
         basis.coordinates(),
         &w,
-        GradingPolicy::Gradient,
+        grading,
         None,
     )?;
     let layout = JetLayout::moving_basis(model, basis.coordinates());
@@ -2606,7 +2673,7 @@ fn adjoint_gradient_without_omega_reads(
     let q_theta_gradient: Vec<f64> = positions.iter().map(|&c| joint_gradient[c]).collect();
     let q_eta_theta: Vec<Vec<f64>> = positions
         .iter()
-        .map(|&c| (0..q).map(|k| joint_hessian[c][eta_pos(k)]).collect())
+        .map(|&c| (0..q).map(|k| joint_hessian.get(c, eta_pos(k))).collect())
         .collect();
 
     // `tr(H^-1 dH/dx)` for the coordinate at `position` of the derivative.
@@ -3725,6 +3792,72 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
     )
 }
 
+/// The implicit-adjoint `LaplaceContinuous` gradient's network forward realization (issue #103,
+/// `docs/neural-networks.md`): the forward-jet adjoint with every subject's jet under
+/// [`GradingPolicy::ThetaLinear`], which stores no slot with two theta-typed indices, so a
+/// carrier over `p` weights holds `O(p)` entries per scalar, not `O(p^2)`, and each network call
+/// in a `generic_ode` right-hand side evaluated in one step (`network_fusion`). The realization
+/// for a network the [`network reduction`] cannot take (one reading the state or time inside a
+/// `generic_ode` right-hand side). Its higher-order pass runs on the jet stepper
+/// (`GenericOdeSolverMethod::Rodas4Jet`) whatever `policy` names there: it is the forward-jet
+/// adjoint's gradient on that stepper to rounding.
+///
+/// [`network reduction`]: ExecutableModelPlan::network_reduction
+pub fn population_laplace_nll_implicit_adjoint_gradient_network_forward(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<PopulationLaplaceAdjointGradient> {
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(
+        model,
+        "population_laplace_nll_implicit_adjoint_gradient_network_forward",
+    )?;
+    // The higher-order pass runs on the jet stepper whatever the policy names (issue #103, owner
+    // decision 2026-11-23): its Newton matrix is the physical state's width in jet arithmetic,
+    // where the widened `bdf` system's Jacobian grows with the square of the weights (measured
+    // slope 1.64 against 1.05 from 67 to 981 weights), and its step decisions read primal values
+    // only, so the gradient is exact for its own steps.
+    let jet_stepper;
+    let policy = if policy.generic_ode_solver.higher_order
+        == mantra_model::GenericOdeSolverMethod::Rodas4Jet
+    {
+        policy
+    } else {
+        let mut adjusted = policy.clone();
+        adjusted.generic_ode_solver.higher_order = mantra_model::GenericOdeSolverMethod::Rodas4Jet;
+        jet_stepper = adjusted;
+        &jet_stepper
+    };
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let evaluate_all = || {
+        mantra_exec::map(
+            mantra_exec::Axis::Subject,
+            &population.subjects,
+            |subject| {
+                let subject_id = subject.subject.clone();
+                let result = subject_adjoint_gradient_graded(
+                    model,
+                    subject,
+                    policy,
+                    &precomputed,
+                    cache,
+                    None,
+                    GradingPolicy::ThetaLinear,
+                );
+                (subject_id, result)
+            },
+        )
+    };
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
+    assemble_population_laplace_adjoint_gradient(
+        model, population, &names, theta_dim, policy, results,
+    )
+}
+
 /// The implicit-adjoint `LaplaceContinuous` gradient realized for networks (issue #103,
 /// `docs/neural-networks.md`): every subject's adjoint on the plan's [`network reduction`], whose
 /// carrier holds each call output's perturbation instead of the weights, with the weight block
@@ -3778,6 +3911,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_reverse(
                     cache,
                     None,
                     Some(&context),
+                    GradingPolicy::Gradient,
                 )
                 .and_then(|(gradient, weights)| {
                     let weights = weights.ok_or_else(|| {

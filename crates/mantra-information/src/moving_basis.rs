@@ -623,7 +623,10 @@ impl MovingBasis {
         // a Hessian-vector product; a gradient reads one.
         let pairs =
             tangent.is_some() || matches!(policy, GradingPolicy::Hessian | GradingPolicy::Dense);
-        let mixed = self.mixed(jet, theta_count, direction, order, pairs);
+        // Under `ThetaLinear` (issue #103) no slot with two theta-typed indices is kept, so the
+        // source's theta-by-theta block, which only those slots read, is not tabulated either.
+        let theta_pairs = !matches!(policy, GradingPolicy::ThetaLinear);
+        let mixed = self.mixed(jet, theta_count, direction, order, pairs, theta_pairs);
 
         let dimension = theta_count + m + k + usize::from(direction.is_some());
         let mut out = HigherOrderDual::constant_through_order_graded(
@@ -665,10 +668,8 @@ impl MovingBasis {
         }
         if order >= 2 {
             for i in 0..dimension {
-                for j in i..dimension {
-                    let value = value_of(&[i, j]);
-                    out.d2[i][j] = value;
-                    out.d2[j][i] = value;
+                for j in out.d2.first_column_from(i)..dimension {
+                    out.d2.set_symmetric(i, j, value_of(&[i, j]));
                 }
             }
         }
@@ -685,7 +686,8 @@ impl MovingBasis {
         Ok(out)
     }
 
-    /// See [`Mixed`]. `pairs` asks for the tables with two uncontracted source coordinates.
+    /// See [`Mixed`]. `pairs` asks for the tables with two uncontracted source coordinates;
+    /// `theta_pairs` for the second-order block of two, which a theta-linear jet does not keep.
     fn mixed(
         &self,
         jet: &HigherOrderDual,
@@ -693,6 +695,7 @@ impl MovingBasis {
         direction: Option<usize>,
         order: usize,
         pairs: bool,
+        theta_pairs: bool,
     ) -> Mixed {
         let q = self.factor.len();
         let k = self.latent;
@@ -700,7 +703,7 @@ impl MovingBasis {
         let source = |slot: &[usize]| -> Option<f64> {
             match *slot {
                 [i] => Some(jet.d1[i]),
-                [i, j] => Some(jet.d2[i][j]),
+                [i, j] => jet.d2.retains(i, j).then(|| jet.d2.get(i, j)),
                 [i, j, l] => (jet.max_order >= 3 && jet.d3.dim() == n && jet.d3.retains([i, j, l]))
                     .then(|| jet.d3[[i, j, l]]),
                 [i, j, l, o] => {
@@ -720,7 +723,7 @@ impl MovingBasis {
                 // The second-order block is read whole. Beyond it, two uncontracted coordinates
                 // are read only where two Omega coordinates share a slot, or one shares it with
                 // the direction.
-                let all_pairs = pairs || total == 2;
+                let all_pairs = pairs || (total == 2 && theta_pairs);
                 if own == 2 && !all_pairs && direction.is_none() {
                     continue;
                 }

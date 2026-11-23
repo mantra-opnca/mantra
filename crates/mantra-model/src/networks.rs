@@ -936,27 +936,47 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
     slot_value: impl Fn(&WeightSlot) -> f64,
     coordinates: &[T],
 ) -> Result<(Vec<T>, Vec<Vec<T>>)> {
+    let values: Vec<f64> = network
+        .layers
+        .iter()
+        .flat_map(|layer| layer.weights.iter().chain(&layer.bias))
+        .map(slot_value)
+        .collect();
+    let (outputs, by_slot, _) =
+        output_and_input_derivatives(network, |slot| values[slot], coordinates)?;
+    Ok((outputs, by_slot))
+}
+
+/// A forward sweep: every layer's values (`[0]` the coordinates) and each layer's activation
+/// derivative at its pre-activations. `weight(s)` reads slot `s` in the documented order.
+#[allow(clippy::type_complexity)]
+fn forward_sweep<T: crate::DualNumber>(
+    network: &NetworkDeclaration,
+    weight: &impl Fn(usize) -> f64,
+    coordinates: &[T],
+) -> Result<(Vec<Vec<T>>, Vec<Vec<T>>)> {
     if coordinates.len() != network.inputs.len() {
         return Err(invalid(&network.id, "coordinates do not match the inputs"));
     }
     let dimension = coordinates.first().map_or(0, crate::DualNumber::dimension);
     let one = T::constant(1.0, dimension);
-    // `values[0]` the coordinates, `values[l]` layer `l`'s outputs; `slopes[l - 1]` its
-    // activation's derivative at its pre-activations.
     let mut values: Vec<Vec<T>> = vec![coordinates.to_vec()];
     let mut slopes: Vec<Vec<T>> = Vec::with_capacity(network.layers.len());
+    let mut offset = 0usize;
     for layer in &network.layers {
         let previous = values.last().expect("the coordinates");
         let fan_in = previous.len();
+        let bias_offset = offset + layer.weights.len();
         let mut outputs = Vec::with_capacity(layer.width);
         let mut slope = Vec::with_capacity(layer.width);
         for j in 0..layer.width {
-            let mut z = layer.bias.get(j).map_or_else(
-                || T::constant(0.0, dimension),
-                |b| T::constant(slot_value(b), dimension),
-            );
+            let mut z = if layer.bias.is_empty() {
+                T::constant(0.0, dimension)
+            } else {
+                T::constant(weight(bias_offset + j), dimension)
+            };
             for (k, x) in previous.iter().enumerate() {
-                z = z.add_owned(&x.scale(slot_value(&layer.weights[j * fan_in + k])));
+                z = z.add_owned(&x.scale(weight(offset + j * fan_in + k)));
             }
             let (h, d) = match layer.activation {
                 Activation::Identity => (z, one.clone()),
@@ -984,10 +1004,71 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
                 *h = h.add(skip);
             }
         }
+        offset = bias_offset + layer.bias.len();
         slopes.push(slope);
         values.push(outputs);
     }
+    Ok((values, slopes))
+}
+
+/// Output `k`'s declared transform of the last layer's unit: its value and its derivative.
+fn transformed<T: crate::DualNumber>(declared: &NetworkOutput, raw: &T, one: &T) -> Result<(T, T)> {
+    Ok(match declared.transform {
+        OutputTransform::Identity => (raw.clone(), one.clone()),
+        OutputTransform::Positive => (
+            raw.exp().special_unary_owned(crate::SpecialUnary::Log1p)?,
+            crate::expit_dual(raw.clone())?,
+        ),
+    })
+}
+
+/// The outputs of `network` at `coordinates`, by the forward sweep alone. `weight(s)` reads slot
+/// `s` in the documented order.
+pub(crate) fn network_outputs<T: crate::DualNumber>(
+    network: &NetworkDeclaration,
+    weight: impl Fn(usize) -> f64,
+    coordinates: &[T],
+) -> Result<Vec<T>> {
+    let (values, _) = forward_sweep(network, &weight, coordinates)?;
+    let dimension = coordinates.first().map_or(0, crate::DualNumber::dimension);
+    let one = T::constant(1.0, dimension);
+    let last = values.last().expect("the coordinates");
+    network
+        .outputs
+        .iter()
+        .enumerate()
+        .map(|(k, declared)| {
+            let (value, _) = transformed(declared, &last[k], &one)?;
+            Ok(value
+                .scale(declared.scale)
+                .add_scalar_owned(declared.offset))
+        })
+        .collect()
+}
+
+/// [`output_slot_derivatives`] by slot index, with each output's derivative with respect to each
+/// input coordinate as well: `(outputs, [k][slot], [k][input])`, all on the coordinates' carrier.
+/// The network forward realization (issue #103, `network_fusion`) reads both on a carrier of the
+/// random effects.
+#[allow(clippy::type_complexity)]
+pub(crate) fn output_and_input_derivatives<T: crate::DualNumber>(
+    network: &NetworkDeclaration,
+    weight: impl Fn(usize) -> f64,
+    coordinates: &[T],
+) -> Result<(Vec<T>, Vec<Vec<T>>, Vec<Vec<T>>)> {
+    let (values, slopes) = forward_sweep(network, &weight, coordinates)?;
+    let dimension = coordinates.first().map_or(0, crate::DualNumber::dimension);
+    let one = T::constant(1.0, dimension);
     let depth = network.layers.len();
+    let offsets: Vec<usize> = network
+        .layers
+        .iter()
+        .scan(0usize, |offset, layer| {
+            let start = *offset;
+            *offset += layer.weights.len() + layer.bias.len();
+            Some(start)
+        })
+        .collect();
     let slot_count: usize = network
         .layers
         .iter()
@@ -995,17 +1076,11 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
         .sum();
     let mut outputs = Vec::with_capacity(network.outputs.len());
     let mut derivatives = Vec::with_capacity(network.outputs.len());
+    let mut by_input = Vec::with_capacity(network.outputs.len());
     for (k, declared) in network.outputs.iter().enumerate() {
-        let raw = &values[depth][k];
-        let (transformed, transform_slope) = match declared.transform {
-            OutputTransform::Identity => (raw.clone(), one.clone()),
-            OutputTransform::Positive => (
-                raw.exp().special_unary_owned(crate::SpecialUnary::Log1p)?,
-                crate::expit_dual(raw.clone())?,
-            ),
-        };
+        let (value, transform_slope) = transformed(declared, &values[depth][k], &one)?;
         outputs.push(
-            transformed
+            value
                 .scale(declared.scale)
                 .add_scalar_owned(declared.offset),
         );
@@ -1029,8 +1104,8 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
                 let dz = upstream[j].multiply(&slopes[index][j]);
                 for kk in 0..fan_in {
                     slots[j * fan_in + kk] = dz.multiply(&values[index][kk]);
-                    adjoint[index][kk] = adjoint[index][kk]
-                        .add(&dz.scale(slot_value(&layer.weights[j * fan_in + kk])));
+                    adjoint[index][kk] =
+                        adjoint[index][kk].add(&dz.scale(weight(offsets[index] + j * fan_in + kk)));
                 }
                 if !layer.bias.is_empty() {
                     slots[layer.weights.len() + j] = dz;
@@ -1042,8 +1117,9 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
         let flat: Vec<T> = by_layer.into_iter().flatten().collect();
         debug_assert_eq!(flat.len(), slot_count);
         derivatives.push(flat);
+        by_input.push(adjoint.swap_remove(0));
     }
-    Ok((outputs, derivatives))
+    Ok((outputs, derivatives, by_input))
 }
 
 /// Why a plan's networks cannot take the `network_reverse` gradient (issue #103), by name.

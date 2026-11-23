@@ -6956,7 +6956,9 @@ fn seed_residual_log_positive_through_directed(
     for &(i, si) in &slots {
         d.d1[i] = si * chart.0;
         for &(j, sj) in &slots {
-            d.d2[i][j] = si * sj * chart.1;
+            if d.d2.retains(i, j) {
+                d.d2.set_symmetric(i, j, si * sj * chart.1);
+            }
             for &(k, sk) in &slots {
                 if d.d3.retains([i, j, k]) {
                     d.d3[[i, j, k]] = si * sj * sk * chart.2;

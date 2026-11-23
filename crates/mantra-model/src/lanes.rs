@@ -566,6 +566,8 @@ pub struct LaneShape {
     /// The gradings of the third-order and fourth-order tensors, and how many entries the
     /// fourth-order one stores.
     pub gradings: Option<(crate::Grading, crate::Grading, usize)>,
+    /// How many leading rows of the second-order tensor are short (theta-linear, issue #103).
+    pub d2_theta: usize,
 }
 
 /// A carrier of several lanes, each of which is the scalar carrier [`Self::One`].

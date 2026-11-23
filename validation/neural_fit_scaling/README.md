@@ -106,6 +106,6 @@ rendered from [`reports/neural_fit_scaling.json`](reports/neural_fit_scaling.jso
 
 The networks here are evaluated once per subject (a covariate network), the case
 `network_reverse` covers. A network inside a `generic_ode` right-hand side reads the state and has
-no such bottleneck; its scalable gradient is the `ode_jet_adjoint` realization still to come under
-#103, and its evidence will be added here. Nothing here is a claim about calibration, prediction or
+no such bottleneck; its scalable gradient is the `network_forward` realization
+(`docs/neural-networks.md`), whose evidence will be added here. Nothing here is a claim about calibration, prediction or
 uncertainty of fitted networks, or about networks beyond 977 weights.

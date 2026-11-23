@@ -79,6 +79,13 @@ pub enum GradingPolicy {
     /// Retains at most 1 theta-typed index at order 3 and never builds `d4` at all (mirrors
     /// `max_order < 4`'s existing zero-dimensional convention) — the adjoint-gradient path.
     Gradient,
+    /// As `Gradient`, and `d2` drops its theta-by-theta block too (issue #103): every retained
+    /// slot at every order has at most one theta-typed index, so a carrier over `p` theta-typed
+    /// and `q` eta-typed coordinates stores `O(p q^2)` entries, not `O(p^2)`. The adjoint gradient
+    /// reads no slot with two theta-typed indices, so its value is `Gradient`'s; the network
+    /// forward route runs on it, where a carrier over every weight would otherwise hold a dense
+    /// `p x p` block per scalar.
+    ThetaLinear,
     /// Retains at most 1 theta-typed index at **both** order 3 and order 4 — the exact Laplace
     /// Hessian-vector-product path (issue #129 research question 3). The caller appends one
     /// trailing *eta-typed* direction column carrying a fixed/residual tangent `v`, so a slot such
@@ -117,7 +124,7 @@ impl GradingPolicy {
         match self {
             GradingPolicy::Dense => Grading::dense(),
             GradingPolicy::Hessian => Grading::hessian(theta_count),
-            GradingPolicy::Gradient | GradingPolicy::HessianVector => {
+            GradingPolicy::Gradient | GradingPolicy::ThetaLinear | GradingPolicy::HessianVector => {
                 Grading::gradient(theta_count)
             }
             GradingPolicy::OccasionBlockGradient {
@@ -135,13 +142,26 @@ impl GradingPolicy {
         }
     }
 
+    /// How many leading rows of `d2` this policy keeps short at a given `theta_count`
+    /// ([`Tensor2::theta`]): `theta_count` under `ThetaLinear`, 0 (dense) under every other.
+    pub fn tensor2_theta(self, theta_count: usize) -> usize {
+        match self {
+            GradingPolicy::ThetaLinear => theta_count,
+            GradingPolicy::Dense
+            | GradingPolicy::Hessian
+            | GradingPolicy::Gradient
+            | GradingPolicy::HessianVector
+            | GradingPolicy::OccasionBlockGradient { .. } => 0,
+        }
+    }
+
     /// The `Tensor4` sibling of [`Self::tensor3_grading`].
     pub fn tensor4_grading(self, theta_count: usize) -> Grading {
         match self {
             GradingPolicy::Dense => Grading::dense(),
             GradingPolicy::Hessian => Grading::hessian(theta_count),
             // Never read: the Gradient policy's d4 is always zero-dimensional (max_order < 4).
-            GradingPolicy::Gradient => Grading::dense(),
+            GradingPolicy::Gradient | GradingPolicy::ThetaLinear => Grading::dense(),
             GradingPolicy::HessianVector => Grading::gradient(theta_count),
             GradingPolicy::OccasionBlockGradient { .. } => self.tensor3_grading(theta_count),
         }
@@ -182,6 +202,66 @@ fn effective_grading(a: Grading, b: Grading) -> Grading {
     }
 }
 
+thread_local! {
+    /// The `(dimension, theta_count)` pairs whose duals are built theta-linear on this thread
+    /// ([`with_theta_linear_literals`]).
+    static THETA_LINEAR_SHAPES: std::cell::RefCell<Vec<(usize, usize)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The theta count a dual of `dimension` is built theta-linear at on this thread, if any.
+fn theta_linear_shape(dimension: usize) -> Option<usize> {
+    THETA_LINEAR_SHAPES.with(|shapes| {
+        shapes
+            .borrow()
+            .iter()
+            .find(|(d, _)| *d == dimension)
+            .map(|(_, theta)| *theta)
+    })
+}
+
+/// Runs `body` with every literal of a listed dimension (`DualNumber::constant`) and every zero
+/// dual built with a gradient grading at its theta count ([`HigherOrderDual::dimension_zeros_graded`])
+/// built in the [`GradingPolicy::ThetaLinear`] shape on this thread: third order, `d3` graded and
+/// `d2` without its theta-by-theta block (issue #103). A literal is otherwise dense and of full
+/// order, `O(n^4)` entries, which at a few hundred coordinates is gigabytes; inside a pass whose
+/// every carrier is theta-linear, the shaped literal gives the same retained slots, bit for bit.
+/// A dimension listed twice with two theta counts is built dense. Restored when `body` returns or
+/// unwinds; nested scopes see their own list.
+pub fn with_theta_linear_literals<R>(shapes: &[(usize, usize)], body: impl FnOnce() -> R) -> R {
+    struct Restore(Vec<(usize, usize)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let previous = std::mem::take(&mut self.0);
+            THETA_LINEAR_SHAPES.with(|shapes| *shapes.borrow_mut() = previous);
+        }
+    }
+    let mut unique: Vec<(usize, usize)> = Vec::new();
+    for &(dimension, theta) in shapes {
+        if shapes.iter().all(|&(d, t)| d != dimension || t == theta)
+            && !unique.contains(&(dimension, theta))
+        {
+            unique.push((dimension, theta));
+        }
+    }
+    let previous = THETA_LINEAR_SHAPES.with(|current| current.replace(unique));
+    let _restore = Restore(previous);
+    body()
+}
+
+/// [`effective_grading`] for `d2`'s short-row count: a dense literal (0) meets a theta-linear
+/// tensor at the latter's layout, whose dropped slots the literal holds as zeros.
+fn effective_theta2(a: usize, b: usize) -> usize {
+    if a == 0 {
+        b
+    } else if b == 0 {
+        a
+    } else {
+        assert_eq!(a, b, "operands have mismatched theta-linear d2 layouts");
+        a
+    }
+}
+
 /// Reads the tensor entry at `idx` (order = `idx.len()`, 0..=4). The indexed reference algorithm's
 /// reader: production reads through plans and the unrolled low-order products; the tests keep this
 /// one as the oracle they are bit-compared against.
@@ -190,7 +270,7 @@ fn get(t: &HigherOrderDual, idx: &[usize]) -> f64 {
     match idx.len() {
         0 => t.value,
         1 => t.d1[idx[0]],
-        2 => t.d2[idx[0]][idx[1]],
+        2 => t.d2.get(idx[0], idx[1]),
         3 => t.d3[[idx[0], idx[1], idx[2]]],
         4 => t.d4[[idx[0], idx[1], idx[2], idx[3]]],
         _ => unreachable!("HigherOrderDual only supports orders 0..=4"),
@@ -263,11 +343,11 @@ fn product_order2<S: LaneScalar>(
     exclude_full_set: bool,
 ) -> S {
     let mut total = S::splat(0.0);
-    total += f.value * g.d2[i][j];
+    total += f.value * g.d2.get(i, j);
     total += f.d1[i] * g.d1[j];
     total += f.d1[j] * g.d1[i];
     if !exclude_full_set {
-        total += f.d2[i][j] * g.value;
+        total += f.d2.get(i, j) * g.value;
     }
     total
 }
@@ -366,6 +446,8 @@ fn plan_key<S: LaneScalar>(
     LeibnizPlanKey {
         dim: f.dimension(),
         order,
+        f2: f.d2.theta(),
+        g2: g.d2.theta(),
         f3: f.d3.grading(),
         f4: f.d4.grading(),
         g3: g.d3.grading(),
@@ -420,16 +502,16 @@ fn compose_scalar_owned<S: LaneScalar>(
                         + f.d3.as_packed_slice()[ijl] * fk
                         + f.d3.as_packed_slice()[ikl] * fj
                         + f.d3.as_packed_slice()[jkl] * fi
-                        + f.d2[i][j] * f.d2[k][l]
-                        + f.d2[i][k] * f.d2[j][l]
-                        + f.d2[i][l] * f.d2[j][k])
+                        + f.d2.get(i, j) * f.d2.get(k, l)
+                        + f.d2.get(i, k) * f.d2.get(j, l)
+                        + f.d2.get(i, l) * f.d2.get(j, k))
                 + outer[3]
-                    * (f.d2[i][j] * fk * fl
-                        + f.d2[i][k] * fj * fl
-                        + f.d2[i][l] * fj * fk
-                        + f.d2[j][k] * fi * fl
-                        + f.d2[j][l] * fi * fk
-                        + f.d2[k][l] * fi * fj)
+                    * (f.d2.get(i, j) * fk * fl
+                        + f.d2.get(i, k) * fj * fl
+                        + f.d2.get(i, l) * fj * fk
+                        + f.d2.get(j, k) * fi * fl
+                        + f.d2.get(j, l) * fi * fk
+                        + f.d2.get(k, l) * fi * fj)
                 + outer[4] * fi * fj * fk * fl;
             f.d4.as_packed_mut_slice()[own] = value;
         }
@@ -447,17 +529,19 @@ fn compose_scalar_owned<S: LaneScalar>(
         {
             let own = plan.own[entry] as usize;
             let value = outer[1] * f.d3.as_packed_slice()[own]
-                + outer[2] * (f.d2[i][j] * f.d1[k] + f.d2[i][k] * f.d1[j] + f.d2[j][k] * f.d1[i])
+                + outer[2]
+                    * (f.d2.get(i, j) * f.d1[k]
+                        + f.d2.get(i, k) * f.d1[j]
+                        + f.d2.get(j, k) * f.d1[i])
                 + outer[3] * f.d1[i] * f.d1[j] * f.d1[k];
             f.d3.as_packed_mut_slice()[own] = value;
         }
     }
     if order >= 2 {
         for i in 0..n {
-            for j in i..n {
-                let value = outer[1] * f.d2[i][j] + outer[2] * f.d1[i] * f.d1[j];
-                f.d2[i][j] = value;
-                f.d2[j][i] = value;
+            for j in f.d2.first_column_from(i)..n {
+                let value = outer[1] * f.d2.get(i, j) + outer[2] * f.d1[i] * f.d1[j];
+                f.d2.set_symmetric(i, j, value);
             }
         }
     }
@@ -493,6 +577,22 @@ impl<S: LaneScalar> HigherOrderDual<S> {
         Self::dimension_zeros_graded(dimension, max_order, Grading::dense(), Grading::dense())
     }
 
+    /// [`Self::dimension_zeros_graded`] with `d2`'s leading `d2_theta` rows short
+    /// ([`GradingPolicy::ThetaLinear`]; 0 is the dense `d2` every other policy keeps).
+    pub fn dimension_zeros_shaped(
+        dimension: usize,
+        max_order: u8,
+        d2_theta: usize,
+        d3_grading: Grading,
+        d4_grading: Grading,
+    ) -> Self {
+        let mut out = Self::dimension_zeros_plain(dimension, max_order, d3_grading, d4_grading);
+        if d2_theta != 0 {
+            out.d2 = Tensor2::zeros_theta_linear(dimension, d2_theta);
+        }
+        out
+    }
+
     /// Builds an all-zero dual with explicit `d3`/`d4` gradings, rather than deriving them from a
     /// `GradingPolicy` + `theta_count` pair — used where the correct grading is dictated by an
     /// existing dual's own grading (re-tagged to a new `theta_count`) rather than freshly chosen,
@@ -500,6 +600,31 @@ impl<S: LaneScalar> HigherOrderDual<S> {
     /// must match its fixed-effect duals' grading exactly (the `multiply_owned`/`divide_owned`
     /// grading-equality asserts below would otherwise fire on a mismatch).
     pub fn dimension_zeros_graded(
+        dimension: usize,
+        max_order: u8,
+        d3_grading: Grading,
+        d4_grading: Grading,
+    ) -> Self {
+        // Inside a theta-linear scope a gradient-graded zero of a listed dimension is built in
+        // that shape, as its carriers are (`with_theta_linear_literals`).
+        if max_order <= 3 {
+            if let Some(theta) = theta_linear_shape(dimension) {
+                if d3_grading == Grading::gradient(theta) {
+                    let mut out = Self::dimension_zeros_plain(
+                        dimension,
+                        max_order,
+                        d3_grading,
+                        Grading::dense(),
+                    );
+                    out.d2 = Tensor2::zeros_theta_linear(dimension, theta);
+                    return out;
+                }
+            }
+        }
+        Self::dimension_zeros_plain(dimension, max_order, d3_grading, d4_grading)
+    }
+
+    fn dimension_zeros_plain(
         dimension: usize,
         max_order: u8,
         d3_grading: Grading,
@@ -529,14 +654,8 @@ impl<S: LaneScalar> HigherOrderDual<S> {
         for (left, right) in self.d1.iter_mut().zip(&other.d1) {
             *left = op(*left, *right);
         }
-        for (left, right) in self
-            .d2
-            .as_flat_mut_slice()
-            .iter_mut()
-            .zip(other.d2.as_flat_slice())
-        {
-            *left = op(*left, *right);
-        }
+        let d2_theta = effective_theta2(self.d2.theta(), other.d2.theta());
+        self.d2.combine_with(&other.d2, d2_theta, op);
         let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
         self.d3.combine_with(&other.d3, d3_grading, op);
         if self.max_order >= 4 {
@@ -551,9 +670,10 @@ impl<S: LaneScalar> HigherOrderDual<S> {
     /// An all-zero dual with the same dimension, order, and grading as `self` — for building an
     /// accumulator that will be combined with values of this exact shape.
     pub fn zeros_like(&self) -> Self {
-        Self::dimension_zeros_graded(
+        Self::dimension_zeros_shaped(
             self.dimension(),
             self.max_order,
+            self.d2.theta(),
             self.d3.grading(),
             self.d4.grading(),
         )
@@ -617,11 +737,22 @@ impl<S: LaneScalar> HigherOrderDual<S> {
             }
             self.d3 = new_d3;
         }
-        for i in 0..n {
-            for j in i..n {
-                let value = product_order2(&self, other, i, j, false);
-                self.d2[i][j] = value;
-                self.d2[j][i] = value;
+        let d2_theta = effective_theta2(self.d2.theta(), other.d2.theta());
+        if self.d2.theta() != d2_theta {
+            // A dense literal times a theta-linear dual: the product takes the latter's layout.
+            let mut new_d2 = Tensor2::zeros_theta_linear(n, d2_theta);
+            for i in 0..n {
+                for j in new_d2.first_column_from(i)..n {
+                    new_d2.set_symmetric(i, j, product_order2(&self, other, i, j, false));
+                }
+            }
+            self.d2 = new_d2;
+        } else {
+            for i in 0..n {
+                for j in self.d2.first_column_from(i)..n {
+                    let value = product_order2(&self, other, i, j, false);
+                    self.d2.set_symmetric(i, j, value);
+                }
             }
         }
         for i in 0..n {
@@ -641,12 +772,28 @@ impl<S: LaneScalar> HigherOrderDual<S> {
             let numerator = self.d1[i];
             self.d1[i] = (numerator - product_order1(&self, other, i, true)) / other.value;
         }
-        for i in 0..n {
-            for j in i..n {
-                let numerator = self.d2[i][j];
-                let value = (numerator - product_order2(&self, other, i, j, true)) / other.value;
-                self.d2[i][j] = value;
-                self.d2[j][i] = value;
+        let d2_theta = effective_theta2(self.d2.theta(), other.d2.theta());
+        if self.d2.theta() != d2_theta {
+            // A dense literal over a theta-linear dual: the quotient takes the latter's layout,
+            // each entry reading the quotient's own lower orders as the in-place loop does.
+            let mut new_d2 = Tensor2::zeros_theta_linear(n, d2_theta);
+            for i in 0..n {
+                for j in new_d2.first_column_from(i)..n {
+                    let numerator = self.d2.get(i, j);
+                    let value =
+                        (numerator - product_order2(&self, other, i, j, true)) / other.value;
+                    new_d2.set_symmetric(i, j, value);
+                }
+            }
+            self.d2 = new_d2;
+        } else {
+            for i in 0..n {
+                for j in self.d2.first_column_from(i)..n {
+                    let numerator = self.d2.get(i, j);
+                    let value =
+                        (numerator - product_order2(&self, other, i, j, true)) / other.value;
+                    self.d2.set_symmetric(i, j, value);
+                }
             }
         }
         // Unlike `multiply_owned`'s pure product rule, `divide_owned` differentiates `h*g=f` and
@@ -810,7 +957,14 @@ impl HigherOrderDual {
             );
             inverse[global] = Some(local);
         }
-        let mut out = Self::dimension_zeros_graded(n, self.max_order, d3_grading, d4_grading);
+        // A theta-linear `d2` stays theta-linear at the destination's theta/eta split.
+        let d2_theta = if self.d2.is_dense() {
+            0
+        } else {
+            d3_grading.theta_count()
+        };
+        let mut out =
+            Self::dimension_zeros_shaped(n, self.max_order, d2_theta, d3_grading, d4_grading);
         out.value = self.value;
         let m = slot_map.len();
         for i in 0..m {
@@ -818,8 +972,9 @@ impl HigherOrderDual {
             out.d1[si] = self.d1[i];
             for j in i..m {
                 let sj = slot_map[j];
-                out.d2[si][sj] = self.d2[i][j];
-                out.d2[sj][si] = self.d2[j][i];
+                if out.d2.retains(si, sj) {
+                    out.d2.set_symmetric(si, sj, self.d2.get(i, j));
+                }
             }
         }
         for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
@@ -854,9 +1009,10 @@ impl HigherOrderDual {
         for (local, &global) in slot_map.iter().enumerate() {
             preimage[global].push(local);
         }
-        let mut out = Self::dimension_zeros_graded(
+        let mut out = Self::dimension_zeros_shaped(
             n,
             self.max_order,
+            if self.d2.is_dense() { 0 } else { theta_count },
             self.d3.grading().with_theta_count(theta_count),
             self.d4.grading().with_theta_count(theta_count),
         );
@@ -867,15 +1023,14 @@ impl HigherOrderDual {
             }
         }
         for g in 0..n {
-            for h in g..n {
+            for h in out.d2.first_column_from(g)..n {
                 let mut total = 0.0;
                 for &i in &preimage[g] {
                     for &j in &preimage[h] {
-                        total += self.d2[i][j];
+                        total += self.d2.get(i, j);
                     }
                 }
-                out.d2[g][h] = total;
-                out.d2[h][g] = total;
+                out.d2.set_symmetric(g, h, total);
             }
         }
         for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
@@ -930,9 +1085,10 @@ impl HigherOrderDual {
         policy: GradingPolicy,
     ) -> Self {
         assert!(max_order <= 4);
-        let mut out = Self::dimension_zeros_graded(
+        let mut out = Self::dimension_zeros_shaped(
             dimension,
             max_order,
+            policy.tensor2_theta(theta_count),
             policy.tensor3_grading(theta_count),
             policy.tensor4_grading(theta_count),
         );
@@ -967,7 +1123,9 @@ impl HigherOrderDual {
         for &(i, vi) in &slots {
             dual.d1[i] = vi * outer[0];
             for &(j, vj) in &slots {
-                dual.d2[i][j] = vi * vj * outer[1];
+                if dual.d2.retains(i, j) {
+                    dual.d2.set_symmetric(i, j, vi * vj * outer[1]);
+                }
                 for &(k, vk) in &slots {
                     if dual.d3.retains([i, j, k]) {
                         dual.d3[[i, j, k]] = vi * vj * vk * outer[2];
@@ -1045,7 +1203,11 @@ impl<const L: usize> HigherOrderDual<F64x<L>> {
         HigherOrderDual {
             value: F64x::from_lanes(|lane| lanes[lane].value),
             d1: gather(&|lane| lane.d1.as_slice()),
-            d2: Tensor2::from_flat(gather(&|lane| lane.d2.as_flat_slice()), first.d1.len()),
+            d2: Tensor2::from_flat_theta_linear(
+                gather(&|lane| lane.d2.as_flat_slice()),
+                first.d1.len(),
+                first.d2.theta(),
+            ),
             d3: Tensor3::from_packed(
                 gather(&|lane| lane.d3.as_packed_slice()),
                 first.d3.dim(),
@@ -1068,7 +1230,11 @@ impl<const L: usize> HigherOrderDual<F64x<L>> {
         HigherOrderDual {
             value: self.value.lane(lane),
             d1: scatter(&self.d1),
-            d2: Tensor2::from_flat(scatter(self.d2.as_flat_slice()), self.d1.len()),
+            d2: Tensor2::from_flat_theta_linear(
+                scatter(self.d2.as_flat_slice()),
+                self.d1.len(),
+                self.d2.theta(),
+            ),
             d3: Tensor3::from_packed(
                 scatter(self.d3.as_packed_slice()),
                 self.d3.dim(),
@@ -1224,8 +1390,25 @@ fn log_outer<S: LaneScalar>(x0: S) -> [S; 5] {
 }
 
 impl DualNumber for HigherOrderDual {
+    fn as_higher_order(&self) -> Option<&HigherOrderDual> {
+        Some(self)
+    }
+
+    fn as_higher_order_mut(&mut self) -> Option<&mut HigherOrderDual> {
+        Some(self)
+    }
+
     fn constant(value: f64, dimension: usize) -> Self {
-        let mut out = HigherOrderDual::dimension_zeros(dimension, 4);
+        let mut out = match theta_linear_shape(dimension) {
+            Some(theta) => HigherOrderDual::dimension_zeros_shaped(
+                dimension,
+                3,
+                theta,
+                Grading::gradient(theta),
+                Grading::dense(),
+            ),
+            None => HigherOrderDual::dimension_zeros(dimension, 4),
+        };
         out.value = value;
         out
     }
@@ -1235,6 +1418,7 @@ impl DualNumber for HigherOrderDual {
             dimension: self.d1.len(),
             max_order: self.max_order,
             gradings: Some((self.d3.grading(), self.d4.grading(), self.d4.packed_len())),
+            d2_theta: self.d2.theta(),
         }
     }
 
@@ -1831,6 +2015,139 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// `d`'s twin under `GradingPolicy::ThetaLinear`: every slot it retains copied, the
+    /// theta-by-theta block of `d2` dropped.
+    fn theta_linear_twin(d: &HigherOrderDual, theta: usize) -> HigherOrderDual {
+        let n = d.dimension();
+        let mut twin = HigherOrderDual::dimension_zeros_shaped(
+            n,
+            d.max_order,
+            theta,
+            d.d3.grading(),
+            d.d4.grading(),
+        );
+        twin.value = d.value;
+        twin.d1.clone_from(&d.d1);
+        for i in 0..n {
+            for j in twin.d2.first_column_from(i)..n {
+                twin.d2.set_symmetric(i, j, d.d2[i][j]);
+            }
+        }
+        twin.d3 = d.d3.clone();
+        twin.d4 = d.d4.clone();
+        twin
+    }
+
+    /// Every slot `theta_linear` stores equals `gradient`'s, bit for bit, and the dropped block
+    /// reads as zero.
+    fn assert_retained_equal(
+        theta_linear: &HigherOrderDual,
+        gradient: &HigherOrderDual,
+        what: &str,
+    ) {
+        let n = gradient.dimension();
+        let theta = theta_linear.d2.theta();
+        assert!(theta > 0, "{what}: the result kept its theta-linear d2");
+        assert_eq!(
+            theta_linear.value.to_bits(),
+            gradient.value.to_bits(),
+            "{what}: value"
+        );
+        for i in 0..n {
+            assert_eq!(
+                theta_linear.d1[i].to_bits(),
+                gradient.d1[i].to_bits(),
+                "{what}: d1[{i}]"
+            );
+            for j in 0..n {
+                let expected = if i < theta && j < theta {
+                    0.0
+                } else {
+                    gradient.d2[i][j]
+                };
+                assert_eq!(
+                    theta_linear.d2.get(i, j).to_bits(),
+                    expected.to_bits(),
+                    "{what}: d2[{i}][{j}]"
+                );
+            }
+        }
+        assert_eq!(
+            theta_linear.d3.grading(),
+            gradient.d3.grading(),
+            "{what}: d3 grading"
+        );
+        for &idx in retained_indices_order3(n, gradient.d3.grading()).iter() {
+            assert_eq!(
+                theta_linear.d3[idx].to_bits(),
+                gradient.d3[idx].to_bits(),
+                "{what}: d3{idx:?}"
+            );
+        }
+    }
+
+    /// Issue #103: dropping the theta-by-theta block of `d2` drops nothing the `Gradient`
+    /// grading's retained slots read. Every operation on theta-linear operands (and on a
+    /// theta-linear operand with a dense literal, in either position) gives `Gradient`'s retained
+    /// slots bit for bit. Fails under: a product, quotient or composition that reads a dropped
+    /// slot as anything but the zero its retained outputs never need, a sum with a literal that
+    /// keeps the literal's layout, or an embed/fold that loses the layout.
+    #[test]
+    fn theta_linear_d2_gives_the_gradient_grading_bit_for_bit() {
+        let (n, theta) = (6, 3);
+        let gradient = Grading::gradient(theta);
+        let f = filled(n, gradient, Grading::dense(), 0.4).truncate_to_third_order();
+        let g = filled(n, gradient, Grading::dense(), 2.2).truncate_to_third_order();
+        let literal = HigherOrderDual::constant(1.7, n);
+        let (tf, tg) = (theta_linear_twin(&f, theta), theta_linear_twin(&g, theta));
+        assert_eq!(tf.d2.as_flat_slice().len(), n * n - theta * theta);
+        assert_retained_equal(&tf.multiply(&tg), &f.multiply(&g), "f g");
+        assert_retained_equal(&tf.divide(&tg), &f.divide(&g), "f / g");
+        assert_retained_equal(&tf.add(&tg), &f.add(&g), "f + g");
+        assert_retained_equal(&tf.subtract(&tg), &f.subtract(&g), "f - g");
+        assert_retained_equal(&literal.multiply(&tf), &literal.multiply(&f), "c f");
+        assert_retained_equal(&tf.multiply(&literal), &f.multiply(&literal), "f c");
+        assert_retained_equal(&literal.divide(&tf), &literal.divide(&f), "c / f");
+        assert_retained_equal(&tf.divide(&literal), &f.divide(&literal), "f / c");
+        assert_retained_equal(&literal.add(&tf), &literal.add(&f), "c + f");
+        assert_retained_equal(&literal.subtract(&tf), &literal.subtract(&f), "c - f");
+        assert_retained_equal(&tf.exp(), &f.exp(), "exp f");
+        assert_retained_equal(&tf.log().unwrap(), &f.log().unwrap(), "log f");
+        assert_retained_equal(&tf.sin(), &f.sin(), "sin f");
+        assert_retained_equal(&tf.reciprocal(), &f.reciprocal(), "1 / f");
+        assert_retained_equal(
+            &tf.special_unary(crate::SpecialUnary::Tanh).unwrap(),
+            &f.special_unary(crate::SpecialUnary::Tanh).unwrap(),
+            "tanh f",
+        );
+        // Widened as `mantra_engine::widen_structural` widens: two theta-typed slots inserted.
+        let slot_map: Vec<usize> = (0..theta).chain(theta + 2..n + 2).collect();
+        assert_retained_equal(
+            &tf.embed(&slot_map, n + 2, theta + 2),
+            &f.embed(&slot_map, n + 2, theta + 2),
+            "embed",
+        );
+        let shared: Vec<usize> = vec![0, 0, 1, 2, 3, 4];
+        assert_retained_equal(&tf.fold(&shared, 5, 2), &f.fold(&shared, 5, 2), "fold");
+        let seeded = |policy| {
+            HigherOrderDual::seeded_coordinate_through_order(
+                0.8,
+                n,
+                3,
+                theta,
+                policy,
+                1,
+                [1.1, 0.3, -0.2, 0.1],
+                Some((4, 0.6)),
+            )
+        };
+        assert_retained_equal(
+            &seeded(GradingPolicy::ThetaLinear),
+            &seeded(GradingPolicy::Gradient),
+            "seeded",
+        );
     }
 
     /// `duplicate_into` equals `clone` whatever the buffer holds, and reuses the buffer's storage

@@ -1626,6 +1626,30 @@ pub(crate) fn tape_forward<T: DualNumber>(
     result
 }
 
+/// [`tape_forward`] on the third-order carrier with the tape's network calls fused where they can
+/// be (`ExecutableModelPlan::ode_tape_forward_fused`, issue #103).
+pub(crate) fn tape_forward_fused(
+    plan: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
+    state: &BTreeMap<SemanticId, HigherOrderDual>,
+    scratch: &mut Vec<HigherOrderDual>,
+    fusion: &mut mantra_model::NetworkFusion,
+) -> Result<()> {
+    let result = plan.ode_tape_forward_fused(fixed, random, state, scratch, fusion);
+    if crate::step_trace::is_watching() && state.values().all(DualNumber::is_finite) {
+        if let Ok(ode) = generic_ode_kernel(plan) {
+            crate::step_trace::record_tape_evaluation(
+                ode.compartments
+                    .iter()
+                    .map(|id| state.get(id).map_or(f64::NAN, |value| value.value())),
+                result.is_err(),
+            );
+        }
+    }
+    result
+}
+
 pub(crate) fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
     match &model.kernel {
         CompiledComponent::GenericOde(ode) => Ok(ode),
@@ -12324,6 +12348,8 @@ fn push_second_order_prediction(
 /// augmented state shrinks with the grading too, not just with the dense-symmetric packing.
 struct SymmetricIndex {
     dimension: usize,
+    /// How many leading rows of `d2` are short (theta-linear, issue #103; 0 when dense).
+    d2_theta: usize,
     order2: Vec<[usize; 2]>,
     order3: Rc<Vec<[usize; 3]>>,
     order4: Rc<Vec<[usize; 4]>>,
@@ -12337,10 +12363,24 @@ struct SymmetricIndex {
 }
 
 impl SymmetricIndex {
+    #[cfg(test)]
     fn build(dimension: usize, max_order: u8, d3_grading: Grading, d4_grading: Grading) -> Self {
+        Self::build_shaped(dimension, max_order, 0, d3_grading, d4_grading)
+    }
+
+    /// [`Self::build`] for a jet whose `d2` keeps its leading `d2_theta` rows short: the
+    /// theta-by-theta pairs are not packed, so the augmented system carries no component for them.
+    fn build_shaped(
+        dimension: usize,
+        max_order: u8,
+        d2_theta: usize,
+        d3_grading: Grading,
+        d4_grading: Grading,
+    ) -> Self {
         let order2: Vec<[usize; 2]> = canonical_tuples(dimension, 2)
             .into_iter()
             .map(|v| [v[0], v[1]])
+            .filter(|&[i, j]| i >= d2_theta || j >= d2_theta)
             .collect();
         let order3 = retained_indices_order3(dimension, d3_grading);
         let order4 = if max_order >= 4 {
@@ -12360,6 +12400,7 @@ impl SymmetricIndex {
 
         Self {
             dimension,
+            d2_theta,
             order2,
             order3,
             order4,
@@ -12391,7 +12432,7 @@ impl SymmetricIndex {
         packed[cursor..cursor + dual.d1.len()].copy_from_slice(&dual.d1);
         cursor += dual.d1.len();
         for idx in &self.order2 {
-            packed[cursor] = dual.d2[idx[0]][idx[1]];
+            packed[cursor] = dual.d2.get(idx[0], idx[1]);
             cursor += 1;
         }
         // A right-hand side that is a pure literal evaluates to a dense dual, whose packed layout
@@ -12427,6 +12468,7 @@ impl SymmetricIndex {
     fn unpack_into(&self, chunk: &[f64], dual: &mut HigherOrderDual) {
         let dim = self.dimension;
         let shaped = dual.d1.len() == dim
+            && dual.d2.theta() == self.d2_theta
             && dual.d3.grading() == self.d3_grading
             && dual.d3.packed_len() == self.order3_offsets.len()
             && dual.d4.packed_len() == self.order4_offsets.len()
@@ -12439,9 +12481,7 @@ impl SymmetricIndex {
         dual.d1.copy_from_slice(&chunk[1..1 + dim]);
         let base2 = 1 + dim;
         for (slot, &[i, j]) in self.order2.iter().enumerate() {
-            let entry = chunk[base2 + slot];
-            dual.d2[i][j] = entry;
-            dual.d2[j][i] = entry;
+            dual.d2.set_symmetric(i, j, chunk[base2 + slot]);
         }
         let base3 = base2 + self.order2.len();
         let d3 = dual.d3.as_packed_mut_slice();
@@ -12463,11 +12503,9 @@ impl SymmetricIndex {
         let value = chunk[0];
         let d1 = chunk[1..1 + dim].to_vec();
         let base2 = 1 + dim;
-        let mut d2 = Tensor2::zeros(dim);
+        let mut d2 = Tensor2::zeros_theta_linear(dim, self.d2_theta);
         for (slot, &[i, j]) in self.order2.iter().enumerate() {
-            let entry = chunk[base2 + slot];
-            d2[i][j] = entry;
-            d2[j][i] = entry;
+            d2.set_symmetric(i, j, chunk[base2 + slot]);
         }
         let base3 = base2 + self.order2.len();
         let mut d3 = Tensor3::zeros(dim, self.d3_grading);
@@ -12789,10 +12827,11 @@ fn solve_ode_segment_higher_order(
     let reference = graded_reference(fixed, random);
     let dimension = reference.map_or(0, |value| value.d1.len());
     let max_order = reference.map_or(4, |value| value.max_order);
+    let d2_theta = reference.map_or(0, |value| value.d2.theta());
     let d3_grading = reference.map_or_else(Grading::dense, |value| value.d3.grading());
     let d4_grading = reference.map_or_else(Grading::dense, |value| value.d4.grading());
-    let index = Rc::new(SymmetricIndex::build(
-        dimension, max_order, d3_grading, d4_grading,
+    let index = Rc::new(SymmetricIndex::build_shaped(
+        dimension, max_order, d2_theta, d3_grading, d4_grading,
     ));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
@@ -12846,6 +12885,9 @@ fn solve_ode_segment_higher_order(
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
+    // What this solve decided about the tape's network calls (issue #103), decided on the first
+    // right-hand side from the weights, which do not change within it.
+    let rhs_fusion = RefCell::new(mantra_model::NetworkFusion::new());
     let rhs_smooth = smooth.clone();
     // Reused across calls (the right-hand side runs on every solver step): the unpacked state,
     // the chunk and output buffers, and the two constant packings below.
@@ -12879,12 +12921,13 @@ fn solve_ode_segment_higher_order(
                     dimension,
                 ))
             };
-            let ok = tape_forward(
+            let ok = tape_forward_fused(
                 &rhs_plan,
                 fixed_now.as_ref().unwrap_or(&rhs_fixed),
                 &rhs_random,
                 &state_map,
                 &mut scratch,
+                &mut rhs_fusion.borrow_mut(),
             )
             .is_ok();
             // Issue #93: state-independent, so never touched by the Jacobian probes below (see
@@ -13217,10 +13260,11 @@ fn solve_ode_run_higher_order(
     let reference = graded_reference(fixed, random);
     let dimension = reference.map_or(0, |value| value.d1.len());
     let max_order = reference.map_or(4, |value| value.max_order);
+    let d2_theta = reference.map_or(0, |value| value.d2.theta());
     let d3_grading = reference.map_or_else(Grading::dense, |value| value.d3.grading());
     let d4_grading = reference.map_or_else(Grading::dense, |value| value.d4.grading());
-    let index = Rc::new(SymmetricIndex::build(
-        dimension, max_order, d3_grading, d4_grading,
+    let index = Rc::new(SymmetricIndex::build_shaped(
+        dimension, max_order, d2_theta, d3_grading, d4_grading,
     ));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
@@ -13258,6 +13302,9 @@ fn solve_ode_run_higher_order(
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
+    // What this solve decided about the tape's network calls (issue #103), decided on the first
+    // right-hand side from the weights, which do not change within it.
+    let rhs_fusion = RefCell::new(mantra_model::NetworkFusion::new());
     // See the first higher-order right-hand side's identical reuse.
     let rhs_state_map: RefCell<BTreeMap<SemanticId, HigherOrderDual>> =
         RefCell::new(BTreeMap::new());
@@ -13276,8 +13323,15 @@ fn solve_ode_run_higher_order(
                 x,
             );
             let mut scratch = rhs_scratch.borrow_mut();
-            let ok =
-                tape_forward(&rhs_plan, &rhs_fixed, &rhs_random, &state_map, &mut scratch).is_ok();
+            let ok = tape_forward_fused(
+                &rhs_plan,
+                &rhs_fixed,
+                &rhs_random,
+                &state_map,
+                &mut scratch,
+                &mut rhs_fusion.borrow_mut(),
+            )
+            .is_ok();
             let mut packed = rhs_packed.borrow_mut();
             for i in 0..n {
                 match if ok {

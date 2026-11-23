@@ -178,14 +178,51 @@ The result is the same gradient, in the same coordinates, at a cost linear in th
 of quadratic. `crates/mantra-information/tests/network_reverse_gradient.rs` holds it equal to the
 forward-jet adjoint (1e-9) and to the full closure (1e-8), with a random effect among the network's
 inputs and without; each of the three terms, dropped, fails it. A fit records how it computed the
-gradient of a plan with networks (`gradient_realization`: `full_closure`, `forward_jet` or
-`network_reverse`); `bfgs`, `lbfgs` and `rbfgs` take the implicit adjoint on every kernel for such
+gradient of a plan with networks (`gradient_realization`: `full_closure`, `network_reverse` or
+`network_forward`); `bfgs`, `lbfgs` and `rbfgs` take the implicit adjoint on every kernel for such
 a plan under `--laplace-gradient-backend auto`, and `network_reverse` wherever the reduction
 exists (`network_reduction` names why it does not: a call reading the state, the time or a
 series, a weight read outside its network or by a relation, an `omega`/`sigma` leaf, a mixture,
 or an occasion-, period- or group-level effect).
 
-A call inside the dynamics (reading the state) has no bottleneck: its weights' block needs an
-adjoint of the eta-jet-augmented ODE, the `ode_jet_adjoint` realization still to come under
-#103; until then it is the forward-jet adjoint. The tested envelope (network sizes, subjects,
-resources) is the evidence #103 records; no arbitrary-size fitting is claimed.
+**`network_forward` (issue #103).** A call inside the dynamics (reading the state) has no
+bottleneck: the state it reads depends on every weight through the solve. It takes the same
+implicit adjoint on the joint jet, made linear in the weights in two steps:
+
+1. **The jet keeps one theta-typed index per slot** (`GradingPolicy::ThetaLinear`). The adjoint
+   reads `d_theta f`, `d_theta d_eta f`, `d_theta d2_eta f` and the eta-jet, never a slot with two
+   theta-typed indices, so `d2` drops its theta-by-theta block as `d3` already did (`Tensor2`'s
+   theta-linear layout; the augmented ODE carries no component for it). A carrier over `p`
+   theta-typed coordinates and `q` random effects then stores `O(p q^2)` entries, not `O(p^2)`.
+   A literal is built in the same shape inside the pass (`with_theta_linear_literals`), where it
+   is otherwise dense to fourth order: `O(n^4)` entries, gigabytes at a few hundred coordinates.
+   The retained slots are `Gradient`'s, bit for bit (`theta_linear_d2_gives_the_gradient_grading_
+   bit_for_bit`).
+2. **Each call is evaluated in one step** (`network_fusion`). A theta-linear carrier is its
+   eta-jet `b` (order 3) plus, per theta-typed coordinate `t`, the eta-jet `tau_t` (order 2) of
+   its derivative along `t`. A call's outputs have the network evaluated on the inputs' eta-jets
+   as their `b`, and
+   > tau_t(y_k) = sum_i (dy_k/dx_i) tau_t(x_i) + sum_s (dy_k/dW_s) tau_t(W_s),
+
+   the two Jacobians read as order-2 eta-jets from one forward-over-reverse sweep per output
+   (`networks::output_and_input_derivatives`) and a weight's `tau_t` the constant its seed puts on
+   its own coordinate. The walk of the call's own ops (`O(p)` operations of `O(p)` entries each)
+   is skipped; which ops those are is fixed at compile time (`TapeNetworkCall`), and which calls
+   fuse is decided once per solve from the weights' carriers (a weight that is not a plain seeded
+   coordinate leaves its call to its ops).
+
+Its higher-order pass runs on the jet stepper (`GenericOdeSolverMethod::Rodas4Jet`, #145)
+whatever the policy names at that order (owner decision, 2026-11-23). The widened `bdf` system
+integrates one scalar per retained slot, and its Jacobian, found column by column and applied one
+slot at a time through the tape, grows with the square of the weights: on the hybrid example, one
+thread and 16 subjects, `bdf` took 2.4 s at 67 weights and 197 s at 981 (log-log slope 1.64), the
+jet stepper 7.6 s and 125 s (slope 1.05). The jet stepper's Newton matrix is the physical state's
+width in jet arithmetic, and its step decisions read primal values only, so every derivative rides
+one step sequence: the realization is the forward-jet adjoint's gradient on that stepper to
+rounding (`1e-12`), and the full closure's to the solver's tolerance, by exactly the forward jet's
+own gap to it (#333; `crates/mantra-information/tests/network_forward_gradient.rs`). Below about a
+hundred weights the jet stepper costs about three times `bdf`. The fused walk is held to the
+scalar walk on theta-linear jets to `1e-12` (`a_fused_call_is_the_scalar_walk_on_theta_linear_
+jets`, with two hidden layers, a skip, a frozen weight and a `positive` second output). The tested
+envelope (network sizes, subjects, resources) is the evidence #103 records; no arbitrary-size
+fitting is claimed.
