@@ -1,0 +1,52 @@
+{
+  "schema": "mantra.neural-prediction-predeclaration/v1",
+  "issue": 103,
+  "declared": "2026-11-23",
+  "question": "What does a fitted network predict, against the function that generated the data: how close is the learned function to the truth over the data's range and beyond it, how smooth is it, how much does it depend on the initialization, the penalty and the information in the data, and how do its predictions of held-out subjects and doses compare with a correctly specified mechanistic model and a misspecified simple one?",
+  "covariate_scenario": {
+    "base": "fixtures/one_compartment_oral.model.json",
+    "truth": "CL_i = CL * (WT / 70)^0.75 * (0.3 + 0.7 * CRCL^2 / (55^2 + CRCL^2)) * exp(ETA_CL), CL 4 L/h; V, Ka, Omega and the residual error as in the base",
+    "covariates": "WT 45-115 kg, AGE 20-85 a, CRCL 15-150 mL/min, ALB 28-50 g/L, a deterministic low-discrepancy spread per subject (AGE and ALB have no effect)",
+    "design": "one 100 mg extravascular dose at 0, observations at 0.5, 1, 2, 4, 8, 12, 24 h",
+    "network": "EFF, inputs WT, AGE, CRCL, ALB (center the range's middle, scale a quarter of it), one tanh hidden layer of 5, one positive output multiplying CL: CL * network(EFF, [...], EFFECT) * exp(ETA_CL), 31 weights, glorot_uniform",
+    "comparators": {
+      "mechanistic": "the truth's form with CL, THETA_WT, F0, C50 estimated",
+      "power_law": "CL * (WT/70)^THETA_WT * (CRCL/90)^THETA_CRCL"
+    },
+    "data": {
+      "training_subjects": 200,
+      "held_out_subjects": 100,
+      "seeds": {"training": 11, "held_out": 12, "replicates": "20 + r", "n1000": 31}
+    },
+    "arms": {
+      "seeds": "5 initialization seeds (1-5), weight penalty normal(0, 1) on every weight's chart",
+      "data_replicates": "5 training data sets, seed 1, penalty sd 1",
+      "validated_penalty": "penalty sd chosen from {0.1, 0.3, 1, 3} by the mean over seeds 1-5 of the marginal NLL of subjects 151-200 under fits to subjects 1-150, output gain 0.01; then seeds 1-5 refitted on all 200",
+      "variability_ladder": "clearance IIV 30%, 10% and 3% CV (ETA_CL variance 0.09, 0.01, 0.0009; the ETA_CL-ETA_V covariance 0), seeds 1-3, penalty sd 1",
+      "n1000": "1000 training subjects, seeds 1-5, penalty sd 1"
+    },
+    "measures": "typical CL (ETA = 0) on slices through each covariate at the others' reference values; RMS relative error of typical CL against the truth's at the held-out subjects' covariates; between-seed spread (mean over held-out subjects of the seeds' standard deviation relative to the truth); held-out marginal NLL minus the truth's; typical predictions of held-out subjects against the truth's"
+  },
+  "dynamics_scenario": {
+    "base": "fixtures/generic_ode_multi_route.model.json with a combined_normal error (SIGMA_ADD 0.1, SIGMA_PROP 0.1) and a step-forward RENAL series",
+    "truth": "the central balance loses VMAX * sqrt(RENAL / 60) * Central / (KMA + Central) besides its linear clearance, VMAX 8 mg/h, KMA 20 mg, CL 1 L/h, V1 20 L",
+    "design": "IV dose at 0 and extravascular at 12 h of 30, 120 or 400 mg by subject; RENAL from a low-discrepancy spread over 30-120 mL/min, falling by a third at 12 h; observations at 0.5, 2, 6, 11, 13, 16, 20, 24 h",
+    "network": "the linear model plus network(FLUX, [Central, RENAL], RATE) in the central balance: inputs Central (center 60 mg, scale 60) and RENAL (60, 30), one tanh hidden layer of 8, an identity output of scale 4 mg/h, 33 weights, glorot_uniform with output gain 0.01, weight penalty normal(0, 1)",
+    "comparators": {
+      "mechanistic": "the truth's form with VMAX and KMA estimated",
+      "linear": "the linear two-compartment model alone"
+    },
+    "data": {"training_subjects": 40, "held_out_subjects": 20, "extrapolation_subjects": "12 at 1000 mg doses", "seeds": {"training": 7, "held_out": 8, "extrapolation": 9}},
+    "start": "CL 2, VMAX 4, KMA 40, SIGMA_ADD 0.3, SIGMA_PROP 0.2, the others at the truth",
+    "arms": {"seeds": "initialization seeds 1-3"},
+    "measures": "the typical elimination rate per amount in central, (CL/V1) A + the saturable term or minus the network's output, over 0.3-1000 mg at RENAL 40 and 100 mL/min; the typical prediction error against the truth's over time for held-out and extrapolation subjects; marginal NLL minus the truth's on both"
+  },
+  "fits": {"optimizer": "lbfgs", "max_iterations": 3000, "gradient": "the default for the plan (network_reverse for the covariate network, network_forward for the network in the dynamics)", "timeout_seconds": 5400, "memory_budget_bytes": 8589934592},
+  "expectations": {
+    "E1_signal": "at 3% clearance IIV every seed's typical CL is within 5% RMS of the truth's over the held-out covariates",
+    "E2_validated_penalty": "the validated-penalty arm's between-seed spread is below 1%",
+    "E3_dynamics_in_range": "every network seed's held-out marginal NLL is within 5 of the truth's",
+    "reading": "these are stated before the run so the page cannot be written after it; a missed expectation is reported as missed, with what the figures show"
+  },
+  "failures": "every failed or budget-stopped fit is counted and shown; none is dropped"
+}

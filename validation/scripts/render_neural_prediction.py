@@ -1,0 +1,393 @@
+#!/usr/bin/env python3
+"""Render `validation/neural_prediction/README.md`'s tables and figures from
+`reports/neural_prediction.json` (issue #103). `--check` writes nothing and fails when the page is
+out of date. `--report PATH --assets DIR` draws a preview's figures (no page).
+
+    python3 validation/scripts/render_neural_prediction.py [ROOT] [--check]
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from network_eval import evaluate  # noqa: E402
+from readme_blocks import render, table  # noqa: E402
+
+COVARIATES = (("WT", "kg", 45.0, 115.0), ("AGE", "a", 20.0, 85.0),
+              ("CRCL", "mL/min", 15.0, 150.0), ("ALB", "g/L", 28.0, 50.0))
+REFERENCE = {"WT": 70.0, "AGE": 52.5, "CRCL": 90.0, "ALB": 39.0}
+SLICES = (("CRCL", "mL/min", 2.0, 185.0), ("WT", "kg", 30.0, 130.0), ("AGE", "a", 4.0, 101.0))
+CV = {"cv30": "30%", "cv10": "10%", "cv3": "3%"}
+
+
+def ok(entries):
+    return [e for e in entries if e["status"] == "ok"]
+
+
+def true_cl(wt, crcl):
+    return 4.0 * (wt / 70.0) ** 0.75 * (0.3 + 0.7 * crcl ** 2 / (55.0 ** 2 + crcl ** 2))
+
+
+def typical_cl(entry, grid):
+    """Typical CL (every random effect zero) of a fitted covariate model on `grid`."""
+    p = entry["parameters"]
+    if "networks" in entry:
+        model = {"parameters": [{"id": k, "value": v} for k, v in p.items()],
+                 "networks": entry["networks"]}
+        x = np.stack([grid[name] for name, *_ in COVARIATES], axis=1)
+        return p["CL"] * evaluate(model, "EFF", x)[:, 0]
+    if "F0" in p:
+        return p["CL"] * (grid["WT"] / 70) ** p["THETA_WT"] * (
+            p["F0"] + (1 - p["F0"]) * grid["CRCL"] ** 2 / (p["C50"] ** 2 + grid["CRCL"] ** 2))
+    return p["CL"] * (grid["WT"] / 70) ** p["THETA_WT"] * (grid["CRCL"] / 90) ** p["THETA_CRCL"]
+
+
+def slice_grid(name, lo, hi):
+    x = np.linspace(lo, hi, 300)
+    grid = {n: np.full_like(x, REFERENCE[n]) for n in REFERENCE}
+    grid[name] = x
+    return x, grid
+
+
+def held_grid(report):
+    rows = np.array(report["covariate"]["held_out_covariates"])
+    return {name: rows[:, i] for i, (name, *_) in enumerate(COVARIATES)}
+
+
+def rms_error(report, entry):
+    grid = held_grid(report)
+    truth = true_cl(grid["WT"], grid["CRCL"])
+    return float(np.sqrt(np.mean((typical_cl(entry, grid) / truth - 1) ** 2)))
+
+
+def spread(report, entries):
+    grid = held_grid(report)
+    truth = true_cl(grid["WT"], grid["CRCL"])
+    if len(entries) < 2:
+        return None
+    curves = np.array([typical_cl(e, grid) for e in entries])
+    return float(np.mean(np.std(curves, axis=0) / truth))
+
+
+def elimination_rate(entry, truth, amounts, renal):
+    """Typical elimination rate per amount in central (1/h), the central-peripheral exchange
+    aside."""
+    p = entry["parameters"] if entry else truth
+    rate = p["CL"] / p["V1"] * amounts
+    if entry and "networks" in entry:
+        model = {"parameters": [{"id": k, "value": v} for k, v in p.items()],
+                 "networks": entry["networks"]}
+        x = np.stack([amounts, np.full_like(amounts, renal)], axis=1)
+        rate = rate - evaluate(model, "FLUX", x)[:, 0]
+    elif "VMAX" in p:
+        rate = rate + p["VMAX"] * np.sqrt(renal / 60) * amounts / (p["KMA"] + amounts)
+    return rate / amounts
+
+
+# ---------------------------------------------------------------------------------------------- figures
+
+
+def figure_learned(report, path, plt, style):
+    arms = report["covariate"]["arms"]
+    columns = [("seeds", "penalty sd 1, five seeds"),
+               ("validated_penalty",
+                f"penalty sd {report['covariate']['validation']['chosen_sd']:g} (chosen on held-out "
+                "subjects), five seeds"),
+               ("n1000", "1000 subjects, penalty sd 1, five seeds")]
+    training = np.array(report["covariate"]["training_covariates"])
+    fig, axes = plt.subplots(len(SLICES), len(columns), figsize=(15, 10.5), sharey="row")
+    for j, (arm, title) in enumerate(columns):
+        for i, (name, unit, lo, hi) in enumerate(SLICES):
+            ax = axes[i, j]
+            x, grid = slice_grid(name, lo, hi)
+            column = [n for n, *_ in COVARIATES].index(name)
+            seen = training[:, column]
+            ax.axvspan(seen.min(), seen.max(), color=style.TEXT_MUTED, alpha=0.08, lw=0)
+            ax.plot(x, true_cl(grid["WT"], grid["CRCL"]), color=style.TEXT_LIGHT, lw=2.4,
+                    label="truth", zorder=5)
+            for k, entry in enumerate(ok(arms[arm])):
+                ax.plot(x, typical_cl(entry, grid), color=style.TEAL, lw=1.1,
+                        label="network fits" if k == 0 else None)
+            if j == 0:
+                for arm_name, label, color, dash in (("mechanistic", "mechanistic form",
+                                                      style.ORANGE, "--"),
+                                                     ("power_law", "power law", style.PURPLE, ":")):
+                    for entry in ok(arms[arm_name]):
+                        ax.plot(x, typical_cl(entry, grid), color=color, lw=1.6, ls=dash,
+                                label=label)
+            ax.set_xlabel(f"{name} ({unit})")
+            ax.grid(True)
+            if i == 0:
+                ax.set_title(title, fontsize=10)
+        for i in range(len(SLICES)):
+            axes[i, 0].set_ylabel("typical CL (L/h)")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False)
+    fig.suptitle("Typical clearance on slices through each covariate, the others at their reference "
+                 "(shaded: the training data's range; AGE has no true effect)", fontsize=11)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
+    save(fig, path, plt)
+
+
+def figure_ladder(report, path, plt, style):
+    ladder = report["covariate"]["ladder"]
+    fig, axes = plt.subplots(len(SLICES), len(ladder), figsize=(14, 10), sharey="row")
+    for j, (level, data) in enumerate(ladder.items()):
+        for i, (name, unit, lo, hi) in enumerate(SLICES):
+            ax = axes[i, j]
+            x, grid = slice_grid(name, lo, hi)
+            ax.plot(x, true_cl(grid["WT"], grid["CRCL"]), color=style.TEXT_LIGHT, lw=2.4,
+                    label="truth")
+            for k, entry in enumerate(ok(data["fits"])):
+                ax.plot(x, typical_cl(entry, grid), color=style.TEAL, lw=1.2,
+                        label="network fits" if k == 0 else None)
+            ax.set_xlabel(f"{name} ({unit})")
+            ax.grid(True)
+            if i == 0:
+                ax.set_title(f"clearance variability {CV[level]} CV", fontsize=10)
+        for i in range(len(SLICES)):
+            axes[i, 0].set_ylabel("typical CL (L/h)")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False)
+    fig.suptitle("Same 200-subject design, network, penalty and optimizer: only the clearance "
+                 "variability changes", fontsize=11)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
+    save(fig, path, plt)
+
+
+def figure_held_out(report, path, plt, style):
+    cov = report["covariate"]
+    truth = np.array(cov["truth"]["typical"])
+    arms = [("mechanistic", "mechanistic form", style.ORANGE),
+            ("power_law", "power law", style.PURPLE),
+            ("seeds", "network, sd 1", style.TEAL),
+            ("validated_penalty", "network, validated sd", style.BLUE)]
+    short = {"mechanistic": "mechanistic", "power_law": "power law", "seeds": "sd 1 seed",
+             "validated_penalty": "validated seed"}
+    fig, axes = plt.subplots(1, 5, figsize=(19, 4.4))
+    limit = [0, truth.max() * 1.1]
+    for ax, (arm, title, color) in zip(axes[:4], arms):
+        for entry in ok(cov["arms"][arm]):
+            ax.scatter(truth, entry["typical"], s=4, alpha=0.35, color=color)
+        ax.plot(limit, limit, color=style.TEXT_MUTED, lw=1)
+        ax.set_xlim(limit)
+        ax.set_ylim(limit)
+        ax.set_xlabel("true typical prediction (mg/L)")
+        ax.set_title(title, fontsize=10)
+        ax.grid(True)
+    axes[0].set_ylabel("fitted typical prediction (mg/L)")
+    ax = axes[4]
+    labels, values, colors = [], [], []
+    for arm, title, color in arms:
+        for k, entry in enumerate(ok(cov["arms"][arm])):
+            labels.append(f"{short[arm]} {k + 1}" if len(cov["arms"][arm]) > 1 else short[arm])
+            values.append(entry["held_out_nll"] - cov["truth"]["held_out_nll"])
+            colors.append(color)
+    ax.bar(range(len(values)), values, color=colors)
+    ax.set_xticks(range(len(values)))
+    ax.set_xticklabels(labels, rotation=60, fontsize=8)
+    ax.set_title("held-out -log L minus the truth's", fontsize=10)
+    ax.grid(True, axis="y")
+    fig.suptitle("100 held-out subjects: each record's typical prediction against the truth's",
+                 fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    save(fig, path, plt)
+
+
+def figure_rate(report, path, plt, style):
+    dyn = report["dynamics"]
+    truth = dyn["truth"]["parameters"]
+    amounts = np.geomspace(0.3, 1000, 400)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharey=True)
+    for ax, renal in zip(axes, (40.0, 100.0)):
+        ax.axvspan(0.3, 450, color=style.TEXT_MUTED, alpha=0.08, lw=0)
+        ax.plot(amounts, elimination_rate(None, truth, amounts, renal), color=style.TEXT_LIGHT,
+                lw=2.4, label="truth (linear + saturable)")
+        for k, entry in enumerate(ok(dyn["arms"]["network"])):
+            ax.plot(amounts, elimination_rate(entry, truth, amounts, renal), color=style.TEAL,
+                    lw=1.2, label="linear + network fits" if k == 0 else None)
+        for arm, label, color, dash in (("mechanistic", "mechanistic form", style.ORANGE, "--"),
+                                        ("linear", "linear only", style.PURPLE, ":")):
+            for entry in ok(dyn["arms"][arm]):
+                ax.plot(amounts, elimination_rate(entry, truth, amounts, renal), color=color,
+                        lw=1.6, ls=dash, label=label)
+        ax.set_xscale("log")
+        ax.set_title(f"renal function {renal:.0f} mL/min", fontsize=10)
+        ax.set_xlabel("central amount (mg); shaded: amounts the training doses reach")
+        ax.grid(True)
+    axes[0].set_ylabel("elimination rate per amount in central (1/h)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    save(fig, path, plt)
+
+
+def figure_dynamics_prediction(report, path, plt, style):
+    dyn = report["dynamics"]
+    grid = np.arange(0, 24.0001, 0.25)
+    panels = [("held_out", 30.0), ("held_out", 120.0), ("held_out", 400.0),
+              ("extrapolation", 1000.0)]
+    fig = plt.figure(figsize=(16, 8))
+    spec = fig.add_gridspec(2, 4)
+    arms = [("network", "linear + network", style.TEAL, "-"),
+            ("mechanistic", "mechanistic form", style.ORANGE, "--"),
+            ("linear", "linear only", style.PURPLE, ":")]
+    for k, (name, dose) in enumerate(panels):
+        ax = fig.add_subplot(spec[0, k])
+        subjects = sorted(dyn["truth"][name]["curves"])
+        chosen = [s for s, d in zip(subjects, dyn["doses"][name]) if d == dose]
+        for arm, label, color, dash in arms:
+            for e, entry in enumerate(ok(dyn["arms"][arm])):
+                for i, subject in enumerate(chosen):
+                    true = np.array(dyn["truth"][name]["curves"][subject])
+                    fitted = np.array(entry[name]["curves"][subject])
+                    keep = grid > 0.1
+                    ax.plot(grid[keep], 100 * (fitted[keep] / true[keep] - 1), color=color,
+                            ls=dash, lw=0.9, alpha=0.8,
+                            label=label if k == 0 and e == 0 and i == 0 else None)
+        ax.axhline(0, color=style.TEXT_LIGHT, lw=1)
+        ax.set_ylim(-60, 60)
+        ax.set_title(("held out" if name == "held_out" else "beyond training")
+                     + f", {dose:.0f} mg ({len(chosen)} subjects)", fontsize=10)
+        ax.set_xlabel("time (h)")
+        ax.grid(True)
+    fig.axes[0].set_ylabel("typical prediction error vs the truth's (%)")
+    for k, name in enumerate(("held_out", "extrapolation")):
+        ax = fig.add_subplot(spec[1, 2 * k:2 * k + 2])
+        labels, values, colors = [], [], []
+        for arm, label, color, _ in arms:
+            for e, entry in enumerate(ok(dyn["arms"][arm])):
+                labels.append(f"{label} {e + 1}" if arm == "network" else label)
+                values.append(entry[name]["nll"] - dyn["truth"][name]["nll"])
+                colors.append(color)
+        ax.barh(range(len(values)), values, color=colors)
+        ax.set_yticks(range(len(values)))
+        ax.set_yticklabels(labels, fontsize=9)
+        ax.set_xscale("symlog", linthresh=10)
+        ax.set_title(("held-out subjects" if name == "held_out" else "1000 mg subjects")
+                     + ": -log L minus the truth's", fontsize=10)
+        ax.grid(True, axis="x")
+    handles, labels = fig.axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    save(fig, path, plt)
+
+
+def save(fig, path, plt):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, metadata={"Date": None} if str(path).endswith(".svg") else None,
+                dpi=None if str(path).endswith(".svg") else 100)
+    plt.close(fig)
+
+
+FIGURES = (("neural_learned_effect", figure_learned), ("neural_variability_ladder", figure_ladder),
+           ("neural_held_out_covariate", figure_held_out), ("neural_dynamics_rate", figure_rate),
+           ("neural_dynamics_prediction", figure_dynamics_prediction))
+
+
+def figures(report, assets, extension):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    import dashboard_style as style
+
+    style.use()
+    for stem, draw in FIGURES:
+        draw(report, assets / f"{stem}.{extension}", plt, style)
+
+
+# ---------------------------------------------------------------------------------------------- tables
+
+
+def expectations(report):
+    cov, dyn = report["covariate"], report["dynamics"]
+    cv3 = ok(cov["ladder"]["cv3"]["fits"])
+    e1 = [rms_error(report, e) for e in cv3]
+    e2 = spread(report, ok(cov["arms"]["validated_penalty"]))
+    e3 = [e["held_out"]["nll"] - dyn["truth"]["held_out"]["nll"] for e in ok(dyn["arms"]["network"])]
+    rows = [
+        ["E1 smooth given signal", "RMS error of typical CL at 3% IIV: "
+         + ", ".join(f"{v:.1%}" for v in e1),
+         "met" if e1 and len(e1) == len(cov["ladder"]["cv3"]["fits"]) and max(e1) <= 0.05
+         else "missed"],
+        ["E2 validated penalty", f"between-seed spread {e2:.2%}" if e2 is not None else "-",
+         "met" if e2 is not None and e2 < 0.01 else "missed"],
+        ["E3 dynamics in range", "held-out NLL above the truth's: "
+         + ", ".join(f"{v:.1f}" for v in e3),
+         "met" if e3 and len(e3) == len(dyn["arms"]["network"]) and max(e3) <= 5 else "missed"],
+    ]
+    return table(["expectation", "measured", "verdict"], [":---", ":---", ":---"], rows)
+
+
+def fits_table(report):
+    rows = []
+    cov, dyn = report["covariate"], report["dynamics"]
+    groups = [(f"covariate {arm}", entries) for arm, entries in cov["arms"].items()]
+    groups += [(f"covariate IIV {CV[level]}", data["fits"]) for level, data in cov["ladder"].items()]
+    groups += [(f"dynamics {arm}", entries) for arm, entries in dyn["arms"].items()]
+    for name, entries in groups:
+        for k, entry in enumerate(entries):
+            if entry["status"] != "ok":
+                rows.append([name, k + 1, entry["status"], "-", "-", entry["seconds"], "-", "-"])
+                continue
+            if name.startswith("dynamics"):
+                nll = entry["held_out"]["nll"] - dyn["truth"]["held_out"]["nll"]
+                error = "-"
+            elif "IIV" in name:
+                # Scored on the 30% held-out subjects, a lower-variability fit's NLL says nothing.
+                nll, error = None, f"{rms_error(report, entry):.1%}"
+            else:
+                nll = (entry["held_out_nll"] - cov["truth"]["held_out_nll"]
+                       if "held_out_nll" in entry else None)
+                error = f"{rms_error(report, entry):.1%}"
+            rows.append([name, k + 1, entry["stop"], entry["iterations"], entry["seconds"],
+                         f"{nll:.1f}" if nll is not None else "-", error, entry["uncertainty"]])
+    return table(["arm", "fit", "stop", "iterations", "seconds", "held-out NLL minus truth's",
+                  "RMS error of typical CL", "uncertainty"],
+                 [":---", "---:", ":---", "---:", "---:", "---:", "---:", ":---"], rows)
+
+
+def validation_table(report):
+    scores = report["covariate"]["validation"]["scores"]
+    best = min(v for v in scores.values() if v is not None)
+    rows = [[k, f"{v:.2f}" if v is not None else "-",
+             f"{v - best:+.2f}" if v is not None else "-"] for k, v in scores.items()]
+    return table(["penalty sd", "mean validation NLL (50 subjects)", "relative to the best"],
+                 ["---:", "---:", "---:"], rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--report", help="a preview's report; draws its figures and no page")
+    parser.add_argument("--assets", help="where a preview's figures go")
+    args = parser.parse_args()
+    if args.report:
+        report = json.loads(Path(args.report).read_text())
+        figures(report, Path(args.assets), "png")
+        print(expectations(report))
+        print(fits_table(report))
+        return
+    layer = Path(args.root) / "validation" / "neural_prediction"
+    path = layer / "reports" / "neural_prediction.json"
+    if not path.exists():
+        print(f"{path} is not written yet; nothing to render")
+        return
+    report = json.loads(path.read_text())
+    if not args.check:
+        figures(report, layer / "assets", "svg")
+    render(layer / "README.md",
+           {"expectations": expectations(report), "fits": fits_table(report),
+            "validation": validation_table(report)},
+           args.check, "python3 validation/scripts/render_neural_prediction.py .")
+
+
+if __name__ == "__main__":
+    main()

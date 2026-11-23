@@ -141,6 +141,14 @@
   ]
  },
  {
+  "script": "render_neural_prediction.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/neural_prediction/reports/neural_prediction.json"
+  ]
+ },
+ {
   "script": "render_saem.py",
   "args": [],
   "write": true

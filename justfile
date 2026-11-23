@@ -2956,6 +2956,16 @@ neural-fit-scaling:
     python3 validation/scripts/neural_fit_scaling_evidence.py
     python3 validation/scripts/render_neural_fit_scaling.py .
 
+# Issue #103: what fitted networks predict, as validation/neural_prediction/predeclared.json declares
+# it: a covariate network against the truth by initialization, penalty, sample size and variability,
+# and a network in a generic_ode right-hand side with held-out and extrapolation predictions. About
+# two hours; run it on a clean tree (`just on-demand neural-prediction`) and commit the report.
+# `python3 validation/scripts/neural_prediction_evidence.py --preview` is a reduced look into target/.
+neural-prediction:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_prediction_evidence.py
+    python3 validation/scripts/render_neural_prediction.py .
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.
