@@ -172,6 +172,13 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "endpoints", "component"] => return Position::Id(IdClass::Component),
         // Model event registers (issue #326) are named by their rules alone: no renameable class.
         ["scientific_model", "model_event_registers", "id"] => return Position::Known,
+        // A network (issue #56): its weight and bias slots name population parameters; every
+        // other string (its name, its inputs' and outputs' names, units, words, the recipe's
+        // digest) is no renameable id.
+        ["scientific_model", "networks", "layers", "weights" | "bias", "parameter"] => {
+            return Position::Id(IdClass::Parameter)
+        }
+        ["scientific_model", "networks", ..] => return Position::Known,
         ["scientific_model", "covariates", "id"] => return Position::Id(IdClass::Covariate),
         // A FREM section (issue #212): its covariate, the row that is its coordinate, its mean.
         ["scientific_model", "frem", "covariates", "covariate"] => {
@@ -356,6 +363,8 @@ fn expression_position(op: &str, field: &str) -> Position {
         // A model event register (issue #326) is named by its rules alone; what a guard assesses
         // names an endpoint.
         ("register", "id") => Position::Known,
+        // A network call (issue #56) names a network and one of its outputs: no renameable class.
+        ("network", "network" | "output") => Position::Known,
         ("assessed", "endpoint") => Position::Id(IdClass::Endpoint),
         // A clock's unit (issue #303) is a UCUM symbol, never a model id.
         (_, "symbol") => Position::Known,

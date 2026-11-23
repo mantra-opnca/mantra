@@ -17,6 +17,7 @@ mod diff;
 pub mod expression_text;
 mod mixture;
 pub mod model_map;
+mod network;
 mod operations;
 mod patch;
 mod rename;
@@ -32,7 +33,8 @@ pub use covariate_term::{chart_coordinate, chart_factor, chart_value, term_funct
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
 pub use operations::{
     CovariateChart, CovariateForm, CovariateTerm, DoseSlot, EffectEntry, IdClass, MixtureSplit,
-    NewParameter, TrajectoryEffect, TrajectoryForm, TrajectoryMeasurement, TransformOperation,
+    NetworkHiddenLayer, NewParameter, TrajectoryEffect, TrajectoryForm, TrajectoryMeasurement,
+    TransformOperation,
 };
 
 #[cfg(test)]

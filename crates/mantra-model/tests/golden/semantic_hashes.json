@@ -21,6 +21,8 @@
   "fixtures/mammillary_multi_route_depot.model.json": "c224c17ab07a3e1546d357a756d6c7bce0c57096eea7b963389c72c7e130261e",
   "fixtures/mammillary_three_compartment.model.json": "a91dd651a87d355c915eb478297751c93828715cc5cf654f63c1badb7f82f039",
   "fixtures/mammillary_two_compartment.model.json": "bf5d6a185a9dcf5555e92deb5cc698ad6166c45bf6d50b780e1ba8c1157843e4",
+  "fixtures/neural_covariate.model.json": "ff58cb25d2cafd1f9951f7db598a4109beabe5371e3975cc5ec1a5ab8439b60e",
+  "fixtures/neural_hybrid_ode.model.json": "79a25efc449878ac1250c580e992bd1e3b3af44ab3fdf58f344ce40473dc6d34",
   "fixtures/one_compartment_iv_bolus_group_iov.model.json": "32cac2b36b3f23e262d082c4148485fcd7640f31e9ca2bd3e09d59f1c9a368e3",
   "fixtures/one_compartment_iv_bolus_group_only.model.json": "3159e805475c3b1d02bce3c21858fcf05eaf995394c19fd3386cfab046b7991c",
   "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json": "8aef5daab1dbaee85b32c82d3c2f5af1b14d48fcf2c4b37e084771137147bcf2",

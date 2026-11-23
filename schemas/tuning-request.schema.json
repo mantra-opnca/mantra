@@ -203,6 +203,17 @@
         }
       ]
     },
+    "Activation": {
+      "description": "A layer's activation. `relu` is named so a model that declares one is refused by name.",
+      "enum": [
+        "identity",
+        "tanh",
+        "softplus",
+        "expit",
+        "relu"
+      ],
+      "type": "string"
+    },
     "AdministrationRoute": {
       "oneOf": [
         {
@@ -3553,6 +3564,21 @@
         }
       ]
     },
+    "InitializationMethod": {
+      "description": "A recorded initialization recipe.",
+      "oneOf": [
+        {
+          "const": "glorot_uniform",
+          "description": "`U(-a, a)`, `a = sqrt(6 / (fan_in + fan_out))` (Glorot and Bengio 2010), each draw\n`a * (2 u - 1)`. A uniform `u` is `((w >> 11) + 0.5) / 2^53` for each little-endian 64-bit\nword `w` of `SHA-256(key || counter)`, four per block, with\n`key = \"MANTRA_NETWORK_INIT_V1\\0\" || seed || len(network id) || network id || layer`\n(integers as little-endian `u64`, the counter from 0).",
+          "type": "string"
+        },
+        {
+          "const": "glorot_normal",
+          "description": "`N(0, 2 / (fan_in + fan_out))` (Glorot and Bengio 2010), each draw\n`sqrt(2 / (fan_in + fan_out)) * (sqrt(-2 ln u1) * cos(2 pi u2))` from two uniforms, in\nthat association, so the recipe is reproducible to the bit.",
+          "type": "string"
+        }
+      ]
+    },
     "IvRouteDeclaration": {
       "additionalProperties": false,
       "description": "An intravenous route declaration. It names no parameter of its own for this kernel; the\nobject form leaves room for route-scoped declarations.",
@@ -4377,6 +4403,83 @@
           "type": "object"
         }
       ]
+    },
+    "NetworkHiddenLayer": {
+      "additionalProperties": false,
+      "description": "One hidden layer of a network `add_network` writes (issue #56).",
+      "properties": {
+        "activation": {
+          "$ref": "#/$defs/Activation"
+        },
+        "width": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "activation"
+      ],
+      "type": "object"
+    },
+    "NetworkInput": {
+      "additionalProperties": false,
+      "description": "One network input: the network reads `(value - center) / scale`, a dimensionless coordinate;\n`center` and `scale` are in `unit`, which the bound expression must have.",
+      "properties": {
+        "center": {
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "center",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "NetworkOutput": {
+      "additionalProperties": false,
+      "description": "One network output: `offset + scale * transform(h)`, in `unit` (`offset` and `scale` are in\nit).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "offset": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "transform": {
+          "$ref": "#/$defs/OutputTransform"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "transform",
+        "scale"
+      ],
+      "type": "object"
     },
     "NewParameter": {
       "additionalProperties": false,
@@ -5207,6 +5310,22 @@
         "direction"
       ],
       "type": "object"
+    },
+    "OutputTransform": {
+      "description": "How a raw output is transformed before its affine map.",
+      "oneOf": [
+        {
+          "enum": [
+            "identity"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "positive",
+          "description": "`log1p(exp(h))`, positive for every finite `h` it does not overflow on. With\n`offset >= 0` and `scale > 0` (both required) the output is positive.",
+          "type": "string"
+        }
+      ]
     },
     "ParallelAbsorptionPathway": {
       "oneOf": [
@@ -7600,6 +7719,58 @@
           "required": [
             "kind",
             "keep"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a feed-forward network (issue #56): `inputs` with their scaling, `hidden` layers\nin order, then an identity output layer of one unit per entry of `outputs`, every weight\n(and, with `bias`, every bias) a new dimensionless real parameter\n`<id>_L<l>_W<j>_<k>`/`<id>_L<l>_B<j>` drawn by the Glorot `method` from `seed` and\nrecorded with the draw's digest. No call is written; read an output with\n`network(ID, [...], OUTPUT)`.",
+          "properties": {
+            "bias": {
+              "type": "boolean"
+            },
+            "hidden": {
+              "items": {
+                "$ref": "#/$defs/NetworkHiddenLayer"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "inputs": {
+              "items": {
+                "$ref": "#/$defs/NetworkInput"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "add_network",
+              "type": "string"
+            },
+            "method": {
+              "$ref": "#/$defs/InitializationMethod"
+            },
+            "outputs": {
+              "items": {
+                "$ref": "#/$defs/NetworkOutput"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "inputs",
+            "outputs",
+            "bias",
+            "method",
+            "seed"
           ],
           "type": "object"
         }

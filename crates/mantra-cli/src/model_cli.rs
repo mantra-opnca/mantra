@@ -184,6 +184,36 @@ pub enum ModelCommand {
         #[arg(long = "split", required = true, value_name = "PARAM=V1,V2,...")]
         split: Vec<String>,
     },
+    /// Declares a feed-forward network (issue #56, `docs/neural-networks.md`): its `--input`s in
+    /// order, its `--hidden` layers in order, then an identity output layer of one unit per
+    /// `--network-output`; every weight and bias a new dimensionless real parameter
+    /// `<ID>_L<l>_W<j>_<k>`/`<ID>_L<l>_B<j>`, drawn by `--init` from `--seed` and recorded with the
+    /// draw's digest. Read an output with `network(ID, [inputs...], OUTPUT)`.
+    AddNetwork {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        /// `NAME:UNIT:CENTER:SCALE`: the network reads `(value - CENTER) / SCALE`.
+        #[arg(long = "input", required = true, value_name = "NAME:UNIT:CENTER:SCALE")]
+        inputs: Vec<String>,
+        /// `WIDTH:ACTIVATION`, one per hidden layer (`identity`, `tanh`, `softplus`, `expit`).
+        #[arg(long = "hidden", value_name = "WIDTH:ACTIVATION")]
+        hidden: Vec<String>,
+        /// `NAME:UNIT:TRANSFORM[:OFFSET:SCALE]` (`identity` or `positive`; offset 0, scale 1).
+        #[arg(
+            long = "network-output",
+            required = true,
+            value_name = "NAME:UNIT:TRANSFORM[:OFFSET:SCALE]"
+        )]
+        outputs: Vec<String>,
+        /// Layers without bias.
+        #[arg(long)]
+        no_bias: bool,
+        #[arg(long, default_value = "glorot_uniform", value_parser = ["glorot_uniform", "glorot_normal"])]
+        init: String,
+        #[arg(long)]
+        seed: u64,
+    },
     /// Removes the population mixture, keeping one class's branch of every read (issue #176).
     RemoveMixture {
         #[command(flatten)]
@@ -414,6 +444,7 @@ impl ModelCommand {
             Self::RemoveRelation { .. } => "model-remove-relation",
             Self::AddMixture { .. } => "model-add-mixture",
             Self::RemoveMixture { .. } => "model-remove-mixture",
+            Self::AddNetwork { .. } => "model-add-network",
         }
     }
 }
@@ -630,6 +661,98 @@ fn parse_dosing(text: &str) -> Result<Value> {
             }
             Value::Object(object)
         }
+    })
+}
+
+/// The `add_network` operation from its command-line forms.
+fn network_operation(
+    id: String,
+    inputs: &[String],
+    hidden: &[String],
+    outputs: &[String],
+    bias: bool,
+    init: &str,
+    seed: u64,
+) -> Result<TransformOperation> {
+    use mantra_api::model::networks::{
+        Activation, InitializationMethod, NetworkInput, NetworkOutput, OutputTransform,
+    };
+    let number = |text: &str, what: &str| {
+        text.parse::<f64>()
+            .map_err(|_| anyhow!("`{what}` is not a number: `{text}`"))
+    };
+    let unit = |symbol: &str| mantra_api::types::Unit {
+        symbol: symbol.to_string(),
+    };
+    let inputs = inputs
+        .iter()
+        .map(|text| {
+            let parts: Vec<&str> = text.split(':').collect();
+            let [name, symbol, center, scale] = parts[..] else {
+                return Err(anyhow!("`{text}` is not NAME:UNIT:CENTER:SCALE"));
+            };
+            Ok(NetworkInput {
+                id: mantra_api::types::SemanticId(name.to_string()),
+                unit: unit(symbol),
+                center: number(center, "CENTER")?,
+                scale: number(scale, "SCALE")?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let hidden = hidden
+        .iter()
+        .map(|text| {
+            let (width, activation) = text
+                .split_once(':')
+                .ok_or_else(|| anyhow!("`{text}` is not WIDTH:ACTIVATION"))?;
+            let width = width
+                .parse::<usize>()
+                .map_err(|_| anyhow!("`{text}`: WIDTH is a count"))?;
+            let activation: Activation = serde_json::from_value(json!(activation))
+                .map_err(|_| anyhow!("`{text}`: unknown activation `{activation}`"))?;
+            Ok(authoring::NetworkHiddenLayer { width, activation })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let outputs = outputs
+        .iter()
+        .map(|text| {
+            let parts: Vec<&str> = text.split(':').collect();
+            let (name, symbol, transform, offset, scale) = match parts[..] {
+                [name, symbol, transform] => (name, symbol, transform, 0.0, 1.0),
+                [name, symbol, transform, offset, scale] => (
+                    name,
+                    symbol,
+                    transform,
+                    number(offset, "OFFSET")?,
+                    number(scale, "SCALE")?,
+                ),
+                _ => {
+                    return Err(anyhow!(
+                        "`{text}` is not NAME:UNIT:TRANSFORM[:OFFSET:SCALE]"
+                    ))
+                }
+            };
+            let transform: OutputTransform = serde_json::from_value(json!(transform))
+                .map_err(|_| anyhow!("`{text}`: unknown transform `{transform}`"))?;
+            Ok(NetworkOutput {
+                id: mantra_api::types::SemanticId(name.to_string()),
+                unit: unit(symbol),
+                transform,
+                offset,
+                scale,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let method: InitializationMethod =
+        serde_json::from_value(json!(init)).map_err(|_| anyhow!("unknown --init `{init}`"))?;
+    Ok(TransformOperation::AddNetwork {
+        id,
+        inputs,
+        hidden,
+        outputs,
+        bias,
+        method,
+        seed,
     })
 }
 
@@ -992,6 +1115,20 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     split,
                 }],
             )
+        }
+        ModelCommand::AddNetwork {
+            target,
+            id,
+            inputs,
+            hidden,
+            outputs,
+            no_bias,
+            init,
+            seed,
+        } => {
+            let operation =
+                network_operation(id, &inputs, &hidden, &outputs, !no_bias, &init, seed)?;
+            edit(ctx, &target, vec![operation])
         }
         ModelCommand::RemoveMixture { target, keep } => edit(
             ctx,

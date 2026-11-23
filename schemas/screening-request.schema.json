@@ -8302,6 +8302,25 @@
       ],
       "type": "object"
     },
+    "NetworkHiddenLayer": {
+      "additionalProperties": false,
+      "description": "One hidden layer of a network `add_network` writes (issue #56).",
+      "properties": {
+        "activation": {
+          "$ref": "#/$defs/Activation"
+        },
+        "width": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "activation"
+      ],
+      "type": "object"
+    },
     "NetworkInitialization": {
       "additionalProperties": false,
       "description": "The recipe a network's parameter weights were drawn from: the method, the seed, and the\nSHA-256 of the drawn values ([`initial_values`]), which a fit's later estimates never change.\nBiases are drawn as zero.",
@@ -14394,6 +14413,58 @@
           "required": [
             "kind",
             "keep"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a feed-forward network (issue #56): `inputs` with their scaling, `hidden` layers\nin order, then an identity output layer of one unit per entry of `outputs`, every weight\n(and, with `bias`, every bias) a new dimensionless real parameter\n`<id>_L<l>_W<j>_<k>`/`<id>_L<l>_B<j>` drawn by the Glorot `method` from `seed` and\nrecorded with the draw's digest. No call is written; read an output with\n`network(ID, [...], OUTPUT)`.",
+          "properties": {
+            "bias": {
+              "type": "boolean"
+            },
+            "hidden": {
+              "items": {
+                "$ref": "#/$defs/NetworkHiddenLayer"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "inputs": {
+              "items": {
+                "$ref": "#/$defs/NetworkInput"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "add_network",
+              "type": "string"
+            },
+            "method": {
+              "$ref": "#/$defs/InitializationMethod"
+            },
+            "outputs": {
+              "items": {
+                "$ref": "#/$defs/NetworkOutput"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "inputs",
+            "outputs",
+            "bias",
+            "method",
+            "seed"
           ],
           "type": "object"
         }

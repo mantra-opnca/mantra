@@ -154,8 +154,21 @@ pub fn render(package: &ModelPackage) -> String {
 
     let parameters = model["parameters"].as_array().cloned().unwrap_or_default();
     let _ = writeln!(out, "\nparameters ({})", parameters.len());
+    // A network's weights (issue #56) are counted under their network, not listed one by one.
+    let networks = model["networks"].as_array().cloned().unwrap_or_default();
+    let weight_ids: std::collections::BTreeSet<String> = networks
+        .iter()
+        .flat_map(|network| network["layers"].as_array().cloned().unwrap_or_default())
+        .flat_map(|layer| {
+            let mut slots = layer["weights"].as_array().cloned().unwrap_or_default();
+            slots.extend(layer["bias"].as_array().cloned().unwrap_or_default());
+            slots
+        })
+        .filter_map(|slot| slot["parameter"].as_str().map(str::to_string))
+        .collect();
     let rows: Vec<Vec<String>> = parameters
         .iter()
+        .filter(|p| !p["id"].as_str().is_some_and(|id| weight_ids.contains(id)))
         .map(|p| {
             vec![
                 scalar(&p["id"]),
@@ -290,6 +303,68 @@ pub fn render(package: &ModelPackage) -> String {
             scalar(&endpoint["prediction"]),
             fields.join(", ")
         );
+    }
+
+    // Networks (issue #56), one line each and a line per layer.
+    if !networks.is_empty() {
+        let _ = writeln!(
+            out,
+            "\nnetworks ({}, {} weight parameters listed here, not above)",
+            networks.len(),
+            weight_ids.len()
+        );
+        for network in &networks {
+            let names = |key: &str| {
+                network[key]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|entry| {
+                        format!(
+                            "{} [{}]",
+                            scalar(&entry["id"]),
+                            scalar(&entry["unit"]["symbol"])
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let _ = writeln!(
+                out,
+                "  {}: ({}) -> ({})",
+                scalar(&network["id"]),
+                names("inputs"),
+                names("outputs")
+            );
+            for (index, layer) in network["layers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                let bias = layer["bias"].as_array().is_some_and(|b| !b.is_empty());
+                let skip = layer["skip_from"]
+                    .as_u64()
+                    .map(|from| format!(", skip from {from}"))
+                    .unwrap_or_default();
+                let _ = writeln!(
+                    out,
+                    "    layer {}: {} x {}{}{skip}",
+                    index + 1,
+                    scalar(&layer["width"]),
+                    scalar(&layer["activation"]),
+                    if bias { " + bias" } else { "" }
+                );
+            }
+            if let Some(recipe) = network["initialization"].as_object() {
+                let _ = writeln!(
+                    out,
+                    "    initialization: {} seed {}",
+                    scalar(&recipe["method"]),
+                    scalar(&recipe["seed"])
+                );
+            }
+        }
     }
 
     // Parameter relations (issue #98), one line each: `ID: B gt A by D (ratio)`.

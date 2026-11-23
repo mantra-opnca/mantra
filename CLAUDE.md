@@ -896,8 +896,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   Compilation lowers each distinct call first into synthetic `__network::` definitions of ordinary
   scalar ops (`ExecutableModelPlan::networks` keeps the structure), so every evaluator and
   derivative order is exact with no network-specific code; `mantra-reference`'s `networks.rs`
-  (plain loops and hand-written backpropagation) is the oracle. The scalable fitting route for
-  moderate networks is #103.
+  (plain loops and hand-written backpropagation) is the oracle. A call reading the state is legal
+  only in `generic_ode` derivatives; its definitions are dynamics-scoped (never event-scoped, read
+  through by the affine proof). `mantra model add-network` (`add_network`) writes the weights
+  `<ID>_L<l>_W<j>_<k>`/`_B<j>` drawn by the recipe; `fixtures/neural_covariate` and
+  `fixtures/neural_hybrid_ode` are the runnable examples (`validation/scripts/neural_network_examples.py`).
+  The scalable fitting route for moderate networks is #103.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

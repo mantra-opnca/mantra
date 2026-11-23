@@ -605,6 +605,41 @@ impl StoppingArgs {
     }
 }
 
+/// The `inspect-model` summary of each declared network (issue #56).
+fn network_summary(model: &model::ScientificModel, plan: &model::ExecutableModelPlan) -> Value {
+    use model::networks::WeightSlot;
+    Value::Array(
+        model
+            .networks
+            .iter()
+            .zip(&plan.networks)
+            .map(|(declared, compiled)| {
+                let constants = declared
+                    .layers
+                    .iter()
+                    .flat_map(|layer| layer.weights.iter().chain(&layer.bias))
+                    .filter(|slot| matches!(slot, WeightSlot::Constant(_)))
+                    .count();
+                json!({
+                    "id": declared.id,
+                    "inputs": declared.inputs.iter().map(|i| &i.id).collect::<Vec<_>>(),
+                    "outputs": declared.outputs.iter().map(|o| &o.id).collect::<Vec<_>>(),
+                    "layers": declared.layers.iter().map(|layer| json!({
+                        "width": layer.width,
+                        "activation": layer.activation,
+                        "bias": !layer.bias.is_empty(),
+                        "skip_from": layer.skip_from,
+                    })).collect::<Vec<_>>(),
+                    "free_parameters": compiled.parameters.len(),
+                    "constant_slots": constants,
+                    "distinct_calls": compiled.calls.len(),
+                    "initialization": declared.initialization,
+                })
+            })
+            .collect(),
+    )
+}
+
 /// What a plan reads of time (issue #303), for `inspect-model`: whether it reads the literal event
 /// time and in which units, and every distinct clock it reads, as authored, with the contexts it
 /// is read in and those where a read is unguarded.
@@ -5119,6 +5154,10 @@ fn run(
             // Each parameter relation (issue #98) as compiled: its members, auxiliary and map.
             if !plan.parameter_relations.is_empty() {
                 report["parameter_relations"] = json!(plan.parameter_relations);
+            }
+            // Each network (issue #56): its shape, its free parameters and its distinct calls.
+            if !plan.networks.is_empty() {
+                report["networks"] = network_summary(&package.scientific_model, &plan);
             }
             ctx.write_json(&report, output.as_deref())?;
         }

@@ -172,6 +172,14 @@ pub struct TrajectoryMeasurement {
     pub error: NewParameter,
 }
 
+/// One hidden layer of a network `add_network` writes (issue #56).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkHiddenLayer {
+    pub width: usize,
+    pub activation: mantra_model::networks::Activation,
+}
+
 /// One transformation of a model package.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -381,6 +389,22 @@ pub enum TransformOperation {
     /// other classes read are removed, and so is the mixture. A class that overrides a block's
     /// covariance is refused by name: the override would have to become the block's own.
     RemovePopulationMixture { keep: String },
+    /// Declares a feed-forward network (issue #56): `inputs` with their scaling, `hidden` layers
+    /// in order, then an identity output layer of one unit per entry of `outputs`, every weight
+    /// (and, with `bias`, every bias) a new dimensionless real parameter
+    /// `<id>_L<l>_W<j>_<k>`/`<id>_L<l>_B<j>` drawn by the Glorot `method` from `seed` and
+    /// recorded with the draw's digest. No call is written; read an output with
+    /// `network(ID, [...], OUTPUT)`.
+    AddNetwork {
+        id: String,
+        inputs: Vec<mantra_model::networks::NetworkInput>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        hidden: Vec<NetworkHiddenLayer>,
+        outputs: Vec<mantra_model::networks::NetworkOutput>,
+        bias: bool,
+        method: mantra_model::networks::InitializationMethod,
+        seed: u64,
+    },
 }
 
 /// A population parameter split into one parameter per mixture class.
@@ -422,6 +446,7 @@ impl TransformOperation {
             Self::RemoveRelation { .. } => "remove_relation",
             Self::AddPopulationMixture { .. } => "add_population_mixture",
             Self::RemovePopulationMixture { .. } => "remove_population_mixture",
+            Self::AddNetwork { .. } => "add_network",
         }
     }
 }

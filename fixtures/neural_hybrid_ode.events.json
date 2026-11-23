@@ -1,0 +1,1624 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "s01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 90.0
+    },
+    {
+      "subject": "s01",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 1,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 60.0
+    },
+    {
+      "subject": "s01",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 2,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s01",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 3,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s01",
+      "time": 0.5,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 76.887224
+    },
+    {
+      "subject": "s01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 40.108232
+    },
+    {
+      "subject": "s01",
+      "time": 6.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 20.436176
+    },
+    {
+      "subject": "s01",
+      "time": 11.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 16.661612
+    },
+    {
+      "subject": "s01",
+      "time": 13.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 66.650916
+    },
+    {
+      "subject": "s01",
+      "time": 16.0,
+      "order": null,
+      "source_row": 9,
+      "kind": "observation",
+      "value": 42.025725
+    },
+    {
+      "subject": "s01",
+      "time": 20.0,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 28.679217
+    },
+    {
+      "subject": "s01",
+      "time": 24.0,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 24.211215
+    },
+    {
+      "subject": "s02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 12,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 86.0
+    },
+    {
+      "subject": "s02",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 13,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 57.3
+    },
+    {
+      "subject": "s02",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 14,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s02",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 15,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s02",
+      "time": 0.5,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 76.554562
+    },
+    {
+      "subject": "s02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 40.46229
+    },
+    {
+      "subject": "s02",
+      "time": 6.0,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 20.51309
+    },
+    {
+      "subject": "s02",
+      "time": 11.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 16.221605
+    },
+    {
+      "subject": "s02",
+      "time": 13.0,
+      "order": null,
+      "source_row": 20,
+      "kind": "observation",
+      "value": 71.855623
+    },
+    {
+      "subject": "s02",
+      "time": 16.0,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 41.066701
+    },
+    {
+      "subject": "s02",
+      "time": 20.0,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 28.107436
+    },
+    {
+      "subject": "s02",
+      "time": 24.0,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 23.721777
+    },
+    {
+      "subject": "s03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 24,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 82.0
+    },
+    {
+      "subject": "s03",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 25,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 54.7
+    },
+    {
+      "subject": "s03",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 26,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s03",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 27,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s03",
+      "time": 0.5,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 77.340695
+    },
+    {
+      "subject": "s03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 40.775824
+    },
+    {
+      "subject": "s03",
+      "time": 6.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 22.671186
+    },
+    {
+      "subject": "s03",
+      "time": 11.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 17.218616
+    },
+    {
+      "subject": "s03",
+      "time": 13.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 66.297877
+    },
+    {
+      "subject": "s03",
+      "time": 16.0,
+      "order": null,
+      "source_row": 33,
+      "kind": "observation",
+      "value": 44.04985
+    },
+    {
+      "subject": "s03",
+      "time": 20.0,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 30.052726
+    },
+    {
+      "subject": "s03",
+      "time": 24.0,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 26.030636
+    },
+    {
+      "subject": "s04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 36,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 78.0
+    },
+    {
+      "subject": "s04",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 37,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 52.0
+    },
+    {
+      "subject": "s04",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 38,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s04",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 39,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s04",
+      "time": 0.5,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 74.736435
+    },
+    {
+      "subject": "s04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 36.505419
+    },
+    {
+      "subject": "s04",
+      "time": 6.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 17.70748
+    },
+    {
+      "subject": "s04",
+      "time": 11.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 13.054684
+    },
+    {
+      "subject": "s04",
+      "time": 13.0,
+      "order": null,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 57.965596
+    },
+    {
+      "subject": "s04",
+      "time": 16.0,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 37.527828
+    },
+    {
+      "subject": "s04",
+      "time": 20.0,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 22.479193
+    },
+    {
+      "subject": "s04",
+      "time": 24.0,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 17.944778
+    },
+    {
+      "subject": "s05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 48,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 74.0
+    },
+    {
+      "subject": "s05",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 49,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 49.3
+    },
+    {
+      "subject": "s05",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 50,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s05",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 51,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s05",
+      "time": 0.5,
+      "order": null,
+      "source_row": 52,
+      "kind": "observation",
+      "value": 76.455752
+    },
+    {
+      "subject": "s05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 41.672501
+    },
+    {
+      "subject": "s05",
+      "time": 6.0,
+      "order": null,
+      "source_row": 54,
+      "kind": "observation",
+      "value": 21.50233
+    },
+    {
+      "subject": "s05",
+      "time": 11.0,
+      "order": null,
+      "source_row": 55,
+      "kind": "observation",
+      "value": 17.000546
+    },
+    {
+      "subject": "s05",
+      "time": 13.0,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 67.417503
+    },
+    {
+      "subject": "s05",
+      "time": 16.0,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 46.707264
+    },
+    {
+      "subject": "s05",
+      "time": 20.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 31.764414
+    },
+    {
+      "subject": "s05",
+      "time": 24.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 26.319234
+    },
+    {
+      "subject": "s06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 60,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 70.0
+    },
+    {
+      "subject": "s06",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 61,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 46.7
+    },
+    {
+      "subject": "s06",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 62,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s06",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 63,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s06",
+      "time": 0.5,
+      "order": null,
+      "source_row": 64,
+      "kind": "observation",
+      "value": 75.14078
+    },
+    {
+      "subject": "s06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 37.536789
+    },
+    {
+      "subject": "s06",
+      "time": 6.0,
+      "order": null,
+      "source_row": 66,
+      "kind": "observation",
+      "value": 17.206599
+    },
+    {
+      "subject": "s06",
+      "time": 11.0,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 13.682713
+    },
+    {
+      "subject": "s06",
+      "time": 13.0,
+      "order": null,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 71.02742
+    },
+    {
+      "subject": "s06",
+      "time": 16.0,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 34.714097
+    },
+    {
+      "subject": "s06",
+      "time": 20.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 23.16988
+    },
+    {
+      "subject": "s06",
+      "time": 24.0,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 18.225761
+    },
+    {
+      "subject": "s07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 72,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 66.0
+    },
+    {
+      "subject": "s07",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 73,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 44.0
+    },
+    {
+      "subject": "s07",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 74,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s07",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 75,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s07",
+      "time": 0.5,
+      "order": null,
+      "source_row": 76,
+      "kind": "observation",
+      "value": 73.772819
+    },
+    {
+      "subject": "s07",
+      "time": 2.0,
+      "order": null,
+      "source_row": 77,
+      "kind": "observation",
+      "value": 36.347881
+    },
+    {
+      "subject": "s07",
+      "time": 6.0,
+      "order": null,
+      "source_row": 78,
+      "kind": "observation",
+      "value": 16.495187
+    },
+    {
+      "subject": "s07",
+      "time": 11.0,
+      "order": null,
+      "source_row": 79,
+      "kind": "observation",
+      "value": 12.34801
+    },
+    {
+      "subject": "s07",
+      "time": 13.0,
+      "order": null,
+      "source_row": 80,
+      "kind": "observation",
+      "value": 66.398665
+    },
+    {
+      "subject": "s07",
+      "time": 16.0,
+      "order": null,
+      "source_row": 81,
+      "kind": "observation",
+      "value": 32.61262
+    },
+    {
+      "subject": "s07",
+      "time": 20.0,
+      "order": null,
+      "source_row": 82,
+      "kind": "observation",
+      "value": 20.149342
+    },
+    {
+      "subject": "s07",
+      "time": 24.0,
+      "order": null,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 16.135345
+    },
+    {
+      "subject": "s08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 84,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 62.0
+    },
+    {
+      "subject": "s08",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 85,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 41.3
+    },
+    {
+      "subject": "s08",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 86,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s08",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 87,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s08",
+      "time": 0.5,
+      "order": null,
+      "source_row": 88,
+      "kind": "observation",
+      "value": 75.161789
+    },
+    {
+      "subject": "s08",
+      "time": 2.0,
+      "order": null,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 37.635059
+    },
+    {
+      "subject": "s08",
+      "time": 6.0,
+      "order": null,
+      "source_row": 90,
+      "kind": "observation",
+      "value": 17.847838
+    },
+    {
+      "subject": "s08",
+      "time": 11.0,
+      "order": null,
+      "source_row": 91,
+      "kind": "observation",
+      "value": 13.047085
+    },
+    {
+      "subject": "s08",
+      "time": 13.0,
+      "order": null,
+      "source_row": 92,
+      "kind": "observation",
+      "value": 74.293335
+    },
+    {
+      "subject": "s08",
+      "time": 16.0,
+      "order": null,
+      "source_row": 93,
+      "kind": "observation",
+      "value": 34.931359
+    },
+    {
+      "subject": "s08",
+      "time": 20.0,
+      "order": null,
+      "source_row": 94,
+      "kind": "observation",
+      "value": 23.012128
+    },
+    {
+      "subject": "s08",
+      "time": 24.0,
+      "order": null,
+      "source_row": 95,
+      "kind": "observation",
+      "value": 19.481118
+    },
+    {
+      "subject": "s09",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 96,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 58.0
+    },
+    {
+      "subject": "s09",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 97,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 38.7
+    },
+    {
+      "subject": "s09",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 98,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s09",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 99,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s09",
+      "time": 0.5,
+      "order": null,
+      "source_row": 100,
+      "kind": "observation",
+      "value": 74.519166
+    },
+    {
+      "subject": "s09",
+      "time": 2.0,
+      "order": null,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 35.862752
+    },
+    {
+      "subject": "s09",
+      "time": 6.0,
+      "order": null,
+      "source_row": 102,
+      "kind": "observation",
+      "value": 15.881059
+    },
+    {
+      "subject": "s09",
+      "time": 11.0,
+      "order": null,
+      "source_row": 103,
+      "kind": "observation",
+      "value": 12.376875
+    },
+    {
+      "subject": "s09",
+      "time": 13.0,
+      "order": null,
+      "source_row": 104,
+      "kind": "observation",
+      "value": 45.319933
+    },
+    {
+      "subject": "s09",
+      "time": 16.0,
+      "order": null,
+      "source_row": 105,
+      "kind": "observation",
+      "value": 38.689304
+    },
+    {
+      "subject": "s09",
+      "time": 20.0,
+      "order": null,
+      "source_row": 106,
+      "kind": "observation",
+      "value": 25.167471
+    },
+    {
+      "subject": "s09",
+      "time": 24.0,
+      "order": null,
+      "source_row": 107,
+      "kind": "observation",
+      "value": 18.004432
+    },
+    {
+      "subject": "s10",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 108,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 54.0
+    },
+    {
+      "subject": "s10",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 109,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 36.0
+    },
+    {
+      "subject": "s10",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 110,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s10",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 111,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 112,
+      "kind": "observation",
+      "value": 76.929743
+    },
+    {
+      "subject": "s10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 41.390846
+    },
+    {
+      "subject": "s10",
+      "time": 6.0,
+      "order": null,
+      "source_row": 114,
+      "kind": "observation",
+      "value": 20.887834
+    },
+    {
+      "subject": "s10",
+      "time": 11.0,
+      "order": null,
+      "source_row": 115,
+      "kind": "observation",
+      "value": 17.131011
+    },
+    {
+      "subject": "s10",
+      "time": 13.0,
+      "order": null,
+      "source_row": 116,
+      "kind": "observation",
+      "value": 77.116826
+    },
+    {
+      "subject": "s10",
+      "time": 16.0,
+      "order": null,
+      "source_row": 117,
+      "kind": "observation",
+      "value": 42.894844
+    },
+    {
+      "subject": "s10",
+      "time": 20.0,
+      "order": null,
+      "source_row": 118,
+      "kind": "observation",
+      "value": 30.901228
+    },
+    {
+      "subject": "s10",
+      "time": 24.0,
+      "order": null,
+      "source_row": 119,
+      "kind": "observation",
+      "value": 26.129271
+    },
+    {
+      "subject": "s11",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 120,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 50.0
+    },
+    {
+      "subject": "s11",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 121,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 33.3
+    },
+    {
+      "subject": "s11",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 122,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s11",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 123,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s11",
+      "time": 0.5,
+      "order": null,
+      "source_row": 124,
+      "kind": "observation",
+      "value": 76.51652
+    },
+    {
+      "subject": "s11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 40.646216
+    },
+    {
+      "subject": "s11",
+      "time": 6.0,
+      "order": null,
+      "source_row": 126,
+      "kind": "observation",
+      "value": 19.947582
+    },
+    {
+      "subject": "s11",
+      "time": 11.0,
+      "order": null,
+      "source_row": 127,
+      "kind": "observation",
+      "value": 16.463772
+    },
+    {
+      "subject": "s11",
+      "time": 13.0,
+      "order": null,
+      "source_row": 128,
+      "kind": "observation",
+      "value": 64.562504
+    },
+    {
+      "subject": "s11",
+      "time": 16.0,
+      "order": null,
+      "source_row": 129,
+      "kind": "observation",
+      "value": 44.069638
+    },
+    {
+      "subject": "s11",
+      "time": 20.0,
+      "order": null,
+      "source_row": 130,
+      "kind": "observation",
+      "value": 30.417833
+    },
+    {
+      "subject": "s11",
+      "time": 24.0,
+      "order": null,
+      "source_row": 131,
+      "kind": "observation",
+      "value": 24.350941
+    },
+    {
+      "subject": "s12",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 132,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 46.0
+    },
+    {
+      "subject": "s12",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 133,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 30.7
+    },
+    {
+      "subject": "s12",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 134,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s12",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 135,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 136,
+      "kind": "observation",
+      "value": 76.512636
+    },
+    {
+      "subject": "s12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 137,
+      "kind": "observation",
+      "value": 38.063569
+    },
+    {
+      "subject": "s12",
+      "time": 6.0,
+      "order": null,
+      "source_row": 138,
+      "kind": "observation",
+      "value": 16.70277
+    },
+    {
+      "subject": "s12",
+      "time": 11.0,
+      "order": null,
+      "source_row": 139,
+      "kind": "observation",
+      "value": 13.621866
+    },
+    {
+      "subject": "s12",
+      "time": 13.0,
+      "order": null,
+      "source_row": 140,
+      "kind": "observation",
+      "value": 60.821186
+    },
+    {
+      "subject": "s12",
+      "time": 16.0,
+      "order": null,
+      "source_row": 141,
+      "kind": "observation",
+      "value": 38.325524
+    },
+    {
+      "subject": "s12",
+      "time": 20.0,
+      "order": null,
+      "source_row": 142,
+      "kind": "observation",
+      "value": 25.481445
+    },
+    {
+      "subject": "s12",
+      "time": 24.0,
+      "order": null,
+      "source_row": 143,
+      "kind": "observation",
+      "value": 20.203179
+    },
+    {
+      "subject": "s13",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 144,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 42.0
+    },
+    {
+      "subject": "s13",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 145,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 28.0
+    },
+    {
+      "subject": "s13",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 146,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s13",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 147,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s13",
+      "time": 0.5,
+      "order": null,
+      "source_row": 148,
+      "kind": "observation",
+      "value": 73.592052
+    },
+    {
+      "subject": "s13",
+      "time": 2.0,
+      "order": null,
+      "source_row": 149,
+      "kind": "observation",
+      "value": 34.93632
+    },
+    {
+      "subject": "s13",
+      "time": 6.0,
+      "order": null,
+      "source_row": 150,
+      "kind": "observation",
+      "value": 14.814406
+    },
+    {
+      "subject": "s13",
+      "time": 11.0,
+      "order": null,
+      "source_row": 151,
+      "kind": "observation",
+      "value": 11.238919
+    },
+    {
+      "subject": "s13",
+      "time": 13.0,
+      "order": null,
+      "source_row": 152,
+      "kind": "observation",
+      "value": 56.842906
+    },
+    {
+      "subject": "s13",
+      "time": 16.0,
+      "order": null,
+      "source_row": 153,
+      "kind": "observation",
+      "value": 33.858623
+    },
+    {
+      "subject": "s13",
+      "time": 20.0,
+      "order": null,
+      "source_row": 154,
+      "kind": "observation",
+      "value": 19.525646
+    },
+    {
+      "subject": "s13",
+      "time": 24.0,
+      "order": null,
+      "source_row": 155,
+      "kind": "observation",
+      "value": 16.373733
+    },
+    {
+      "subject": "s14",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 156,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 38.0
+    },
+    {
+      "subject": "s14",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 157,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 25.3
+    },
+    {
+      "subject": "s14",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 158,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s14",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 159,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s14",
+      "time": 0.5,
+      "order": null,
+      "source_row": 160,
+      "kind": "observation",
+      "value": 76.08108
+    },
+    {
+      "subject": "s14",
+      "time": 2.0,
+      "order": null,
+      "source_row": 161,
+      "kind": "observation",
+      "value": 40.599273
+    },
+    {
+      "subject": "s14",
+      "time": 6.0,
+      "order": null,
+      "source_row": 162,
+      "kind": "observation",
+      "value": 18.996871
+    },
+    {
+      "subject": "s14",
+      "time": 11.0,
+      "order": null,
+      "source_row": 163,
+      "kind": "observation",
+      "value": 14.250416
+    },
+    {
+      "subject": "s14",
+      "time": 13.0,
+      "order": null,
+      "source_row": 164,
+      "kind": "observation",
+      "value": 59.585409
+    },
+    {
+      "subject": "s14",
+      "time": 16.0,
+      "order": null,
+      "source_row": 165,
+      "kind": "observation",
+      "value": 43.53835
+    },
+    {
+      "subject": "s14",
+      "time": 20.0,
+      "order": null,
+      "source_row": 166,
+      "kind": "observation",
+      "value": 29.404441
+    },
+    {
+      "subject": "s14",
+      "time": 24.0,
+      "order": null,
+      "source_row": 167,
+      "kind": "observation",
+      "value": 22.818755
+    },
+    {
+      "subject": "s15",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 168,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 34.0
+    },
+    {
+      "subject": "s15",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 169,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 22.7
+    },
+    {
+      "subject": "s15",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 170,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s15",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 171,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s15",
+      "time": 0.5,
+      "order": null,
+      "source_row": 172,
+      "kind": "observation",
+      "value": 77.214379
+    },
+    {
+      "subject": "s15",
+      "time": 2.0,
+      "order": null,
+      "source_row": 173,
+      "kind": "observation",
+      "value": 39.764553
+    },
+    {
+      "subject": "s15",
+      "time": 6.0,
+      "order": null,
+      "source_row": 174,
+      "kind": "observation",
+      "value": 18.770791
+    },
+    {
+      "subject": "s15",
+      "time": 11.0,
+      "order": null,
+      "source_row": 175,
+      "kind": "observation",
+      "value": 13.901355
+    },
+    {
+      "subject": "s15",
+      "time": 13.0,
+      "order": null,
+      "source_row": 176,
+      "kind": "observation",
+      "value": 70.608165
+    },
+    {
+      "subject": "s15",
+      "time": 16.0,
+      "order": null,
+      "source_row": 177,
+      "kind": "observation",
+      "value": 39.130597
+    },
+    {
+      "subject": "s15",
+      "time": 20.0,
+      "order": null,
+      "source_row": 178,
+      "kind": "observation",
+      "value": 26.680575
+    },
+    {
+      "subject": "s15",
+      "time": 24.0,
+      "order": null,
+      "source_row": 179,
+      "kind": "observation",
+      "value": 23.245229
+    },
+    {
+      "subject": "s16",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 180,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 30.0
+    },
+    {
+      "subject": "s16",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 181,
+      "kind": "series_event",
+      "series": "RENAL",
+      "value": 20.0
+    },
+    {
+      "subject": "s16",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 182,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "s16",
+      "time": 12.0,
+      "order": 1,
+      "source_row": 183,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "s16",
+      "time": 0.5,
+      "order": null,
+      "source_row": 184,
+      "kind": "observation",
+      "value": 77.824586
+    },
+    {
+      "subject": "s16",
+      "time": 2.0,
+      "order": null,
+      "source_row": 185,
+      "kind": "observation",
+      "value": 42.572167
+    },
+    {
+      "subject": "s16",
+      "time": 6.0,
+      "order": null,
+      "source_row": 186,
+      "kind": "observation",
+      "value": 22.341303
+    },
+    {
+      "subject": "s16",
+      "time": 11.0,
+      "order": null,
+      "source_row": 187,
+      "kind": "observation",
+      "value": 17.488043
+    },
+    {
+      "subject": "s16",
+      "time": 13.0,
+      "order": null,
+      "source_row": 188,
+      "kind": "observation",
+      "value": 39.105419
+    },
+    {
+      "subject": "s16",
+      "time": 16.0,
+      "order": null,
+      "source_row": 189,
+      "kind": "observation",
+      "value": 46.569553
+    },
+    {
+      "subject": "s16",
+      "time": 20.0,
+      "order": null,
+      "source_row": 190,
+      "kind": "observation",
+      "value": 37.27702
+    },
+    {
+      "subject": "s16",
+      "time": 24.0,
+      "order": null,
+      "source_row": 191,
+      "kind": "observation",
+      "value": 29.883651
+    }
+  ],
+  "series": [
+    {
+      "id": "RENAL",
+      "value": {
+        "type": "numeric",
+        "unit": "mL/min",
+        "lower": 5.0,
+        "upper": 150.0
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ]
+}

@@ -80,6 +80,37 @@ written in the authoring text form as `CL * network(EFF, [WT, AGE], EFFECT) * ex
   package holds (a fit replaces them), never assumed to be the initial draw. `mantra-reference`
   re-implements the draw, and the two agree to the bit.
 
+## Authoring and the examples
+
+`mantra model add-network` (and `mantra_model_add_network()` in R, `inputs`, `hidden`, `outputs`,
+`seed`) writes a network and its
+weight parameters, drawn by the recorded recipe:
+
+```sh
+mantra model add-network model.json EFF --input WT:kg:70:15 --input AGE:a:45:15 \
+    --hidden 4:tanh --network-output EFFECT:1:positive --seed 17
+mantra model set-expression model.json CL_i \
+    --expression "CL * network(EFF, [covariate(WT), covariate(AGE)], EFFECT) * exp(ETA_CL)"
+```
+
+The weights are `EFF_L<l>_W<j>_<k>` and `EFF_L<l>_B<j>` (layers from 1); `mantra model show`
+counts them under their network instead of listing them, and `inspect-model` reports each
+network's shape, free parameters, constant slots and distinct calls.
+
+Two runnable packages are built this way by `validation/scripts/neural_network_examples.py`,
+each with data simulated from itself under a recorded seed (rebuilt byte for byte):
+
+- `fixtures/neural_covariate.model.json` with `.events.json`: an oral one-compartment model
+  whose clearance is multiplied by a 2 -> 4 tanh -> 1 positive network of weight and age, 24
+  subjects;
+- `fixtures/neural_hybrid_ode.model.json` with `.events.json`: the routed two-compartment
+  `generic_ode` whose central balance gains a 2 -> 3 tanh -> 1 term of the central amount and a
+  renal-function series that steps down at 12 h, with an intravenous and an extravascular dose,
+  16 subjects.
+
+Both simulate, evaluate under `LaplaceContinuous` and fit through `mantra fit` with the default
+optimizer on the exact closure.
+
 ## Compilation
 
 Before any other pass, compilation lowers every distinct call (one network, one list of input
