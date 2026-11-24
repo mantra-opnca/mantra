@@ -1381,6 +1381,13 @@
    ],
    "seconds": 8107.2
   },
+  "neural-prediction-optimizers": {
+   "head": "606e9d1896ed88eb7a93303ab7322a5a6bf87cab",
+   "reports": [
+    "validation/neural_prediction/reports/neural_prediction_optimizers.json"
+   ],
+   "seconds": 7566.2
+  },
   "nonparametric-nlmixr2": {
    "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
    "reports": [
