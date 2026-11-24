@@ -330,5 +330,72 @@ mod tests {
             error.contains("already declares a network `EFF`"),
             "{error}"
         );
+        // A network whose parameter names clash with a declared parameter is refused by name.
+        let mut clash = add("EFF", true);
+        if let TransformOperation::AddNetwork { id, .. } = &mut clash {
+            *id = "EFG".into();
+        }
+        let renamed = apply_operations(&bytes, &[add("EFF", true)], Gate::Load).unwrap();
+        let mut document: Value = serde_json::from_slice(&renamed.bytes).unwrap();
+        document["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(
+                json!({"id": "EFG_L1_W0_0", "value": 0.0, "unit": {"symbol": "1"},
+                         "domain": "real", "role": "structural"}),
+            );
+        let error = apply_operations(
+            &serde_json::to_vec(&document).unwrap(),
+            &[clash],
+            Gate::Load,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("would add the parameter `EFG_L1_W0_0`"),
+            "{error}"
+        );
+        // A network needs an output.
+        let mut bare = add("NONE", true);
+        if let TransformOperation::AddNetwork { outputs, .. } = &mut bare {
+            outputs.clear();
+        }
+        let error = apply_operations(&bytes, &[bare], Gate::Load)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("needs at least one output"), "{error}");
+    }
+
+    /// `show` lists a network's layers, its skip connections and its recipe, and counts its
+    /// weights under it.
+    #[test]
+    fn a_rendered_network_lists_its_layers_skips_and_recipe() {
+        let bytes = fixture("fixtures/one_compartment_oral.model.json");
+        let mut wide = add("EFF", true);
+        if let TransformOperation::AddNetwork { hidden, .. } = &mut wide {
+            hidden[1].width = 3;
+        }
+        let out = apply_operations(&bytes, &[wide], Gate::Load).unwrap();
+        let mut document: Value = serde_json::from_slice(&out.bytes).unwrap();
+        document["scientific_model"]["networks"][0]["layers"][1]["skip_from"] = json!(1);
+        let package = mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .package;
+        let text = crate::render::render(&package);
+        assert!(
+            text.contains("networks (1, 22 weight parameters listed here, not above)"),
+            "{text}"
+        );
+        assert!(text.contains("  EFF: (VOL [L]) -> (EFFECT [1])"), "{text}");
+        assert!(text.contains("    layer 1: 3 x tanh + bias\n"), "{text}");
+        assert!(
+            text.contains("    layer 2: 3 x softplus + bias, skip from 1\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("    initialization: glorot_uniform seed 17"),
+            "{text}"
+        );
+        assert!(!text.contains("EFF_L1_W0_0"), "{text}");
     }
 }

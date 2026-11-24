@@ -1028,3 +1028,196 @@ fn show_prints_the_model_map_in_ascii_unicode_json_and_as_a_list_when_narrow() {
         "{refusal}"
     );
 }
+
+/// Issue #56: `add-network` writes the committed example's network from its flags (the same
+/// recipe, the same draw), `show` lists the network and not its weights, `inspect-model` summarizes
+/// it, and every malformed flag is refused by name.
+#[test]
+fn add_network_writes_the_committed_example_network_and_refuses_malformed_flags() {
+    let dir = scratch("network");
+    let m = dir.join("m.json");
+    fs::copy(root().join("fixtures/one_compartment_oral.model.json"), &m).unwrap();
+    let m = m.to_str().unwrap();
+    let report = edit(&[
+        "model",
+        "add-network",
+        m,
+        "EFF",
+        "--input",
+        "WT:kg:70:15",
+        "--input",
+        "AGE:a:45:15",
+        "--hidden",
+        "4:tanh",
+        "--network-output",
+        "EFFECT:1:positive",
+        "--seed",
+        "17",
+    ]);
+    assert_eq!(report["operations"][0]["kind"], "add_network", "{report}");
+    let written: Value = serde_json::from_slice(&fs::read(m).unwrap()).unwrap();
+    let fixture: Value = serde_json::from_slice(
+        &fs::read(root().join("fixtures/neural_covariate.model.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        written["scientific_model"]["networks"],
+        fixture["scientific_model"]["networks"]
+    );
+    let weights = |document: &Value| -> Vec<Value> {
+        document["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| p["id"].as_str().unwrap().starts_with("EFF_"))
+            .cloned()
+            .collect()
+    };
+    assert_eq!(weights(&written), weights(&fixture));
+    assert_eq!(weights(&written).len(), 17);
+
+    // A second network: no bias, the normal draw, an output gain, an output's offset and scale.
+    let second = edit(&[
+        "model",
+        "add-network",
+        m,
+        "TWO",
+        "--input",
+        "WT:kg:70:15",
+        "--hidden",
+        "2:softplus",
+        "--hidden",
+        "2:expit",
+        "--network-output",
+        "R:L/h:identity:1:0.5",
+        "--no-bias",
+        "--init",
+        "glorot_normal",
+        "--init-output-gain",
+        "0.01",
+        "--seed",
+        "3",
+    ]);
+    let operation = &second["operations"][0];
+    assert_eq!(operation["bias"], false);
+    assert_eq!(operation["method"], "glorot_normal");
+    assert_eq!(operation["output_gain"], 0.01);
+    assert_eq!(operation["outputs"][0]["offset"], 1.0);
+    assert_eq!(operation["outputs"][0]["scale"], 0.5);
+    let written: Value = serde_json::from_slice(&fs::read(m).unwrap()).unwrap();
+    let two = &written["scientific_model"]["networks"][1];
+    assert!(two["layers"].as_array().unwrap().iter().all(|layer| layer
+        .get("bias")
+        .is_none_or(|b| b.as_array().unwrap().is_empty())));
+
+    // `show` counts the weights under their networks and never lists them as parameters.
+    let shown = text(&["model", "show", m]);
+    assert!(
+        shown.contains("networks (2, 25 weight parameters listed here, not above)"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("EFF: (WT [kg], AGE [a]) -> (EFFECT [1])"),
+        "{shown}"
+    );
+    assert!(shown.contains("layer 1: 4 x tanh + bias"), "{shown}");
+    assert!(shown.contains("layer 2: 2 x expit\n"), "{shown}");
+    assert!(
+        shown.contains("initialization: glorot_normal seed 3"),
+        "{shown}"
+    );
+    assert!(!shown.contains("EFF_L1_W0_0"), "{shown}");
+
+    // `inspect-model` summarizes each network of the committed example.
+    let inspected = json(&["inspect-model", "fixtures/neural_covariate.model.json"]);
+    let network = &inspected["networks"][0];
+    assert_eq!(network["id"], "EFF");
+    assert_eq!(network["inputs"], serde_json::json!(["WT", "AGE"]));
+    assert_eq!(network["free_parameters"], 17);
+    assert_eq!(network["constant_slots"], 0);
+    assert_eq!(network["distinct_calls"], 1);
+    assert_eq!(network["layers"][0]["bias"], true);
+
+    let base = ["model", "add-network", m, "BAD", "--seed", "1"];
+    for (flags, message) in [
+        (
+            vec!["--input", "WT:kg:70", "--network-output", "Y:1:identity"],
+            "`WT:kg:70` is not NAME:UNIT:CENTER:SCALE",
+        ),
+        (
+            vec!["--input", "WT:kg:x:15", "--network-output", "Y:1:identity"],
+            "`CENTER` is not a number: `x`",
+        ),
+        (
+            vec![
+                "--input",
+                "WT:kg:70:15",
+                "--hidden",
+                "4",
+                "--network-output",
+                "Y:1:identity",
+            ],
+            "`4` is not WIDTH:ACTIVATION",
+        ),
+        (
+            vec![
+                "--input",
+                "WT:kg:70:15",
+                "--hidden",
+                "w:tanh",
+                "--network-output",
+                "Y:1:identity",
+            ],
+            "`w:tanh`: WIDTH is a count",
+        ),
+        (
+            vec![
+                "--input",
+                "WT:kg:70:15",
+                "--hidden",
+                "4:sigmoid",
+                "--network-output",
+                "Y:1:identity",
+            ],
+            "`4:sigmoid`: unknown activation `sigmoid`",
+        ),
+        (
+            vec!["--input", "WT:kg:70:15", "--network-output", "Y:1"],
+            "`Y:1` is not NAME:UNIT:TRANSFORM[:OFFSET:SCALE]",
+        ),
+        (
+            vec!["--input", "WT:kg:70:15", "--network-output", "Y:1:exp"],
+            "`Y:1:exp`: unknown transform `exp`",
+        ),
+        (
+            vec![
+                "--input",
+                "WT:kg:70:15",
+                "--network-output",
+                "Y:1:identity:0:s",
+            ],
+            "`SCALE` is not a number: `s`",
+        ),
+    ] {
+        let args: Vec<&str> = base.iter().copied().chain(flags).collect();
+        let refused = failure(&args);
+        assert!(refused.contains(message), "{message}: {refused}");
+    }
+    // `relu` is a declared activation the compiler refuses: the edit lands and reports it.
+    let relu = edit(&[
+        "model",
+        "add-network",
+        m,
+        "RELU",
+        "--input",
+        "WT:kg:70:15",
+        "--hidden",
+        "2:relu",
+        "--network-output",
+        "Y:1:identity",
+        "--seed",
+        "1",
+    ]);
+    assert_eq!(relu["compiles"], false, "{relu}");
+    assert!(relu.to_string().contains("relu"), "{relu}");
+}
