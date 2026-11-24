@@ -1381,6 +1381,13 @@
    ],
    "seconds": 8107.2
   },
+  "neural-prediction-joint-stops": {
+   "head": "9a70d6213e8a9beb4d011d6817d0837776c10eb3",
+   "reports": [
+    "validation/neural_prediction/reports/neural_prediction_joint_stops.json"
+   ],
+   "seconds": 247.5
+  },
   "neural-prediction-optimizers": {
    "head": "606e9d1896ed88eb7a93303ab7322a5a6bf87cab",
    "reports": [

@@ -1,0 +1,61 @@
+{
+ "schema": "mantra.neural-prediction-joint-stops/v1",
+ "provenance": {
+  "head": "9a70d6213e8a9beb4d011d6817d0837776c10eb3",
+  "working_tree_dirty": false
+ },
+ "comparison_provenance": {
+  "head": "606e9d1896ed88eb7a93303ab7322a5a6bf87cab",
+  "working_tree_dirty": false
+ },
+ "stops": [
+  {
+   "arm": "seeds",
+   "seed": 1,
+   "objective": 560.7557850458921,
+   "iterations": 116,
+   "final_rejection": "trust-region-collapsed",
+   "trailing_rejections": {
+    "subject-step-disagreement": 10,
+    "trust-region-collapsed": 1
+   },
+   "gradient_norm": 496.84498128119674
+  },
+  {
+   "arm": "seeds",
+   "seed": 4,
+   "objective": 627.3645781279398,
+   "iterations": 85,
+   "final_rejection": "trust-region-collapsed",
+   "trailing_rejections": {
+    "subject-step-disagreement": 9,
+    "trust-region-collapsed": 1
+   },
+   "gradient_norm": 279.44392023226845
+  },
+  {
+   "arm": "seeds",
+   "seed": 5,
+   "objective": 1605.954081539039,
+   "iterations": 101,
+   "final_rejection": "trust-region-collapsed",
+   "trailing_rejections": {
+    "subject-step-disagreement": 13,
+    "trust-region-collapsed": 1
+   },
+   "gradient_norm": 1469.68966221746
+  },
+  {
+   "arm": "validated_penalty",
+   "seed": 4,
+   "objective": 471.77530408663984,
+   "iterations": 151,
+   "final_rejection": "trust-region-collapsed",
+   "trailing_rejections": {
+    "subject-step-disagreement": 10,
+    "trust-region-collapsed": 1
+   },
+   "gradient_norm": 394.0581417864911
+  }
+ ]
+}

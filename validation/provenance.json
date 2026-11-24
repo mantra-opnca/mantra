@@ -1758,6 +1758,12 @@
    "recipe": "neural-prediction",
    "working_tree_dirty": false
   },
+  "validation/neural_prediction/reports/neural_prediction_joint_stops.json": {
+   "finished": "2026-11-24T04:30:52Z",
+   "head": "9a70d6213e8a9beb4d011d6817d0837776c10eb3",
+   "recipe": "neural-prediction-joint-stops",
+   "working_tree_dirty": false
+  },
   "validation/neural_prediction/reports/neural_prediction_optimizers.json": {
    "finished": "2026-11-24T04:08:40Z",
    "head": "606e9d1896ed88eb7a93303ab7322a5a6bf87cab",
