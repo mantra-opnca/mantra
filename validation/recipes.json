@@ -1381,6 +1381,14 @@
    ],
    "seconds": 9804.5
   },
+  "neural-fit-scaling-in-rhs-rerun": {
+   "head": "bd2b4c3457f82f7c0b484d7c60582130dce01117",
+   "reports": [
+    "validation/neural_fit_scaling/reports/neural_fit_scaling_in_rhs_rerun.json",
+    "validation/neural_fit_scaling/reports/neural_fit_scaling_in_rhs_stepper_gaps.json"
+   ],
+   "seconds": 4185.7
+  },
   "neural-prediction": {
    "head": "807015cf258ef49ad7c4f66e35ab7b2c99642c92",
    "reports": [

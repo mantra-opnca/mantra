@@ -1,0 +1,139 @@
+{
+  "schema": "mantra.neural-fit-scaling-in-rhs-stepper-gaps/v1",
+  "provenance": {
+    "head": "bd2b4c3457f82f7c0b484d7c60582130dce01117",
+    "working_tree_dirty": false
+  },
+  "run_provenance": {
+    "head": "dcd54708b21851a6c155998e3a1ac7d5cb23a557",
+    "working_tree_dirty": false
+  },
+  "rows": [
+    {
+      "arm": "network_forward",
+      "against": "forward_jet_rodas4_jet",
+      "steppers": "rodas4_jet / rodas4_jet",
+      "worst": 1.3589389408450456e-12,
+      "case": "i33 q1 n50"
+    },
+    {
+      "arm": "network_forward",
+      "against": "closure",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 8.561604947512608e-07,
+      "case": "i33 q1 n50"
+    },
+    {
+      "arm": "network_forward",
+      "against": "forward_jet",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 1.3454123397525796e-05,
+      "case": "i33 q1 n50"
+    },
+    {
+      "arm": "forward_jet_rodas4_jet",
+      "against": "closure",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 8.561603184168113e-07,
+      "case": "i33 q1 n50"
+    },
+    {
+      "arm": "forward_jet",
+      "against": "closure",
+      "steppers": "bdf / bdf",
+      "worst": 1.4178365006607764e-05,
+      "case": "i33 q1 n50"
+    },
+    {
+      "arm": "forward_jet_rodas4_jet",
+      "against": "forward_jet",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 1.3454123346240831e-05,
+      "case": "i33 q1 n50"
+    },
+    {
+      "arm": "network_forward",
+      "against": "closure",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 4.1200381136147903e-07,
+      "case": "i33 q1 n200"
+    },
+    {
+      "arm": "network_forward",
+      "against": "forward_jet",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 5.982104645346545e-06,
+      "case": "i33 q1 n200"
+    },
+    {
+      "arm": "forward_jet",
+      "against": "closure",
+      "steppers": "bdf / bdf",
+      "worst": 6.336600331298429e-06,
+      "case": "i33 q1 n200"
+    },
+    {
+      "arm": "network_forward",
+      "against": "forward_jet_rodas4_jet",
+      "steppers": "rodas4_jet / rodas4_jet",
+      "worst": 4.621087296618887e-13,
+      "case": "i33 q2 n50"
+    },
+    {
+      "arm": "network_forward",
+      "against": "closure",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 3.181948860010519e-07,
+      "case": "i33 q2 n50"
+    },
+    {
+      "arm": "network_forward",
+      "against": "forward_jet",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 6.187906779027643e-06,
+      "case": "i33 q2 n50"
+    },
+    {
+      "arm": "forward_jet_rodas4_jet",
+      "against": "closure",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 3.181949320825441e-07,
+      "case": "i33 q2 n50"
+    },
+    {
+      "arm": "forward_jet",
+      "against": "closure",
+      "steppers": "bdf / bdf",
+      "worst": 6.455617007316722e-06,
+      "case": "i33 q2 n50"
+    },
+    {
+      "arm": "forward_jet_rodas4_jet",
+      "against": "forward_jet",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 6.1879067571661865e-06,
+      "case": "i33 q2 n50"
+    },
+    {
+      "arm": "network_forward",
+      "against": "closure",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 1.2840296986771982e-06,
+      "case": "i33 q2 n200"
+    },
+    {
+      "arm": "network_forward",
+      "against": "forward_jet",
+      "steppers": "rodas4_jet / bdf",
+      "worst": 2.248436285801966e-05,
+      "case": "i33 q2 n200"
+    },
+    {
+      "arm": "forward_jet",
+      "against": "closure",
+      "steppers": "bdf / bdf",
+      "worst": 2.3589002729362594e-05,
+      "case": "i33 q2 n200"
+    }
+  ]
+}

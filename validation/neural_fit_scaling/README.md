@@ -221,9 +221,38 @@ before anything below was measured, names two things the run left open and chang
   neural-fit-scaling-in-rhs-rerun` runs on the machine that ran the study), are compared pairwise.
 
 <!-- in_rhs_rerun:start -->
+| arm or reading | measured | status |
+|:---|:---|:---|
+| identity check (i67, q2, 50 subjects, network_forward) | gradient norm 215.20775606811074 against the declared run's 215.20775606811074 | pass |
+| i981, q2, 200 subjects, network-forward | median 402.8 s, 1994 MiB | ok |
+| i67, q1, 50 subjects, forward-jet | median 293.7 s, 2050 MiB | ok |
+| i67, q2, 50 subjects, forward-jet | median 333.8 s, 2174 MiB | ok |
+| i67 q1 n50: network-forward / forward-jet | time 0.015, RSS 0.013 | reported |
+| i67 q2 n50: network-forward / forward-jet | time 0.019, RSS 0.014 | reported |
+| H3 at q2, 200 subjects, with the rerun's 981-weight point | slope 1.03 | pass (declared verdict: FAIL) |
 <!-- in_rhs_rerun:end -->
 
 <!-- in_rhs_stepper_gaps:start -->
+| case | arm | against | steppers | worst difference |
+|:---|:---|:---|:---|---:|
+| i33 q1 n50 | network-forward | forward-jet on Rodas4Jet | rodas4_jet / rodas4_jet | 1.36e-12 |
+| i33 q1 n50 | network-forward | closure | rodas4_jet / bdf | 8.56e-07 |
+| i33 q1 n50 | network-forward | forward-jet | rodas4_jet / bdf | 1.35e-05 |
+| i33 q1 n50 | forward-jet on Rodas4Jet | closure | rodas4_jet / bdf | 8.56e-07 |
+| i33 q1 n50 | forward-jet | closure | bdf / bdf | 1.42e-05 |
+| i33 q1 n50 | forward-jet on Rodas4Jet | forward-jet | rodas4_jet / bdf | 1.35e-05 |
+| i33 q1 n200 | network-forward | closure | rodas4_jet / bdf | 4.12e-07 |
+| i33 q1 n200 | network-forward | forward-jet | rodas4_jet / bdf | 5.98e-06 |
+| i33 q1 n200 | forward-jet | closure | bdf / bdf | 6.34e-06 |
+| i33 q2 n50 | network-forward | forward-jet on Rodas4Jet | rodas4_jet / rodas4_jet | 4.62e-13 |
+| i33 q2 n50 | network-forward | closure | rodas4_jet / bdf | 3.18e-07 |
+| i33 q2 n50 | network-forward | forward-jet | rodas4_jet / bdf | 6.19e-06 |
+| i33 q2 n50 | forward-jet on Rodas4Jet | closure | rodas4_jet / bdf | 3.18e-07 |
+| i33 q2 n50 | forward-jet | closure | bdf / bdf | 6.46e-06 |
+| i33 q2 n50 | forward-jet on Rodas4Jet | forward-jet | rodas4_jet / bdf | 6.19e-06 |
+| i33 q2 n200 | network-forward | closure | rodas4_jet / bdf | 1.28e-06 |
+| i33 q2 n200 | network-forward | forward-jet | rodas4_jet / bdf | 2.25e-05 |
+| i33 q2 n200 | forward-jet | closure | bdf / bdf | 2.36e-05 |
 <!-- in_rhs_stepper_gaps:end -->
 
 ### Reading the verdicts
@@ -240,10 +269,14 @@ before anything below was measured, names two things the run left open and chang
   an ODE gradient (the preview's 16 subjects gave `1.7e-7`); it is not revised here, and the gate
   stands as failed.
 - **H2 passes on memory alone**, as the network_reverse study's G2 did: at 265 weights the
-  forward-jet adjoint went past 8 GiB within a second, in every case. At 33 weights, where it runs,
-  `network_forward` takes 0.13 to 0.20 of its time and under a tenth of its memory.
-- **H3**: the slope from 67 to 981 weights is 1.01 to 1.03 in the three cases the run completed;
-  the fourth is the rerun's.
+  forward-jet adjoint went past 8 GiB within a second, in every case. Where it runs,
+  `network_forward` takes 0.13 to 0.20 of its time and under a tenth of its memory at 33 weights,
+  and (from the rerun) 0.015 to 0.019 of its time and 0.013 to 0.014 of its memory at 67, so the
+  ratio falls about tenfold for a doubling of the weights.
+- **H3 fails as declared, on its budget.** The slope from 67 to 981 weights is 1.01 to 1.03 in the
+  three cases the run completed. The fourth arm was stopped by the per-process budget. Rerun with
+  the budget per evaluation (403 s a gradient), it gives 1.03, within the declared 1.3; that is
+  reported beside the declared verdict, which stays failed.
 - **H4**: the 33-weight fit stopped on the gradient test after 354 iterations in 534 s; 25
   iterations at 265 weights took 10 s each.
 
