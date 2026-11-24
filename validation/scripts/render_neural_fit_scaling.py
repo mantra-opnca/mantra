@@ -16,8 +16,8 @@ from readme_blocks import render, table  # noqa: E402
 
 ARMS = ("closure", "forward_jet", "network_reverse")
 IN_RHS_ARMS = ("closure", "forward_jet", "forward_jet_rodas4_jet", "network_forward")
-LABELS = {"closure": "closure", "forward_jet": "forward-jet", "network_reverse": "network_reverse",
-          "network_forward": "network_forward", "forward_jet_rodas4_jet": "forward-jet on Rodas4Jet"}
+LABELS = {"closure": "closure", "forward_jet": "forward-jet", "network_reverse": "network-reverse",
+          "network_forward": "network-forward", "forward_jet_rodas4_jet": "forward-jet on Rodas4Jet"}
 
 
 def arm(case, name):
