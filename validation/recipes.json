@@ -1367,6 +1367,13 @@
    ],
    "seconds": 193.1
   },
+  "neural-calibration": {
+   "head": "1dbf602f9b44b97b90de09f467a47643782ce263",
+   "reports": [
+    "validation/neural_calibration/reports/neural_calibration.json"
+   ],
+   "seconds": 66.4
+  },
   "neural-fit-scaling": {
    "head": "bce97a8c56e91effbb3bc88d084cac3fac6cb7ce",
    "reports": [

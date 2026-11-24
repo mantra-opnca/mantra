@@ -302,6 +302,79 @@ def findings(report):
     return "\n".join(lines)
 
 
+def bias(report):
+    """Per grid point and arm: the data-set fits' mean typical CL against the truth, their spread
+    over the bootstrap data sets, the bootstrap's own spread (the 90% band's width over 2 x 1.6449,
+    averaged) and the misses by side. A bootstrap reproduces a fit's spread, not its bias."""
+    truth = np.array(report["grid_truth"])
+    used = {item["r"] for item in report["bootstrap"]}
+    out = {}
+    for arm, _ in ARMS:
+        fits = np.array([d[arm]["grid"] for d in report["data_sets"]
+                         if d["r"] in used and d[arm]["status"] == "ok"])
+        bands = []
+        for item in report["bootstrap"]:
+            refits = np.array([e["grid"] for e in ok(item[arm])])
+            if len(refits):
+                bands.append(np.quantile(refits, [0.05, 0.95], axis=0))
+        bands = np.array(bands)
+        out[arm] = {"bias": fits.mean(axis=0) / truth - 1, "spread": fits.std(axis=0) / truth,
+                    "bootstrap": ((bands[:, 1] - bands[:, 0]) / (2 * 1.6448536269514722)).mean(
+                        axis=0) / truth,
+                    "below": (bands[:, 1] < truth).sum(axis=0),
+                    "above": (bands[:, 0] > truth).sum(axis=0)}
+    return out
+
+
+def bias_table(report):
+    values = bias(report)
+    rows = []
+    for k, point in enumerate(report["grid"]):
+        row = [grid_label(point)]
+        for arm, _ in ARMS:
+            v = values[arm]
+            row += [f"{100 * v['bias'][k]:+.1f}%", f"{100 * v['spread'][k]:.1f}%",
+                    f"{100 * v['bootstrap'][k]:.1f}%", f"{v['below'][k]} / {v['above'][k]}"]
+        rows.append(row)
+    head = []
+    for arm, label in ARMS:
+        head += [f"{label}: mean fit vs truth", f"{label}: SD over data sets",
+                 f"{label}: bootstrap SD", f"{label}: band below / above truth"]
+    return table(["grid point"] + head, [":---"] + ["---:"] * len(head), rows)
+
+
+def carried(report):
+    """The checkpoint carried from an earlier revision, when it was."""
+    carry = report.get("checkpoint_carried_from")
+    if not carry:
+        return "Every fit ran at the report's revision."
+    return (f"The run's checkpoint was carried from revision `{carry['head'][:8]}`, where all "
+            f"but {len(carry['computed_at_head'])} of its fits ran; between the two revisions "
+            f"only {', '.join(f'`{c}`' for c in carry['changed'])} changed. The "
+            f"{len(carry['computed_at_head'])} fits computed at the report's revision "
+            f"(`{report['provenance']['head'][:8]}`) are "
+            + ", ".join(f"`{k}`" for k in carry["computed_at_head"]) + ".")
+
+
+def check_reading(report):
+    """What the page's reading states, held against the report it reads."""
+    values, curve = bias(report), report["summary"]["learned_curve"]
+    network, mechanistic = values["network"], values["mechanistic"]
+    ratio = network["bootstrap"] / network["spread"]
+    assert ((0.9 <= ratio) & (ratio <= 1.4)).all(), ratio
+    worst = np.array(curve["network"]["covered"]) < 25
+    assert worst.any() and (np.abs(network["bias"][worst]) > network["bootstrap"][worst]).all()
+    standard_error = mechanistic["spread"] / np.sqrt(len(report["bootstrap"]))
+    assert (np.abs(mechanistic["bias"]) < 2.5 * standard_error).all(), mechanistic["bias"]
+    assert (np.abs(mechanistic["bias"]) < 0.02).all(), mechanistic["bias"]
+    crcl = np.array([p["CRCL"] for p in report["grid"]])
+    assert (network["bias"][crcl == 60] < 0).all() and (network["bias"][crcl <= 20] > 0.1).all()
+    covered = curve["mechanistic"]["covered"]
+    assert sum(not (32 <= c <= 39) for c in covered) == 2 and min(covered) >= 29, covered
+    ratio = mechanistic["bootstrap"] / mechanistic["spread"]
+    assert ((0.8 <= ratio) & (ratio < 1.05)).all(), ratio
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -312,7 +385,8 @@ def main():
     if args.report:
         report = json.loads(Path(args.report).read_text())
         figures(report, Path(args.assets), "png")
-        for block in (gates_table, parameters_table, curve_table, fits_table, findings):
+        for block in (gates_table, parameters_table, curve_table, bias_table, fits_table,
+                      findings):
             print(block(report))
         return
     layer = Path(args.root) / "validation" / "neural_calibration"
@@ -322,8 +396,10 @@ def main():
         return
     report = json.loads(path.read_text())
     assert report["provenance"]["working_tree_dirty"] is False and not report["preview"]
+    check_reading(report)
     blocks = {"gates": gates_table(report), "parameters": parameters_table(report),
-              "curve": curve_table(report), "fits": fits_table(report),
+              "curve": curve_table(report), "bias": bias_table(report),
+              "fits": fits_table(report), "carried": carried(report),
               "findings": findings(report)}
     if not args.check:
         figures(report, layer / "assets", "svg")
