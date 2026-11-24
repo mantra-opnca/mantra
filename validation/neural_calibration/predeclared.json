@@ -1,0 +1,68 @@
+{
+  "schema": "mantra.neural-calibration-predeclaration/v1",
+  "issue": 103,
+  "declared": "2026-11-24",
+  "question": "Over data sets simulated again and again from one truth, do a fitted covariate network's reported intervals cover the true values as often as they say: the default uncertainty step's 90% intervals for the parameters beside the network (conditional on the weights held at their estimates), subject-bootstrap 90% intervals for the learned typical clearance, and the fitted model's 90% prediction intervals for held-out subjects; and how does the correctly specified mechanistic model, fitted to the same data, do on the same measures?",
+  "scenario": {
+    "from": "validation/neural_prediction's covariate scenario (predeclared.json there), built by the same functions of validation/scripts/neural_prediction_evidence.py",
+    "truth": "CL_i = CL * (WT / 70)^0.75 * (0.3 + 0.7 * CRCL^2 / (55^2 + CRCL^2)) * exp(ETA_CL), CL 4 L/h, V 20 L, Ka 1.2 1/h, Omega [[0.09, 0.01, 0], [0.01, 0.09, 0], [0, 0, 0.16]] over ETA_CL, ETA_V, ETA_KA, SIGMA_ADD 0.05, SIGMA_PROP 0.1",
+    "design": "200 training subjects (covariate_design(200)) and 100 held-out subjects (covariate_design(100, first=1000)): one 100 mg extravascular dose, observations at 0.5, 1, 2, 4, 8, 12, 24 h; WT, AGE, CRCL, ALB from the low-discrepancy spread (AGE and ALB have no effect)",
+    "network": "CL * network(EFF, [WT, AGE, CRCL, ALB], EFFECT) * exp(ETA_CL), one tanh hidden layer of 5, a positive output, 31 weights, glorot_uniform seed 1 with output gain 0.01, weight penalty normal(0, 0.3) on every weight's chart (the penalty validation/neural_prediction chose on held-out subjects)",
+    "mechanistic": "CL * (WT / 70)^THETA_WT * (F0 + (1 - F0) * CRCL^2 / (C50^2 + CRCL^2)) * exp(ETA_CL), the truth's form with CL, THETA_WT, F0, C50 estimated, no penalty"
+  },
+  "data_sets": {
+    "count": 100,
+    "seeds": {
+      "training": "5000 + r",
+      "held_out": "6000 + r",
+      "prediction_replicates": "8000 + r",
+      "bootstrap": "numpy default_rng([103, r, b]).integers(0, 200, 200), the resampled subjects relabelled s<id>_<k> by their k-th draw"
+    }
+  },
+  "fits": {
+    "optimizer": "lbfgs",
+    "max_iterations": 3000,
+    "threads": 3,
+    "concurrent_fits": 4,
+    "timeout_seconds": 1800,
+    "memory_budget_bytes": 4294967296,
+    "uncertainty": "the default uncertainty step of mantra fit (full observed Laplace Hessian, model-declared charts); for the network, conditional on the 31 weights held at their estimates (network_weights: conditional, the default), its likelihood-metric summaries (parameter_summaries)",
+    "stops": "every stop is accepted and recorded (converged, noise_floor, no_step, budget); validation/neural_prediction found the no_step stops of these fits at optima to about 1e-7 in objective"
+  },
+  "measures": {
+    "parameter_intervals": {
+      "data_sets": "all 100",
+      "level": 0.9,
+      "interval": "Wald in the parameter's own chart coordinate (estimate +- 1.6449 x the coordinate standard deviation), mapped to the natural value through the chart, for the fixed effects and residual scales; the natural-scale delta-method Wald (estimate +- 1.6449 x the natural standard deviation) for the Omega cells, whose coordinates are log-Cholesky entries",
+      "shared": ["V", "Ka", "SIGMA_ADD", "SIGMA_PROP", "omega_variance[ETA_CL]", "omega_covariance[ETA_V,ETA_CL]", "omega_variance[ETA_V]", "omega_covariance[ETA_KA,ETA_CL]", "omega_covariance[ETA_KA,ETA_V]", "omega_variance[ETA_KA]"],
+      "mechanistic_only": {"CL": 4.0, "THETA_WT": 0.75, "F0": 0.3, "C50": 55.0}
+    },
+    "learned_curve": {
+      "data_sets": "r = 1 to 40",
+      "replicates": 40,
+      "refit": "each bootstrap data set refitted from the data set's own fit (its estimates as the start), same model, penalty and budget; the mechanistic model the same way",
+      "interval": "the 5% and 95% quantiles (Type 7) of the refits' typical clearance (ETA_CL = 0) at each grid point",
+      "grid": "WT 50, 70, 100 kg crossed with CRCL 20, 60, 130 mL/min at AGE 52.5 a and ALB 39 g/L (their ranges' middles), and the held-out set's sparse corner WT 114 kg, AGE 20 a, CRCL 17 mL/min, ALB 29 g/L: ten points",
+      "slices": "for the figure only: CRCL 15-150 mL/min at WT 70 kg and WT 45-115 kg at CRCL 90 mL/min, AGE and ALB at their middles, 51 points each",
+      "typical_clearance": "CL * network(EFF, x) for the network, evaluated by validation/scripts/network_eval.py from each refit's parameters (each data set's own fit checked against MANTRA's typical predictions as validation/neural_prediction checks it); the closed form for the mechanistic model",
+      "failed_refits": "counted per data set; the interval is read from the refits that succeeded, and a data set with fewer than 30 successful refits counts as not covering at every grid point"
+    },
+    "prediction_intervals": {
+      "data_sets": "all 100",
+      "models": "the truth at its own parameters (the reference), each data set's network fit and mechanistic fit",
+      "simulation": "mantra simulate of the model on the held-out design, 200 replicates (new random effects and residual draws), seed 8000 + r for every model of a data set (common random numbers)",
+      "pit": "each held-out observation's (count of replicates below it + half the count equal) / 200",
+      "coverage": "the share of held-out observations with PIT in [0.05, 0.95], per data set, then its mean over data sets"
+    }
+  },
+  "gates": {
+    "band": "a coverage count over N data sets is consistent with 0.9 where it lies in the central 95% region of Binomial(N, 0.9): over 100 data sets 84 to 95, over 40 data sets 32 to 39 (the driver computes and records the region)",
+    "K0_harness": "the truth's held-out 90% prediction-interval coverage, averaged over the 100 data sets, lies in [0.885, 0.915], and every parameter interval of the mechanistic fit (shared and mechanistic-only) covers in the band over 100 data sets",
+    "C1_conditional_parameters": "every shared parameter's interval from the network fit covers in the band over 100 data sets",
+    "C2_learned_curve": "the network's bootstrap interval for the typical clearance covers the truth's in the band over 40 data sets at every grid point; the mechanistic model's bootstrap intervals are reported beside it",
+    "C3_prediction": "the network's held-out 90% prediction-interval coverage, averaged over the 100 data sets, is within 0.02 of the truth's",
+    "failures": "a data set whose fit failed, or whose uncertainty step is unavailable, counts as not covering for every measure that needs it, and is counted in the report; none is dropped"
+  },
+  "budget_estimate": "about 200 data-set fits at 2 to 25 s and 3200 bootstrap refits, four at a time: about two to three hours on the 14-core development machine; run with just on-demand neural-calibration on a clean tree, resumable from target/neural_calibration.checkpoint.jsonl at the same revision",
+  "reading": "stated before the run so the page cannot be written after it; a missed gate is reported as missed, with what the figures show"
+}

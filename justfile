@@ -2978,6 +2978,15 @@ neural-fit-scaling-in-rhs-rerun:
     python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs-rerun
     python3 validation/scripts/render_neural_fit_scaling.py .
 
+# Issue #103: whether fitted covariate networks' intervals are calibrated, as
+# validation/neural_calibration/predeclared.json declares it: 100 simulated data sets, 40 of them
+# subject-bootstrapped 40 times, network and mechanistic fits four at a time (about two to three
+# hours); `python3 validation/scripts/neural_calibration_evidence.py --preview` is a reduced look into target/.
+neural-calibration:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_calibration_evidence.py
+    python3 validation/scripts/render_neural_calibration.py .
+
 # Issue #103: what fitted networks predict, as validation/neural_prediction/predeclared.json declares
 # it: a covariate network against the truth by initialization, penalty, sample size and variability,
 # and a network in a generic_ode right-hand side with held-out and extrapolation predictions. About

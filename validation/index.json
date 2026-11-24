@@ -672,6 +672,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-fit --test nested_period_recovery --test nested_group_hub_spike --test group_fit --test group_occasion_recovery --test residual_effect_binding_recovery`); `just validation` runs the group-hub scaling, group-hub MBMA and group+occasion smoke slices and the period-recovery CLI fixtures; on demand `just nested-period-recovery-full`, `just nested-period-recovery-smoke`, `just nested-group-hub-scaling-full`, `just nested-group-hub-multi-tier-scaling-full`, `just group-hub-mbma-recovery-full`, `just group-occasion-recovery-full`, `just residual-effect-binding-recovery-full`, `just nested-group-hub-multi-tier-spike`, `just group-metric-profile`"
   },
   {
+    "dir": "neural_calibration",
+    "evidence": "Whether a fitted covariate network's intervals are calibrated (issue #103): over 100 data sets simulated from one truth, the coverage of the default uncertainty step's 90% intervals for the parameters beside the network (conditional on its weights), of 40-refit subject-bootstrap intervals for the learned typical clearance (40 data sets), and of 90% prediction intervals for held-out subjects, beside the correctly specified mechanistic model, under predeclared gates (predeclared.json).",
+    "tier": "on demand",
+    "runs": "`just on-demand neural-calibration` (about two to three hours)"
+  },
+  {
     "dir": "neural_fit_scaling",
     "evidence": "The network_reverse realization of the implicit-adjoint LaplaceContinuous gradient (issue #103) against the forward-jet adjoint and the full closure: agreement, wall time and peak resident set at 31 to 977 network weights, the cost's growth in the weights, and lbfgs fits on it against fits on the full closure, under predeclared gates (predeclared.json).",
     "tier": "on demand",
