@@ -165,14 +165,43 @@ into `target/`). The tables are rendered from
 [`reports/neural_fit_scaling_in_rhs.json`](reports/neural_fit_scaling_in_rhs.json).
 
 <!-- in_rhs_gates:start -->
+| gate | measured | verdict |
+|:---|:---|:---|
+| H1 agreement | worst vs forward-jet on Rodas4Jet: 1.36e-12, worst vs closure: 1.28e-06 | FAIL |
+| H2 cost at 265 weights | q1 n50: forward-jet memory_budget; q1 n200: forward-jet memory_budget; q2 n50: forward-jet memory_budget; q2 n200: forward-jet memory_budget | pass |
+| H3 slope 67 to 981 weights | q1 n50: 1.01; q1 n200: 1.02; q2 n50: 1.03; q2 n200: - | FAIL |
+| H4 fits | i33: pass; i265: pass | pass |
+| failures | 7 arms or fits failed or stopped by a time or memory budget; 0 failed subjects | counted |
 <!-- in_rhs_gates:end -->
 
 ![Population gradient time against network weights for a network inside the right-hand side](assets/neural_gradient_scaling_in_rhs.svg)
 
 <!-- in_rhs_gradients:start -->
+| tier | weights | q | subjects | closure s | forward-jet s | forward-jet on Rodas4Jet s | network_forward s | time ratio nf/fj | closure MiB | forward-jet MiB | network_forward MiB |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| i33 | 33 | 1 | 50 | 13.18 | 16.66 | 123.1 | 2.161 | 0.130 | 102 | 264 | 19 |
+| i33 | 33 | 1 | 200 | 51.65 | 65.53 | not run | 8.789 | 0.134 | 137 | 254 | 22 |
+| i33 | 33 | 2 | 50 | 36.23 | 20.09 | 130.9 | 3.876 | 0.193 | 165 | 275 | 21 |
+| i33 | 33 | 2 | 200 | 142.5 | 79.69 | not run | 15.52 | 0.195 | 206 | 280 | 26 |
+| i67 | 67 | 1 | 50 | not run | timeout (1200.0 s) | not run | 4.275 | - | - | - | 26 |
+| i67 | 67 | 1 | 200 | not run | not run | not run | 16.64 | - | - | - | 32 |
+| i67 | 67 | 2 | 50 | not run | timeout (1200.1 s) | not run | 6.457 | - | - | - | 29 |
+| i67 | 67 | 2 | 200 | not run | not run | not run | 25.41 | - | - | - | 36 |
+| i265 | 265 | 1 | 50 | not run | memory_budget (0.9 s) | not run | 12.51 | - | - | - | 111 |
+| i265 | 265 | 1 | 200 | not run | memory_budget (0.6 s) | not run | 48.74 | - | - | - | 117 |
+| i265 | 265 | 2 | 50 | not run | memory_budget (0.6 s) | not run | 22.46 | - | - | - | 161 |
+| i265 | 265 | 2 | 200 | not run | memory_budget (0.6 s) | not run | 87.02 | - | - | - | 161 |
+| i981 | 981 | 1 | 50 | not run | not run | not run | 64.48 | - | - | - | 1334 |
+| i981 | 981 | 1 | 200 | not run | not run | not run | 260 | - | - | - | 1493 |
+| i981 | 981 | 2 | 50 | not run | not run | not run | 103.2 | - | - | - | 1787 |
+| i981 | 981 | 2 | 200 | not run | not run | not run | timeout (1200.2 s) | - | - | - | - |
 <!-- in_rhs_gradients:end -->
 
 <!-- in_rhs_fits:start -->
+| tier | iteration budget | stop | objective (MAP) | iterations | seconds | seconds per iteration |
+|:---|---:|:---|---:|---:|---:|---:|
+| i33 | 3000 | converged | 1355.745212 | 354 | 534.31 | 1.51 |
+| i265 | 25 | budget | 1550.946103 | 25 | 255.84 | 10.2 |
 <!-- in_rhs_fits:end -->
 
 ## What this does not show

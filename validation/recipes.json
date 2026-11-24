@@ -1374,6 +1374,13 @@
    ],
    "seconds": 3551.2
   },
+  "neural-fit-scaling-in-rhs": {
+   "head": "dcd54708b21851a6c155998e3a1ac7d5cb23a557",
+   "reports": [
+    "validation/neural_fit_scaling/reports/neural_fit_scaling_in_rhs.json"
+   ],
+   "seconds": 9804.5
+  },
   "neural-prediction": {
    "head": "807015cf258ef49ad7c4f66e35ab7b2c99642c92",
    "reports": [

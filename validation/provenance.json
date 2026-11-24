@@ -1752,6 +1752,12 @@
    "recipe": "neural-fit-scaling",
    "working_tree_dirty": false
   },
+  "validation/neural_fit_scaling/reports/neural_fit_scaling_in_rhs.json": {
+   "finished": "2026-11-24T12:43:16Z",
+   "head": "dcd54708b21851a6c155998e3a1ac7d5cb23a557",
+   "recipe": "neural-fit-scaling-in-rhs",
+   "working_tree_dirty": false
+  },
   "validation/neural_prediction/reports/neural_prediction.json": {
    "finished": "2026-11-24T00:35:10Z",
    "head": "807015cf258ef49ad7c4f66e35ab7b2c99642c92",

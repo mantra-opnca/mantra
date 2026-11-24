@@ -1,0 +1,871 @@
+{
+  "schema": "mantra.neural-fit-scaling-in-rhs-report/v1",
+  "provenance": {
+    "head": "dcd54708b21851a6c155998e3a1ac7d5cb23a557",
+    "working_tree_dirty": false
+  },
+  "preview": false,
+  "predeclared": {
+    "schema": "mantra.neural-fit-scaling-in-rhs-predeclaration/v1",
+    "issue": 103,
+    "declared": "2026-11-24",
+    "question": "For a network that reads the ODE state inside a generic_ode right-hand side, where the network_reverse reduction does not exist, does the network_forward realization of the implicit-adjoint LaplaceContinuous gradient give the forward-jet adjoint's gradient on the same stepper and the full closure's within the ODE tolerance, at a cost that grows linearly in the weights, and does an L-BFGS fit on it reach a stop of its own?",
+    "model": {
+      "base": "fixtures/generic_ode_multi_route.model.json with a combined_normal error and a step-forward RENAL series, as validation/neural_prediction's dynamics scenario builds it (CL 1 L/h, V1 20 L, Q 8 L/h, V2 40 L, Ka 1.2 1/h, SIGMA_ADD 0.1, SIGMA_PROP 0.1)",
+      "network": "FLUX, inputs Central mg (60, 60) and RENAL mL/min (60, 30); hidden tanh layers; one identity output RATE of scale 4 mg/h added to the central balance",
+      "initialization": {
+        "method": "glorot_uniform",
+        "seed": 1031,
+        "output_gain": 0.01
+      },
+      "random_effects": {
+        "q1": "ETA_CL only (Ka typical)",
+        "q2": "ETA_CL and ETA_KA as in the base"
+      }
+    },
+    "tiers": {
+      "i33": {
+        "hidden": [
+          8
+        ],
+        "weights": 33
+      },
+      "i67": {
+        "hidden": [
+          6,
+          6
+        ],
+        "weights": 67
+      },
+      "i265": {
+        "hidden": [
+          16,
+          12
+        ],
+        "weights": 265
+      },
+      "i981": {
+        "hidden": [
+          32,
+          26
+        ],
+        "weights": 981
+      }
+    },
+    "data": {
+      "design": "validation/neural_prediction's dynamics design: IV dose at 0 and extravascular at 12 h of 30, 120 or 400 mg by subject; RENAL from a low-discrepancy spread over 30-120 mL/min, falling by a third at 12 h; observations at 0.5, 2, 6, 11, 13, 16, 20, 24 h",
+      "observations": "mantra simulate of each model at its initialization",
+      "seeds": {
+        "simulation": "2030 + tier index * 10 + q * 100 + subjects"
+      }
+    },
+    "subjects": [
+      50,
+      200
+    ],
+    "q": [
+      1,
+      2
+    ],
+    "gradient_arms": {
+      "network_forward": {
+        "tiers": [
+          "i33",
+          "i67",
+          "i265",
+          "i981"
+        ],
+        "subjects": [
+          50,
+          200
+        ],
+        "note": "the production realization; its higher-order pass runs on Rodas4Jet whatever the policy names"
+      },
+      "forward_jet": {
+        "tiers": [
+          "i33",
+          "i67",
+          "i265"
+        ],
+        "subjects": {
+          "i33": [
+            50,
+            200
+          ],
+          "i67": [
+            50
+          ],
+          "i265": [
+            50,
+            200
+          ]
+        },
+        "note": "the forward-jet adjoint on the default stepper, the realization a fit of this plan took before network_forward; the cost comparator. Not at i67 with 200 subjects: a preview put one gradient there near 100 s at 16 subjects, so 200 subjects would spend two 1200 s timeouts on a ratio i33 and i265 already bound"
+      },
+      "forward_jet_rodas4_jet": {
+        "tiers": [
+          "i33"
+        ],
+        "subjects": [
+          50
+        ],
+        "higher_order": "rodas4_jet",
+        "note": "the forward-jet adjoint on network_forward's own stepper; the agreement comparator (a preview at 16 subjects: 43 s against network_forward's 1.2 s)"
+      },
+      "closure": {
+        "tiers": [
+          "i33"
+        ],
+        "subjects": [
+          50,
+          200
+        ],
+        "note": "the full fourth-order closure on the default stepper"
+      }
+    },
+    "gradient_budget": {
+      "repeats": 3,
+      "threads": 4,
+      "timeout_seconds": 1200,
+      "memory_budget_bytes": 8589934592
+    },
+    "fits": {
+      "cases": "i33 at q = 2 and 50 subjects: lbfgs (network_forward) to its own stop; i265 at q = 2 and 50 subjects: lbfgs (network_forward) for a fixed 25 iterations, timed, so the cost of a fit iteration at that size is on record",
+      "max_iterations": {
+        "i33": 3000,
+        "i265": 25
+      },
+      "timeout_seconds": 7200,
+      "memory_budget_bytes": 17179869184,
+      "weight_prior_sd": 1.0,
+      "objective": "map(LaplaceContinuous) with an independent normal(0, 1) on every weight's chart, as in the network_reverse study",
+      "comparator_note": "no full-closure fit: a preview put the closure gradient at about 36 s at i33 and 50 subjects, so a fit of the 1600 to 2350 L-BFGS iterations validation/neural_prediction's dynamics fits took would run about 20 hours; agreement with the closure is held at the gradient (H1) instead"
+    },
+    "gates": {
+      "H1_agreement": "network_forward equals forward_jet_rodas4_jet within 1e-9 of the gradient's largest entry where both run, and the full closure within 1e-6 at i33 (tolerance-scaled: the closure's higher-order pass runs on another stepper, and the gap is the forward jet's own, issue #333)",
+      "H2_cost_at_265": "at i265 (both q, both subject counts) network_forward median gradient wall time <= 0.25 x forward_jet's and peak resident set <= 0.1 x forward_jet's, or forward_jet exceeds its budget (infeasible, named)",
+      "H3_scaling": "the least-squares slope of log(network_forward median gradient time) on log(weights) over i67, i265, i981 is <= 1.3 at every (q, subjects)",
+      "H4_fits": "the i33 fit ends at a stop of its own (gradient test or no resolvable decrease) within its iteration and time budget; the i265 fit completes its 25 iterations within its budget",
+      "failures": "every failed subject, failed arm and budget stop is counted in the report and in its gate; none is dropped"
+    }
+  },
+  "cases": [
+    {
+      "tier": "i33",
+      "weights": 33,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 19660800,
+          "seconds": [
+            2.130462583,
+            2.163933083,
+            2.160978375
+          ],
+          "subjects": 50,
+          "warm_seconds": 2.193905833,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 2.160978375,
+          "gradient_norm": 56.27744849952993
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 276529152,
+          "seconds": [
+            16.669446291,
+            16.656327709,
+            16.496972291
+          ],
+          "subjects": 50,
+          "warm_seconds": 16.733910334,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 16.656327709,
+          "gradient_norm": 56.2774231228523
+        },
+        {
+          "arm": "forward_jet_rodas4_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 294371328,
+          "seconds": [
+            122.992421834,
+            123.119934584,
+            123.074000542
+          ],
+          "subjects": 50,
+          "warm_seconds": 122.874179584,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 123.074000542,
+          "gradient_norm": 56.277448499504786
+        },
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 106987520,
+          "seconds": [
+            13.145432709,
+            13.183557542,
+            13.210708
+          ],
+          "subjects": 50,
+          "warm_seconds": 13.179791333,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 13.183557542,
+          "gradient_norm": 56.2774490741287
+        }
+      ]
+    },
+    {
+      "tier": "i33",
+      "weights": 33,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 22953984,
+          "seconds": [
+            8.91812325,
+            8.788854291,
+            8.439323333
+          ],
+          "subjects": 200,
+          "warm_seconds": 9.571022166,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 8.788854291,
+          "gradient_norm": 457.1584499784818
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 266158080,
+          "seconds": [
+            65.107813583,
+            65.529460209,
+            65.6602115
+          ],
+          "subjects": 200,
+          "warm_seconds": 64.865989709,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 65.529460209,
+          "gradient_norm": 457.1612733849112
+        },
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 143671296,
+          "seconds": [
+            51.55326175,
+            51.797221167000004,
+            51.653817541
+          ],
+          "subjects": 200,
+          "warm_seconds": 51.794491583,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 51.653817541,
+          "gradient_norm": 457.1582864857205
+        }
+      ]
+    },
+    {
+      "tier": "i33",
+      "weights": 33,
+      "q": 2,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 22282240,
+          "seconds": [
+            3.853896166,
+            3.876275,
+            3.881443041
+          ],
+          "subjects": 50,
+          "warm_seconds": 3.894954667,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 3.876275,
+          "gradient_norm": 129.6108514800795
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 288473088,
+          "seconds": [
+            20.265243334,
+            20.084448875,
+            20.09212975
+          ],
+          "subjects": 50,
+          "warm_seconds": 20.173405833,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 20.09212975,
+          "gradient_norm": 129.61109734916514
+        },
+        {
+          "arm": "forward_jet_rodas4_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 321568768,
+          "seconds": [
+            130.850188583,
+            129.708660542,
+            130.921944709
+          ],
+          "subjects": 50,
+          "warm_seconds": 132.896029041,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 130.850188583,
+          "gradient_norm": 129.61085148008988
+        },
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 173277184,
+          "seconds": [
+            36.261846208,
+            36.231825667,
+            35.947091041
+          ],
+          "subjects": 50,
+          "warm_seconds": 36.320757875,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 36.231825667,
+          "gradient_norm": 129.61082623908663
+        }
+      ]
+    },
+    {
+      "tier": "i33",
+      "weights": 33,
+      "q": 2,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 27344896,
+          "seconds": [
+            15.432748125,
+            15.54082425,
+            15.522554083
+          ],
+          "subjects": 200,
+          "warm_seconds": 15.570284875,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 15.522554083,
+          "gradient_norm": 128.5221948219308
+        },
+        {
+          "arm": "forward_jet",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 293109760,
+          "seconds": [
+            79.721309708,
+            79.686713041,
+            79.622675542
+          ],
+          "subjects": 200,
+          "warm_seconds": 79.375849042,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 79.686713041,
+          "gradient_norm": 128.52212512678094
+        },
+        {
+          "arm": "closure",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 215646208,
+          "seconds": [
+            142.543323875,
+            142.179620208,
+            143.06758075
+          ],
+          "subjects": 200,
+          "warm_seconds": 141.973438167,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 142.543323875,
+          "gradient_norm": 128.52224463711002
+        }
+      ]
+    },
+    {
+      "tier": "i67",
+      "weights": 67,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 27328512,
+          "seconds": [
+            4.279851667,
+            4.275279833,
+            4.271031375
+          ],
+          "subjects": 50,
+          "warm_seconds": 4.293592334,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 4.275279833,
+          "gradient_norm": 144.15016687894843
+        },
+        {
+          "arm": "forward_jet",
+          "status": "timeout",
+          "error": "timeout",
+          "elapsed_seconds": 1200.0,
+          "threads": 4
+        }
+      ]
+    },
+    {
+      "tier": "i67",
+      "weights": 67,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 33161216,
+          "seconds": [
+            16.667830791,
+            16.641591,
+            16.643792584
+          ],
+          "subjects": 200,
+          "warm_seconds": 16.671326167,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 16.643792584,
+          "gradient_norm": 547.238100322288
+        }
+      ]
+    },
+    {
+      "tier": "i67",
+      "weights": 67,
+      "q": 2,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 30801920,
+          "seconds": [
+            6.3998124579999995,
+            6.456595167,
+            6.492282958
+          ],
+          "subjects": 50,
+          "warm_seconds": 6.408501,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 6.456595167,
+          "gradient_norm": 215.20775606811074
+        },
+        {
+          "arm": "forward_jet",
+          "status": "timeout",
+          "error": "timeout",
+          "elapsed_seconds": 1200.1,
+          "threads": 4
+        }
+      ]
+    },
+    {
+      "tier": "i67",
+      "weights": 67,
+      "q": 2,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 37978112,
+          "seconds": [
+            25.358404042,
+            25.437678584,
+            25.406232542
+          ],
+          "subjects": 200,
+          "warm_seconds": 25.620338709,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 25.406232542,
+          "gradient_norm": 199.273193407685
+        }
+      ]
+    },
+    {
+      "tier": "i265",
+      "weights": 265,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 116572160,
+          "seconds": [
+            12.512127625,
+            12.479634667,
+            12.524562208999999
+          ],
+          "subjects": 50,
+          "warm_seconds": 12.531398875,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 12.512127625,
+          "gradient_norm": 179.69762678780646
+        },
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.9,
+          "threads": 4
+        }
+      ]
+    },
+    {
+      "tier": "i265",
+      "weights": 265,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 122732544,
+          "seconds": [
+            48.7598555,
+            48.744138666,
+            48.736732958
+          ],
+          "subjects": 200,
+          "warm_seconds": 48.742535458,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 48.744138666,
+          "gradient_norm": 172.09106233141208
+        },
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.6,
+          "threads": 4
+        }
+      ]
+    },
+    {
+      "tier": "i265",
+      "weights": 265,
+      "q": 2,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 169279488,
+          "seconds": [
+            22.455997334,
+            22.434058333,
+            22.519550625
+          ],
+          "subjects": 50,
+          "warm_seconds": 22.269106125,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 22.455997334,
+          "gradient_norm": 256.6024962071538
+        },
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.6,
+          "threads": 4
+        }
+      ]
+    },
+    {
+      "tier": "i265",
+      "weights": 265,
+      "q": 2,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 169279488,
+          "seconds": [
+            87.055554375,
+            87.018284084,
+            86.985617125
+          ],
+          "subjects": 200,
+          "warm_seconds": 87.057304791,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 87.018284084,
+          "gradient_norm": 361.51822089798446
+        },
+        {
+          "arm": "forward_jet",
+          "status": "memory_budget",
+          "error": "memory_budget",
+          "elapsed_seconds": 0.6,
+          "threads": 4
+        }
+      ]
+    },
+    {
+      "tier": "i981",
+      "weights": 981,
+      "q": 1,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 1399095296,
+          "seconds": [
+            53.579174667,
+            64.483448167,
+            66.429881667
+          ],
+          "subjects": 50,
+          "warm_seconds": 53.221931042,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 64.483448167,
+          "gradient_norm": 223.5900934653548
+        }
+      ]
+    },
+    {
+      "tier": "i981",
+      "weights": 981,
+      "q": 1,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 1565327360,
+          "seconds": [
+            258.569463292,
+            260.482376167,
+            259.991818
+          ],
+          "subjects": 200,
+          "warm_seconds": 240.819038875,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 259.991818,
+          "gradient_norm": 289.9712726194311
+        }
+      ]
+    },
+    {
+      "tier": "i981",
+      "weights": 981,
+      "q": 2,
+      "subjects": 50,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "failed_subjects": 0,
+          "peak_rss_bytes": 1874165760,
+          "seconds": [
+            97.764205208,
+            103.177111458,
+            103.620513375
+          ],
+          "subjects": 50,
+          "warm_seconds": 95.115063792,
+          "status": "ok",
+          "threads": 4,
+          "median_seconds": 103.177111458,
+          "gradient_norm": 221.61590950569448
+        }
+      ]
+    },
+    {
+      "tier": "i981",
+      "weights": 981,
+      "q": 2,
+      "subjects": 200,
+      "arms": [
+        {
+          "arm": "network_forward",
+          "status": "timeout",
+          "error": "timeout",
+          "elapsed_seconds": 1200.2,
+          "threads": 4
+        }
+      ]
+    }
+  ],
+  "fits": [
+    {
+      "tier": "i33",
+      "weights": 33,
+      "max_iterations": 3000,
+      "network_forward": {
+        "status": "ok",
+        "seconds": 534.31,
+        "objective": 1355.7452118078038,
+        "converged": true,
+        "iterations": 354,
+        "stop": "converged",
+        "laplace_gradient_backend": "implicit_adjoint",
+        "gradient_realization": "network_forward"
+      }
+    },
+    {
+      "tier": "i265",
+      "weights": 265,
+      "max_iterations": 25,
+      "network_forward": {
+        "status": "ok",
+        "seconds": 255.84,
+        "objective": 1550.9461031236096,
+        "converged": false,
+        "iterations": 25,
+        "stop": "budget",
+        "laplace_gradient_backend": "implicit_adjoint",
+        "gradient_realization": "network_forward"
+      }
+    }
+  ],
+  "gates": {
+    "H1_agreement": {
+      "rows": [
+        {
+          "case": "i33 q1 n50",
+          "against": "forward_jet_rodas4_jet",
+          "worst": 1.3589389408450456e-12,
+          "limit": 1e-09
+        },
+        {
+          "case": "i33 q1 n50",
+          "against": "closure",
+          "worst": 8.561604947512608e-07,
+          "limit": 1e-06
+        },
+        {
+          "case": "i33 q1 n200",
+          "against": "closure",
+          "worst": 4.1200381136147903e-07,
+          "limit": 1e-06
+        },
+        {
+          "case": "i33 q2 n50",
+          "against": "forward_jet_rodas4_jet",
+          "worst": 4.621087296618887e-13,
+          "limit": 1e-09
+        },
+        {
+          "case": "i33 q2 n50",
+          "against": "closure",
+          "worst": 3.181948860010519e-07,
+          "limit": 1e-06
+        },
+        {
+          "case": "i33 q2 n200",
+          "against": "closure",
+          "worst": 1.2840296986771982e-06,
+          "limit": 1e-06
+        }
+      ],
+      "passed": false
+    },
+    "H2_cost_at_265": {
+      "rows": [
+        {
+          "case": "q1 n50",
+          "forward_jet": "memory_budget",
+          "passed": true
+        },
+        {
+          "case": "q1 n200",
+          "forward_jet": "memory_budget",
+          "passed": true
+        },
+        {
+          "case": "q2 n50",
+          "forward_jet": "memory_budget",
+          "passed": true
+        },
+        {
+          "case": "q2 n200",
+          "forward_jet": "memory_budget",
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "H3_scaling": {
+      "rows": [
+        {
+          "case": "q1 n50",
+          "slope": 1.0091203483997453,
+          "passed": true
+        },
+        {
+          "case": "q1 n200",
+          "slope": 1.02207550015593,
+          "passed": true
+        },
+        {
+          "case": "q2 n50",
+          "slope": 1.0315269894612649,
+          "passed": true
+        },
+        {
+          "case": "q2 n200",
+          "slope": null,
+          "passed": false
+        }
+      ],
+      "passed": false
+    },
+    "H4_fits": {
+      "rows": [
+        {
+          "tier": "i33",
+          "passed": true
+        },
+        {
+          "tier": "i265",
+          "passed": true
+        }
+      ],
+      "passed": true
+    }
+  },
+  "failed_arms_and_fits": 7,
+  "failed_subjects": 0
+}
