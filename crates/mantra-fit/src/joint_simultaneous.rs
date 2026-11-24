@@ -1080,6 +1080,10 @@ fn class_evaluation(
     logdet_curvature: LogDetCurvature,
     solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(SubjectJointBlocks, ModelBlocks, ClassMeritTerm)> {
+    // The blocks read the subject's own covariates, as every per-subject caller binds them; on
+    // the population plan a covariate read was unresolved and every fit reading one failed.
+    let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+    let model = bound.as_ref().unwrap_or(model);
     let class_basis = &basis.classes[class];
     let centered = class_basis.centered();
     let blocks = basis.class_blocks(
