@@ -2956,6 +2956,18 @@ neural-fit-scaling:
     python3 validation/scripts/neural_fit_scaling_evidence.py
     python3 validation/scripts/render_neural_fit_scaling.py .
 
+# Issue #103: the in-RHS scaling study as validation/neural_fit_scaling/predeclared_in_rhs.json declares
+# it: networks reading the state inside a generic_ode right-hand side, the network_forward gradient
+# against the forward-jet adjoint and the full closure at 33, 67, 265 and 981 weights, then lbfgs fits.
+# About 3.5 hours; run it on a clean tree (`just on-demand neural-fit-scaling-in-rhs`) and commit the
+# report. `python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs --preview` is a reduced
+# look into target/.
+neural-fit-scaling-in-rhs:
+    cargo build --release -p mantra-cli
+    cargo build --release -p mantra-fit --example neural_gradient_scaling
+    python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs
+    python3 validation/scripts/render_neural_fit_scaling.py .
+
 # Issue #103: what fitted networks predict, as validation/neural_prediction/predeclared.json declares
 # it: a covariate network against the truth by initialization, penalty, sample size and variability,
 # and a network in a generic_ode right-hand side with held-out and extrapolation predictions. About

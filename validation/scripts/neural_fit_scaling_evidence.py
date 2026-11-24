@@ -7,6 +7,12 @@ data with `mantra simulate`, times every gradient arm in its own process
 (`crates/mantra-fit/examples/neural_gradient_scaling.rs`), runs the declared fits with
 `mantra fit`, and writes `validation/neural_fit_scaling/reports/neural_fit_scaling.json` with each
 gate's verdict computed from what ran. On demand (`just on-demand neural-fit-scaling`): about 2.5 hours.
+
+`--in-rhs` runs `predeclared_in_rhs.json` instead: networks reading the state inside a `generic_ode`
+right-hand side, where the gradient is the network_forward realization, into
+`reports/neural_fit_scaling_in_rhs.json` (`just on-demand neural-fit-scaling-in-rhs`, about 3.5
+hours). `--in-rhs --preview` runs it on 16 subjects, one repeat and no fits into
+`target/neural_fit_scaling_in_rhs_preview.json` (never the committed report), for a look at the figure.
 """
 
 import argparse
@@ -138,22 +144,26 @@ def simulate(model, events_path, subjects, seed):
     write(events_path, document)
 
 
-def gradient_arm(model, events, arm, budget, threads):
+def gradient_arm(model, events, arm, budget, threads, label=None, extra=()):
+    """One arm in its own process; `label` names it in the report where `extra` arguments (a
+    higher-order stepper) make it another arm of the same realization."""
     out, seconds, error = run([EXAMPLE, "--model", model, "--events", events, "--arm", arm,
-                               "--repeats", budget["repeats"], "--threads", threads],
+                               "--repeats", budget["repeats"], "--threads", threads, *extra],
                               timeout=budget["timeout_seconds"],
                               memory_budget=budget["memory_budget_bytes"])
+    label = label or arm
     if error:
-        return {"arm": arm, "status": error if error in ("timeout", "memory_budget") else "failed",
+        return {"arm": label, "status": error if error in ("timeout", "memory_budget") else "failed",
                 "error": error, "elapsed_seconds": round(seconds, 1), "threads": threads}
     result = json.loads(out)
+    result["arm"] = label
     result["status"] = "ok"
     result["threads"] = threads
     result["median_seconds"] = sorted(result["seconds"])[len(result["seconds"]) // 2]
     return result
 
 
-def weight_prior(model, path, sd):
+def weight_prior(model, path, sd, prefix="EFF_"):
     """The declared L2 penalty: an independent normal(0, sd) on every network weight's chart."""
     parameters = json.loads(model.read_text())["scientific_model"]["parameters"]
     write(path, {"schema_version": "mantra.population-prior/v1alpha1",
@@ -161,12 +171,12 @@ def weight_prior(model, path, sd):
                  "factors": [{"kind": "scalar", "parameter": p["id"], "measure": "chart",
                               "chart": "identity_euclidean",
                               "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": sd}}}
-                             for p in parameters if p["id"].startswith("EFF_")]})
+                             for p in parameters if p["id"].startswith(prefix)]})
 
 
-def fit(model, events, extra, timeout, prior, memory_budget):
+def fit(model, events, extra, timeout, prior, memory_budget, max_iterations=MAX_ITERATIONS):
     out, seconds, error = run([MANTRA, "fit", model, events, "--optimizer", "lbfgs",
-                               "--max-iterations", MAX_ITERATIONS, "--population-prior", prior,
+                               "--max-iterations", max_iterations, "--population-prior", prior,
                                *extra],
                               timeout=timeout, memory_budget=memory_budget)
     if error:
@@ -174,8 +184,14 @@ def fit(model, events, extra, timeout, prior, memory_budget):
                 "error": error,
                 "seconds": round(seconds, 1)}
     result = json.loads(out)
+    diagnostics = " ".join(result.get("boundary_diagnostics", []))
+    stop = (("noise_floor" if "resolution" in diagnostics else "converged")
+            if result["converged"] else
+            "budget" if len(result["iterations"]) >= max_iterations else
+            "no_step" if "no_step" in diagnostics else "other")
     return {"status": "ok", "seconds": round(seconds, 2), "objective": result["objective"],
             "converged": result["converged"], "iterations": len(result["iterations"]),
+            "stop": stop,
             "laplace_gradient_backend": result.get("laplace_gradient_backend"),
             "gradient_realization": result.get("gradient_realization")}
 
@@ -197,8 +213,8 @@ class Checkpoint:
     so a run that dies keeps what it did: a rerun at the same clean revision reads them back, and
     one at any other revision or a dirty tree starts afresh."""
 
-    def __init__(self, stamp):
-        self.path = ROOT / "target/neural_fit_scaling.checkpoint.json"
+    def __init__(self, stamp, name="neural_fit_scaling"):
+        self.path = ROOT / f"target/{name}.checkpoint.json"
         self.stamp = stamp
         self.done = {}
         if self.path.exists():
@@ -216,10 +232,182 @@ class Checkpoint:
         return self.done[key]
 
 
+def in_rhs_model(path, hidden, q, declared):
+    """A tier of `predeclared_in_rhs.json`: the prediction study's dynamics base with the network
+    added to the central balance, reading Central and RENAL."""
+    import neural_prediction_evidence as prediction
+
+    init = declared["model"]["initialization"]
+    prediction.ode_base(path, {k: v for k, v in prediction.ODE_TRUTH.items()
+                               if k not in ("VMAX", "KMA")})
+    args = ["model", "add-network", path, "FLUX", "--input", "A1:mg:60:60",
+            "--input", "RENAL:mL/min:60:30"]
+    for width in hidden:
+        args += ["--hidden", f"{width}:tanh"]
+    mantra(*args, "--network-output", "RATE:mg/h:identity:0:4", "--seed", init["seed"],
+           "--init-output-gain", init["output_gain"])
+    document = json.loads(path.read_text())
+    model = document["scientific_model"]
+    derivatives = model["components"][0]["derivatives"]
+    derivatives[1] = {"op": "add", "args": [derivatives[1], {
+        "op": "network", "network": "FLUX",
+        "inputs": [{"op": "state", "id": "Central"}, {"op": "covariate", "id": "RENAL"}],
+        "output": "RATE"}]}
+    if q == 1:
+        model["random_effects"] = [{"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}]
+        for entry in model["individual_parameters"]:
+            if entry["id"] == "Ka_i":
+                entry["expression"] = entry["expression"]["args"][0]
+    write(path, document)
+    return sum(1 for p in model["parameters"] if p["id"].startswith("FLUX_"))
+
+
+def in_rhs(args):
+    """The in-RHS study (`predeclared_in_rhs.json`); `--preview` shrinks it into `target/`."""
+    import neural_prediction_evidence as prediction
+
+    declared = json.loads((STUDY / "predeclared_in_rhs.json").read_text())
+    budget = dict(declared["gradient_budget"])
+    subjects_list = declared["subjects"]
+    if args.preview:
+        budget["repeats"] = 1
+        subjects_list = [16]
+    stamp = provenance(ROOT)
+    checkpoint = Checkpoint({k: stamp.get(k) for k in ("head", "working_tree_dirty")},
+                            "neural_fit_scaling_in_rhs" + ("_preview" if args.preview else ""))
+    cases, fits = [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for t_index, (tier, spec) in enumerate(declared["tiers"].items()):
+            if args.only and tier != args.only:
+                continue
+            for q in declared["q"]:
+                model = tmp / f"{tier}_q{q}.model.json"
+                weights = in_rhs_model(model, spec["hidden"], q, declared)
+                if weights != spec["weights"]:
+                    sys.exit(f"{tier} built {weights} weights, not the declared {spec['weights']}")
+                for subjects in subjects_list:
+                    events = tmp / f"{tier}_q{q}_n{subjects}.events.json"
+                    prediction.simulate_into(
+                        model, prediction.ode_design(subjects, prediction.ODE_DOSES), events,
+                        2030 + t_index * 10 + q * 100 + subjects)
+                    arms = []
+                    for label, arm_spec in declared["gradient_arms"].items():
+                        if tier not in arm_spec["tiers"]:
+                            continue
+                        allowed = arm_spec["subjects"]
+                        if isinstance(allowed, dict):
+                            allowed = allowed[tier]
+                        if not args.preview and subjects not in allowed:
+                            continue
+                        arm = label.removesuffix("_rodas4_jet")
+                        extra = (("--higher-order", arm_spec["higher_order"])
+                                 if "higher_order" in arm_spec else ())
+                        result = checkpoint.get(
+                            f"{tier} q{q} n{subjects} {label}",
+                            lambda: gradient_arm(model, events, arm, budget, budget["threads"],
+                                                 label, extra))
+                        print(tier, q, subjects, label, result["status"],
+                              result.get("median_seconds"), flush=True)
+                        arms.append(result)
+                    cases.append({"tier": tier, "weights": spec["weights"], "q": q,
+                                  "subjects": subjects, "arms": arms})
+                if q == 2 and tier in declared["fits"]["max_iterations"] and not args.preview:
+                    events = tmp / f"{tier}_q2_n50.events.json"
+                    prior = tmp / f"{tier}.prior.json"
+                    weight_prior(model, prior, declared["fits"]["weight_prior_sd"], "FLUX_")
+                    iterations = declared["fits"]["max_iterations"][tier]
+                    entry = {"tier": tier, "weights": spec["weights"], "max_iterations": iterations,
+                             "network_forward": checkpoint.get(
+                                 f"{tier} fit network_forward",
+                                 lambda: fit(model, events, [], declared["fits"]["timeout_seconds"],
+                                             prior, declared["fits"]["memory_budget_bytes"],
+                                             iterations))}
+                    print(tier, "fit", json.dumps(entry), flush=True)
+                    fits.append(entry)
+    if args.only:
+        print(json.dumps({"cases": cases, "fits": fits}, indent=1)[:4000])
+        return
+    by = lambda case, arm: next((a for a in case["arms"] if a["arm"] == arm), None)  # noqa: E731
+    h1 = []
+    for case in cases:
+        nf = by(case, "network_forward")
+        if not nf or nf["status"] != "ok":
+            continue
+        for against, limit in (("forward_jet_rodas4_jet", 1e-9), ("closure", 1e-6)):
+            other = by(case, against)
+            if other and other["status"] == "ok":
+                h1.append({"case": f"{case['tier']} q{case['q']} n{case['subjects']}",
+                           "against": against, "worst": worst(nf["gradient"], other["gradient"]),
+                           "limit": limit})
+    h2 = []
+    for case in cases:
+        if case["tier"] != "i265":
+            continue
+        nf, fj = by(case, "network_forward"), by(case, "forward_jet")
+        entry = {"case": f"q{case['q']} n{case['subjects']}", "forward_jet": fj["status"]}
+        if fj["status"] == "ok" and nf["status"] == "ok":
+            entry["time_ratio"] = nf["median_seconds"] / fj["median_seconds"]
+            entry["rss_ratio"] = nf["peak_rss_bytes"] / fj["peak_rss_bytes"]
+            entry["passed"] = entry["time_ratio"] <= 0.25 and entry["rss_ratio"] <= 0.1
+        else:
+            entry["passed"] = nf["status"] == "ok" and fj["status"] in ("timeout",
+                                                                        "memory_budget")
+        h2.append(entry)
+    h3 = []
+    for q in declared["q"]:
+        for subjects in subjects_list:
+            points = [(c["weights"], by(c, "network_forward")["median_seconds"]) for c in cases
+                      if c["q"] == q and c["subjects"] == subjects and c["tier"] != "i33"
+                      and by(c, "network_forward")["status"] == "ok"]
+            value = slope(points) if len(points) == 3 else None
+            h3.append({"case": f"q{q} n{subjects}", "slope": value,
+                       "passed": value is not None and value <= 1.3})
+    h4 = []
+    for entry in fits:
+        nf = entry["network_forward"]
+        if entry["tier"] == "i33":
+            ok = nf["status"] == "ok" and nf["stop"] in ("converged", "noise_floor", "no_step")
+        else:
+            ok = nf["status"] == "ok" and nf["iterations"] >= entry["max_iterations"]
+        h4.append({"tier": entry["tier"], "passed": ok})
+    gates = {
+        "H1_agreement": {"rows": h1, "passed": bool(h1) and all(r["worst"] <= r["limit"]
+                                                               for r in h1)},
+        "H2_cost_at_265": {"rows": h2, "passed": bool(h2) and all(r["passed"] for r in h2)},
+        "H3_scaling": {"rows": h3, "passed": all(r["passed"] for r in h3)},
+        "H4_fits": {"rows": h4, "passed": bool(h4) and all(r["passed"] for r in h4)},
+    }
+    failures = sum(1 for c in cases for a in c["arms"] if a["status"] != "ok") + \
+        sum(1 for f in fits if f["network_forward"]["status"] != "ok")
+    failed_subjects = sum(a.get("failed_subjects", 0) for c in cases for a in c["arms"])
+    for case in cases:
+        for arm in case["arms"]:
+            arm.pop("parameters", None)
+            if "gradient" in arm:
+                arm["gradient_norm"] = math.sqrt(sum(v * v for v in arm.pop("gradient")))
+    report = {"schema": "mantra.neural-fit-scaling-in-rhs-report/v1", "provenance": stamp,
+              "preview": args.preview, "predeclared": declared, "cases": cases, "fits": fits,
+              "gates": gates, "failed_arms_and_fits": failures, "failed_subjects": failed_subjects}
+    out = (ROOT / "target/neural_fit_scaling_in_rhs_preview.json" if args.preview
+           else STUDY / "reports/neural_fit_scaling_in_rhs.json")
+    write(out, report)
+    print(out, json.dumps({k: v["passed"] for k, v in gates.items()}))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", help="run one tier (a quick look; the report is not written)")
+    parser.add_argument("--in-rhs", action="store_true",
+                        help="run predeclared_in_rhs.json (networks inside the right-hand side)")
+    parser.add_argument("--preview", action="store_true",
+                        help="with --in-rhs: 16 subjects, one repeat, no fits, into target/")
     args = parser.parse_args()
+    if args.in_rhs:
+        in_rhs(args)
+        return
+    if args.preview:
+        sys.exit("--preview is defined for --in-rhs only")
     declared = json.loads((STUDY / "predeclared.json").read_text())
     tiers = declared["tiers"]
     budget = declared["gradient_budget"]

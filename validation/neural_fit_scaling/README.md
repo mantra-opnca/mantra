@@ -134,10 +134,48 @@ baseline cannot load a network, so no network case is among them; the test above
 The gate's exit status was a failure only through the last row: its 16 recorded expected patterns describe changes against its own older baseline (`9a46f194`), which lie before this one.
 <!-- invariance:end -->
 
+## Networks inside the right-hand side
+
+**Question.** A network that reads the ODE state inside a `generic_ode` right-hand side has no
+bottleneck to reduce, so `network_reverse` does not exist for it; its gradient is the
+`network_forward` realization (`docs/neural-networks.md`): the forward-jet adjoint with every
+subject's jet theta-linear, its higher-order pass on the jet stepper (`Rodas4Jet`) whatever the
+policy names. Does it give the forward-jet adjoint's gradient on the same stepper and the full
+closure's within the ODE tolerance, at a cost that grows linearly in the weights, and does an
+L-BFGS fit on it reach a stop of its own?
+
+**Protocol.** [`predeclared_in_rhs.json`](predeclared_in_rhs.json), committed before the study ran,
+fixes the matrix, budgets and gates (H1 to H4). In short: `validation/neural_prediction`'s dynamics
+model (a two-compartment `generic_ode` with IV and oral doses and a falling `RENAL` series) with a
+network of `Central` and `RENAL` added to the central balance, at 33, 67, 265 and 981 weights,
+with one or two random effects and 50 or 200 subjects, data simulated at each model's seeded
+initialization. The arms are `network_forward` at every tier; the forward-jet adjoint on the default
+stepper (the realization a fit of this plan took before `network_forward`, the cost comparator) at
+33, 67 and 265 weights; the forward-jet adjoint on `Rodas4Jet` (the agreement comparator, on
+`network_forward`'s own stepper) and the full closure at 33 weights. Budgets are those of the study
+above: 1200 s and 8 GiB per arm, each arm in its own process. There is no full-closure fit: at 33
+weights its gradient alone is about 36 s for 50 subjects, so a fit of the 1600 to 2350 iterations
+the dynamics fits of `validation/neural_prediction` took would run about 20 hours; agreement with
+the closure is held at the gradient instead. The fits are a 33-weight `lbfgs` fit to its own stop
+and 25 timed iterations at 265 weights.
+
+Run with `just on-demand neural-fit-scaling-in-rhs` (about 3.5 to 4.5 hours, on a clean tree;
+`python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs --preview` is a 16-subject look
+into `target/`). The tables are rendered from
+[`reports/neural_fit_scaling_in_rhs.json`](reports/neural_fit_scaling_in_rhs.json).
+
+<!-- in_rhs_gates:start -->
+<!-- in_rhs_gates:end -->
+
+![Population gradient time against network weights for a network inside the right-hand side](assets/neural_gradient_scaling_in_rhs.svg)
+
+<!-- in_rhs_gradients:start -->
+<!-- in_rhs_gradients:end -->
+
+<!-- in_rhs_fits:start -->
+<!-- in_rhs_fits:end -->
+
 ## What this does not show
 
-The networks here are evaluated once per subject (a covariate network), the case
-`network_reverse` covers. A network inside a `generic_ode` right-hand side reads the state and has
-no such bottleneck; its scalable gradient is the `network_forward` realization
-(`docs/neural-networks.md`), whose evidence will be added here. Nothing here is a claim about calibration, prediction or
-uncertainty of fitted networks, or about networks beyond 977 weights.
+Nothing here is a claim about calibration, prediction or uncertainty of fitted networks
+(`validation/neural_prediction` is the prediction study), or about networks beyond 981 weights.

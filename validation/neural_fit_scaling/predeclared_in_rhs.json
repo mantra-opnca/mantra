@@ -1,0 +1,144 @@
+{
+  "schema": "mantra.neural-fit-scaling-in-rhs-predeclaration/v1",
+  "issue": 103,
+  "declared": "2026-11-24",
+  "question": "For a network that reads the ODE state inside a generic_ode right-hand side, where the network_reverse reduction does not exist, does the network_forward realization of the implicit-adjoint LaplaceContinuous gradient give the forward-jet adjoint's gradient on the same stepper and the full closure's within the ODE tolerance, at a cost that grows linearly in the weights, and does an L-BFGS fit on it reach a stop of its own?",
+  "model": {
+    "base": "fixtures/generic_ode_multi_route.model.json with a combined_normal error and a step-forward RENAL series, as validation/neural_prediction's dynamics scenario builds it (CL 1 L/h, V1 20 L, Q 8 L/h, V2 40 L, Ka 1.2 1/h, SIGMA_ADD 0.1, SIGMA_PROP 0.1)",
+    "network": "FLUX, inputs Central mg (60, 60) and RENAL mL/min (60, 30); hidden tanh layers; one identity output RATE of scale 4 mg/h added to the central balance",
+    "initialization": {
+      "method": "glorot_uniform",
+      "seed": 1031,
+      "output_gain": 0.01
+    },
+    "random_effects": {
+      "q1": "ETA_CL only (Ka typical)",
+      "q2": "ETA_CL and ETA_KA as in the base"
+    }
+  },
+  "tiers": {
+    "i33": {
+      "hidden": [
+        8
+      ],
+      "weights": 33
+    },
+    "i67": {
+      "hidden": [
+        6,
+        6
+      ],
+      "weights": 67
+    },
+    "i265": {
+      "hidden": [
+        16,
+        12
+      ],
+      "weights": 265
+    },
+    "i981": {
+      "hidden": [
+        32,
+        26
+      ],
+      "weights": 981
+    }
+  },
+  "data": {
+    "design": "validation/neural_prediction's dynamics design: IV dose at 0 and extravascular at 12 h of 30, 120 or 400 mg by subject; RENAL from a low-discrepancy spread over 30-120 mL/min, falling by a third at 12 h; observations at 0.5, 2, 6, 11, 13, 16, 20, 24 h",
+    "observations": "mantra simulate of each model at its initialization",
+    "seeds": {
+      "simulation": "2030 + tier index * 10 + q * 100 + subjects"
+    }
+  },
+  "subjects": [
+    50,
+    200
+  ],
+  "q": [
+    1,
+    2
+  ],
+  "gradient_arms": {
+    "network_forward": {
+      "tiers": [
+        "i33",
+        "i67",
+        "i265",
+        "i981"
+      ],
+      "subjects": [
+        50,
+        200
+      ],
+      "note": "the production realization; its higher-order pass runs on Rodas4Jet whatever the policy names"
+    },
+    "forward_jet": {
+      "tiers": [
+        "i33",
+        "i67",
+        "i265"
+      ],
+      "subjects": {
+        "i33": [
+          50,
+          200
+        ],
+        "i67": [
+          50
+        ],
+        "i265": [
+          50,
+          200
+        ]
+      },
+      "note": "the forward-jet adjoint on the default stepper, the realization a fit of this plan took before network_forward; the cost comparator. Not at i67 with 200 subjects: a preview put one gradient there near 100 s at 16 subjects, so 200 subjects would spend two 1200 s timeouts on a ratio i33 and i265 already bound"
+    },
+    "forward_jet_rodas4_jet": {
+      "tiers": [
+        "i33"
+      ],
+      "subjects": [
+        50
+      ],
+      "higher_order": "rodas4_jet",
+      "note": "the forward-jet adjoint on network_forward's own stepper; the agreement comparator (a preview at 16 subjects: 43 s against network_forward's 1.2 s)"
+    },
+    "closure": {
+      "tiers": [
+        "i33"
+      ],
+      "subjects": [
+        50,
+        200
+      ],
+      "note": "the full fourth-order closure on the default stepper"
+    }
+  },
+  "gradient_budget": {
+    "repeats": 3,
+    "threads": 4,
+    "timeout_seconds": 1200,
+    "memory_budget_bytes": 8589934592
+  },
+  "fits": {
+    "cases": "i33 at q = 2 and 50 subjects: lbfgs (network_forward) to its own stop; i265 at q = 2 and 50 subjects: lbfgs (network_forward) for a fixed 25 iterations, timed, so the cost of a fit iteration at that size is on record",
+    "max_iterations": {
+      "i33": 3000,
+      "i265": 25
+    },
+    "timeout_seconds": 7200,
+    "memory_budget_bytes": 17179869184,
+    "weight_prior_sd": 1.0,
+    "objective": "map(LaplaceContinuous) with an independent normal(0, 1) on every weight's chart, as in the network_reverse study",
+    "comparator_note": "no full-closure fit: a preview put the closure gradient at about 36 s at i33 and 50 subjects, so a fit of the 1600 to 2350 L-BFGS iterations validation/neural_prediction's dynamics fits took would run about 20 hours; agreement with the closure is held at the gradient (H1) instead"
+  },
+  "gates": {
+    "H1_agreement": "network_forward equals forward_jet_rodas4_jet within 1e-9 of the gradient's largest entry where both run, and the full closure within 1e-6 at i33 (tolerance-scaled: the closure's higher-order pass runs on another stepper, and the gap is the forward jet's own, issue #333)",
+    "H2_cost_at_265": "at i265 (both q, both subject counts) network_forward median gradient wall time <= 0.25 x forward_jet's and peak resident set <= 0.1 x forward_jet's, or forward_jet exceeds its budget (infeasible, named)",
+    "H3_scaling": "the least-squares slope of log(network_forward median gradient time) on log(weights) over i67, i265, i981 is <= 1.3 at every (q, subjects)",
+    "H4_fits": "the i33 fit ends at a stop of its own (gradient test or no resolvable decrease) within its iteration and time budget; the i265 fit completes its 25 iterations within its budget",
+    "failures": "every failed subject, failed arm and budget stop is counted in the report and in its gate; none is dropped"
+  }
+}

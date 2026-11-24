@@ -704,6 +704,9 @@
   "neural-fit-scaling": {
    "class": "heavy"
   },
+  "neural-fit-scaling-in-rhs": {
+   "class": "heavy"
+  },
   "neural-prediction": {
    "class": "heavy"
   },

@@ -15,6 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from readme_blocks import render, table  # noqa: E402
 
 ARMS = ("closure", "forward_jet", "network_reverse")
+IN_RHS_ARMS = ("closure", "forward_jet", "forward_jet_rodas4_jet", "network_forward")
+LABELS = {"closure": "closure", "forward_jet": "forward-jet", "network_reverse": "network_reverse",
+          "network_forward": "network_forward", "forward_jet_rodas4_jet": "forward-jet on Rodas4Jet"}
 
 
 def arm(case, name):
@@ -99,7 +102,9 @@ def gates_block(report):
     return table(["gate", "measured", "verdict"], [":---", ":---", ":---"], rows)
 
 
-def figure(report, path):
+def figure(report, path, arms=ARMS, qs=(1, 3), reference="network_reverse", tiers_label=None):
+    """Median gradient time against weights, one panel per q, a line per arm and subject count.
+    `reference` is the arm whose first point starts the slope-one guide."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -112,21 +117,25 @@ def figure(report, path):
     weights = sorted({c["weights"] for c in report["cases"]})
     budget = report.get("predeclared", {}).get("gradient_budget", {}).get("timeout_seconds", 1200)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharex=True, sharey=True)
-    colors = {"closure": style.ORANGE, "forward_jet": style.PURPLE, "network_reverse": style.TEAL}
-    for axis, q in zip(axes, (1, 3)):
-        for name in ARMS:
-            for subjects, marker, dash in ((50, "o", "--"), (200, "s", "-")):
+    colors = {"closure": style.ORANGE, "forward_jet": style.PURPLE, "network_reverse": style.TEAL,
+              "network_forward": style.TEAL, "forward_jet_rodas4_jet": style.PINK}
+    counts = sorted({c["subjects"] for c in report["cases"]})
+    styles = dict(zip(counts, (("o", "--"), ("s", "-"))))
+    for axis, q in zip(axes, qs):
+        for name in arms:
+            for subjects in counts:
+                marker, dash = styles[subjects]
                 cases = [c for c in report["cases"] if c["q"] == q and c["subjects"] == subjects]
                 points = [(c["weights"], arm(c, name)["median_seconds"]) for c in cases
                           if arm(c, name) and arm(c, name)["status"] == "ok"]
                 if points:
                     xs, ys = zip(*points)
                     axis.plot(xs, ys, marker=marker, linestyle=dash, color=colors[name],
-                              label=f"{name.replace('_', '-')}, {subjects} subjects")
+                              label=f"{LABELS[name]}, {subjects} subjects")
                 # An arm past its time budget is drawn at the budget, pointing up: it took
                 # longer. One past its memory budget never gave a time and is drawn as a cross.
                 # Set apart by subject count (50 left, 200 right) so neither hides the other.
-                nudge = 0.92 if subjects == 50 else 1.08
+                nudge = 0.92 if subjects == counts[0] else 1.08
                 for status, marker in (("timeout", "^"), ("memory_budget", "X")):
                     over = [c["weights"] * nudge for c in cases
                             if arm(c, name) and arm(c, name)["status"] == status]
@@ -134,10 +143,10 @@ def figure(report, path):
                         axis.scatter(over, [budget] * len(over), marker=marker, s=70,
                                      color=colors[name], edgecolor=style.TEXT_LIGHT,
                                      linewidth=0.6, zorder=5)
-        # Linear growth from network_reverse's first point, to read the slope against.
-        start = [arm(c, "network_reverse")["median_seconds"] for c in report["cases"]
-                 if c["q"] == q and c["subjects"] == 200 and c["weights"] == weights[0]
-                 and arm(c, "network_reverse") and arm(c, "network_reverse")["status"] == "ok"]
+        # Linear growth from the reference arm's first point, to read the slope against.
+        start = [arm(c, reference)["median_seconds"] for c in report["cases"]
+                 if c["q"] == q and c["subjects"] == counts[-1] and c["weights"] == weights[0]
+                 and arm(c, reference) and arm(c, reference)["status"] == "ok"]
         if start:
             axis.plot(weights, [start[0] * w / weights[0] for w in weights], color=style.TEXT_MUTED,
                       linestyle=":", linewidth=1.2, label="linear in weights (slope 1)")
@@ -163,6 +172,69 @@ def figure(report, path):
     plt.close(fig)
 
 
+def in_rhs_gradients_block(report):
+    rows = []
+    for case in report["cases"]:
+        nf, fj = arm(case, "network_forward"), arm(case, "forward_jet")
+        ratio = "-"
+        if nf and fj and nf["status"] == "ok" and fj["status"] == "ok":
+            ratio = f"{nf['median_seconds'] / fj['median_seconds']:.3f}"
+        rows.append([case["tier"], case["weights"], case["q"], case["subjects"],
+                     seconds(arm(case, "closure")), seconds(fj),
+                     seconds(arm(case, "forward_jet_rodas4_jet")), seconds(nf), ratio,
+                     mib(arm(case, "closure")), mib(fj), mib(nf)])
+    return table(["tier", "weights", "q", "subjects", "closure s", "forward-jet s",
+                  "forward-jet on Rodas4Jet s", "network_forward s", "time ratio nf/fj",
+                  "closure MiB", "forward-jet MiB", "network_forward MiB"],
+                 [":---"] + ["---:"] * 11, rows)
+
+
+def in_rhs_fits_block(report):
+    rows = []
+    for entry in report["fits"]:
+        fit = entry["network_forward"]
+        if fit["status"] != "ok":
+            rows.append([entry["tier"], entry["max_iterations"], fit["status"], "-", "-",
+                         f"{fit['seconds']}", "-"])
+            continue
+        rows.append([entry["tier"], entry["max_iterations"], fit["stop"],
+                     f"{fit['objective']:.10g}", fit["iterations"], f"{fit['seconds']}",
+                     f"{fit['seconds'] / max(fit['iterations'], 1):.3g}"])
+    return table(["tier", "iteration budget", "stop", "objective (MAP)", "iterations", "seconds",
+                  "seconds per iteration"],
+                 [":---", "---:", ":---", "---:", "---:", "---:", "---:"], rows)
+
+
+def in_rhs_gates_block(report):
+    gates = report["gates"]
+    verdict = lambda name: "pass" if gates[name]["passed"] else "FAIL"  # noqa: E731
+    h1 = gates["H1_agreement"]["rows"]
+    worst = {against: max((r["worst"] for r in h1 if r["against"] == against), default=None)
+             for against in ("forward_jet_rodas4_jet", "closure")}
+    rows = [["H1 agreement", ", ".join(f"worst vs {LABELS[k]}: {v:.2e}"
+                                       for k, v in worst.items() if v is not None),
+             verdict("H1_agreement")]]
+    h2 = gates["H2_cost_at_265"]["rows"]
+    rows.append(["H2 cost at 265 weights", "; ".join(
+        f"{r['case']}: time {r['time_ratio']:.3f}, RSS {r['rss_ratio']:.3f}" if "time_ratio" in r
+        else f"{r['case']}: forward-jet {r['forward_jet']}" for r in h2), verdict("H2_cost_at_265")])
+    h3 = gates["H3_scaling"]["rows"]
+    rows.append(["H3 slope 67 to 981 weights", "; ".join(
+        f"{r['case']}: {r['slope']:.2f}" if r["slope"] is not None else f"{r['case']}: -"
+        for r in h3), verdict("H3_scaling")])
+    h4 = gates["H4_fits"]["rows"]
+    rows.append(["H4 fits", "; ".join(f"{r['tier']}: {'pass' if r['passed'] else 'fail'}"
+                                     for r in h4), verdict("H4_fits")])
+    rows.append(["failures", f"{report['failed_arms_and_fits']} arms or fits failed or stopped by "
+                 f"a time or memory budget; {report['failed_subjects']} failed subjects",
+                 "counted"])
+    return table(["gate", "measured", "verdict"], [":---", ":---", ":---"], rows)
+
+
+def in_rhs_figure(report, path):
+    figure(report, path, arms=IN_RHS_ARMS, qs=(1, 2), reference="network_forward")
+
+
 def invariance_block(layer):
     """The old-build versus new-build gate run across the network work, from its own report."""
     path = layer / "reports" / "execution_invariance_f9c9fdb8.json"
@@ -185,7 +257,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--preview", metavar="REPORT",
+                        help="draw the in-RHS figure of a preview report next to it and stop")
     args = parser.parse_args()
+    if args.preview:
+        preview = Path(args.preview)
+        in_rhs_figure(json.loads(preview.read_text()), preview.with_suffix(".png"))
+        print(preview.with_suffix(".png"))
+        return
     layer = Path(args.root) / "validation" / "neural_fit_scaling"
     path = layer / "reports" / "neural_fit_scaling.json"
     if not path.exists():
@@ -193,12 +272,20 @@ def main():
         print(f"{path} is not written yet; nothing to render")
         return
     report = json.loads(path.read_text())
+    blocks = {"gates": gates_block(report), "gradients": gradients_block(report),
+              "fits": fits_block(report), "invariance": invariance_block(layer)}
     if not args.check:
         figure(report, layer / "assets" / "neural_gradient_scaling.svg")
-    render(layer / "README.md",
-           {"gates": gates_block(report), "gradients": gradients_block(report),
-            "fits": fits_block(report), "invariance": invariance_block(layer)},
-           args.check, "python3 validation/scripts/render_neural_fit_scaling.py .")
+    in_rhs_path = layer / "reports" / "neural_fit_scaling_in_rhs.json"
+    if in_rhs_path.exists():
+        in_rhs_report = json.loads(in_rhs_path.read_text())
+        blocks.update({"in_rhs_gates": in_rhs_gates_block(in_rhs_report),
+                       "in_rhs_gradients": in_rhs_gradients_block(in_rhs_report),
+                       "in_rhs_fits": in_rhs_fits_block(in_rhs_report)})
+        if not args.check:
+            in_rhs_figure(in_rhs_report, layer / "assets" / "neural_gradient_scaling_in_rhs.svg")
+    render(layer / "README.md", blocks, args.check,
+           "python3 validation/scripts/render_neural_fit_scaling.py .")
 
 
 if __name__ == "__main__":
