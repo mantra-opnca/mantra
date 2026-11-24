@@ -211,7 +211,7 @@ pub use metric_blocks::{
     expected_information_metric_is_degenerate, MONTE_CARLO_METRIC_SAMPLES, MONTE_CARLO_METRIC_SEED,
 };
 pub(crate) use result::*;
-pub use result::{FitIteration, FitResult, IterationRejectionReason, LaneUse};
+pub use result::{FitIteration, FitResult, GradientRealization, IterationRejectionReason, LaneUse};
 pub use saddle_audit::{
     CurvatureClassification, SaddleAudit, SaddleAuditReport, SaddleAuditRequest, SaddleMetric,
     SaddleOutcome, SaddlePolicy,
