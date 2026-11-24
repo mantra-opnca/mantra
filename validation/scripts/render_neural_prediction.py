@@ -699,7 +699,7 @@ def optimizer_findings(comparison, reference, joint_stops):
     if joint_stops is not None:
         stops = joint_stops["stops"]
         finals = sorted({s["final_rejection"] for s in stops})
-        trailing = sorted({r for s in stops for r in s["trailing_rejections"]})
+        trailing = sorted({r for s in stops for r in s["trailing_rejections"]} - set(finals))
         excess = []
         for s in stops:
             base = arms[s["arm"]]["lbfgs"][s["seed"] - 1]
