@@ -2966,6 +2966,13 @@ neural-prediction:
     python3 validation/scripts/neural_prediction_evidence.py
     python3 validation/scripts/render_neural_prediction.py .
 
+# Issue #103: the prediction study's covariate and dynamics networks refitted by rtr, joint-simultaneous,
+# bfgs and rbfgs (validation/neural_prediction/predeclared_optimizers.json); needs the recorded study's report.
+neural-prediction-optimizers:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_prediction_evidence.py --optimizers
+    python3 validation/scripts/render_neural_prediction.py .
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.

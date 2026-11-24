@@ -447,6 +447,8 @@ def optimizer_study(args):
                 entry = fit(model, training, prior, fits, tmp, tag, optimizer)
                 if entry["status"] == "ok":
                     entry["held_out"] = {"nll": held_out(entry["fitted"], held_ode)[0]}
+                    entry["networks"] = json.loads(Path(entry["fitted"]).read_text())[
+                        "scientific_model"]["networks"]
                     entry.pop("fitted")
                 return entry
             entry = (compute() if args.only_time_dynamics

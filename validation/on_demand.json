@@ -704,6 +704,12 @@
   "neural-fit-scaling": {
    "class": "heavy"
   },
+  "neural-prediction": {
+   "class": "heavy"
+  },
+  "neural-prediction-optimizers": {
+   "class": "heavy"
+  },
   "newton-block-triangular-spike": {
    "class": "record"
   },

@@ -466,15 +466,191 @@ def validation_table(report):
                  ["---:", "---:", "---:"], rows)
 
 
+# ---------------------------------------------------------------------------------------------- optimizers
+
+OPTIMIZERS = (("lbfgs", "L-BFGS (recorded)"), ("rtr", "RTR"),
+              ("joint-simultaneous", "joint-simultaneous"), ("bfgs", "BFGS"), ("rbfgs", "RBFGS"))
+OPTIMIZER_ARMS = (("seeds", "penalty sd 1"), ("validated_penalty", "validated penalty"))
+
+
+def optimizer_entries(comparison, reference, arm):
+    """{optimizer: entries by seed} for a covariate arm, L-BFGS's from the recorded study and cut
+    to the seeds the comparison ran."""
+    found = comparison["covariate"]["arms"].get(arm, {})
+    seeds = max((len(v) for v in found.values()), default=0)
+    return {"lbfgs": reference["covariate"]["arms"][arm][:seeds], **found}
+
+
+def ode_entries(comparison, reference):
+    return {"lbfgs": reference["dynamics"]["arms"]["network"][:1], **comparison["dynamics"]["arms"]}
+
+
+def gradient_stop(entry):
+    return entry["status"] == "ok" and entry["stop"] in ("converged", "noise_floor")
+
+
+def figure_optimizers(comparison, reference, path, plt, style):
+    colors = dict(zip([o for o, _ in OPTIMIZERS],
+                      (style.TEAL, style.ORANGE, style.PURPLE, style.BLUE, style.PINK)))
+    fig = plt.figure(figsize=(16, 11))
+    grid = fig.add_gridspec(3, len(OPTIMIZERS))
+    x, slice_ = slice_grid("CRCL", 2.0, 185.0)
+    for i, (arm, arm_title) in enumerate(OPTIMIZER_ARMS):
+        entries = optimizer_entries(comparison, reference, arm)
+        for j, (optimizer, title) in enumerate(OPTIMIZERS):
+            ax = fig.add_subplot(grid[i, j])
+            ax.plot(x, true_cl(slice_["WT"], slice_["CRCL"]), color=style.TEXT_LIGHT, lw=2.4,
+                    label="truth", zorder=5)
+            fits = entries.get(optimizer, [])
+            for entry in ok(fits):
+                ax.plot(x, typical_cl(entry, slice_), color=colors[optimizer], lw=1.1)
+            missing = len(fits) - len(ok(fits))
+            if missing or not fits:
+                ax.text(0.97, 0.05, f"{missing} of {len(fits)} not fitted" if fits else "not run",
+                        transform=ax.transAxes, ha="right", fontsize=9, color=style.TEXT_MUTED)
+            ax.set_ylim(0, 7)
+            ax.grid(True)
+            ax.set_title(f"{title}, {arm_title}", fontsize=10)
+            if j == 0:
+                ax.set_ylabel("typical CL (L/h)")
+            if i == 1:
+                ax.set_xlabel("CRCL (mL/min)")
+    # Objective against the recorded L-BFGS fit at the same seed.
+    ax = fig.add_subplot(grid[2, 0:2])
+    for a, (arm, arm_title) in enumerate(OPTIMIZER_ARMS):
+        entries = optimizer_entries(comparison, reference, arm)
+        for j, (optimizer, title) in enumerate(OPTIMIZERS[1:], start=1):
+            for k, entry in enumerate(entries.get(optimizer, [])):
+                base = entries["lbfgs"][k]
+                if entry["status"] == "ok" and base["status"] == "ok":
+                    ax.scatter(j + (a - 0.5) * 0.3, entry["objective"] - base["objective"],
+                               color=colors[optimizer], marker="o" if a == 0 else "s",
+                               edgecolor="none" if gradient_stop(entry) else style.TEXT_LIGHT,
+                               s=36, zorder=3)
+    ax.axhline(0, color=style.TEXT_MUTED, lw=1)
+    ax.set_yscale("symlog", linthresh=1e-3)
+    ax.margins(y=0.2)
+    ax.set_xticks(range(1, len(OPTIMIZERS)), [t for _, t in OPTIMIZERS[1:]], fontsize=9)
+    ax.set_ylabel("objective minus L-BFGS's, same seed")
+    ax.set_title("circles: penalty sd 1; squares: validated penalty; outlined: no gradient stop",
+                 fontsize=9)
+    ax.grid(True)
+    # Wall time per fit.
+    ax = fig.add_subplot(grid[2, 2])
+    for j, (optimizer, title) in enumerate(OPTIMIZERS):
+        times = [e["seconds"] for arm, _ in OPTIMIZER_ARMS
+                 for e in ok(optimizer_entries(comparison, reference, arm).get(optimizer, []))]
+        ode = [e["seconds"] for e in ok(ode_entries(comparison, reference).get(optimizer, []))]
+        ax.scatter([j] * len(times), times, color=colors[optimizer], s=20, marker="o")
+        ax.scatter([j] * len(ode), ode, color=colors[optimizer], s=60, marker="^")
+    ax.set_yscale("log")
+    ax.set_xticks(range(len(OPTIMIZERS)), ["L-BFGS", "RTR", "joint", "BFGS", "RBFGS"], fontsize=9)
+    ax.set_ylabel("seconds per fit")
+    ax.set_title("fitted only; dots: covariate, triangles: dynamics", fontsize=9)
+    ax.grid(True)
+    # The dynamics fit's learned elimination rate.
+    ax = fig.add_subplot(grid[2, 3:5])
+    truth = reference["dynamics"]["truth"]["parameters"]
+    amounts = np.geomspace(0.3, 1000, 400)
+    ax.plot(amounts, elimination_rate(None, truth, amounts, 40.0), color=style.TEXT_LIGHT,
+            lw=2.4, label="truth")
+    for optimizer, title in OPTIMIZERS:
+        for entry in ok(ode_entries(comparison, reference).get(optimizer, [])):
+            if "networks" in entry:
+                ax.plot(amounts, elimination_rate(entry, truth, amounts, 40.0),
+                        color=colors[optimizer], lw=1.3, label=title)
+    ax.set_xscale("log")
+    ax.set_xlabel("central amount (mg), renal function 40 mL/min")
+    ax.set_ylabel("elimination rate per amount (1/h)")
+    ax.set_title("network in the dynamics, seed 1", fontsize=10)
+    ax.legend(fontsize=9, frameon=False)
+    ax.grid(True)
+    fig.suptitle("The covariate and dynamics networks refitted by each optimizer (same data, model, "
+                 "penalty and seeds as the L-BFGS fits); typical CL with the other covariates at reference; white: the truth", fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    save(fig, path, plt)
+
+
+def optimizer_fits_table(comparison, reference):
+    rows = []
+    groups = [(f"covariate {arm}", optimizer_entries(comparison, reference, arm))
+              for arm, _ in OPTIMIZER_ARMS] + [("dynamics", ode_entries(comparison, reference))]
+    for group, entries in groups:
+        for optimizer, title in OPTIMIZERS:
+            for k, entry in enumerate(entries.get(optimizer, [])):
+                base = entries["lbfgs"][k]
+                if entry["status"] != "ok":
+                    rows.append([group, title, str(k + 1), entry["status"], "", "", "", "",
+                                 f"{entry['seconds']:.1f}"])
+                    continue
+                delta = entry["objective"] - base["objective"] if base["status"] == "ok" else None
+                same = (delta is not None and abs(delta) <= 1e-7 * abs(base["objective"]))
+                if group == "dynamics":
+                    excess = (entry["held_out"]["nll"]
+                              - reference["dynamics"]["truth"]["held_out"]["nll"])
+                    measure = f"{excess:+.1f} NLL"
+                else:
+                    measure = f"{rms_error(reference, entry):.1%}"
+                rows.append([group, title, str(k + 1), entry["stop"],
+                             "" if optimizer == "lbfgs" else f"{delta:+.3g}",
+                             "" if optimizer == "lbfgs" else ("yes" if same else "no"),
+                             measure, str(entry["iterations"]), f"{entry['seconds']:.1f}"])
+    return table(["arm", "optimizer", "seed", "stop", "objective minus L-BFGS's",
+                  "L-BFGS's optimum", "held-out error", "iterations", "seconds"],
+                 [":---", ":---", "---:", ":---", "---:", ":---", "---:", "---:", "---:"], rows)
+
+
+def optimizer_expectations(comparison, reference):
+    rtr = [(arm, k, e, optimizer_entries(comparison, reference, arm)["lbfgs"][k])
+           for arm, _ in OPTIMIZER_ARMS
+           for k, e in enumerate(optimizer_entries(comparison, reference, arm).get("rtr", []))]
+    stopped = [r for r in rtr if gradient_stop(r[2])]
+    o2 = [r[2]["objective"] - r[3]["objective"] - 1e-6 * abs(r[3]["objective"]) for r in stopped]
+    rows = [["O1 gradient stop", f"rtr gradient-tested stops: {len(stopped)} of {len(rtr)}",
+             "met" if len(rtr) == 10 and len(stopped) >= 8 else "missed"],
+            ["O2 same or lower", "largest rtr objective above L-BFGS's (beyond 1e-6 relative): "
+             + (f"{max(o2):+.3g}" if o2 else "no stopped fit"),
+             "met" if o2 and max(o2) <= 0 else "missed"]]
+    medians = []
+    for arm, title in OPTIMIZER_ARMS:
+        entries = optimizer_entries(comparison, reference, arm)
+        pair = [float(np.median([rms_error(reference, e) for e in ok(entries.get(o, []))]))
+                if ok(entries.get(o, [])) else None for o in ("rtr", "lbfgs")]
+        medians.append((title, pair))
+    rows.append(["O3 prediction", "; ".join(
+        f"{title}: rtr {a:.1%}, L-BFGS {b:.1%}" if a is not None else f"{title}: no rtr fit"
+        for title, (a, b) in medians),
+        "met" if all(a is not None and abs(a - b) <= 0.01 for _, (a, b) in medians)
+        else "missed"])
+    return table(["expectation", "measured", "verdict"], [":---", ":---", ":---"], rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--report", help="a preview's report; draws its figures and no page")
     parser.add_argument("--assets", help="where a preview's figures go")
+    parser.add_argument("--optimizer-report",
+                        help="with --report: an optimizer comparison preview's report as well")
     args = parser.parse_args()
     if args.report:
         report = json.loads(Path(args.report).read_text())
+        if args.optimizer_report:
+            comparison = json.loads(Path(args.optimizer_report).read_text())
+            import matplotlib
+
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+
+            import dashboard_style as style
+
+            style.use()
+            figure_optimizers(comparison, report, Path(args.assets) / "neural_optimizers.png",
+                              plt, style)
+            print(optimizer_expectations(comparison, report))
+            print(optimizer_fits_table(comparison, report))
+            return
         figures(report, Path(args.assets), "png")
         print(expectations(report))
         print(fits_table(report))
