@@ -707,6 +707,9 @@
   "neural-prediction": {
    "class": "heavy"
   },
+  "neural-prediction-joint-stops": {
+   "class": "record"
+  },
   "neural-prediction-optimizers": {
    "class": "heavy"
   },

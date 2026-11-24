@@ -2973,6 +2973,13 @@ neural-prediction-optimizers:
     python3 validation/scripts/neural_prediction_evidence.py --optimizers
     python3 validation/scripts/render_neural_prediction.py .
 
+# Issue #103: why the comparison's short-stopped joint-simultaneous covariate fits stopped (each refitted,
+# its objective asserted equal to the recorded one, the last iterations' rejection reasons recorded).
+neural-prediction-joint-stops:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_prediction_evidence.py --joint-stops
+    python3 validation/scripts/render_neural_prediction.py .
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.

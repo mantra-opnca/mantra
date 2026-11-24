@@ -466,6 +466,55 @@ def optimizer_study(args):
     print("wrote", out_dir)
 
 
+def joint_stops():
+    """Why the comparison's joint-simultaneous covariate fits that stopped short stopped: each is
+    refitted as the comparison fitted it, its objective asserted equal to the recorded one, and the
+    rejection reasons of its last iterations recorded."""
+    comparison = json.loads((STUDY / "reports/neural_prediction_optimizers.json").read_text())
+    fits = comparison["predeclared"]["fits"]
+    stops = []
+    tmp = Path(tempfile.mkdtemp(prefix="neural_prediction_joint_stops_"))
+    try:
+        truth = tmp / "cov_truth.model.json"
+        covariate_truth(truth, 0.09)
+        train = tmp / "cov_train.events.json"
+        simulate_into(truth, covariate_design(200), train, 11)
+        for arm, sd, gain in (("seeds", 1.0, None),
+                              ("validated_penalty", comparison["covariate"]["validated_sd"], 0.01)):
+            for k, recorded in enumerate(comparison["covariate"]["arms"][arm]["joint-simultaneous"]):
+                if recorded["status"] != "ok" or recorded["stop"] != "other":
+                    continue
+                model, prior = tmp / f"{arm}{k}.model.json", tmp / f"{arm}{k}.prior.json"
+                covariate_network(model, k + 1, gain=gain)
+                weight_prior(model, prior, sd, "EFF_")
+                out, _, error = run([MANTRA, "fit", model, train, "--optimizer",
+                                     "joint-simultaneous", "--max-iterations",
+                                     fits["max_iterations"], "--population-prior", prior],
+                                    fits["timeout_seconds"], fits["memory_budget_bytes"])
+                assert error is None, error
+                result = json.loads(out)
+                # The refit is the recorded fit: the same binary on the same inputs.
+                assert result["objective"] == recorded["objective"], (arm, k)
+                iterations = result["iterations"]
+                tail = []
+                for it in reversed(iterations):
+                    if it.get("rejection_reason") is None:
+                        break
+                    tail.append(it["rejection_reason"])
+                stops.append({"arm": arm, "seed": k + 1, "objective": result["objective"],
+                              "iterations": len(iterations),
+                              "final_rejection": tail[0] if tail else None,
+                              "trailing_rejections": {r: tail.count(r) for r in sorted(set(tail))},
+                              "gradient_norm": iterations[-1]["gradient_norm"]})
+                print(arm, k + 1, stops[-1]["final_rejection"], stops[-1]["trailing_rejections"],
+                      flush=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    write(STUDY / "reports/neural_prediction_joint_stops.json",
+          {"schema": "mantra.neural-prediction-joint-stops/v1", "provenance": provenance(ROOT),
+           "comparison_provenance": comparison["provenance"], "stops": stops})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--preview", action="store_true",
@@ -474,7 +523,13 @@ def main():
                         help="the optimizer comparison (predeclared_optimizers.json)")
     parser.add_argument("--only-time-dynamics", action="store_true",
                         help="with --optimizers: time the first optimizer's dynamics fit alone")
+    parser.add_argument("--joint-stops", action="store_true",
+                        help="refit the comparison's short-stopped joint-simultaneous covariate fits "
+                             "and record why they stopped")
     args = parser.parse_args()
+    if args.joint_stops:
+        joint_stops()
+        return
     if args.optimizers:
         optimizer_study(args)
         return

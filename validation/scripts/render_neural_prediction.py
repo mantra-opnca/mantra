@@ -489,6 +489,11 @@ def gradient_stop(entry):
     return entry["status"] == "ok" and entry["stop"] in ("converged", "noise_floor")
 
 
+def arm_lowest(entries):
+    """The lowest objective any optimizer's fit of an arm reached."""
+    return min(e["objective"] for group in entries.values() for e in ok(group))
+
+
 def figure_optimizers(comparison, reference, path, plt, style):
     colors = dict(zip([o for o, _ in OPTIMIZERS],
                       (style.TEAL, style.ORANGE, style.PURPLE, style.BLUE, style.PINK)))
@@ -515,23 +520,24 @@ def figure_optimizers(comparison, reference, path, plt, style):
                 ax.set_ylabel("typical CL (L/h)")
             if i == 1:
                 ax.set_xlabel("CRCL (mL/min)")
-    # Objective against the recorded L-BFGS fit at the same seed.
+    # Objective above the lowest any fit of the arm reached.
     ax = fig.add_subplot(grid[2, 0:2])
     for a, (arm, arm_title) in enumerate(OPTIMIZER_ARMS):
         entries = optimizer_entries(comparison, reference, arm)
-        for j, (optimizer, title) in enumerate(OPTIMIZERS[1:], start=1):
-            for k, entry in enumerate(entries.get(optimizer, [])):
-                base = entries["lbfgs"][k]
-                if entry["status"] == "ok" and base["status"] == "ok":
-                    ax.scatter(j + (a - 0.5) * 0.3, entry["objective"] - base["objective"],
-                               color=colors[optimizer], marker="o" if a == 0 else "s",
-                               edgecolor="none" if gradient_stop(entry) else style.TEXT_LIGHT,
-                               s=36, zorder=3)
+        lowest = arm_lowest(entries)
+        for j, (optimizer, title) in enumerate(OPTIMIZERS):
+            for entry in ok(entries.get(optimizer, [])):
+                ax.scatter(j + (a - 0.5) * 0.3, entry["objective"] - lowest,
+                           color=colors[optimizer], marker="o" if a == 0 else "s",
+                           edgecolor="none" if gradient_stop(entry) else style.TEXT_LIGHT,
+                           s=36, zorder=3)
     ax.axhline(0, color=style.TEXT_MUTED, lw=1)
     ax.set_yscale("symlog", linthresh=1e-3)
+    ax.set_ylim(-1e-4, None)
     ax.margins(y=0.2)
-    ax.set_xticks(range(1, len(OPTIMIZERS)), [t for _, t in OPTIMIZERS[1:]], fontsize=9)
-    ax.set_ylabel("objective minus L-BFGS's, same seed")
+    ax.set_xticks(range(len(OPTIMIZERS)), ["L-BFGS", "RTR", "joint-simultaneous", "BFGS", "RBFGS"],
+                  fontsize=9)
+    ax.set_ylabel("objective above the arm's lowest")
     ax.set_title("circles: penalty sd 1; squares: validated penalty; outlined: no gradient stop",
                  fontsize=9)
     ax.grid(True)
@@ -625,6 +631,109 @@ def optimizer_expectations(comparison, reference):
     return table(["expectation", "measured", "verdict"], [":---", ":---", ":---"], rows)
 
 
+def same_objective(a, b, tolerance=1e-7):
+    return abs(a - b) <= tolerance * abs(b)
+
+
+def optimizer_findings(comparison, reference, joint_stops):
+    """The comparison's measured statements, computed here so the prose cannot outlive the run."""
+    lines = []
+    arms = {arm: optimizer_entries(comparison, reference, arm) for arm, _ in OPTIMIZER_ARMS}
+    titles = {o: t.replace(" (recorded)", "") for o, t in OPTIMIZERS}
+    parts = []
+    for optimizer, title in OPTIMIZERS:
+        stops = {}
+        for entries in arms.values():
+            for e in entries.get(optimizer, []):
+                key = e["stop"] if e["status"] == "ok" else e["status"]
+                stops[key] = stops.get(key, 0) + 1
+        parts.append(f"{titles[optimizer]} " + ", ".join(f"{n} `{s}`" for s, n in
+                                             sorted(stops.items(), key=lambda x: -x[1])))
+    lines.append("- **Stops over the ten covariate fits per optimizer:** " + "; ".join(parts) + ".")
+
+    # Where a fit with no gradient stop ended, against the optima the gradient-tested fits reached.
+    for optimizer in ("lbfgs", "bfgs"):
+        short = [(arm, e) for arm, entries in arms.items()
+                 for e in ok(entries.get(optimizer, [])) if e["stop"] == "no_step"]
+        tested = {arm: [e["objective"] for group in entries.values() for e in group
+                        if gradient_stop(e)] for arm, entries in arms.items()}
+        at = sum(any(same_objective(e["objective"], t) for t in tested[arm]) for arm, e in short)
+        lines.append(f"- **{titles[optimizer]}'s `no_step` stops are at optima:** {at} of "
+                     f"{len(short)} end at an objective a gradient-tested fit of the same arm reached "
+                     f"(within 1e-7 relative).")
+
+    for (arm, arm_title) in OPTIMIZER_ARMS:
+        entries = arms[arm]
+        tested = [(o, e) for o, group in entries.items() for e in group if gradient_stop(e)
+                  and o != "joint-simultaneous"]
+        groups = optima([e for _, e in tested])
+        lowest = groups[0][0][1]
+        reach = []
+        for optimizer, title in OPTIMIZERS:
+            group = entries.get(optimizer, [])
+            n = sum(e["status"] == "ok" and same_objective(e["objective"], lowest["objective"])
+                    for e in group)
+            reach.append(f"{titles[optimizer]} {n} of {len(group)}")
+        errors = sorted(rms_error(reference, g[0][1]) for g in groups)
+        lines.append(f"- **{arm_title}: the gradient-tested fits of RTR, BFGS and RBFGS reach "
+                     f"{len(groups)} distinct optima**, spanning {groups[-1][0][1]['objective'] - lowest['objective']:.2f} "
+                     f"in objective. The lowest is reached by " + ", ".join(reach)
+                     + f"; its held-out RMS error is {rms_error(reference, lowest):.1%}, against "
+                     f"{errors[0]:.1%} to {errors[-1]:.1%} over the optima.")
+
+    gaps = []
+    for arm, entries in arms.items():
+        others = [e["objective"] for o, group in entries.items() if o != "joint-simultaneous"
+                  for e in ok(group)]
+        for e in entries.get("joint-simultaneous", []):
+            if gradient_stop(e):
+                gaps.append(min((e["objective"] - t for t in others if t < e["objective"]),
+                                default=float("nan")))
+    near = [g for g in gaps if g < 0.1]
+    lines.append(f"- **joint-simultaneous's gradient stops are not the marginal optima:** {len(near)} "
+                 f"of its {len(gaps)} converged covariate fits end {min(near):.4f} to {max(near):.4f} "
+                 f"above the nearest objective another optimizer reached in the same arm"
+                 + (f", the other{'s' if len(gaps) - len(near) > 1 else ''} "
+                    + ", ".join(f"{g:.2f}" for g in gaps if g >= 0.1) + " above it" if
+                    len(near) < len(gaps) else "") + ".")
+    if joint_stops is not None:
+        stops = joint_stops["stops"]
+        finals = sorted({s["final_rejection"] for s in stops})
+        trailing = sorted({r for s in stops for r in s["trailing_rejections"]})
+        excess = []
+        for s in stops:
+            base = arms[s["arm"]]["lbfgs"][s["seed"] - 1]
+            excess.append(s["objective"] - base["objective"])
+        lines.append(f"- **joint-simultaneous's {len(stops)} short covariate stops** end on "
+                     + ", ".join(f"`{f}`" for f in finals) + " after a run of trials refused as "
+                     + ", ".join(f"`{r}`" for r in trailing) + f", with the gradient norm "
+                     f"{min(s['gradient_norm'] for s in stops):.0f} to "
+                     f"{max(s['gradient_norm'] for s in stops):.0f}, and objectives "
+                     f"{min(excess):.2f} to {max(excess):.0f} above L-BFGS's at the same seed.")
+
+    medians = []
+    for optimizer, title in OPTIMIZERS:
+        times = [e["seconds"] for entries in arms.values() for e in ok(entries.get(optimizer, []))]
+        medians.append(f"{titles[optimizer]} {np.median(times):.1f} s")
+    lines.append("- **Median seconds per covariate fit:** " + ", ".join(medians) + ".")
+
+    dyn = ode_entries(comparison, reference)
+    base = dyn["lbfgs"][0]
+    truth_nll = comparison["dynamics"]["truth"]["held_out"]["nll"]
+    parts = []
+    for optimizer, title in OPTIMIZERS:
+        e = dyn[optimizer][0]
+        if e["status"] != "ok":
+            parts.append(f"{titles[optimizer]} `{e['status']}` after {e['seconds'] / 60:.0f} min")
+            continue
+        delta = "" if optimizer == "lbfgs" else f", objective {e['objective'] - base['objective']:+.3f}"
+        parts.append(f"{titles[optimizer]} `{e['stop']}` after {e['iterations']} iterations and "
+                     f"{e['seconds'] / 60:.0f} min{delta}, held-out NLL "
+                     f"{e['held_out']['nll'] - truth_nll:+.1f} above the truth's")
+    lines.append("- **The network in the dynamics, seed 1:** " + "; ".join(parts) + ".")
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -662,12 +771,33 @@ def main():
         print(f"{path} is not written yet; nothing to render")
         return
     report = json.loads(path.read_text())
+    blocks = {"expectations": expectations(report), "fits": fits_table(report),
+              "validation": validation_table(report), "findings": findings(report)}
+    comparison_path = layer / "reports" / "neural_prediction_optimizers.json"
+    comparison = (json.loads(comparison_path.read_text()) if comparison_path.exists() else None)
+    stops_path = layer / "reports" / "neural_prediction_joint_stops.json"
+    joint_stops = json.loads(stops_path.read_text()) if stops_path.exists() else None
+    if comparison is not None:
+        if joint_stops is not None:
+            # The stop record is of this comparison's run.
+            assert joint_stops["comparison_provenance"] == comparison["provenance"]
+        blocks.update({"optimizer_expectations": optimizer_expectations(comparison, report),
+                       "optimizer_fits": optimizer_fits_table(comparison, report),
+                       "optimizer_findings": optimizer_findings(comparison, report, joint_stops)})
     if not args.check:
         figures(report, layer / "assets", "svg")
-    render(layer / "README.md",
-           {"expectations": expectations(report), "fits": fits_table(report),
-            "validation": validation_table(report), "findings": findings(report)},
-           args.check, "python3 validation/scripts/render_neural_prediction.py .")
+        if comparison is not None:
+            import matplotlib
+
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+
+            import dashboard_style as style
+
+            figure_optimizers(comparison, report, layer / "assets" / "neural_optimizers.svg",
+                              plt, style)
+    render(layer / "README.md", blocks, args.check,
+           "python3 validation/scripts/render_neural_prediction.py .")
 
 
 if __name__ == "__main__":
