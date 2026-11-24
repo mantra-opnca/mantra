@@ -163,6 +163,24 @@ def figure(report, path):
     plt.close(fig)
 
 
+def invariance_block(layer):
+    """The old-build versus new-build gate run across the network work, from its own report."""
+    path = layer / "reports" / "execution_invariance_f9c9fdb8.json"
+    gate = json.loads(path.read_text())
+    stale = gate["expected_patterns_without_a_difference"]
+    rows = [["baseline", f"`{gate['baseline'][:8]}` (the roadmap move just before the network grammar)"],
+            ["new build", f"`{gate['head'][:8]}`" +
+             (" (dirty tree)" if gate["working_tree_dirty"] else " (clean tree)")],
+            ["cases", str(gate["cases"])],
+            ["byte-identical", str(gate["identical"])],
+            ["unexpected differences", str(len(gate["unexpected_differences"]))],
+            ["recorded expected patterns that matched nothing", str(len(stale))]]
+    note = (f"The gate's exit status was a failure only through the last row: its {len(stale)} "
+            "recorded expected patterns describe changes against its own older baseline "
+            f"(`{gate['control']['baseline'][:8]}`), which lie before this one.") if stale else ""
+    return table(["measure", "value"], [":---", ":---"], rows) + ("\n\n" + note if note else "")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -179,7 +197,7 @@ def main():
         figure(report, layer / "assets" / "neural_gradient_scaling.svg")
     render(layer / "README.md",
            {"gates": gates_block(report), "gradients": gradients_block(report),
-            "fits": fits_block(report)},
+            "fits": fits_block(report), "invariance": invariance_block(layer)},
            args.check, "python3 validation/scripts/render_neural_fit_scaling.py .")
 
 

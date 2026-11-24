@@ -102,6 +102,38 @@ rendered from [`reports/neural_fit_scaling.json`](reports/neural_fit_scaling.jso
 | t256 | network_reverse | no (iteration budget) | 275.6817228 | 3000 | 2070.23 |
 <!-- fits:end -->
 
+## Thread and build invariance
+
+A network fit gives the same bytes at every thread count.
+`crates/mantra-fit/tests/network_parallel_invariance.rs` fits each example at 1, 2 and 8 threads:
+the covariate network (`network_reverse`) and the network in a `generic_ode` right-hand side
+(`network_forward`, four of the example's subjects). The fits must be byte-identical, and so must
+their default uncertainty reports, conditional on the weights. Only timing and the recorded thread
+count are left out of the comparison. The test runs in `just check`.
+
+The test can fail. Summing the subjects' gradients in reverse whenever more than one thread is
+asked for, in `assemble_population_laplace_adjoint_gradient`, made both tests fail at 2 threads
+(checked at `fff766a6`, then reverted).
+
+The network work also changed nothing else. `just execution-invariance f9c9fdb8` compares the
+release build before the network grammar with this one, at 1 and 4 threads. It covers every fit,
+uncertainty and command case of `validation/execution`. Its report is
+[`reports/execution_invariance_f9c9fdb8.json`](reports/execution_invariance_f9c9fdb8.json). The
+baseline cannot load a network, so no network case is among them; the test above holds those.
+
+<!-- invariance:start -->
+| measure | value |
+|:---|:---|
+| baseline | `f9c9fdb8` (the roadmap move just before the network grammar) |
+| new build | `fff766a6` (clean tree) |
+| cases | 371 |
+| byte-identical | 371 |
+| unexpected differences | 0 |
+| recorded expected patterns that matched nothing | 16 |
+
+The gate's exit status was a failure only through the last row: its 16 recorded expected patterns describe changes against its own older baseline (`9a46f194`), which lie before this one.
+<!-- invariance:end -->
+
 ## What this does not show
 
 The networks here are evaluated once per subject (a covariate network), the case

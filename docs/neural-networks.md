@@ -262,3 +262,9 @@ scalar walk on theta-linear jets to `1e-12` (`a_fused_call_is_the_scalar_walk_on
 jets`, with two hidden layers, a skip, a frozen weight and a `positive` second output). The tested
 envelope (network sizes, subjects, resources) is the evidence #103 records; no arbitrary-size
 fitting is claimed.
+
+Both realizations sum the subjects' gradients in subject order through the one reducer, so a
+network fit and its uncertainty report are byte-identical at every thread count
+(`crates/mantra-fit/tests/network_parallel_invariance.rs`, 1, 2 and 8 threads, in `just check`).
+`validation/neural_fit_scaling/README.md` ("Thread and build invariance") records it, with the
+old-build versus new-build gate run across the network work.
