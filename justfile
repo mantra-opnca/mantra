@@ -2968,6 +2968,16 @@ neural-fit-scaling-in-rhs:
     python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs
     python3 validation/scripts/render_neural_fit_scaling.py .
 
+# Issue #103: after the in-RHS study, validation/neural_fit_scaling/predeclared_in_rhs_rerun.json: the
+# arms its per-process budget stopped, under a budget per evaluation (about 1.2 hours), and its i33
+# gradients compared pairwise from that run's checkpoint in target/ (so on the machine that ran it).
+neural-fit-scaling-in-rhs-rerun:
+    cargo build --release -p mantra-cli
+    cargo build --release -p mantra-fit --example neural_gradient_scaling
+    python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs-stepper-gaps
+    python3 validation/scripts/neural_fit_scaling_evidence.py --in-rhs-rerun
+    python3 validation/scripts/render_neural_fit_scaling.py .
+
 # Issue #103: what fitted networks predict, as validation/neural_prediction/predeclared.json declares
 # it: a covariate network against the truth by initialization, penalty, sample size and variability,
 # and a network in a generic_ode right-hand side with held-out and extrapolation predictions. About

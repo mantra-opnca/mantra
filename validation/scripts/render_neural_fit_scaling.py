@@ -102,9 +102,10 @@ def gates_block(report):
     return table(["gate", "measured", "verdict"], [":---", ":---", ":---"], rows)
 
 
-def figure(report, path, arms=ARMS, qs=(1, 3), reference="network_reverse", tiers_label=None):
+def figure(report, path, arms=ARMS, qs=(1, 3), reference="network_reverse", reruns=()):
     """Median gradient time against weights, one panel per q, a line per arm and subject count.
-    `reference` is the arm whose first point starts the slope-one guide."""
+    `reference` is the arm whose first point starts the slope-one guide; `reruns` are arms run
+    again under another budget, drawn hollow beside the declared run's."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -143,6 +144,13 @@ def figure(report, path, arms=ARMS, qs=(1, 3), reference="network_reverse", tier
                         axis.scatter(over, [budget] * len(over), marker=marker, s=70,
                                      color=colors[name], edgecolor=style.TEXT_LIGHT,
                                      linewidth=0.6, zorder=5)
+        drawn = [r for r in reruns if r["q"] == q and r["status"] == "ok"]
+        for index, rerun in enumerate(drawn):
+            marker, _ = styles[rerun["subjects"]]
+            axis.scatter([rerun["weights"]], [rerun["median_seconds"]], marker=marker, s=60,
+                         facecolor="none", edgecolor=colors[rerun["arm"]], linewidth=1.4,
+                         zorder=6, label="rerun, budget per evaluation (hollow)"
+                         if index == 0 and q == qs[0] else None)
         # Linear growth from the reference arm's first point, to read the slope against.
         start = [arm(c, reference)["median_seconds"] for c in report["cases"]
                  if c["q"] == q and c["subjects"] == counts[-1] and c["weights"] == weights[0]
@@ -231,8 +239,42 @@ def in_rhs_gates_block(report):
     return table(["gate", "measured", "verdict"], [":---", ":---", ":---"], rows)
 
 
-def in_rhs_figure(report, path):
-    figure(report, path, arms=IN_RHS_ARMS, qs=(1, 2), reference="network_forward")
+def in_rhs_figure(report, path, rerun=None):
+    reruns = []
+    if rerun is not None:
+        weights = {t: spec["weights"] for t, spec in report["predeclared"]["tiers"].items()}
+        reruns = [dict(a, weights=weights[a["tier"]]) for a in rerun["arms"]]
+    figure(report, path, arms=IN_RHS_ARMS, qs=(1, 2), reference="network_forward",
+           reruns=reruns)
+
+
+def in_rhs_rerun_block(rerun):
+    identity = rerun["identity_check"]
+    rows = [["identity check (i67, q2, 50 subjects, network_forward)",
+             f"gradient norm {identity['rerun_gradient_norm']!r} against the declared run's "
+             f"{identity['recorded_gradient_norm']!r}", "pass" if identity["passed"] else "FAIL"]]
+    for arm in rerun["arms"]:
+        rows.append([f"{arm['tier']}, q{arm['q']}, {arm['subjects']} subjects, {LABELS[arm['arm']]}",
+                     f"median {arm['median_seconds']:.4g} s, {arm['peak_rss_bytes'] / 2 ** 20:.0f} MiB"
+                     if arm["status"] == "ok" else f"{arm['status']} ({arm.get('elapsed_seconds')} s)",
+                     arm["status"]])
+    for row in rerun["forward_jet_i67"]:
+        rows.append([f"{row['case']}: network-forward / forward-jet",
+                     f"time {row['time_ratio']:.3f}, RSS {row['rss_ratio']:.3f}"
+                     if "time_ratio" in row else f"forward-jet {row['forward_jet']}", "reported"])
+    h3 = rerun["H3_with_rerun"]
+    rows.append(["H3 at q2, 200 subjects, with the rerun's 981-weight point",
+                 f"slope {h3['slope']:.2f}" if h3["slope"] is not None else "-",
+                 ("pass" if h3["passed"] else "fail") + " (declared verdict: " +
+                 ("pass" if h3["declared_verdict"] else "FAIL") + ")"])
+    return table(["arm or reading", "measured", "status"], [":---", ":---", ":---"], rows)
+
+
+def in_rhs_stepper_gaps_block(gaps):
+    rows = [[r["case"], LABELS[r["arm"]], LABELS[r["against"]], r["steppers"], f"{r['worst']:.2e}"]
+            for r in gaps["rows"]]
+    return table(["case", "arm", "against", "steppers", "worst difference"],
+                 [":---", ":---", ":---", ":---", "---:"], rows)
 
 
 def invariance_block(layer):
@@ -282,8 +324,20 @@ def main():
         blocks.update({"in_rhs_gates": in_rhs_gates_block(in_rhs_report),
                        "in_rhs_gradients": in_rhs_gradients_block(in_rhs_report),
                        "in_rhs_fits": in_rhs_fits_block(in_rhs_report)})
+        rerun_path = layer / "reports" / "neural_fit_scaling_in_rhs_rerun.json"
+        rerun = None
+        if rerun_path.exists():
+            rerun = json.loads(rerun_path.read_text())
+            assert rerun["run_provenance"] == in_rhs_report["provenance"], rerun_path
+            blocks["in_rhs_rerun"] = in_rhs_rerun_block(rerun)
+        gaps_path = layer / "reports" / "neural_fit_scaling_in_rhs_stepper_gaps.json"
+        if gaps_path.exists():
+            gaps = json.loads(gaps_path.read_text())
+            assert gaps["run_provenance"] == in_rhs_report["provenance"], gaps_path
+            blocks["in_rhs_stepper_gaps"] = in_rhs_stepper_gaps_block(gaps)
         if not args.check:
-            in_rhs_figure(in_rhs_report, layer / "assets" / "neural_gradient_scaling_in_rhs.svg")
+            in_rhs_figure(in_rhs_report, layer / "assets" / "neural_gradient_scaling_in_rhs.svg",
+                          rerun)
     render(layer / "README.md", blocks, args.check,
            "python3 validation/scripts/render_neural_fit_scaling.py .")
 

@@ -262,10 +262,34 @@ def in_rhs_model(path, hidden, q, declared):
     return sum(1 for p in model["parameters"] if p["id"].startswith("FLUX_"))
 
 
-def in_rhs(args):
-    """The in-RHS study (`predeclared_in_rhs.json`); `--preview` shrinks it into `target/`."""
+def in_rhs_events(model, events, declared, tier, q, subjects):
+    """Simulate a case's data with the declared seed."""
     import neural_prediction_evidence as prediction
 
+    t_index = list(declared["tiers"]).index(tier)
+    prediction.simulate_into(model, prediction.ode_design(subjects, prediction.ODE_DOSES), events,
+                             2030 + t_index * 10 + q * 100 + subjects)
+
+
+STEPPER_PAIRS = (("network_forward", "forward_jet_rodas4_jet"), ("network_forward", "closure"),
+                 ("network_forward", "forward_jet"), ("forward_jet_rodas4_jet", "closure"),
+                 ("forward_jet", "closure"), ("forward_jet_rodas4_jet", "forward_jet"))
+
+
+def stepper_gaps(gradients):
+    """Every pair of realizations at one case, compared as H1 compares them: `gradients` maps an
+    arm to its gradient; the rows carry the stepper each arm's higher-order pass ran on (`bdf`, the
+    policy's default there, chooses its steps on the whole augmented system, which differs between
+    realizations; `rodas4_jet` on the primal state alone)."""
+    stepper = {"network_forward": "rodas4_jet", "forward_jet_rodas4_jet": "rodas4_jet",
+               "forward_jet": "bdf", "closure": "bdf"}
+    return [{"arm": a, "against": b, "steppers": f"{stepper[a]} / {stepper[b]}",
+             "worst": worst(gradients[a], gradients[b])}
+            for a, b in STEPPER_PAIRS if a in gradients and b in gradients]
+
+
+def in_rhs(args):
+    """The in-RHS study (`predeclared_in_rhs.json`); `--preview` shrinks it into `target/`."""
     declared = json.loads((STUDY / "predeclared_in_rhs.json").read_text())
     budget = dict(declared["gradient_budget"])
     subjects_list = declared["subjects"]
@@ -278,7 +302,7 @@ def in_rhs(args):
     cases, fits = [], []
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for t_index, (tier, spec) in enumerate(declared["tiers"].items()):
+        for tier, spec in declared["tiers"].items():
             if args.only and tier != args.only:
                 continue
             for q in declared["q"]:
@@ -288,9 +312,7 @@ def in_rhs(args):
                     sys.exit(f"{tier} built {weights} weights, not the declared {spec['weights']}")
                 for subjects in subjects_list:
                     events = tmp / f"{tier}_q{q}_n{subjects}.events.json"
-                    prediction.simulate_into(
-                        model, prediction.ode_design(subjects, prediction.ODE_DOSES), events,
-                        2030 + t_index * 10 + q * 100 + subjects)
+                    in_rhs_events(model, events, declared, tier, q, subjects)
                     arms = []
                     for label, arm_spec in declared["gradient_arms"].items():
                         if tier not in arm_spec["tiers"]:
@@ -381,6 +403,9 @@ def in_rhs(args):
     failures = sum(1 for c in cases for a in c["arms"] if a["status"] != "ok") + \
         sum(1 for f in fits if f["network_forward"]["status"] != "ok")
     failed_subjects = sum(a.get("failed_subjects", 0) for c in cases for a in c["arms"])
+    gaps = [dict(row, case=f"{c['tier']} q{c['q']} n{c['subjects']}") for c in cases
+            for row in stepper_gaps({a["arm"]: a["gradient"] for a in c["arms"]
+                                     if a["status"] == "ok"})]
     for case in cases:
         for arm in case["arms"]:
             arm.pop("parameters", None)
@@ -388,11 +413,107 @@ def in_rhs(args):
                 arm["gradient_norm"] = math.sqrt(sum(v * v for v in arm.pop("gradient")))
     report = {"schema": "mantra.neural-fit-scaling-in-rhs-report/v1", "provenance": stamp,
               "preview": args.preview, "predeclared": declared, "cases": cases, "fits": fits,
-              "gates": gates, "failed_arms_and_fits": failures, "failed_subjects": failed_subjects}
+              "gates": gates, "stepper_gaps": gaps, "failed_arms_and_fits": failures,
+              "failed_subjects": failed_subjects}
     out = (ROOT / "target/neural_fit_scaling_in_rhs_preview.json" if args.preview
            else STUDY / "reports/neural_fit_scaling_in_rhs.json")
     write(out, report)
     print(out, json.dumps({k: v["passed"] for k, v in gates.items()}))
+
+
+def in_rhs_stepper_gaps():
+    """`predeclared_in_rhs_rerun.json`'s stepper gaps: the declared run's i33 gradients, from that
+    run's own checkpoint, compared pairwise into `reports/neural_fit_scaling_in_rhs_stepper_gaps.json`."""
+    run = json.loads((STUDY / "reports/neural_fit_scaling_in_rhs.json").read_text())
+    saved = json.loads((ROOT / "target/neural_fit_scaling_in_rhs.checkpoint.json").read_text())
+    if (saved["stamp"]["head"] != run["provenance"]["head"]
+            or saved["stamp"]["working_tree_dirty"] or run["provenance"]["working_tree_dirty"]):
+        sys.exit("the checkpoint is not the declared run's: its stamp is " + json.dumps(saved["stamp"]))
+    rows = []
+    for case in run["cases"]:
+        key = f"{case['tier']} q{case['q']} n{case['subjects']}"
+        gradients = {}
+        for arm in case["arms"]:
+            if arm["status"] != "ok":
+                continue
+            gradient = saved["done"][f"{key} {arm['arm']}"]["gradient"]
+            # The checkpoint's gradient is the one the report summarized.
+            if math.sqrt(sum(v * v for v in gradient)) != arm["gradient_norm"]:
+                sys.exit(f"{key} {arm['arm']}: the checkpoint's gradient is not the report's")
+            gradients[arm["arm"]] = gradient
+        rows += [dict(row, case=key) for row in stepper_gaps(gradients)]
+    write(STUDY / "reports/neural_fit_scaling_in_rhs_stepper_gaps.json",
+          {"schema": "mantra.neural-fit-scaling-in-rhs-stepper-gaps/v1",
+           "provenance": provenance(ROOT), "run_provenance": run["provenance"], "rows": rows})
+    print(json.dumps(rows, indent=1))
+
+
+def in_rhs_rerun():
+    """`predeclared_in_rhs_rerun.json`: the arms the declared run's per-process budget stopped,
+    under a budget per evaluation, into `reports/neural_fit_scaling_in_rhs_rerun.json`."""
+    declared = json.loads((STUDY / "predeclared_in_rhs.json").read_text())
+    rerun = json.loads((STUDY / "predeclared_in_rhs_rerun.json").read_text())
+    run = json.loads((STUDY / "reports/neural_fit_scaling_in_rhs.json").read_text())
+    budget = dict(rerun["budget"])
+    budget["timeout_seconds"] = budget["seconds_per_evaluation"] * (1 + budget["repeats"])
+    stamp = provenance(ROOT)
+    checkpoint = Checkpoint({k: stamp.get(k) for k in ("head", "working_tree_dirty")},
+                            "neural_fit_scaling_in_rhs_rerun")
+    case_of = lambda e: next(c for c in run["cases"]  # noqa: E731
+                             if (c["tier"], c["q"], c["subjects"]) ==
+                             (e["tier"], e["q"], e["subjects"]))
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for entry in [rerun["identity_check"], *rerun["arms"]]:
+            tier, q, subjects = entry["tier"], entry["q"], entry["subjects"]
+            model = tmp / f"{tier}_q{q}.model.json"
+            in_rhs_model(model, declared["tiers"][tier]["hidden"], q, declared)
+            events = tmp / f"{tier}_q{q}_n{subjects}.events.json"
+            in_rhs_events(model, events, declared, tier, q, subjects)
+            result = checkpoint.get(
+                f"{tier} q{q} n{subjects} {entry['arm']}",
+                lambda: gradient_arm(model, events, entry["arm"], budget, budget["threads"]))
+            print(tier, q, subjects, entry["arm"], result["status"], result.get("median_seconds"),
+                  flush=True)
+            result = {k: v for k, v in result.items() if k != "parameters"}
+            if "gradient" in result:
+                result["gradient_norm"] = math.sqrt(sum(v * v for v in result.pop("gradient")))
+            results.append(dict(result, tier=tier, q=q, subjects=subjects))
+    check, arms = results[0], results[1:]
+    recorded = next(a for a in case_of(rerun["identity_check"])["arms"]
+                    if a["arm"] == rerun["identity_check"]["arm"])
+    identity = {"recorded_gradient_norm": recorded["gradient_norm"],
+                "rerun_gradient_norm": check.get("gradient_norm"),
+                "passed": check.get("gradient_norm") == recorded["gradient_norm"]}
+    nf = lambda c: next(a for a in c["arms"] if a["arm"] == "network_forward")  # noqa: E731
+    points = []
+    for c in run["cases"]:
+        if c["q"] == 2 and c["subjects"] == 200 and c["tier"] in ("i67", "i265"):
+            if nf(c)["status"] == "ok":
+                points.append((c["weights"], nf(c)["median_seconds"]))
+    late = next(a for a in arms if (a["tier"], a["arm"]) == ("i981", "network_forward"))
+    if late["status"] == "ok":
+        points.append((declared["tiers"]["i981"]["weights"], late["median_seconds"]))
+    value = slope(points) if len(points) == 3 and identity["passed"] else None
+    h3 = {"case": "q2 n200", "slope": value, "passed": value is not None and value <= 1.3,
+          "declared_verdict": run["gates"]["H3_scaling"]["passed"]}
+    ratios = []
+    for a in arms:
+        if a["arm"] != "forward_jet":
+            continue
+        mine = nf(case_of(a))
+        row = {"case": f"{a['tier']} q{a['q']} n{a['subjects']}", "forward_jet": a["status"]}
+        if a["status"] == "ok" and mine["status"] == "ok":
+            row["time_ratio"] = mine["median_seconds"] / a["median_seconds"]
+            row["rss_ratio"] = mine["peak_rss_bytes"] / a["peak_rss_bytes"]
+        ratios.append(row)
+    report = {"schema": "mantra.neural-fit-scaling-in-rhs-rerun-report/v1", "provenance": stamp,
+              "run_provenance": run["provenance"], "declared": rerun, "identity_check": identity,
+              "arms": arms, "H3_with_rerun": h3, "forward_jet_i67": ratios}
+    write(STUDY / "reports/neural_fit_scaling_in_rhs_rerun.json", report)
+    print(json.dumps({"identity": identity, "H3_with_rerun": h3, "forward_jet_i67": ratios}))
+
 
 
 def main():
@@ -402,7 +523,17 @@ def main():
                         help="run predeclared_in_rhs.json (networks inside the right-hand side)")
     parser.add_argument("--preview", action="store_true",
                         help="with --in-rhs: 16 subjects, one repeat, no fits, into target/")
+    parser.add_argument("--in-rhs-rerun", action="store_true",
+                        help="run predeclared_in_rhs_rerun.json's arms after the in-RHS study")
+    parser.add_argument("--in-rhs-stepper-gaps", action="store_true",
+                        help="compare the in-RHS run's i33 gradients pairwise from its checkpoint")
     args = parser.parse_args()
+    if args.in_rhs_stepper_gaps:
+        in_rhs_stepper_gaps()
+        return
+    if args.in_rhs_rerun:
+        in_rhs_rerun()
+        return
     if args.in_rhs:
         in_rhs(args)
         return

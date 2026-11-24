@@ -204,6 +204,49 @@ into `target/`). The tables are rendered from
 | i265 | 25 | budget | 1550.946103 | 25 | 255.84 | 10.2 |
 <!-- in_rhs_fits:end -->
 
+### The budget rerun and the steppers
+
+[`predeclared_in_rhs_rerun.json`](predeclared_in_rhs_rerun.json), committed after the run and
+before anything below was measured, names two things the run left open and changes no verdict above.
+
+- **A budget per evaluation.** The 1200 s budget bounds an arm's whole process, which evaluates
+  the gradient four times (one warm evaluation and three repeats), so an arm whose one gradient
+  takes over 300 s was stopped before it could report. That was not the budget meant. It stopped
+  `network_forward` at 981 weights, two random effects and 200 subjects (about 400 s a gradient),
+  which left H3 without its fourth case, and the forward-jet adjoint at 67 weights and 50 subjects.
+  Those three arms are run again with 1200 s per evaluation, beside one arm the run recorded,
+  whose gradient must come back bit for bit so the models and data are known to be the run's.
+- **The steppers behind H1.** H1's closure comparison failed at 200 subjects by `1.28e-6` against
+  `1e-6`. The run's 33-weight gradients, read back from its checkpoint (`just on-demand
+  neural-fit-scaling-in-rhs-rerun` runs on the machine that ran the study), are compared pairwise.
+
+<!-- in_rhs_rerun:start -->
+<!-- in_rhs_rerun:end -->
+
+<!-- in_rhs_stepper_gaps:start -->
+<!-- in_rhs_stepper_gaps:end -->
+
+### Reading the verdicts
+
+- **H1 fails on the closure's tolerance, not on the realization.** `network_forward` and the
+  forward-jet adjoint on the same stepper agree to `1.4e-12` (gate `1e-9`): the theta-linear jet is
+  the forward jet. The full closure runs its fourth-order pass on `bdf`, the policy's default, and
+  arms whose solves take different steps differ at the ODE solution's error, not at rounding. `bdf`
+  chooses its steps on the whole augmented system, which differs between
+  realizations, so even the two `bdf` arms (the forward jet and the closure) are up to `2.4e-5`
+  apart, while `Rodas4Jet` chooses its steps on the primal state alone and its two arms take the
+  same steps. `network_forward` is nearer the closure (`3e-7` to `1.3e-6`) than the forward-jet
+  adjoint a fit used before it (`6e-6` to `2.4e-5`). The declared `1e-6` is the plan's figure for
+  an ODE gradient (the preview's 16 subjects gave `1.7e-7`); it is not revised here, and the gate
+  stands as failed.
+- **H2 passes on memory alone**, as the network_reverse study's G2 did: at 265 weights the
+  forward-jet adjoint went past 8 GiB within a second, in every case. At 33 weights, where it runs,
+  `network_forward` takes 0.13 to 0.20 of its time and under a tenth of its memory.
+- **H3**: the slope from 67 to 981 weights is 1.01 to 1.03 in the three cases the run completed;
+  the fourth is the rerun's.
+- **H4**: the 33-weight fit stopped on the gradient test after 354 iterations in 534 s; 25
+  iterations at 265 weights took 10 s each.
+
 ## What this does not show
 
 Nothing here is a claim about calibration, prediction or uncertainty of fitted networks

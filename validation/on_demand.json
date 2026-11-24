@@ -707,6 +707,9 @@
   "neural-fit-scaling-in-rhs": {
    "class": "heavy"
   },
+  "neural-fit-scaling-in-rhs-rerun": {
+   "class": "record"
+  },
   "neural-prediction": {
    "class": "heavy"
   },
