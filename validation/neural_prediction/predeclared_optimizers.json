@@ -1,0 +1,23 @@
+{
+  "schema": "mantra.neural-prediction-predeclaration/v1",
+  "issue": 103,
+  "declared": "2026-11-23",
+  "extends": "validation/neural_prediction/predeclared.json (its data, models, penalties, seeds and measures, unchanged)",
+  "question": "The prediction study fitted every network with L-BFGS, and all but one covariate network fit stopped because its line search accepted no step (no_step), not on the gradient test. Do the curvature optimizers (the default rtr, joint-simultaneous, bfgs, rbfgs) reach a gradient-tested stop on the same fits, do they reach the same optima, and what do they cost?",
+  "optimizers": ["rtr", "joint-simultaneous", "bfgs", "rbfgs"],
+  "reference": "the L-BFGS fits recorded in reports/neural_prediction.json, at the same data, model, penalty and seed",
+  "arms": {
+    "covariate_seeds": "the covariate scenario's seeds arm: 200 subjects, 31 weights, initialization seeds 1-5, weight penalty normal(0, 1)",
+    "covariate_validated": "the validated-penalty arm's refits on all 200 subjects: seeds 1-5, penalty sd 0.3, output gain 0.01",
+    "dynamics": "the dynamics scenario's network, seed 1 only: 40 subjects, 33 weights, penalty normal(0, 1)"
+  },
+  "fits": {"max_iterations": 3000, "timeout_seconds": 5400, "memory_budget_bytes": 8589934592, "gradient": "each optimizer's default for the plan: the full closure for rtr and joint-simultaneous (refused by name past FULL_CLOSURE_SUBJECT_BYTES_LIMIT, counted as refused), network_reverse or network_forward for bfgs and rbfgs"},
+  "measures": "stop (converged on the gradient test, noise_floor, no_step, budget, refused, timeout, memory_budget, failed); objective minus the L-BFGS fit's at the same seed; whether the optimum is the L-BFGS fit's (objective within 1e-7 relative); RMS relative error of typical CL over the held-out covariates (covariate arms) or held-out NLL minus the truth's (dynamics); wall time and iterations",
+  "expectations": {
+    "O1_gradient_stop": "rtr reaches a gradient-tested stop (converged or noise_floor) in at least 8 of the 10 covariate fits",
+    "O2_same_or_lower": "where rtr reaches a gradient-tested stop, its objective is at most the L-BFGS fit's plus 1e-6 relative",
+    "O3_prediction": "the rtr fits' median RMS error over the held-out covariates is within 1 percentage point of the L-BFGS fits' in each covariate arm",
+    "reading": "stated before the run; a missed expectation is reported as missed. The dynamics fit is timed first and run in full only if it fits the budget the owner agrees"
+  },
+  "failures": "every refused, failed or budget-stopped fit is counted and shown; none is dropped"
+}

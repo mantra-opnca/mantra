@@ -10,7 +10,10 @@ neural_prediction.json`, from which `render_neural_prediction.py` draws the page
 predictions are checked against the closed form at the network the renderer evaluates
 (`network_eval.py`), so a plotted learned function is the one MANTRA fitted.
 
-`--preview` runs reduced budgets into `target/neural_prediction_preview/` (never the committed
+`--optimizers` runs the comparison `predeclared_optimizers.json` declares instead (the same data,
+models and penalties under rtr, joint-simultaneous, bfgs and rbfgs) into
+`reports/neural_prediction_optimizers.json`; `--only-time-dynamics` times its dynamics fit alone,
+written nowhere. `--preview` runs reduced budgets into `target/neural_prediction_preview/` (never the committed
 report) for a look at the figures before the full run. On demand: `just on-demand
 neural-prediction`, about two hours.
 """
@@ -285,15 +288,16 @@ def stop_of(result, budget):
     return "no_step" if "no_step" in diagnostics else "other"
 
 
-def fit(model, events, prior, fits, tmp, tag):
-    argv = [MANTRA, "fit", model, events, "--optimizer", "lbfgs",
+def fit(model, events, prior, fits, tmp, tag, optimizer="lbfgs"):
+    argv = [MANTRA, "fit", model, events, "--optimizer", optimizer,
             "--max-iterations", fits["max_iterations"]]
     if prior is not None:
         argv += ["--population-prior", prior]
     out, seconds, error = run(argv, fits["timeout_seconds"], fits["memory_budget_bytes"])
     if error:
-        return {"status": error if error in ("timeout", "memory_budget") else "failed",
-                "error": error, "seconds": round(seconds, 1)}
+        status = ("refused" if "closure would hold" in error else error
+                  if error in ("timeout", "memory_budget") else "failed")
+        return {"status": status, "error": error, "seconds": round(seconds, 1)}
     result = json.loads(out)
     package = json.loads(Path(model).read_text())
     package["scientific_model"] = result["model"]
@@ -370,11 +374,108 @@ class Checkpoint:
         return self.done[key]
 
 
+def optimizer_study(args):
+    """The comparison `predeclared_optimizers.json` declares: the recorded study's covariate seeds
+    and validated-penalty arms and its first dynamics seed, refitted by each curvature optimizer."""
+    declared = json.loads((STUDY / "predeclared_optimizers.json").read_text())
+    reference = json.loads((STUDY / "reports/neural_prediction.json").read_text())
+    fits = dict(declared["fits"])
+    optimizers, seeds = list(declared["optimizers"]), [1, 2, 3, 4, 5]
+    if args.preview:
+        fits["max_iterations"], seeds = 20, [1]
+    sd_validated = reference["covariate"]["validation"]["chosen_sd"]
+    stamp = provenance(ROOT)
+    checkpoint = Checkpoint(ROOT / f"target/neural_prediction_optimizers"
+                            f"{'_preview' if args.preview else ''}.checkpoint.json",
+                            {k: stamp.get(k) for k in ("head", "working_tree_dirty")})
+    report = {"schema": "mantra.neural-prediction-optimizers-report/v1", "provenance": stamp,
+              "predeclared": declared, "preview": args.preview,
+              "reference_provenance": reference["provenance"],
+              "covariate": {"held_out_covariates": reference["covariate"]["held_out_covariates"],
+                            "validated_sd": sd_validated, "arms": {}},
+              "dynamics": {"truth": {"held_out": {
+                  "nll": reference["dynamics"]["truth"]["held_out"]["nll"]}}, "arms": {}}}
+    tmp = Path(tempfile.mkdtemp(prefix="neural_prediction_optimizers_"))
+    try:
+        if not args.only_time_dynamics:
+            truth = tmp / "cov_truth.model.json"
+            covariate_truth(truth, 0.09)
+            train, held = tmp / "cov_train.events.json", tmp / "cov_held.events.json"
+            simulate_into(truth, covariate_design(200), train, 11)
+            simulate_into(truth, covariate_design(100, first=1000), held, 12)
+            # The data are the recorded study's: its truth's held-out NLL is reproduced.
+            assert held_out(truth, held)[0] == reference["covariate"]["truth"]["held_out_nll"]
+            arms = report["covariate"]["arms"]
+            for arm, sd, gain in (("seeds", 1.0, None), ("validated_penalty", sd_validated, 0.01)):
+                arms[arm] = {}
+                for optimizer in optimizers:
+                    entries = []
+                    for s in seeds:
+                        tag = f"cov_{arm}_{optimizer}_seed{s}"
+
+                        def compute(tag=tag, s=s, sd=sd, gain=gain, optimizer=optimizer):
+                            model = tmp / f"{tag}.model.json"
+                            covariate_network(model, s, gain=gain)
+                            prior = tmp / f"{tag}.prior.json"
+                            weight_prior(model, prior, sd, "EFF_")
+                            entry = fit(model, train, prior, fits, tmp, tag, optimizer)
+                            if entry["status"] == "ok":
+                                entry["held_out_nll"] = held_out(entry["fitted"], held)[0]
+                                entry["networks"] = json.loads(Path(entry["fitted"]).read_text())[
+                                    "scientific_model"]["networks"]
+                                entry.pop("fitted")
+                            return entry
+                        entry = checkpoint.get(tag, compute)
+                        print(tag, entry["status"], entry.get("stop"), entry.get("seconds"),
+                              flush=True)
+                        entries.append(entry)
+                    arms[arm][optimizer] = entries
+        ode_truth = tmp / "ode_truth.model.json"
+        ode_mechanistic(ode_truth, ODE_TRUTH)
+        training, held_ode = tmp / "ode_training.events.json", tmp / "ode_held.events.json"
+        simulate_into(ode_truth, ode_design(40, ODE_DOSES), training, 7)
+        simulate_into(ode_truth, ode_design(20, ODE_DOSES, first=100), held_ode, 8)
+        assert held_out(ode_truth, held_ode)[0] == report["dynamics"]["truth"]["held_out"]["nll"]
+        for optimizer in (optimizers[:1] if args.only_time_dynamics else optimizers):
+            tag = f"ode_{optimizer}_seed1"
+
+            def compute(tag=tag, optimizer=optimizer):
+                model = tmp / f"{tag}.model.json"
+                ode_network(model, 1)
+                prior = tmp / f"{tag}.prior.json"
+                weight_prior(model, prior, 1.0, "FLUX_")
+                entry = fit(model, training, prior, fits, tmp, tag, optimizer)
+                if entry["status"] == "ok":
+                    entry["held_out"] = {"nll": held_out(entry["fitted"], held_ode)[0]}
+                    entry.pop("fitted")
+                return entry
+            entry = (compute() if args.only_time_dynamics
+                     else checkpoint.get(tag, compute))
+            print(tag, entry["status"], entry.get("stop"), entry.get("seconds"),
+                  entry.get("iterations"), flush=True)
+            report["dynamics"]["arms"][optimizer] = [entry]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if args.only_time_dynamics:
+        return
+    out_dir = ROOT / "target/neural_prediction_preview" if args.preview else STUDY / "reports"
+    write(out_dir / ("neural_prediction_optimizers_preview.json" if args.preview
+                     else "neural_prediction_optimizers.json"), report)
+    print("wrote", out_dir)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--preview", action="store_true",
                         help="reduced budgets, written under target/ (never the committed report)")
+    parser.add_argument("--optimizers", action="store_true",
+                        help="the optimizer comparison (predeclared_optimizers.json)")
+    parser.add_argument("--only-time-dynamics", action="store_true",
+                        help="with --optimizers: time the first optimizer's dynamics fit alone")
     args = parser.parse_args()
+    if args.optimizers:
+        optimizer_study(args)
+        return
     declared = json.loads((STUDY / "predeclared.json").read_text())
     fits = dict(declared["fits"])
     seeds5, seeds3 = [1, 2, 3, 4, 5], [1, 2, 3]
