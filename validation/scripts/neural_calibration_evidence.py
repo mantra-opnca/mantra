@@ -20,7 +20,9 @@ neural-calibration`, about two to three hours.
 import argparse
 import json
 import math
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -40,6 +42,8 @@ from neural_prediction_evidence import (  # noqa: E402
     weight_prior, write)
 
 STUDY = ROOT / "validation/neural_calibration"
+DRIVER = "validation/scripts/neural_calibration_evidence.py"
+RESUME_VARIABLE = "NEURAL_CALIBRATION_RESUME_FROM"
 Z90 = 1.6448536269514722
 TRUTH = {"CL": 4.0, "V": 20.0, "Ka": 1.2, "SIGMA_ADD": 0.05, "SIGMA_PROP": 0.1,
          "THETA_WT": 0.75, "F0": 0.3, "C50": 55.0,
@@ -87,6 +91,10 @@ def to_natural(descriptor, coordinate):
         return coordinate
     if chart == "scaled_logit_bounded":
         lo, hi = descriptor["lower_bound"], descriptor["upper_bound"]
+        if -coordinate > 700.0:
+            # exp would overflow: the endpoint is the bound itself (an unchanged value wherever
+            # the formula below is finite)
+            return lo
         return lo + (hi - lo) / (1.0 + math.exp(-coordinate))
     raise SystemExit(f"no natural map for chart {chart} ({descriptor['parameter']})")
 
@@ -114,14 +122,19 @@ def intervals(uncertainty):
 
 
 class Checkpoint:
-    """Finished fits, one JSON line each, resumed only at the same clean revision."""
+    """Finished fits, one JSON line each, resumed only at the same clean revision, or at the
+    revision `RESUME_VARIABLE` names when the tree is clean and nothing but this driver changed
+    since it (`carried_from` then records it, with every key computed in this run)."""
 
     def __init__(self, path, stamp):
         self.path, self.stamp, self.done, self.lock = path, stamp, {}, threading.Lock()
+        self.carried_from, self.computed = None, []
         if path.exists():
             lines = path.read_text().splitlines()
-            if lines and json.loads(lines[0]) == {"stamp": stamp} and \
-                    not stamp.get("working_tree_dirty", True):
+            header = json.loads(lines[0]) if lines else None
+            if header != {"stamp": stamp}:
+                header = self.carried(header, stamp)
+            if header is not None and not stamp.get("working_tree_dirty", True):
                 for line in lines[1:]:
                     entry = json.loads(line)
                     self.done[entry["key"]] = entry["value"]
@@ -130,6 +143,25 @@ class Checkpoint:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((json.dumps({"stamp": stamp}) + "\n").encode())
 
+    def carried(self, header, stamp):
+        """The old header when `RESUME_VARIABLE` names its revision and the driver is the only
+        file changed between it and this clean head; otherwise None (a fresh start)."""
+        named = os.environ.get(RESUME_VARIABLE)
+        if not named or not header or stamp.get("working_tree_dirty", True):
+            return None
+        old = header.get("stamp", {})
+        if old.get("working_tree_dirty", True) or not old.get("head", "").startswith(named):
+            raise SystemExit(f"{RESUME_VARIABLE}={named} does not name the checkpoint's clean "
+                             f"revision {old.get('head')}")
+        changed = subprocess.run(
+            ["git", "-C", str(ROOT), "--no-optional-locks", "diff", "--name-only", old["head"],
+             stamp["head"]], check=True, capture_output=True, text=True).stdout.split()
+        if changed != [DRIVER]:
+            raise SystemExit(f"cannot carry the checkpoint from {old['head']}: {changed} changed")
+        self.carried_from = {"head": old["head"], "changed": changed}
+        print(f"carrying the checkpoint from {old['head']} ({changed} changed)", flush=True)
+        return header
+
     def get(self, key, compute):
         with self.lock:
             if key in self.done:
@@ -137,6 +169,7 @@ class Checkpoint:
         value = compute()
         with self.lock:
             self.done[key] = value
+            self.computed.append(key)
             with self.path.open("a", newline="\n") as handle:
                 handle.write(json.dumps({"key": key, "value": value}) + "\n")
         return value
@@ -391,6 +424,9 @@ def main():
                   "slices": SLICES,
                   "slice_truth": {k: truth_clearance(v).tolist() for k, v in SLICES.items()},
                   "data_sets": [], "bootstrap": []}
+        if checkpoint.carried_from:
+            report["checkpoint_carried_from"] = {**checkpoint.carried_from,
+                                                 "computed_at_head": sorted(checkpoint.computed)}
         for r in range(1, count + 1):
             item = {"r": r, "pit": {"truth": truth_pit[r]}}
             for arm in builders:
