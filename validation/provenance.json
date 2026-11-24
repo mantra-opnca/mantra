@@ -1752,6 +1752,12 @@
    "recipe": "neural-fit-scaling",
    "working_tree_dirty": false
   },
+  "validation/neural_prediction/reports/neural_prediction.json": {
+   "finished": "2026-11-24T00:35:10Z",
+   "head": "807015cf258ef49ad7c4f66e35ab7b2c99642c92",
+   "recipe": "neural-prediction",
+   "working_tree_dirty": false
+  },
   "validation/parallel/reports/parallel_scaling_report.json": {
    "finished": "2026-11-18T17:49:15Z",
    "head": "2a484400dc22478101b37df65b2bced5f67a6004",

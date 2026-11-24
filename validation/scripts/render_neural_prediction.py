@@ -353,6 +353,110 @@ def fits_table(report):
                  [":---", "---:", ":---", "---:", "---:", "---:", "---:", ":---"], rows)
 
 
+def optima(entries, tolerance=1e-7):
+    """The fits grouped by objective (relative `tolerance`), lowest first: a group is one optimum
+    reached from several seeds, its networks equal up to a relabelling of hidden units."""
+    groups = []
+    for k, entry in enumerate(entries):
+        for group in groups:
+            if abs(entry["objective"] - group[0][1]["objective"]) <= tolerance * abs(entry["objective"]):
+                group.append((k + 1, entry))
+                break
+        else:
+            groups.append([(k + 1, entry)])
+    return sorted(groups, key=lambda g: g[0][1]["objective"])
+
+
+def largest_weight_difference(group):
+    """Largest difference between the same-named weights of two fits in a group: nonzero where
+    one optimum was reached as different weight vectors."""
+    names = [k for k in group[0][1]["parameters"] if k.startswith("EFF_")]
+    return max((abs(a["parameters"][n] - b["parameters"][n])
+                for (_, a) in group for (_, b) in group for n in names), default=0.0)
+
+
+def findings(report):
+    """The page's measured statements, computed here so the prose cannot outlive the run."""
+    cov, dyn = report["covariate"], report["dynamics"]
+    truth_nll = cov["truth"]["held_out_nll"]
+    lines = []
+
+    network = [e for arm in ("seeds", "data_replicates", "validated_penalty", "n1000")
+               for e in ok(cov["arms"][arm])]
+    network += [e for data in cov["ladder"].values() for e in ok(data["fits"])]
+    stops = {}
+    for entry in network:
+        stops[entry["stop"]] = stops.get(entry["stop"], 0) + 1
+    lines.append("- **Stops.** Of the covariate network fits, "
+                 + ", ".join(f"{n} stopped `{s}`" for s, n in sorted(stops.items(), key=lambda x: -x[1]))
+                 + ".")
+
+    for arm, label in (("seeds", "penalty sd 1"), ("validated_penalty", "penalty sd 0.3"),
+                       ("n1000", "1000 subjects")):
+        groups = optima(ok(cov["arms"][arm]))
+        parts = []
+        for group in groups:
+            seeds = ", ".join(str(k) for k, _ in group)
+            entry = group[0][1]
+            parts.append(f"seed{'s' if len(group) > 1 else ''} {seeds} at {entry['objective']:.3f} "
+                         f"(held-out NLL {entry['held_out_nll'] - truth_nll:+.1f}, "
+                         f"RMS {rms_error(report, entry):.1%})")
+        shared = [g for g in groups if len(g) > 1]
+        weights = max((largest_weight_difference(g) for g in shared), default=0.0)
+        lines.append(f"- **{label}: {len(groups)} distinct optima from five seeds**, lowest objective "
+                     f"first: " + "; ".join(parts) + "."
+                     + (f" Fits sharing an optimum agree in objective to 1e-7 while their weights "
+                        f"differ by up to {weights:.2f}." if shared else ""))
+
+    grid = held_grid(report)
+    t = true_cl(grid["WT"], grid["CRCL"])
+    worst = None
+    for entry in ok(cov["arms"]["seeds"]):
+        rel = typical_cl(entry, grid) / t - 1.0
+        j = int(np.argmax(np.abs(rel)))
+        if worst is None or abs(rel[j]) > abs(worst[0]):
+            worst = (rel[j], j)
+    rel, j = worst
+    corner = ", ".join(f"{name} {grid[name][j]:.0f} {unit}" for name, unit, *_ in COVARIATES)
+    inside = all(lo <= grid[name][j] <= hi for name, _, lo, hi in COVARIATES)
+
+    def there(arm):
+        errors = [typical_cl(e, grid)[j] / t[j] - 1.0 for e in ok(cov["arms"][arm])]
+        return (f"{errors[0]:+.0%}" if len(errors) == 1
+                else f"{min(errors):+.0%} to {max(errors):+.0%}")
+
+    lines.append(f"- **The worst held-out subject under penalty sd 1** ({corner}) has its typical CL "
+                 f"off by {rel:+.0%} at worst across the five seeds; each of its covariates is "
+                 f"{'inside' if inside else 'outside'} the training design's range. There the "
+                 f"mechanistic fit is off by {there('mechanistic')}, the power law by "
+                 f"{there('power_law')}, the penalty sd 0.3 fits by {there('validated_penalty')} and "
+                 f"the 1000-subject fits by {there('n1000')}.")
+
+    truth = dyn["truth"]["parameters"]
+    amounts = np.geomspace(0.3, 1000.0, 400)
+    low, high = [], []
+    for renal in (40.0, 100.0):
+        true_rate = elimination_rate(None, truth, amounts, renal)
+        for entry in ok(dyn["arms"]["network"]):
+            ratio = elimination_rate(entry, truth, amounts, renal) / true_rate
+            low.append(ratio[0])
+            high.append(np.abs(ratio[amounts >= 5.0] - 1.0).max())
+    lines.append(f"- **The learned elimination rate** is within {max(high):.0%} of the truth's from "
+                 f"5 mg to 1000 mg in central at renal function 40 and 100 mL/min, and "
+                 f"{min(low):.1f} to {max(low):.1f} times it at 0.3 mg.")
+
+    def excess(arm, split):
+        return [e[split]["nll"] - dyn["truth"][split]["nll"] for e in ok(dyn["arms"][arm])]
+
+    for split, label in (("held_out", "held-out subjects at the training doses"),
+                         ("extrapolation", "subjects at 1000 mg")):
+        net = excess("network", split)
+        lines.append(f"- **NLL above the truth's, {label}:** mechanistic "
+                     f"{excess('mechanistic', split)[0]:.1f}, network {min(net):.1f} to {max(net):.1f}, "
+                     f"linear {excess('linear', split)[0]:.1f}.")
+    return "\n".join(lines)
+
+
 def validation_table(report):
     scores = report["covariate"]["validation"]["scores"]
     best = min(v for v in scores.values() if v is not None)
@@ -374,6 +478,7 @@ def main():
         figures(report, Path(args.assets), "png")
         print(expectations(report))
         print(fits_table(report))
+        print(findings(report))
         return
     layer = Path(args.root) / "validation" / "neural_prediction"
     path = layer / "reports" / "neural_prediction.json"
@@ -385,7 +490,7 @@ def main():
         figures(report, layer / "assets", "svg")
     render(layer / "README.md",
            {"expectations": expectations(report), "fits": fits_table(report),
-            "validation": validation_table(report)},
+            "validation": validation_table(report), "findings": findings(report)},
            args.check, "python3 validation/scripts/render_neural_prediction.py .")
 
 
