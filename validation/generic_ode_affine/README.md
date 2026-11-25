@@ -57,9 +57,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 26 |
 | affine, with constant input | 36 |
-| not affine | 78 |
+| not affine | 79 |
 | does not compile | 3 |
-| **total** | 143 |
+| **total** | 144 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -67,7 +67,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | product of state-reading factors | 9 |
 | state in a denominator | 31 |
-| nonlinear operation on the state | 3 |
+| nonlinear operation on the state | 4 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
 | term reads the event time | 19 |
@@ -87,6 +87,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `fixtures/generic_ode_transit_fixed_n.model.json` | 1 | not affine | transit input |
 | `fixtures/generic_ode_transit_savic_nonlinear.model.json` | 1 | not affine | state in a denominator in dCentral/dt; transit input |
 | `fixtures/generic_ode_transit_shape_1_5.model.json` | 1 | not affine | transit input |
+| `fixtures/neural_hybrid_ode.model.json` | 3 | not affine | `tanh` of the state in dCentral/dt |
 | `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | 1 | not affine | state in a denominator in dCentral/dt |
 | `fixtures/two_compartment_iv_bolus.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `fixtures/two_compartment_iv_bolus_correlated_etas.model.json` | 2 | affine | 4 rates, 0 constant terms |

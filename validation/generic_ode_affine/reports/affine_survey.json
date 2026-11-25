@@ -82,6 +82,22 @@
       ]
     },
     {
+      "path": "fixtures/neural_hybrid_ode.model.json",
+      "model": "neural-hybrid-two-compartment-generic-ode",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "tanh"
+          }
+        }
+      ]
+    },
+    {
       "path": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json",
       "model": "one-compartment-iv-bolus-michaelis-menten-generic-ode",
       "compartments": 1,

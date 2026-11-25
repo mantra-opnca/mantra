@@ -1418,7 +1418,8 @@
       {
         "boundary_diagnostics": [
           "8 of 8 subjects' conditional mode stopped at the objective's numerical resolution (its rounding error) with the gradient norm still above eta_tolerance; the mode is as precise as the arithmetic allows and is reported as converged, but eta_tolerance is below what the gradient resolves there, which takes a near-singular conditional curvature: Omega, residual, and their uncertainty may reflect a degenerate region rather than a stable optimum",
-          "9 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)"
+          "9 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
+          "the line search accepted no step at the last iteration, with the gradient norm (1.095e10) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
         ],
         "converged": false,
         "exponent_of_two": -30,
@@ -1686,7 +1687,8 @@
       {
         "boundary_diagnostics": [
           "8 of 8 subjects' conditional mode stopped at the objective's numerical resolution (its rounding error) with the gradient norm still above eta_tolerance; the mode is as precise as the arithmetic allows and is reported as converged, but eta_tolerance is below what the gradient resolves there, which takes a near-singular conditional curvature: Omega, residual, and their uncertainty may reflect a degenerate region rather than a stable optimum",
-          "9 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)"
+          "9 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
+          "the line search accepted no step at the last iteration, with the gradient norm (1.095e10) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
         ],
         "converged": false,
         "exponent_of_two": -30,
@@ -3200,7 +3202,9 @@
         "rejected_trials": 0
       },
       {
-        "boundary_diagnostics": [],
+        "boundary_diagnostics": [
+          "the line search accepted no step at the last iteration, with the gradient norm (1.016e11) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
+        ],
         "converged": false,
         "exponent_of_two": -30,
         "failure": null,
@@ -3244,7 +3248,9 @@
         "rejected_trials": 0
       },
       {
-        "boundary_diagnostics": [],
+        "boundary_diagnostics": [
+          "the line search accepted no step at the last iteration, with the gradient norm (3.288e2) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
+        ],
         "converged": false,
         "exponent_of_two": -20,
         "failure": null,
@@ -3508,7 +3514,9 @@
         "rejected_trials": 0
       },
       {
-        "boundary_diagnostics": [],
+        "boundary_diagnostics": [
+          "the line search accepted no step at the last iteration, with the gradient norm (1.016e11) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
+        ],
         "converged": false,
         "exponent_of_two": -30,
         "failure": null,
@@ -3552,7 +3560,9 @@
         "rejected_trials": 0
       },
       {
-        "boundary_diagnostics": [],
+        "boundary_diagnostics": [
+          "the line search accepted no step at the last iteration, with the gradient norm (3.288e2) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
+        ],
         "converged": false,
         "exponent_of_two": -20,
         "failure": null,
