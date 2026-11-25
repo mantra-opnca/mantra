@@ -1794,6 +1794,12 @@
    "recipe": "neural-prediction-optimizers",
    "working_tree_dirty": false
   },
+  "validation/neural_roughness/reports/neural_roughness.json": {
+   "finished": "2026-11-25T06:43:35Z",
+   "head": "603a28e45ad56e295348be0c7b1dbbe6a8ca273d",
+   "recipe": "neural-roughness",
+   "working_tree_dirty": false
+  },
   "validation/neural_scenarios/predeclared.json": {
    "finished": "2026-11-25T02:26:20Z",
    "head": "6630966f6ea224325d7681fe0c186540ed8770f6",

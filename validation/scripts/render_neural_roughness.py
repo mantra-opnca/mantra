@@ -189,7 +189,7 @@ def arms_table(report):
                      f"{a['largest_bias'] * 100:.1f}%", f"{a['largest_sd'] * 100:.1f}%",
                      f"{a['largest_sd_ratio']:.2f}", "yes" if a["unbiased"] else "no",
                      "yes" if a["steady"] else "no"])
-    return table(["width", "penalty", "fits ok", "own stops", "largest \\|mean bias\\|",
+    return table(["width", "penalty", "fits ok", "own stops", "largest |mean bias|",
                   "largest SD", "largest SD / mechanistic's", "unbiased", "steady"],
                  [":---", ":---", "---:", "---:", "---:", "---:", "---:", ":---", ":---"], rows)
 

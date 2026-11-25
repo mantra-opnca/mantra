@@ -589,7 +589,9 @@ place of a constant.
 Simpson rule; production agrees with it to `1e-12` and with its central differences, and the
 mutations it is meant to catch (a trapezoid rule, no conversion to `u`, a held weight read as zero,
 a shared weight's second slot dropped) each fail a test. Whether a roughness removes Stage A's bias
-without its spread is `validation/neural_roughness`.
+without its spread is `validation/neural_roughness`: it does not, at any `tau` from 1 to 0.03 and any
+width from 3 to 10 (the spread stays two to seven times the mechanistic model's at the median grid
+point), so no `tau` is recommended.
 
 ## References
 

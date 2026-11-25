@@ -328,8 +328,11 @@ What is not claimed:
   (`validation/neural_calibration`, C2). No interval for a network's output is offered as calibrated.
   The bias is the weight penalty's: no width or penalty SD removes it without doubling to sextupling
   the spread over data sets (`validation/neural_scenarios`, Stage A). A penalty on the learned
-  function's curvature in place of its weights is the `network_roughness` population-prior factor
-  (`docs/population-priors.md` section 15).
+  function's curvature in place of its weights, the `network_roughness` population-prior factor
+  (`docs/population-priors.md` section 15), does not remove it either: at no `tau` from 1 to 0.03 and
+  no width is a curve both unbiased and within 1.5 times the mechanistic model's spread, and at width
+  10 a strong roughness penalty is worse than the weight penalty alone (`validation/neural_roughness`,
+  Stage B). No penalty is recommended; the factor stays as a tested option.
 - **Extrapolation.** Trained on CRCL 30 to 100 mL/min, a network carries its last slope past the
   training range where the truth flattens; its held-out error there exceeded the mechanistic model's
   on four of five data sets (`validation/neural_scenarios`).
