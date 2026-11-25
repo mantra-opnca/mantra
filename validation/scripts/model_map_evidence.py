@@ -256,10 +256,10 @@ def main():
                 texts[(charset, width)] = text
                 cells, layout = text_cells(text, charset)
                 readings[f"{charset} at {width if width < 1000 else 'full'} width"] = (cells, layout)
-            (layer / "maps" / f"{name}.txt").write_text(texts[("ascii", 1000)])
+            (layer / "maps" / f"{name}.txt").write_bytes(texts[("ascii", 1000)].encode())
             dep_text = run(binary, "model", "show", fixture, "--view", "map", "--profile", "dependency",
                            "--width", "1000")
-            (layer / "maps" / f"{name}.dependency.txt").write_text(dep_text)
+            (layer / "maps" / f"{name}.dependency.txt").write_bytes(dep_text.encode())
             profile = dep["dependencies"]
             number = {node["id"]: str(i + 1) for i, node in enumerate(dep["nodes"])}
             display = {r["id"]: r["display_id"] for r in dep["relations"]}
@@ -365,7 +365,7 @@ def main():
     if len(report["component_kinds"]) != 7:
         failures.append(f"the fixtures reach {len(report['component_kinds'])} of the 7 component kinds")
     evidence_provenance.stamp(report, root)
-    report_path(layer / "reports", "model_map", "full").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    report_path(layer / "reports", "model_map", "full").write_bytes((json.dumps(report, indent=2, sort_keys=True) + "\n").encode())
     if failures:
         raise SystemExit("model map evidence: " + "; ".join(failures))
     readings = sum(len(e["readings"]) for e in entries)
