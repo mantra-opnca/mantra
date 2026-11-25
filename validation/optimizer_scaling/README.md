@@ -91,27 +91,27 @@ reduced `--tiers 1,2` ($D=5,8$) smoke slice inline instead, verified by
 2. **Per-step time**:
    - Average step time is the wall clock of the whole fit over its iterations, so it contains the conditional-mode solves and the exact implicit-function-theorem gradient and Hessian evaluations across the cohort as well as the optimizer's own linear algebra. Where that time goes is attributed in `validation/execution/README.md` (section 3), not measured by this report.
    - Per-step ranges across the optimizer rows:
-     - **Tier 1 ($D=5$, $n=5$, 1-compartment additive error)**: 2.7-6.7 ms/step
-     - **Tier 2 ($D=8$, $n=7$, 1-compartment combined error)**: 3.0-11.7 ms/step
-     - **Tier 3 ($D=11$, $n=8$, 1-compartment full IIV)**: 4.0-17.4 ms/step
-     - **Tier 4 ($D=13$, $n=10$, 2-compartment mammillary)**: 21.9-96.7 ms/step
+     - **Tier 1 ($D=5$, $n=5$, 1-compartment additive error)**: 2.3-10.5 ms/step
+     - **Tier 2 ($D=8$, $n=7$, 1-compartment combined error)**: 2.8-4.8 ms/step
+     - **Tier 3 ($D=11$, $n=8$, 1-compartment full IIV)**: 3.5-5.4 ms/step
+     - **Tier 4 ($D=13$, $n=10$, 2-compartment mammillary)**: 10.5-24.7 ms/step
 
 3. **Line-search overhead against preconditioned direct steps**:
-   - The mean step time of natural gradient and Fisher scoring, as a fraction of the mean of the three quasi-Newton rows (BFGS, L-BFGS, RBFGS), is 1.14 at Tier 1, 0.49 at Tier 2, 0.46 at Tier 3, 0.63 at Tier 4 (below 1, the preconditioned rows are cheaper per step). The quasi-Newton rows evaluate extra back-tracking points in the Armijo line search.
-   - Fastest per step: Tier 1 `rtr` (2.7 ms); Tier 2 `natural-gradient` (3.0 ms); Tier 3 `natural-gradient` (4.0 ms); Tier 4 `natural-gradient` (21.9 ms). Slowest: Tier 1 `bfgs` (6.7 ms); Tier 2 `bfgs` (11.7 ms); Tier 3 `bfgs` (17.4 ms); Tier 4 `rbfgs` (96.7 ms).
-   - Euclidean steepest descent takes 4.3 ms at $D=5$, 4.0 ms at $D=8$, 4.7 ms at $D=11$, 25.3 ms at $D=13$, and lacks curvature preconditioning.
+   - The mean step time of natural gradient and Fisher scoring, as a fraction of the mean of the three quasi-Newton rows (BFGS, L-BFGS, RBFGS), is 2.76 at Tier 1, 1.12 at Tier 2, 0.96 at Tier 3, 1.01 at Tier 4 (below 1, the preconditioned rows are cheaper per step). The quasi-Newton rows evaluate extra back-tracking points in the Armijo line search.
+   - Fastest per step: Tier 1 `rtr` (2.3 ms); Tier 2 `bfgs` (2.8 ms); Tier 3 `natural-gradient` (3.5 ms); Tier 4 `bfgs` (10.5 ms). Slowest: Tier 1 `natural-gradient` (10.5 ms); Tier 2 `rtr-matrix-free` (4.8 ms); Tier 3 `rtr-matrix-free` (5.4 ms); Tier 4 `rtr-matrix-free` (24.7 ms).
+   - Euclidean steepest descent takes 3.9 ms at $D=5$, 4.0 ms at $D=8$, 4.4 ms at $D=11$, 11.1 ms at $D=13$, and lacks curvature preconditioning.
 
 4. **Structural state complexity against parameter dimension**:
-   - In Tiers 1-3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$. Per-step ranges are 2.7-6.7 ms, 3.0-11.7 ms, 4.0-17.4 ms.
-   - Tier 4 adds intercompartmental clearance and volume ($Q_1, V_2$), moving to a $2 \times 2$ mammillary spectral kernel and $n=10$ exact joint derivatives; its range is 21.9-96.7 ms/step, against 2.7-17.4 ms/step across the 1-compartment tiers. The dominant work is exact higher-order contraction and packed indexing; storage grows as $O(n^4)$, not $O(D^4)$ because Omega coordinates are handled separately by the IFT closure (see `validation/profiling/README.md`).
+   - In Tiers 1-3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$. Per-step ranges are 2.3-10.5 ms, 2.8-4.8 ms, 3.5-5.4 ms.
+   - Tier 4 adds intercompartmental clearance and volume ($Q_1, V_2$), moving to a $2 \times 2$ mammillary spectral kernel and $n=10$ exact joint derivatives; its range is 10.5-24.7 ms/step, against 2.3-10.5 ms/step across the 1-compartment tiers. The dominant work is exact higher-order contraction and packed indexing; storage grows as $O(n^4)$, not $O(D^4)$ because Omega coordinates are handled separately by the IFT closure (see `validation/profiling/README.md`).
 
 5. **Parameter recovery across dimensions**:
-   - Mean relative parameter estimation error against ground truth across all identifiable parameters is between 4.5% and 22.0% across all tiers within 4 iterations.
+   - Mean relative parameter estimation error against ground truth across all identifiable parameters is between 4.9% and 22.0% across all tiers within 4 iterations.
    - The budget is a snapshot, not a convergence study: no fit of the 32 meets its gradient and objective tolerances within 4 iterations, on any tier.
 
 6. **Measured peak Rust heap**:
-   - Memory is collected in a separate allocator-instrumented pass, so its overhead does not affect timing evidence. Incremental peak live Rust heap across all optimizer rows was **0.38-0.76 MiB** at $D=5$, **0.49-0.94 MiB** at $D=8$, **0.41-1.41 MiB** at $D=11$, **1.77-3.15 MiB** at $D=13$.
-   - At $D=13$, the measurements were 3.15 MiB (natural-gradient), 2.15 MiB (fisher), 2.24 MiB (bfgs), 2.20 MiB (lbfgs), 2.24 MiB (rbfgs), 1.77 MiB (rtr), 2.65 MiB (rtr-matrix-free), 2.98 MiB (euclidean). These are whole-fit heap peaks above the loaded-fixture baseline, not just optimizer state size.
+   - Memory is collected in a separate allocator-instrumented pass, so its overhead does not affect timing evidence. Incremental peak live Rust heap across all optimizer rows was **0.30-0.63 MiB** at $D=5$, **0.45-0.79 MiB** at $D=8$, **0.73-1.69 MiB** at $D=11$, **1.26-2.89 MiB** at $D=13$.
+   - At $D=13$, the measurements were 1.82 MiB (natural-gradient), 1.26 MiB (fisher), 1.41 MiB (bfgs), 1.39 MiB (lbfgs), 1.40 MiB (rbfgs), 1.38 MiB (rtr), 2.89 MiB (rtr-matrix-free), 1.55 MiB (euclidean). These are whole-fit heap peaks above the loaded-fixture baseline, not just optimizer state size.
    - The metric excludes thread stacks, native-library allocations, allocator bookkeeping, and process RSS. Raw byte counts are stored per optimizer/tier in `reports/optimizer_scaling_benchmark.json`.
 <!-- observations:end -->
 
@@ -128,18 +128,18 @@ decision gate), so dense is expected to win on wall time and does:
 <!-- matrix-free:start -->
 | Tier | $D$ | `rtr` wall time | `rtr-matrix-free` wall time | slowdown | max abs objective difference across the iterations |
 |---|---:|---:|---:|---:|---:|
-| 1 | 5 | 10.6 ms | 16.4 ms | 1.54x | 0.0 (exact) |
-| 2 | 8 | 15.7 ms | 20.4 ms | 1.30x | 1.0e-13 |
-| 3 | 11 | 18.5 ms | 23.4 ms | 1.26x | 1.4e-14 |
-| 4 | 13 | 112.9 ms | 175.8 ms | 1.56x | 1.6e-13 |
+| 1 | 5 | 9.4 ms | 15.6 ms | 1.67x | 7.1e-14 |
+| 2 | 8 | 13.2 ms | 19.1 ms | 1.45x | 4.2e-13 |
+| 3 | 11 | 15.1 ms | 21.7 ms | 1.44x | 2.2e-13 |
+| 4 | 13 | 45.2 ms | 98.6 ms | 2.18x | 8.5e-12 |
 
-Every per-iteration `gradient_norm`/`objective`/`step` value in the raw report (`reports/optimizer_scaling_benchmark.json`) agrees between the two rows to a relative 8e-13 at most (28 of 47 compared values differ at all), not just the final `ΔNLL` shown above.
+Every per-iteration `gradient_norm`/`objective`/`step` value in the raw report (`reports/optimizer_scaling_benchmark.json`) agrees between the two rows to a relative 2e-12 at most (37 of 47 compared values differ at all), not just the final `ΔNLL` shown above.
 <!-- matrix-free:end -->
 
 The slowdown is expected: matrix-free assembly is asymptotically cheaper in `p` than the dense
 closure but only pays off past `p ~ 12-16` (`validation/laplace_joint_hessian_vector_spike/README.md`),
 never at these tiers' `p <= 5`. <!-- matrix-free-slowdown:start -->
-The slowdown on these tiers is 1.26x to 1.56x.
+The slowdown on these tiers is 1.44x to 2.18x.
 <!-- matrix-free-slowdown:end --> **This does not change this validation layer's checked-in
 defaults**: `RuntimePolicy::default()`'s `laplace_gradient_backend` remains `FullImplicitClosure`,
 and `rtr` (not `rtr-matrix-free`) is still the row exercised by every other check in this README.

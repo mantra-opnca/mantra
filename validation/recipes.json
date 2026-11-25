@@ -1474,6 +1474,13 @@
    ],
    "seconds": 381.7
   },
+  "optimizer-scaling": {
+   "head": "92461bd4c1524ec57dcece457314dc0ab1310bbd",
+   "reports": [
+    "validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json"
+   ],
+   "seconds": 808.0
+  },
   "parameter-holding": {
    "head": "65cc49a3f0dbbd667ab63aff307c8b96b43d0869",
    "reports": [

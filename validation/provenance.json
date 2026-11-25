@@ -1800,6 +1800,12 @@
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
+  "validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json": {
+   "finished": "2026-11-25T02:41:02Z",
+   "head": "92461bd4c1524ec57dcece457314dc0ab1310bbd",
+   "recipe": "optimizer-scaling",
+   "working_tree_dirty": false
+  },
   "validation/parallel/reports/parallel_scaling_report.json": {
    "finished": "2026-11-25T02:26:20Z",
    "head": "6630966f6ea224325d7681fe0c186540ed8770f6",
