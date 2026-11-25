@@ -727,6 +727,52 @@ fn weighted_jacobian_report(
     }
 }
 
+/// The most a weighted-Jacobian report may keep in per-record and per-subject `p x p` matrices
+/// (issue #103): 256 MiB, estimated as `(records + subjects) p^2` doubles. A fixed number, never read
+/// from the machine, so whether a report runs is the same everywhere. Measured on a 264-coordinate
+/// network plan, `mantra geometry`'s peak was about six times this estimate (its attributions
+/// copy the matrices); `mantra information` itself sums the operator without keeping them.
+pub const RECORD_INFORMATION_BYTES_LIMIT: u64 = 256 * 1024 * 1024;
+
+/// How many bytes of subject matrices a weighted-Jacobian operator summed without a report keeps
+/// alive at once: subjects are mapped in chunks of this size (one chunk below it, so a plan of
+/// ordinary width maps its subjects exactly as before).
+const SUBJECT_MATRIX_CHUNK_BYTES: u64 = 256 * 1024 * 1024;
+
+#[cfg(test)]
+thread_local! {
+    /// A test's smaller chunk budget, read on the thread that maps the subjects.
+    static SUBJECT_MATRIX_CHUNK_BYTES_OVERRIDE: std::cell::Cell<Option<u64>> =
+        const { std::cell::Cell::new(None) };
+}
+
+fn subject_matrix_chunk_bytes() -> u64 {
+    #[cfg(test)]
+    if let Some(bytes) = SUBJECT_MATRIX_CHUNK_BYTES_OVERRIDE.with(std::cell::Cell::get) {
+        return bytes;
+    }
+    SUBJECT_MATRIX_CHUNK_BYTES
+}
+
+/// Refuses by name a report whose kept matrices would pass [`RECORD_INFORMATION_BYTES_LIMIT`].
+fn reject_oversized_record_matrices(kind: InformationKind, bytes: u64, p: usize) -> Result<()> {
+    if bytes > RECORD_INFORMATION_BYTES_LIMIT {
+        let name = serde_json::to_value(kind)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| format!("{kind:?}"));
+        return Err(MantraError::Validation(format!(
+            "a per-record report of {name} over {p} fixed-effect coordinates would keep about \
+             {:.1} GiB of p x p matrices, one per record and per subject, above its limit of {} MiB \
+             (RECORD_INFORMATION_BYTES_LIMIT); the operator's matrix alone (`mantra information`, a \
+             fit's metric) is summed without them",
+            bytes as f64 / (1u64 << 30) as f64,
+            RECORD_INFORMATION_BYTES_LIMIT >> 20,
+        )));
+    }
+    Ok(())
+}
+
 /// Whether [`weighted_jacobian`] keeps each record's own matrix. This operator does attribute
 /// below the subject, so its report carries a real matrix per record; a caller that wants the
 /// operator's matrix (a fit's metric, every iteration) keeps none (issue #17).
@@ -774,39 +820,44 @@ where
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let report = records == RecordMatrices::Report;
+    let matrix_bytes = (p * p * std::mem::size_of::<f64>()) as u64;
+    if report {
+        reject_oversized_record_matrices(
+            labels.kind,
+            (population.total_records + population.subjects.len()) as u64 * matrix_bytes,
+            p,
+        )?;
+    }
     let mut record_contributions =
         Vec::with_capacity(if report { population.total_records } else { 0 });
 
-    let subject_results: Result<Vec<_>> = mantra_exec::try_map(
-        mantra_exec::Axis::Subject,
-        &population.subjects,
-        |subject| {
-            // Bind this subject's declared covariate and categorical covariate values, if the
-            // model reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a
-            // provable no-op (no clone, same `model` reference) for every model that reads
-            // neither.
-            let bound;
-            let model = if let Some(plan) =
-                mantra_engine::covariates::bind_subject_covariates(model, subject)?
-            {
-                bound = plan;
-                &bound
-            } else {
-                model
-            };
-            let eta = eta_at(subject)?;
-            let sensitivities = subject_sensitivities(model, subject, &eta, generic_ode_solver)?;
-            let base: Vec<_> = sensitivities
-                .iter()
-                .map(|sensitivity| &sensitivity.prediction)
-                .collect();
-            let mut subject_values = zero_matrix(p);
-            let mut sub_records = Vec::with_capacity(if report { subject.events.len() } else { 0 });
-            // An included record's matrix: every cell is written before it is read.
-            let mut record_values = zero_matrix(p);
-            for record in &subject.events {
-                let (record_state, included) = classify_record_state(&record.event);
-                let treatment = match &record.event {
+    let per_subject = |subject: &SubjectEvents| -> Result<_> {
+        // Bind this subject's declared covariate and categorical covariate values, if the
+        // model reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a
+        // provable no-op (no clone, same `model` reference) for every model that reads
+        // neither.
+        let bound;
+        let model = if let Some(plan) =
+            mantra_engine::covariates::bind_subject_covariates(model, subject)?
+        {
+            bound = plan;
+            &bound
+        } else {
+            model
+        };
+        let eta = eta_at(subject)?;
+        let sensitivities = subject_sensitivities(model, subject, &eta, generic_ode_solver)?;
+        let base: Vec<_> = sensitivities
+            .iter()
+            .map(|sensitivity| &sensitivity.prediction)
+            .collect();
+        let mut subject_values = zero_matrix(p);
+        let mut sub_records = Vec::with_capacity(if report { subject.events.len() } else { 0 });
+        // An included record's matrix: every cell is written before it is read.
+        let mut record_values = zero_matrix(p);
+        for record in &subject.events {
+            let (record_state, included) = classify_record_state(&record.event);
+            let treatment = match &record.event {
                     EventKind::Observation { .. } => labels.included_observed_treatment,
                     EventKind::CensoredObservation { .. } => labels.included_censored_treatment,
                     EventKind::AggregateObservation { .. } => {
@@ -821,85 +872,100 @@ where
                     }
                     _ => "zero direct contribution; affects downstream predictions",
                 };
-                if included {
-                    let row = base
-                        .iter()
-                        .position(|prediction| {
-                            mantra_engine::is_record_at(
-                                model,
-                                record,
-                                prediction.source_row,
-                                prediction.endpoint,
-                            )
-                        })
-                        .ok_or_else(|| {
-                            MantraError::Numerical(format!(
-                                "missing prediction for included source row {}",
-                                record.source_row
-                            ))
-                        })?;
-                    // Issue #81 axis 3 phase 6: resolves a Subject-level residual-effect binding
-                    // at this closure's own `eta` (identically correct at `eta = 0`, where every
-                    // binding's `exp(0) = 1` factor is a no-op — the same call serves
-                    // `expected_fim_eta_zero_decomposition` and the conditional-mode variants
-                    // below without special-casing). `group` is always empty here: this function
-                    // and its callers are eta-only (occasion/group plans use
-                    // `fixed_effect_subject_record_decomposition` instead), so a `Group`-level
-                    // binding can never actually be declared on a plan reaching this path.
-                    let weight = fisher_weight(
-                        &model.resolved_endpoint_residual(base[row].endpoint, &eta, &[])?,
-                        base[row].prediction,
-                        &base[row].record_data(),
-                    )?;
-                    let derivatives = &sensitivities[row].fixed_log_derivatives;
-                    for (values_row, &fi) in record_values.iter_mut().zip(&free_indices) {
-                        for (cell, &fj) in values_row.iter_mut().zip(&free_indices) {
-                            *cell = weight * derivatives[fi] * derivatives[fj];
-                        }
+            if included {
+                let row = base
+                    .iter()
+                    .position(|prediction| {
+                        mantra_engine::is_record_at(
+                            model,
+                            record,
+                            prediction.source_row,
+                            prediction.endpoint,
+                        )
+                    })
+                    .ok_or_else(|| {
+                        MantraError::Numerical(format!(
+                            "missing prediction for included source row {}",
+                            record.source_row
+                        ))
+                    })?;
+                // Issue #81 axis 3 phase 6: resolves a Subject-level residual-effect binding
+                // at this closure's own `eta` (identically correct at `eta = 0`, where every
+                // binding's `exp(0) = 1` factor is a no-op — the same call serves
+                // `expected_fim_eta_zero_decomposition` and the conditional-mode variants
+                // below without special-casing). `group` is always empty here: this function
+                // and its callers are eta-only (occasion/group plans use
+                // `fixed_effect_subject_record_decomposition` instead), so a `Group`-level
+                // binding can never actually be declared on a plan reaching this path.
+                let weight = fisher_weight(
+                    &model.resolved_endpoint_residual(base[row].endpoint, &eta, &[])?,
+                    base[row].prediction,
+                    &base[row].record_data(),
+                )?;
+                let derivatives = &sensitivities[row].fixed_log_derivatives;
+                for (values_row, &fi) in record_values.iter_mut().zip(&free_indices) {
+                    for (cell, &fj) in values_row.iter_mut().zip(&free_indices) {
+                        *cell = weight * derivatives[fi] * derivatives[fj];
                     }
-                    add_matrix(&mut subject_values, &record_values);
                 }
-                if !report {
-                    continue;
-                }
-                sub_records.push(RecordInformationContribution {
+                add_matrix(&mut subject_values, &record_values);
+            }
+            if !report {
+                continue;
+            }
+            sub_records.push(RecordInformationContribution {
+                subject: subject.subject.clone(),
+                source_row: record.source_row,
+                time: record.time,
+                endpoint: record.endpoint.as_ref().map(|id| id.0.clone()),
+                record_state: record_state.into(),
+                included,
+                treatment: match &record.event {
+                    EventKind::MissingObservation => {
+                        "missing observation; explicit zero direct contribution".into()
+                    }
+                    EventKind::ExcludedObservation { .. } => {
+                        "excluded by declared source reason; explicit zero direct contribution"
+                            .into()
+                    }
+                    _ => treatment.into(),
+                },
+                values: if included {
+                    record_values.clone()
+                } else {
+                    zero_matrix(p)
+                },
+            });
+        }
+        Ok((subject_values, sub_records))
+    };
+
+    // A report keeps every subject's matrix; the operator's matrix alone is summed in chunks of
+    // subjects, so at most `SUBJECT_MATRIX_CHUNK_BYTES` of them are alive at once (issue #103: a
+    // 977-weight network's metric held 200 subjects' 7.6 MB matrices before it summed them). The
+    // sum is the same left fold in subject order either way, and a chunk's lowest failing subject
+    // is the population's when every earlier chunk succeeded, so the result and the error are
+    // those of one map over every subject.
+    let chunk = if report {
+        population.subjects.len().max(1)
+    } else {
+        ((subject_matrix_chunk_bytes() / matrix_bytes.max(1)) as usize)
+            .clamp(1, population.subjects.len().max(1))
+    };
+    for subjects in population.subjects.chunks(chunk) {
+        let subject_results =
+            mantra_exec::try_map(mantra_exec::Axis::Subject, subjects, per_subject)?;
+        for (subject, (subject_values, sub_records)) in subjects.iter().zip(subject_results) {
+            add_matrix(&mut values, &subject_values);
+            if report {
+                subject_contributions.push(SubjectInformationContribution {
                     subject: subject.subject.clone(),
-                    source_row: record.source_row,
-                    time: record.time,
-                    endpoint: record.endpoint.as_ref().map(|id| id.0.clone()),
-                    record_state: record_state.into(),
-                    included,
-                    treatment: match &record.event {
-                        EventKind::MissingObservation => {
-                            "missing observation; explicit zero direct contribution".into()
-                        }
-                        EventKind::ExcludedObservation { .. } => {
-                            "excluded by declared source reason; explicit zero direct contribution"
-                                .into()
-                        }
-                        _ => treatment.into(),
-                    },
-                    values: if included {
-                        record_values.clone()
-                    } else {
-                        zero_matrix(p)
-                    },
+                    values: subject_values,
+                    damping: 0.0,
                 });
             }
-            Ok((subject_values, sub_records))
-        },
-    );
-
-    let subject_results = subject_results?;
-    for (subject, (subject_values, sub_records)) in population.subjects.iter().zip(subject_results)
-    {
-        add_matrix(&mut values, &subject_values);
-        subject_contributions.push(SubjectInformationContribution {
-            subject: subject.subject.clone(),
-            values: subject_values,
-            damping: 0.0,
-        });
-        record_contributions.extend(sub_records);
+            record_contributions.extend(sub_records);
+        }
     }
     let numbers = SubjectLevelInformation {
         information: InformationMatrix {
@@ -2772,8 +2838,51 @@ pub fn information_decomposition(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
-        information_decomposition_in_region(kind, model, population, policy, step)
+        information_decomposition_in_region(
+            kind,
+            model,
+            population,
+            policy,
+            step,
+            RecordMatrices::Report,
+        )
     })?
+}
+
+/// What [`information_totals`] returns: an operator's matrix and the subjects that failed in it,
+/// without the per-subject and per-record matrices a decomposition carries.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InformationTotals {
+    pub information: InformationMatrix,
+    pub failed_subjects: Vec<SubjectId>,
+}
+
+/// [`information_decomposition`]'s matrix and failed subjects, bit for bit, through the same
+/// dispatch, for a caller that reads nothing else (issue #103): the weighted-Jacobian kinds then
+/// sum their subjects without keeping a `p x p` matrix per record and per subject, which on a
+/// network plan of a few hundred weights is gigabytes (`RECORD_INFORMATION_BYTES_LIMIT`).
+pub fn information_totals(
+    kind: InformationKind,
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationTotals> {
+    let decomposition =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+            information_decomposition_in_region(
+                kind,
+                model,
+                population,
+                policy,
+                step,
+                RecordMatrices::Skip,
+            )
+        })??;
+    Ok(InformationTotals {
+        information: decomposition.information,
+        failed_subjects: decomposition.failed_subjects,
+    })
 }
 
 /// [`information_decomposition`], inside the region it opened.
@@ -2783,6 +2892,7 @@ fn information_decomposition_in_region(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
+    records: RecordMatrices,
 ) -> Result<InformationDecomposition> {
     let occasion_group_aware = matches!(
         kind,
@@ -2832,10 +2942,12 @@ fn information_decomposition_in_region(
     }
     match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => {
-            expected_fim_eta_zero_decomposition(model, population, step, policy.generic_ode_solver)
+            expected_fim_eta_zero_with(model, population, step, policy.generic_ode_solver, records)
+                .map(weighted_jacobian_report)
         }
         InformationKind::ConditionalGaussNewton => {
-            conditional_gauss_newton_decomposition(model, population, policy, step)
+            conditional_gauss_newton_in_region(model, population, policy, step, records)
+                .map(weighted_jacobian_report)
         }
         InformationKind::PopulationObservedHessian => {
             population_observed_hessian_decomposition(model, population, policy, step)
@@ -4179,6 +4291,58 @@ mod tests {
         let fine_omega =
             expected_information_omega_log_cholesky(&model, &population, &policy, 1e-8).unwrap();
         assert_eq!(coarse_omega.values, fine_omega.values);
+    }
+
+    /// Issue #103: the operator's matrix summed in chunks of subjects is the one map's left fold,
+    /// bit for bit, and equal to the report's matrix; a summed-in-partials or reordered reduction
+    /// fails it on the 24 subjects of the network example.
+    #[test]
+    fn a_chunked_weighted_jacobian_is_the_one_maps_sum_bit_for_bit() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/neural_covariate.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let events = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/neural_covariate.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_event_document(&events.document).unwrap();
+        assert!(population.subjects.len() > 3);
+        let policy = RuntimePolicy::default();
+        let whole = |kind| information_totals(kind, &plan, &population, &policy, 1e-5).unwrap();
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+        ] {
+            let report = information_decomposition(kind, &plan, &population, &policy, 1e-5)
+                .unwrap()
+                .information;
+            let one_map = whole(kind).information;
+            for budget in [1, 3 * 20 * 20 * 8] {
+                SUBJECT_MATRIX_CHUNK_BYTES_OVERRIDE.with(|cell| cell.set(Some(budget)));
+                let chunked = whole(kind).information;
+                SUBJECT_MATRIX_CHUNK_BYTES_OVERRIDE.with(|cell| cell.set(None));
+                assert_eq!(chunked, one_map, "{kind:?} at a budget of {budget} bytes");
+            }
+            assert_eq!(one_map, report, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn an_oversized_per_record_report_is_refused_by_name() {
+        let kind = InformationKind::IndividualExpectedFimAtEtaZero;
+        assert!(reject_oversized_record_matrices(kind, RECORD_INFORMATION_BYTES_LIMIT, 3).is_ok());
+        let error = reject_oversized_record_matrices(kind, RECORD_INFORMATION_BYTES_LIMIT + 1, 977)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("RECORD_INFORMATION_BYTES_LIMIT"), "{error}");
+        assert!(
+            error.contains("individual_expected_fim_at_eta_zero over 977"),
+            "{error}"
+        );
     }
 
     #[test]

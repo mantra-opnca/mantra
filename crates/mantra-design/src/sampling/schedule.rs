@@ -8,7 +8,7 @@
 use mantra_data::{
     compile_event_document, scenario_fingerprint, CanonicalEventDocument, EventKind,
 };
-use mantra_information::{information_decomposition, InformationKind};
+use mantra_information::{information_totals, InformationKind};
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::math;
 use mantra_types::{MantraError, Result};
@@ -247,7 +247,7 @@ impl Evaluator<'_> {
             Err(error) => return failed(EvaluationStatus::ComputationFailed, error.to_string()),
         };
         let fingerprint = scenario_fingerprint(&population).ok();
-        let decomposition = match information_decomposition(
+        let decomposition = match information_totals(
             self.information.kind,
             self.plan,
             &population,

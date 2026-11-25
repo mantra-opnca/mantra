@@ -281,6 +281,31 @@ On `fixtures/neural_covariate` the iterative two-stage stage lowers the Laplace 
 iteration, from 45.86 to 36.60 in 28 iterations, and stops on `laplace_increase`; `lbfgs` reaches
 36.38 in the same default budget of 30.
 
+**What every other path costs at network sizes (issue #103's audit).** Measured at 261 and 977
+weights, three random effects and 200 subjects, each path in its own process under a 6 GiB cap:
+`lbfgs` and `bfgs` fits with their default (conditional) uncertainty peak at 76 and 345 MiB;
+`rtr`, `natural-gradient`, `fisher` and `euclidean` take the full closure and are refused by name
+before they build it (1.0 and 41 GiB per subject); `diagnostics` stays under 50 MiB. Three paths
+held a `p x p` matrix per subject or per record, so their memory grew as `N p^2`:
+
+- a fit's expected-information metric (`rbfgs`'s, and every metric built on
+  `IndividualExpectedFimAtEtaZero` or `ConditionalGaussNewton`) collected every subject's matrix
+  before summing them, 1.9 GiB at 977 weights; it now sums subjects in chunks of at most 256 MiB of
+  matrices, the same left fold in subject order bit for bit (`a_chunked_weighted_jacobian_is_the_
+  one_maps_sum_bit_for_bit`), and peaks at 529 MiB;
+- `mantra information` built the per-record decomposition and wrote only its matrix, past the cap at
+  977 weights; it now takes `information_totals`, the same dispatch without the per-record matrices
+  (byte-identical output), at 183 and 544 MiB, as do the design and curvature callers that read only
+  the matrix;
+- a per-record report (`mantra geometry`'s attribution, the identifiability assessment) keeps those
+  matrices by definition, and is refused by name where they would pass
+  `RECORD_INFORMATION_BYTES_LIMIT` (256 MiB, a fixed number; geometry's peak was about six times
+  it), which a 264-coordinate network plan at 200 subjects does (1.4 GiB).
+
+The 12 GiB peak of the first scaling study's 261-weight fit was the fourth-order closure of the
+default uncertainty step, before the closure was refused past its limit: the same fit now peaks at
+76 MiB.
+
 ### The supported envelope
 
 What #103's evidence covers, and so what is claimed:

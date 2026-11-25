@@ -8,7 +8,7 @@
 use std::cell::{Cell, RefCell};
 
 use mantra_data::SegmentedPopulation;
-use mantra_information::{information_decomposition, InformationKind, InformationMatrix};
+use mantra_information::{information_totals, InformationKind, InformationMatrix};
 use mantra_manifolds::{
     curvature_at, integrate_geodesic, sectional_curvature, GeodesicPath, GeodesicTermination,
     MetricTensor,
@@ -387,7 +387,7 @@ impl MetricProvider<'_> {
     #[allow(clippy::needless_range_loop)]
     fn build(&self, x: &[f64]) -> Result<MetricTensor> {
         let updated = model_at_chart_coordinates(self.chart, self.model, x)?;
-        let decomposition = information_decomposition(
+        let decomposition = information_totals(
             self.kind,
             &updated,
             self.population,

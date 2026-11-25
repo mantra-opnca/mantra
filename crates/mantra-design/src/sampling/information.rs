@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use mantra_data::compile_event_document;
 use mantra_information::{
-    first_order_fisher_rao_information, information_decomposition, laplace_expected_information,
+    first_order_fisher_rao_information, information_totals, laplace_expected_information,
     FirstOrderInformationVariant, InformationKind, LaplaceDraws,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
@@ -299,7 +299,7 @@ impl<'a> InformationSource<'a> {
                 )
             }
             Operator::EtaZero { step } => {
-                let info = information_decomposition(
+                let info = information_totals(
                     InformationKind::IndividualExpectedFimAtEtaZero,
                     plan,
                     &population,

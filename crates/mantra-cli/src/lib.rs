@@ -7467,7 +7467,7 @@ fn run(
                         .map_err(anyhow::Error::msg)?;
                 mc_res.information
             } else {
-                information::information_decomposition(kind, &plan, &population, &policy, 1e-5)
+                information::information_totals(kind, &plan, &population, &policy, 1e-5)
                     .map_err(anyhow::Error::msg)?
                     .information
             };
